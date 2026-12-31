@@ -14,6 +14,7 @@ import argparse
 import glob
 import json
 import os
+import shutil
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -25,6 +26,11 @@ SIZE = 2048
 ROWS = 24  # width samples along each piece
 FIXES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "piece_fixes.json")))
 FOLIAGE_LEVEL = 92.0  # mean brightness (0-255) a healthy leaf scan is brought up to
+
+
+def matte(v):
+    """Scanned leaves come out as glossy as wet plastic: whole crowns glared white in the sun. Waxy leaves still shine."""
+    return int(72 + 0.6 * v)
 
 
 def asset_id(folder):
@@ -154,7 +160,10 @@ def one(args):
     if nm:
         Image.open(nm).convert("RGB").resize((SIZE, SIZE), Image.LANCZOS).save(f"{out}/{aid}_nor.jpg", quality=93)
     if ro:
-        Image.open(ro).convert("L").resize((SIZE, SIZE), Image.LANCZOS).save(f"{out}/{aid}_rough.jpg", quality=90)
+        rough = Image.open(ro).convert("L").resize((SIZE, SIZE), Image.LANCZOS)
+        if op:
+            rough = rough.point(matte)
+        rough.save(f"{out}/{aid}_rough.jpg", quality=90)
     if op and info["pieces"]:
         T = 512
         t = im.resize((T, T))
@@ -175,9 +184,24 @@ def one(args):
     return aid, info
 
 
+def finished(args):
+    """Measures a sheet an earlier run already evened out (a library's textures folder), for when its raw scan is gone."""
+    aid, folder, out = args
+    for s in ("diff.png", "nor.jpg", "rough.jpg"):
+        if not os.path.exists(f"{out}/{aid}_{s}"):
+            shutil.copy2(f"{folder}/{aid}_{s}", f"{out}/{aid}_{s}")
+    im = Image.open(f"{folder}/{aid}_diff.png")
+    if im.mode != "RGBA":
+        return aid, {"folder": "finished", "pieces": [], "gain": 1.0, "cut": False}
+    m = np.asarray(im.getchannel("A")) > 128
+    cut = FIXES["cut"].get(aid)
+    return aid, {"folder": "finished", "pieces": [hand_piece(m, c) for c in cut] if cut else pieces(m, FIXES["flip"].get(aid)), "gain": 1.0, "cut": True}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
+    ap.add_argument("--finished", help="a built library's textures folder: sheets missing from --src are measured from there")
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", nargs="*", default=[])
     a = ap.parse_args()
@@ -188,6 +212,10 @@ def main():
     with ProcessPoolExecutor(4) as ex:
         for r in ex.map(one, [(f, a.out) for f in folders]):
             if r:
+                db[r[0]] = r[1]
+        if a.finished:
+            have = sorted({os.path.basename(f)[: -len("_diff.png")] for f in glob.glob(a.finished + "/*_diff.png")} - set(db))
+            for r in ex.map(finished, [(n, a.finished, a.out) for n in have]):
                 db[r[0]] = r[1]
     json.dump(db, open(db_path, "w"), indent=0)
     print(len(db), "atlases,", sum(len(v["pieces"]) for v in db.values()), "pieces")

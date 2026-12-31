@@ -1,0 +1,12 @@
+[
+  {"defName": "GatheringSour", "label": "a sour evening", "source": "ours", "moodOffset": -4, "durationDays": 3, "trigger": "GatheringSour", "description": "We all dressed for it and it was still bad. I have been picking bunting out of the mud since.", "note": "docs/design/gatherings.md. A gathering that went wrong."},
+  {"defName": "GatheringFlat", "label": "a dull evening", "source": "ours", "moodOffset": 1, "durationDays": 2, "trigger": "GatheringFlat", "description": "We stood about. I had a nice chat with a fence post."},
+  {"defName": "GatheringGood", "label": "a good evening", "source": "ours", "moodOffset": 5, "durationDays": 5, "trigger": "GatheringGood", "description": "Full stomach, sore feet. I'd do that again next week."},
+  {"defName": "GatheringGreat", "label": "an evening they'll talk about", "source": "ours", "moodOffset": 9, "durationDays": 8, "trigger": "GatheringGreat", "description": "I laughed so hard I had to sit on the ground. Somebody should have written it all down."},
+  {"defName": "HonouredAtSupper", "label": "got the first plate", "source": "ours", "moodOffset": 5, "durationDays": 6, "trigger": "HonouredAtSupper", "description": "They all waited for me to start. Months of weeding, and they had noticed."},
+  {"defName": "BestDent", "label": "threw the best dent", "source": "ours", "moodOffset": 5, "durationDays": 6, "trigger": "BestDent", "description": "Dead centre, and it rang. My dent is the deep one. Go and look."},
+  {"defName": "Soaked", "label": "soaked on Bucket Day", "source": "ours", "moodOffset": 2, "durationDays": 1, "trigger": "Soaked", "description": "Water in my ears, water in my boots. First time I've been cool since spring."},
+  {"defName": "NamesRead", "label": "heard the names read", "source": "ours", "moodOffset": 6, "durationDays": 10, "trigger": "NamesRead", "description": "They read out the one I lost, and nobody coughed or looked away. It helped more than I thought it would.", "note": "Count Night, those who miss somebody who is dead."},
+  {"defName": "LeftAtTheVows", "label": "left at the vows", "source": "ours", "moodOffset": -14, "durationDays": 12, "trigger": "LeftAtTheVows", "description": "In front of everyone. The food was already on the table."},
+  {"defName": "WalkedOut", "label": "walked out of my wedding", "source": "ours", "moodOffset": -4, "durationDays": 6, "trigger": "WalkedOut", "description": "I couldn't. I opened my mouth and I couldn't. Better there than ten years on."}
+]

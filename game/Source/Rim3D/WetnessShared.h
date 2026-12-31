@@ -26,6 +26,8 @@ namespace WetnessShared
 	constexpr float OpenSky = -1000.0f;
 	/** Custom primitive data slot of a worn mesh's wetness (the MakeHuman materials' MhAddWetness uses the same). */
 	constexpr int32 WornDataIndex = 12;
+	/** The same slot on anything else says it is wet by itself, whatever the weather: 0 dry .. 1 wet (a fresh egg). */
+	constexpr int32 OwnDataIndex = WornDataIndex;
 	/** Per-instance custom data slot of a building's damage look (0 whole .. 1 nearly gone; docs/design/destruction.md):
 	 * UBuildingSubsystem writes it, the materials patched by -run=WetLook read it (0 for anything else). */
 	constexpr int32 DamageDataIndex = 7;

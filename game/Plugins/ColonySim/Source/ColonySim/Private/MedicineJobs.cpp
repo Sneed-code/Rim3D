@@ -6,6 +6,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/FieldCare.h"
 #include "ColonySim/Fighters.h"
@@ -45,19 +46,21 @@ constexpr uint8_t kMedTendGotoPatientStep = 2;
 constexpr uint8_t kMedRescueGotoStep = 0;
 // How close (metres) a doctor must be to its patient to tend it, or a rescuer to lift it.
 constexpr float kMedReach = 1.8f;
+// Whoever takes somebody up in both arms kneels this far from them (metres), and goes there by so much a step.
+constexpr float kMedKneelAt = 0.62f;
+constexpr float kMedNearly = 0.04f;
 // How often (game seconds) a pawn on a droppable job looks for emergency work.
 constexpr int64_t kMedEmergencyEvery = 10;
 
+// Another level counts as some way further (levels.md), so nobody tends or lifts somebody through a floor.
 float medDistSq(const Position& a, const Position& b) {
-    const float dx = a.x - b.x;
-    const float dy = a.y - b.y;
-    return dx * dx + dy * dy;
+    return levelDistSq(a.x - b.x, a.y - b.y, a.level - b.level);
 }
 
 float medDistSq(const Position& a, CellPos c) {
     const float dx = a.x - (static_cast<float>(c.x) + 0.5f);
     const float dy = a.y - (static_cast<float>(c.y) + 0.5f);
-    return dx * dx + dy * dy;
+    return levelDistSq(dx, dy, a.level - c.level);
 }
 
 }  // namespace
@@ -133,10 +136,10 @@ bool JobSystem::thinkEmergency(Entity pawn, Job& out) {
     if (needs != nullptr && (needs->rest < rules_.restTiredBelow || needs->food < rules_.foodRavenousBelow)) {
         return false;
     }
-    const Position& at = reg.get<Position>(pawn);
     bool someone = false;
     for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-        if (patient == pawn || pos.level != at.level || health.dead || !reg.all_of<Worker>(patient) || reg.all_of<ColonyMech>(patient)) {
+        (void)pos;
+        if (patient == pawn || health.dead || !reg.all_of<Worker>(patient) || reg.all_of<ColonyMech>(patient)) {
             continue;
         }
         const Faction* faction = reg.try_get<Faction>(patient);
@@ -182,6 +185,12 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
     if (!health_.woundsNeedTending(pawn)) {
         return false;
     }
+    // Starving and not bleeding: it eats first. With fifty bruises tending takes hours, and one starved over it.
+    const Needs* needs = reg.try_get<Needs>(pawn);
+    if (needs != nullptr && needs->food < rules_.foodRavenousBelow && now() >= needs->foodSearchAfter && !health_.urgentlyNeedsTending(pawn) &&
+        findFood(pawn, out)) {
+        return true;
+    }
     out = Job{};
     out.type = JobType::TendPatient;
     out.thing = pawn;
@@ -192,7 +201,7 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
 bool JobSystem::tooRiskyToReach(Entity pawn, Entity patient) const {
     const Position* at = things_.registry().try_get<Position>(patient);
     return dangerNear_ && at != nullptr && pawn != patient && !lyingInBed(patient) &&
-           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(at->x, at->y);
+           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(*at);
 }
 
 bool JobSystem::needsRescue(Entity pawn) const {
@@ -208,8 +217,8 @@ bool JobSystem::needsRescue(Entity pawn) const {
     if (reg.all_of<HandCarried>(pawn)) {
         return false;  // the player's colonist has it on its back (pawn-carry.md)
     }
-    if (reg.any_of<Held, Thrown>(pawn)) {
-        return false;  // in a beast's jaws or still in the air (thrown-bodies.md)
+    if (reg.any_of<Held, Thrown, ExecutionVictim>(pawn)) {
+        return false;  // in a beast's jaws, still in the air (thrown-bodies.md) or in an executioner's hands (executions.md)
     }
     return health.downed && !health.dead && (faction == nullptr || faction->id == kPlayerFaction || reg.all_of<Prisoner>(pawn)) &&
            bedUnder(pawn) == kNoEntity && rescuerOf(reg, pawn) == kNoEntity;  // a fighter fetching it to cover (F10)
@@ -247,7 +256,7 @@ bool JobSystem::findPatientBed(Entity patient, Entity helper, bool medicalOnly, 
                 continue;
             }
             const CellPos c{rect.minX + i % rect.sizeX, rect.minY + i / rect.sizeX, rect.level};
-            if (c.level != at.level || !map_.walkable(c) || bedOccupied(c, patient) ||
+            if (!map_.walkable(c) || bedOccupied(c, patient) ||
                 reservedByOther(JobTarget{kNoEntity, c}, helper) || avoiding(helper, JobTarget{candidate, CellPos{}}) ||
                 !canReach(from, c)) {
                 continue;
@@ -601,6 +610,17 @@ bool JobSystem::failCheckRescue(Entity, Job& job, std::string& why) {
     return true;
 }
 
+bool JobSystem::carriesInFront(Entity pawn, const Job& job) const {
+    const entt::registry& reg = things_.registry();
+    if (job.type == JobType::CapturePrisoner) {
+        return frontCapture_;
+    }
+    const Fighter* fighter = reg.try_get<Fighter>(pawn);
+    const Position* at = reg.try_get<Position>(pawn);
+    const bool fights = (fighter != nullptr && fighter->drafted) || (dangerNear_ && at != nullptr && dangerNear_(*at));
+    return fights ? frontInDanger_ : frontRescue_;
+}
+
 JobSystem::StepResult JobSystem::liftPawn(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     const Position& at = reg.get<Position>(pawn);
@@ -620,10 +640,42 @@ JobSystem::StepResult JobSystem::liftPawn(Entity pawn, Job& job, std::string& wh
     }
     // A person is lifted onto the back over the carry's lift time, standing still (pawn-carry.md); a corpse goes up at once.
     const bool timed = liftSteps_ > 0 && (job.type == JobType::Rescue || job.type == JobType::CapturePrisoner);
-    if (timed && job.progress < static_cast<float>(liftSteps_)) {
-        if (Mover* own = reg.try_get<Mover>(pawn)) {
+    if (timed && job.progress <= 0.0f) {
+        job.count = carriesInFront(pawn, job) ? 1 : 0;
+    }
+    if (timed && job.progress < static_cast<float>(job.count == 1 ? frontLiftSteps_ : liftSteps_)) {
+        Mover* own = reg.try_get<Mover>(pawn);
+        if (own != nullptr) {
             own->vx = 0.0f;
             own->vy = 0.0f;
+        }
+        if (job.count == 1) {
+            // Right before them, looking at them: the last steps, then it kneels down.
+            Position& mine = reg.get<Position>(pawn);
+            const float dx = there.x - mine.x;
+            const float dy = there.y - mine.y;
+            const float far = std::sqrt(dx * dx + dy * dy);
+            Posture* posture = reg.try_get<Posture>(pawn);
+            if (posture != nullptr && far > 0.05f && job.progress <= 0.0f) {
+                posture->facingX = dx / far;
+                posture->facingY = dy / far;
+            }
+            if (job.progress <= 0.0f && std::fabs(far - kMedKneelAt) > kMedNearly) {
+                const float goes = std::clamp(far - kMedKneelAt, -kMedNearly, kMedNearly);
+                const float wayX = far > 0.05f ? dx / far : posture != nullptr ? posture->facingX : 1.0f;
+                const float wayY = far > 0.05f ? dy / far : posture != nullptr ? posture->facingY : 0.0f;
+                const float x = mine.x + wayX * goes;
+                const float y = mine.y + wayY * goes;
+                if (map_.walkable(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), mine.level})) {
+                    if (own != nullptr) {
+                        own->vx = wayX * goes;
+                        own->vy = wayY * goes;
+                    }
+                    mine.x = x;
+                    mine.y = y;
+                    return StepResult::Running;
+                }
+            }
         }
         job.progress += 1.0f;
         return StepResult::Running;
@@ -658,7 +710,7 @@ JobSystem::StepResult JobSystem::layPawn(Entity pawn, Job& job, std::string& why
     entt::registry& reg = things_.registry();
     Position& there = reg.get<Position>(job.thing);
     // Set down over the carry's lay time, still on the back until then (pawn-carry.md).
-    if (laySteps_ > 0 && job.progress < static_cast<float>(laySteps_)) {
+    if (laySteps_ > 0 && job.progress < static_cast<float>(job.count == 1 ? frontLaySteps_ : laySteps_)) {
         there = reg.get<Position>(pawn);
         if (Mover* own = reg.try_get<Mover>(pawn)) {
             own->vx = 0.0f;

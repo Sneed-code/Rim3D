@@ -21,6 +21,49 @@ OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/desig
 SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
 
 EXCEPTIONS = {
+    "Gun_DroppedStone": "a stone a flyer lets go, thrown by the sim and never held (Rules/FlightRules stone)",
+    "Chitinid_Queen": "she lives in the great insect lair, made with the map (LairRules, docs/design/insect-lair.md)",
+    "PartyGuess": "it follows the Party Line's biggest raids (Factions `brings`, docs/design/party-line.md)",
+    "PartyCradle": "it follows the Party Line's raids (Factions `brings`, docs/design/party-line.md)",
+    "PorchLight": "it comes by itself at night (Incidents PorchLight, docs/design/haunts.md)",
+    "Clatter": "it comes by itself at night (Incidents Clatter, docs/design/haunts.md)",
+    "WidowFig": "it stands in the jungle and waits (Incidents WidowFig, docs/design/haunts.md)",
+    "OnlookerYoung": "it comes by itself at night (Incidents OnlookerYoung, docs/design/onlooker.md)",
+    "Onlooker": "it comes by itself at night (Incidents Onlooker, docs/design/onlooker.md)",
+    "OnlookerOld": "it comes by itself at night (Incidents OnlookerOld, docs/design/onlooker.md)",
+    "Tor": "it comes by itself (Incidents Tor, docs/design/haunts.md)",
+    "Firebox": "it comes by itself (Incidents Firebox, docs/design/haunts.md)",
+    "Hogshead": "it comes by itself (Incidents Hogshead, docs/design/haunts.md)",
+    "Slip": "it comes by itself (Incidents Slip, docs/design/haunts.md)",
+    "Gutterfiend": "it stands and waits (Incidents Gutterfiend, docs/design/haunts.md)",
+    "OldGrowth": "it stands and waits (Incidents OldGrowth, docs/design/haunts.md)",
+    "Slagheart": "it comes by itself (Incidents Slagheart, docs/design/haunts.md)",
+    "Calving": "it comes by itself (Incidents Calving, docs/design/haunts.md)",
+    "Fulgurite": "it comes by itself (Incidents Fulgurite, docs/design/haunts.md)",
+    "SpiderHuntsmanYoung": "it comes by itself (Incidents SpiderHuntsmanYoung, docs/design/dungeon-monsters.md)",
+    "SpiderHuntsman": "it comes by itself (Incidents SpiderHuntsman, docs/design/dungeon-monsters.md)",
+    "SpiderWidow": "it comes by itself (Incidents SpiderWidow, docs/design/dungeon-monsters.md)",
+    "SpiderPale": "it comes by itself (Incidents SpiderPale, docs/design/dungeon-monsters.md)",
+    "MimicChest": "it comes by itself (Incidents MimicChest, docs/design/dungeon-monsters.md)",
+    "MimicCrate": "it comes by itself (Incidents MimicCrate, docs/design/dungeon-monsters.md)",
+    "SlimeCubeSmall": "it comes by itself (Incidents SlimeCubeSmall, docs/design/dungeon-monsters.md)",
+    "SlimeCube": "it comes by itself (Incidents SlimeCube, docs/design/dungeon-monsters.md)",
+    "SlimeOozeSmall": "it comes by itself (Incidents SlimeOozeSmall, docs/design/dungeon-monsters.md)",
+    "SlimeOoze": "it comes by itself (Incidents SlimeOoze, docs/design/dungeon-monsters.md)",
+    "SlimeTar": "it comes by itself (Incidents SlimeTar, docs/design/dungeon-monsters.md)",
+    "TrollYoung": "it comes by itself (Incidents TrollYoung, docs/design/troll.md)",
+    "Troll": "it comes by itself (Incidents Troll, docs/design/troll.md)",
+    "TrollWar": "it comes by itself (Incidents TrollWar, docs/design/troll.md)",
+    "TrollRiver": "it comes by itself (Incidents TrollRiver, docs/design/troll.md)",
+    "Wraith": "it comes by itself (Incidents Wraith, docs/design/undead.md)",
+    "Skeleton": "it comes by itself (Incidents Skeleton, docs/design/undead.md)",
+    "DeadGuard": "it comes by itself (Incidents DeadGuard, docs/design/undead.md)",
+    "DeadKnight": "it comes by itself (Incidents DeadKnight, docs/design/undead.md)",
+    "Lich": "it comes by itself (Incidents Lich, docs/design/undead.md)",
+    "Mindleech": "it comes by itself (Incidents Mindleech, docs/design/dungeon-monsters.md)",
+    "MindElder": "it comes by itself (Incidents MindElder, docs/design/dungeon-monsters.md)",
+    "MindHusk": "it comes by itself (Incidents MindHusk, docs/design/dungeon-monsters.md)",
+    "Undertow": "it comes up out of the water at night (Incidents Undertow, docs/design/haunts.md)",
     "CrudeOil": "pump jacks and tanks fill its drums (docs/design/oil.md)",
     "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN, "SS_Berth": SHIPS_OWN, "SS_MedBed": SHIPS_OWN, "SS_Monitor": SHIPS_OWN,
     "SS_Stool": SHIPS_OWN, "SS_CrewSeat": SHIPS_OWN, "SS_MessTable": SHIPS_OWN, "SS_Stove": SHIPS_OWN, "SS_PasteMachine": SHIPS_OWN,
@@ -179,6 +222,9 @@ def grow(kinds, found):
                 found.add(name)
             if thing.get("designationCategory") and known(thing) and all(c in found for c in thing.get("costs") or {}):
                 found.add(name)
+        give([(gene.get("eggs") or {}).get("thing") for gene in kinds.get("Genes", {}).values()])  # laid by people (docs/design/egg-laying.md)
+        if kinds.get("Rules", {}).get("FishingRules"):  # caught from a bank with nothing in hand (docs/design/fishing.md)
+            give([name for name, thing in things.items() if thing.get("fish")])
         for name, recipe in kinds.get("Recipes", {}).items():
             made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products")) + as_list(recipe.get("mech"))
             if name in cooked or not (made or recipe.get("starshipSection")) or not known(recipe):

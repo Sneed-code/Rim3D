@@ -98,6 +98,8 @@ Rooms::Rooms(Map& map, Things& things, const DefDatabase& defs)
     isChair_.assign(defs.size(), 0);
     isStove_.assign(defs.size(), 0);
     holdsRoof_.assign(defs.size(), 0);
+    ceilingReach_.assign(defs.size(), 0);
+    farthestReach_ = std::clamp(numbers_.ceilingSupportCells, 0, 32);
     for (uint32_t i = 0; i < defs.size(); ++i) {
         const Def& d = defs.get(DefId{i});
         if (d.kind() != "Things" || d.text("category") != "Building") {
@@ -108,6 +110,11 @@ Rooms::Rooms(Map& map, Things& things, const DefDatabase& defs)
         isChair_[i] = d.flag("building.isSittable") ? 1 : 0;
         isStove_[i] = d.flag("building.isStove") ? 1 : 0;
         holdsRoof_[i] = d.flag("building.holdsRoof") ? 1 : 0;
+        if (holdsRoof_[i] != 0) {
+            const int own = static_cast<int>(d.number("building.ceilingReach", numbers_.ceilingSupportCells));
+            ceilingReach_[i] = static_cast<uint8_t>(std::clamp(own, 0, 32));
+            farthestReach_ = std::max(farthestReach_, static_cast<int>(ceilingReach_[i]));
+        }
     }
     const int reach = static_cast<int>(std::floor(numbers_.roofSupportRadius));
     const float r2 = numbers_.roofSupportRadius * numbers_.roofSupportRadius;
@@ -215,6 +222,23 @@ void Rooms::rebuild() {
             }
         }
         room.listedCells = static_cast<uint32_t>(cells_.size()) - room.firstCell;
+        if (room.bounds.level == Map::kDeepLevel) {
+            room.openToAir = true;  // the insect lair: never a room to roof
+        } else if (room.bounds.level == Map::kSkyLevel) {
+            // On a floating rock: a glade shut in by trees, or by lumps of ore alone, is no room.
+            bool built = false;
+            for (const CellPos& c : cellsOf(room)) {
+                for (const auto& n : kRoomsNeighbours) {
+                    const CellPos side{c.x + n[0], c.y + n[1], c.level};
+                    if ((n[0] != 0 && n[1] != 0) || !map_.inBounds(side)) {
+                        continue;
+                    }
+                    built = built || (map_.buildingAt(side) != kNoEntity && roofHolderAt(side));
+                    room.openToAir = room.openToAir || (map_.passage(side) == Passage::Blocked && map_.buildingAt(side) == kNoEntity);
+                }
+            }
+            room.openToAir = room.openToAir || !built;
+        }
         if (room.bounds.level > 0) {
             // An upper room that reaches the edge of its floor is open to the air.
             for (const CellPos& c : cellsOf(room)) {
@@ -243,6 +267,28 @@ void Rooms::levelRooms() {
     std::vector<CellPos> cells;
     std::vector<float> bases;
     for (const Room& room : rooms_) {
+        if (room.bounds.level == Map::kSkyLevel && !room.outdoors()) {
+            // On a floating rock nothing is dug: the floor is filled up to the walls' height, and the walls with it if the
+            // rock stands higher inside.
+            float base = std::nanf("");
+            cells.clear();
+            for (const CellPos& c : cellsOf(room)) {
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const CellPos side{c.x + dx, c.y + dy, c.level};
+                        if (map_.inBounds(side) && ((dx == 0 && dy == 0) || map_.buildingAt(side) != kNoEntity)) {
+                            cells.push_back(side);
+                            base = std::fmax(base, std::fmax(map_.skyBase(side), map_.skyCellTop(side)));
+                        }
+                    }
+                }
+            }
+            base = std::ceil(base * 100.0f - 0.01f) * 0.01f;
+            if (std::any_of(cells.begin(), cells.end(), [&](const CellPos& c) { return !(std::fabs(map_.skyBase(c) - base) < 0.005f); })) {
+                map_.fillSky(cells, base);
+            }
+            continue;
+        }
         if (room.bounds.level != 0 || room.outdoors()) {
             continue;
         }
@@ -329,26 +375,41 @@ bool Rooms::roofSupported(CellPos c) const {
     return false;
 }
 
-bool Rooms::ceilingSupported(CellPos below, const std::function<bool(CellPos)>* plannedHolderAt) const {
+bool Rooms::ceilingSupported(CellPos below, const std::function<DefId(CellPos)>* plannedHolderAt) const {
     if (!map_.inBounds(below)) {
         return false;
     }
-    const int reach = std::max(0, numbers_.ceilingSupportCells);
-    for (int dy = -reach; dy <= reach; ++dy) {
-        for (int dx = -reach; dx <= reach; ++dx) {
-            const CellPos n{below.x + dx, below.y + dy, below.level};
-            if (!map_.inBounds(n)) {
-                continue;
-            }
+    const int common = std::clamp(numbers_.ceilingSupportCells, 0, 32);
+    // Whether the holder at `n`, `far` cells off, carries a ceiling here.
+    const auto holds = [&](CellPos n, int far) {
             // A holder hanging off others reaches that much less far (structure-support.md); a planned one counts as
             // standing on its own (it waits to be built until it would).
-            if (roofHolderAt(n)) {
-                const int span = holderSpan(n);
-                if (span <= numbers_.structureSpanCells && std::max(std::abs(dx), std::abs(dy)) <= reach - span) {
+        if (roofHolderAt(n)) {
+            const Entity building = map_.buildingAt(n);
+            const int reach = map_.terrain(n) == Terrain::Rock || building == kNoEntity
+                                  ? common
+                                  : static_cast<int>(ceilingReach_[things_.registry().get<Thing>(building).def.value]);
+            if (far > reach) {
+                return false;
+            }
+            const int span = holderSpan(n);
+            return span <= numbers_.structureSpanCells && far <= reach - span;
+        }
+        if (plannedHolderAt == nullptr) {
+            return false;
+        }
+        const DefId planned = (*plannedHolderAt)(n);
+        return planned.valid() && planned.value < ceilingReach_.size() && far <= static_cast<int>(ceilingReach_[planned.value]);
+    };
+    // Outwards ring by ring: most ceilings are held by a wall close by.
+    for (int far = 0; far <= farthestReach_; ++far) {
+        for (int dy = -far; dy <= far; ++dy) {
+            const int step = std::abs(dy) == far || far == 0 ? 1 : 2 * far;
+            for (int dx = -far; dx <= far; dx += step) {
+                const CellPos n{below.x + dx, below.y + dy, below.level};
+                if (map_.inBounds(n) && holds(n, far)) {
                     return true;
                 }
-            } else if (plannedHolderAt != nullptr && (*plannedHolderAt)(n)) {
-                return true;
             }
         }
     }
@@ -375,7 +436,7 @@ void Rooms::refreshSpans() const {
     spanStamp_ = stamp;
     spans_.clear();
     std::vector<CellPos> holders;
-    for (const CellPos& c : map_.upperFloorCells()) {  // by level, then row: lower levels done first
+    for (const CellPos& c : map_.upperBuildingCells()) {  // by level, then row: lower levels done first
         if (roofHolderAt(c)) {
             holders.push_back(c);
         }
@@ -657,14 +718,14 @@ int Rooms::paintRoofArea(CellRect rect, RoofMark mark) {
 bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks) {
     const uint64_t perLevel = static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height());
     for (size_t i = 0; i < marks.size(); ++i) {
-        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kLevels) || marks[i].second == RoofMark::None ||
+        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kSkyLevel + 1) || marks[i].second == RoofMark::None ||
             (i > 0 && marks[i - 1].first >= marks[i].first)) {
             return false;
         }
     }
     marks_ = marks;
     ++roofAreaChanges_;
-    roofWork_.clear();  // worked out again at the next update, once the rooms are built
+    refreshRoofWork();
     return true;
 }
 
@@ -758,6 +819,23 @@ int Rooms::affectRoof(CellPos c) {
     built_ = false;  // the rooms' open-roof counts (indoors, outdoors) are worked out again at the next update
     refreshRoofWork();
     return count;
+}
+
+void Rooms::blowOff(const std::vector<CellPos>& cells) {
+    bool any = false;
+    for (const CellPos& c : cells) {
+        const auto found = std::find_if(thinCells_.begin(), thinCells_.end(), [&](const CellPos& t) { return t.x == c.x && t.y == c.y && t.level == c.level; });
+        if (found != thinCells_.end()) {
+            map_.roofSlot(c) = Roof::None;
+            thinCells_.erase(found);
+            any = true;
+        }
+    }
+    if (any) {
+        ++roofChanges_;
+        built_ = false;
+        refreshRoofWork();
+    }
 }
 
 bool Rooms::restoreThinRoofs(const std::vector<CellPos>& cells) {

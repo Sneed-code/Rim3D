@@ -18,10 +18,12 @@
 #include "HudIcons.h"
 #include "HudLayout.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Areas.h"
@@ -374,7 +376,7 @@ void UPanelsSubsystem::PawnLogEvent(const colony::Sim& Sim, const colony::Event&
 			}
 			else
 			{
-				const FString How = Event.message == "blocked" || Event.message == "dodged" || Event.message == "deflected" ? FString(UTF8_TO_TCHAR(Event.message.c_str())) : FString(TEXT("missed"));
+				const FString How = Event.message == "blocked" || Event.message == "parried" || Event.message == "dodged" || Event.message == "deflected" ? FString(UTF8_TO_TCHAR(Event.message.c_str())) : FString(TEXT("missed"));
 				Text = How == TEXT("missed") ? FString::Printf(TEXT("%s swung at %s and missed."), *Who, *Whom)
 											 : FString::Printf(TEXT("%s %s %s's blow."), *Whom, *How, *Who);
 			}
@@ -502,12 +504,29 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 	if (ImGui::Begin("##PawnInspect", nullptr, PiFlags()))
 	{
 		++Stats.ColonistPanelFrames;
-		// "Sass, Colonist" large, with the info button at the right.
+		// "Sass, farmer" large, with the info button at the right.
 		ColonyHud::PushLarge();
 		PiText(PiName(Colonist, false));
 		ImGui::SameLine(0.0f, 0.0f);
-		PiText(View.dead ? TEXT(", dead") : TEXT(", colonist"), ColonyHud::TextDim());
-		ColonyHud::PopLarge();
+		// What they are by the work they do most (sneed 2026-12-24, job-titles.md): "Sass, farmer".
+		const FString JobTitle = JobTitleText::After(Sim, View.id);
+		const FString After = View.dead ? FString(TEXT(", dead")) : JobTitle.IsEmpty() ? FString(TEXT(", colonist")) : JobTitle;
+		// A long one ("Montgomery, slave animal handler") in ordinary letters, so it never runs under the buttons.
+		const float AfterRoom = Width - ImGui::GetCursorPosX() - ImGui::CalcTextSize(" i  x ").x - 40.0f * Scale;
+		const bool bLargeAfter = ImGui::CalcTextSize(TCHAR_TO_UTF8(*After)).x <= AfterRoom;
+		if (!bLargeAfter)
+		{
+			ColonyHud::PopLarge();
+		}
+		PiText(After, ColonyHud::TextDim());
+		if (bLargeAfter)
+		{
+			ColonyHud::PopLarge();
+		}
+		if (!View.dead && !JobTitle.IsEmpty())
+		{
+			ColonyHud::Tip(JobTitleText::Tip());
+		}
 		// Right-aligned inside the box's padding: both small buttons and the gap between them.
 		{
 			const ImGuiStyle& Style = ImGui::GetStyle();
@@ -834,6 +853,12 @@ void UPanelsSubsystem::DrawPawnNeeds(USimSubsystem& Bridge, const colony::ThingV
 		Need(TEXT("Recreation"), View.joy, Cyan, BarWide);
 		Need(TEXT("Comfort"), View.comfort, Cyan, BarWide);
 		Need(TEXT("Outdoors"), View.outdoors, Cyan, BarWide);
+		if (View.beltHolds > 0.0f)
+		{
+			PiBar(TEXT("Shield"), View.beltFill, View.beltUp ? ImVec4(0.30f, 0.66f, 1.0f, 1.0f) : ImVec4(0.32f, 0.42f, 0.52f, 1.0f), BarWide, Scale, {}, ShieldBeltText::Charge(View, false));
+			ColonyHud::Tip(TEXT("The worn shield belt's charge: ranged damage it can still stop. Up only with a melee weapon or bare hands. Empty, it breaks and takes five minutes to come back."));
+			ImGui::Dummy(ImVec2(1.0f, 6.0f * Scale));
+		}
 		if (View.libido >= 0.0f)
 		{
 			Need(TEXT("Libido"), View.libido, Cyan, BarWide);
@@ -886,6 +911,8 @@ void UPanelsSubsystem::DrawPawnBio(USimSubsystem& Bridge, const colony::ThingVie
 	const float Grow = FMath::Max(1.0f, ColonyHud::TextGrow());
 	ColonyHud::PushLarge();
 	PiText(PiName(Colonist, true));
+	ImGui::SameLine(0.0f, 0.0f);
+	PiText(JobTitleText::After(Sim, View.id), ColonyHud::TextDim());
 	ColonyHud::PopLarge();
 	PiText(FString::Printf(TEXT("%s, age %d"), Colonist.female ? TEXT("Female") : TEXT("Male"), Colonist.age));
 	ImGui::Dummy(ImVec2(1.0f, 6.0f * Scale));
@@ -1122,6 +1149,12 @@ void UPanelsSubsystem::DrawPawnSocial(USimSubsystem& Bridge, const colony::Thing
 		if (const colony::Bond* Bond = Social.bondBetween(View.id, Other))
 		{
 			Row.Relation = PiCapF(PiWords(colony::bondKindName(Bond->kind)));
+			// The bond is the same for both; the man of the two is the partner (docs/design/concubines.md).
+			const colony::Colonist* OtherRecord = Sim.colonistOf(Other);
+			if (Bond->kind == colony::BondKind::Concubine && OtherRecord && !OtherRecord->female)
+			{
+				Row.Relation = TEXT("Partner");
+			}
 		}
 		else if (Social.rival(View.id, Other))
 		{

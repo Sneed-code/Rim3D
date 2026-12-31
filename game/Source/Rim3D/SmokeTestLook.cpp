@@ -22,8 +22,10 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "ToneLook.h"
 #include "WindowLightSubsystem.h"
 #include "SnowSubsystem.h"
+#include "TextureReport.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
@@ -64,6 +66,8 @@ namespace
 		colony::CellPos Home = colony::CellPos{128, 128, 0};
 		colony::CellPos Room = colony::CellPos{128, 128, 0};
 		bool bRoomBuilt = false;
+		/** The player's own tone curve, put back after the pictures of all three. */
+		int32 Tone = ToneLook::Default;
 		uint32 CloseUpPawn = 0;
 		bool bCloseUpFramed = false;
 		/** The exposure (EV100) each shot was taken at, for the notes. */
@@ -204,6 +208,40 @@ void USmokeTestSubsystem::BuildLookPhases()
 		Notes.Add(FString::Printf(TEXT("%s: %02d:%02d day %.1f, sun %.1f deg %.0f lux, moon %.2f lux, sky light %.2f, fog %.4f, exposure EV %.2f"), Shot,
 			FMath::FloorToInt32(K.Hour), FMath::FloorToInt32(FMath::Frac(K.Hour) * 60.0f), K.DayOfYear, K.SunElevation, K.SunLux, K.MoonLux, K.SkyLightIntensity,
 			K.FogDensity, Exposure()));
+	};
+
+	// The shot just taken once more through each tone curve (Settings > Graphics "Picture"), so sneed can compare them on the
+	// same spot: tone_<spot>_unreal, _natural, _film. Only a console variable changes, the view stays.
+	State->Tone = static_cast<int32>(ToneLook::Wanted());
+	const auto ToneShots = [=, this](const TCHAR* Spot, bool bRoofs)
+	{
+		const TCHAR* const ToneNames[] = {TEXT("unreal"), TEXT("natural"), TEXT("film")};
+		for (int32 Tone = 0; Tone < 3; ++Tone)
+		{
+			FPhase Curve;
+			Curve.Name = FString::Printf(TEXT("tone_%s_%s"), Spot, ToneNames[Tone]);
+			Curve.WarmupSeconds = 1.0f;
+			Curve.MeasureSeconds = 1.0f;
+			const FString ShotName = Curve.Name;
+			Curve.Setup = [=]()
+			{
+				LookSmokeSet(ToneLook::Variable, static_cast<float>(Tone));
+				LookSmokeSet(TEXT("Terrain.Roofs"), bRoofs ? 1.0f : -1.0f);
+			};
+			Curve.Verify = [=, this]()
+			{
+				const USkySubsystem* S = Sky();
+				const FPostProcessSettings* Post = S ? S->GetPostProcess() : nullptr;
+				const bool bTable = Post && Post->bOverride_ColorGradingLUT && Post->ColorGradingLUT;
+				if (!Post || static_cast<int32>(S->GetToneLook()) != Tone || bTable != (Tone != 0))
+				{
+					Fail(FString::Printf(TEXT("%s: tone curve %d wanted, %d drawn, table %d"), *ShotName, Tone, S ? static_cast<int32>(S->GetToneLook()) : -1, bTable ? 1 : 0));
+				}
+				LookSmokeSet(ToneLook::Variable, static_cast<float>(State->Tone));
+				LookSmokeSet(TEXT("Terrain.Roofs"), -1.0f);
+			};
+			Phases.Add(MoveTemp(Curve));
+		}
 	};
 
 	// The sim, the colony's home, a room with lamps, then the clock run on to 10:00 so the colonists are up.
@@ -446,6 +484,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 	};
 	Low.Verify = [=]() { NoteShot(TEXT("overseer_low")); };
 	Phases.Add(MoveTemp(Low));
+	ToneShots(TEXT("day"), false);
 
 	// 3. A colonist close up: head and shoulders from in front, at ten in the morning.
 	FPhase Close;
@@ -518,6 +557,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Room));
+	ToneShots(TEXT("indoors"), true);
 
 	// 5. Dusk: the low sun in the west, seen from a little above the field east of the room.
 	FPhase Dusk;
@@ -542,6 +582,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Dusk));
+	ToneShots(TEXT("dusk"), false);
 
 	// 6. A rainy night: an hour of rain, the overseer over the room with its lamps lit.
 	FPhase Rain;
@@ -640,6 +681,7 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Night));
+	ToneShots(TEXT("night"), false);
 
 	// 8. The walls (L4): the sample wall of every building stuff, from the west at noon.
 	FPhase Walls;
@@ -714,6 +756,38 @@ void USmokeTestSubsystem::BuildLookPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Sunbeams));
+
+	// 8c2. Shade: the room's dark corner by day, with Unreal's own bounced light at High and then with ours. Pictures to compare, no verdict.
+	for (const bool bOurs : {false, true})
+	{
+		FPhase Shade;
+		Shade.Name = bOurs ? TEXT("shade_ours") : TEXT("shade_unreal");
+		Shade.WarmupSeconds = 4.0f;
+		Shade.MeasureSeconds = 2.0f;
+		Shade.Setup = [=, this]()
+		{
+			SetClock(8.5f, LookSmokeMidsummer);
+			// 2: ours in a test too (a test keeps Unreal's lighter numbers otherwise).
+			LookSmokeSet(TEXT("Look.FineLight"), bOurs ? 2.0f : 0.0f);
+			const FVector To = CellWorld(static_cast<float>(State->Room.x) + 5.0f, static_cast<float>(State->Room.y) + 0.8f, 60.0);
+			const FVector From = CellWorld(static_cast<float>(State->Room.x) + 2.2f, static_cast<float>(State->Room.y) + 3.4f, 170.0);
+			ViewFrom(From, (To - From).Rotation());
+		};
+		const FString ShadeName = Shade.Name;
+		Shade.Verify = [=, this]()
+		{
+			NoteShot(*ShadeName);
+			if (bOurs)
+			{
+				// Told, not judged: how much the textures of this map want, and whether the pool holds them.
+				const TextureReport::FFigures T = TextureReport::Measure(40);
+				Notes.Add(FString::Printf(TEXT("textures: %d, %.0f MB loaded (%.0f MB fixed), pool %.0f MB, wanted at most %.0f MB: %s"), T.Textures, T.LoadedMB, T.FixedMB, T.PoolMB,
+					T.MostWantedMB, T.Fits() ? TEXT("fits") : TEXT("TOO SMALL")));
+				LookSmokeSet(TEXT("Look.FineLight"), 1.0f);
+			}
+		};
+		Phases.Add(MoveTemp(Shade));
+	}
 
 	// 8d, 8e. The same view with thinner and thicker dust (tests for tuning indoorDust.extinction).
 	for (const float Times : {4.0f, 30.0f})

@@ -51,17 +51,34 @@ The same gaits, chosen by what they do:
 
 The legs walk below `aiWalkBelow` (2.6 m/s) and run above it, unless sprinting. Animals keep their own speeds.
 
+## Shooting slows you down
+
+sneed, 2026-12-28. A tick box on Settings > Controls, off by default, for the colonist you play, in first and third person.
+
+- Every shot of your own gun, bow or launcher brings you down to 25% of your **running** pace (35% of the pace, a little
+  under a walk). Walking and sprinting come down to the same pace, so walking is not slowed twice. Two sliders: how much
+  slower (10 to 95%, 75% by default) and how long after the last shot (0.1 to 2 seconds, 0.4 by default).
+- With an automatic weapon the pause between two bursts is still shooting while the trigger is held; reloading and an empty
+  weapon end it. Drawing a bow without letting go doesn't slow you.
+- A sprint is interrupted, not switched off: it goes on after the delay. Meanwhile no stamina is spent on it.
+- Grenades, spells and the guns of what you ride don't count.
+
+Unreal only (`AProtagonistPawn::NoteOwnShot`, `KeepShotSlow`, `Move`), since the player's pace is chosen there; the sim is
+sent the walk gait meanwhile, so the legs walk. Smoke `firstperson`, phase `firstperson_shotslow` (only writes its numbers down so far).
+
 ## Footwork on screen
 
 - **The legs follow the gait.** Motion matching searches only the gait's databases (`PawnGaitOfName`: walk, run or sprint
-  loops and stops) and never keeps a clip of another gait (`PawnMotionClipBanned`). The play rate follows the body's real
-  speed so planted feet don't slide, up to 1.8 times for running and sprinting (`PawnMotionMatchRateMaxFast`; the
-  sample's run and sprint clips are slower than 6.4 and 9.7 m/s), with the walking foot locks as before.
+  loops and stops) and never keeps a clip of another gait (`PawnMotionClipBanned`). For a repeating stride, the play rate is the actual ground speed divided by the
+  animation's root distance per second scaled by the pawn's height, clamped to 0.25?2.5 times. Ground speed comes from the actor's horizontal
+  displacement after smoothing, divided by elapsed game time. That covers strafing, backing up and separation
+  from other fighters even when the mover reports zero. Starts and stops still use motion matching. During
+  a push the legs respond faster and follow the push instead of a route the pawn was following before the hit.
 - **The top acts on its own.** Holding a weapon, a raised shield or block and swings play on the upper body over the
   gait's legs (docs/design/body-motion.md "Upper-body clips"), so the guard stays up through a walk and the sword stays
   down through a sprint.
 - **Attack steps, dives and pushes** move the whole body in the sim with collision sweeps ([body-motion.md](body-motion.md)),
-  never through anyone; the legs play the clip's own steps and blend back into the gait after.
+  never through anyone; a full stagger plays its own steps. Added travel uses the gait underneath the upper body.
 
 ## Crouching (C)
 

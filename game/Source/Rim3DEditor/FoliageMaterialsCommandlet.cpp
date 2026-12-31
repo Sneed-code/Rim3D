@@ -19,6 +19,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionObjectPositionWS.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionTransform.h"
@@ -49,13 +50,39 @@ namespace
 	// 2. branches bob: the further out from the trunk and the higher, the more (Branch), each part at its own phase;
 	// 3. leaves flutter: a small fast shiver on leaf materials (Leaf).
 	// Hang 1 turns it upside down for vines, held at their top (O) and swinging below it.
+	// Strand 1 is a root or vine drawn as one long tube (the floating rocks'): S.x is how far that point of it swings in a
+	// fresh breeze, in cm, S.y its own pace.
 	// P is the pixel's world position, O the plant's foot, T the time, Up the plant's local up in world space (its
 	// length is the instance's scale), H its height in cm unscaled. Returns the offset in world cm.
 	const TCHAR* const FolWindCode = TEXT(
 		"float s = A.z * Amount;\n"
-		"if (s <= 0.0001) return float3(0, 0, 0);\n"
 		"float2 dir = A.xy;\n"
+		// A twister or a cyclone near by (UWindSubsystem, the shape is ColonySim/CycloneWind.h's): StormA its middle, core and end in world
+		// cm, StormB how hard it blows (as A.z is counted), which way round, how wide a kind it is, and 1 if it only draws in (a singularity). Plants lie down round it, or towards it.
+		"if (StormB.x > 0.001 && Amount > 0.0) {\n"
+		"  float2 sd = O.xy - StormA.xy;\n"
+		"  float sr = max(length(sd), 1.0);\n"
+		"  float ss = sr / max(StormA.z, 1.0);\n"
+		"  float se = StormA.w / max(StormA.z, 1.0);\n"
+		"  if (ss < se) {\n"
+		"    float st = saturate((ss - 1.0) / max(se - 1.0, 0.01));\n"
+		"    float sw1 = ss <= 1.0 ? ss * ss * (3.0 - 2.0 * ss) : lerp(1.0 / ss, 1.0 / sqrt(ss), StormB.z) * (1.0 - st * st);\n"
+		"    float si = max(0.42 * saturate((ss - 0.8) / 0.6), saturate(StormB.w));\n"
+		"    float2 sn = sd / sr;\n"
+		"    float2 sv = dir * s + (float2(-sn.y, sn.x) * StormB.y * sqrt(1.0 - si * si) - sn * si) * (StormB.x * sw1 * Amount);\n"
+		"    s = min(length(sv), 6.0);\n"
+		"    dir = sv / max(length(sv), 0.0001);\n"
+		"  }\n"
+		"}\n"
+		"if (s <= 0.0001) return float3(0, 0, 0);\n"
 		"float2 side = float2(-dir.y, dir.x);\n"
+		"if (Strand > 0.5) {\n"
+		"  float sg = saturate(0.5 + 0.5 * sin(dot(P.xy, dir) * B.x - A.w));\n"
+		"  float sp = min(s * (1.0 + B.y * sg * sg * sg), 3.0) * S.x;\n"
+		"  float sf = 0.7 + 0.6 * S.y;\n"
+		"  float sw = 0.7 * sin(T * sf + S.y * 6.28 - P.z * 0.002) + 0.3 * sin(T * sf * 2.3 + S.y * 11.0 - P.z * 0.004);\n"
+		"  return float3(dir * (sp * (0.5 + 0.5 * sw)) + side * (sp * 0.35 * sin(T * sf * 0.8 + S.y * 9.0)), 0.0);\n"
+		"}\n"
 		"float Hc = max(H * max(length(Up), 0.01), 10.0);\n"
 		"float h = max((P.z - O.z) * (1.0 - 2.0 * Hang), 0.0);\n"
 		"float hn = saturate(h / Hc);\n"
@@ -72,7 +99,7 @@ namespace
 		"if (d > dmax) { lean *= dmax / max(d, 0.001); d = dmax; }\n"
 		"float3 off = float3(lean, (2.0 * Hang - 1.0) * d * d / max(2.0 * h, 1.0));\n"
 		"float rn = saturate(length(P.xy - O.xy) / (0.35 * Hc));\n"
-		"float bw = Branch * rn * sqrt(rn) * (0.3 + 0.7 * hn);\n"
+		"float bw = Branch * rn * sqrt(rn) * (0.3 + 0.7 * hn) * saturate(h / (0.06 * Hc));\n"  // roots and buttresses hold still
 		"float bp = dot(P, float3(0.021, 0.017, 0.013)) + ph;\n"
 		"float bob = 0.7 * sin(T * f * 2.6 + bp) + 0.3 * sin(T * f * 4.5 + bp * 1.3);\n"
 		"float ba = bw * min(push, 3.0) * (4.0 + 0.008 * Hc);\n"
@@ -224,9 +251,12 @@ namespace
 	}
 
 	/** MPC_Wind: WindA and WindB (UWindSubsystem). The default is a gentle breeze along +Y with no gust waves moving. The
-	 *  touches live in it too, as a material may read two collections at most. */
+	 *  touches live in it too, as a material may read two collections at most; so does the loose cloth's clock (ClothShared.h,
+	 *  UClothSubsystem), hanging still until the game says otherwise. */
 	UMaterialParameterCollection* FolWindCollection()
 	{
+		FolCollection(TEXT("MPC_Wind"), {TEXT("ClothGo")}, FLinearColor(0.0f, 0.0f, 1.0f, 0.0f));
+		FolCollection(TEXT("MPC_Wind"), {TEXT("StormA"), TEXT("StormB")}, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 		return FolCollection(TEXT("MPC_Wind"), {TEXT("WindA"), TEXT("WindB")}, FLinearColor(0.0f, 1.0f, 0.6f, 0.0f));
 	}
 
@@ -256,6 +286,8 @@ namespace
 		FolInput(Wind, TEXT("T"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTime::StaticClass(), -800, Y + 120));
 		FolInput(Wind, TEXT("A"), FolCollectionParam(Material, Collection, TEXT("WindA"), Y + 180));
 		FolInput(Wind, TEXT("B"), FolCollectionParam(Material, Collection, TEXT("WindB"), Y + 240));
+		FolInput(Wind, TEXT("StormA"), FolCollectionParam(Material, Collection, TEXT("StormA"), Y + 840));
+		FolInput(Wind, TEXT("StormB"), FolCollectionParam(Material, Collection, TEXT("StormB"), Y + 900));
 		// The plant's up axis in the world: its length is the instance's scale (plants are scaled to their fit height).
 		auto* UpConst = Cast<UMaterialExpressionConstant3Vector>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionConstant3Vector::StaticClass(), -1000, Y + 300));
 		UpConst->Constant = FLinearColor(0.0f, 0.0f, 1.0f);
@@ -270,6 +302,10 @@ namespace
 		FolInput(Wind, TEXT("Leaf"), FolScalar(Material, TEXT("Leaf"), 1.0f, Y + 540));
 		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 600));
 		FolInput(Wind, TEXT("Hang"), FolScalar(Material, TEXT("Hang"), 0.0f, Y + 660));
+		FolInput(Wind, TEXT("Strand"), FolScalar(Material, TEXT("Strand"), 0.0f, Y + 720));
+		auto* Swing = Cast<UMaterialExpressionTextureCoordinate>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -800, Y + 780));
+		Swing->CoordinateIndex = 1;
+		FolInput(Wind, TEXT("S"), Swing);
 		return Wind;
 	}
 
@@ -358,9 +394,14 @@ namespace
 		// Colour (times a tint) and opacity from the albedo's alpha (UseOpacity 0 for plants made without one).
 		auto* Surface = FolCustom(Material, TEXT("FoliageSurface"), CMOT_Float4, TEXT(
 			"float3 c = lerp(A.rgb, dot(A.rgb, float3(0.2126, 0.7152, 0.0722)) * DryColour.rgb, Dry) * Tint;\n"
+			// No two plants quite the same green: each a little lighter or darker, yellower or bluer, by where it stands.
+			"float2 k = frac(sin(float2(dot(floor(O.xy * 0.1), float2(12.9898, 78.233)), dot(floor(O.xy * 0.1), float2(39.346, 11.135)))) * 43758.5453);\n"
+			"c *= lerp(float3(1, 1, 1), (0.84 + 0.32 * k.x) * lerp(float3(0.95, 1.0, 1.08), float3(1.10, 1.01, 0.82), k.y), Vary);\n"
 			"float o = lerp(1.0, A.a, UseOpacity);\n"
 			"return float4(c, o);\n"), 0);
 		FolInput(Surface, TEXT("A"), AlbedoNode, 5);  // RGBA
+		FolInput(Surface, TEXT("O"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionObjectPositionWS::StaticClass(), -1000, 100));
+		FolInput(Surface, TEXT("Vary"), FolScalar(Material, TEXT("Plant Variation"), 1.0f, 180));
 		FolInput(Surface, TEXT("Tint"), FolScalar(Material, TEXT("Brightness"), 0.8f, 150));
 		FolInput(Surface, TEXT("UseOpacity"), FolScalar(Material, TEXT("UseOpacity"), 1.0f, 200));
 		// Withered, young or lichen-grey leaves (PlantArt): this share of the colour gives way to the dry colour times its brightness.
@@ -384,7 +425,10 @@ namespace
 			"float3 lum = float3(0.2126, 0.7152, 0.0722);\n"
 			"float3 t = lerp(T.rgb, dot(T.rgb, lum) * DryColour.rgb, Dry);\n"
 			"float3 a = lerp(A.rgb, dot(A.rgb, lum) * DryColour.rgb, Dry);\n"
-			"return t * a * Amount * (0.4 + 0.6 * ART.b);\n"), 900);
+			"return t * a * Amount * (0.4 + 0.6 * lerp(ART.b, 1.0, RoughOnly));\n"), 900);
+		// 1 for texture sets whose third map holds roughness alone (the plant library's): no shade or thickness in it.
+		UMaterialExpression* const RoughOnly = FolScalar(Material, TEXT("Rough Map Only"), 0.0f, 1050);
+		FolInput(Through, TEXT("RoughOnly"), RoughOnly);
 		FolInput(Through, TEXT("Dry"), Dry);
 		FolInput(Through, TEXT("DryColour"), DryColour);
 		FolInput(Through, TEXT("T"), TransNode, 0);
@@ -395,7 +439,8 @@ namespace
 		auto* Rough = FolCustom(Material, TEXT("FoliageRough"), CMOT_Float1, TEXT("return saturate(ART.g * Scale);\n"), 600);
 		FolInput(Rough, TEXT("ART"), ArtNode, 0);
 		FolInput(Rough, TEXT("Scale"), FolScalar(Material, TEXT("Roughness Scale"), 1.0f, 700));
-		auto* Ao = FolCustom(Material, TEXT("FoliageAO"), CMOT_Float1, TEXT("return ART.r;\n"), 750);
+		auto* Ao = FolCustom(Material, TEXT("FoliageAO"), CMOT_Float1, TEXT("return lerp(ART.r, 1.0, RoughOnly);\n"), 750);
+		FolInput(Ao, TEXT("RoughOnly"), RoughOnly);
 		FolInput(Ao, TEXT("ART"), ArtNode, 0);
 
 		UMaterialExpression* Wind = FolWindOffset(Material, 1200);
@@ -404,6 +449,8 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Alpha, TEXT(""), MP_OpacityMask);
 		UMaterialEditingLibrary::ConnectMaterialProperty(NormalNode, TEXT("RGB"), MP_Normal);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		// Waxy, not wet: at the default 0.5 a sunlit crown turns grey with sky.
+		UMaterialEditingLibrary::ConnectMaterialProperty(FolScalar(Material, TEXT("Leaf Specular"), 0.25f, 1100), TEXT(""), MP_Specular);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Ao, TEXT(""), MP_AmbientOcclusion);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Through, TEXT(""), MP_SubsurfaceColor);
 		// The shuttle's downwash on top of the wind (none without MPC_Wind).

@@ -25,6 +25,9 @@ A def names its cues under `visual.sound.<slot>`. Inheritance merges it like the
 so a base def sets a default and a child overrides one slot. `tools/check_defs.py` fails on a cue
 that is not in `SoundCues`, and on a cue nothing uses (events below count as users).
 
+A slot may also be a list of cues, best first: the first that exists plays (settled once, when the defs load). It lets a
+creature name sounds that come on another branch, with a stand-in until then.
+
 | Def kind | Slots |
 | --- | --- |
 | Gun (Things) | `shot` per gun, `reload`, `switch` (on `GunBase`). Turrets: `shot` on the turret's gun def |
@@ -34,7 +37,7 @@ that is not in `SoundCues`, and on a cue nothing uses (events below count as use
 | Door | `open`, `close` |
 | Work buildings and benches | `work` (a smithy rings, a stove sizzles) |
 | Power, climate and fire buildings | `loop` while running (generator, heater, wind turbine, campfire, torch) |
-| Human and animal pawns | `idle` (animals), `hurt`, `death`, `downed` (humans), `burning` |
+| Human and animal pawns | `idle` (animals), `hurt`, `death`, `downed`, `effort` (with every blow it strikes), `burning` |
 | Weathers | `loop` (rain, heavy rain, wind, blizzard), `thunder` |
 | Biomes | `day`, `night` (ambience beds), `indoor`, `cave` |
 
@@ -142,6 +145,8 @@ the packaged build stages both folders as plain files (`DefaultGame.ini`).
 ## Voices, distance, echo and battles (sneed, 2026-11-16)
 
 ### Pawn voices
+
+Every race has its own voice, made from data: [voices.md](voices.md). This part is the human one and the rules they share.
 
 sneed's own recordings, in Git at `game/Content/Rim3D/Sounds/cues/Voice_FemHit/` (5) and `Voice_FemScream/` (3): cut by
 us to start on the voice (the files had 0.1 to 0.4 s of silence first), mono, 44.1 kHz, levelled to the same loudness
@@ -288,6 +293,10 @@ sneed: realistic free sounds for every weapon (each gun its own: pistol, rifle, 
   CC0 or CC-BY only. They download without an account as the site's HQ previews
   (`python tools/sound_assets.py --freesound`); CC-BY authors go into `CREDITS.txt`. Picks were made by title and
   description, not by ear: bad ones get swapped in `assets/sound_picks.json` after a listen.
+- **Astra's sounds win** (2026-12-26): a cue with files in `ThirdParty/Sounds/astra/<Cue>/` plays only those, the older recordings
+  are left out. Guns, blasts, fire: `tools/astra_guns/pack_sounds.py` and `install_sounds.py`. `alsoPlays` adds another
+  cue's files to the random pick; it does not play both.
+- `shotTap` on a charged gun: its shot when let go under half a charge (`ShotFired.amount`).
 - The cloud cannot reach Freesound; the download runs on the PC.
 
 ### What plays (sim, `Sound.cpp`)
@@ -325,7 +334,8 @@ plays. sneed's "no gun sounds" (2026-11-22) came from the old `Rim3D-gunrange` c
   `Voice_FemDowned` (pain groans and begging) and `Voice_MaleDowned` (long groans); played as `SoundVoice::Moan`
   through the pawn's own voice, so it never talks over itself.
 - Mechanoids and chitinids have their own idle calls, hurt and death sounds (`Animal_Mech_*`, `Animal_Chitinid_*`),
-  cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). Idle calls now play for
+  cut from the AI Studio Lyria clips (`docs/design/neon-assets.md`, "Sounds in the game"). The hive queen has her own
+  (`Queen_*`) and brood mounds hum (`Hive_Hum`), from real insect recordings: `docs/design/insect-lair.md`. Idle calls now play for
   any pawn whose def has an idle slot, not only animals.
 
 
@@ -335,3 +345,53 @@ plays. sneed's "no gun sounds" (2026-11-22) came from the old `Rim3D-gunrange` c
 shot and every pellet's hit; a shotgun's 8 to 12 pellets into one body played that many flesh sounds at once (six at full
 volume, the same-cue cap), which buried the bang. `USoundSubsystem::HandlePlay` now plays one hit sound (Flesh_, Impact_
 and *_Flesh cues) for the same cue within 30 ms and 1.5 m of the last: the shot and one flesh hit are both heard.
+
+## The whole world sounds (sneed, 2026-12-27)
+
+"get it to do sounds we're missing too. good quality etc." About 175 cues for everything that was silent or a beep:
+`data/defs/SoundCues/World.json`. Astra makes the recordings (set `World_Sounds_4`, installed last by the art step
+`astra-gun-sounds`); a cue without files keeps its tone (`Sound.Tones`), a loop without files is silent.
+
+**Slots added:** `feet` (a kind of foot, not a cue: below), `engineIdle`, `engineRun`, `engineStart`, `engineStop` (ground
+vehicles; a craft with one `loop` keeps start and stop), `burn` (the starship's main engines), `turn`, `lock`, `wake`
+(gun mounts), `spring` (what a trap does), `enter`, `shut` (pods and caskets), `tick` (a monitor's blip, by its cue's `repeat`),
+`play` (a game or a book in use), `call` (a console buzzes when a trade ship calls), `dispense`, `take`, `eat` (drugs and
+drinks), `sheathe`; projectiles `snap` (a bullet within 1.5 m of the ears cracks). A `loop` cue with `"motor": true` belongs to a
+machine that is heard running up and down when its power comes and goes.
+
+- **Feet** (`soundFeetCue`): hooves and claws have a hard and a soft step by the ground, paws, heavy feet, giants and chitin
+  one each; water, mud and snow drown them out. No `feet`: a person's boots, the ground's own step. The player's own
+  character makes none (sneed).
+- **From events** (`Sound.cpp`): bodies falling (by weight and ground, 0.45 s after the knees give), rock breaking, foam,
+  drugs, clothes put on and torn off, milking and shearing, pods, motors, benches finishing. Laying a corpse down was a dying
+  cry; it is a soft weight now.
+- **From the snapshot** (`UWorldSoundsSubsystem`, `Sound.World 0` turns it off): engines (idle and pull are two loops traded
+  at equal power by the revs), tyres, skids, bumps and crashes, craft touching down, gear and ramps, passing over, trains (engine
+  at each end, wheels at the nearest car, brakes, doors, couplers, horn), wagons and harness, climbing, vaulting, landing, water,
+  a blade put away, gun mounts turning, games being played. Held loops go through `USoundSubsystem::HoldLoop`, called every
+  tick; letting go fades them.
+- `PlayCue` does not look at a cue's `cooldown` or `repeat`: whoever calls it keeps the time.
+
+### Letters
+
+Letters, quests and talent points have a short, quiet sound of paper, wood or a tap (sneed: no stingers, no alarms, no
+music). By the letter's kind; a letter def's own `sound` wins, `"none"` is silent (where the event already sounds).
+
+### Menus
+
+`UiSounds` watches ImGui once a frame and says click, tab, tick (sliders), toggle, open, close, back, drag, refused; orders
+sound by the command given (`USimSubsystem::OnCommandGiven`). No window has to do anything for it. All of it, and the letters,
+is under the slider **Menus and letters** in Settings > Sound. `Sound.Menus 0` turns the menus off.
+
+### The older recordings stay as another voice
+
+sneed 2026-12-28: "if there was an old version they are ok too as alternative, eating for louder eaters". A cue with Astra's
+files plays only those, unless it says `"older": 0.33`: then that share of people and things plays its older recordings
+instead (42 cues: steps, eating, doors, handling, blows). Whoever makes the sound keeps to one voice (`soundOlderTake`): a loud
+eater is always loud, a door opens and closes as one door, boots stay the same on every floor. A blow is drawn each time.
+Guns, blasts and fire have no `older`: one gun, one voice. Shell feet (`Chitin`) are only for the hive's insects.
+
+### Making and checking
+
+Briefs: one table row per sound, project files `9uah0v/sound-jobs/`. `tools/astra_sounds/check_sounds.py` measures what comes
+back (length, start, peak, loop seam, ringing); `pack_world.py` packs it and cuts late starts.

@@ -26,7 +26,7 @@ std::string UpperFloors::whyNotPlan(CellPos c) const {
     return {};
 }
 
-bool UpperFloors::supportedOrPlanned(CellPos c, const std::function<bool(CellPos)>& plannedHolderAt) const {
+bool UpperFloors::supportedOrPlanned(CellPos c, const std::function<DefId(CellPos)>& plannedHolderAt) const {
     return map_.inBounds(c) && c.level >= 1 && rooms_.ceilingSupported(CellPos{c.x, c.y, c.level - 1}, &plannedHolderAt);
 }
 

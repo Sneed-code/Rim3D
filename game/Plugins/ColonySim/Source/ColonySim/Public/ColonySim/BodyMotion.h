@@ -42,6 +42,11 @@ struct COLONY_API MotionClip {
     float from = 0.0f;     // where in the animation the clip begins (a trimmed clip), seconds; the path starts there
     float seconds = 0.0f;  // length at play rate 1
     float hitSeconds = -1.0f;  // attacks: when the blow lands (clip seconds); -1 if none
+    // Attacks (Rules/BlowReach.json, measured): how far the body (its hands, or a foot or knee stepped out further) is ahead
+    // of its middle as the blow lands, and how far ahead the weapon still lies while the body gets up out of it.
+    float handsAhead = 0.0f;
+    float weaponAfter = 0.0f;
+    bool loop = false;  // its last frame is its first: who plays it takes the time back round (Whirlwind)
     bool keepWhenDown = false;  // knockdowns and falls go on when the pawn is down; others stop
     std::vector<float> forward;
     std::vector<float> right;
@@ -85,6 +90,11 @@ struct BodyMotion {
     // The feet stay the player's: the clip doesn't carry the body and the player's walking goes on under it (the
     // player's own swings; sneed 2026-11-18: "it's critical I can move while meleeing").
     bool freeFeet = false;
+    // Metres the player walks under the clip this step (MeleeSystem::swingWalk): laid on by the next step and gone, never
+    // left over to save.
+    float walkX = 0.0f;
+    float walkY = 0.0f;
+    float walkMost = 0.0f;  // with the clip's own step the same way, never further than this
 };
 
 // The numbers (Rules/MotionRules). Ours: RimWorld has no body motion.

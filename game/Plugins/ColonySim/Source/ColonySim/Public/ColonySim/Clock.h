@@ -42,6 +42,10 @@ struct GameTime {
     // Steps run, one per real 1/30 s at 1x: timers of things that happen in real time (aiming,
     // swings, dodges, fire). Equal to `seconds` with the 48-minute day.
     int64_t steps = 0;
+    // Steps in which time stood still for everybody but one (abilities.md "Time stop"): the world's clock, `steps`, waits
+    // meanwhile. Steps the game has run in all are both together: what replays, and Unreal's "has a step run", go by.
+    int64_t held = 0;
+    int64_t ran() const { return steps + held; }
     // This step moves the calendar on (`seconds` goes up at its end). Always true with the
     // 48-minute day. A system that runs every step does its per-second calendar work only then.
     bool tick = true;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Times the 30 against 30 battle with parts of the crowd drawing switched on and off (docs/design/crowd-fps.md).
+"""Times the 100 against 100 battle with parts of the crowd drawing switched on and off (docs/design/crowd-fps.md).
 
 One build, the same fight every time (-BattleSeed), one row per switch: fps, game thread, render thread, GPU, and where
 the crowd's share of the game thread went (the RimCrowd columns of Unreal's CSV profiler). PC only, from a built checkout:
@@ -27,7 +27,7 @@ NO_WINDOW = 0x08000000
 RUNS = [
     ("old", "Pawns.CrowdSavings=0", "everything worked out every frame, as before"),
     ("new", "", "the savings (against old: what they gave)"),
-    ("far", "Pawns.FarBodiesSlow=1", "the new tick box (against new)"),
+    ("far", "Pawns.BigCrowd=0", "faraway people drawn as fully as near ones (against new: what the big crowd rule gives)"),
     ("mannequins", "Pawns.RandomPeople=0", "no MakeHuman bodies or clothes (against new: all they cost)"),
     ("no bends", "Garments.Bends=0", "clothes without bend shapes (against new)"),
     ("no faces", "Pawns.LiveFace=0", "still faces (against new)"),

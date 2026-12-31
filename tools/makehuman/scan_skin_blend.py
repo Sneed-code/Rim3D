@@ -1032,6 +1032,33 @@ def blur(img, radius):
     return out
 
 
+def toned_body(grey, tones, head_mean, head_spread, neck):
+    """A MetaHuman's body as MetaHuman colours it (docs/design/scanned-skin.md "The body's own colour"). Its body map is a tone-neutral
+    grey (`grey`, linear); the person's colour is a gain and a bias per channel, which darker and redder places take differently: that
+    is what our own painted body lacks. `tones`: [(name, gain, bias)] as the Creator keeps them for this person, tried in linear and in
+    sRGB, either way round; the one whose neck comes nearest the face's neck (`head_mean`, linear, over the same band) is taken. None near
+    it: the gain and bias that give the face's own mean and spread there. Returns (linear colours, what was used, how far off the neck was)."""
+    at = grey[neck]
+    tried = []
+    for name, gain, bias in tones:
+        gain, bias = np.asarray(gain, np.float32), np.asarray(bias, np.float32)
+        for space in ("linear", "sRGB"):
+            for order in ("times then plus", "plus then times"):
+                def look(c, space=space, order=order, gain=gain, bias=bias):
+                    v = c if space == "linear" else linear_to_srgb(c)
+                    v = np.clip(v * gain + bias if order == "times then plus" else (v + bias) * gain, 0, 1)
+                    return v if space == "linear" else srgb_to_linear(v)
+                got = look(at).mean(0)
+                off = float(np.abs(np.log(np.maximum(got, 1e-4) / np.maximum(head_mean, 1e-4))).max())
+                tried.append((off, f"{name}, {space}, {order}", look))
+    tried.sort(key=lambda t: t[0])
+    if tried and tried[0][0] < 0.45:
+        off, used, look = tried[0]
+        return look(grey), used, off
+    gain = np.clip(head_spread / np.maximum(at.std(0), 1e-5), 0.5 * head_mean / np.maximum(at.mean(0), 1e-4), 1.6 * head_mean / np.maximum(at.mean(0), 1e-4))
+    return np.clip(head_mean + (grey - at.mean(0)) * gain, 0.0005, 1), "the face's own neck", tried[0][0] if tried else float("inf")
+
+
 def uv_seam_points(tris, uvs, points=None):
     """Which points lie on a seam of the source's texture: one point used with two different texture coordinates, or on
     the open edge of the mesh. Along such a seam the MetaHuman's maps carry their padding (a strip of flat colour round
@@ -1284,19 +1311,27 @@ def bake_mode(base, work):
     covered = cover[..., 0] > 0.9
     hit = maps["coverage"] > 0.99
     seam_w_tex = np.clip(maps["seam"], 0, 1)[..., None]
-    if "color" in maps:
-        scan = srgb_to_linear(maps["color"])
+    def compose_colour(baked, path, person=None):
+        """The scan's colours (sRGB, baked onto the base's layout) brought to the base's tone and written."""
+        scan = srgb_to_linear(baked)
         # The face's colour map and the body's are two textures: the face is brought to the body's tone where they meet
         # (a band either side of the neck seam), so no ring shows; its own variation stays.
         part = maps["part"]
         soft = blur(part[..., None], 6 * size / 4096)[..., 0]
         band = covered & (soft > 0.05) & (soft < 0.95)
         head_band, body_band = band & (part > 0.5), band & (part < 0.5)
-        if head_band.sum() > 50 and body_band.sum() > 50 and CONFIG.get("bodyColour") != "detail":
+        if head_band.sum() > 50 and body_band.sum() > 50 and CONFIG.get("bodyColour") not in ("detail", "toned"):
             ratio = scan[body_band].mean(0) / np.maximum(scan[head_band].mean(0), 1e-4)
             ratio = np.clip(ratio, 0.6, 1.6)
             scan = np.where((part > 0.5)[..., None], scan * ratio, scan)
             log(f"face tone matched to the body at the neck: x{ratio.round(3).tolist()} ({head_band.sum()} and {body_band.sum()} texels)")
+        toned = None
+        if person and CONFIG.get("bodyColour") == "toned" and head_band.sum() > 50 and body_band.sum() > 50:
+            tones_file = os.path.join(SCAN, "body_tones.json")
+            tones = json.load(open(tones_file, encoding="utf-8")).get(person, []) if os.path.exists(tones_file) else []
+            whole, used, off = toned_body(scan, [(t["name"], t["gain"], t["bias"]) for t in tones], scan[head_band].mean(0), scan[head_band].std(0), body_band)
+            toned = whole * np.clip(scan[head_band].mean(0) / np.maximum(whole[body_band].mean(0), 1e-4), 0.6, 1.6)
+            log(f"{person}: body in the MetaHuman's own colour, by {used}; its neck was {off:.2f} off the face's (logarithm)")
         if own_colour is not None:
             own = srgb_to_linear(own_colour)
             head = covered & (maps["fade"] > 0.9)
@@ -1325,12 +1360,24 @@ def bake_mode(base, work):
             # ... and along the seams of the MetaHuman's own texture (its padding; a line round the waist and thighs)
             # the detail is borrowed from clear skin nearby.
             detail = seam_fill(detail, seam_w_tex[..., 0], covered, size, 1.0)
-            if CONFIG.get("bodyColour", CONFIG.get("colour")) == "detail" and body_cov.sum() > 50:
+            if CONFIG.get("bodyColour", CONFIG.get("colour")) in ("detail", "toned") and body_cov.sum() > 50:
                 # The Creator's body colour maps are tone-neutral greys (its material tints them): the body keeps the
                 # base's own colours (its nipples, lips, nails where MakeHuman painted them) and takes only the scan's
                 # fine detail (pores, veins, blotches).
                 # (every body texel, also those at the scan's edge: the raw grey must not show where it blends out)
-                scan = np.where((part <= 0.5)[..., None], own * detail, scan)
+                body_look = own * detail
+                if toned is not None:
+                    # The MetaHuman's colours all over, brought to the base's own tone by the same factor as the face; what is
+                    # painted on the base itself (nipples, nails, lips, folds) stays: where it differs from the skin round it.
+                    k = own[body_cov].mean(0) / np.maximum(toned[body_cov].mean(0), 1e-4)
+                    cov_w = body_cov[..., None].astype(np.float32)
+                    round_it = blur(own * cov_w, 90 * size / 4096) / np.maximum(blur(cov_w, 90 * size / 4096), 1e-4)
+                    mark = np.abs(np.log(np.maximum(own, 1e-4) / np.maximum(round_it, 1e-4))).max(-1, keepdims=True)
+                    mark = np.clip((blur(mark, 5 * size / 4096) - 0.10) / 0.15, 0, 1)
+                    fold = np.clip(own / np.maximum(round_it, 1e-4), 0.7, 1.15) ** 0.5
+                    body_look = body_look * mark + toned * np.clip(k, 0.1, 12.0) * fold * (1 - mark)
+                    body_look = np.where((covered & clean)[..., None], body_look, own * detail)
+                scan = np.where((part <= 0.5)[..., None], body_look, scan)
                 if head.sum() > 50:
                     # The face's colour map is a real skin tone: brought to the base's own tone over the face.
                     k = own[head].mean(0) / np.maximum(scan[head].mean(0), 1e-4)
@@ -1339,7 +1386,7 @@ def bake_mode(base, work):
                 # Down the neck the face fades into the body's colours (the fade share baked from the source, in 3D),
                 # so no ring shows at the base of the neck and the face keeps its own tone.
                 w = np.clip(maps["fade"], 0, 1)[..., None]
-                body_look = own * detail
+                body_look = np.where((part <= 0.5)[..., None], body_look, own * detail)
                 scan = np.where((part > 0.5)[..., None], scan * w + body_look * (1 - w), scan)
             else:
                 ratio = scan[covered].mean(0) / np.maximum(own[covered].mean(0), 1e-4)
@@ -1349,7 +1396,26 @@ def bake_mode(base, work):
             scan = fill_missed(scan, hit, size)
             own = match_uncovered(own, scan, covered, maps["below"] > 0.5, size)
             scan = scan * cover + own * (1 - cover)
-        save_png(linear_to_srgb(scan), os.path.join(folder, out + ".png"), True)
+        save_png(linear_to_srgb(scan), path, True)
+
+    if "color" in maps:
+        compose_colour(maps["color"], os.path.join(folder, out + ".png"))
+        # Other people's skins (docs/design/photoreal-people.md "Real skins"): another face, on the other body map by turns, lined
+        # up and joined the same way. Only their colours: the fine relief is sharper in the shared maps. Not beside the FBX, so
+        # the body itself isn't made again for them. A face this MetaHuman version doesn't have is left out.
+        for number, person in enumerate([] if MH_DNA else CONFIG.get("skins", {}).get(base, [])):
+            b = texture_path(CONFIG["bodyMaps"][(number + 1) % len(CONFIG["bodyMaps"])])
+            if not os.path.exists(b):
+                b = texture_path(cfg["body"]["color"])
+            h = texture_path(f"synth:{person}:albedo")
+            if not os.path.exists(h):
+                log(f"skin {person}: no such face, left out")
+                continue
+            folder_out = os.path.join(SCAN, "skins", base)
+            os.makedirs(folder_out, exist_ok=True)
+            baked = bake_pass(target, source, [bake_material(person + "B", b, "color"), bake_material(person + "H", h, "color")], "color", size, info, "sRGB")
+            compose_colour(baked, os.path.join(folder_out, person + ".png"), person)
+            log("skin", person, "baked")
     if "normal" in maps:
         # Only the scan's surface detail: the tilt the MetaHuman's shape alone gives (where it doesn't lie exactly on
         # the base, e.g. the neck seam where the face was scaled to the base's) is taken off, texel by texel.

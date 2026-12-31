@@ -184,6 +184,20 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
             plan.error = "the " + name + " needs materials: pick some up and bring them";
             return plan;
         }
+        if (std::string label, why; usable_ && usable_(pawn, thing, label, why)) {
+            plan.kind = HandsOnKind::Use;
+            plan.label = label;
+            if (const Footprint* foot = reg.try_get<Footprint>(thing)) {
+                plan.inReach = handsReach(at.x, at.y, at.level, foot->rect());
+            } else {  // somebody's body on the ground
+                const Position& lies = reg.get<Position>(thing);
+                const float dx = lies.x - at.x;
+                const float dy = lies.y - at.y;
+                plan.inReach = lies.level == at.level && dx * dx + dy * dy <= kHandsOnButcherReach * kHandsOnButcherReach;
+            }
+            plan.error = !why.empty() ? why : carries ? std::string("your hands are full") : std::string();
+            return plan;
+        }
         if (reg.all_of<Bed, Footprint>(thing)) {
             plan.kind = HandsOnKind::Sleep;
             plan.label = "sleep till morning";
@@ -250,7 +264,7 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
     plan.inReach = handsReach(at.x, at.y, at.level, CellRect{cell.x, cell.y, 1, 1, cell.level});
     if (mineables_.has(cell)) {
         plan.kind = HandsOnKind::Mine;
-        plan.label = "mine " + labelOf(mineables_.defAt(cell));
+        plan.label = (mineables_.isStanding(mineables_.defAt(cell)) ? "break up " : "mine ") + labelOf(mineables_.defAt(cell));
     } else if (plants_.has(cell)) {
         const DefId plant = plants_.defAt(cell);
         const bool tree = defs_.get(plant).flag("plant.isTree");
@@ -307,6 +321,10 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
     if (plan.kind == HandsOnKind::Sleep) {
         error = "sleeping is SleepCommand";
         return false;
+    }
+    if (plan.kind == HandsOnKind::Use) {
+        interrupt(pawn, "the player used something");
+        return useThing_ && useThing_(pawn, thing, error);
     }
     if (plan.kind == HandsOnKind::PickUp) {
         interrupt(pawn, "the player picked something up");

@@ -4,15 +4,21 @@
 // `AwayPawn` entity for each one away.
 #include "ColonySim/OtherMaps.h"
 
+#include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/JoinedWorld.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Research.h"
@@ -20,12 +26,14 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Volcano.h"
 #include "ColonySim/SiteGen.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -78,8 +86,8 @@ std::string Sim::placeName(int tile) const {
         return std::string();
     }
     const WorldTile& t = world_->tile(tile);
-    if (t.settlement != kNoSettlement && tile == cityTile(*world_, *defs_)) {
-        return CityRules::read(*defs_).name;
+    if (const CityDistrictSpot spot = cityDistrictAt(*world_, *defs_, tile); spot.any()) {
+        return spot.name;
     }
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
@@ -92,75 +100,129 @@ std::string Sim::placeName(int tile) const {
     return def != nullptr ? def->label() : biome;
 }
 
-OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
-    OtherMap* map = nullptr;
-    for (OtherMap& m : otherMaps_) {
-        if (m.tile == tile) {
-            map = &m;
-        }
+// The tile's own map: its site's seed, biome and climate, at the colony's time of year and day. A tile of the joined world
+// (JoinedWorld.cpp) is cut out of the colony's land.
+SimSettings Sim::otherMapSettings(int tile) const {
+    const OtherMapRules rules = OtherMapRules::read(*defs_);
+    SimSettings s;
+    s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
+    s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
+    if (std::any_of(world_->railStops().begin(), world_->railStops().end(), [tile](const WorldRailStop& stop) { return stop.tile == tile; })) {
+        s.mapSize = std::max(s.mapSize, RailRules::read(*defs_).mapSize);  // room for the town and its station
     }
-    if (map == nullptr) {
-        // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
-        const OtherMapRules rules = OtherMapRules::read(*defs_);
-        SimSettings s;
-        s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
-        s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
-        if (std::any_of(world_->railStops().begin(), world_->railStops().end(), [tile](const WorldRailStop& stop) { return stop.tile == tile; })) {
-            s.mapSize = std::max(s.mapSize, RailRules::read(*defs_).mapSize);  // room for the town and its station
+    if (world_->tile(tile).road == RoadKind::Highway && world_->tile(tile).settlement != kNoSettlement) {
+        s.mapSize = std::max(s.mapSize, HighwayRules::read(*defs_).mapSize);  // and for the highway past it
+    }
+    s.volcano = tile == world_->reservedTile("volcano");
+    if (s.volcano) {
+        s.mapSize = std::max(s.mapSize, static_cast<int>(2.0f * VolcanoShape{}.reach()));
+    }
+    s.pathBudget = settings_.pathBudget;
+    s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
+    s.wildAnimals = settings_.wildAnimals;
+    s.world = settings_.world;
+    s.world.startTile = tile;
+    s.world.visit = true;
+    s.world.joined = false;
+    s.startSecond = time_.seconds;
+    s.dayMinutes = time_.dayMinutes;
+    const char* const aboard = shipDeckAt(*world_, *defs_, tile);
+    if (aboard != nullptr) {  // a ship's inside (ShipDeck.h)
+        s.mapSize = shipDeckMapSize(*defs_, aboard);
+        s.flatMap = true;
+        s.wildAnimals = 0;
+    } else if (cityDistrictAt(*world_, *defs_, tile).any()) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
+        s.mapSize = CityRules::read(*defs_).mapSize;
+        s.flatMap = true;
+        s.wildAnimals = 0;
+        if (int size = 0; tilePlace(tile, s.landX, s.landY, size)) {  // on its flat in the land (OuterLandSettings::flat)
+            s.world.joined = true;
+            s.land = outerLand_.get();
+            s.landZ = tileRise(tile);
+            s.startSecond = 0;
         }
-        s.pathBudget = settings_.pathBudget;
-        s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
-        s.wildAnimals = settings_.wildAnimals;
-        s.world = settings_.world;
-        s.world.startTile = tile;
-        s.world.visit = true;
-        s.startSecond = time_.seconds;
-        s.dayMinutes = time_.dayMinutes;
-        if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
-            s.mapSize = CityRules::read(*defs_).mapSize;
-            s.flatMap = true;
-            s.wildAnimals = 0;
-        }
-        const char* const aboard = shipDeckAt(*world_, *defs_, tile);
-        if (aboard != nullptr) {  // a ship's inside (ShipDeck.h)
-            s.mapSize = shipDeckMapSize(*defs_, aboard);
-            s.flatMap = true;
-            s.wildAnimals = 0;
-            if (s.mapSize == 0) {
-                error = "the ship's deck plan can't be read";
-                return nullptr;
-            }
-        }
-        auto sim = std::make_unique<Sim>(s, defs_);
-        if (!sim->setupErrors().empty() || sim->site() == nullptr) {
-            error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
-            return nullptr;
-        }
-        // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
-        sim->trade_->setGoodwillOwner(trade_.get());
-        sim->allies_->setOwner(allies_.get());
-        sim->shareStarshipDeck(*this);
-        sim->shareThreat(*this);
-        sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
-        sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
-        sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
+    } else if (tilePlace(tile, s.landX, s.landY, s.mapSize)) {
+        s.world.joined = true;
+        s.land = outerLand_.get();
+        s.startSecond = 0;  // made ahead, at no particular time: set right when it is let in
+    }
+    return s;
+}
+
+// What another map thinks with the colony: its factions' goodwill, its allies, the story.
+void Sim::linkOtherMap(Sim& map, int tile) {
+    map.trade_->setGoodwillOwner(trade_.get());
+    map.trade_->setEconomy(economy_.get(), tile);
+    map.convoys_->setEconomy(economy_.get(), map.world_.get(), tile, false);
+    map.caller_->setOwner(caller_.get());
+    map.allies_->setOwner(allies_.get());
+    map.volcano_->setOwner(volcano_.get());
+    if (map.settings_.volcano) {
+        map.volcano_->takeFar(*volcano_);
+    }
+    map.wildlife_->setOwner(wildlife_.get());  // the country's animals
+    map.shareStarshipDeck(*this);
+    map.shareThreat(*this);
+    map.shareStory(*this);
+}
+
+void Sim::adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh) {
+    linkOtherMap(*sim, tile);
+    sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
+    sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
+    for (const StoryVillage& v : quests_->state().villages) {
+        sim->settleVillage(v);  // its world is made anew from the seed, without them
+    }
+    if (fresh) {
+        sim->animals_->thinToWildlife();  // fewer herds where the colony has hunted
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
-        if (aboard != nullptr) {
+        if (shipDeckAt(*world_, *defs_, tile) != nullptr) {
             sim->furnishShipDeck();
+            nameDrawnPlaces(tile, *sim);
         } else {
             buildAskedSites(tile, *sim);
         }
-        otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
-        map = &otherMaps_.back();
+    }
+    const int size = sim->map_.width();
+    otherMaps_.push_back(OtherMap{tile, madeAt, std::move(sim)});
+    if (fresh) {
         Event made;
         made.type = EventType::OtherMapMade;
-        made.count = s.mapSize;
+        made.count = size;
         made.amount = static_cast<float>(tile);
         made.message = placeName(tile);
         events_.push_back(std::move(made));
     }
-    return map;
+}
+
+OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
+    const auto find = [&]() -> OtherMap* {
+        const auto at = std::find_if(otherMaps_.begin(), otherMaps_.end(), [&](const OtherMap& m) { return m.tile == tile; });
+        return at != otherMaps_.end() ? &*at : nullptr;
+    };
+    if (OtherMap* there = find()) {
+        there->sim->wakeTowns();  // somebody is about to come: it is acted out again
+        return there;
+    }
+    const SimSettings s = otherMapSettings(tile);
+    if (s.mapSize == 0) {
+        error = "the ship's deck plan can't be read";
+        return nullptr;
+    }
+    if (s.land != nullptr) {
+        if (letInMap(tile) == nullptr) {
+            error = "the map of that tile can't be made";
+        }
+        return find();
+    }
+    auto sim = std::make_unique<Sim>(s, defs_);
+    if (!sim->setupErrors().empty() || sim->site() == nullptr) {
+        error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
+        return nullptr;
+    }
+    adoptOtherMap(tile, time_.seconds, std::move(sim), true);
+    return find();
 }
 
 // The starship is the colony's wherever it stands, and its inside thinks with the colony: one tree of research, worked on at
@@ -215,6 +277,7 @@ void Sim::furnishShipDeck() {
             }
         }
     }
+    furnishTiers();
     if (const Def* kind = SiteSystem::kindDef(*defs_, rules.kind); kind != nullptr) {
         SiteAsk ask;
         ask.kind = rules.kind;
@@ -316,6 +379,10 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 void Sim::stepOtherMaps() {
     dropDevMaps();
     for (OtherMap& m : otherMaps_) {
+        // (In one connected world such a town can be seen from the next tile, so it is acted out as long as it is let in.)
+        if (!m.sim->settings().world.joined && m.sim->stepAsleep(time_.tick)) {
+            continue;  // a town nobody of the colony is at goes on as numbers alone (SimTownLife.cpp)
+        }
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
         noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;
@@ -344,6 +411,7 @@ void Sim::stepOtherMaps() {
             takeCaravanFrom(m, id);
         }
     }
+    stepCityLines();
     if (otherMaps_.empty() || !time_.tick || time_.seconds % kSecondsPerHour != 0) {
         return;
     }
@@ -409,6 +477,14 @@ void Sim::hashOtherMaps(StateHasher& h) const {
         h.add(m.tile);
         h.add(m.madeAt);
         h.add(m.sim->stateHash());
+    }
+    if (settings_.world.joined) {
+        for (const SleepingMap& m : sleepingMaps()) {
+            h.add(m.tile);
+            h.add(m.madeAt);
+            h.add(m.seconds);
+            h.add(m.hash);
+        }
     }
     const entt::registry& reg = things_->registry();
     for (const Entity e : otherMapsAway(reg)) {

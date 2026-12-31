@@ -697,6 +697,9 @@ bool QuestSystem::decline(uint32_t id, std::string& error) {
 bool QuestSystem::pay(const Quest& quest) {
     CellPos at = colonyCentre();
     at.x = std::min(map_.width() - 1, at.x + rules_.rewardSpread / 2);
+    if (landing_ != nullptr) {
+        landing_->goodsSpot(at);  // the landing zone, if the player painted one
+    }
     return payAt(quest, at);
 }
 
@@ -760,6 +763,9 @@ void QuestSystem::step() {
     }
     if (now() % kStoryFoundSeconds == 0) {
         foundPlaces();
+    }
+    if (now() % kStoryCheckSeconds == 0) {
+        gatherLogs();
     }
     uint32_t finishedStory = 0;
     // Once a game second is plenty: every deadline here is minutes long at least.
@@ -830,6 +836,7 @@ void QuestSystem::step() {
     if (finishedStory != 0) {
         finishStory(finishedStory);
     }
+    stepPersona();
     if (errands_ != nullptr) {
         errands_->stepAll();  // may add an offer to the list
     }
@@ -901,6 +908,30 @@ void QuestSystem::hashState(StateHasher& h) const {
         h.add(log.name.data(), log.name.size());
         h.add(log.at);
         h.add(log.read);
+    }
+    for (const QuestItem& item : state_.items) {
+        h.add(item.name.data(), item.name.size());
+        h.add(item.at);
+    }
+    for (const StoryVillage& v : state_.villages) {
+        h.add(v.faction.data(), v.faction.size());
+        h.add(v.tile);
+        h.add(v.since);
+        h.add(v.entered);
+        h.add(v.chiefDead);
+        h.add(v.headTaken);
+        h.add(v.toldAway);
+    }
+    const PersonaState& persona = state_.persona;
+    h.add(persona.name.data(), persona.name.size());
+    h.add(persona.quietUntil);
+    for (const PersonaSaid& s : persona.said) {
+        h.add(s.id.data(), s.id.size());
+        h.add(s.at);
+        h.add(s.heard);
+    }
+    for (const std::string& what : persona.happened) {
+        h.add(what.data(), what.size());
     }
 }
 

@@ -44,7 +44,7 @@
     "stats": { "mass": 3.5, "rangedWeaponCooldown": 51, "accuracyTouch": 0.6, "accuracyShort": 0.7, "accuracyMedium": 0.65, "accuracyLong": 0.55 },
     "verbs": [ { "range": 30.9, "warmupTime": 30, "burstShotCount": 3, "secondsBetweenBurstShots": 5, "defaultProjectile": "Bullet_AssaultRifle" } ],
     "recoilPerShot": 0.01,
-    "recoilKicks": [{"up": 0.7, "side": 0.05}, {"up": 0.8, "side": -0.15}, {"up": 0.9, "side": 0.2}, {"up": 0.9, "side": 0.25}, {"up": 0.8, "side": -0.1}, {"up": 0.8, "side": -0.25}],
+    "recoilKicks": [{"up": 0.7, "side": 0.05}, {"up": 0.8, "side": -0.15}, {"up": 0.9, "side": 0.2}, {"up": 0.32, "side": 0.12}, {"up": 0.18, "side": -0.1}, {"up": 0.1, "side": -0.08}, {"up": 0.05, "side": 0}],
     "magazineSize": 30, "reloadTime": 84, "reloadTactical": 66, "reloadFamily": "RifleMag",
     "spreadFactor": 0.4,
     "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-24: a tighter spray, 60% less", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]

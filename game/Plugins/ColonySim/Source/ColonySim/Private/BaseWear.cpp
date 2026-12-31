@@ -267,8 +267,8 @@ float BaseWear::dampAt(CellPos c) const { return shadeAt(c) * std::min(1.0f, wet
 // ---- Feet, hands and flames ---------------------------------------------------------------------------------------
 
 void BaseWear::passed(CellPos c) {
-    if (!map_.inBounds(c)) {
-        return;
+    if (!map_.inBounds(c) || c.level >= Map::kLevels) {
+        return;  // no paths kept on the floating tops
     }
     if (softGround(c)) {
         float& tread = ground_[keyOf(c)].tread;
@@ -369,6 +369,9 @@ void BaseWear::syncPieces() {
             continue;
         }
         const CellRect r = print.rect();
+        if (r.level >= Map::kLevels) {
+            continue;  // a brood mound in the insect lair, or a thing on a floating rock: no colony's base
+        }
         for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
             for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
                 piece(CellPos{x, y, r.level});
@@ -432,6 +435,9 @@ void BaseWear::hour(float rainRate, float outdoorC) {
             const Entity entity = static_cast<Entity>(id);
             const float cap = sootCap_[reg.get<Thing>(entity).def.value];
             const CellRect r = reg.get<Footprint>(entity).rect();
+            if (r.level >= Map::kLevels) {
+                continue;
+            }
             for (int y = r.minY - 1; y <= r.minY + r.sizeY; ++y) {
                 for (int x = r.minX - 1; x <= r.minX + r.sizeX; ++x) {
                     if (WearMarks* m = piece(CellPos{x, y, r.level})) {
@@ -717,7 +723,7 @@ BaseWearState BaseWear::state() const {
 }
 
 bool BaseWear::restore(const BaseWearState& s, std::string& error) {
-    const int cells = map_.width() * map_.height() * Map::kLevels;
+    const int cells = map_.width() * map_.height() * (Map::kSkyLevel + 1);  // buildings on the floating tops wear too
     const auto bad = [&](int key) { return key < 0 || key >= cells; };
     std::map<int, WearMarks> pieces;
     std::map<int, GroundWear> ground;
@@ -746,7 +752,7 @@ bool BaseWear::restore(const BaseWearState& s, std::string& error) {
         roofs[r.key] = r.age;
     }
     for (const BaseWearState::Walker& wk : s.walkers) {
-        if (wk.key >= cells) {
+        if (wk.key >= map_.width() * map_.height() * map_.levels()) {  // the floating tops too
             error = "the save has a walker off the map";
             return false;
         }

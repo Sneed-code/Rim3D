@@ -259,5 +259,18 @@
   },
   "source": "RimWorld wiki",
   "note": "Our name for the AI persona core (value, mass and hit points wiki-checked 2026-12-22). Never made: the SleeperShardCourier quest, or now and then an exotic goods trader."
+ },
+ {
+  "defName": "Loftiron",
+  "parent": "ItemBase",
+  "label": "loftiron",
+  "description": "Blue-black iron that locks to a strong magnetic field and will not leave its place in it. It holds the floating rocks of the equator up, and only they have it, so whoever wants it has to fly.",
+  "source": "ours",
+  "stackLimit": 75,
+  "thingCategories": ["Metals"],
+  "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Uranium/SM_Uranium.SM_Uranium", "surface": "steel", "pieces": 5, "layer": 0.05,
+    "parts": [{"shape": "box", "size": [0.2, 0.14, 0.05], "color": [0.12, 0.16, 0.24]}]},
+  "stats": {"maxHitPoints": 100, "marketValue": 14, "mass": 0.2, "flammability": 0},
+  "ours": ["everything: RimWorld has no floating rocks. Dearer than plasteel (9) as it takes a flight to fetch, and light for a metal because it half carries itself. Nothing needs it yet: sneed (2026-12-23) wants it kept for late things that fly; until then it sells"]
  }
 ]

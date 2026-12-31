@@ -100,7 +100,7 @@ CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const CellPos c{x, y, 0};
-            const int here = map_.onRailway(c) ? -4 : map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
+            const int here = map_.onRailway(c) || map_.onHighway(c) ? -4 : map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
             open[static_cast<size_t>((y + 1) * (w + 1) + x + 1)] = here + open[static_cast<size_t>(y * (w + 1) + x + 1)] +
                                                                     open[static_cast<size_t>((y + 1) * (w + 1) + x)] -
                                                                     open[static_cast<size_t>(y * (w + 1) + x)];
@@ -137,6 +137,17 @@ bool Sim::buildSettlement(std::string& error) {
         return false;
     }
     const int tile = settings_.world.startTile;
+    if (city_ && !raiseCityPresets(error)) {
+        return false;
+    }
+    // The city's other districts are no towns of the world's own: the same people live there.
+    const int cityHome = city_ ? cityTile(*world_, *defs_) : -1;
+    if (city_ && cityHome >= 0 && cityHome != tile && world_->tile(tile).settlement == kNoSettlement && !settlementRazed(tile) &&
+        world_->tile(cityHome).settlement != kNoSettlement && !settlementRazed(cityHome)) {
+        uint32_t stay = 0;
+        const std::string whose = world_->settlements()[static_cast<size_t>(world_->tile(cityHome).settlement)].faction;
+        return trade_->startSettlement(whose, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error);
+    }
     if (tile < 0 || tile >= world_->tileCount() || world_->tile(tile).settlement == kNoSettlement || settlementRazed(tile)) {
         return true;  // no settlement here (or the colony razed it): nothing to build
     }
@@ -172,7 +183,12 @@ bool Sim::buildSettlement(std::string& error) {
     if (const TownPlan plan = townPlanOf(world_->tile(tile).settlement); plan.size > 0) {
         uint32_t town = 0;
         const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
-        return stampTown(plan.layout, home.faction, townSquare(plan.size, plan.size, 8), townSeed, town, error);
+        const CellPos at = plan.island > 0.0f ? islandCorner(plan.size) : townSquare(plan.size, plan.size, 8);
+        if (at.x < 0) {
+            error = "there is no island over this map for the town";
+            return false;
+        }
+        return stampTown(plan.layout, home.faction, at, townSeed, town, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.

@@ -1,6 +1,7 @@
 #include "MetaHumanEyesCommandlet.h"
 
 #include "AssetToolsModule.h"
+#include "EyeTurn.h"
 #include "IAssetTools.h"
 #include "MakeHumanArt.h"
 #include "MetaHumanEyes.h"
@@ -197,13 +198,25 @@ namespace
 			return nullptr;
 		}
 
+		// Where the eye looks: the same parameter by name wherever it is read, in the material or in a function.
+		UMaterialExpressionVectorParameter* Gaze(UObject* Graph, int32 X, int32 Y)
+		{
+			auto* P = MhEyesMake<UMaterialExpressionVectorParameter>(Graph, X, Y);
+			P->ParameterName = EyeTurnGaze;
+			P->DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			return P;
+		}
+
 		// A node that turns MakeHuman's eye UV (from `Coord`) into MetaHuman's.
 		UMaterialExpressionCustom* Moved(UObject* Graph, UMaterialExpression* Coord, UMaterialExpression* ScaleNode)
 		{
 			auto* Custom = MhEyesMake<UMaterialExpressionCustom>(Graph, Coord->MaterialExpressionEditorX + 150, Coord->MaterialExpressionEditorY);
 			Custom->Description = TEXT("MakeHuman eye UV to MetaHuman eye UV");
 			Custom->OutputType = CMOT_Float2;
-			Custom->Code = TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\nreturn float2(0.5, 0.5) + (UV - c) * Scale;");
+			// Turned to where the eye looks (EyeTurn.h): the ball stays still and the picture on it turns.
+			const FString Turned = FString(EyeTurnCode) + TEXT("float Side = UV.x < 0.5 ? 1.0 : -1.0; float2 c = T.middle(Side); float2 at = UV;\n"
+				"if (length(UV - c) < 0.28 && dot(abs(Gaze.xyz), float3(1.0, 1.0, 1.0)) > 1e-4) at = T.paint(T.back(T.ball(UV, Side), T.aim(Gaze, Side)), Side);\n");
+			Custom->Code = Turned + TEXT("return float2(0.5, 0.5) + (at - c) * Scale;");
 			Custom->Inputs.Reset();
 			FCustomInput& UV = Custom->Inputs.AddDefaulted_GetRef();
 			UV.InputName = TEXT("UV");
@@ -217,9 +230,12 @@ namespace
 			else
 			{
 				// In a function: a constant node.
-				Custom->Code = FString::Printf(TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\nreturn float2(0.5, 0.5) + (UV - c) * %.5f;"), MhEyesUVScale);
+				Custom->Code = Turned + FString::Printf(TEXT("return float2(0.5, 0.5) + (at - c) * %.5f;"), MhEyesUVScale);
 				Custom->Inputs.SetNum(1);
 			}
+			FCustomInput& GazeIn = Custom->Inputs.AddDefaulted_GetRef();
+			GazeIn.InputName = TEXT("Gaze");
+			GazeIn.Input.Connect(5, Gaze(Graph, Coord->MaterialExpressionEditorX, Coord->MaterialExpressionEditorY + 80));  // RGBA
 			return Custom;
 		}
 
@@ -389,7 +405,13 @@ int32 UMetaHumanEyesCommandlet::Main(const FString& Params)
 		FCustomInput& HideN = Hide->Inputs.AddDefaulted_GetRef();
 		HideN.InputName = TEXT("N");
 		HideN.Input.Connect(0, Normal);
-		Hide->Code = TEXT("float2 d = UV - float2(0.935, 0.935);\nreturn dot(d, d) < 0.0064 ? -N * 1.5 : float3(0, 0, 0);");
+		FCustomInput& HideGaze = Hide->Inputs.AddDefaulted_GetRef();
+		HideGaze.InputName = TEXT("Gaze");
+		HideGaze.Input.Connect(5, Fixer.Gaze(Material, -1600, 1500));  // RGBA
+		// A turned eye's white slides over the ball's hollow for the iris, so the hollow is filled as the eye turns.
+		Hide->Code = TEXT("float2 d = UV - float2(0.935, 0.935);\nif (dot(d, d) < 0.0064) return -N * 1.5;\n"
+			"float r = length(UV - (UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297)));\n"
+			"return N * 0.24 * saturate(1.0 - r / 0.14) * saturate(length(Gaze.xy) * 8.0);");
 		// MetaHuman's eye feeds everything through material attributes (its own pins, WPO among them, are ignored), and none
 		// of its SetMaterialAttributes nodes sets a world position offset: one more at the end of the chain sets ours.
 		FExpressionInput* Attributes = Material->GetExpressionInputForProperty(MP_MaterialAttributes);

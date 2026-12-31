@@ -479,7 +479,7 @@ const char* windLevelName(WindLevel level) {
 // ---- What a pawn feels -----------------------------------------------------------------------
 
 bool Weather::outdoors(CellPos c) const {
-    return map_.onGround(c) && map_.roof(c) == Roof::None;
+    return map_.surface(c) && map_.roof(c) == Roof::None;
 }
 
 const WeatherEffects& Weather::cachedEffects() const {

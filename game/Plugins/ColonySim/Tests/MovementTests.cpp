@@ -85,12 +85,18 @@ TEST_CASE("Movement: slope speed is 1 on the flat, faster on a gentle downhill, 
     CHECK(slopeSpeedFactor(5.0f) > 0.0f);
 }
 
-TEST_CASE("Movement: ground height is interpolated between grid corners") {
+TEST_CASE("Movement: the ground passes within its corners' heights, and slopes slow walkers") {
     Map map(MapSettings{64, 64, 3});
-    CHECK(map.heightAt(10.0f, 20.0f) == doctest::Approx(map.groundHeight(10, 20)));
-    const float middle = 0.25f * (map.groundHeight(10, 20) + map.groundHeight(11, 20) + map.groundHeight(10, 21) +
-                                  map.groundHeight(11, 21));
-    CHECK(map.heightAt(10.5f, 20.5f) == doctest::Approx(middle).epsilon(1e-4));
+    float lo = 1.0e9f;
+    float hi = -1.0e9f;
+    for (int y = 19; y <= 22; ++y) {
+        for (int x = 9; x <= 12; ++x) {
+            lo = std::min(lo, map.groundHeight(x, y));
+            hi = std::max(hi, map.groundHeight(x, y));
+        }
+    }
+    CHECK(map.heightAt(10.5f, 20.5f) >= lo - 1e-4f);
+    CHECK(map.heightAt(10.5f, 20.5f) <= hi + 1e-4f);
     CHECK(map.heightAt(-5.0f, -5.0f) == doctest::Approx(map.groundHeight(0, 0)));
     CHECK(map.heightAt(500.0f, 500.0f) == doctest::Approx(map.groundHeight(63, 63)));
     // The walking speed over a real hill is lower going up than coming down.
@@ -639,4 +645,23 @@ TEST_CASE("Movement: a walking pawn's pace is in the snapshot for its gait") {
     const ThingView* view = snap.find(pawn);
     MOVE_REQUIRE(view != nullptr);
     CHECK(view->pace == doctest::Approx(pace));
+}
+
+TEST_CASE("Movement: uneven ground slows a walker, by its own size, and a built floor or an even slope does not") {
+    Map map(MapSettings{64, 64, 3});
+    float least = 1.0f;
+    float most = 0.0f;
+    for (int y = 4; y < 60; ++y) {
+        for (int x = 4; x < 60; ++x) {
+            const float f = footingSpeedFactor(map, static_cast<float>(x), static_cast<float>(y), 1.0f, 0.0f);
+            CHECK(f >= kFootingLeast - 1e-5f);
+            CHECK(f <= 1.0f);
+            CHECK(footingSpeedFactor(map, static_cast<float>(x), static_cast<float>(y), -1.0f, 0.0f) == doctest::Approx(f).epsilon(1e-4));
+            least = std::min(least, f);
+            most = std::max(most, f);
+        }
+    }
+    CHECK(most == doctest::Approx(1.0f));
+    CHECK(footingSpeedFactor(map, 20.0f, 20.0f, 1.0f, 0.0f, 1.8f, 1) == 1.0f);
+    MESSAGE("slowest footing on this map: " << least);
 }

@@ -28,6 +28,8 @@
 //   simrun --shopfronts out.json [--shopfronts-in frontages.json | --shopfronts-street HA[:40]] [--seed 42] [--hour 20]
 //          (signs, shop fronts and graffiti for a street's frontages as JSON; docs/design/shop-fronts.md)
 //   simrun --shoprow row.json [--seed 42] [--shoprow-lots 5]   (a shop row from the Shop Row kit as JSON; docs/design/shop-row.md)
+//   simrun --joined [--seed 42] [--size 1000] [--battle 100] [--png joined.png]   (one connected world: a walk into the next tile and
+//                                     home, what live tiles cost; --joined-walk [--budget MS] stops after the walk; docs/design/joined-world.md)
 //   simrun --world world.png [--seed 42] [--world-size 120x60] [--world-scale 40] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
 //   simrun --seed 42 --on-world [--world-tile N] [--world-size WxH] --start Crashlanded --days 1   (the game on a world, W2:
 //                                     the start tile's biome, climate and map seed; prints the tile; docs/design/world-map.md)
@@ -54,14 +56,20 @@
 #include "CrowdScenario.h"
 #include "BattleScenario.h"
 #include "MountedBattle.h"
+#include "JoinedScenario.h"
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
+#include "WildlifeScenario.h"
 #include "WorldMap.h"
 #include "DifficultyTable.h"
+#include "EconomyRun.h"
 #include "FactionRaids.h"
 #include "RaidSoak.h"
 #include "RailMaps.h"
+#include "ColonySim/InsectLair.h"
+#include "ColonySim/LairLife.h"
+#include "ColonySim/LairMesh.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Breeding.h"
 #include "ColonySim/Caravans.h"
@@ -86,6 +94,8 @@
 #include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/ProcDress.h"
+#include "ColonySim/Procgen.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
@@ -149,6 +159,8 @@ struct Options {
     colonyscenario::SoakOptions soak;  // --soak, --soak-reload HOURS, --soak-dump PATH, --biome NAME
     bool year = false;     // --year: the colony scenario with animals and a farm, for long runs
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
+    int wildlife = -1;  // --wildlife <heads hunted a day>
+    bool wildNumbers = false;
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
     int mountedBattle = 0; // --mounted-battle N: N a side on foot, on horses and on wheels (riding.md)
@@ -158,6 +170,8 @@ struct Options {
     std::string shopFronts;        // --shopfronts FILE: dress frontages with shop fronts, signs and graffiti, write JSON
     std::string shopFrontsIn;      // --shopfronts-in FILE: the frontages (else a test street)
     std::string shopFrontsStreet = "HA:30";  // --shopfronts-street DISTRICT[:COUNT]
+    bool joined = false;   // --joined: the one connected world's walk and costs (docs/design/joined-world.md)
+    bool joinedQuick = false;
     std::string railDir;   // --rail DIR: pictures of the railway's maps (RailMaps.h)
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
@@ -192,12 +206,16 @@ struct Options {
     float factionPoints = 900.0f;  // --faction-points P
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
+    int economyDays = 0;  // --economy N: the towns' trade alone, for N days
     int difficultyFights = 0;  // --fights N: and N of them fought out
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
     std::string narrator;    // --narrator NAME: a SetNarratorCommand at the first step (T1)
     std::string difficulty;  // --difficulty NAME: with it
     std::string dressJson, region;
+    bool lair = false;     // --lair: the great insect lair under the map (docs/design/insect-lair.md)
+    std::vector<colony::CellPos> lairBlasts;  // --lair-blast: a mortar shell's burst down there, before it is written
+    std::string lairJson;  // --lair-json: its drawn shape, its pieces, who is in it, and the ground round its hole
     std::string png;
     std::string regionsPng;
     std::string replay;
@@ -244,6 +262,9 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.reroll = argv[++i];
         } else if (std::strcmp(arg, "--scenario") == 0 && hasValue) {
             out.scenario = argv[++i];
+        } else if (std::strcmp(arg, "--joined") == 0 || std::strcmp(arg, "--joined-walk") == 0) {
+            out.joined = true;
+            out.joinedQuick = std::strcmp(arg, "--joined-walk") == 0;
         } else if (std::strcmp(arg, "--perf") == 0) {
             out.perf = true;
         } else if (std::strcmp(arg, "--mounted-battle") == 0 && hasValue) {
@@ -310,6 +331,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.year = true;
         } else if (std::strcmp(arg, "--animals") == 0) {
             out.animals = std::max(out.animals, 100);
+        } else if (std::strcmp(arg, "--wildlife") == 0 && hasValue) {
+            out.wildlife = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--wild-numbers") == 0) {
+            out.wildNumbers = true;
         } else if (std::strcmp(arg, "--fire") == 0) {
             out.fire = true;
         } else if (std::strcmp(arg, "--farm") == 0 && hasValue) {
@@ -343,6 +368,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
             out.difficultyTable = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--economy") == 0 && hasValue) {
+            out.economyDays = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--fights") == 0 && hasValue) {
             out.difficultyFights = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
@@ -369,6 +396,17 @@ bool parseOptions(int argc, char** argv, Options& out) {
             }
         } else if (std::strcmp(arg, "--dig") == 0 && hasValue) {
             out.dig.emplace_back(argv[++i]);
+        } else if (std::strcmp(arg, "--lair") == 0) {
+            out.lair = true;
+        } else if (std::strcmp(arg, "--lair-json") == 0 && hasValue) {
+            out.lair = true;
+            out.lairJson = argv[++i];
+        } else if (std::strcmp(arg, "--lair-blast") == 0 && hasValue) {
+            colony::CellPos at{0, 0, colony::Map::kDeepLevel};
+            if (std::sscanf(argv[++i], "%d,%d", &at.x, &at.y) != 2) {
+                return false;
+            }
+            out.lairBlasts.push_back(at);
         } else if (std::strcmp(arg, "--dress-json") == 0 && hasValue) {
             out.dressJson = argv[++i];
         } else if (std::strcmp(arg, "--region") == 0 && hasValue) {
@@ -403,8 +441,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--world FILE [--world-size WxH] [--world-scale N]] [--home] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--lair-blast X,Y]... [--world FILE [--world-size WxH] [--world-scale N]] [--home] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -445,6 +483,13 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
             if (x > x0 || y > y0) out << ',';
             const float z = dress.rockSkin(x, y);
             if (std::isnan(z)) out << "null"; else out << z;
+        }
+    }
+    // The ground as it is drawn and walked on (Map::heightAt), four points to a metre.
+    out << "],\"fine\":[";
+    for (int y = 0; y <= h * 4; ++y) {
+        for (int x = 0; x <= w * 4; ++x) {
+            out << (x > 0 || y > 0 ? "," : "") << map.heightAt(static_cast<float>(x0) + 0.25f * static_cast<float>(x), static_cast<float>(y0) + 0.25f * static_cast<float>(y));
         }
     }
     out << "],\"cells\":[";
@@ -512,6 +557,36 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
             out << "\n[" << std::quoted(name) << ',' << x << ',' << y << ']';
         }
     }
+    // The generated land's own pieces (caves, ruins, forest): docs/design/procgen.md.
+    out << "],\"procNames\":[";
+    first = true;
+    colony::ProcDress laid;  // brought up to date with what --dig took away
+    if (sim.procgen()) {
+        laid = sim.procgen()->dress();
+        laid.refreshAll(map, sim.plants(), sim.floors());
+    }
+    const colony::ProcDress* proc = sim.procgen() ? &laid : nullptr;
+    if (proc) {
+        for (const std::string& name : proc->kindNames()) {
+            if (!first) out << ',';
+            first = false;
+            out << std::quoted(name);
+        }
+    }
+    out << "],\"proc\":[";
+    first = true;
+    for (int cy = 0; proc && cy < proc->chunksY(); ++cy) {
+        for (int cx = 0; cx < proc->chunksX(); ++cx) {
+            for (const colony::ProcPiece& p : proc->chunk(cx, cy)) {
+                if (p.x < static_cast<float>(x0) || p.x >= static_cast<float>(x0 + w) || p.y < static_cast<float>(y0) ||
+                    p.y >= static_cast<float>(y0 + h)) continue;
+                if (!first) out << ',';
+                first = false;
+                out << "\n[" << p.kind << ',' << +p.flags << ',' << +p.moss << ',' << +p.wet << ',' << +p.weather << ',' << +p.tint << ',' << p.x
+                    << ',' << p.y << ',' << p.z << ',' << p.yawDeg << ',' << p.leanDeg << ',' << p.rollDeg << ',' << p.sx << ',' << p.sy << ',' << p.sz << ']';
+            }
+        }
+    }
     // Cells dug out under the mountain.
     out << "],\"hollow\":[";
     first = true;
@@ -536,6 +611,138 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
     out << "]}\n";
     out.close();
     return out.good();
+}
+
+// The insect lair as Unreal draws it, for the previews (tools/lairkit/lair_scene.py): filled first, if nobody has woken it.
+bool writeLairJson(colony::Sim& sim, const std::string& path) {
+    const colony::Map& map = sim.map();
+    if (!map.hasDeepLevel()) {
+        return false;
+    }
+    if (!sim.lair().state().filled) {
+        sim.lair().fill();
+    }
+    const colony::InsectLair& lair = map.lair();
+    std::ofstream out(path);
+    if (!out) return false;
+    out << std::setprecision(6) << "{\"hole\":[" << lair.entrance().x << ',' << lair.entrance().y << "],\"mouth\":[" << lair.mouthDx() << ',' << lair.mouthDy() << "],\"rooms\":[";
+    const char* comma = "";
+    for (const colony::LairRoom& r : lair.rooms()) {
+        out << comma << "[" << std::quoted(colony::lairRoomName(r.kind)) << ',' << r.x << ',' << r.y << ',' << r.z << ',' << r.rx << ',' << r.ry << ',' << r.highM << ',' << r.steps << ']';
+        comma = ",";
+    }
+    out << "],\"tunnels\":[";
+    comma = "";
+    for (const colony::LairTunnel& t : lair.tunnels()) {
+        out << comma << "[" << (t.main ? 1 : 0);
+        for (const auto& q : t.path) {
+            out << ",[" << q[0] << ',' << q[1] << ',' << q[2] << ',' << q[3] << ']';
+        }
+        out << ']';
+        comma = ",";
+    }
+    out << "],\"blocks\":[";
+    comma = "";
+    for (const colony::CellRect& b : colony::lairBlocks(lair)) {
+        const colony::LairMesh mesh = colony::lairMesh(lair, b, 0.4f);
+        out << comma << "{\"p\":[";
+        for (size_t k = 0; k < mesh.position.size(); ++k) {
+            out << (k > 0 ? "," : "") << mesh.position[k][0] << ',' << mesh.position[k][1] << ',' << mesh.position[k][2];
+        }
+        out << "],\"i\":[";
+        for (size_t k = 0; k < mesh.index.size(); ++k) {
+            out << (k > 0 ? "," : "") << mesh.index[k];
+        }
+        out << "]}";
+        comma = ",";
+    }
+    out << "],\"growth\":[";
+    comma = "";
+    for (const colony::CellRect& b : colony::lairBlocks(lair)) {
+        const colony::LairGrowth grown = colony::lairGrowth(lair, b, 0.26f);
+        out << comma << "{\"p\":[";
+        for (size_t k = 0; k < grown.mesh.position.size(); ++k) {
+            const auto& at = grown.mesh.position[k];
+            out << (k > 0 ? "," : "") << at[0] << ',' << at[1] << ',' << at[2];
+        }
+        const auto numbers = [&](const char* name, const auto& list) {
+            out << "],\"" << name << "\":[";
+            for (size_t k = 0; k < list.size(); ++k) {
+                out << (k > 0 ? "," : "") << list[k];
+            }
+        };
+        numbers("i", grown.mesh.index);
+        numbers("film", grown.film);
+        numbers("thick", grown.thick);
+        numbers("rope", grown.rope);
+        numbers("wet", grown.wet);
+        out << "]}";
+        comma = ",";
+    }
+    const auto pieces = [&](const char* name, const std::vector<colony::LairPiece>& list) {
+        out << "],\"" << name << "\":[";
+        comma = "";
+        for (const colony::LairPiece& q : list) {
+            out << comma << "[" << std::quoted(q.name) << ',' << q.x << ',' << q.y << ',' << q.z << ',' << q.yawDeg << ',' << q.scale << ',' << q.scaleUp << ',' << q.room << ',' << q.upX << ',' << q.upY << ']';
+            comma = ",";
+        }
+    };
+    pieces("pieces", colony::lairPieces(lair));
+    std::vector<colony::LairPiece> litter;
+    for (const colony::CellRect& b : colony::lairBlocks(lair)) {
+        const std::vector<colony::LairPiece> here = colony::lairLitter(lair, b);
+        litter.insert(litter.end(), here.begin(), here.end());
+    }
+    pieces("litter", litter);
+    pieces("boulders", colony::lairMouthRocks(map));
+    out << "],\"lid\":[";
+    comma = "";
+    const colony::LairMesh lid = colony::lairMouthLid(map);
+    for (const uint32_t k : lid.index) {
+        out << comma << lid.position[k][0] << ',' << lid.position[k][1] << ',' << lid.position[k][2];
+        comma = ",";
+    }
+    out << "],\"things\":[";
+    comma = "";
+    const entt::registry& reg = sim.things().registry();
+    for (const auto [e, thing, pos] : reg.view<const colony::Thing, const colony::Position>().each()) {
+        if (pos.level != colony::Map::kDeepLevel) {
+            continue;
+        }
+        const colony::Posture* posture = reg.try_get<colony::Posture>(e);
+        out << comma << "[" << std::quoted(sim.defs().get(thing.def).defName()) << ',' << pos.x << ',' << pos.y << ',' << map.heightAt(pos.x, pos.y, pos.level) << ','
+            << (posture != nullptr ? posture->facingX : 1.0f) << ',' << (posture != nullptr ? posture->facingY : 0.0f) << ']';
+        comma = ",";
+    }
+    // The ground round the hole, corner by corner, and its rock: 0 open, else its height over the ground; -1 the lair's own.
+    const int reach = 44;
+    const int x0 = std::max(0, lair.entrance().x - reach);
+    const int y0 = std::max(0, lair.entrance().y - reach);
+    const int w = std::min(map.width() - x0, 2 * reach);
+    const int h = std::min(map.height() - y0, 2 * reach);
+    out << "],\"ground\":{\"x\":" << x0 << ",\"y\":" << y0 << ",\"w\":" << w << ",\"h\":" << h << ",\"z\":[";
+    for (int y = y0; y <= y0 + h; ++y) {
+        for (int x = x0; x <= x0 + w; ++x) {
+            out << (x > x0 || y > y0 ? "," : "") << map.groundHeight(x, y);
+        }
+    }
+    // The same ground as it is drawn and walked on (Map::heightAt), four points to a metre.
+    out << "],\"fine\":[";
+    for (int y = 0; y <= h * 4; ++y) {
+        for (int x = 0; x <= w * 4; ++x) {
+            out << (x > 0 || y > 0 ? "," : "") << map.heightAt(static_cast<float>(x0) + 0.25f * static_cast<float>(x), static_cast<float>(y0) + 0.25f * static_cast<float>(y));
+        }
+    }
+    out << "],\"rock\":[";
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::CellPos c{x, y, 0};
+            const bool inner = (lair.onSeam(x, y) && lair.pastSeam(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) > 0.0f) || lair.mouthRock(x, y);
+            out << (x > x0 || y > y0 ? "," : "") << (inner ? -1.0f : map.terrain(c) == colony::Terrain::Rock ? map.rockHeight(c) : 0.0f);
+        }
+    }
+    out << "]}}\n";
+    return static_cast<bool>(out);
 }
 
 bool writeMapPng(const colony::Sim& sim, const std::string& path) {
@@ -1064,11 +1271,25 @@ int main(int argc, char** argv) {
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.
+    if (options.wildlife >= 0) {
+        wildlifescenario::Options w;
+        w.seed = options.seed;
+        w.size = options.size;
+        w.days = options.daysGiven ? options.days : 60.0;
+        w.hunted = options.wildlife;
+        w.home = options.home;
+        w.numbers = options.wildNumbers;
+        w.percent = options.animals > 0 ? options.animals : 100;
+        return wildlifescenario::run(w, defs);
+    }
     if (options.power) {
         return powerscenario::run(options.daysGiven ? options.days : 3.0, defs, options.verbose);
     }
 
     // How big raids and quests come out for colonies of every size (docs/design/difficulty.md).
+    if (options.economyDays > 0) {
+        return economyrun::run(options.seed, options.economyDays, options.verbose, defs);
+    }
     if (options.difficultyTable > 0) {
         return difficultytable::run(options.seed, options.difficultyTable, options.difficultyFights, defs);
     }
@@ -1090,6 +1311,14 @@ int main(int argc, char** argv) {
         return mountedbattle::run(options.seed, options.sizeGiven ? options.size : 256, options.mountedBattle, 1500, defs);
     }
 
+    if (options.joined) {
+        if (!defs) {
+            std::fprintf(stderr, "--joined needs the game's defs\n");
+            return 2;
+        }
+        return joinedscenario::run(options.seed, options.sizeGiven ? options.size : 1000, options.battle > 0 ? options.battle : 100, options.budget,
+                                   options.joinedQuick, options.png, defs);
+    }
     // The sim cost check (S9): 1 km, one game day, unless the options say.
     if (options.battle > 0) {
         if (!defs) {
@@ -1139,6 +1368,7 @@ int main(int argc, char** argv) {
     settings.pathBudget = options.pathBudget;
     settings.scenario = options.start;
     settings.wildAnimals = options.animals;
+    settings.insectLair = options.lair;
     settings.dayMinutes = options.dayMinutes;
     settings.world.enabled = options.onWorld;
     settings.world.generator = options.home ? colony::World::kHomeGenerator : 0;
@@ -1346,7 +1576,7 @@ int main(int argc, char** argv) {
     uint64_t commandsFailed = 0;
     uint64_t ate = 0;     // PawnAte events
     uint64_t wokeUp = 0;  // PawnWokeUp events
-    uint64_t died = 0;    // PawnDied events of pawns that are not animals
+    uint64_t died = 0;    // PawnDied events of the colony's own people
     uint64_t animalsDied = 0;  // and of animals
     uint64_t mined = 0;   // CellMined events
     uint64_t felled = 0;  // PlantRemoved events
@@ -1385,7 +1615,7 @@ int main(int argc, char** argv) {
     for (int64_t i = 0; i < steps; ++i) {
         feeder.submitDue(sim);
         if (options.caravan && sim.time().seconds == 60 && sim.world() != nullptr) {
-            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away.
+            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away that is no enemy's.
             const colony::World& world = *sim.world();
             const int home = world.startTile();
             int best = -1;
@@ -1394,7 +1624,7 @@ int main(int argc, char** argv) {
                 int dx = std::abs(world.tileX(s.tile) - world.tileX(home));
                 dx = std::min(dx, world.width() - dx);
                 const int dist = std::max(dx, std::abs(world.tileY(s.tile) - world.tileY(home)));
-                if (dist >= 4 && dist < bestDist && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
+                if (dist >= 4 && dist < bestDist && !sim.trade().hostile(s.faction) && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
                     bestDist = dist;
                     best = s.tile;
                 }
@@ -1430,10 +1660,10 @@ int main(int argc, char** argv) {
                 for (const auto [e, thing, pos] : reg.view<const colony::Thing, const colony::Position>().each()) {
                     (void)pos;
                     if (thing.category == colony::ThingCategory::Building && !reg.all_of<colony::ConstructionSite>(e)) {
-                        const std::string& name = there->defs().get(thing.def).defName();
+                        const colony::Def& def = there->defs().get(thing.def);
                         ++trip.buildings;
-                        trip.beds += name == "Bed" ? 1 : 0;
-                        trip.doors += name == "Door" ? 1 : 0;
+                        trip.beds += def.flag("building.bed") ? 1 : 0;  // each style of town has beds and doors of its own
+                        trip.doors += def.text("thingClass") == "Building_Door" ? 1 : 0;
                     }
                 }
                 colony::Entity negotiator = colony::kNoEntity;
@@ -1600,7 +1830,11 @@ int main(int argc, char** argv) {
             if (e.type == colony::EventType::PawnDied) {
                 // Predators kill prey now (N5): animals that die are counted apart.
                 const entt::registry& reg = sim.things().registry();
-                (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing) ? animalsDied : died) += 1;
+                if (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing)) {
+                    ++animalsDied;
+                } else if (trackRaid || sim.fighters().factionOf(e.thing) == colony::kPlayerFaction) {
+                    ++died;  // robbers after somebody's goods wagon bleed to death too: no fault
+                }
             }
             mined += e.type == colony::EventType::CellMined ? 1 : 0;
             felled += e.type == colony::EventType::PlantRemoved ? 1 : 0;
@@ -2180,6 +2414,20 @@ int main(int argc, char** argv) {
                 }
             }
         }
+    }
+    for (const colony::CellPos& at : options.lairBlasts) {
+        colony::Explosion blast;
+        blast.x = static_cast<float>(at.x) + 0.5f;
+        blast.y = static_cast<float>(at.y) + 0.5f;
+        blast.level = at.level;
+        blast.radius = 2.9f;
+        blast.damage = 60.0f;
+        blast.damageType = sim.defs().idOf("DamageTypes", "Bomb");
+        sim.combat().explode(blast);
+    }
+    if (!options.lairJson.empty() && !writeLairJson(sim, options.lairJson)) {
+        std::fprintf(stderr, "no insect lair on this map, or could not write %s\n", options.lairJson.c_str());
+        return 2;
     }
     if (!options.dressJson.empty() && !writeDressJson(sim, options.dressJson, options.region)) {
         std::fprintf(stderr, "invalid region or could not write %s\n", options.dressJson.c_str());

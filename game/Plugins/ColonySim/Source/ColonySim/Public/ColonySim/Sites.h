@@ -7,7 +7,9 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -50,6 +52,12 @@ struct SiteAsk {
         std::string id;
         std::string title;
         std::string text;
+        bool extra = false;  // not needed by the quest: it lies wherever there is room for it
+    };
+    struct Use {
+        std::string id;     // the quest's own name for it
+        std::string thing;  // a Things def with `use`: a building somebody walks up to and uses, once
+        std::string room;   // the role of the room it stands in (the kind's `roles`)
     };
     std::string key;    // unique; asking again with a key already used changes nothing and succeeds
     std::string kind;   // a SiteKinds def: CrashedShip, Bunker, Temple, HiddenLab; empty: any
@@ -60,6 +68,7 @@ struct SiteAsk {
     std::string guards;        // Remnant, Pirate, Chitinid, None or another faction with people in SiteRules; empty: the kind's choice
     std::vector<Item> items;   // in the deepest room
     std::vector<Clue> clues;   // from the entrance inwards, the last in the deepest room
+    std::vector<Use> uses;
     std::vector<GuestInfo> captives;  // people held in the deepest room, set free by walking up to them once it is clear
     std::string captiveSide;   // whose people they are (Factions); empty for nobody's
     std::string leader;        // what the first of its guards is called, when they are people
@@ -81,6 +90,8 @@ struct SiteStatus {
     bool cleared = false;    // the deepest room was reached and no guard is left standing
     std::vector<std::string> cluesRead;   // the quest's ids
     std::vector<std::string> itemsTaken;
+    std::vector<std::string> uses;   // things to use that stand there, and those that have been used
+    std::vector<std::string> used;
     bool found = false;      // somebody has been near it
     bool manned = false;     // its guards have been chosen: too late to change who is there
     bool claimed = false;    // the colony's own now
@@ -93,6 +104,7 @@ struct SiteGuard {
     CellPos cell;           // its post
     Entity pawn = kNoEntity;  // while it is on the map
     bool gone = false;      // dead, or it never could be made
+    bool boss = false;      // the place's `guardian`: a gate can wait for its end
 };
 
 struct SiteLoot {
@@ -115,6 +127,31 @@ struct SiteClue {
     std::string text;
     CellPos cell;
     bool read = false;
+};
+
+// A thing of the place that is used once (SiteAsk::Use). It is nobody's to take, and it can't be lost: gone, it stands
+// there again.
+struct SiteUse {
+    std::string id;
+    std::string thing;
+    CellPos cell;  // the lowest corner of its footprint
+    Rot4 rot = Rot4::North;
+    Entity entity = kNoEntity;
+    bool used = false;
+    int64_t usedAt = 0;  // game second; a def with `use.becomes` is swapped for that a little later
+};
+
+// A gate of a place that stands on a map of its own (ShipDeck.h): it goes when everything in `keys` has been used anywhere in the
+// place, or when its guardian has fallen. Until then nothing breaks it.
+struct SiteGate {
+    std::string id;
+    std::string thing;
+    CellPos cell;
+    Rot4 rot = Rot4::North;
+    std::vector<std::string> keys;
+    bool guardian = false;
+    bool open = false;
+    Entity entity = kNoEntity;
 };
 
 struct SiteCaptive {
@@ -152,6 +189,10 @@ struct Site {
     std::vector<SiteLoot> loot;
     std::vector<SiteItem> items;
     std::vector<SiteClue> clues;
+    std::vector<SiteUse> uses;
+    std::vector<SiteGate> gates;
+    std::string behind;       // the gate its guards wait behind: nobody of them is there before it has opened
+    float nearM = 0.0f;       // how near one has to come to a room of it before they are there (0: SiteRules `activateM`, to the whole place)
     std::vector<SiteCaptive> captives;
     std::string captiveSide;
     std::string leader;
@@ -195,7 +236,19 @@ public:
     bool build(const SiteAsk& ask, uint64_t seed, std::string& error);
 
     // A place that stands already, on a map made for it (the imperial ship's deck, ShipDeck.h): its guards, loot and clues, nothing built.
-    void settle(const SitePlan& plan, const SiteAsk& ask, uint64_t seed);
+    Site& settle(const SitePlan& plan, const SiteAsk& ask, uint64_t seed);
+    // Hides a trap of that kind in the floor, known to whoever guards the place.
+    void hideTrap(DefId trap, CellPos cell, const std::string& guards);
+    // Puts the gates and the things to use of a place just settled where they belong.
+    void standFixtures(Site& site);
+    // Whether the gate of that name stands open (or there is none).
+    bool gateOpen(const std::string& id) const;
+    // Somebody has just used a way out to another map (a thing whose `use.passage` says where to): who, and where. Empty when nobody has.
+    struct Passage {
+        Entity pawn = kNoEntity;
+        std::string to;
+    };
+    Passage takePassage() { return std::exchange(passage_, Passage{}); }
     // What a place is: a SiteKinds def, or for one that is nobody's to generate a PlaceKinds def (ShipDeck.h). Null if there is none.
     static const Def* kindDef(const DefDatabase& defs, const std::string& kind);
 
@@ -208,6 +261,15 @@ public:
     // been chosen already. A quest's captives can be called off too.
     static bool changeGuards(Site& site, float factor);
     void dropCaptives(const std::string& key);
+    // The thing of a place somebody can use: what doing it is called, and why it can't be done now (empty: it can). False
+    // for any other thing. Only the main character's hand does it.
+    bool usable(Entity pawn, Entity thing, std::string& label, std::string& error) const;
+    // Uses it: the pawn stands before it, SiteThingUsed is sent.
+    bool use(Entity pawn, Entity thing, std::string& error);
+    // Asked before a quest's thing can be used: why not yet, or nothing. By the place's key and the thing's id. Not saved.
+    void setUseGate(std::function<std::string(const std::string&, const std::string&)> gate) { useGate_ = std::move(gate); }
+    // Puts something to use into a place that was built before the quest had it.
+    void addUse(Site& site, const SiteAsk::Use& use);
     // Off the map with everything it carries, as if it had never been there.
     void putAway(Entity pawn);
     std::vector<Site>& sitesForQuests() { return state_.sites; }
@@ -227,6 +289,8 @@ private:
 
     Sim& sim_;
     SiteState state_;
+    std::function<std::string(const std::string&, const std::string&)> useGate_;
+    Passage passage_;  // between a command and the end of the same step, so not saved
 
     Rules rules() const;
     std::string pickKind(uint64_t seed) const;
@@ -242,6 +306,9 @@ private:
     void wakeCaptives(Site& site);
     void watchCaptives(Site& site, bool near);
     void watchItems(Site& site);
+    void watchUses(Site& site);
+    void standUse(SiteUse& use);
+    void watchGates(Site& site);
     void readClues(Site& site);
     void spotTraps(const Site& site);
     void say(const char* what, const Site& site, const std::string& id, CellPos cell);

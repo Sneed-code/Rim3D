@@ -1,0 +1,86 @@
+#pragma once
+
+// Time stopped, looked at (docs/design/abilities.md "Time stop: the look"). While it is called, space bends round whoever does it: a great
+// ball of it, drawn in and wrung round them, with waves running in towards them. All that is seen through it is seen pushed aside. The
+// instant time stops the whole world has no colour, but theirs; the ball lets go and trembles out. Metres and seconds.
+// The material M_TimeStop includes this file; tools/timestop/comp.py draws the previews with the same text.
+
+struct TsSeen
+{
+	float Out;   // how far aside the picture is taken from, in heights of the screen, away from the middle of it
+	float Round; // and round that middle
+	float Split; // how far red and blue part on top of that
+	float Pale;  // light on the folds, under 0 where it is darker
+};
+
+// How much of a ball a look goes through: From and To along it, metres (To under From: it misses).
+float2 TsThrough(float3 Eye, float3 Way, float Field, float Far)
+{
+	float b = dot(Eye, Way);
+	float h = b * b - dot(Eye, Eye) + Field * Field;
+	if (h <= 0.0)
+	{
+		return float2(0.0, -1.0);
+	}
+	h = sqrt(h);
+	return float2(max(-b - h, 0.0), min(-b + h, Far));
+}
+
+float TsFold(float x)
+{
+	return sin(x) * 0.75 + sin(x * 2.0 + 0.9) * 0.25;
+}
+
+// Eye: where one looks from, seen from the middle of the ball. Way: the look, length 1. Far: metres to what is seen there. Field: how big
+// the ball is. Strong: 0 to 1 how hard it bends. Clock: real seconds.
+TsSeen TimeStopSeen(float3 Eye, float3 Way, float Far, float Field, float Strong, float Clock)
+{
+	TsSeen o;
+	o.Out = 0.0;
+	o.Round = 0.0;
+	o.Split = 0.0;
+	o.Pale = 0.0;
+	float2 way = TsThrough(Eye, Way, Field, Far);
+	if (Strong <= 0.0 || way.y <= way.x)
+	{
+		return o;
+	}
+	// How near the look comes to the middle, and how much of the ball lies on it. What is seen in it is all bent alike, near or far, so that
+	// nothing tears at an outline; only what stands before the ball isn't.
+	float before = saturate((Far - way.x) * 1.5);
+	way = TsThrough(Eye, Way, Field, 1.0e5);
+	float3 at = Eye + Way * clamp(-dot(Eye, Way), way.x, way.y);
+	float near1 = length(at);
+	float share = saturate((way.y - way.x) / (1.1 * Field)) * before;
+	float soft = smoothstep(0.0, 0.20, 1.0 - near1 / Field) * share;
+	// Waves that run in, closer together the nearer they are, and never quite round.
+	float turn = atan2(at.z, dot(at.xy, normalize(float2(-Way.y, Way.x) + 1e-5)));
+	float uneven = 0.60 * sin(turn * 3.0 + Clock * 2.1) + 0.40 * sin(turn * 5.0 - Clock * 3.3 + 1.7) + 0.25 * sin(turn * 11.0 + Clock * 5.0);
+	float run = 9.0 * log(0.45 + near1) + Clock * 17.0 + uneven;
+	float fold = TsFold(run);
+	float steep = TsFold(run + 1.5708);
+	// The rim is a lens: the world behind it is squeezed towards it.
+	float rim = exp(-pow((near1 / Field - 0.90) / 0.075, 2.0)) * share;
+	float close = 1.0 / (1.0 + 0.22 * near1 * near1);
+	float wide = smoothstep(0.25, 1.6, near1);
+	o.Out = Strong * (soft * (0.050 * fold * wide + 0.070 * close) + 0.090 * rim);
+	o.Round = Strong * soft * (0.105 * close + 0.026 * sin(run * 0.5 + turn * 2.0) * wide);
+	o.Split = Strong * (soft * (0.0100 * abs(steep) + 0.003) + 0.014 * rim);
+	o.Pale = Strong * (soft * wide * (0.24 * pow(saturate(steep), 5.0) - 0.07 * pow(saturate(-steep), 3.0)) + 0.10 * rim);
+	return o;
+}
+
+// A look bent off the screen comes back on to it.
+float2 TsOn(float2 At)
+{
+	return clamp(1.0 - abs(1.0 - abs(At)), 0.002, 0.998);
+}
+
+// Without colour: as bright as it was, a touch harder, so it reads as still and not as fog.
+float3 TsWithout(float3 Seen)
+{
+	float g = dot(Seen, float3(0.299, 0.587, 0.114));
+	float hard = g * g * (3.0 - 2.0 * g);
+	g = lerp(g, hard, 0.35);
+	return float3(g, g, g);
+}

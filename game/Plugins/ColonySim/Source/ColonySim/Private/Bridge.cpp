@@ -25,6 +25,8 @@ const char* bridgeLateCommandName() {
         return "Inventory";
     } else if constexpr (std::is_same_v<Type, SetOutfitFightGearCommand>) {
         return "SetOutfitFightGear";
+    } else if constexpr (std::is_same_v<Type, SetOutfitLookCommand>) {
+        return "SetOutfitLook";
     } else if constexpr (std::is_same_v<Type, HideGearCommand>) {
         return "HideGear";
     } else if constexpr (std::is_same_v<Type, GearChoiceCommand>) {
@@ -57,18 +59,30 @@ const char* bridgeLateCommandName() {
         return "ThingMark";
     } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
         return "GodMode";
+    } else if constexpr (std::is_same_v<Type, CycloneCommand>) {
+        return "Cyclone";
+    } else if constexpr (std::is_same_v<Type, MountCallCommand>) {
+        return "MountCall";
+    } else if constexpr (std::is_same_v<Type, VolcanoCommand>) {
+        return "Volcano";
     } else if constexpr (std::is_same_v<Type, DevEventCommand>) {
         return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, AbilityTuningCommand>) {
+        return "AbilityTuning";
     } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
         return "TravelToPoint";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
+    } else if constexpr (std::is_same_v<Type, GatheringCommand>) {
+        return "Gathering";
     } else if constexpr (std::is_same_v<Type, WireCommand>) {
         return "Wire";
+    } else if constexpr (std::is_same_v<Type, WaterOrderCommand>) {
+        return "WaterOrder";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {
         return "Road";
     } else if constexpr (std::is_same_v<Type, DepartmentCommand>) {
@@ -81,6 +95,8 @@ const char* bridgeLateCommandName() {
         return "Assault";
     } else if constexpr (std::is_same_v<Type, AllyCommand>) {
         return "Ally";
+    } else if constexpr (std::is_same_v<Type, ConvoyCommand>) {
+        return "Convoy";
     } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
         return "Commander";
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
@@ -99,6 +115,12 @@ const char* bridgeLateCommandName() {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {
         return "Slide";
+    } else if constexpr (std::is_same_v<Type, GliderCommand>) {
+        return "Glider";
+    } else if constexpr (std::is_same_v<Type, AbilityCommand>) {
+        return "Ability";
+    } else if constexpr (std::is_same_v<Type, SlaveCommand>) {
+        return "SlaveOrder";
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         return "JetJump";
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
@@ -107,6 +129,10 @@ const char* bridgeLateCommandName() {
         return "Pilot";
     } else if constexpr (std::is_same_v<Type, CoverCommand>) {
         return "Cover";
+    } else if constexpr (std::is_same_v<Type, ExecuteCommand>) {
+        return "Execute";
+    } else if constexpr (std::is_same_v<Type, BodyLiesCommand>) {
+        return "BodyLies";
     } else if constexpr (std::is_same_v<Type, CarryPawnCommand>) {
         return "CarryPawn";
     } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
@@ -291,6 +317,10 @@ const char* commandName(const Command& command) {
                 return "FitUpgrade";
             } else if constexpr (std::is_same_v<Type, InteractCommand>) {
                 return "Interact";
+            } else if constexpr (std::is_same_v<Type, SuggestConcubineCommand>) {
+                return "SuggestConcubine";
+            } else if constexpr (std::is_same_v<Type, ConcubineRoleCommand>) {
+                return "ConcubineRole";
             } else if constexpr (std::is_same_v<Type, SetWeatherCommand>) {
                 return "SetWeather";
             } else if constexpr (std::is_same_v<Type, SpendTalentPointCommand>) {
@@ -414,6 +444,7 @@ bool commandFromName(const std::string& name, Command& out) {
 
 const char* eventTypeName(EventType type) {
     switch (type) {
+        case EventType::PawnGlided: return "PawnGlided";
         case EventType::ThingSpawned: return "ThingSpawned";
         case EventType::ThingDespawned: return "ThingDespawned";
         case EventType::ThingDestroyed: return "ThingDestroyed";
@@ -448,6 +479,10 @@ const char* eventTypeName(EventType type) {
         case EventType::PawnKnockedDown: return "PawnKnockedDown";
         case EventType::BodyThrown: return "BodyThrown";
         case EventType::BodyImpact: return "BodyImpact";
+        case EventType::Mind: return "Mind";
+        case EventType::ThingImpact: return "ThingImpact";
+        case EventType::Spell: return "Spell";
+        case EventType::Martial: return "Martial";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";
@@ -459,6 +494,9 @@ const char* eventTypeName(EventType type) {
         case EventType::DomeBlocked: return "DomeBlocked";
         case EventType::DomeBroken: return "DomeBroken";
         case EventType::DomeRestored: return "DomeRestored";
+        case EventType::BeltBlocked: return "BeltBlocked";
+        case EventType::BeltBroken: return "BeltBroken";
+        case EventType::BeltRaised: return "BeltRaised";
         case EventType::EmpBlast: return "EmpBlast";
         case EventType::MechHacked: return "MechHacked";
         case EventType::MechMoveStruck: return "MechMoveStruck";
@@ -468,6 +506,9 @@ const char* eventTypeName(EventType type) {
         case EventType::ClusterNoticed: return "ClusterNoticed";
         case EventType::ClusterWoke: return "ClusterWoke";
         case EventType::ClusterBeaten: return "ClusterBeaten";
+        case EventType::PawnFlew: return "PawnFlew";
+        case EventType::NestNews: return "NestNews";
+        case EventType::ColonistStranded: return "ColonistStranded";
         case EventType::WireStrung: return "WireStrung";
         case EventType::WireBroke: return "WireBroke";
         case EventType::WireShock: return "WireShock";
@@ -507,6 +548,8 @@ const char* eventTypeName(EventType type) {
         case EventType::AnimalMated: return "AnimalMated";
         case EventType::AnimalBorn: return "AnimalBorn";
         case EventType::EggLaid: return "EggLaid";
+        case EventType::EggStrain: return "EggStrain";
+        case EventType::Gaze: return "Gaze";
         case EventType::EggHatched: return "EggHatched";
         case EventType::AnimalGathered: return "AnimalGathered";
         case EventType::TrapSprung: return "TrapSprung";
@@ -517,6 +560,9 @@ const char* eventTypeName(EventType type) {
         case EventType::SiteEntered: return "SiteEntered";
         case EventType::SiteClueRead: return "SiteClueRead";
         case EventType::SiteItemTaken: return "SiteItemTaken";
+        case EventType::SiteThingUsed: return "SiteThingUsed";
+        case EventType::SiteGateOpened: return "SiteGateOpened";
+        case EventType::PersonaSpoke: return "PersonaSpoke";
         case EventType::SiteCleared: return "SiteCleared";
         case EventType::SiteClaimed: return "SiteClaimed";
         case EventType::QuestChoice: return "QuestChoice";
@@ -529,6 +575,7 @@ const char* eventTypeName(EventType type) {
         case EventType::PrisonerRecruited: return "PrisonerRecruited";
         case EventType::PrisonerReleased: return "PrisonerReleased";
         case EventType::PrisonerExecuted: return "PrisonerExecuted";
+        case EventType::Execution: return "Execution";
         case EventType::ArrestResisted: return "ArrestResisted";
         case EventType::OrganHarvested: return "OrganHarvested";
         case EventType::PrisonBreak: return "PrisonBreak";
@@ -572,6 +619,7 @@ const char* eventTypeName(EventType type) {
         case EventType::QuestFailed: return "QuestFailed";
         case EventType::StoryStepDone: return "StoryStepDone";
         case EventType::StoryLogFound: return "StoryLogFound";
+        case EventType::StoryScene: return "StoryScene";
         case EventType::InspirationStarted: return "InspirationStarted";
         case EventType::InspirationEnded: return "InspirationEnded";
         case EventType::ShipReactorStarted: return "ShipReactorStarted";
@@ -595,6 +643,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SkipEnded: return "SkipEnded";
         case EventType::OtherMapMade: return "OtherMapMade";
         case EventType::TravelPointFound: return "TravelPointFound";
+        case EventType::MountCall: return "MountCall";
         case EventType::OtherMapEntered: return "OtherMapEntered";
         case EventType::OtherMapLeft: return "OtherMapLeft";
         case EventType::SiegeChanged: return "SiegeChanged";
@@ -612,6 +661,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ShuttleDeparted: return "ShuttleDeparted";
         case EventType::ShuttleLanded: return "ShuttleLanded";
         case EventType::Train: return "Train";
+        case EventType::FishLanded: return "FishLanded";
         case EventType::ShuttleLost: return "ShuttleLost";
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::PersonTraded: return "PersonTraded";
@@ -624,6 +674,13 @@ const char* eventTypeName(EventType type) {
         case EventType::AssaultArrived: return "AssaultArrived";
         case EventType::AssaultEnded: return "AssaultEnded";
         case EventType::AllyNews: return "AllyNews";
+        case EventType::MoundNews: return "MoundNews";
+        case EventType::TileCrossed: return "TileCrossed";
+        case EventType::WildlifeNews: return "WildlifeNews";
+        case EventType::ConvoyNews: return "ConvoyNews";
+        case EventType::ShieldShoved: return "ShieldShoved";
+        case EventType::MeleeParried: return "MeleeParried";
+        case EventType::Volcano: return "Volcano";
     }
     return "?";
 }

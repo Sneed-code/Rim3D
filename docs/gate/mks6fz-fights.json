@@ -1,0 +1,17 @@
+{
+ "easing": {
+  "digest": "bce12e1ce5",
+  "answer": "Looked at 12-26 by thread 90pglz: LampGape only dims a monster's lamp while it roars. It runs on the game's own time of the frame, FInterpTo stops at its goal however long the frame is, nothing in the rules and no smoke reads it.",
+  "proof": "commit:cc50c454f"
+ },
+ "both-sides": {
+  "digest": "528a8dcc58",
+  "answer": "Read 12-26 by thread 90pglz: all 19 merged functions and the whole game-side change against atlas. Muzzle reach keeps the person's face and the bigger head, the piece cut off keeps the kin's skin and the limb's size, the far crowd keeps bodies past the map's edge, the save writes both sides. One fault of a branch itself found and fixed in this patch: the lamp's glow was put on a hidden body.",
+  "proof": "commit:cc50c454f"
+ },
+ "lost-lines": {
+  "digest": "07c01a66a9",
+  "answer": "Looked at 12-26 by thread 90pglz against both parents of each merge: the 14 lines are older forms. The Tollgate was taken out on purpose, Clatter, Undertow, body.py and rigs.json were made again in the newer commit, the muzzle's line stands in GetMuzzleReach with both sides in it. Nothing is missing.",
+  "proof": "commit:cc50c454f"
+ }
+}

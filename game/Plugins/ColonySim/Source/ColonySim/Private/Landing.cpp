@@ -174,6 +174,53 @@ CellPos LandingSystem::local(const ShuttleCraft& craft, CellPos origin, Rot4 rot
     return origin;
 }
 
+bool landingCellOpen(const Map& map, const Things& things, const Plants& plants, const DefDatabase& defs, CellPos c, bool pads) {
+    // Hard things stop it: off the map, deep water, rock, any building, a roof or upper floor, items, trees.
+    if (!map.inBounds(c) || !map.groundWalkable(c) || map.roof(c) != Roof::None || map.floorAbove(c) || (!pads && !things.itemsAt(c).empty()) ||
+        (c.level == 0 && !map.openToSky(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f))) {
+        return false;
+    }
+    if (const Entity building = map.buildingAt(c); building != kNoEntity) {
+        const Thing* thing = pads ? things.registry().try_get<Thing>(building) : nullptr;
+        if (thing == nullptr || !defs.get(thing->def).flag("building.landingPad")) {
+            return false;
+        }
+    }
+    return !plants.has(c) || !defs.get(plants.defAt(c)).flag("plant.isTree");
+}
+
+std::set<int> LandingSystem::zoneNow() const {
+    std::set<int> zone = zone_;
+    if (zone.empty() && beaconCells_) {
+        for (const CellPos& c : beaconCells_()) {
+            if (map_.onGround(c)) {
+                zone.insert(map_.index(c));
+            }
+        }
+    }
+    return zone;
+}
+
+bool LandingSystem::goodsSpot(CellPos& out) const {
+    double sx = 0.0;
+    double sy = 0.0;
+    for (const int index : zone_) {
+        sx += map_.cellAt(index).x;
+        sy += map_.cellAt(index).y;
+    }
+    double best = std::numeric_limits<double>::max();
+    for (const int index : zone_) {
+        const CellPos c = map_.cellAt(index);
+        const double dx = c.x - sx / static_cast<double>(zone_.size());
+        const double dy = c.y - sy / static_cast<double>(zone_.size());
+        if (dx * dx + dy * dy < best && landingCellOpen(map_, things_, plants_, defs_, c, true) && !(taken_ && taken_(CellRect{c.x, c.y, 1, 1}))) {
+            best = dx * dx + dy * dy;
+            out = c;
+        }
+    }
+    return best < std::numeric_limits<double>::max();
+}
+
 bool LandingSystem::siteClear(CellPos origin, Rot4 rot, bool allowPawns) const {
     return !crafts_.empty() && craftFits(crafts_.front(), origin, rot, allowPawns);
 }
@@ -185,12 +232,7 @@ bool LandingSystem::craftFits(const ShuttleCraft& craft, CellPos origin, Rot4 ro
     for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
         for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
             const CellPos c{x, y, 0};
-            // Hard things stop it: off the map, deep water, rock, any building, a roof or upper floor, items, trees.
-            if (!map_.onGround(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity || map_.roof(c) != Roof::None ||
-                map_.floorAbove(c) || !things_.itemsAt(c).empty()) {
-                return false;
-            }
-            if (plants_.has(c) && defs_.get(plants_.defAt(c)).flag("plant.isTree")) {
+            if (!landingCellOpen(map_, things_, plants_, defs_, c, false)) {
                 return false;
             }
             const float h = map_.groundHeight(c);
@@ -198,7 +240,7 @@ bool LandingSystem::craftFits(const ShuttleCraft& craft, CellPos origin, Rot4 ro
             high = std::max(high, h);
         }
     }
-    if (high - low > rules_.maxSlopeM) {
+    if (high - low > rules_.maxSlopeM || (taken_ && taken_(rect))) {
         return false;
     }
     // People must be able to step out of the door.
@@ -235,27 +277,10 @@ bool LandingSystem::findPlace(const ShuttleCraft& craft, const ShuttleOrder& ord
     };
     constexpr Rot4 kRots[4] = {Rot4::North, Rot4::East, Rot4::South, Rot4::West};
     // The painted zone, else the square the landing beacons frame.
-    std::set<int> zone = order.useZone ? zone_ : std::set<int>();
-    if (order.useZone && zone.empty() && beaconCells_) {
-        for (const CellPos& c : beaconCells_()) {
-            if (map_.onGround(c)) {
-                zone.insert(map_.index(c));
-            }
-        }
-    }
+    const std::set<int> zone = order.useZone ? zoneNow() : std::set<int>();
     if (!zone.empty()) {
-        // The zone's middle, then every corner in it whose whole footprint lies in the zone; the one nearest the middle.
-        double sx = 0.0;
-        double sy = 0.0;
-        for (const int index : zone) {
-            const CellPos c = map_.cellAt(index);
-            sx += c.x + 0.5;
-            sy += c.y + 0.5;
-        }
-        const double mx = sx / static_cast<double>(zone.size());
-        const double my = sy / static_cast<double>(zone.size());
-        double best = std::numeric_limits<double>::max();
-        bool found = false;
+        // The first place from the zone's lowest row on whose whole footprint lies in it (row by row, so many craft stand side
+        // by side; one put in the middle would leave no room for a second).
         for (const int index : zone) {
             const CellPos c = map_.cellAt(index);
             for (const Rot4 r : kRots) {
@@ -270,19 +295,12 @@ bool LandingSystem::findPlace(const ShuttleCraft& craft, const ShuttleOrder& ord
                 if (!inside) {
                     continue;
                 }
-                const double cx = rect.minX + rect.sizeX * 0.5 - mx;
-                const double cy = rect.minY + rect.sizeY * 0.5 - my;
-                const double d = cx * cx + cy * cy;
-                if (d < best && craftFits(craft, c, r, true) && reaches(c, r)) {
-                    best = d;
+                if (craftFits(craft, c, r, true) && reaches(c, r)) {
                     origin = c;
                     rot = r;
-                    found = true;
+                    return true;
                 }
             }
-        }
-        if (found) {
-            return true;
         }
     }
     if (order.nearest) {
@@ -436,7 +454,8 @@ bool LandingSystem::land(const ShuttleOrder& order, uint32_t& id, std::string& e
 
 void LandingSystem::openHold(const Shuttle& s, bool open) {
     const ShuttleCraft& c = craftOf(s);
-    if (!c.hold || !things_.spawned(s.building)) {
+    // A wreck lies closed: its hull is the wreck's, not the craft's with a way in.
+    if (!c.hold || s.phase == ShuttlePhase::Wreck || !things_.spawned(s.building)) {
         return;
     }
     const Def& def = defs_.get(c.id);

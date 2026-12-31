@@ -6,9 +6,7 @@
   "description": "A rugged one-seat all-terrain quad bike. Fast over open ground; turn it too hard at speed or cross a steep slope and it rolls over and throws its rider.",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/Vehicle_QuadBike/SM_Vehicle_QuadBike.SM_Vehicle_QuadBike",
-   "sound": {
-    "loop": "Drone_FanLoop"
-   }
+   "sound": {"engineIdle": "Engine_Quad_Idle", "engineRun": "Engine_Quad_Run", "engineStart": "Engine_Quad_Start", "engineStop": "Engine_Quad_Stop"}
   },
   "stats": {
    "mass": 290
@@ -80,9 +78,10 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "FlyingInsectHitboxes",
-   "baseBodySize": 0.5, "massKg": 25,
+   "bodyAheadM": 0.8, "bodySideM": 0.95, "baseBodySize": 0.5, "massKg": 25,
    "baseHealthScale": 0.9,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -99,7 +98,7 @@
     }
    ],
    "combatPower": 110,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {
@@ -136,8 +135,7 @@
    "everything: an insect of ours, not in RimWorld (sneed 2026-12-04, Neon high model); numbers set beside the brood warrior's (Megaspider)"
   ],
   "visual": {
-   "sound": {
-    "idle": "Animal_Chitinid_Idle",
+   "sound": {"feet": "Chitin", "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
     "burning": "Pawn_Burning"
@@ -163,9 +161,10 @@
    "marketValue": 0
   },
   "race": {
+   "monster": true,
    "body": "QuadrupedAnimal",
    "hitboxes": "LargeQuadrupedHitboxes",
-   "baseBodySize": 1.4, "massKg": 220,
+   "bodyAheadM": 1.35, "bodySideM": 0.8, "reach": 1.4, "baseBodySize": 1.4, "massKg": 220,
    "baseHealthScale": 2.2,
    "lifeExpectancy": 3,
    "diet": "Carnivore",
@@ -182,7 +181,7 @@
     }
    ],
    "combatPower": 180,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {
@@ -219,8 +218,7 @@
    "everything: an insect of ours, not in RimWorld (sneed 2026-12-04, Neon high model); numbers set beside the brood warrior's (Megaspider)"
   ],
   "visual": {
-   "sound": {
-    "idle": "Animal_Chitinid_Idle",
+   "sound": {"feet": "Chitin", "idle": "Animal_Chitinid_Idle",
     "hurt": "Animal_Chitinid_Hurt",
     "death": "Animal_Chitinid_Death",
     "burning": "Pawn_Burning"
@@ -352,7 +350,7 @@
  },
  {
   "defName": "PsychicDroner",
-  "visual": {
+  "visual": {"sound": {"life": "Mach_MindMachine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner/SM_PsychicDroner.SM_PsychicDroner", "moving": {"anims": "PsychicDroner", "parts": [{"part": "Rings", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicDroner_Rings/SM_PsychicDroner_Rings.SM_PsychicDroner_Rings"}], "play": [{"clip": "Resonator Rotation - 24s", "when": "always", "loop": true}]},
    "scale": 2.5
   },
@@ -380,7 +378,7 @@
  },
  {
   "defName": "WeatherController",
-  "visual": {
+  "visual": {"sound": {"life": "Mach_StormEngine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/WeatherController/SM_WeatherController.SM_WeatherController",
    "scale": 2.5
   },
@@ -408,7 +406,7 @@
  },
  {
   "defName": "SmokeSpewer",
-  "visual": {
+  "visual": {"sound": {"life": "Smoke_Vent"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/SmokeSpewer/SM_SmokeSpewer.SM_SmokeSpewer",
    "scale": 2.5
   },
@@ -436,7 +434,7 @@
  },
  {
   "defName": "SunBlocker",
-  "visual": {
+  "visual": {"sound": {"life": "Mach_StormEngine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/SunBlocker/SM_SunBlocker.SM_SunBlocker",
    "scale": 2.5
   },
@@ -464,7 +462,7 @@
  },
  {
   "defName": "EMIDynamo",
-  "visual": {
+  "visual": {"sound": {"life": "Mach_StormEngine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/EMIDynamo/SM_EMIDynamo.SM_EMIDynamo",
    "scale": 2.5
   },
@@ -492,7 +490,7 @@
  },
  {
   "defName": "MechAssembler",
-  "visual": {
+  "visual": {"sound": {"life": "Mach_Printer"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/MechAssembler/SM_MechAssembler.SM_MechAssembler"
   },
   "parent": "BuildingBase",
@@ -564,7 +562,7 @@
  },
  {
   "defName": "Turret_ChargeBlaster",
-  "visual": {
+  "visual": {"sound": {"turn": "Turret_Turn", "lock": "Turret_Lock", "wake": "Turret_Wake"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Turret_ChargeBlaster/SM_Turret_ChargeBlaster.SM_Turret_ChargeBlaster"
   },
   "parent": "BuildingBase",
@@ -595,7 +593,7 @@
  },
  {
   "defName": "CryptosleepCasket", "constructionSkillPrerequisite": 8,
-  "visual": {
+  "visual": {"sound": {"life": "Mach_Cryo", "enter": "Cryo_Open", "shut": "Cryo_Close"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/CryptosleepCasket/SM_CryptosleepCasket.SM_CryptosleepCasket"
   },
   "parent": "BuildingBase",
@@ -640,7 +638,7 @@
  },
  {
   "defName": "InfiniteChemreactor",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_Refinery"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/SM_InfiniteChemreactor.SM_InfiniteChemreactor", "moving": {"anims": "InfiniteChemreactor", "parts": [{"part": "Fluid", "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor_Fluid/SM_InfiniteChemreactor_Fluid.SM_InfiniteChemreactor_Fluid"}], "play": [{"clip": "Chemfuel Rotation", "when": "always", "loop": true}]}
   },
   "parent": "BuildingBase",
@@ -783,7 +781,7 @@
  },
  {
   "defName": "Burnbong",
-  "visual": {
+  "visual": {"sound": {"play": "Drug_Smoke"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Burnbong/SM_Burnbong.SM_Burnbong"
   },
   "parent": "BuildingBase",
@@ -831,7 +829,7 @@
  },
  {
   "defName": "Autobong",
-  "visual": {
+  "visual": {"sound": {"play": "Drug_Smoke"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/Autobong/SM_Autobong.SM_Autobong"
   },
   "parent": "BuildingBase",
@@ -980,7 +978,7 @@
  },
  {
   "defName": "PsychicEmanator",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_MindMachine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/SM_PsychicEmanator.SM_PsychicEmanator", "moving": {"anims": "PsychicEmanator", "parts": [{"part": "Orb", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator_Orb/SM_PsychicEmanator_Orb.SM_PsychicEmanator_Orb"}], "play": [{"clip": "Orb_SlowSpin", "when": "always", "loop": true}]}
   },
   "parent": "BuildingBase",
@@ -1019,7 +1017,7 @@
  },
  {
   "defName": "SerumCentrifuge",
-  "visual": {
+  "visual": {"sound": {"loop": "Mach_GeneLab"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/SerumCentrifuge/SM_SerumCentrifuge.SM_SerumCentrifuge"
   },
   "parent": "BuildingBase",

@@ -114,6 +114,7 @@ void feelTestHeal(Sim& sim, Entity pawn) {
 // Steps from the start of a swing until the pawn can swing again.
 int feelTestSwingSteps(const char* weapon) {
     auto sim = feelTestSim(301);
+    sim->melee().setSoulsEnabled(weapon != nullptr);  // fists: the classic punch (their string's pace: TwoHandStringTests)
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, weapon);
     feelTestFace(*sim, hero, 1.0f, 0.0f);
     std::string why;
@@ -372,8 +373,9 @@ TEST_CASE("Swing speed: a person's fists punch at half the first batch's pace wi
 
 TEST_CASE("Swing speed: the player's next punch starts in the last steps of the last one's recovery (sneed 2026-11-25)") {
     auto sim = feelTestSim(302);
+    sim->melee().setSoulsEnabled(false);  // the classic punch; the string's own chaining is in TwoHandStringTests
     const Entity hero = feelTestHero(*sim, 30.5f, 30.5f, nullptr);
-    const Entity other = feelTestPawn(*sim, 34.5f, 30.5f, "Melee_Spear");  // a classic swing (one-handers chain Souls strings)
+    const Entity other = feelTestPawn(*sim, 34.5f, 30.5f, "Melee_Spear");
     feelTestFace(*sim, hero, 1.0f, 0.0f);
     const int chain = sim->melee().rules().playerFistChainSteps;
     FEEL_REQUIRE(chain > 0);
@@ -396,6 +398,7 @@ TEST_CASE("Swing speed: the player's next punch starts in the last steps of the 
     CHECK(sim->melee().attack(hero, kNoEntity, true, &why));
     CHECK(sim->things().registry().get<Melee>(hero).phase == MeleePhase::Windup);
     // Only the player's bare fists: a pawn with a weapon still waits for its recovery to end.
+    sim->melee().setSoulsEnabled(false);  // the spear's classic swing: its string chains by its own rules
     sim->step();
     FEEL_REQUIRE(sim->melee().attack(other, kNoEntity, true, &why));
     steps = 0;

@@ -8,6 +8,7 @@
 #include "ColonySim/Flood.h"
 #include "ColonySim/MapPlan.h"
 #include "ColonySim/Oil.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -27,6 +28,7 @@ void Sim::wireOil() {
     oil_ = std::make_unique<OilSystem>(map_, *things_, *plants_, *power_, *combat_, *defs_);
     oil_->setFire(fire_.get());
     oil_->setFlood(flood_.get());
+    oil_->setTakesWater([this](CellPos cell) { return swimPools_->takesWater(cell); });
     oil_->setDrop([this](DefId item, int count, const CellRect& rect) { construction_->dropNear(item, count, rect, true); });
     oil_->setFilth([this](CellPos cell, const char* kind) { filth_->add(cell, kind); });
     oil_->setPlanValve([this](CellPos cell, std::string& error) {

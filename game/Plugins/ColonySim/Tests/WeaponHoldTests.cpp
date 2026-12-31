@@ -142,6 +142,30 @@ TEST_CASE("Weapon hold: every weapon in the game is held through a style, with i
     CHECK_FALSE(shieldHoldFor(*defs, defs->idOf("Things", "Melee_Gladius"), shield));
 }
 
+TEST_CASE("Weapon hold: wide haft guards keep the lower grip on the left, shield guards leave that arm free") {
+    const auto defs = holdTestDefs();
+    for (const char* name : {"Melee_Zeushammer", "Melee_BreachAxe"}) {
+        const WeaponHold haft = holdTestOf(*defs, name);
+        CHECK(haft.hasOff);
+        CHECK(haft.main.x - haft.off.x > 25.0f);
+        // The lower grip is behind the main grip. A negative yaw would sweep it out to the right.
+        CHECK(haft.ready.yaw > 0.0f);
+        CHECK(haft.block.yaw > 0.0f);
+        CHECK(haft.block.at.z > haft.ready.at.z);
+    }
+    const WeaponHold club = holdTestOf(*defs, "Melee_Club");
+    CHECK(club.hasBlockOff);
+    CHECK(holdPlaceFor(club, false, false, true, true) == &club.shieldBlock);
+    CHECK(holdPlaceFor(club, false, false, true, false) == &club.block);
+    for (const char* name : {"Gun_Autopistol", "Gun_Revolver", "Gun_MachinePistol"}) {
+        const WeaponHold sidearm = holdTestOf(*defs, name);
+        CHECK(sidearm.hands == 1);
+        CHECK(sidearm.hasSupport);
+        CHECK(sidearm.support.y < 0.0f);
+        CHECK(sidearm.aim.at.x > sidearm.ready.at.x);
+    }
+}
+
 TEST_CASE("Weapon hold: a new weapon needs only a hold block, and one without gets a style by its kind") {
     std::vector<DefSource> sources;
     sources.push_back(DefSource{"HoldStyles", "styles.json", R"([

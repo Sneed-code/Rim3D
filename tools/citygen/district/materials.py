@@ -9,14 +9,23 @@ import os
 import bpy
 import numpy as np
 
+import street_set
+
 EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's pictures: project files bhmdtz/emblem
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
 FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
             ("concrete_wall_008", "concrete_layers_02", (1.0, .97, .9)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
             ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("worn_plaster_wall", "concrete_wall_005", (1.0, .9, .8)),
-            ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88))]
+            ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88)),
+            # The Concord's own building stone, dealt out by data/city/districts.json: ivory, white, ash grey, sand, sea green. The last
+            # number is how much of the years' dirt it still shows: somebody washes these.
+            ("concrete_wall_007", "concrete_wall_008", (2.45, 2.36, 2.16), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),
+            ("concrete_wall_005", "concrete_wall_008", (1.75, 1.77, 1.8), .3), ("concrete_layers_02", "concrete_wall_007", (2.35, 2.08, 1.68), .28),
+            ("painted_concrete_02", "concrete_wall_008", (1.65, 2.05, 1.88), .3)]
 
+LORRIES = [(.42, .27, .07), (.07, .15, .2), (.3, .075, .04), (.13, .19, .12), (.4, .37, .29), (.2, .22, .22), (.36, .16, .05)]  # ochre, faded blue, oxide red, green, cream, grey, orange
+CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
 TARPS = [(.5, .06, .04), (.62, .33, .06), (.05, .14, .36), (.05, .2, .22), (.6, .26, .05)]
@@ -260,30 +269,35 @@ def lum(n, col):
 
 def plaster(name, i):
     n = Nodes(name)
-    a, b, tint = FINISHES[i]
+    a, b, tint = FINISHES[i][:3]
+    dirt = FINISHES[i][3] if len(FINISHES[i]) > 3 else 1.0
     p = n.pos()
     ca, ra = n.scan(a, 2.6, p)
     cb, _ = n.scan(b, 3.4, p, rough=False)
     mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
     col = n.mix(mask, ca, cb)
+    if dirt < 1:  # whole render: the second scan only lends it patches of tone
+        mask = n.math("MULTIPLY", mask, .35)
+        col = n.mix(mask, ca, cb)
     near_rim = X(n, n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .535, .56)) * (1.0 - X(n, mask))
     crack = (1.0 - (X(n, n.noise(p, .32, 7, .56)) - .5).abs().step(.0, .0022)) * X(n, n.ramp(n.noise(p, .35, 3), .53, .6))
-    col = n.mix((near_rim * .3).s, col, (.75, .7, .6))
-    col = n.mix((crack * .8).s, col, (.05, .042, .035))
+    col = n.mix((near_rim * .3 * dirt).s, col, (.75, .7, .6))
+    col = n.mix((crack * .8 * dirt).s, col, (.05, .042, .035))
     col = n.mix(1.0, col, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
     col = n.hue(col, .02, .22)
-    col = n.grime(col, 1.0 + .15 * (i % 3))
-    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8, .02)
-    col, _ = n.weathered(col)
+    col = n.grime(col, (1.0 + .15 * (i % 3)) * dirt)
+    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8 * dirt, .02)
+    aged, _ = n.weathered(col)
+    col = n.mix(dirt, col, aged) if dirt < 1 else aged
     n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
 
 
-def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, palette=None, strength=.5, base=False, spec=.4):
+def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, palette=None, strength=.5, base=False, spec=.4, worn=.5):
     n = Nodes(name)
     col, r = n.scan(sid, tile)
     if palette:
         paint = n.palette(palette)
-        wear = n.ramp(n.noise(n.pos(), 2.2, 6, .7), .5, .62)
+        wear = n.ramp(n.noise(n.pos(), 2.2, 6, .7), worn, worn + .12)
         painted = n.mix(.8, col, paint, "MULTIPLY")
         painted = n.mix(.55, painted, paint)
         col = n.mix(wear, painted, col)
@@ -295,11 +309,11 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
-def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False):
+def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False, cut=False):
     """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem, the ship's plate). ORM: shade, roughness, metal.
     sheet: the far city's walls (wall_sheet.py). The instance's style, 0 to 7, picks one of eight rows, and blue in the ORM is window
     glass with a room behind it: about one in five lit after dark, with `power`. Unreal has the same sums in DistrictArtPhotoCode.
-    live: the game can put a live picture on it (M_DistrictScreen)."""
+    live: the game can put a live picture on it (M_DistrictScreen). cut: the colour picture's alpha cuts it out."""
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
     if sheet:
@@ -317,7 +331,9 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
             if plain:
                 i.image.colorspace_settings.name = "Non-Color"
         n.link(uv.outputs[0], i.inputs[0])
+        clear[f] = i.outputs[1]
         return i.outputs[0]
+    clear = {}
     s = n.new("ShaderNodeSeparateColor")
     n.link(picture(orm, True), s.inputs[0])
     bump = n.new("ShaderNodeNormalMap")
@@ -339,7 +355,7 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
         n.mat.cycles.emission_sampling = "NONE"
         return
     n.bsdf(n.mix(1.0, col, s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0], spec,
-           **({"emit": picture(emissive, False), "strength": power} if emissive else {}))
+           **({"emit": picture(emissive, False), "strength": power} if emissive else {}), **({"alpha": clear[diff]} if cut else {}))
 
 
 def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
@@ -444,12 +460,14 @@ def dial_glass(name, strength):
     n.mat.cycles.emission_sampling = "NONE"
 
 
-def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, mix=0.0, under=(.8, .72, .6)):
+def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, mix=0.0, under=(.8, .72, .6), tint=None):
     """mix above 0: the second scan lies in patches here (always so in the pictures), and corners carry a tone of their own."""
     n = Nodes(name)
     g = n.new("ShaderNodeNewGeometry")
     p = g.outputs["Position"]
     col, r = n.scan(sid, tile, p)
+    if tint:
+        col = n.mix(1.0, col, tint, "MULTIPLY")
     if second:
         c2, _ = n.scan(second, tile * 1.3, p, rough=False)
         if mix:
@@ -1156,6 +1174,12 @@ def build_all(night=1.0, wet=.6):
     scan_mat("SHUTTER", "painted_metal_shutter", 2.0, rough=.75, metal=.15, grime=.8, palette=SHUTTERS)
     scan_mat("SHUTTERBOX", "rusty_painted_metal", 1.5, (.6, .56, .5), rough=.8, metal=.2, grime=.8)
     scan_mat("LOUVRE", "rusty_painted_metal", 1.3, (.55, .62, .6), rough=.8, metal=.2, grime=.7)
+    scan_mat("ST_SHELL", "painted_concrete_02", 2.2, (1.5, 1.52, 1.5), rough=.75, metal=.05, grime=.6)  # the homes of the Stacks; each has its own paint in the vertex colours
+    scan_mat("VN_SOLAR", "square_tiled_wall", 1.25, (.05, .075, .15), rough=.3, metal=.4, grime=.25, strength=.15)
+    scan_mat("HG_TILE", "worn_plaster_wall", 1.1, (1.0, .42, .26), rough=.95, grime=.5, strength=.35)  # clay tiles; the piece has their shape
+    scan_mat("HG_POOLTILE", "square_tiled_wall", 1.1, (.35, .85, .9), rough=.4, grime=.05, strength=.2)
+    scan_mat("HG_RENDER", "concrete_wall_007", 2.4, (2.3, 2.2, 2.0), grime=.3)  # limewashed walls that stand by themselves
+    scan_mat("FU_BRICK", "red_brick_plaster_patch_02", 1.9, (.62, .58, .56), grime=.7, strength=.8)
     scan_mat("SHUTTERWOOD", "distressed_painted_planks", 1.6, (.45, .6, .55), grime=.6)
     scan_mat("PAINTWOOD", "distressed_painted_planks", 1.4, (.5, .56, .45), grime=.5)
     scan_mat("WOOD", "worn_planks", 1.5, (.6, .44, .32), rough=.75, grime=.3)
@@ -1301,6 +1325,8 @@ def build_all(night=1.0, wet=.6):
     glow("VN_BOARD", (1.0, .52, .16), 3.2 * e)
     # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
     picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
+    picture_mat("ESTATESHEET", "T_EstateSheet_diff.jpg", "T_EstateSheet_orm.jpg", "T_EstateSheet_nor.jpg", False, None, .55 * night, .35, True)
+    street_set.build_materials(picture_mat)
     picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
@@ -1308,6 +1334,12 @@ def build_all(night=1.0, wet=.6):
     # The railway and its stations (venue_station.py, rail_kit.py).
     scan_mat("VN_BALLAST", "gravel_stones", 1.1, (.78, .74, .70), rough=1.0, grime=.35, strength=1.0)
     scan_mat("VN_SETT", "concrete_wall_007", .8, (.72, .70, .68), rough=.75, grime=.5, strength=.9)
+    # Rooms one can go into (room_kit.py): what is wiped every evening.
+    scan_mat("RM_PAINT", "painted_plaster_wall", 1.9, (1.34, 1.42, 1.34), rough=.75, grime=.05, strength=.4)
+    scan_mat("RM_PLASTER", "grey_plaster_03", 2.2, (1.9, 1.64, 1.22), rough=.85, grime=.22, strength=.6)
+    scan_mat("RM_WOOD", "worn_planks", 1.5, (1.05, .79, .57), rough=.68, grime=.12)
+    scan_mat("RM_FLOOR", "concrete_wall_007", 1.7, (2.0, 1.88, 1.66), rough=.38, grime=.12, strength=.3)
+    scan_mat("RM_STEEL", "concrete_wall_008", .8, (1.45, 1.5, 1.55), rough=.36, metal=.9, grime=.04, strength=.25)
     scan_mat("VN_ENAMEL", "painted_concrete_02", 1.7, (6.4, 6.1, 5.6), rough=.62, metal=.1, grime=.2, strength=.25)  # white paint that is looked after: trains, ships
     scan_mat("VN_SLAB", "concrete_pavement_02", 2.6, (.60, .66, .74), rough=.85, grime=.5, strength=.8, base=True)
     scan_mat("VN_RAIL", "concrete_wall_008", .5, (1.5, 1.52, 1.6), rough=.42, metal=.95, grime=.12, strength=.15)  # where wheels keep the steel bright
@@ -1332,4 +1364,18 @@ def build_all(night=1.0, wet=.6):
     simple("CERAMIC", (.4, .32, .24), .25)
     simple("NOISEGLASS", (.25, .4, .4), .15, trans=.6)
     simple("TOWERFRAME", (.12, .11, .1), .6)
-    simple("WATER", (.012, .02, .022), .06, spec=.8)
+    # Paint that somebody washes, a colour to each car; glass one can't see into; rubber.
+    scan_mat("AV_PAINT", "painted_concrete_02", 1.7, (1.15, 1.13, 1.1), rough=.34, metal=.25, grime=.22, palette=CARS, strength=.12, worn=.74)
+    # Works lorries: a colour to each, faded, and rust where it has come off.
+    scan_mat("FU_PAINT", "rusty_metal_04", 1.3, (1.1, 1.08, 1.04), rough=.75, metal=.12, grime=.3, palette=LORRIES, strength=.3, worn=.6)
+    simple("AV_GLASS", (.012, .016, .018), .07, metal=.2, spec=.8)
+    scan_mat("AV_TYRE", "dirty_concrete", .45, (.10, .094, .085), rough=.95, grime=.12, strength=.5)  # dusty rubber
+    # The bare ground of the districts that are not paved all over.
+    ground("PA_LAWN", "grass_ground", 2.6, -1.2, "sparse_grass", grime=.08, tint=(.42, .74, .32))
+    ground("DC_SAND", "damp_beach_sand", 3.0, wet * .5, "coral_mud_01", dark=.6, grime=.25, tint=(1.35, 1.25, 1.1))
+    ground("FU_GROUND", "dirty_concrete", 4.5, wet * .3, "gravelly_sand", dark=.6, grime=.8)
+    ground("GB_SOIL", "red_laterite_soil_stones", 2.8, wet * .5 - .8, "sparse_grass", dark=.6, grime=.15, tint=(1.25, 1.15, 1.05))
+    ground("GB_MUD", "farm_soil", 2.4, wet * .6, "brown_mud_03", dark=.6, grime=.1, tint=(.75, .62, .5))
+    scan_mat("GB_THATCH", "thatch_roof_angled", 1.4, (1.15, .95, .7), rough=1.0, grime=.3, strength=.8)
+    ground("SETTS", "patterned_cobblestone", 2.6, wet * .1, dark=.45, grime=.18, tint=(2.7, 2.6, 2.45))
+    scan_mat("WATER", "dirty_concrete", 5.0, (.045, .085, .08), rough=.09, grime=0, strength=.05, spec=.8)  # murky, never quite flat

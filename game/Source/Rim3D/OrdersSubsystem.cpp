@@ -41,6 +41,8 @@
 #include "OverseerSubsystem.h"
 #include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "BoatSubsystem.h"
+#include "ConvoySubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "VisualMesh.h"
@@ -53,12 +55,16 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/GlassHouses.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Attendants.h"
+#include "ColonySim/Social.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
@@ -252,6 +258,7 @@ namespace
 			case EOrderTool::Stockpile: return FColor(60, 150, 230);
 			case EOrderTool::RemoveZone: return FColor(160, 160, 170);
 			case EOrderTool::Grow: return FColor(120, 200, 60);
+			case EOrderTool::FishingGround: return FColor(70, 190, 200);
 			case EOrderTool::LandingZone: return FColor(250, 185, 40);
 			case EOrderTool::RemoveLandingZone: return FColor(160, 160, 170);
 			case EOrderTool::Cancel: return FColor(255, 255, 255);
@@ -296,6 +303,7 @@ namespace
 			case EOrderTool::Cancel: return TEXT("Cancel");
 			case EOrderTool::Deconstruct: return TEXT("Deconstruct");
 			case EOrderTool::Grow: return TEXT("Growing zone");
+			case EOrderTool::FishingGround: return TEXT("Fishing ground");
 			case EOrderTool::RemoveFloor: return TEXT("Remove floor");
 			case EOrderTool::AnimalZone: return TEXT("Animal zone");
 			case EOrderTool::Tame: return TEXT("Tame");
@@ -323,6 +331,7 @@ namespace
 			case EOrderTool::Cancel: return TEXT("Cancel");
 			case EOrderTool::Deconstruct: return TEXT("Deconstruct");
 			case EOrderTool::Grow: return TEXT("Grow");
+			case EOrderTool::FishingGround: return TEXT("Fish");
 			case EOrderTool::RemoveFloor: return TEXT("RemoveFloor");
 			case EOrderTool::LandingZone: return TEXT("LandingZone");
 			case EOrderTool::RemoveLandingZone: return TEXT("RemoveLandingZone");
@@ -358,6 +367,7 @@ namespace
 			case EOrderTool::Cancel: return TEXT("order_cancel");
 			case EOrderTool::Deconstruct: return TEXT("order_deconstruct");
 			case EOrderTool::Grow: return TEXT("zone_grow");
+			case EOrderTool::FishingGround: return TEXT("zone_fish");
 			case EOrderTool::RemoveFloor: return TEXT("order_remove_floor");
 			case EOrderTool::LandingZone: return TEXT("zone_landing");
 			case EOrderTool::RemoveLandingZone: return TEXT("zone_remove_landing");
@@ -1371,6 +1381,14 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 	{
 		return true;  // a squad goal armed in the squad panel (OrdersSquads.cpp)
 	}
+	if (UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>(); Boats && Tool == EOrderTool::None && IsOverseerActive() && Boats->HandleClick(PickGroundAt(Screen)))
+	{
+		return true;  // a boat, or the place it is to sail to (docs/design/boats.md)
+	}
+	if (UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>(); Convoys && Tool == EOrderTool::None && IsOverseerActive() && Convoys->HandleClick(PickGroundAt(Screen)))
+	{
+		return true;  // goods on the road (docs/design/convoys.md)
+	}
 	if (Tool == EOrderTool::None || !IsOverseerActive())
 	{
 		UE_LOG(LogOrders, Verbose, TEXT("Left press at (%.0f, %.0f): no tool in hand (tool %s, overseer %s)"), Screen.X, Screen.Y,
@@ -1514,7 +1532,9 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 	const colony::ThingView* Target = Pick.Kind == ESimPickKind::Thing ? Bridge.GetCurrentSnapshot().find(Pick.Thing) : nullptr;
 	if (Target && Target->category == colony::ThingCategory::Pawn)
 	{
-		return false;  // a person or an animal: not a place to work
+		// A slave: hold a session with it (docs/design/overseeing.md). A free colonist: suggest the two become concubine and
+		// partner, or part (docs/design/concubines.md). Anybody else is no place to work.
+		return Target->slave ? OpenSlaveMenu(Bridge, Pawns, *Target) : OpenConcubineMenu(Bridge, Pawns, *Target);
 	}
 	if (Target)
 	{
@@ -1560,14 +1580,14 @@ namespace
 			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("StringWires"), TEXT("wiring")}, {TEXT("Earthworks"), TEXT("digging")},
 			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("UprightBuildings"), TEXT("standing up")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
 			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
-			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("Strip"), TEXT("stripping")},
+			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("FillPools"), TEXT("filling")}, {TEXT("LayTable"), TEXT("laying")}, {TEXT("HangBunting"), TEXT("hanging bunting by")}, {TEXT("Strip"), TEXT("stripping")},
 			{TEXT("Refuel"), TEXT("refuelling")}, {TEXT("LoadPods"), TEXT("loading")}, {TEXT("CleanFilth"), TEXT("cleaning")},
 			{TEXT("ClearSnow"), TEXT("clearing")}, {TEXT("ExtinguishFires"), TEXT("putting out")}, {TEXT("TendPatients"), TEXT("tending")},
 			{TEXT("Rescue"), TEXT("rescuing")}, {TEXT("FeedPatients"), TEXT("feeding")}, {TEXT("Research"), TEXT("researching at")},
 			{TEXT("FlickSwitches"), TEXT("flicking")}, {TEXT("OpenContainers"), TEXT("opening")}, {TEXT("HuntDesignated"), TEXT("hunting")},
 			{TEXT("Tame"), TEXT("taming")}, {TEXT("Train"), TEXT("training")}, {TEXT("Slaughter"), TEXT("slaughtering")},
 			{TEXT("Milk"), TEXT("milking")}, {TEXT("Shear"), TEXT("shearing")}, {TEXT("BuildArt"), TEXT("sculpting")},
-			{TEXT("CapturePrisoners"), TEXT("capturing")}, {TEXT("RepairWeapons"), TEXT("repairing")}, {TEXT("RepairApparel"), TEXT("mending")}};
+			{TEXT("CapturePrisoners"), TEXT("capturing")}, {TEXT("OverseeSlaves"), TEXT("overseeing")}, {TEXT("RepairWeapons"), TEXT("repairing")}, {TEXT("RepairApparel"), TEXT("mending")}};
 		if (const TCHAR* const* Verb = Verbs.Find(Task))
 		{
 			return *Verb;
@@ -1617,6 +1637,7 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 		}
 		// Clothes or armour lying there: put it on now, and keep it on whatever the outfit says (sneed 2026-12-11).
 		Line.Label = colony::JobSystem::isWearTask(Option.task) ? FString::Printf(TEXT("Wear %s"), *What)
+			: colony::JobSystem::isLoadTask(Option.task) ? FString::Printf(TEXT("Load %s"), *What)
 			: FString::Printf(TEXT("Prioritize %s %s"), OrdersTaskVerb(Line.Task), *What);
 		DraftMenu.Add(Line);
 	}
@@ -1624,6 +1645,89 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 	{
 		return false;
 	}
+	bDraftMenuForDrafted = false;
+	bDraftMenuFresh = true;
+	bDraftMenuArmed = false;
+	return true;
+}
+
+bool UOrdersSubsystem::OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Slave)
+{
+	// Only reading the world, as OpenWorkMenu does.
+	colony::Sim* Sim = const_cast<colony::Sim*>(Bridge.GetSim());
+	const colony::ThingView* Pawn = nullptr;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (View && !View->drafted && !View->dead && !View->slave && View->id != Slave.id)
+		{
+			Pawn = View;
+			break;
+		}
+	}
+	if (!Sim || !Pawn)
+	{
+		return false;
+	}
+	DraftMenu.Reset();
+	const std::string Why = Sim->prisoners().overseeReason(Pawn->id, Slave.id);
+	const int32 Percent = FMath::RoundToInt32(FMath::Clamp(Slave.suppression, 0.0f, 1.0f) * 100.0f);
+	const FString What = FString::Printf(TEXT("Discipline: suppression is %d%%"), Percent);
+	FDraftMenuOption Line;
+	Line.Kind = DraftMenuKindOversee;
+	Line.Target = Slave.id;
+	Line.bEnabled = Why.empty();
+	Line.Label = Why.empty() ? What : FString::Printf(TEXT("%s (%s)"), *What, UTF8_TO_TCHAR(Why.c_str()));
+	DraftMenu.Add(Line);
+	bDraftMenuForDrafted = false;
+	bDraftMenuFresh = true;
+	bDraftMenuArmed = false;
+	return true;
+}
+
+bool UOrdersSubsystem::OpenConcubineMenu(USimSubsystem& Bridge, const TArray<const colony::ThingView*>& Pawns, const colony::ThingView& Other)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	const colony::ThingView* Pawn = nullptr;
+	for (const colony::ThingView* View : Pawns)
+	{
+		if (View && !View->drafted && !View->dead && View->id != Other.id)
+		{
+			Pawn = View;
+			break;
+		}
+	}
+	// Free adults only: for anyone else there is nothing to offer, not even greyed.
+	if (!Sim || !Pawn || !Sim->social().rules().concubines || !Sim->social().freeAdult(Pawn->id) || !Sim->social().freeAdult(Other.id))
+	{
+		return false;
+	}
+	const auto NameOf = [Sim](colony::Entity Who)
+	{
+		const colony::Colonist* Colonist = Sim->colonistOf(Who);
+		return Colonist ? FString(UTF8_TO_TCHAR(Colonist->firstName.c_str())) : FString(TEXT("them"));
+	};
+	const FString Asker = NameOf(Pawn->id);
+	const FString Asked = NameOf(Other.id);
+	DraftMenu.Reset();
+	FDraftMenuOption Line;
+	Line.Target = Other.id;
+	if (Sim->social().concubines(Pawn->id, Other.id))
+	{
+		Line.Kind = DraftMenuKindEndConcubine;
+		Line.Label = FString::Printf(TEXT("Suggest %s and %s part as friends"), *Asker, *Asked);
+	}
+	else
+	{
+		const std::string Why = Sim->social().concubineReason(Pawn->id, Other.id);
+		Line.Kind = DraftMenuKindConcubine;
+		Line.bEnabled = Why.empty();
+		Line.Label = FString::Printf(TEXT("Suggest %s asks %s to be concubine and partner"), *Asker, *Asked);
+		if (!Why.empty())
+		{
+			Line.Label += FString::Printf(TEXT(" (%s)"), UTF8_TO_TCHAR(Why.c_str()));
+		}
+	}
+	DraftMenu.Add(Line);
 	bDraftMenuForDrafted = false;
 	bDraftMenuFresh = true;
 	bDraftMenuArmed = false;
@@ -1939,8 +2043,29 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 					break;
 				}
 			}
+			for (const colony::FishingGroundView& Ground : Snapshot.waters.grounds)
+			{
+				// A fishing ground goes as a whole: only its water counts, so there is nothing to cut out of it.
+				if (Ground.rect.minX < Rect.minX + Rect.sizeX && Rect.minX < Ground.rect.minX + Ground.rect.sizeX && Ground.rect.minY < Rect.minY + Rect.sizeY &&
+					Rect.minY < Ground.rect.minY + Ground.rect.sizeY)
+				{
+					colony::WaterOrderCommand Drop;
+					Drop.action = "removeGround";
+					Drop.boat = Ground.id;
+					Submit(std::move(Drop));
+				}
+			}
 			Say(TEXT("Zone cells removed"));
 			break;
+		case EOrderTool::FishingGround:
+		{
+			colony::WaterOrderCommand Mark;
+			Mark.action = "ground";
+			Mark.rect = Rect;
+			Submit(std::move(Mark));
+			Say(FString::Printf(TEXT("Fishing ground %d x %d"), Rect.sizeX, Rect.sizeY));
+			break;
+		}
 		case EOrderTool::Grow:
 		{
 			if (!GrowCrop.valid())
@@ -2217,6 +2342,30 @@ int32 UOrdersSubsystem::ToggleUpright(const USimSubsystem& Bridge, const TArray<
 		Say(bAllMarked ? FString(TEXT("Left lying where it fell")) : FString(TEXT("A builder will stand it up")));
 		FlushIfPaused();
 	}
+	return CommandsSent - SentBefore;
+}
+
+/** A selected brood mound (docs/design/monsters.md "Insects think"), or null. */
+static const colony::ThingView* OrdNestOf(const USimSubsystem& Bridge, const colony::ThingView* Only)
+{
+	const colony::Sim* Sim = Bridge.GetSim();
+	return Sim && Only && Only->category == colony::ThingCategory::Building && Only->def == Sim->defs().idOf("Things", "Hive") ? Only : nullptr;
+}
+
+static FString OrdNestTip(const colony::ThingView& Nest)
+{
+	const TCHAR* Mood = Nest.nestMood == 2 ? TEXT("The nest is out to kill.") : Nest.nestMood == 1 ? TEXT("Something in it has heard you.") : TEXT("The nest is quiet.");
+	return Nest.nestMarked
+		? FString::Printf(TEXT("Your people are on their way to take it apart. Click to call them off. %s"), Mood)
+		: FString::Printf(TEXT("Send your people to destroy it: those you have drafted, or everyone who is armed. They fight whatever comes at them and go back to work after. %s"), Mood);
+}
+
+int32 UOrdersSubsystem::ToggleNestOrder(const colony::ThingView& Nest)
+{
+	const int32 SentBefore = CommandsSent;
+	Submit(colony::ThingMarkCommand{Nest.id, colony::ThingMark::DestroyNest, !Nest.nestMarked});
+	Say(Nest.nestMarked ? FString(TEXT("Called off: the nest is left alone")) : FString(TEXT("On their way to destroy the nest")));
+	FlushIfPaused();
 	return CommandsSent - SentBefore;
 }
 
@@ -2529,6 +2678,20 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		}
 	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::ThingView* Nest = OrdNestOf(Bridge, Only))
+	{
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selnest";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_hunt"), Size);
+		Gizmo.Label = TEXT("Destroy nest");
+		Gizmo.bOn = Nest->nestMarked;
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(OrdNestTip(*Nest));
+		if (bClicked)
+		{
+			ToggleNestOrder(*Nest);
+		}
+	}
 	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
 	{
 		// A glass house's roof shape (docs/design/glass-houses.md): each click turns it to the next, gable, arch, dome.
@@ -2674,6 +2837,15 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::ThingView* Nest = OrdNestOf(Bridge, Only))
+	{
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Destroy nest##SelNest"), Nest->nestMarked, Size))
+		{
+			ToggleNestOrder(*Nest);
+		}
+		ColonyHud::Tip(OrdNestTip(*Nest));
+	}
 	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
 	{
 		ImGui::SameLine();
@@ -3057,7 +3229,8 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 		TOptional<FDraftMenuOption> Chosen;
 		for (int32 Index = 0; Index < DraftMenu.Num(); ++Index)
 		{
-			if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s##DraftOpt%d"), *DraftMenu[Index].Label, Index))))
+			if (ImGui::Selectable(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s##DraftOpt%d"), *DraftMenu[Index].Label, Index)), false,
+				DraftMenu[Index].bEnabled ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled))
 			{
 				Chosen = DraftMenu[Index];
 			}
@@ -3083,6 +3256,34 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 					if (View && !View->drafted && !View->dead)
 					{
 						Submit(colony::PrioritizeWorkCommand{View->id, Chosen->Cell, std::string(TCHAR_TO_UTF8(*Chosen->Task))});
+					}
+				}
+				FlushIfPaused();
+			}
+			else if (Chosen->Kind == DraftMenuKindOversee)
+			{
+				TArray<const colony::ThingView*> Pawns;
+				SelectedColonists(Bridge, Pawns);
+				for (const colony::ThingView* View : Pawns)
+				{
+					if (View && !View->drafted && !View->dead && !View->slave && View->id != Chosen->Target)
+					{
+						Submit(colony::SlaveCommand{View->id, Chosen->Target});
+						break;  // the one the menu was for
+					}
+				}
+				FlushIfPaused();
+			}
+			else if (Chosen->Kind == DraftMenuKindConcubine || Chosen->Kind == DraftMenuKindEndConcubine)
+			{
+				TArray<const colony::ThingView*> Pawns;
+				SelectedColonists(Bridge, Pawns);
+				for (const colony::ThingView* View : Pawns)
+				{
+					if (View && !View->drafted && !View->dead && View->id != Chosen->Target)
+					{
+						Submit(colony::SuggestConcubineCommand{View->id, Chosen->Target, Chosen->Kind == DraftMenuKindEndConcubine});
+						break;  // the one the menu was for
 					}
 				}
 				FlushIfPaused();
@@ -3150,8 +3351,10 @@ void UOrdersSubsystem::DrawAlarmButton(USimSubsystem& Bridge)
 	DrawSquadToggle(Bridge);
 }
 
-void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
+void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& Seen)
 {
+	// A copy: a button here steps the sim at once while the game is paused, and that rewrites the snapshot Seen is in.
+	const colony::ThingView View = Seen;
 	if (View.category != colony::ThingCategory::Pawn || View.faction != 1 || View.dead)
 	{
 		return;
@@ -3169,6 +3372,37 @@ void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
 		DraftSelected(true);
 	}
 	DrawHostileResponse(View);
+	DrawConcubineRole(View);
+}
+
+void UOrdersSubsystem::DrawConcubineRole(const colony::ThingView& View)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	const colony::Colonist* Person = Sim ? Sim->colonistOf(View.id) : nullptr;
+	if (!Person || !Person->female || !Sim->attendants().rules().present || !Sim->social().freeAdult(View.id))
+	{
+		return;
+	}
+	const bool bHas = Sim->attendants().hasRole(View.id);
+	const std::string Why = bHas ? std::string() : Sim->attendants().offerReason(View.id);
+	ImGui::BeginDisabled(!Why.empty());
+	const bool bPressed = ColonyHud::Button(bHas ? TEXT("Give up concubine role##ConcubineRole") : TEXT("Offer concubine role##ConcubineRole"), bHas, ImVec2(0.0f, 0.0f));
+	ImGui::EndDisabled();
+	if (!Why.empty())
+	{
+		ColonyHud::Tip(UTF8_TO_TCHAR(Why.c_str()));
+	}
+	else
+	{
+		ColonyHud::Tip(bHas ? TEXT("She goes back to her other work. Nobody minds.")
+			: TEXT("Look after people: company, massages, music, drinks. She decides whether to take it; Social skill makes her better at it"));
+	}
+	if (bPressed && Why.empty())
+	{
+		Submit(colony::ConcubineRoleCommand{View.id, !bHas});
+		FlushIfPaused();
+	}
 }
 
 void UOrdersSubsystem::DrawHostileResponse(const colony::ThingView& View)
@@ -4048,6 +4282,8 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 			FVector(0.0, 1.0, 0.0), false);
 		++Drawn;
 	};
+	const colony::Map& Map = Bridge.GetSim()->map();
+	const int32 TopShown = ULevelsSubsystem::TopShownLevel(World);
 	for (const colony::DesignationView& Mark : Snapshot.designations)
 	{
 		if (Drawn >= 4000)
@@ -4067,7 +4303,14 @@ void UOrdersSubsystem::DrawOrderRings(const USimSubsystem& Bridge) const
 		}
 		if (Color)
 		{
-			Ring(Mark.cell.x, Mark.cell.y, OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y) + 8.0, *Color, 38.0f);
+			const bool bDeep = Mark.cell.level == colony::Map::kDeepLevel;
+			if (bDeep != (TopShown == colony::Map::kDeepLevel))
+			{
+				continue;  // in the insect lair, seen when looking into it, and only then
+			}
+			const double Top = bDeep ? Bridge.GetWorldOrigin().Z + Map.lair().floorAt(static_cast<float>(Mark.cell.x) + 0.5f, static_cast<float>(Mark.cell.y) + 0.5f) * 100.0
+									 : OrdCellTopCm(Bridge, Mark.cell.x, Mark.cell.y);
+			Ring(Mark.cell.x, Mark.cell.y, Top + 8.0, *Color, 38.0f);
 		}
 	}
 	// A building marked to be taken down has no ring of its own (sneed 2026-12-05): its selection ring turns red while it
@@ -4710,9 +4953,10 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
 		AddTool(TEXT("Stockpile"), EOrderTool::Stockpile, TEXT("Drag a stockpile zone: haulers bring things there"));
 		AddTool(TEXT("Growing zone"), EOrderTool::Grow, TEXT("Drag a growing zone on soil: growers sow the crop you pick"));
+		AddTool(TEXT("Fishing ground"), EOrderTool::FishingGround, TEXT("Drag over water: colonists with Fishing work fish it from the bank, from jetties and with your boats"));
 		AddTool(TEXT("Animal zone"), EOrderTool::AnimalZone, TEXT("Drag an animal zone; pick it for animals in the Animals tab. Ring it with fence and a gate to make a pen"));
 		AddTool(TEXT("Remove zone"), EOrderTool::RemoveZone, TEXT("Drag over zone cells to take them out of their zones"));
-		AddTool(TEXT("Landing zone"), EOrderTool::LandingZone, TEXT("Drag where shuttles may set down"));
+		AddTool(TEXT("Landing zone"), EOrderTool::LandingZone, TEXT("Drag where craft may set down and goods from orbit come down"));
 		AddTool(TEXT("Remove landing zone"), EOrderTool::RemoveLandingZone, TEXT("Drag over landing zone cells to take them out"));
 		AddTool(TEXT("Add roof area"), EOrderTool::RoofArea, TEXT("Drag a roof area: builders put a roof up where walls or columns hold it (closed rooms get one by themselves)"));
 		AddTool(TEXT("Remove roof area"), EOrderTool::ClearRoofArea, TEXT("Drag over roof area cells to take the marks off (built roofs stay)"));
@@ -5275,7 +5519,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			else if (Tool == EOrderTool::LandingZone)
 			{
 				ColonyHud::Title(TEXT("Landing zone"));
-				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Drag rectangles on open ground. Shuttles set down inside it when a whole 6 x 12 shuttle fits."));
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Drag rectangles on open, level ground. Your own craft (when the pads are taken), visitors' shuttles and goods from orbit come down in it. A gunship needs 14 x 12 m, a shuttle 12 x 6."));
 			}
 			else if (Tool != EOrderTool::None)
 			{

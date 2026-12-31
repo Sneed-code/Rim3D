@@ -29,6 +29,7 @@ struct FInventoryPanelStats
 	int32 WornRows = 0;
 	int32 WeaponRows = 0;
 	int32 BagCells = 0;
+	int32 QuestItems = 0;
 	int32 CommandsSent = 0;
 	/** Item pictures made so far (one capture a frame while the window is open). */
 	int32 IconsMade = 0;

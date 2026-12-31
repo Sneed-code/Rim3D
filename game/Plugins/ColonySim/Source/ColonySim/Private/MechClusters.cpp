@@ -539,7 +539,7 @@ bool ClusterSystem::fits(const ClusterPlan& plan, CellPos centre, bool strict) c
                 if (!map.inBounds(c)) {
                     return false;
                 }
-                bad += !map.walkable(c) || map.roof(c) != Roof::None || map.buildingAt(c) != kNoEntity ? 1 : 0;
+                bad += !map.walkable(c) || map.roof(c) != Roof::None || map.buildingAt(c) != kNoEntity || !map.openToSky(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) ? 1 : 0;
             }
         }
     }
@@ -684,7 +684,7 @@ int ClusterSystem::dropForce(const std::vector<ClusterMech>& force, CellPos cent
             const float dist = rng.range(loM, hiM);
             const CellPos c{centre.x + static_cast<int>(std::cos(angle) * dist), centre.y + static_cast<int>(std::sin(angle) * dist), 0};
             if (!map.inBounds(c) || !map.walkable(c) || map.buildingAt(c) != kNoEntity || map.roof(c) != Roof::None ||
-                (hasHome && !map.regions().canReach(c, home))) {
+                !map.openToSky(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f) || (hasHome && !map.regions().canReach(c, home))) {
                 continue;
             }
             const int apart = std::max(1, static_cast<int>(std::ceil(m.radius * 2.0f)));
@@ -1189,6 +1189,8 @@ void ClusterSystem::forgetAll(const std::vector<uint32_t>& ids, const std::vecto
     const auto in = [](const std::vector<uint32_t>& list, uint32_t id) { return std::find(list.begin(), list.end(), id) != list.end(); };
     std::erase_if(state_.falls, [&](const SkyFall& f) { return in(falls, f.id) || (f.cluster != 0 && in(ids, f.cluster)); });
     std::erase_if(state_.clusters, [&](const MechCluster& c) { return in(ids, c.id); });
+    // With nothing left the step looks no further, so what its machines did to the weather ends here.
+    refreshConditions(false);
 }
 
 void ClusterSystem::finish(MechCluster& cluster) {
@@ -1619,6 +1621,9 @@ std::string ClusterSystem::statusOf(Entity e) const {
 }
 
 bool clusterAsleep(const entt::registry& reg, Entity e) {
+    if (reg.any_of<DevStill, DevApart>(e)) {
+        return true;  // the developer menu's targets and its two sides: no danger to the colony either (Fighters.h)
+    }
     const ClusterPart* part = reg.try_get<ClusterPart>(e);
     return part != nullptr && part->asleep;
 }

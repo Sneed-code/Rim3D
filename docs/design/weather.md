@@ -104,6 +104,8 @@ share), and offers the wind's velocity (with the gust there, zero under a roof) 
 - **Smoke, embers, blast clouds, rain and snow** drift along the wind's direction at its strength (rain
   streaks lean into it). **Strand hair** outdoors feels `Wind.Hair` (a quarter) of the wind's velocity.
 
+**Loose cloth** (flags, banners, washing, coat tails) follows the same wind: [cloth.md](cloth.md).
+
 Console: `Wind.Force` (show a strength: 0 still, 0.6 breezy, 1.4 windy, 2.5 storm; -1 the weather's),
 `Wind.ForceDir` (degrees), `Wind.Plants`, `Wind.Hair`, `Wind.Enable`. Smoke `sky` phases `sky_wind_calm`,
 `sky_wind_storm` (same view, pictures) and `sky_wind_weather` check it.

@@ -18,8 +18,8 @@ chunk and not the whole map.
 
 ## The ground
 
-A vertex per cell corner at the sim's ground height (`Map::groundHeight`), so pawns, items and
-plants standing at `Map::heightAt` stand on the mesh.
+The sim's ground is a smooth curve over the cell corners (`Map::landHeight`, [smooth-ground.md](smooth-ground.md)); the mesh follows it,
+in finer steps near the camera, so pawns, items and plants standing at `Map::heightAt` stand on the mesh.
 
 **The terrain material (A2).** `M_Terrain` blends four PBR texture layers (grass, sand, gravel, rock) and water. The
 mesh carries the mix in each vertex: the vertex colour is a tint (0.5 is neutral, so up to 2x), UV 1 is the

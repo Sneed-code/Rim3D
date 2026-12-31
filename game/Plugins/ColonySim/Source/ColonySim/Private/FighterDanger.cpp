@@ -6,6 +6,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Hunter.h"
 #include "ColonySim/Things.h"
 
 #include <map>
@@ -14,8 +15,15 @@
 namespace colony {
 
 FactionId FighterSystem::avoidFor(Entity pawn) const {
-    if (danger_ == nullptr || weaponRange(pawn) <= 0.0f) {
+    if (danger_ == nullptr) {
         return 0;
+    }
+    if (weaponRange(pawn) <= 0.0f) {
+        // A hunter goes round the guns on its way to its prey's side and when it breaks off; its strike goes straight in.
+        const Hunter* h = things_.registry().try_get<Hunter>(pawn);
+        if (h == nullptr || h->phase == HuntPhase::Strike || !h->hasLair) {
+            return 0;
+        }
     }
     return sideOf(pawn);  // an ally of the player shares the player's map
 }

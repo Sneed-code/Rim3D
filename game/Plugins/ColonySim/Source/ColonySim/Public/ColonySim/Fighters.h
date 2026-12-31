@@ -23,6 +23,7 @@ namespace colony {
 enum class ShotPhase : uint8_t;  // Combat.h
 class CombatSystem;
 class DangerMaps;
+class ThrowSystem;
 class DefDatabase;
 class DefenseSystem;
 class ExplosiveSystem;
@@ -33,8 +34,16 @@ class Lights;
 class Map;
 class MeleeSystem;
 class RidingSystem;
+class Rng;
+class FlightSystem;
+struct Flight;
+struct FlightSpec;
+enum class FlightAimKind : uint8_t;
+enum class FlightAttack : uint8_t;
 class StateHasher;
 class Things;
+class GazeSystem;
+class WallRunSystem;
 class Weather;
 struct GameTime;
 
@@ -60,6 +69,13 @@ struct Faction {
 // (sneed 2026-12-03, docs/design/battlefield.md "You in the battle"). Shots that miss or pass through still hit it, and
 // fighters keep it out of their line of fire as they do a friend. Not saved (the battle scene is never saved).
 struct NobodysTarget {};
+
+// People from the developer menu's "Fights and targets" (docs/design/dev-events.md). DevStill: a target that stands where it is
+// and does nothing, whatever happens to it. DevApart: one of two sides that fight each other and nobody else; whoever isn't in
+// such a fight is nothing to them, and they are nothing to him (stray shots still hit). Not saved: Sim::markDevPeople puts them
+// back from the menu's own records.
+struct DevStill {};
+struct DevApart {};
 
 // An enemy a fighter knows about: where it was last seen (metres) and when (game second).
 struct KnownEnemy {
@@ -114,6 +130,8 @@ struct Suicide {
 
 // How far from the cell it was sent to a fighter may take its place, in cells: friends may hold the nearer ones.
 inline constexpr int kGoalSlack = 3;
+// Metres up at which a flyer is over the reach of anyone on the ground (flight.md).
+inline constexpr float kFlyerOutOfReach = 3.0f;
 
 // True for a cell from which someone running off the map is gone. As deep as kGoalSlack: they run for a cell on the very
 // edge, and in a crowd the later ones stop that far short of it.
@@ -246,6 +264,7 @@ struct FighterRules {
     float backpedalRange = 5.0f;      // a gunman backs off from an enemy without a gun this close, between its shots
     float backpedalMetres = 0.8f;     // a step back
     int backpedalSteps = 15;          // over this many steps
+    float rescueMetres = 30.0f;       // an enemy carrying somebody off counts this much nearer (sneed 2026-12-23)
     float meleeThreatMetres = 4.0f;   // a fighter without a gun: an enemy swinging at it, or in reach of it, counts this much nearer
     float focusMetres = 8.0f;         // colonists: each friend already shooting an enemy makes it count this much nearer (focus fire)
     float ambushRange = 6.0f;         // a defending melee fighter waits until an enemy is this close, then charges
@@ -314,6 +333,17 @@ struct FighterMachine {
 
 class COLONY_API FighterSystem {
 public:
+    // Whom a flyer has its gun or bow up for (docs/design/flight.md "Aiming on the wing"), for whoever draws it: where they are
+    // from it, metres. Not on: nobody it can aim at from here.
+    struct FlyAim {
+        bool on = false;
+        FlightAimKind kind{};
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+    };
+    FlyAim flyAim(Entity pawn) const;
+
     FighterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
                   Pathfinder& pathfinder, const DefDatabase& defs, const GameTime& time);
     ~FighterSystem();
@@ -333,6 +363,10 @@ public:
     // The pawn runs from danger for `seconds` and doesn't fight (a handler a failed taming turned the animal on, sneed
     // 2026-12-15): called up as a defender if it wasn't fighting, so the alarm's end stands it down again.
     void runAway(Entity pawn, float seconds);
+    // Out of their mind with fear (Dread.h). Told who did it, they know where that one is; and a straight run from there, no
+    // farther than `most` metres and `turn` radians beside straight away. The metres it is, 0 when every way is shut.
+    void shaken(Entity pawn, Entity by);
+    float bolt(Entity pawn, float fromX, float fromY, float most, float turn);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
     // Developer option (docs/design/dev-travel.md): nobody is anybody's enemy. standDown makes every fighter drop its target and
@@ -341,6 +375,18 @@ public:
     void standDown();
     void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about instead of fighting
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
+    // Something flying that is no bullet: a crate, a rock, a person.
+    struct FlyingThing {
+        Entity thing = kNoEntity;
+        Entity by = kNoEntity;
+        float x = 0.0f, y = 0.0f, z = 0.0f, vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a step
+        int level = 0;
+        int age = 0;
+        float half = 0.0f;  // half its size
+    };
+    // One rule for every attack that can be seen coming (docs/design/abilities.md "Getting clear"): whoever makes one adds
+    // it here each step, and everybody who can see it, friend or foe, tries to be somewhere else.
+    void setWarnings(std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> hook) { warnings_ = std::move(hook); }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
     void setDefense(const DefenseSystem* defense) { defense_ = defense; }
@@ -351,6 +397,7 @@ public:
     // redraws each side's shared danger map from the enemy guns its fighters know of, and a gunman's walks to its spot
     // pay for that danger. Without it paths are the shortest.
     void setDanger(DangerMaps* danger) { danger_ = danger; }
+    void setThrown(ThrowSystem* thrown) { thrown_ = thrown; }  // a monster with a `grab` takes hold of its prey (thrown-bodies.md)
     void rebuildDanger();
     // The side whose danger `pawn`'s walk goes round: its own when it carries a gun (a melee charge runs straight in).
     FactionId avoidFor(Entity pawn) const;
@@ -358,6 +405,17 @@ public:
     void setWeather(const Weather* weather) { weather_ = weather; }
     // Riding (docs/design/riding.md, FighterRiding.cpp): fighters on a mount or in a vehicle fight from it.
     void setRiding(RidingSystem* riding) { riding_ = riding; }
+    // Flight (docs/design/flight.md, FighterFlight.cpp): fighters with wings of their own fight from the air.
+    void setFlight(FlightSystem* flight, Rng* rng) {
+        flight_ = flight;
+        flyRng_ = rng;
+    }
+    // Wall running (docs/design/wall-running.md, FighterWalls.cpp): a fighter that runs on walls comes over them.
+    void setWallRun(WallRunSystem* walls) { walls_ = walls; }
+    void setGaze(GazeSystem* gaze) { gaze_ = gaze; }
+    uint64_t wallRunCount() const { return wallRuns_; }
+    // Whether somebody a pawn comes down on goes down under it (def `pounce`).
+    void landedOn(Entity pawn, Entity target) { landPounce(pawn, target); }
     // The world seed, for each fighter's own roll of how bold it is (team play).
     void setSeed(uint64_t seed) { seed_ = seed; }
     // How bold `pawn` is, 0 to 1 (team play): side, traits, skill and its own roll.
@@ -403,6 +461,11 @@ public:
     bool alliedWithPlayer(FactionId faction) const;
     // The side a pawn fights on: kPlayerFaction for the player's pawns and its allies', else its faction.
     FactionId sideOf(Entity pawn) const;
+    // The side a pawn is on in a fight right now: a mad animal's, a berserk's and a frenzied one's is the wild. `calm`: nobody
+    // means it any harm (a calm animal, a prisoner, a visitor, a sleeping machine).
+    FactionId fightingSide(Entity pawn, bool& calm) const;
+    // Whether fighters on the first one's side would fight the second, a pawn or a turret.
+    bool foes(Entity one, Entity other) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
     // Drafts a colonist of the player (its job ends, it fights) or lets it go back to work.
@@ -479,9 +542,11 @@ private:
         bool able = false;    // not downed
         bool fighter = false;
         bool animal = false;  // wild animals are nobody's enemy unless ordered or provoked (animal-life.md, N5)
+        bool apart = false;   // DevApart: only the others who are too are its enemies
         bool turret = false;  // the colony's turret: an enemy to shoot at, never charged or carried off (fighters.md)
         float speed = 0.0f;   // metres a step it moves at now: its footsteps are heard (stealth.md)
         Stance stance = Stance::Standing;  // as it stands now (prone when downed)
+        float lift = 0.0f;    // metres up on its wings
     };
     struct Candidate {
         CellPos cell;
@@ -497,6 +562,7 @@ private:
         float x, y, z, vx, vy, vz;
         int level;
         int age;
+        float half = 0.0f;  // half its size: nothing for a bullet
     };
 
     void plan(Entity pawn, Fighter& f);
@@ -506,6 +572,14 @@ private:
     // Skill tiers (sneed 2026-12-04): a skilled melee fighter closing on a gunman steps aside as the gun is aimed at it.
     bool jukeAim(Entity pawn, Fighter& f);
     bool dive(Entity pawn, Fighter& f);
+    // The nearest danger this one knows of and stands in, null if none.
+    const GrenadeDanger* dangerAt(Entity pawn, int reaction, bool blows) const;
+    bool seesCharge(Entity pawn, const GrenadeDanger& danger) const;
+    // The nearest place clear of every danger that it can run straight to. `inTime` false: not before this one goes off.
+    bool wayOut(Entity pawn, const GrenadeDanger& threat, float speed, CellPos& best, float& distance, bool& inTime) const;
+    bool behindWall(const GrenadeDanger& danger, float x, float y, int level) const;
+    void runTo(Entity pawn, CellPos cell, float distance);
+    void clearBystanders();
     bool considerThrow(Entity pawn, const Fighter& f);
     void tacticalReload(Entity pawn, const Fighter& f, bool canShoot);
     bool friendReloading(Entity pawn) const;
@@ -514,7 +588,7 @@ private:
     void see(Entity pawn, Fighter& f, const PawnInfo& self);
     Entity chooseTarget(Entity pawn, const Fighter& f, const PawnInfo& self) const;
     bool fireOption(Entity pawn, CellPos cell, const PawnInfo& target, float range, float tx, float ty, Candidate& c);
-    bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target);
+    bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target, FactionId side);
     bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const;
     bool fireAt(Entity pawn, const PawnInfo& target);
     bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
@@ -536,6 +610,13 @@ private:
     int64_t now() const;
     void planCharge(Entity pawn, Fighter& f, CellPos goal);
     bool meleeAct(Entity pawn, Fighter& f);
+    // A hunting monster (Hunter.h, FighterHunt.cpp): its choice of prey, its plan (false: none, it plans like anyone), and
+    // whether it is in no mood for a fight just now (stalking or hiding, with nothing at its throat).
+    float huntMetres(Entity pawn, const KnownEnemy& known, const PawnInfo& enemy, const PawnInfo& self) const;
+    bool huntPlan(Entity pawn, Fighter& f, const PawnInfo& self);
+    bool huntHolds(Entity pawn, Fighter& f);
+    float huntWhole(Entity pawn) const;
+    bool fireBetween(const PawnInfo& self, float x, float y) const;
     // The player's attack order on a building (Fighter::forcedBuilding): walks up and hits it, or shoots it. False once the
     // building is gone (the order ends and the fighter plans as usual).
     bool attackBuilding(Entity pawn, Fighter& f);
@@ -544,12 +625,27 @@ private:
     // stood while the next was found). True if it is running it down.
     bool runDown(Entity pawn, Fighter& f);
     bool startPounce(Entity pawn, Fighter& f);
+    bool startGrab(Entity pawn, Fighter& f);
     void landPounce(Entity pawn, Entity target);
     bool startSuicide(Entity pawn, const Fighter& f);
     void detonate(Entity pawn);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
     // FighterRiding.cpp: a fighter on a mount. False when it is on foot (or has just got off): the plan on foot goes on.
+    // On its own wings (FighterFlight.cpp): a step of a flyer's fight; false for one that is on its feet and stays there.
+    bool flyStep(Entity pawn, Fighter& f);
+    // Off its feet on the walls (FighterWalls.cpp): true while they have it.
+    bool wallStep(Entity pawn, Fighter& f);
+    // One that hurts with a look hangs back and looks (FighterGaze.cpp).
+    bool gazeStep(Entity pawn, Fighter& f, Rng& rng);
+    void flyFight(Entity pawn, Fighter& f, const Flight& flight, const FlightSpec& spec);
+    void flyAbout(Entity pawn, const Flight& flight, const FlightSpec& spec, float x, float y);
+    float flyNeed(Entity pawn, const Flight& flight) const;
+    bool flyUnseen(Entity pawn, const Fighter& f, const Flight& flight, FlightAttack attack);
+    bool flyRound(Entity pawn, const Fighter& f, const Flight& flight, const PawnInfo& target, float height);
+    bool flyRest(Entity pawn);
+    bool flyArmed(Entity pawn, const FlightSpec& spec) const;
+    void flyShoot(Entity pawn, Fighter& f, const PawnInfo& target);
     bool rideStep(Entity pawn, Fighter& f);
     void ridePlan(Entity pawn, Fighter& f);
     bool rideTo(Entity pawn, Fighter& f, CellPos goal, float near);  // by the pathfinder, straight if it can
@@ -629,13 +725,21 @@ private:
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
     Fire* fire_ = nullptr;
+    std::vector<FlyingThing> flying_;    // scratch
+    std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> warnings_;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
     RidingSystem* riding_ = nullptr;
+    FlightSystem* flight_ = nullptr;
+    WallRunSystem* walls_ = nullptr;
+    GazeSystem* gaze_ = nullptr;
+    uint64_t wallRuns_ = 0;
+    Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     DangerMaps* danger_ = nullptr;
+    ThrowSystem* thrown_ = nullptr;
     std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild
     uint64_t plans_ = 0;
     uint64_t jukes_ = 0;

@@ -17,6 +17,7 @@
 
 #include "BlastFxSubsystem.h"
 #include <imgui.h>
+#include "JoinedPictures.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -124,7 +125,7 @@ void UWireSubsystem::Clear()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	Holder = nullptr;
 	Whole = nullptr;
@@ -246,6 +247,7 @@ void UWireSubsystem::Tick(float DeltaTime)
 			Clear();
 		}
 		DrawnSim = Sim;
+		BuiltGeneration = Bridge ? Bridge->GetSimGeneration() : -1;
 	}
 	if (!Sim)
 	{

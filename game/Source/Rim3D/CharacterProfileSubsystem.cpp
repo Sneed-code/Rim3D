@@ -24,8 +24,9 @@
 #include "KeyBindings.h"
 #include "PawnActor.h"
 #include "ProtagonistSubsystem.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
-#include "TalentMovesSubsystem.h"
+#include "ActionBar.h"
 
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
@@ -57,7 +58,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs GCpOpenCommand(
-		TEXT("Profile.Open"), TEXT("Profile.Open [gear|workshop|health|skills|talents] opens the main character's profile on that page."),
+		TEXT("Profile.Open"), TEXT("Profile.Open [gear|workshop|health|skills|talents|persona] opens the main character's profile on that page."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UCharacterProfileSubsystem* Profile = CpOf(World))
@@ -319,6 +320,7 @@ const TCHAR* UCharacterProfileSubsystem::PageName(ECharacterPage InPage)
 		case ECharacterPage::Skills: return TEXT("Skills");
 		case ECharacterPage::Talents: return TEXT("Talents");
 		case ECharacterPage::Workshop: return TEXT("Workshop");
+		case ECharacterPage::Persona: return TEXT("Persona");
 		default: return TEXT("");
 	}
 }
@@ -362,6 +364,12 @@ void UCharacterProfileSubsystem::SetOpen(bool bInOpen)
 		Bridge->SetSpeed(0);
 		PortraitYaw = 0.0f;
 		WorkshopAsked = -1;
+		PersonaShown = -1;
+		PersonaHeard = -1;
+		if (Page == ECharacterPage::Persona && !Bridge->GetCurrentSnapshot().persona.def.valid())
+		{
+			Page = ECharacterPage::Gear;  // another game, in which it hasn't been found
+		}
 		bOpen = true;
 		return;
 	}
@@ -616,7 +624,7 @@ void UCharacterProfileSubsystem::DrawScreen(USimSubsystem& Bridge)
 		const FString Nick = UTF8_TO_TCHAR(Colonist->nickName.c_str());
 		Name = Nick.IsEmpty() || Nick == First || Nick == Last ? (First + TEXT(" ") + Last).TrimStartAndEnd() : FString::Printf(TEXT("%s \"%s\" %s"), *First, *Nick, *Last);
 	}
-	DrawHeader(C, Sim, Talents, Name);
+	DrawHeader(C, Sim, Talents, Snap.persona, Name);
 	++Stats.PageFrames[static_cast<int32>(Page)];
 	if (!View || View->dead)
 	{
@@ -631,6 +639,7 @@ void UCharacterProfileSubsystem::DrawScreen(USimSubsystem& Bridge)
 			case ECharacterPage::Health: DrawHealth(C, Sim, *View); break;
 			case ECharacterPage::Skills: DrawSkills(C, Sim, *View); break;
 			case ECharacterPage::Talents: DrawTalents(C, Sim, Talents); break;
+			case ECharacterPage::Persona: DrawPersona(C, Sim, Snap); break;
 			default: break;
 		}
 	}
@@ -640,7 +649,7 @@ void UCharacterProfileSubsystem::DrawScreen(USimSubsystem& Bridge)
 	ImGui::End();
 }
 
-void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, const FString& Name)
+void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, const colony::PersonaView& Persona, const FString& Name)
 {
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	const float Under = C.At(0.0f, 112.0f).y;
@@ -671,8 +680,10 @@ void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Si
 
 	// The pages.
 	const float TabWide = 176.0f;
-	const float TabsLeft = 1000.0f - TabWide * static_cast<float>(ECharacterPage::Count) * 0.5f;
-	for (int32 Index = 0; Index < static_cast<int32>(ECharacterPage::Count); ++Index)
+	const bool bPersona = Persona.def.valid();
+	const int32 Tabs = static_cast<int32>(ECharacterPage::Count) - (bPersona ? 0 : 1);  // its page is the last one
+	const float TabsLeft = bPersona ? 1664.0f - TabWide * Tabs : 1000.0f - TabWide * Tabs * 0.5f;  // clear of the name and of Close
+	for (int32 Index = 0; Index < Tabs; ++Index)
 	{
 		const ECharacterPage Which = static_cast<ECharacterPage>(Index);
 		const float X = TabsLeft + Index * TabWide;
@@ -685,8 +696,9 @@ void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Si
 			C.Draw->AddRectFilledMultiColor(C.At(X, 48.0f), C.At(X + TabWide, 112.0f), IM_COL32(20, 66, 51, 0), IM_COL32(20, 66, 51, 0), IM_COL32(20, 66, 51, 255), IM_COL32(20, 66, 51, 255));
 			C.Fill(X, 109.0f, TabWide, 3.0f, ColonyHud::Accent());
 		}
-		const int32 Free = Which == ECharacterPage::Talents && Talents ? Talents->pointsFree : 0;
-		C.Text(X + TabWide * 0.5f - (Free > 0 ? 14.0f : 0.0f), 68.0f, 24.0f, bOn || Click.bHovered ? ColonyHud::TextMain() : ColonyHud::TextDim(), FString(PageName(Which)).ToUpper(), 0.5f);
+		const int32 Free = Which == ECharacterPage::Talents && Talents ? Talents->pointsFree : Which == ECharacterPage::Persona ? Persona.unheard : 0;
+		const FString TabName = Which == ECharacterPage::Persona && bPersona ? CpLabel(Sim, Persona.def) : FString(PageName(Which));
+		C.Text(X + TabWide * 0.5f - (Free > 0 ? 14.0f : 0.0f), 68.0f, 24.0f, bOn || Click.bHovered ? ColonyHud::TextMain() : ColonyHud::TextDim(), TabName.ToUpper(), 0.5f);
 		if (Free > 0)
 		{
 			C.Draw->AddCircleFilled(C.At(X + TabWide - 22.0f, 80.0f), 14.0f * C.S, ImGui::GetColorU32(ColonyHud::Ember()));
@@ -695,6 +707,7 @@ void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Si
 		if (Click.bLeft)
 		{
 			Page = Which;
+			PersonaShown = -1;
 		}
 	}
 
@@ -703,7 +716,6 @@ void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Si
 	{
 		SetOpen(false);
 	}
-	(void)Sim;
 }
 
 void UCharacterProfileSubsystem::DrawPortrait(const FCpCanvas& C, float X, float Y, float W, float H)
@@ -864,6 +876,11 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 	}
 	const float Blood = FMath::Clamp(Sim.health().blood(View.id) / 3000.0f, 0.0f, 1.0f);
 	Gauge(GaugeTop, TEXT("Blood"), Blood, FString::Printf(TEXT("%.0f%%"), Blood * 100.0f), ColonyHud::Bad());
+	if (View.beltHolds > 0.0f)
+	{
+		GaugeTop += 52.0f;
+		Gauge(GaugeTop, TEXT("Shield"), View.beltFill, ShieldBeltText::Charge(View, false), View.beltUp ? ImVec4(0.30f, 0.66f, 1.0f, 1.0f) : ImVec4(0.32f, 0.42f, 0.52f, 1.0f));
+	}
 
 	C.Text(1062.0f, CpTop, 22.0f, ColonyHud::Accent(), TEXT("PROTECTION"), 1.0f);
 	const colony::Gear* Gear = Reg.try_get<colony::Gear>(View.id);
@@ -919,7 +936,13 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 			continue;
 		}
 		C.Icon(ItemIconTile::Get(World, Def), X + (W - 100.0f) * 0.5f, Y + 26.0f, 100.0f);
-		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - 24.0f));
+		// A launcher's ammo stands beside its name (docs/design/launcher-ammo.md).
+		const int32 Ammo = View.carriedAmmo[Slot];
+		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - (Ammo >= 0 ? 62.0f : 24.0f)));
+		if (Ammo >= 0)
+		{
+			C.Text(X + W - 12.0f, Y + H - 36.0f, 24.0f, Ammo > 0 ? ColonyHud::TextMain() : ColonyHud::TextFaint(), FString::Printf(TEXT("%d"), Ammo), 1.0f);
+		}
 		CpSmallButton(C, Bench, X + W - 70.0f, Y + 34.0f, 62.0f, 27.0f, TEXT("Bench"));
 		if (Bench.bHovered)
 		{
@@ -967,7 +990,9 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		FCpCanvas Bag = C;
 		Bag.Draw = ImGui::GetWindowDrawList();
 		Bag.Origin = ImGui::GetCursorScreenPos();
-		const int32 Boxes = FMath::Max(Across * 5, FMath::DivideAndRoundUp(Filled, Across) * Across);
+		// What belongs to the story sits behind the rest, edged: it can't be dropped, sold or lost (docs/design/story.md).
+		const int32 QuestThings = static_cast<int32>(Snap.questItems.size());
+		const int32 Boxes = FMath::Max(Across * 5, FMath::DivideAndRoundUp(Filled + QuestThings, Across) * Across);
 		for (int32 Index = 0; Index < Boxes; ++Index)
 		{
 			const float X = (Index % Across) * (Cell + Gap);
@@ -994,6 +1019,23 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 					SendInventory("Drop", Item.item, bShift && Item.count > 1 ? 1 : 0);
 				}
 				++Stats.BagCells;
+			}
+			else if (Index < Filled + QuestThings && Sim.defs().find("QuestItems", Snap.questItems[static_cast<size_t>(Index - Filled)].name))
+			{
+				const std::string& Its = Snap.questItems[static_cast<size_t>(Index - Filled)].name;
+				const FCpClick Click = CpItemBox(Bag, World, Sim, "##quest", Sim.defs().idOf("QuestItems", Its), 1, -1, X, Y, Cell);
+				Bag.Edge(X, Y, Cell, Cell, ColonyHud::Ember());
+				if (Click.bHovered)
+				{
+					const colony::Def& What = *Sim.defs().find("QuestItems", Its);
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+					ImGui::TextUnformatted(What.label().c_str());
+					ImGui::TextUnformatted(What.text("text").c_str());
+					ImGui::TextUnformatted("Part of your story: it can't be dropped, sold or lost.");
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
 			}
 			else
 			{
@@ -1369,7 +1411,11 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		FString Missing;
 		const bool bForgotten = !Def.text("story").empty() && (!Talents ||
 			std::any_of(Talents->storyLocked.begin(), Talents->storyLocked.end(), [&Def](colony::DefId Id) { return Id.value == Def.id().value; }));
-		if (bForgotten)
+		if (Talents && Talents->shut)
+		{
+			Missing = TEXT("Not yet");  // the story opens them all at once (Rules/TalentRules `unlockedBy`)
+		}
+		else if (bForgotten)
 		{
 			Missing = TEXT("You don't remember this yet");
 		}
@@ -1377,7 +1423,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		{
 			const colony::Def* NeedDef = Defs.find("Talents", NeedName);
 			const int32 NeedRank = static_cast<int32>(Def.integer(("requires." + NeedName).c_str(), 1));
-			if (!bForgotten && NeedDef && CpRankOf(Talents, NeedDef->id()) < NeedRank)
+			if (!bForgotten && !(Talents && Talents->shut) && NeedDef && CpRankOf(Talents, NeedDef->id()) < NeedRank)
 			{
 				Missing += FString::Printf(TEXT("%s%s rank %d"), Missing.IsEmpty() ? TEXT("Needs ") : TEXT(", "), *CpCap(NeedDef->label()), NeedRank);
 			}
@@ -1401,7 +1447,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		{
 			// Used with a key, unlike the rest, and how often.
 			Page2.Text(X + CardWide - 10.0f, Y + 10.0f, 18.0f, ColonyHud::Ember(),
-				FString::Printf(TEXT("Move, key %s"), *Rim3DKeys::GetKeyLabel(UTalentMovesSubsystem::ActionOf(TreeIndex))), 1.0f);
+				FString::Printf(TEXT("Move, key %s"), *Rim3DBar::KeyLabel(FString(TEXT("talent:")) + UTF8_TO_TCHAR(Def.defName().c_str()))), 1.0f);
 			const int32 Steps = static_cast<int32>(Def.count("move.cooldown"));
 			if (Steps > 0)
 			{
@@ -1419,7 +1465,7 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 		Page2.Text(TextLeft + MaxRank * Block + 4.0f, Y + 31.0f, 17.0f, ColonyHud::TextDim(), FString::Printf(TEXT("%d/%d"), Rank, MaxRank));
 		FString About = UTF8_TO_TCHAR(Def.text("description").c_str());
 		About.ReplaceInline(TEXT("{jump}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Jump));
-		About.ReplaceInline(TEXT("{nightVision}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::NightVision));
+		About.ReplaceInline(TEXT("{key}"), *Rim3DBar::KeyLabel(FString(TEXT("talent:")) + UTF8_TO_TCHAR(Def.defName().c_str())));
 		Page2.Text(X + 10.0f, Y + 56.0f, 16.0f, ColonyHud::TextDim(), About, 0.0f, CardWide - 18.0f);
 		if (bLocked)
 		{
@@ -1495,6 +1541,7 @@ void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::S
 
 	// One panel a tree, side by side; a tree wider than two branches or deeper than four steps scrolls in its own panel. Its move is the wide card at the bottom, always in sight.
 	const colony::Def* Rules = Defs.find("Rules", "TalentRules");
+	const bool bShut = Talents && Talents->shut;
 	const int32 TreeCount = Rules ? static_cast<int32>(Rules->count("trees")) : 0;
 	for (int32 TreeIndex = 0; TreeIndex < TreeCount; ++TreeIndex)
 	{
@@ -1506,6 +1553,11 @@ void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::S
 		DrawTalentTree(C, Sim, Talents, TreeIndex, Rules->text((At + ".name").c_str()), CpCap(Rules->text((At + ".label").c_str())),
 			UTF8_TO_TCHAR(Rules->text((At + ".description").c_str()).c_str()), PanelLeft, PanelWide);
 		ImGui::PopID();
+	}
+	if (bShut && Rules)
+	{
+		C.Text(CpLeft, 1030.0f, 22.0f, ColonyHud::Ember(), UTF8_TO_TCHAR(Rules->text("lockedText").c_str()));
+		return;
 	}
 	C.Text(CpLeft, 1030.0f, 20.0f, ColonyHud::TextDim(), TEXT("Every level gives you one talent point, one trait point and a little more health. You earn levels by finishing quests. A move is used with its key while you walk."));
 }

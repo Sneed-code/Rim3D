@@ -32,13 +32,17 @@ struct TraitRecord {
     int degree = 0;   // which of its degreeDatas
 };
 
+// No pawn is ever younger than this, whatever a def, a scenario or a save says: the maker and the loader both hold to it, and
+// every rule with an age of its own is at least this. (The city's children are no pawns: TownChildren.h.)
+inline constexpr int kAdultAge = 18;
+
 struct Colonist {
     static constexpr std::size_t kMaxWorkGroupLength = 24;
     std::string firstName;
     std::string nickName;
     std::string lastName;
     bool female = false;
-    int age = 18;  // years
+    int age = kAdultAge;  // years
     std::string childhood;  // Backstories defs
     std::string adulthood;
     std::vector<TraitRecord> traits;
@@ -66,6 +70,7 @@ struct ColonistGenOptions {
     int traitPoints = -1;
     int age = 0;
     bool noTraits = false;
+    bool women = false;  // women only (a pawn kind of a `womenOnly` lineage: the harpies)
 };
 
 // Makes one adult colonist from `seed` alone: the same seed and defs give the same colonist, and

@@ -1,0 +1,23 @@
+{
+ "comment": "The harpies' nest (docs/design/harpies.md \"Nests\"), made by tools/harpy/nest.py from one seed. 'prep' is read by tools/codex_prep.py, 'buildings' by the GunArt commandlet (-List=assets/harpy_nest_art.json): /Game/Rim3D/Generated/Buildings/Harpy_Nest/SM_Harpy_Nest, drawn by UNestSubsystem.",
+ "prep": {
+  "Harpy_Nest": {
+   "kind": "building",
+   "keepOrigin": true
+  }
+ },
+ "buildings": [
+  {
+   "def": "Harpy_Nest",
+   "credit": "Claude Opus 5.6 (our own model; scanned bark and leaves from Poly Haven, CC0)",
+   "art": {
+    "name": "Harpy_Nest",
+    "fbx": "assets/raw/codex/Harpy_Nest/Harpy_Nest_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Harpy_Nest",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  }
+ ]
+}

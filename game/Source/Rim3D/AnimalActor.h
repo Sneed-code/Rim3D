@@ -5,6 +5,7 @@
 
 #include "AircraftSubsystem.h"
 #include "AnimalSubsystem.h"
+#include "IceHold.h"
 #include "MachineWreck.h"
 
 #include "ColonySim/Entity.h"
@@ -15,6 +16,8 @@ class USimAnimalSubsystem;
 class USimSubsystem;
 class USkeletalMeshComponent;
 class UPoseableMeshComponent;
+class UPointLightComponent;
+class UMaterialInstanceDynamic;
 class UAnimSequence;
 namespace colony { struct AnimalLook; struct ThingView; }
 
@@ -71,12 +74,19 @@ public:
 	USkeletalMeshComponent* GetReins() const { return ReinsPart; }
 
 	colony::Entity GetThing() const { return Thing; }
+	/** The same animal under its number on the next tile (docs/design/joined-world.md). */
+	void Renumber(colony::Entity NewThing) { Thing = NewThing; }
 	ESimAnimalDetail GetDetail() const { return Detail; }
 	ESimAnimalPose GetPose() const { return Pose; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** Goods packed on it, or the harness it draws a wagon in (docs/design/convoys.md): drawn on its own pose, as its saddle is.
+	 *  Null takes them off. */
+	void SetGoods(USkeletalMesh* Piece);
+	/** Those pieces made for its model (tools/wagon/fit_packs.py), null for a model that has none. */
+	USkeletalMesh* GetGoodsMesh(bool bHarness) const;
 	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
 	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
 	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
@@ -88,14 +98,21 @@ public:
 	/** A war machine with a procedural rig (MachineRig.h): the drawn body (the skeletal one then only runs the clips,
 	 *  hidden), and its rig state; null and unready for the rest. */
 	UPoseableMeshComponent* GetPosed() const { return Posed; }
+	/** Its own build, colour and marks out of its kind's `vary` (docs/design/monster-making.md "No two alike"), always the same for the same `Id`. */
+	void SetVary(const FSimVary& Vary, uint32 Id);
 	const FSimMachineRigState& GetRigState() const { return RigState; }
+	const FSimLegPlant& GetFeet() const { return Feet; }
 	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
 	bool GetMuzzleLocation(FVector& Out) const;
+	/** Where one of its eyes that hurt shines from (world), and how big it is; false for a creature without. */
+	bool GetGazeEye(int32 Eye, FVector& Out, float& OutSizeCm) const;
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
 	float GetDrawScale() const { return DrawScale; }
 
 	/** A war machine knocked by a blow or a shot (sneed 2026-12-03): its body rocks away from the hit and settles. */
 	void Jolt(const FVector& Direction, float Strength);
+	/** Its own blow struck something: the clip nearly stops for a moment (StrikeDrive.h). */
+	void LandBlow() { SinceStruck = 0.0f; }
 	/** The Astra machines' extra clips and the clips with sounds keyed to them (for the smokes). */
 	int32 GetExtraClipCount() const { return Model.Extra.Num(); }
 	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
@@ -118,6 +135,10 @@ private:
 	TObjectPtr<UPoseableMeshComponent> Posed;
 
 	FSimMachineRigState RigState;
+	/** Its feet, planted by rule (docs/design/insect-motion.md); unready for a model without `rig.legs`. */
+	FSimLegPlant Feet;
+	bool bFeetTried = false;
+	bool bFeetPlaced = false;
 
 	void SetPose(ESimAnimalPose NewPose, float PlayRate);
 	/** Turns the mesh to face forward, or onto its side for a dead model with no death clip. */
@@ -129,12 +150,18 @@ private:
 	colony::Entity Thing = colony::kNoEntity;
 	TSharedPtr<colony::ThingView> DrawnView;  // the sim's view of it as last drawn: what began since then is seen from this
 	void DrawFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, float DeltaTime, int32 Speed);
+	/** On its way out of a rift (docs/design/void-rift.md): sets Climb, Yaw, RisingFoot and RisingLean, and where its body is. False when it isn't. */
+	bool PlaceRising(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, FVector& Location);
+	FSimClimbOut Climb;
+	FTransform RisingFoot;                    // where it will stand
+	FRotator RisingLean = FRotator::ZeroRotator;
 	int64 DrawnHitStep = 0;                   // the sim's step its blow was to land on then
 	/** A wreck's share of a push sized for a 240 kg machine (240 / its weight), set when it goes limp. */
 	float WreckMassShare = 1.0f;
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
 	ESimAnimalPose Pose = ESimAnimalPose::Idle;
 	bool bPlaced = false;
+	FIceHold IceHold;  // shut in ice
 	/** Its back's move from where the skeleton rests (actor space), a little smoothed so a change of clip doesn't jolt its
 	 *  rider. */
 	FTransform RideBack = FTransform::Identity;
@@ -142,6 +169,8 @@ private:
 	/** Its saddle and bridle, and its reins: made when it is first saddled. */
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> TackPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> GoodsPart;
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> ReinsPart;
 	double TackDistance = 0.0;
@@ -192,6 +221,15 @@ private:
 	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
 	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	float PounceRate = 1.0f;
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> Lamp;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LampSkins;
+	float LampLevel = 1.0f;
+	float LampGape = 0.0f;
+	float LampRest = 0.0f;
+	float LampClock = 0.0f;
+	float LampShown = -1.0f;
 	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
 	/** A grab is drawn on a poseable copy of the body: the jaws open as wide as whoever is between them is thick, and when the
 	 *  grab ends, on time or cut short, the copy eases from the pose it was in into whatever it does next. */
@@ -255,13 +293,14 @@ private:
 	TMap<const UAnimSequence*, FName> RoleOfClip;
 	const UAnimSequence* SoundClip = nullptr;
 	float SoundClipTime = 0.0f;
-	float DomeDebt = 0.0f;
 	float HackFxIn = 0.0f;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
 	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */
 	FVector2D JoltAngle = FVector2D::ZeroVector;
 	FVector2D JoltSpeed = FVector2D::ZeroVector;
+	/** Real seconds since its blow struck something (negative: none lately). */
+	float SinceStruck = -1.0f;
 	/** A rigged machine's pose cross-fade (sneed 2026-12-03: "they don't move properly"): the posed bones (component
 	 *  space) when its clip last changed, faded out over MachinePoseBlendSeconds so a walk never snaps to a stand. */
 	TArray<FTransform> BlendFrom;
@@ -274,6 +313,59 @@ private:
 	/** The machine's limp time (a stutter in its walk when badly hurt). */
 	float LimpClock = 0.0f;
 	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
+	/**
+	 * A creature of flesh killed (the Guess; docs/design/monsters.md "Dying"): what the killing blow struck is torn off,
+	 * cut open or burst, as the sim says (ThingView::severed). Raw ends are shapes of the shared gore (GoreStump), the
+	 * lost part flies as a real piece of it. Loaded already dead, it has its wounds and nothing flies.
+	 */
+	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
+	/** The SeveredBits already drawn on it. */
+	uint16 FleshTorn = 0;
+	/**
+	 * Then it falls limp, as heavy as it is, every joint loose, from the pose it died in and at the speed it had, by the rule for
+	 * loose things (ULooseSubsystem::TakePosed), and lies as it came to rest. China falls to pieces instead (BreakHard).
+	 */
+	void FallDead(const colony::ThingView& Now, const FVector& Away);
+	bool bFallen = false;
+	int32 DeadFrames = 0;
+	bool bFoundDead = false;
+	uint32 LimpId = 0;
+	/** How many of its bones were gone when it was last taken up: more now, and it lies differently. */
+	int32 LimpGone = 0;
+	FVector GoingCm = FVector::ZeroVector;
+	/** How high a tree's crown was as it died (over its own foot). */
+	float CrownStoodCm = 0.0f;
+	/** One made of china or wood comes apart (monsters.md "China and wood"), piece by piece as it goes down. */
+	void BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta);
+	/** Throws the piece of it on `Bone` (and what still hangs on that) off, its bits flying. False: it is gone already. */
+	bool BreakHardBone(FName Bone, const FVector& Velocity, int32 Bits);
+	float HardAge = -1.0f;  // game seconds since it died, -1 while it lives
+	int32 HardStage = 0;
+	float HardFrom = -1.0f;     // the HardAge its first piece goes at, -1 while it has not struck the ground yet
+	float HardStoodCm = 0.0f;   // how high its topmost bone stood
+	FString BreakCue;           // what it sounds like as it comes apart (the def's `break` sound)
+	TArray<float> HardOrder;    // when each bone lets go, 0 to 1 (BodyShards.h)
+	/** Bodies that come apart in lumps of themselves (HardBreak::FallOf): one step of it. */
+	void BreakToLumps(const bodyshards::FFall& Fall, bool bBurst);
+	/** Where it is on a wall (docs/design/wall-running.md): its place and turn in the world, eased from the sim's steps. */
+	bool PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
+	bool bOnWall = false;
+	/** One that flies (a def's `flight` block) and has a Fly clip: placed and leaned as the sim flies it. False: on its feet. */
+	bool PlaceFlying(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported);
+	/** Which of Fly, Glide, Hover and Dive it is in, and where in it. */
+	void PoseFlying(const colony::ThingView& Now, float Alpha, float GameDelta);
+	float FlyMiddleCm() const;
+	/** Where its landing's clip is now, its feet this close to the ground; -1 while it is still further up than that. */
+	float LandingAt(const colony::ThingView& Now, float GameDelta) const;
+	bool bFlies = false;
+	bool bTouched = false;       // down on its feet this frame: the rest of its landing plays out
+	float LandingClipAt = -1.0f;
+	FVector2D FlyLean = FVector2D::ZeroVector;  // nose up and right wing down, degrees
+	bool bWallLeap = false;
+	FTransform WallPlace = FTransform::Identity;
+	/** The same place in a flat space of its own, where its feet are planted: as far on as it has run, turned as it has turned. */
+	FTransform WallFlat = FTransform::Identity;
+	float WallSpeedCm = 0.0f;
 	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
@@ -345,13 +437,36 @@ private:
 	 *  and wings in yellow ichor (the wreck path without sparks), and its chitin is tinted its hive's colour once. */
 	int8 InsectState = -1;
 	bool bChitinTinted = false;
-	/** The hive colour its chitin slots were given (for the smoke test), and seconds of the field bubble owed. */
+	/** The hive colour its chitin slots were given (for the smoke test). */
 	FLinearColor ChitinColour = FLinearColor::White;
-	float FieldDebt = 0.0f;
+	/** One of a creature's eyes that look about by themselves (AnimalActorGaze.cpp): the ball, the end of the stalk it sits in (none for
+	 *  the great one), which way ahead is in the ball's own space, and where it looks now (the mesh's space). */
+	struct FGazeAim
+	{
+		FName Ball;
+		FName Neck;
+		FVector Ahead = FVector::ForwardVector;
+		FVector Way = FVector::ZeroVector;
+		FQuat Roam = FQuat::Identity;
+		float RoamIn = 0.0f;
+		bool bAtFoe = false;
+	};
+	TArray<FGazeAim> GazeAims;  // by Model.GazeEyes, the great one last
+	void AimEyes(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** Its own fire and lightning, where its limbs are now (AnimalActorLive.cpp, docs/design/elementals.md). */
+	void FeedLive(const colony::ThingView& Now) const;
+	/** Tells UDroolSubsystem where its mouth is now and how wet (AnimalActorDrool.cpp, docs/design/drool.md). */
+	void FeedDrool(const colony::ThingView& Now) const;
+	/** The lamp some creatures carry (FSimAnimalModel::LampBone): its light and whatever of its skin shines. */
+	void DrawLamp(const colony::ThingView& Now, float GameDelta);
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
 	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
 	void TintCoat(const colony::AnimalLook& Look);
+	/** What makes it itself among others of its kind (AnimalActorVary.cpp): how big each part is, by index of the bone. */
+	TArray<TPair<int32, float>> OwnBuild;
+	void ApplyBuild();
+	float OwnGlow = 1.0f;  // how hot its fire burns
 	FLinearColor CoatTint = FLinearColor(-1.0f, -1.0f, -1.0f);
 	/** Material slots tinted, with the colour each had. */
 	UPROPERTY()
@@ -387,6 +502,12 @@ public:
 	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
 	bool IsCarcassRagdoll() const { return bCarcass && (bWreckRagdoll || bCarcassFrozen); }
 	bool IsCarcassFrozen() const { return bCarcassFrozen; }
+	/** Its physics bodies on again in the pose it lies in, for the rule for loose things to move (a car comes); it freezes again
+	 *  by itself once that lets go of it. */
+	void ThawCarcass();
+	/** A dead monster lying limp, and the call that lets the rule move it again (FallDead). */
+	bool IsFallen() const { return bFallen; }
+	bool GoLimp(const colony::ThingView& Now, const FVector& Velocity);
 	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;

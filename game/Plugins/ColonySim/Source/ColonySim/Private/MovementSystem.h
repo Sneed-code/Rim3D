@@ -32,6 +32,8 @@ class Weather;
 class MovementSystem {
 public:
     void setDoors(const DoorNumbers& doors) { doors_ = doors; }
+    // Only this one moves, and only the doors it asks for open (time stands still for the rest, abilities.md "Time stop").
+    void setOnly(Entity pawn) { only_ = pawn; }
     // Walking slows in the dark (docs/design/light.md); null: it doesn't.
     void setLights(const Lights* lights) { lights_ = lights; }
     // Fast walkers and joggers walk faster, slowpokes slower (docs/design/traits.md).
@@ -63,6 +65,14 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // Living bodies too big to walk through (the nest's queen, docs/design/insect-lair.md): round posts everybody but
+    // `owner` slides round. Asked once a step, adds to the list; none if not set.
+    struct BodyPost {
+        Entity owner = kNoEntity;
+        float x = 0.0f, y = 0.0f, radius = 0.0f;
+        int level = 0;
+    };
+    void setBigBodies(std::function<void(std::vector<BodyPost>&)> posts) { bigBodies_ = std::move(posts); }
     // How far a big body reaches from its middle: `ahead` (and behind) and to the `side`, metres; both 0 for one that is
     // person-sized (a person, a cat), which keeps the usual room. Two big ones never walk into each other, whichever way
     // they face (docs/design/big-animals.md). `calm`: people who have no business with it walk round the whole of it.
@@ -93,6 +103,8 @@ public:
     uint64_t pawnsHeldUp() const { return heldUp_; }
     // Times a stuck pawn was let walk through walls (the stuck watchdog), since the start.
     uint64_t pawnsPhased() const { return phased_; }
+    // Somebody who flies this way at this speed (metres a step) over the floor of that level: the doors before them open.
+    void openAhead(Entity pawn, float x, float y, float vx, float vy, int level, const Map& map);
 
 private:
     void movePawns(entt::registry& registry, const Map& map);
@@ -137,6 +149,7 @@ private:
     std::vector<int> nextInBucket_;
     uint64_t heldUp_ = 0;
     uint64_t phased_ = 0;
+    Entity only_ = kNoEntity;
     DoorNumbers doors_;
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;
@@ -160,6 +173,8 @@ private:
     std::function<BodySpan(Entity)> footprint_;
     std::function<BodyTurn(Entity)> bodyTurn_;
     std::function<bool(Entity, Entity)> after_;
+    std::function<void(std::vector<BodyPost>&)> bigBodies_;
+    std::vector<BodyPost> bodyPosts_;  // this step's
     std::function<float(Entity)> ridePace_;
     float rideAccel_ = 0.02f;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step

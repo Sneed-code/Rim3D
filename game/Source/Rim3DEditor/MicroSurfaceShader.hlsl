@@ -14,6 +14,11 @@
 
 OutRough = Rough;
 OutNormal = Nrm;
+// Nothing real is blacker than soot (0.02): a painted black of 0 throws no light on, and shade next to it is all grain
+// (docs/design/clean-shade.md). A soft toe: 0 becomes 0.015, 0.03 becomes 0.034, 0.1 stays. Colour and steps are kept.
+float microDark = max(dot(Base, float3(0.2126, 0.7152, 0.0722)), 0.0);
+float microLift = sqrt(microDark * microDark + 0.015 * 0.015);
+float3 microColour = Base * (microLift / max(microDark, 0.005)) + max(microLift - microDark * microLift / max(microDark, 0.005), 0.0);
 float microWorld = length(WX) + length(WY);
 float microOwn = length(PX) + length(PY);
 float microFoot = max(length(WX), length(WY));
@@ -21,7 +26,7 @@ float microFade = Amount * Quality * (1.0 - smoothstep(0.9, 2.2, microFoot));
 // Nothing far off (the layers are even grey by then), and nothing where the slopes are not known (ray traced reflections).
 if (microFade <= 0.001 || microOwn < 1.0e-6 || microWorld < 1.0e-6)
 {
-	return Base;
+	return microColour;
 }
 // The size the piece is drawn at, in quarter steps so that it never flickers.
 float microSize = Fixed > 0.5 ? 1.0 : exp2(round(log2(microWorld / microOwn) * 4.0) / 4.0);
@@ -83,4 +88,4 @@ float3 microLean = microRight * microSlope.x - microDown * microSlope.y;
 OutNormal = MICRO_NORMAL(microLean);
 // Mirror-smooth metal is the plainest of all: it loses a little of its shine.
 OutRough = clamp(Rough + (microGloss + 0.05 * microBare * (1.0 - smoothstep(0.1, 0.35, Rough))) * microFade, 0.05, 1.0);
-return saturate(Base * (1.0 + microTone * microFade) + microTone * microFade * 0.012);
+return saturate(microColour * (1.0 + microTone * microFade) + microTone * microFade * 0.012);

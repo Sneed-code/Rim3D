@@ -1,10 +1,12 @@
 #include "ColonySim/Defense.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Cover.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/Movement.h"
@@ -217,7 +219,7 @@ void DefenseSystem::collectPawns() {
 // ---- Turrets ---------------------------------------------------------------------------------
 
 // A pawn the turret may shoot: able, not a calm animal, not on the colony's side; within range and seen.
-bool DefenseSystem::canSee(const Position& pos, float height, Entity target, float range) const {
+bool DefenseSystem::canSee(const Position& pos, float height, Entity target, float range, FactionId side) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(target) || !reg.all_of<Position, Posture>(target)) {
         return false;
@@ -232,9 +234,35 @@ bool DefenseSystem::canSee(const Position& pos, float height, Entity target, flo
     if (!combat_.aimPoint(target, ax, ay, az)) {
         return false;
     }
+    if (map_.cover().darkAlong(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing, 0.0f, side}, Viewpoint{tp.x, tp.y, tp.level, Stance::Crouching}) >= kSmokeSightMetres) {
+        return false;  // magical dark blinds a gun's eye too (abilities.md)
+    }
     const TraceHit hit = combat_.trace(pos.x, pos.y, map_.heightAt(pos.x, pos.y) + height, ax, ay, az, pos.level,
                                        kNoEntity, cellOf(pos), false);
     return hit.kind == ProjectileHitKind::None;
+}
+
+bool DefenseSystem::enemyGunCovers(const Position& at) const {
+    if (peace_) {
+        return false;
+    }
+    constexpr float kChestM = 1.2f;
+    const entt::registry& reg = things_.registry();
+    for (const auto [e, rig, turret, thing, pos] : reg.view<const Rigged, const Turret, const Thing, const Position>().each()) {
+        (void)turret;
+        const DefenseModel::TurretInfo* info = model_->turret(thing.def);
+        if (info == nullptr || !info->valid || pos.level != at.level || (allied_ && allied_(rig.side)) || !things_.spawned(e) ||
+            rig.source == kNoEntity || !things_.spawned(rig.source) || things_.holed(rig.source)) {
+            continue;
+        }
+        const float d = defenseDistance(pos.x, pos.y, at.x, at.y);
+        if (d <= info->stats.range && d >= info->stats.minRange &&
+            combat_.trace(pos.x, pos.y, map_.heightAt(pos.x, pos.y) + info->muzzleHeight, at.x, at.y, map_.heightAt(at.x, at.y) + kChestM,
+                          pos.level, kNoEntity, cellOf(pos), false).kind == ProjectileHitKind::None) {
+            return true;
+        }
+    }
+    return false;
 }
 
 Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const {
@@ -248,7 +276,7 @@ Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRang
         if (d > range || d < minRange || d >= bestDistance) {
             continue;
         }
-        if (canSee(pos, height, p.pawn, range)) {
+        if (canSee(pos, height, p.pawn, range, side)) {
             best = p.pawn;
             bestDistance = d;
         }
@@ -292,7 +320,7 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
             return false;
         }
         const Position& tp = reg.get<Position>(turret.target);
-        return defenseDistance(pos.x, pos.y, tp.x, tp.y) >= gun.minRange && canSee(pos, info->muzzleHeight, turret.target, gun.range);
+        return defenseDistance(pos.x, pos.y, tp.x, tp.y) >= gun.minRange && canSee(pos, info->muzzleHeight, turret.target, gun.range, rig != nullptr ? rig->side : kPlayerFaction);
     };
     // Out of ammunition: it holds its fire (and its target) until colonists load it.
     const auto hasAmmo = [&]() {
@@ -705,7 +733,7 @@ void DefenseSystem::stepTraps(Rng& rng) {
         }
         for (const PawnInfo& p : pawns_) {
             if (p.level != a.cell.level || static_cast<int>(std::floor(p.x)) != a.cell.x ||
-                static_cast<int>(std::floor(p.y)) != a.cell.y || !reg.valid(p.pawn)) {
+                static_cast<int>(std::floor(p.y)) != a.cell.y || !reg.valid(p.pawn) || aloftNow(reg, p.pawn)) {
                 continue;
             }
             const Health* h = reg.try_get<Health>(p.pawn);

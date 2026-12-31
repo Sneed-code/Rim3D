@@ -12,6 +12,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
+#include "JobTitleText.h"
 #include "LovinHearts.h"
 
 #include "ColonyHudSubsystem.h"
@@ -513,6 +514,13 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::TravelPointFound:
 			AddAlert(TEXT("Fast travel"), TEXT("TravelPointFound"), FString::Printf(TEXT("%s: you can fast travel here from the world map now."), *PCapital(Event.message)), 3);
 			break;
+		case colony::EventType::MountCall:
+			// The rest of it is only on the screen (UMountCallSubsystem): that one is lost, and how long until another comes, is kept.
+			if (Event.part == 5)
+			{
+				AddAlert(TEXT("Your mount is lost"), TEXT("MountLost"), PCapital(Event.message) + TEXT("."), 1);
+			}
+			break;
 		case colony::EventType::SiteClaimed:
 		{
 			// Its words are with the rest of the quests' (QuestTexts); the event's message is the place's key.
@@ -997,8 +1005,9 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 			const bool bDouble = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
 			{
-				const FString Tip = View->mood >= 0.0f ? FString::Printf(TEXT("%s\nMood %.0f   Food %.0f%%   Rest %.0f%%\nClick to select, double click to centre"), *NameOf(Pawn), View->mood,
-					View->food * 100.0f, View->rest * 100.0f) : FString::Printf(TEXT("%s\nClick to select"), *NameOf(Pawn));
+				const FString Who = NameOf(Pawn) + JobTitleText::After(*Bridge.GetSim(), Pawn);
+				const FString Tip = View->mood >= 0.0f ? FString::Printf(TEXT("%s\nMood %.0f   Food %.0f%%   Rest %.0f%%\nClick to select, double click to centre"), *Who, View->mood,
+					View->food * 100.0f, View->rest * 100.0f) : FString::Printf(TEXT("%s\nClick to select"), *Who);
 				ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*Tip));
 			}
 			// Drafted: a red edge. Selected brackets, Zzz, downed, hurt and dead marks over the picture (sneed 2026-12-05).
@@ -1126,6 +1135,8 @@ void UPanelsSubsystem::DrawScheduleTab(USimSubsystem& Bridge, float Scale)
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn();
 				PText(NameOf(Pawn));
+				ImGui::SameLine(0.0f, 0.0f);
+				PTextColored(ColonyHud::TextDim(), JobTitleText::After(Sim, Pawn));
 				for (int32 Hour = 0; Hour < 24; ++Hour)
 				{
 					ImGui::TableNextColumn();

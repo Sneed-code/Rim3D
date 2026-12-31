@@ -1,0 +1,11 @@
+[
+  {
+    "defName": "FlingRules",
+    "source": "sneed 2026-12-24 (\"realism with tossing and how the pawn reacts, and the stuff I hit with it, as universal rules\"). RimWorld throws nothing about, so every number is ours: momentum is shared by weight, damage follows the root of the energy the blow takes up. docs/design/abilities.md.",
+    "hurtPerRootJoule": 0.7, "structurePerRootJoule": 1.0, "selfShare": 0.25, "hurtMost": 150, "penetrationPerRootJoule": 0.004,
+    "bruise": 1.5, "give": 0.2, "bounce": 0.22, "friction": 0.55, "loose": 1.4, "looseBig": 2.6, "most": 48, "longest": 600,
+    "hardness": {"metal": 1.0, "stone": 0.9, "wood": 0.7, "crate": 0.55, "soft": 0.15, "body": 0.3},
+    "density": {"metal": 4200, "stone": 2300, "wood": 600, "crate": 450, "soft": 380},
+    "ours": ["everything"]
+  }
+]

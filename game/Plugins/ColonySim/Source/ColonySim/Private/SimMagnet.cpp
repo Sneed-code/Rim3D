@@ -150,7 +150,7 @@ Entity Sim::magnetShot(Entity pawn, DefId weapon, float ox, float oy, float oz, 
             e.def = weapon;
             e.x = vp.x;
             e.y = vp.y;
-            e.z = map_.heightAt(vp.x, vp.y) + 1.1f;
+            e.z = map_.heightAt(vp.x, vp.y, Map::footLevel(vp.level)) + 1.1f;
             e.cell = cellOf(vp);
             e.count = stunned;
             e.amount = kMagnetShockDamage;
@@ -223,7 +223,7 @@ Entity Sim::magnetShot(Entity pawn, DefId weapon, float ox, float oy, float oz, 
     e.amount = kg;
     e.x = from.x;
     e.y = from.y;
-    e.z = map_.heightAt(from.x, from.y);
+    e.z = map_.heightAt(from.x, from.y, Map::footLevel(from.level));
     e.cell = cellOf(from);
     events_.push_back(e);
     return kNoEntity;
@@ -336,7 +336,7 @@ void Sim::podStep() {
                 if (const Position* at = reg.try_get<Position>(p.pod)) {
                     e.x = at->x;
                     e.y = at->y;
-                    e.z = map_.heightAt(at->x, at->y);
+                    e.z = map_.heightAt(at->x, at->y, Map::footLevel(at->level));
                     e.cell = cellOf(*at);
                 }
                 events_.push_back(e);

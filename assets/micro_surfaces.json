@@ -60,5 +60,5 @@
   {"model": "SX_VatDry", "why": "borrows the growth vat's own pictures, which lie in Rim3D_Codex"}
  ],
  "wornOnly": ["M_MH_Garment", "M_MH_Limb", "M_MH_Metal"],
- "people": ["M_MH_Eye", "M_MH_Lit", "M_MH_Masked", "M_MH_MaskedA", "M_MH_PubicHair", "M_MH_Skin", "M_MH_SkinDetail"]
+ "people": ["M_MH_Eye", "M_MH_EyePieces", "M_MH_Lit", "M_MH_Masked", "M_MH_MaskedA", "M_MH_PubicHair", "M_MH_Skin", "M_MH_SkinDetail"]
 }

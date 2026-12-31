@@ -29,6 +29,7 @@ enum class EImpactDust : uint8
 	Metal,
 	Water,
 	Snow,
+	Slime,  // what the hive grew: wet drops, hardly any dust
 };
 
 /**
@@ -87,6 +88,8 @@ public:
 	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
 	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	/** A heavy hand or claw that comes down on the edge of a hole: a slap of dust and a few clods, thrown along `Way`. */
+	void SpawnGripDust(const FVector& At, const FVector& Way);
 	/**
 	 * Something heavy striking the ground from the sky (docs/design/mech-clusters.md "The landing"): earth thrown out in uneven
 	 * tongues, a skirt of dust that rolls out low and thins at its edge, and a slower cloud that stands over the place and
@@ -122,10 +125,12 @@ public:
 	 */
 	bool SpawnFx(EFx Kind, const FVector& At, float SizeCm, float Seconds, const FLinearColor& Tint = FLinearColor::White, float Bright = 1.0f,
 		const FVector& Axis = FVector::ZeroVector, float Stretch = 1.0f);
-	/** A bullet turned aside by a magnetic field (a seraph's): a flash of the field where it was met, arcs crackling. */
-	void AddFieldRipple(const FVector& At, const FVector& Dir);
-	/** A magnetic field standing round `Centre` this frame (`RadiusCm`): the shimmering bubble, called each frame it is up. */
-	void AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt);
+	/** A ring of heat shimmer running out through the air, nothing painted: the shove of a mind (docs/design/abilities.md). */
+	void AddHazeRing(const FVector& At, float FromCm, float ToCm, float Seconds, float Strong);
+	/** Grit and dust leaving the ground round `Ground` this frame, slowly up and inward, as if it weighed nothing (abilities.md). */
+	void AddLiftDust(const FVector& Ground, float RadiusCm, float Strength, float DeltaTime, float& Debt);
+	/** What a blow throws up from the ground there: soil, sand, mud, stone, snow, water... */
+	static EImpactDust DustOf(const USimSubsystem& Source, float X, float Y, int32 Level);
 	int32 GetFxPlayed() const { return FxPlayed; }
 
 	/** A scorch mark alone at a map point, with no blast over it (the smoke test pictures it clear of smoke). */

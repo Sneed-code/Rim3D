@@ -11,7 +11,9 @@ plain in its own pictures (a bolt, a pipe). What the grain can't save, and what 
   big      more than a third of the model has neither tone, bumps nor gloss at the size of a hand (about 25 cm): it needs panels,
            seams, a second scan or wear painted in, not a finer texture;
   nomap    a slot with no colour picture or no bump map;
-  blurred  most of the model has under 100 pixels a metre: its own paint is mush from two metres away.
+  blurred  most of the model has under 100 pixels a metre: its own paint is mush from two metres away;
+  dark     more than a third of it gives back under 2% of the light, less than soot: the shade around it turns to grain
+           (docs/design/clean-shade.md). Metal, hair, eyes and prints don't count.
 """
 import argparse
 import fnmatch
@@ -34,6 +36,8 @@ PLAIN_GLOSS = 0.02
 HAND = 0.25          # metres
 FINGER = 0.02
 BIG_SHARE, BIG_AREA, FEW_PIXELS, BLURRED_SHARE = 0.34, 0.05, 100.0, 0.5   # BIG_AREA in square metres: litter may be plain
+SOOT = 0.02          # of the light a surface gets, on average over a hand's width
+BLACK = re.compile(r"hair|fur|feather|eye|pupil|mane|print|burnt|char|soot|coal", re.I)   # black by nature, or small letters
 GLASS = re.compile(r"glass|frost|glazing|liquid|lens|screen|emissi|glow|lamp", re.I)
 FLOATS = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4", 5120: "i1", 5122: "<i2"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -166,7 +170,15 @@ def variations(doc, blob, folder, mat, beside=None):
                      (bump, lambda i: np.asarray(i.convert("RGB"), np.float32)[..., :2] / 127.5 - 1),
                      (rough, lambda i: np.asarray(i.convert("RGB"), np.float32)[..., 1:2] / 255)):
         maps.append(variation(np, take(im)) if im else None)
-    return size, maps
+    # The light the paint gives back, and where it is metal, on one small copy.
+    light = metal = None
+    if base:
+        v = np.asarray(base.convert("RGB").reduce(max(min(base.size) // 128, 1)), np.float32) / 255
+        v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+        light = v @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+        if rough:
+            metal = np.asarray(rough.convert("RGB").resize(light.shape[::-1]), np.float32)[..., 2] / 255
+    return size, maps, light, metal
 
 
 @functools.lru_cache(maxsize=64)
@@ -189,15 +201,15 @@ def measure(path, sheets=None):
             uv = accessor(np, doc, blob, prim["attributes"]["TEXCOORD_0"])
             idx = accessor(np, doc, blob, prim["indices"]).reshape(-1, 3).astype(np.int64) if "indices" in prim else np.arange(len(p) // 3 * 3).reshape(-1, 3)
             faces.setdefault(prim.get("material", -1), []).append((p, uv, idx))
-    out = {"name": path.stem, "area": 0.0, "plain": 0.0, "plainSmall": 0.0, "blurred": 0.0, "nomap": [], "parts": [], "ppm": 0.0}
+    out = {"name": path.stem, "area": 0.0, "plain": 0.0, "plainSmall": 0.0, "blurred": 0.0, "nomap": [], "parts": [], "ppm": 0.0, "dark": 0.0}
     for number, prims in faces.items():
         mat = doc["materials"][number] if number >= 0 else {"name": "(none)"}
         if mat.get("alphaMode") == "BLEND" or GLASS.search(mat.get("name", "")) or any(mat.get("emissiveFactor", (0,))) and "emissiveTexture" not in mat:
             continue  # glass and lamps
         if "baseColorTexture" not in mat.get("pbrMetallicRoughness", {}) and mat.get("name") in (sheets or {}):
-            size, maps = borrowed(*sheets[mat["name"]])
+            size, maps, light, metal = borrowed(*sheets[mat["name"]])
         else:
-            size, maps = variations(doc, blob, path.parent, mat)
+            size, maps, light, metal = variations(doc, blob, path.parent, mat)
         slot_area = 0.0
         for p, uv, idx in prims:
             a, b, c = p[idx[:, 0]], p[idx[:, 1]], p[idx[:, 2]]
@@ -209,6 +221,12 @@ def measure(path, sheets=None):
             big = np.bincount(part, area, count)
             ppm = np.sqrt(np.bincount(part, flat, count) / np.maximum(big, 1e-12))
             mid = (u + v + w) / 3 % 1.0
+            if light is not None and not BLACK.search(mat.get("name", "")):
+                y, x = (mid[:, 1] * light.shape[0]).astype(int) % light.shape[0], (mid[:, 0] * light.shape[1]).astype(int) % light.shape[1]
+                paint = area * (1.0 - metal[y, x] if metal is not None else 1.0)
+                mine = np.bincount(part, paint, count)
+                low = np.bincount(part, paint * light[y, x], count) < SOOT * mine
+                out["dark"] += float(mine[low].sum())
             found = []
             for reach in (HAND, FINGER):
                 level = np.clip(np.round(np.log(np.maximum(reach * ppm / BLOCK, 1e-6)) / np.log(4)), 0, 3).astype(int)[part]
@@ -237,12 +255,13 @@ def measure(path, sheets=None):
         if slot_area > 0.0 and (maps[0] is None or maps[1] is None):
             out["nomap"].append([mat.get("name", "?"), round(slot_area, 4), "colour" if maps[0] is None else "bumps"])
     whole = max(out["area"], 1e-9)
-    for k in ("plain", "plainSmall", "blurred"):
+    for k in ("plain", "plainSmall", "blurred", "dark"):
         out[k] = round(out[k] / whole, 3)
     out["ppm"] = round(out["ppm"] / whole)
     out["area"] = round(out["area"], 3)
     missing = sum(a for _, a, _ in out["nomap"]) / whole
-    out["fails"] = [w for w, bad in (("big", out["plain"] > BIG_SHARE and out["plain"] * whole > BIG_AREA), ("nomap", missing > 0.05), ("blurred", out["blurred"] > BLURRED_SHARE)) if bad]
+    out["fails"] = [w for w, bad in (("big", out["plain"] > BIG_SHARE and out["plain"] * whole > BIG_AREA), ("nomap", missing > 0.05), ("blurred", out["blurred"] > BLURRED_SHARE),
+                                   ("dark", out["dark"] > BIG_SHARE and out["dark"] * whole > BIG_AREA)) if bad]
     # The worst first: how much of it is plain, larger things a little sooner.
     out["score"] = round((out["plain"] + 0.4 * out["plainSmall"] + 0.5 * missing + 0.3 * out["blurred"]) * whole ** 0.25, 3)
     out["parts"] = sorted(out["parts"], key=lambda q: -q["m2"])[:6]

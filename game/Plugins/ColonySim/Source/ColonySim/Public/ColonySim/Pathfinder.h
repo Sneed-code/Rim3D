@@ -2,10 +2,12 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Map.h"
 
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <array>
 #include <vector>
 
 namespace colony {
@@ -132,6 +134,8 @@ public:
     void setGroundCosts(const std::vector<uint8_t>* tenths) { groundCosts_ = tenths; }
     // The same for ground that would hurt (live torn wires, Wires::dangerLayer).
     void setHazards(const std::vector<uint8_t>* tenths) { hazards_ = tenths; }
+    // And one for swimming pools, so walkers go round the edge (docs/design/pools.md).
+    void setPools(const std::vector<uint8_t>* tenths) { pools_ = tenths; }
     float treeCost() const { return treeCost_; }
     // Danger-aware paths: the shared danger maps (none: no request pays for danger) and the extra metres a cell costs for
     // each point of danger. Set once, before any request. RimWorld: 8 ticks a point over the 13 of a step.
@@ -228,6 +232,7 @@ private:
     float doorCost_ = 3.5f;
     const std::vector<uint8_t>* groundCosts_ = nullptr;
     const std::vector<uint8_t>* hazards_ = nullptr;
+    const std::vector<uint8_t>* pools_ = nullptr;
     float treeCost_ = 0.0f;
     const DangerMaps* danger_ = nullptr;
     float dangerCost_ = kDefaultDangerCost;
@@ -256,6 +261,8 @@ private:
 
     // Cell pass, indexed by cellKey.
     int cellsPerLevel_ = 0;
+    std::array<int, Map::kAllLevels> levelSlot_{};  // where a level's cells lie in the arrays, -1 for one this search leaves out
+    std::array<int, Map::kAllLevels> slotLevel_{};
     std::vector<float> g_;
     std::vector<int> parent_;
     std::vector<uint32_t> seen_;    // == generation_ when g_ and parent_ are valid

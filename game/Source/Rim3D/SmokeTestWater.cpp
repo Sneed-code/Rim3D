@@ -17,6 +17,8 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <cmath>
 
@@ -54,6 +56,7 @@ namespace
 	struct FWaterSmokeShot
 	{
 		bool bFound = false;
+		double Score = 0.0;  // the river's width in metres, less for high banks
 		FVector2D Eye = FVector2D::ZeroVector;
 		FVector2D Look = FVector2D::ZeroVector;
 	};
@@ -141,6 +144,7 @@ namespace
 					if (Score > Best)
 					{
 						Best = Score;
+						Shot.Score = Score;
 						Shot.bFound = true;
 						Shot.Eye = Eye;
 						// Look across and a little downstream.
@@ -248,6 +252,18 @@ namespace
 		}
 		return Best;
 	}
+
+	/** Whether this map serves the whole test: a river at least ten metres wide between low banks, with waist-deep and deep water by
+	 *  it. */
+	bool WaterSmokeServes(const colony::Map& Map, const FWaterSmokeShot& River)
+	{
+		if (!River.bFound || River.Score < 10.0)
+		{
+			return false;
+		}
+		const FIntPoint Wade = WaterSmokeCellWithDepth(Map, River.Look, 0.6f, 1.0f, FIntPoint(-1, -1), 0.0f);
+		return Wade.X >= 0 && WaterSmokeCellWithDepth(Map, River.Look, 2.0f, 10.0f, FIntPoint(-1, -1), 0.0f).X >= 0;
+	}
 }
 
 void USmokeTestSubsystem::BuildWaterPhases()
@@ -332,17 +348,32 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		}
 		GEngine->Exec(GetWorld(), TEXT("r.SetRes 1920x1080w"));
 		WaterSmokeSet(TEXT("Water.Enable"), 1.0f);
-		FSimStartOptions Options;
-		Options.Seed = 42;
-		Options.MapSize = 512;
-		Options.Scenario = TEXT("CrashlandedRainforest");
-		Options.bWorld = true;
 		B->SetWorldOrigin(WaterSmokeOrigin);
-		if (!B->StartSim(Options))
+		// The first map with a river that serves: which seeds have one changes with the rules the land is made by (on 12-30: 18 before
+		// the town pack, 14, 23 and 4 with it, 51 and 39 with the more pack). When none of those does any more, seeds 1 to 40 are tried.
+		constexpr uint64 Known[] = {18, 14, 51, 39, 23, 4};
+		constexpr int32 KnownCount = UE_ARRAY_COUNT(Known);
+		uint64 Used = 0;
+		for (int32 Try = 0; Try < KnownCount + 40; ++Try)
 		{
-			Fail(TEXT("The game's data did not load"));
-			return;
+			const uint64 Seed = Try < KnownCount ? Known[Try] : static_cast<uint64>(Try - KnownCount + 1);
+			FSimStartOptions Options;
+			Options.Seed = Seed;
+			Options.MapSize = 512;
+			Options.Scenario = TEXT("CrashlandedRainforest");
+			Options.bWorld = true;
+			if (!B->StartSim(Options))
+			{
+				Fail(TEXT("The game's data did not load"));
+				return;
+			}
+			Used = Seed;
+			if (WaterSmokeServes(B->GetSim()->map(), WaterSmokeFindRiver(B->GetSim()->map())))
+			{
+				break;
+			}
 		}
+		Notes.Add(FString::Printf(TEXT("map seed %llu"), Used));
 		B->SetSpeed(0);
 		Overseer->EnterOverseerMode();
 		B->Submit(colony::SetWeatherCommand{"Clear", 96.0f});
@@ -353,7 +384,7 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		State->Lake = WaterSmokeFindLake(Map);
 		if (!State->River.bFound)
 		{
-			Fail(TEXT("water: no river bank found on the seed-42 map"));
+			Fail(TEXT("water: no river bank found on any of the maps tried"));
 		}
 		else
 		{
@@ -556,6 +587,25 @@ void USmokeTestSubsystem::BuildWaterPhases()
 		{
 			Fail(TEXT("water: fewer than two colonists"));
 			return;
+		}
+		// They start on the bank: how far from the landing the river runs is the map's business, not this test's.
+		colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetSim());
+		const int32 BankX = FMath::FloorToInt32(State->River.Eye.X);
+		const int32 BankY = FMath::FloorToInt32(State->River.Eye.Y);
+		int32 Beside = 0;
+		for (const colony::Entity Who : {State->Wader, State->Swimmer})
+		{
+			colony::Position* const At = Sim->things().registry().try_get<colony::Position>(Who);
+			for (; At && Beside < 6; ++Beside)
+			{
+				if (Map.walkable(colony::CellPos{BankX + Beside, BankY, 0}))
+				{
+					At->x = BankX + Beside + 0.5f;
+					At->y = BankY + 0.5f;
+					++Beside;
+					break;
+				}
+			}
 		}
 		B->Submit(colony::DraftCommand{State->Wader, true});
 		B->Submit(colony::DraftCommand{State->Swimmer, true});

@@ -104,7 +104,7 @@ TEST_CASE("T0: the trial town from its layout owns its sites, beds and things") 
         towers += s.kind == TownSiteKind::Tower ? 1 : 0;
         beds += s.beds;
     }
-    CHECK(plots == 21);
+    CHECK(plots == 23);
     CHECK(fields == 5);
     CHECK(towers == 4);
     CHECK(beds == 2 * 6 + 5 * 2 + 9 + 8);

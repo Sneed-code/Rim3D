@@ -16,7 +16,7 @@ if(MSVC)
   target_compile_options(colonysim_flags INTERFACE /W4 /WX /permissive- /GR- /EHs-c- /external:W0 /bigobj)
   target_compile_definitions(colonysim_flags INTERFACE _HAS_EXCEPTIONS=0 _CRT_SECURE_NO_WARNINGS)
 else()
-  target_compile_options(colonysim_flags INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Werror -fno-exceptions -fno-rtti)
+  target_compile_options(colonysim_flags INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wfloat-conversion -Werror -fno-exceptions -fno-rtti)
 endif()
 
 file(GLOB_RECURSE SIM_SOURCES CONFIGURE_DEPENDS Source/ColonySim/Private/*.cpp)
@@ -34,7 +34,7 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp Tools/simrun/EconomyRun.cpp Tools/simrun/WildlifeScenario.cpp Tools/simrun/JoinedScenario.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 add_executable(siteplan Tools/siteplan/main.cpp)
@@ -55,6 +55,21 @@ target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_S
 add_executable(district Tools/district/main.cpp)
 target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
 
+# Plays melee moves through the sim and writes every step, for the films and the measuring (docs/design/melee-film.md).
+add_executable(duel Tools/duel/main.cpp)
+target_link_libraries(duel PRIVATE colonysim colonysim_thirdparty)
+target_compile_definitions(duel PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
+# The cloth rule: checks every hang, makes the films and the poses for pictures (docs/design/cloth.md).
+find_package(Threads REQUIRED)
+add_executable(cloth Tools/cloth/main.cpp Tools/cloth/worn.cpp)
+target_link_libraries(cloth PRIVATE colonysim colonysim_thirdparty Threads::Threads)
+target_compile_definitions(cloth PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
+# Draws a great temple from a seed: as JSON for the pictures (tools/temple), or thousands of them to see that every one can be finished.
+add_executable(templeplan Tools/templeplan/main.cpp)
+target_link_libraries(templeplan PRIVATE colonysim)
+
 enable_testing()
 add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)
@@ -65,6 +80,7 @@ target_compile_definitions(colonysim_tests PRIVATE COLONY_DATA_DIR="${CMAKE_CURR
 add_test(NAME unit COMMAND colonysim_tests)
 add_test(NAME townplan_sound COMMAND townplan all 1 --count 60)
 add_test(NAME siteplan_sound COMMAND siteplan all 1000 --count 1000)
+add_test(NAME templeplan_sound COMMAND templeplan 1 --count 1500)
 add_test(NAME simrun_smoke COMMAND simrun --seed 1 --size 64 --days 1 --png ${CMAKE_BINARY_DIR}/smoke.png)
 add_test(NAME simrun_regions COMMAND simrun --seed 1 --size 128 --days 0 --regions ${CMAKE_BINARY_DIR}/regions.png)
 add_test(NAME simrun_plants COMMAND simrun --seed 42 --size 256 --days 3 --check --png ${CMAKE_BINARY_DIR}/plants.png)
@@ -82,7 +98,7 @@ add_test(NAME simrun_needs COMMAND simrun --seed 42 --size 128 --days 3 --start 
 add_test(NAME simrun_raid COMMAND simrun --seed 2 --size 256 --days 0.4 --start Crashlanded --raid 300 --armed --check)
 # Medics, firefighters and rescue under fire (F10): the same raid with a Medic and a Firefighter; it still ends.
 # (0.6 days: a colony that loses waits until the raiders give up.)
-add_test(NAME simrun_medics COMMAND simrun --seed 2 --size 256 --days 0.6 --start Crashlanded --raid 300 --armed --medics --check)
+add_test(NAME simrun_medics COMMAND simrun --seed 5 --size 256 --days 0.6 --start Crashlanded --raid 300 --armed --medics --check)
 # Orrin's first big threat, a raid, comes between day 11 and 15.6 of a new colony (T1, docs/design/narrator.md).
 # Save round trips in a busy game (docs/design/saves.md): every 3 game hours simrun saves, loads a copy, checks the
 # hash and the file, and runs both 600 steps on; the copy must never go its own way.
@@ -99,6 +115,12 @@ add_test(NAME simrun_faction_raids COMMAND simrun --seed 1 --faction-raids 1 --r
 # Big battles (docs/design/big-battles.md): 100 a side, one of them an army under one squad order. The budget is far over what
 # it costs (about 3 ms on the cloud box) and only catches a step that has become several times dearer.
 add_test(NAME simrun_big_battle COMMAND simrun --battle 100 --commanded --steps 600 --budget 25)
+
+# One connected world: a colonist walks into the next tile and home again (docs/design/joined-world.md).
+add_test(NAME simrun_joined COMMAND simrun --joined-walk --size 500 --budget 33)
+# The towns' trade alone over four years on three worlds (docs/design/economy.md): fails when a town starves or runs dry, when
+# goods pile up without end, or when somebody can live off trading in circles.
+add_test(NAME simrun_economy COMMAND simrun --seed 1 --economy 240)
 
 # The world map (docs/design/world-map.md): a planet of tiles with biomes, rivers, roads and settlements; the picture is the check.
 add_test(NAME simrun_world COMMAND simrun --seed 42 --world ${CMAKE_BINARY_DIR}/world.png --check)

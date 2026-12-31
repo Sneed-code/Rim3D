@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/DevEvents.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
@@ -19,6 +20,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/MechMoves.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
 #include "ColonySim/Travellers.h"
@@ -30,6 +32,7 @@
 #include <limits>
 #include <cstdint>
 #include <map>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -45,6 +48,8 @@ class TerrainDress;
 class Procgen;
 struct TerrainRules;
 class AnimalSystem;
+class WildlifeSystem;
+enum class PlantSprout : uint8_t;
 class Breeding;
 class Fire;
 class Gas;
@@ -72,6 +77,7 @@ class FighterSystem;
 struct FighterMachine;
 class Areas;
 class DepartmentSystem;
+class JobTitles;
 class StockKeeper;
 struct DepartmentCommand;
 class Wires;
@@ -87,6 +93,7 @@ class FallRule;
 class ParkourSystem;
 class ToppleSystem;
 class CoverTaker;
+class Executions;
 class PawnCarrier;
 class DeepResources;
 class Mineables;
@@ -97,6 +104,7 @@ class MedicineSystem;
 class SurgerySystem;
 class RecreationSystem;
 class SocialSystem;
+class AttendantSystem;
 class ResearchSystem;
 class ResonanceSystem;
 class PatchSystem;
@@ -105,32 +113,81 @@ class TraitBook;
 class TravelSystem;
 class OuterLand;
 class TrainSystem;
+struct TrainSeat;
 struct RailLayout;
+struct HighwayLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
 class SquadSystem;
 class CommanderSystem;
 class FieldCare;
+class HauntSystem;
+class RiftSystem;
 class MonsterSystem;
+class LairSystem;
+class MoundSystem;
 class Plants;
 class PowerGrid;
 class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
+class TownChildren;
+class TownLife;
+class EggLaying;
+struct Town;
+struct TownLost;
 class ArenaSystem;
 class LandingSystem;
+class AirTraffic;
 class StarPortSystem;
 class OilSystem;
+class BoatSystem;
+class FishingSystem;
+struct FishHaul;
+struct WaterOrderCommand;
+class PoolSystem;
 class Burials;
+class GatheringSystem;
 class Facilities;
 class BinderSystem;
 class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class FlungSystem;
+class AbilitySystem;
+class SpellSystem;
+class LevitateSystem;
+class DreadSystem;
+class CycloneSystem;
+class VolcanoSystem;
+class GravitySystem;
+class SurgeSystem;
+class MeteorSystem;
+class AbilityTuning;
+class MartialSystem;
+class PushSystem;
+class Spares;
+class FrostSystem;
+class RootSystem;
+class Economy;
+class ConvoySystem;
+struct ConvoyView;
+class FlightSystem;
+class GazeSystem;
+class WallRunSystem;
+class AirdropSystem;
+class GlideSystem;
+class GlideWay;
+class WorkFlights;
+class NestSystem;
+class CustomsSystem;
+class CallerSystem;
 class QuestSystem;
+struct StoryChiefState;
+struct StoryVillage;
 class ShipSystem;
 class StarshipSystem;
 struct Aircraft;
@@ -181,12 +238,15 @@ struct WorldSettings {
     // This sim is another map (W5, docs/design/other-maps.md): `startTile` is the visited tile, which may
     // hold a settlement, and the colony's own tile is not here.
     bool visit = false;
+    // One connected world (trial, docs/design/joined-world.md): the other tiles' maps are cut out of the land round the
+    // colony's, made as somebody walks up to them, and walked onto with no loading. Off: a map is only reached by a trip.
+    bool joined = false;
 };
 
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kPlanetGenerator &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kHomeGenerator &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 
@@ -223,6 +283,18 @@ struct SimSettings {
     // 90 = north) and the share of the map under sea; NaN / 0 leave it to the world tile (docs/design/coast-farms.md).
     float coastDeg = std::numeric_limits<float>::quiet_NaN();
     float coastShare = 0.0f;
+    // The great insect lair under the colony's own map (docs/design/insect-lair.md). Saved in its own section, "lair"; off
+    // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
+    bool insectLair = false;
+    // A volcano stands in the middle of the map (docs/design/volcano.md): the volcano's own tile, and test scenes.
+    bool volcano = false;
+    CellPos lairAt{-1, -1, 0};
+    // A joined tile's map (docs/design/joined-world.md): the colony's land it is cut out of, and where its corner lies on
+    // that, in metres from the colony's corner. Set by the colony's sim, not saved (the tile says it).
+    const OuterLand* land = nullptr;
+    int landX = 0;
+    int landY = 0;
+    float landZ = 0.0f;    // the land's height that this map calls 0
     bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
 };
 
@@ -233,8 +305,19 @@ struct SimStats {
 };
 
 // The state hash after a step, recorded every SimSettings::checkpointEvery game seconds.
+// Time standing still (abilities.md "Time stop"). Saved.
+struct TimeStopState {
+    Entity caster = kNoEntity;  // the last one for whom it stood still
+    bool asked = false;         // it stops when this step is over
+    int age = 0;                // steps it has stood
+    int life = 0;               // and will stand, 0 when it runs
+    std::string ability;
+    float x = 0.0f, y = 0.0f, z = 0.0f;  // where it went out from
+    int level = 0;
+};
+
 struct Checkpoint {
-    int64_t step = 0;  // Sim::time().steps (the game second with the 48-minute day)
+    int64_t step = 0;  // Sim::time().ran() (the game second with the 48-minute day)
     uint64_t hash = 0;
 };
 
@@ -263,6 +346,10 @@ class Sim;
 // A trip by a flying machine to another world tile (docs/design/outland.md step 3): it flies off its map, then is off
 // every map for `seconds`, then comes in over the tile's map and lands; those inside get out there.
 inline constexpr int kStarshipOrbit = -2;  // ShuttleTrip::to of the starship on its way up
+struct ShuttleCargo {
+    std::string item;  // Things defName
+    int count = 0;
+};
 struct ShuttleTrip {
     int stage = 0;              // 0 flying off the map it left, 1 between maps, 2 coming in to land, 3 in orbit (the starship)
     int fromMap = -1;           // the tile of the map it left (-1: the colony's)
@@ -278,6 +365,8 @@ struct ShuttleTrip {
     float padY = 0.0f;
     double progress = 0.0;      // stage 1: game seconds flown
     double seconds = 0.0;
+    std::vector<ShuttleCargo> cargo;  // a boat's hold
+    float fuel = -1.0f;               // and its tank; below 0 full
 };
 
 // God mode for testing (sneed 2026-12-14, docs/design/god-mode.md, GodModeCommand): whether it is on, the colony's own
@@ -318,6 +407,45 @@ struct OtherMap {
 };
 
 struct TownPlan;  // TownGen.h
+struct JoinedPending;  // JoinedWorld.h
+struct JoinedWorldRules;
+struct JoinedPacking;
+
+// A joined tile's map with nobody of the player's near (docs/design/joined-world.md): kept as its save, not run. The time
+// that passed is made up for when somebody comes back.
+struct SleepingMap {
+    int tile = -1;
+    int64_t madeAt = 0;
+    int64_t seconds = 0;  // the game second it went to sleep
+    uint64_t hash = 0;    // its state then
+    std::vector<uint8_t> save;
+};
+
+// An enemy that went over a tile's edge after one of the player's people (docs/design/joined-world.md).
+struct JoinedChase {
+    int tile = -1;           // the map it is on now
+    Entity pawn = kNoEntity;
+    int from = -1;           // where it came from
+    int64_t until = 0;       // game second it gives up, unless it sees somebody again
+    bool back = false;       // on its way home
+};
+
+// What the joined world did, for tools and tests; not state.
+struct JoinedStats {
+    int made = 0;          // maps made on a worker thread
+    int woken = 0;
+    int slept = 0;
+    int dropped = 0;       // tiles nobody had changed: not kept, the seed makes them again
+    int crossings = 0;
+    int chasers = 0;       // of them, enemies after somebody
+    int shotsOver = 0;     // shots that flew on into the next tile
+    int waits = 0;         // times the game had to wait for a map that was not ready
+    double waitMs = 0.0;
+    double joinMs = 0.0;   // the longest a finished map took to be let in, on the game's thread
+    double crossMs = 0.0;  // the longest crossing
+    double sleepMs = 0.0;  // the longest putting to sleep
+    double workMs = 0.0;   // the last map's time on the worker thread
+};
 
 // The whole game state and its rules. Unreal sends commands, reads events and snapshots, and
 // never changes sim state directly (docs/design/bridge.md).
@@ -359,11 +487,13 @@ public:
     void writeSnapshot(Snapshot& out) const;
     // Only the quests and the story: they are the colony's, also while another map is the one looked at.
     void writeQuests(Snapshot& out) const;
-    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
+    void personaHears();  // tells the ship's persona what happened this step
+    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage", "People" (QuestSystem::HomeCounter)
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
     bool underWay(std::string* why = nullptr) const;      // that, or the main character is away, or a quest is being done
+    bool gatheringHolds(std::string* why = nullptr) const;  // people sit at a feast or a wedding (Gatherings.h)
     bool homeBusy(std::string* why = nullptr) const;      // or an event has only just begun: whoever wants to send a raid waits
     bool eventsHeld(std::string* why = nullptr) const;    // under way, or a quest's raid is about to come: no chance events
     bool placesWait() const { return home_ != nullptr ? home_->homeAttacked() : homeAttacked(); }
@@ -376,6 +506,17 @@ public:
     void stepQuestPlaces();
     bool startQuest(uint32_t id, std::string& error);
     bool canStart(const Quest& quest, std::string& why) const;
+    // The story's word on what is open yet (talents, things to use), on the colony's own map or on another one of its.
+    void shareStory(const Sim& home);
+    // The story's village and its chief (docs/design/story.md "A village that comes up").
+    int makeVillage(const StoryVillage& village, int minHops, int maxHops);
+    void settleVillage(const StoryVillage& village);  // on this map's world and every other map's
+    bool atVillage(int tile) const;                   // somebody of the colony is up and about on that tile's map
+    StoryChiefState chiefOf(const StoryVillage& village);
+    bool chiefMissing(const std::string& faction) const;
+    bool headToTake(const QuestSystem& story, Entity thing) const;
+    bool enemyNear(Entity pawn, float metres) const;
+    bool startScene(uint32_t quest, std::string& error);
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
@@ -401,6 +542,7 @@ public:
     // The caves, ruins and forest the map generators made, and their cosmetic pieces (docs/design/procgen.md). Null when
     // this map has none.
     const Procgen* procgen() const { return procgen_.get(); }
+    PlantSprout sproutAllowed(CellPos c) const;
     void refreshTerrainDress();  // sim thread, after direct editMap() changes outside a step
     const Map& map() const { return map_; }
     // For tests and dev tools that change map-wide rules (Map::setWallClimb).
@@ -449,6 +591,10 @@ public:
     // Guns, projectiles, hitboxes and armor (docs/design/combat.md).
     CombatSystem& combat() { return *combat_; }
     const CombatSystem& combat() const { return *combat_; }
+    // Ammo (docs/design/launcher-ammo.md, SimAmmo.cpp): whether an item is a crate of shells or rockets or a grenade, and
+    // how many of them the pawn has room for on its launchers or its belt. EquipCommand takes them.
+    bool isAmmo(DefId item) const;
+    int ammoRoom(Entity pawn, DefId item) const;
     // Grenades: belts, throwing, fuses (docs/design/explosives.md). Blasts are `combat().explode`.
     ExplosiveSystem& explosives() { return *explosives_; }
     const ExplosiveSystem& explosives() const { return *explosives_; }
@@ -599,6 +745,8 @@ public:
     // Departments and stock orders (docs/design/departments.md): a colony of hundreds.
     const DepartmentSystem& departments() const { return *departments_; }
     const StockKeeper& stock() const { return *stock_; }
+    // "farmer", "builder"... beside a name, from the work the person does most (docs/design/job-titles.md).
+    const JobTitles& jobTitles() const { return *jobTitles_; }
     PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
     const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
     // Glass houses (docs/design/glass-houses.md).
@@ -629,16 +777,24 @@ public:
     const ToppleSystem& topple() const { return *topple_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
     const CoverTaker& coverTaker() const { return *coverTaker_; }
+    Executions& executions() { return *executions_; }
+    const Executions& executions() const { return *executions_; }
     PawnCarrier& pawnCarrier() { return *pawnCarrier_; }
     const PawnCarrier& pawnCarrier() const { return *pawnCarrier_; }
 
     // Opinions, interactions, bonds and social fights (docs/design/social.md).
     SocialSystem& social() { return *social_; }
     const SocialSystem& social() const { return *social_; }
+    // The concubine role and its work (docs/design/concubines.md).
+    AttendantSystem& attendants() { return *attendants_; }
+    const AttendantSystem& attendants() const { return *attendants_; }
 
     // Wild animals: herds, grazing, sleep, coming and going at the edges (docs/design/animal-life.md).
     AnimalSystem& animals() { return *animals_; }
     const AnimalSystem& animals() const { return *animals_; }
+    // The wild animals of the country round the colony, as numbers (docs/design/wildlife.md).
+    WildlifeSystem& wildlife() { return *wildlife_; }
+    const WildlifeSystem& wildlife() const { return *wildlife_; }
     // Raids, raid squads and the colony alarm with its defense roles (docs/design/raids.md).
     RaidSystem& raids() { return *raids_; }
     const RaidSystem& raids() const { return *raids_; }
@@ -649,12 +805,21 @@ public:
     const CommanderSystem& commander() const { return *commander_; }
     AllySystem& allies() { return *allies_; }
     const AllySystem& allies() const { return *allies_; }
+    // The goods the towns send each other, met on this map (docs/design/convoys.md).
+    ConvoySystem& convoys() { return *convoys_; }
+    const ConvoySystem& convoys() const { return *convoys_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
 
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
+    HauntSystem& haunts() { return *haunts_; }
+    RiftSystem& rifts() { return *rifts_; }
+    const RiftSystem& rifts() const { return *rifts_; }
+    MoundSystem& mounds() { return *mounds_; }
+    LairSystem& lair() { return *lair_; }
+    const LairSystem& lair() const { return *lair_; }
 
     // The narrator, incidents and threat points (docs/design/narrator.md).
     NatureEvents& nature() { return *nature_; }
@@ -689,33 +854,97 @@ public:
     const QuestSystem& quests() const { return *quests_; }
 
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
+    // What the world's towns make, use and charge (docs/design/economy.md): the colony's sim with a world, else null.
+    const Economy* economy() const { return economy_.get(); }
+    Economy* economy() { return economy_.get(); }
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
     ArenaSystem& arena() { return *arena_; }
     const ArenaSystem& arena() const { return *arena_; }
+    // The big city's children (docs/design/town-children.md); null on every other map.
+    const TownChildren* townChildren() const { return children_.get(); }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
+    AirTraffic& airTraffic() { return *airTraffic_; }
     Facilities& facilities() { return *facilities_; }
     BinderSystem& binders() { return *binders_; }  // docs/design/binders.md
     const BinderSystem& binders() const { return *binders_; }
     SpecialWork& special() { return *special_; }
     const SpecialWork& special() const { return *special_; }
     const Facilities& facilities() const { return *facilities_; }
+    FishingSystem& fishing() { return *fishing_; }  // fish stocks, fishing grounds, traps (docs/design/fishing.md)
+    const FishingSystem& fishing() const { return *fishing_; }
+    BoatSystem& boats() { return *boats_; }  // docs/design/boats.md
+    const BoatSystem& boats() const { return *boats_; }
     OilSystem& oil() { return *oil_; }  // tar patches, pipes, the refinery (docs/design/oil.md)
     const OilSystem& oil() const { return *oil_; }
+    PoolSystem& pools() { return *swimPools_; }  // swimming pools and swimmers (docs/design/pools.md)
+    const PoolSystem& pools() const { return *swimPools_; }
     bool hasOilField() const;  // whether this map is on a tile with an oil field (placeOilField)
     Burials& burials() { return *burials_; }  // graves, funerals, what to do with a body (docs/design/burials.md)
     const Burials& burials() const { return *burials_; }
+    GatheringSystem& gatherings() { return *gatherings_; }  // feasts, weddings, holidays (docs/design/gatherings.md)
+    const GatheringSystem& gatherings() const { return *gatherings_; }
     const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
 
     // Riding animals and ground vehicles (docs/design/riding.md).
+    AbilitySystem& abilities() { return *abilities_; }
+    const AbilitySystem& abilities() const { return *abilities_; }
+    LevitateSystem& levitate() { return *levitate_; }
+    const LevitateSystem& levitate() const { return *levitate_; }
+    DreadSystem& dread() { return *dread_; }
+    const DreadSystem& dread() const { return *dread_; }
+    SpellSystem& spells() { return *spells_; }
+    const SpellSystem& spells() const { return *spells_; }
+    CycloneSystem& cyclones() { return *cyclones_; }
+    const CycloneSystem& cyclones() const { return *cyclones_; }
+    VolcanoSystem& volcano() { return *volcano_; }
+    const VolcanoSystem& volcano() const { return *volcano_; }
+    const TimeStopState& timeStop() const { return timeStop_; }
+    GravitySystem& gravity() { return *gravity_; }
+    const GravitySystem& gravity() const { return *gravity_; }
+    SurgeSystem& surge() { return *surge_; }
+    const SurgeSystem& surge() const { return *surge_; }
+    MeteorSystem& meteors() { return *meteors_; }
+    const MeteorSystem& meteors() const { return *meteors_; }
+    MartialSystem& martial() { return *martial_; }
+    const MartialSystem& martial() const { return *martial_; }
+    PushSystem& push() { return *push_; }
+    const PushSystem& push() const { return *push_; }
+    Spares& spares() { return *spares_; }
+    const Spares& spares() const { return *spares_; }
+    const AbilityTuning& abilityTuning() const { return *abilityTuning_; }
+    FrostSystem& frost() { return *frost_; }
+    const FrostSystem& frost() const { return *frost_; }
+    RootSystem& roots() { return *roots_; }
+    const RootSystem& roots() const { return *roots_; }
+    FlungSystem& flung() { return *flung_; }
+    const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
     const ThrowSystem& thrown() const { return *thrown_; }
+    NestSystem& nests() { return *nests_; }
+    const NestSystem& nests() const { return *nests_; }
+    CustomsSystem& customs() { return *customs_; }  // docs/design/customs.md
+    const CustomsSystem& customs() const { return *customs_; }
+    CallerSystem& caller() { return *caller_; }  // docs/design/party-line.md
+    const CallerSystem& caller() const { return *caller_; }
+    FlightSystem& flight() { return *flight_; }
+    const FlightSystem& flight() const { return *flight_; }
+    GazeSystem& gaze() { return *gaze_; }  // docs/design/onlooker.md
+    const GazeSystem& gaze() const { return *gaze_; }
+    WallRunSystem& walls() { return *walls_; }  // docs/design/wall-running.md
+    const WallRunSystem& walls() const { return *walls_; }
+    GlideSystem& glide() { return *glide_; }
+    const GlideSystem& glide() const { return *glide_; }
+    AirdropSystem& airdrop() { return *airdrop_; }
+    const AirdropSystem& airdrop() const { return *airdrop_; }
+    WorkFlights& workFlights() { return *workFlights_; }
+    const WorkFlights& workFlights() const { return *workFlights_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -753,9 +982,14 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    // The player's own mounts and what else they could take, on the colony's sim (docs/design/mount-calls.md).
+    std::vector<CallView> mountCalls() const;
+    const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
     std::vector<DevEventInfo> devEventList() const;
+    // A weapon a person can hold (no machine's own gun, no turret's): what GodModeAction::Arm gives.
+    bool handWeapon(DefId def) const;
     const std::vector<DevEventRecord>& devEventRecords() const { return devEvents_.records; }
     std::string devEventLeft(const DevEventRecord& record) const;
 
@@ -779,6 +1013,17 @@ public:
     // only an `AwayPawn` part. Null / empty without a world, and on another map itself.
     const std::vector<OtherMap>& otherMaps() const { return otherMaps_; }
     const Sim* otherMap(int tile) const;
+    // One connected world (JoinedWorld.cpp): where a tile's map lies, its corner in metres from the colony's; false with
+    // no joined world. `size` gets the map's cells a side.
+    bool tilePlace(int tile, int& x, int& y, int& size) const;
+    float tileRise(int tile) const;  // how high its own height 0 lies in the colony's (only the big city's isn't 0)
+    const std::vector<SleepingMap>& sleepingMaps() const;
+    const JoinedStats& joinedStats() const { return joinedStats_; }
+    // For tools and tests: the tile's map now, kept awake with nobody there. Not saved.
+    Sim* holdJoinedMap(int tile);
+    // Called with each tile's map that is made or woken ahead, on its worker thread, before the map is let in: nobody else
+    // touches that map meanwhile, so a picture of it can be got ready there. Never part of the state.
+    void setMadeAhead(std::function<void(int tile, const Sim& map)> hook) { madeAhead_ = std::move(hook); }
     Sim* otherMap(int tile);
     // A tile's name: its settlement's, else its biome's label.
     std::string placeName(int tile) const;
@@ -824,22 +1069,46 @@ public:
     // The town plan of a settlement whose faction has a town style (TownGen.h), sized to fit this map; no size: it
     // has none, or none of them fits.
     TownPlan townPlanOf(int settlement) const;
+    // Where the first cell of a town of `size` metres goes on the map's floating island; x below 0 if it has no room there.
+    CellPos islandCorner(int size) const;
     // Which town layout (a TownLayouts def) the world's settlement `settlement` gets (towns step 4, TownRules `world`):
     // 5 to 10 of the world's settlements are towns, picked by the world seed. Empty: an ordinary settlement base.
     std::string townLayoutOf(int settlement) const;
     // The town brain; null until a town is stamped (a colony game has none).
     TownBrain* towns() { return towns_.get(); }
     const TownBrain* towns() const { return towns_.get(); }
+    TownLife& townLife() { return *townLife_; }
+    const TownLife& townLife() const { return *townLife_; }
+    EggLaying& eggLaying() { return *eggLaying_; }
+    const EggLaying& eggLaying() const { return *eggLaying_; }
+    bool townsAsleep() const;  // every town here goes on as numbers alone
+    // The colony's sim steps another map with these (OtherMaps.cpp): one step of a map whose towns are asleep (false: they
+    // are not, step it as ever), and their waking, before anybody of the colony comes.
+    bool stepAsleep(bool tick);
+    void wakeTowns();
 
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
     const SiteSystem& sites() const { return *sites_; }
-    // Energy domes (MechWarfare.h): whether one stops a shot (`shell`: one coming down from the sky) on its way between two points
-    // before `maxT` of it, and where. And an EMP pulse: every machine, turret and dome in `radius` (not `sourceFaction`'s, unless
+    // Energy domes (MechWarfare.h) and shield belts' bubbles: whether one stops something on its way between two points before
+    // `maxT` of it, and where (`t`). `flyer`: see FieldFlyer. And an EMP pulse: every machine, turret and dome in `radius` (not `sourceFaction`'s, unless
     // `source` is none); returns how many.
     bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
-                     float& t, bool shell = false);
-    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+                     float& t, FieldFlyer flyer = FieldFlyer::Shot);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet = false);
+    // Shield belts (ShieldBelt.h, SimShieldBelts.cpp): the belt a pawn wears (kNoEntity none), whether its field is up,
+    // whether it stops something (CombatSystem::beltStops asks this), and one burst at once by an EMP (false: none to burst).
+    Entity beltWorn(Entity pawn) const;
+    bool beltUp(Entity pawn) const;
+    BeltResult beltStops(const BeltHit& hit);
+    // The round field of a pawn's belt, up or not: its middle and radius (metres). It holds the whole body standing upright.
+    BeltBubble beltBubble(Entity pawn) const;
+    void gatherBelts();  // who wears one, for beltAcross: each step, and after a load
+    // The first belt's bubble a stretch goes into from outside, before `maxT` of it (kNoEntity none), and where. Not that of
+    // `by`, nor of one on the same side as it: friends' shots go through, unless they strike the wearer.
+    Entity beltAcross(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const;
+    bool breakBelt(Entity pawn, float x, float y, float z);
+    const BeltModel& belts() const;
     ClusterSystem& clusters() { return *clusters_; }
     const ClusterSystem& clusters() const { return *clusters_; }
     // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
@@ -853,6 +1122,7 @@ public:
     const ErrandSystem& errands() const { return *errands_; }
     // The railway over this map and its trains (Railway.h, Trains.h); null where none runs.
     const RailLayout* railway() const { return railway_.get(); }
+    const HighwayLayout* highway() const { return highway_.get(); }  // the home world's (Highway.h); null where none runs
     const TrainSystem* trains() const { return trains_.get(); }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
@@ -918,6 +1188,11 @@ private:
     void empFromBlast(const Explosion& ex);
     void collapseShield(Entity pawn);
     void mechWarfareView(Entity entity, ThingView& view) const;
+    // Shield belts (SimShieldBelts.cpp, docs/design/shield-belts.md).
+    void shieldBeltStep();
+    bool beltMayBeUp(Entity pawn) const;
+    void beltEvent(EventType type, Entity pawn, Entity belt, float x, float y, float z, float amount);
+    void shieldBeltView(Entity pawn, ThingView& view) const;
     // The war machines' own moves (SimMechMoves.cpp, docs/design/mech-moves.md).
     void mechMovesStep(size_t eventsFrom);
     const MechMoveSet& mechMovesOf(DefId def) const;
@@ -941,10 +1216,21 @@ private:
     void jumpPackStep();
     // SimOil.cpp (docs/design/oil.md): the oil system's links, the tile's field, vehicles filled from their rider's bag.
     void wireOil();
+    // Fishing and boats (SimBoats.cpp).
+    void wireWaters();
+    void stepWaters(bool calendar);
+    void applyWaterOrder(const WaterOrderCommand& command, uint64_t id);
+    void landForPlayer(Entity pawn, const FishHaul& haul);
+    uint32_t helmOf(Entity pawn) const;
+    void writeWaters(Snapshot& out) const;
+    bool tileHasSea(int tile) const;
+    bool checkVoyage(uint32_t craft, const Sim& from, int tile, std::string& error) const;
+    void putToSea(ShuttleTrip& trip);
+    bool comeInFromSea(ShuttleTrip& trip, const std::vector<Entity>& crew, std::string& error);
     void placeOilField();
     void vehicleFuelStep();
     Entity wornJumpPack(Entity pawn) const;
-    void putRiderDown(Entity pawn, float x, float y);
+    void putRiderDown(Entity pawn, float x, float y, float fromZ = 0.0f);  // fromZ: over a floating rock's top it is that
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
     // flung on at the speed it had (docs/design/thrown-bodies.md).
     void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy);
@@ -965,6 +1251,10 @@ private:
     void autoPickUp();                                                          // Inventory.cpp
     friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class CustomsSystem;  // what each faction likes, says and keeps (Customs.h)
+    friend class CallerSystem;   // the Party Line's calls (Caller.h)
+    friend class GatheringSystem;  // feasts and weddings: people, guests, food, moods (Gatherings.h)
+    friend class NestSystem;  // nests of a people that lives on the map (Nests.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
     void stepTowns();
@@ -977,6 +1267,20 @@ private:
     void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
     void townAreas();
     void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    // SimTownLife.cpp: what makes a town worth watching, its repairs, and how it goes on while nobody is there.
+    void wireTownLife(uint64_t seed);
+    void townLoses(Entity thing);                      // one of its things is about to be destroyed
+    void townHasBuilt(Entity building);                // its builders put one back
+    void townRebuild(Town& t);                         // plans what was lost again, as far as goods and builders go
+    void townBuys(Town& t);                            // goods for the repairs, from passing merchants, once a day
+    bool townPutUp(Town& t, const TownLost& lost);     // at once, as if it had been built while nobody looked
+    void townLooksOut(Town& t);                        // an enemy town sees the colony coming
+    void townsHurt(size_t firstEvent);                 // a hostile town's person was hurt: the alarm
+    bool townUnaware(uint32_t visit) const;            // an enemy town that hasn't seen the colony yet (Assault.cpp)
+    void townPlacePeople(Town& t);                     // everyone where the hour's plan has them
+    void townSleeps(Town& t);
+    void townWakes(Town& t);
+    void townWatchEmpty(Town& t);                      // nobody of the colony here for a while: it goes to sleep
     void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
     void clearForTown(const std::string& layoutText, CellPos origin);  // the ground of a styled town
     void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
@@ -993,10 +1297,22 @@ private:
     void applyCommand(const Command& command, uint64_t id);
     void applySleepCommand(const SleepCommand& sleep, uint64_t id);
     bool applyGearChoice(const GearChoiceCommand& choice, std::string& why);
+    std::vector<DefId> ammoWanted(Entity pawn) const;  // SimAmmo.cpp: what a colonist fetches by itself
+    bool takeAmmo(Entity pawn, Entity item, std::string& why);
     // One game second. `keepEvents`: the events of the steps before it in this Sim::step stay (a skip's batch).
     // `tick`: whether the calendar moves on this step; -1 lets the day length decide (another map
     // is told by the colony's, so the two keep the same time).
     void stepOnce(bool keepEvents, int tick = -1);
+    // Time standing still (SimTimeStop.cpp, abilities.md "Time stop"): a step in which only the caster and what they have let
+    // loose go on, here or on another map of ours; when it is on, and when it is over.
+    void setUpTimeStop();
+    void stepStill();
+    void shiftOwnClock(Entity pawn);
+    bool standsStill(const Command& command) const;
+    void openTimeStop();
+    void timeRunsOn(const char* why);
+    bool stoppedElsewhere() const;
+    void writeTimeStop(Snapshot& out) const;
     void commandFailed(uint64_t id, std::string message);
     // ClimbCommand (U17): sets the controlled pawn off up or down the stairs or ladder at its cell.
     bool startClimb(Entity pawn, float dx, float dy, std::string& error);
@@ -1021,6 +1337,7 @@ private:
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
+    void viewConvoys(std::vector<ConvoyView>& out) const;  // Convoys.h, for the snapshot
     bool nearestHome(const std::string& faction, int& tiles, int& edge) const;  // its nearest standing settlement (AllySystem)
     void stepAssault();
     void razeSettlement(int tile);
@@ -1046,10 +1363,39 @@ private:
                    int& formed, std::string& error);
     // Steps every other map once, then takes over the caravans that left them.
     void stepOtherMaps();
+    // One connected world (JoinedWorld.cpp).
+    bool joined() const { return settings_.world.joined && !settings_.world.visit && outerLand_ != nullptr; }
+    SimSettings otherMapSettings(int tile) const;
+    void adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh);
+    void linkOtherMap(Sim& map, int tile);
+    void stepJoined();
+    // What people leave behind on a map: buildings, things, felled trees, dug rock and earth, floors and roads, zones. Not
+    // beasts, grass, blood or footprints.
+    uint64_t joinedPrint() const;
+    bool joinedPlace(int tile) const;  // a town, or a place somebody asked for
+    void prepareMap(int tile);
+    Sim* letInMap(int tile);
+    void finishPacking() const;  // waits for the maps being packed into their saves
+    void sleepMaps(const std::vector<int>& near);
+    void crossTiles();
+    void layCityFlat();
+    bool crossTo(int fromTile, Entity pawn, int toTile, float x, float y);
+    void callOver(int fromTile, int toTile, float x, float y, Entity prey);
+    void stepChases(const JoinedWorldRules& rules);
+    void passShots();
+    Sim* joinedMap(int tile);  // the colony's own too; null: not live
+    bool otherMapQuiet(const OtherMap& map) const;
+    void catchUp(int64_t fromSecond, int64_t toSecond, bool clock);
     void takeCaravanFrom(OtherMap& map, int caravan);
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
     void furnishShipDeck();
+    // Places drawn from a seed on a map of their own (DrawnPlaces.cpp, great-temple.md): their gates, traps and guards; the quests'
+    // keys for them; and the way in and out, taken at the end of the step it was asked for in.
+    void furnishTiers();
+    void nameDrawnPlaces(int tile, Sim& map);
+    void stepPassages();
+    bool walkPassage(int fromTile, Sim& from, Entity pawn, const std::string& to, std::string& error);
     void shareStarshipDeck(Sim& home);
     // The sim whose starship may stand on this map: the colony's own.
     Sim& starshipOwner() { return starshipHome_ != nullptr ? *starshipHome_ : *this; }
@@ -1063,10 +1409,30 @@ private:
     void applyRideCommand(const RideCommand& command, uint64_t id);  // SimRiding.cpp
     // The mounts and vehicles a raid brings (its faction's `raidMounts`).
     void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
+    void giveRides(const std::vector<Entity>& people, const std::string& faction);
+    bool roomForMachine(CellPos home, CellPos& spot);
     void setUpRiding();
+    void setUpFlight();  // SimWings.cpp
+    void showFlight(Entity entity, ThingView& view) const;
+    void showWallRun(Entity entity, ThingView& view) const;
+    void showGaze(Entity entity, ThingView& view) const;
+    void showClimber(Entity entity, ThingView& view) const;
+    void showNests(Snapshot& out) const;
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
+    void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    // SimAbilities.cpp (docs/design/abilities.md).
+    void setUpAbilities();
+    void applyAbilityCommand(const AbilityCommand& command, uint64_t id);
+    bool devGrant(Entity pawn, const std::string& key, bool on, std::string& why);
+    void writeAbilities(Snapshot& out) const;
+    // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
+    void setUpSpells();
+    bool parcelStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t);  // a dome, a parcel of cold or flame
+    void writeSpells(Snapshot& out) const;
+    void showLevitation(Entity entity, ThingView& view) const;  // SimWings.cpp
+    void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
@@ -1080,7 +1446,19 @@ private:
     bool devTravel(int tile, std::string& error);
     // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
     Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
+    // And several together, in the same order; empty: they couldn't.
+    std::vector<Entity> bringAcross(int fromTile, const std::vector<Entity>& pawns, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
+    // Twisters and cyclones (SimCyclones.cpp).
+    void setUpCyclones(uint64_t seed);
+    void stepCyclones();
+    void applyCycloneCommand(const CycloneCommand& command, uint64_t id);
+    void writeCyclones(Snapshot& out) const;
+    void setUpVolcano(uint64_t seed);  // SimVolcano.cpp
+    void placeVolcano();
+    void stepVolcano();
+    void applyVolcanoCommand(const VolcanoCommand& command, uint64_t id);
+    void writeVolcano(Snapshot& out) const;
     // Developer events (DevEvents.cpp).
     void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
     bool fireDevEvent(const DevEventCommand& command, std::string& error);
@@ -1094,6 +1472,11 @@ private:
     void tagDevSpawned(Entity thing, uint32_t event);
     void devFallLanded(uint32_t fall, Entity made);  // from ClusterSystem
     void followDevEvents();
+    // "Fights and targets" (DevFights.cpp).
+    void addDevFights(std::vector<DevEventInfo>& out) const;
+    bool makeDevSides(const DevEventCommand& command, std::string& error);
+    bool makeDevTargets(const DevEventCommand& command, std::string& error);
+    void markDevPeople();  // DevStill and DevApart: never saved, they follow from DevSpawned and its record
     void stepDevEvents();
     void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
@@ -1113,10 +1496,38 @@ private:
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
     bool freeSpotNear(CellPos want, CellPos& spot);
     void putAt(Entity pawn, CellPos cell);
+    Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);
+    bool raiseCityPresets(std::string& error);  // the city's pre-made buildings, as finished ones (CityPresets.cpp)
+    void stepCityLines();  // on foot from one district of the city into the next (CityLines.cpp)
     void hashFastTravel(StateHasher& h) const;
+    // SimMountCalls.cpp (docs/design/mount-calls.md), on the colony's sim.
+    struct OwnBody {
+        Sim* on = nullptr;
+        int tile = -1;
+        Entity animal = kNoEntity;
+        uint32_t craft = 0;
+        bool dead = false;
+        bool ridden = false;
+        bool offMap = false;  // with a caravan, in a pod
+        float hp = 1.0f;
+    };
+    OwnBody ownBody(uint32_t mount);
+    void readBody(OwnBody& body) const;  // how it is, by its map and its animal or craft
+    Traveller mountCaller();  // whom the player controls, and where
+    bool callMount(const MountCallCommand& command, std::string& error);
+    bool callOne(uint32_t mount, const MountCallCommand& command, const Traveller& t, std::string& error);
+    OwnBody riddenBody(const Traveller& t);    // what it sits on, if that can be called
+    std::string whyNotMine(const OwnBody& body) const;  // empty: the player can make it one of their mounts
+    uint32_t claimMount(const OwnBody& body);  // one of the player's from now on
+    void forgetMount(uint32_t mount, const OwnBody& body);
+    void mountGone(CallRecord& r, const OwnBody& body);  // dead or lost: none can be called for a while
+    void putMountAway(CallRecord& r, const OwnBody& body);  // off its map, kept
+    bool bringMount(CallRecord& r, OwnBody& body, const Traveller& to, const std::vector<std::pair<float, float>>& way);
+    void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
+    bool godModeArm(Entity pawn, const std::string& weapon, std::string& error);
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
     bool launchPods(const PodCommand& command, std::string& error);
     void landPods();
@@ -1148,8 +1559,19 @@ private:
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
     // The railway of this map, laid into its ground (SimRailway.cpp); null where none runs. For the constructor.
     std::unique_ptr<RailLayout> makeRailway();
+    std::unique_ptr<HighwayLayout> makeHighway();
+    std::function<float(float, float)> sharedEdge(float overWater, float overLand) const;
     // Trains move, people wait for them to pass.
     void stepTrains();
+    void joinRails();      // SimTrainRide.cpp
+    void planGates();      // RouteGates.cpp
+    void stepPassengers();
+    bool boardTrain(Entity pawn, uint32_t craft, std::string& error);
+    bool takeTrainSeat(Entity pawn, uint32_t craft, int seat, std::string& error);
+    bool leaveTrain(Entity pawn, std::string& error, bool moving = false);
+    void sitInTrain(Entity pawn, const TrainSeat& seat);
+    void crossTrains();    // passengers over the line to the next tile
+    bool onTrain(Entity pawn) const;
     // How many metres a side the town on this tile takes up, 0 without one.
     int townSizeHere() const;
     // Where a town of this size goes: beside its station, else on the most open ground.
@@ -1173,6 +1595,7 @@ private:
     std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
     std::unique_ptr<RailLayout> railway_;  // shaped into the map before anything reads it
+    std::unique_ptr<HighwayLayout> highway_;  // the same, after the railway
     std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)
@@ -1195,6 +1618,7 @@ private:
     std::optional<float> outdoorOverride_;
     StepProfile* profile_ = nullptr;
     DoorNumbers doorNumbers_;  // for the snapshot's door animation
+    std::vector<uint8_t> doorHead_;  // per def id: building.doorHead, the upper storey of a tall door
     std::unique_ptr<HealthSystem> health_;
     std::unique_ptr<WoundViews> woundViews_;  // for the snapshot's wounds
     std::unique_ptr<NeedsSystem> needs_;
@@ -1207,6 +1631,7 @@ private:
     std::unique_ptr<TalentSystem> talents_;
     std::unique_ptr<TraitBook> traits_;
     std::unique_ptr<CombatSystem> combat_;
+    std::vector<Entity> beltWearers_;  // who wears a belt, from the last step
     std::unique_ptr<ExplosiveSystem> explosives_;  // after combat_ and health_
     std::unique_ptr<ApparelSystem> apparel_;  // after combat, which it uses
     std::unique_ptr<CraftingSystem> crafting_;  // after apparel_ and zones_
@@ -1232,29 +1657,74 @@ private:
     std::unique_ptr<BaseWear> baseWear_;       // stains, moss, scuffs, soot and paths (base-wear.md)
     std::unique_ptr<Grime> grime_;             // dirt and blood on bodies (grime.md)
     std::unique_ptr<RoomStats> roomStats_;
+    std::unique_ptr<WildlifeSystem> wildlife_;  // before animals_
     std::unique_ptr<AnimalSystem> animals_;
     std::unique_ptr<UpperFloors> upperFloors_;  // M1
     std::unique_ptr<Areas> areas_;                // allowed areas, before the job system uses them
     std::unique_ptr<DepartmentSystem> departments_;  // after areas_, jobs_, apparel_ and drugs_
     std::unique_ptr<StockKeeper> stock_;             // after departments_
+    std::unique_ptr<JobTitles> jobTitles_;           // after jobs_ and departments_
     std::unique_ptr<RoofCollapse> roofCollapse_;  // M3, after the rooms and the job system
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
+    std::unique_ptr<HauntSystem> haunts_;
+    std::unique_ptr<RiftSystem> rifts_;          // after haunts_ and combat_
+    std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
+    std::unique_ptr<Economy> economy_;           // null on other maps and without a world
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
+    std::unique_ptr<EggLaying> eggLaying_;       // the races whose women lay eggs (EggLaying.h)
+    std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
+    std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
+    std::unique_ptr<MountCallSystem> mountCalls_;  // after riding_ (mount-calls.md)
+    std::vector<uint32_t> mountsGone_;             // this step: those to be put away
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
+    std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
+    std::unique_ptr<AbilitySystem> abilities_;   // after flung_
+    std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
+    std::unique_ptr<RootSystem> roots_;          // after fire_ (abilities.md "Entangling roots")
+    std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
+    std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
+    TimeStopState timeStop_;
+    std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
+    std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
+    std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
+    std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
+    std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
+    std::unique_ptr<DreadSystem> dread_;         // after spells_ (abilities.md "Psychic scream")
+    std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
+    std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)
+    std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
+    std::unique_ptr<Spares> spares_;              // whom and what spells leave alone (abilities.md)
+    std::unique_ptr<AbilityTuning> abilityTuning_;  // what the master menu changed (ability-tuning.md)
+    std::unique_ptr<PushSystem> push_;           // after flung_ and melee_ (pushing.md)
+    std::unique_ptr<MartialSystem> martial_;     // after push_, abilities_ and parkour_ (martial-arts.md)
+    void setUpMartial();
+    void tuneAbilities(const std::vector<AbilityTune>& set);
+    std::unique_ptr<LevitateSystem> levitate_;   // after abilities_ and spells_ (abilities.md "Flight")
+    std::unique_ptr<GlideWay> glideWay_;
+    std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
+    std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
+    std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
+    std::unique_ptr<CustomsSystem> customs_;     // customs.md
+    std::unique_ptr<CallerSystem> caller_;       // party-line.md
+    std::unique_ptr<AirTraffic> airTraffic_;     // who sets down where (air-traffic.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
+    std::unique_ptr<FishingSystem> fishing_;
+    std::unique_ptr<BoatSystem> boats_;
     std::unique_ptr<OilSystem> oil_;    // docs/design/oil.md
+    std::unique_ptr<PoolSystem> swimPools_;  // docs/design/pools.md
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
     std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items
@@ -1293,29 +1763,45 @@ private:
     std::unique_ptr<FallRule> falls_;
     std::unique_ptr<ToppleSystem> topple_;    // knock-overs, after things_ and power_
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
+    std::unique_ptr<Executions> executions_;    // putting downed enemies to death (executions.md)
     std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ArtillerySystem> artillery_;
     std::unique_ptr<FieldCare> fieldCare_;    // after the raids, the fighters and the jobs, which hold a pointer to it
     std::unique_ptr<NarratorSystem> narrator_;  // after raids_
     std::unique_ptr<LootSystem> loot_;          // after the narrator, whose cargo pod it carries out
+    std::unique_ptr<LairSystem> lair_;          // after loot_ and monsters_
     std::unique_ptr<DisasterSystem> disasters_;  // T3, after the narrator and everything it touches
     std::unique_ptr<NatureEvents> nature_;      // after narrator_ (T2)
     std::unique_ptr<LetterSystem> letters_;     // letters for what the narrator didn't start (letters.md)
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
+    std::unique_ptr<AttendantSystem> attendants_;  // after the social system
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::vector<int> trainAhead_;               // tiles whose maps are made for passengers on their way there
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
+    std::unique_ptr<ConvoySystem> convoys_;     // after everything it moves: trade, riding, aircraft, trains
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::unique_ptr<TravellerSystem> travellers_;
+    std::unique_ptr<GatheringSystem> gatherings_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
+    // Joined tiles nobody is near, by tile, and those still being packed (finishPacking moves them over).
+    mutable std::vector<SleepingMap> sleeping_;
+    mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
+    std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
+    std::vector<int> held_;  // holdJoinedMap
+    std::function<void(int, const Sim&)> madeAhead_;  // setMadeAhead
+    std::vector<JoinedChase> chases_;
+    std::vector<Projectile> strays_;  // shots off this map's edge in this step, for the tile there
+    uint64_t freshPrint_ = 0;  // on a joined tile with nothing on it: joinedPrint when it was made. 0: always kept
+    JoinedStats joinedStats_;
     std::vector<ShuttleTrip> shuttleTrips_;
     const Sim* home_ = nullptr;               // on another map: the colony's own sim, which outlives it (shareThreat)
     AssaultState assault_;          // on a settlement's map (Assault.cpp)

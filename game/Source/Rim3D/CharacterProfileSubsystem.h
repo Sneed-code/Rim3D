@@ -34,6 +34,8 @@ enum class ECharacterPage : uint8
 	Health,
 	Skills,
 	Talents,
+	/** The ship's persona (docs/design/persona.md): its tab is there once the player has found it. */
+	Persona,
 	Count
 };
 
@@ -50,6 +52,9 @@ struct FCharacterProfileStats
 	int32 ZoneCards = 0;
 	int32 SkillCards = 0;
 	int32 TalentCards = 0;
+	/** The persona's page: things it can be asked, and things it has said. */
+	int32 PersonaTopics = 0;
+	int32 PersonaLines = 0;
 	int32 CommandsSent = 0;
 	/** Times the live picture of the character was taken. */
 	int32 PortraitFrames = 0;
@@ -64,12 +69,12 @@ struct FCharacterProfileStats
  *
  * - Gear: the character itself (a photo double that breathes, drag to turn it), worn pieces, weapons, the bag, what lies
  *   within reach. Health: the body zone by zone, wounds, capacities. Skills: the twelve, out of 20. Talents: the tree.
- *   Workshop: mending gear and fitting upgrade parts to guns.
+ *   Workshop: mending gear and fitting upgrade parts to guns. Persona: talking to the ship's persona once it is found.
  * - The level and its bar at the top are the talent XP: a level is a talent point (docs/design/talents.md).
  * - Opened by the Character tab (right of Blueprint), P (ERim3DAction::CharacterProfile), I while you are the main
  *   character, or the Gear and Health tabs of the main character's own box in the overseer view.
  *
- * Console: Profile.Open [gear|workshop|health|skills|talents], Profile.Close, Profile.UI 0|1.
+ * Console: Profile.Open [gear|workshop|health|skills|talents|persona], Profile.Close, Profile.UI 0|1.
  */
 UCLASS()
 class RIM3D_API UCharacterProfileSubsystem : public UTickableWorldSubsystem
@@ -92,6 +97,8 @@ public:
 	bool TakesEscape() const { return bOpen || EscFrame == GFrameCounter; }
 	/** Buys the next rank of a talent (defName). False (nothing sent) without a character. */
 	bool BuyTalent(const FString& Talent);
+	/** Asks the ship's persona something (a topic id of its Personas def). False (nothing sent) before it is found. */
+	bool AskPersona(const FString& Topic);
 	/** InventoryCommand for the main character: Take, Drop, DropAll, Wear, Stow, TakeOff. */
 	bool SendInventory(const char* Action, colony::Entity Item, int32 Count = 0);
 	/** Workshop: opens that page on a piece of gear. */
@@ -117,7 +124,7 @@ private:
 	void HoldInput(bool bWant);
 
 	void DrawScreen(USimSubsystem& Bridge);
-	void DrawHeader(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, const FString& Name);
+	void DrawHeader(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, const colony::PersonaView& Persona, const FString& Name);
 	void DrawGear(const FCpCanvas& C, const colony::Sim& Sim, const colony::Snapshot& Snap, const colony::ThingView& View);
 	/** Repairs and upgrade parts (CharacterProfileWorkshop.cpp, docs/design/workshop-screen.md). */
 	void DrawWorkshop(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
@@ -126,6 +133,8 @@ private:
 	void DrawHealth(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
 	void DrawSkills(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
 	void DrawTalents(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents);
+	/** The ship's persona (CharacterProfilePersona.cpp, docs/design/persona.md). */
+	void DrawPersona(const FCpCanvas& C, const colony::Sim& Sim, const colony::Snapshot& Snap);
 	// One tree's panel on the Talents page (`TreeName` as in the Talents defs' `tree`).
 	void DrawTalentTree(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, int32 TreeIndex, const std::string& TreeName,
 		const FString& Label, const FString& Description, float Left, float PanelWide);
@@ -154,6 +163,11 @@ private:
 	std::vector<colony::GearEntry> WorkshopGear;
 	colony::RepairOutlook WorkshopRepair;
 	std::vector<colony::FitOutlook> WorkshopParts;
+
+	/** The persona's page: lines on it when it last scrolled to the end, and lines there, and when, before they count as heard. */
+	int32 PersonaShown = -1;
+	int32 PersonaHeard = -1;
+	double PersonaOpened = 0.0;
 
 	float PortraitYaw = 0.0f;
 	bool bPortraitReady = false;

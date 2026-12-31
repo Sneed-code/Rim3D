@@ -1,0 +1,17 @@
+[
+  {
+    "defName": "VolcanoRules",
+    "source": "sneed 2026-12-26 (\"easy to make a big volcano with lava realistic prco gen is a tile near wher you start and thallass and it can erupt\"). RimWorld wiki (Odyssey): volcanic debris 8 to 12 pieces, lava becomes rock after a few days, walls hold it back. How lava flows follows the MAGFLOW model of Etna (a Bingham liquid that thickens as it cools). docs/design/volcano.md.",
+    "restlessHours": [3, 6], "eruptHours": [5, 9], "waneHours": 6,
+    "lava": 90, "bombs": 14, "small": 0.45, "great": 2.0,
+    "throwSpeed": [28, 62], "bombSize": [0.25, 1.1], "bombDamage": 40, "bombBlast": 2.4,
+    "debris": [8, 12], "debrisEveryHours": 2,
+    "flankFrom": 0.8, "flankShare": 0.35,
+    "ashDays": [1, 3], "winterDays": 7.5, "drain": 0.01,
+    "touchDamage": 14, "burnDamage": 14, "stoneDamage": 0.5, "igniteChance": 0.1,
+    "fleeRadius": 7, "safeRadius": 16,
+    "fissureRate": 7, "fissureLength": 14, "fissureHours": [2, 4],
+    "flow": {"every": 2, "runny": 0.30, "stiffen": 5.5, "yield": 0.007, "yieldStiffen": 6, "fastest": 6, "cool": 0.003, "crustKeeps": 0.72, "crustGrow": 0.055, "crustTear": 0.45, "solid": 0.30, "rockCool": 0.0022, "quench": 14},
+    "ours": ["everything but debris"]
+  }
+]

@@ -113,3 +113,9 @@ open, flat Crashlanded ground has little cover, so many downed lie where nobody 
 - Raiders don't carry off their own downed.
 - Keep working colonists doing Doctor or Firefighter work ignore the danger, as before.
 - A carried pawn isn't drawn in its rescuer's arms (Unreal draws it where the sim puts it, the U task for fights).
+
+## Guns of old places
+
+A gun of an old place, a town or a cluster never leaves, so it counts as danger only where it can hit somebody
+(`DefenseSystem::enemyGunCovers`: in range, a clear line, not dead or silent). Nobody goes by themselves to tend, fetch or work where
+one covers the ground; behind a wall they do. The player can still order it, and a dead gun is no danger.

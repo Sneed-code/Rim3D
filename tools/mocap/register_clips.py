@@ -26,6 +26,9 @@ for clip in spec['clips']:
             if 'cutSeconds' in entry:
                 text += f", {entry['cutSeconds'][0]}-{entry['cutSeconds'][1]} s of the video"
             text += "), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py."
+            if clip['video'].startswith('cmu_'):
+                text = (text.replace('Video mocap', 'CMU motion capture library').replace(' of the video', ' of the take')
+                        .replace('FlowHMR on cloud CPU', 'tools/mocap/cmu_take.py'))
             if partner:
                 text += f" Partner half of {piece['name']}: play both from the same spot and facing."
             elif 'partnerOffset' in entry:

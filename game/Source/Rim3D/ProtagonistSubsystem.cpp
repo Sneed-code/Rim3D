@@ -4,6 +4,8 @@
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
 #include "KeyBindings.h"
+#include "SlowTime.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "Engine/Scene.h"
@@ -22,10 +24,13 @@
 #include "ColonyHudStyle.h"
 
 #include "ColonyHudSubsystem.h"
+#include "ConvoySubsystem.h"
 #include "DebugScenes.h"
 #include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
+#include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
+#include "MartialSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -35,6 +40,7 @@
 #include "SimPicking.h"
 #include "PowersPanelSubsystem.h"
 #include "RideDraw.h"
+#include "ShieldBeltText.h"
 #include "SimSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "SkySubsystem.h"
@@ -47,6 +53,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogProtagonist, Log, All);
 
@@ -146,6 +153,7 @@ void UProtagonistSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		BridgeSource = Bridge;
 		BeforeStepHandle = Bridge->OnBeforeStep.AddUObject(this, &UProtagonistSubsystem::OnBeforeStep);
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &UProtagonistSubsystem::OnSimEvent);
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &UProtagonistSubsystem::OnCrossed);
 	}
 	Collection.InitializeDependency<UOverseerSubsystem>();
 	Collection.InitializeDependency<USimPawnSubsystem>();
@@ -176,6 +184,7 @@ void UProtagonistSubsystem::Deinitialize()
 	{
 		Bridge->OnBeforeStep.Remove(BeforeStepHandle);
 		Bridge->OnSimEvent.Remove(EventHandle);
+		Bridge->OnCrossed.Remove(CrossedHandle);
 	}
 	Body = nullptr;
 	LastSim = nullptr;
@@ -203,7 +212,7 @@ AProtagonistPawn* UProtagonistSubsystem::GetBody() const
 
 bool UProtagonistSubsystem::IsDirectMode() const
 {
-	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld());
+	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld()) && !UFilmSubsystem::IsFilming(GetWorld());
 }
 
 bool UProtagonistSubsystem::HasBodyInHand() const
@@ -479,6 +488,14 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
+	// Under a glider, or held up by the flight spell: the keys steer it (UGliderSubsystem and ULevitateSubsystem send that), nothing
+	// here moves the body.
+	if (const colony::ThingView* Flyer = Bridge->GetCurrentSnapshot().find(Controlled); Flyer && (Flyer->gliding.on || Flyer->levitation.on))
+	{
+		(void)Body->TakeJumpRequest();
+		(void)Body->TakePushIntent();
+		return;
+	}
 	// A jump pack burst asked for in the air (T again, docs/design/aircraft.md).
 	FVector2D JetTo;
 	if (Body->TakeJetRequest(JetTo))
@@ -589,17 +606,61 @@ void UProtagonistSubsystem::OnBeforeStep()
 	if (Push.IsNearlyZero() && Body->GetTargetSpeed() < 0.1f)
 	{
 		if (const colony::ThingView* Held = Bridge->GetCurrentSnapshot().find(Controlled);
-			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0))
+			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0 || Held->executing != colony::kNoEntity))
 		{
 			Position = FVector2D(Held->x, Held->y);
+		}
+	}
+	// Walking under an attack ("Move while attacking", sneed 2026-12-27): from the sim's own newest place, a step the way the
+	// keys say, each step of a long frame too.
+	if (const colony::ThingView* Swinging = Bridge->GetCurrentSnapshot().find(Controlled); Swinging && Swinging->meleeWalks)
+	{
+		if (const colony::Position* At = Bridge->GetSim()->things().registry().try_get<colony::Position>(Controlled))
+		{
+			Position = FVector2D(At->x, At->y) + Body->GetWantedStep();
 		}
 	}
 	Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(Position.X), static_cast<float>(Position.Y)});
 	++MovesSent;
 }
 
+colony::Entity UProtagonistSubsystem::GetControlled() const
+{
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	return Bridge && Bridge->IsLookingBeyond() ? colony::kNoEntity : Controlled;
+}
+
+void UProtagonistSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	const USimSubsystem* const Bridge = BridgeSource.Get();
+	const colony::Entity Now = Crossing.NowOf(Controlled);
+	if (!bDirect || bDead || !Bridge || Now == colony::kNoEntity || !IsValid(Body.Get()))
+	{
+		return;  // the next Tick sees another sim and takes over whoever the player has there
+	}
+	// In stride: no new body, no new camera, no key let go (docs/design/joined-world.md).
+	Controlled = Now;
+	GaitSentFor = Now;
+	LastSim = Bridge->GetSim();
+	Body->CarryOver(Now, Crossing.ShiftM);
+}
+
 void UProtagonistSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (const USimSubsystem* const Teller = BridgeSource.Get(); Teller && !Teller->IsEventOfViewedMap())
+	{
+		return;  // the colony's, while another map is drawn: its thing numbers are other things here
+	}
+	// Its own gun or bow went off (not a grenade, a spell, or the guns of what it rides): "Shooting slows you down".
+	if (bDirect && !bDead && Event.type == colony::EventType::ShotFired && Event.thing == Controlled && IsValid(Body.Get()))
+	{
+		const USimSubsystem* const ShotBridge = BridgeSource.Get();
+		const colony::ThingView* const Shooter = ShotBridge ? ShotBridge->GetCurrentSnapshot().find(Controlled) : nullptr;
+		if (Shooter && Shooter->weapon == Event.def && !RideDraw::Rides(*Shooter))
+		{
+			Body->NoteOwnShot();
+		}
+	}
 	// Downed or dead: the sim lets the colonist go in the same step, so the player goes back to the
 	// overseer view (next frame, not in the middle of the sim's step).
 	// The protagonist dying is the death screen instead (docs/design/protagonist.md "Death"): the view stays on the body.
@@ -905,7 +966,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
 		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
-			View->hang.on || View->cover.on);
+			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on || View->meleeWalks);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
@@ -916,7 +977,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		// began (sneed 2026-11-27: "the player jars suddenly").
 		const bool bSoulsSwing = View->meleeKind != 255;
 		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
-		if (!Body->IsClimbing() && !bWalksOutOfSwing && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->rollPhase != 0))
+		const bool bMartialGoes = UMartialSubsystem::Carries(Bridge->GetCurrentSnapshot(), Controlled);  // a dash, a steel wind strike
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
 		{
 			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
 			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body
@@ -929,7 +991,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			{
 				const float A = FMath::Clamp(Bridge->GetBlendAlpha(), 0.0f, 1.0f);
 				const FVector2D From(Prev->x, Prev->y);
-				if (FVector2D::Distance(From, SimAt) < 1.0)
+				if (FVector2D::Distance(From, SimAt) < (bMartialGoes ? 4.0 : 1.0))
 				{
 					SimAt = FMath::Lerp(From, SimAt, static_cast<double>(A));
 				}
@@ -942,7 +1004,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		}
 	}
 	// The camera flies free (docs/design/fly-mode.md): the colonist stands where it is, its keys and its HUD wait.
-	if (UFlyModeSubsystem::IsFlying(GetWorld()))
+	// So it does while a scene is played (docs/design/scenes.md).
+	if (UFlyModeSubsystem::IsFlying(GetWorld()) || UFilmSubsystem::IsFilming(GetWorld()))
 	{
 		return;
 	}
@@ -980,10 +1043,12 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
 			const UPowersPanelSubsystem* EscPowers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>();
+			const UConvoySubsystem* EscConvoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
 			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
 				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
-				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()))
+				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()) &&
+				!(EscConvoys && EscConvoys->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);
@@ -1580,7 +1645,17 @@ namespace
 
 void UProtagonistSubsystem::UpdateAutoFocus(APlayerController& PC, USimSubsystem& Bridge, colony::Entity Focus)
 {
-	if (Focus != colony::kNoEntity || !Rim3DKeys::IsAutoFocusAttackerEnabled() || Controlled == colony::kNoEntity)
+	if (!Rim3DKeys::IsAutoFocusAttackerEnabled())
+	{
+		// Turned off while it holds somebody by itself: let go once. A lock the player set stays.
+		if (Focus != colony::kNoEntity && Focus == AutoFocusSentFor)
+		{
+			SubmitFocus(Bridge, colony::FocusMode::Clear);
+		}
+		AutoFocusSentFor = colony::kNoEntity;
+		return;
+	}
+	if (Focus != colony::kNoEntity || Controlled == colony::kNoEntity)
 	{
 		return;
 	}
@@ -1685,7 +1760,7 @@ void UProtagonistSubsystem::UpdateFlick(APlayerController& PC, USimSubsystem& Br
 		FlickAge = 0.0f;
 		return;  // with a gun the mouse aims freely (sneed): no flicks
 	}
-	const float Dt = World->GetDeltaSeconds();
+	const float Dt = Rim3DSlowTime::PlayerSeconds(World, World->GetDeltaSeconds());
 	FlickCooldown = FMath::Max(0.0f, FlickCooldown - Dt);
 	float MouseX = 0.0f, MouseY = 0.0f;
 	PC.GetInputMouseDelta(MouseX, MouseY);
@@ -1741,7 +1816,7 @@ void UProtagonistSubsystem::UpdateTurnAway(USimSubsystem& Bridge)
 		? FVector2D::DotProduct(View, Dir) < FMath::Cos(FMath::DegreesToRadians(LockTurnAwayDegrees))
 		: Player->IsSprinting();
 	const UWorld* World = GetWorld();
-	TurnAwaySeconds = (Away > LockTurnAwayMetresPerSecond && bTurned && World) ? TurnAwaySeconds + World->GetDeltaSeconds() : 0.0f;
+	TurnAwaySeconds = (Away > LockTurnAwayMetresPerSecond && bTurned && World) ? TurnAwaySeconds + Rim3DSlowTime::PlayerSeconds(World, World->GetDeltaSeconds()) : 0.0f;
 	if (TurnAwaySeconds >= LockTurnAwaySeconds)
 	{
 		TurnAwaySeconds = 0.0f;
@@ -1767,7 +1842,7 @@ bool UProtagonistSubsystem::GetFocusPoint(FVector& OutPoint) const
 
 void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Draw, const ImVec2& Centre, float Scale)
 {
-	const float Dt = GetWorld() ? FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f) : 0.016f;
+	const float Dt = GetWorld() ? FMath::Min(Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds()), 0.1f) : 0.016f;
 	const colony::ThingView* Me = Bridge.GetCurrentSnapshot().find(Controlled);
 	const colony::Sim* Sim = Bridge.GetSim();
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -1838,6 +1913,19 @@ void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Dra
 	{
 		CrosshairBloom = 0.0f;
 	}
+	// Along the gun's own sights in first person they say where it shoots (docs/design/first-person.md).
+	if (const UWeaponDrawSubsystem* Weapons = GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr; Weapons && Weapons->HidesCrosshair())
+	{
+		// ...and a red dot sight's dot hangs over the very point, as its glass has it, however the gun moves.
+		if (FLinearColor Lit; Weapons->GetSightDot(Lit))
+		{
+			const auto Glow = [&](float Radius, float Alpha) { Draw->AddCircleFilled(Centre, Radius * Scale, ImGui::GetColorU32(ImVec4(Lit.R, Lit.G, Lit.B, Alpha)), 24); };
+			Glow(9.0f, 0.14f);
+			Glow(6.0f, 0.3f);
+			Glow(3.4f, 1.0f);
+		}
+		return;
+	}
 	XhairDraw(Draw, Centre, Kind, CrosshairBloom * 18.0f * Scale, Scale, White);
 }
 
@@ -1893,17 +1981,36 @@ void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float 
 	const float HealthHeight = 12.0f * Scale;
 	Bar(Top, HealthHeight, Health, HealthTrail, IM_COL32(170, 28, 24, 255), IM_COL32(230, 200, 120, 220));
 	Bar(Top + HealthHeight + 6.0f * Scale, 9.0f * Scale, Stamina, StaminaTrail, IM_COL32(48, 150, 60, 255), IM_COL32(200, 230, 150, 200));
+	float Next = Top + HealthHeight + 21.0f * Scale;
+	// A worn shield belt: what it can still stop, or how long until it is back (docs/design/shield-belts.md).
+	if (Me->beltHolds > 0.0f)
+	{
+		Bar(Next, 7.0f * Scale, FMath::Clamp(Me->beltFill, 0.0f, 1.0f), 0.0f, Me->beltUp ? IM_COL32(76, 168, 255, 255) : IM_COL32(74, 98, 122, 255), 0);
+		const FString Charge = ShieldBeltText::Charge(*Me, true);
+		Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, Next - 5.0f * Scale), Me->beltBroken ? IM_COL32(255, 176, 120, 230) : IM_COL32(200, 228, 255, 230), TCHAR_TO_UTF8(*Charge));
+		Next += 16.0f * Scale;
+		++BeltBarFramesDrawn;
+	}
 	// The machine under you that burns chemfuel: its tank, red when it is nearly dry (docs/design/oil.md).
 	for (const colony::AircraftView& Machine : Snap.aircraft)
 	{
 		if (Me->riding != 0 && Machine.id == Me->riding && Machine.fuel >= 0.0f)
 		{
 			const float Tank = FMath::Clamp(Machine.fuel, 0.0f, 1.0f);
-			const float TankTop = Top + HealthHeight + 21.0f * Scale;
+			const float TankTop = Next;
+			Next += 16.0f * Scale;
 			Bar(TankTop, 9.0f * Scale, Tank, 0.0f, Tank < 0.15f ? IM_COL32(200, 40, 24, 255) : IM_COL32(205, 135, 40, 255), 0);
 			Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, TankTop - 4.0f * Scale), IM_COL32(255, 255, 255, 220), Tank > 0.0f ? "Fuel" : "Out of fuel");
 			break;
 		}
+	}
+	// By a train, or on one (docs/design/railway.md "Riding"): the key that gets on and off, and that it only opens at a stop.
+	if (const UAircraftSubsystem* const Rides = GetWorld()->GetSubsystem<UAircraftSubsystem>(); Rides && Rides->IsByTrain())
+	{
+		const bool bAboard = Me->riding != 0;
+		const FString Hint = FString::Printf(TEXT("%s: %s"), *Rim3DKeys::GetDisplayName(bAboard ? ERim3DAction::Dismount : ERim3DAction::Interact),
+			bAboard ? TEXT("get off, at a stop") : TEXT("get on the train"));
+		Draw->AddText(ImVec2(Left, Next), IM_COL32(255, 255, 255, 230), TCHAR_TO_UTF8(*Hint));
 	}
 	++VitalsFramesDrawn;
 }

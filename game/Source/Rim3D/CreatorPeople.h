@@ -30,7 +30,11 @@ namespace CreatorPeople
 	 * "seed=12;female=1;height=1.02;"), so in-game pawns are drawn with exactly the same CreatorApply as the creator:
 	 * hair, clothes and body updates show in both. Names: height (mesh scale), sex, older, weight, muscle, breasts (-1..1
 	 * where they are signed), hairStyle (index, HairStyleLabel), hairR/G/B, skinR/G/B, irisR/G/B (sRGB 0..1),
-	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved).
+	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved), legLength, armLength (times the body's own), harpy (1 on a woman:
+	 * wings, bird legs and swept ears) with HarpyArt.h's HarpySliders and HarpyColours,
+	 * kin (0 human, else KinArt.h's Kins) with its KinSliders and KinColours,
+	 * race (0 human, else RaceArt.h's RaceKinds: its build goes on top of this person's, its colours in place of theirs), cat (1:
+	 * a cat's ears and tail).
 	 */
 	constexpr int32 kDefaultSeed = -1;
 	struct FLook
@@ -53,12 +57,46 @@ namespace CreatorPeople
 	FSimPawnLooks LooksFor(const FLook& Look, const FSimPawnLooks& From);
 	/** Puts the look on the pawn's MakeHuman body; false if its creator base is not on yet (call again next frame). */
 	bool Apply(const FLook& Look, ASimPawnActor& Pawn);
+	/** The tick box "new body builds" (console variable Pawns.BodyBuilds, kept with the graphics options; sneed 2026-12-23: "so I
+	 *  can see before after"): off draws everyone with the old body shapes, clothes fit and skeleton, live. */
+	bool BuildsOn();
+	void SetBuildsOn(bool bOn);
+	/** The tick box "new race looks" (console variable Pawns.RaceLooks, kept with the graphics options; sneed 2026-12-23): off draws
+	 *  drow, orcoids and impids as they were, and the races that had no look of their own as people. Live. */
+	bool RaceLooksOn();
+	void SetRaceLooksOn(bool bOn);
 	/** Face shape sliders (face variety, sneed 2026-11-25): the look's value Key (-1 .. 1, 0 the base's face) and the label
 	 *  to show. Every random person has a face of their own; RandomFace gives the look a new random one. */
 	int32 FaceShapeCount();
 	FString FaceShapeLabel(int32 Index);
 	FString FaceShapeKey(int32 Index);
 	void RandomFace(FLook& Look);
+	/** Faces of real people (docs/design/photoreal-people.md): named presets per sex, two of them blended (0 the first, 1 the second),
+	 *  and how strongly they show (0 the base's face, 1 as they are, up to 1.5). -1: none picked, the person's own (faceNumber). The
+	 *  face sliders go on top. */
+	inline const TCHAR* const FaceNumberKey = TEXT("faceNumber");
+	inline const TCHAR* const FacePresetKey = TEXT("facePreset");
+	inline const TCHAR* const FacePreset2Key = TEXT("facePreset2");
+	/** Makeup (colony::FaceLookRules::looks, 0 none), how much of it, how shiny the lips are, and whose scanned skin they wear. */
+	inline const TCHAR* const MakeupKey = TEXT("makeup");
+	inline const TCHAR* const RaceFeaturesKey = TEXT("raceFeatures");
+	inline const TCHAR* const MakeupAmountKey = TEXT("makeupAmount");
+	inline const TCHAR* const LipGlossKey = TEXT("lipGloss");
+	inline const TCHAR* const SkinScanKey = TEXT("skinScan");
+	/** Eyebrows (colony::BrowStyle): the shape, then the sliders. Their colour is browR, browG, browB; without them the hair's. */
+	inline const TCHAR* const BrowShapeKey = TEXT("browShape");
+	inline const TCHAR* const BrowThicknessKey = TEXT("browThickness");
+	inline const TCHAR* const BrowFullnessKey = TEXT("browFullness");
+	inline const TCHAR* const BrowArchKey = TEXT("browArch");
+	/** Names for the creator's lists. */
+	TArray<FString> BrowShapeLabels();
+	TArray<FString> MakeupLabels();
+	TArray<FString> SkinScanLabels(bool bFemale);
+	inline const TCHAR* const FaceBlendKey = TEXT("faceBlend");
+	inline const TCHAR* const FaceStrengthKey = TEXT("faceStrength");
+	/** The faces to choose from: people's, or the race's own where it has some (RaceFaces.json). */
+	int32 FacePresetCount(bool bFemale, int32 Race);
+	FString FacePresetLabel(bool bFemale, int32 Race, int32 Index);
 	/** Whether a shape slider is a body one (shown under Build) rather than a face one. */
 	bool FaceShapeIsBody(int32 Index);
 	/** Random body shape sliders round the look's ethnicity's average (RandomFace does the face ones). */

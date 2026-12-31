@@ -74,7 +74,7 @@
     },
     {
       "name": "Photoreal decor (Poly Haven)",
-      "source": "https://polyhaven.com, models listed in assets/polyhaven_models.json (fancy_picture_frame_01/02, hanging_picture_frame_03, sofa_02, Ottoman_01, Chandelier_01, hanging_industrial_lamp, industrial_wall_lamp, vintage_grandfather_clock_01, wall_clock, ornate_mirror_01), 2k glTF downloaded and turned into GLBs by tools/polyhaven_models.py",
+      "source": "https://polyhaven.com, models listed in assets/polyhaven_models.json (fancy_picture_frame_01/02, hanging_picture_frame_03, sofa_02, Ottoman_01, Chandelier_01, hanging_industrial_lamp, industrial_wall_lamp, vintage_grandfather_clock_01, wall_clock, ornate_mirror_01, wooden_military_crate, old_military_crate), 2k glTF downloaded and turned into GLBs by tools/polyhaven_models.py",
       "licence": "CC0 (public domain)",
       "version": "as downloaded 2026-12-11",
       "installedTo": "sneed's Rim3D_Codex folder (<name>/<name>.glb), then assets/raw/codex/<name>/ and game/Content/Rim3D/Generated/Buildings/<name>/ by the codex-models and codex-art steps (none in Git)",
@@ -100,6 +100,15 @@
       "reinstall": "python tools/terrain_textures.py, then \"C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe\" C:\\Dev\\Rim3D\\game\\Rim3D.uproject -run=TerrainMaterials -unattended -nosplash -AllowCommandletRendering"
     },
     {
+      "name": "Hospital and hangar outside materials (Poly Haven, ambientCG)",
+      "source": "https://polyhaven.com: brick_wall_07, painted_plaster_wall, white_plaster_02, grey_plaster_02; https://ambientcg.com: PaintedMetal012; 2k JPG",
+      "licence": "CC0 (public domain), both",
+      "version": "as downloaded 2026-12-27",
+      "installedTo": "mixed into T_FT_N_FaceBrick, WornRender and PaleSheet in Rim3D_Codex/textures/ (not in Git)",
+      "usedFor": "the outside of the hospital and the aircraft hangar (docs/design/preset-buildings.md)",
+      "reinstall": "copy them from the project files 8xpyfd/hh-briefs/textures/, or run tools/presets/outside_textures.py on the scans"
+    },
+    {
       "name": "Lab and grave model scans (ambientCG, MakeHuman)",
       "source": "https://ambientcg.com, the surfaces named in tools/lab_grave/lab.py and tools/worker_mechs/kit.py, 2k JPG; the shape under the wrapped bodies: MakeHuman's base.obj and default weights, https://github.com/makehumancommunity/makehuman",
       "licence": "CC0 (public domain), both",
@@ -107,6 +116,24 @@
       "installedTo": "baked into the GLBs of Rim3D_Codex/<Name>/ (not in Git), then the usual codex-models and codex-art steps",
       "usedFor": "vat bodies, serums, brood ichor, subcores, binder link, resonant seed, mass grave, pyre, wrapped bodies (docs/design/lab-grave-art.md)",
       "reinstall": "copy the finished models from the project files qkc8rh/models/ to Rim3D_Codex, or run tools/lab_grave/make.py again"
+    },
+    {
+      "name": "Town children (MakeHuman data, Poly Haven fabrics, CMU motion capture)",
+      "source": "head, arms and the baby and child shapes: https://github.com/makehumancommunity/mpfb2 (src/mpfb/data); fabrics: https://polyhaven.com; movement: http://mocap.cs.cmu.edu as GLB from https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "CC0 (MakeHuman data, Poly Haven); CMU: free for any use, may not be resold as motion data",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "assets/raw/children/Child_*.glb on sneed's PC (not in Git)",
+      "usedFor": "docs/design/town-children.md",
+      "reinstall": "copy project files au80ad/children to assets/raw/children, or tools/children/make_children.py; then the art step child-art"
+    },
+    {
+      "name": "Ordo Historia scans (ambientCG, MakeHuman)",
+      "source": "https://ambientcg.com, the surfaces named in tools/story/ordo.py and tools/worker_mechs/kit.py, 2k JPG; head and hands: MakeHuman's base.obj, default weights and four body targets, https://github.com/makehumancommunity/makehuman",
+      "licence": "CC0 (public domain), both",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "baked into the GLBs of Rim3D_Codex/<Name>/ (not in Git), then the usual codex-models and codex-art steps",
+      "usedFor": "the Ordo Historia, her chair and cabinet (docs/design/scenes.md)",
+      "reinstall": "unpack 9fzws3/ordo-models.tar.gz (project files) into Rim3D_Codex, or run tools/story/make.sh again"
     },
     {
       "name": "Stuff textures (ambientCG, Poly Haven)",
@@ -507,6 +534,220 @@
       "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/ and /Game/Rim3D/Generated/Towns/Materials by the codex-models and codex-art steps (none in Git)",
       "usedFor": "docs/design/faction-towns.md",
       "reinstall": "python3 tools/towns/sheets.py <sheets> <scans> <project files bhmdtz/emblem>, python3 tools/towns/kit.py <out> <sheets>, copy <out> into Rim3D_Codex"
+    },
+    {
+      "name": "Harpy scraps and nest (scans)",
+      "source": "Poly Haven: fabric_leather_02, hessian_380, pine_bark, bark_willow, dry_decay_leaves; ambientCG: Leather030",
+      "licence": "CC0 (public domain); the models are ours",
+      "version": "as downloaded 2026-12-23",
+      "installedTo": "assets/raw/harpy (Scraps_*.jpg/png, nest/Harpy_Nest/Harpy_Nest.glb; not in Git, in the project files x9nzvn/harpy_pack.zip), then the garments-fit, makehuman-garments, harpy-nest and harpy-nest-art steps",
+      "usedFor": "docs/design/harpies.md \"Scraps\", \"Nests\"",
+      "reinstall": "unzip harpy_pack.zip at the repo root, or run tools/harpy/scraps.py and nest.py again"
+    },
+    {
+      "name": "Snake head for the Serpentrix (scan)",
+      "source": "\"Test snake head\" by jbrown07, sketchfab.com, as Objaverse 117ff7a039304984af4d48337b15b556",
+      "licence": "CC BY 4.0; credit needed",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "assets/raw/kin (kin_snake_*.npz, T_KinSnake*.png: the pawn's own head laid on it; not in Git, in the project files 4b78f7/serpentrix_pack.zip), then the creator-bodies, makehuman-garments, kin-parts and kin-art steps",
+      "usedFor": "docs/design/serpentrix.md",
+      "reinstall": "unzip serpentrix_pack.zip at the repo root"
+    },
+    {
+      "name": "Leather wings of the Serpentrix (our own model)",
+      "source": "tools/serpentrix/leather.py, leather_paint.py, build_leather.py",
+      "licence": "ours",
+      "version": "2026-12-24",
+      "installedTo": "assets/raw/serpentrix (LeatherWings*.fbx, T_Leather*.png, T_SerpentScale*.png; not in Git, in the same pack), then the harpy-art step",
+      "usedFor": "docs/design/serpentrix.md",
+      "reinstall": "unzip serpentrix_pack.zip at the repo root, or run leather_paint.py and build_leather.py again"
+    },
+    {
+      "name": "100STYLE motion capture (walks, runs and standing in a hundred moods)",
+      "source": "Ian Mason, Sebastian Starke, Taku Komura: Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases (zenodo.org/records/8127870); as GLB from huggingface.co/datasets/codepawl/100style-glb",
+      "licence": "CC BY 4.0: credit the authors",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (moves, from) are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
+      "name": "CMU motion capture: monsters' blows, roars and runs",
+      "source": "mocap.cs.cmu.edu, subjects 02, 09, 14, 35, 56, 79, 80, 104, 120, 124 and 143; as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (\"cmu ...\") are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
+      "name": "CMU motion capture: a front kick and a sword cut",
+      "source": "mocap.cs.cmu.edu, subject 135 take 04 and subject 02 take 08",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-23",
+      "installedTo": "data/defs/FlightClips/FlightClips.json (as bone turns, in Git)",
+      "usedFor": "docs/design/flight.md \"The body in the air\"",
+      "reinstall": "tools/harpy/flight_clips.py"
+    },
+    {
+      "name": "Massage table (our own model)",
+      "source": "tools/massage_table/table.py; surfaces from ambientCG scans (Leather037, Leather026, Wood060, Wood051, Fabric030, Fabric061, Metal012 and those of tools/lab_grave/lab.py), 2k JPG",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/MassageTable/MassageTable.glb (not in Git, in the project files rppb7h/models)",
+      "usedFor": "docs/design/concubines.md \"The massage table\"",
+      "reinstall": "copy it from the project files, or run tools/lab_grave/make.py as tools/massage_table/table.py says"
+    },
+    {
+      "name": "CMU motion capture: a seated shoulder massage",
+      "source": "mocap.cs.cmu.edu, subject 22 and 23 take 09, as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-24",
+      "installedTo": "game/Saved/Mocap/PairShoulderRubA and PairShoulderRubB (not in Git, in the project files Mocap/clean)",
+      "usedFor": "docs/design/concubines.md \"The role\"",
+      "reinstall": "tools/mocap/cmu_pair.py, then tools/mocap/game_prep.py"
+    },
+    {
+      "name": "Gliders and parachutes (our own models)",
+      "source": "tools/gliders/textures.py and model.py; cloth, wood, leather and rope start from Poly Haven rough_linen, hessian_230, stretch_poplin, fabric_leather_02, bark_willow and ambientCG scans",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-23",
+      "installedTo": "assets/raw/codex/GL_Textures and assets/raw/codex/<Glider_Cloth, Glider_Patched, Glider_Delta, Glider_Canopy, Parachute_Round, each also _Sail and _Frame>/ (not in Git, in the project files rzdgv5/glider_pack.zip), then /Game/Rim3D/Generated/Buildings by the codex-art step",
+      "usedFor": "docs/design/gliders.md",
+      "reinstall": "unzip glider_pack.zip at the repo root, or run the two scripts again"
+    },
+    {
+      "name": "Boats and fishing gear (our own models)",
+      "source": "tools/boats/ (hulls.py, gear.py, make_textures.py); surfaces start from Poly Haven and ambientCG scans",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/<Boat_*, Jetty, FishTrap, FishNet, Slipway, BO_Textures>, then the codex-models and codex-art steps",
+      "usedFor": "docs/design/boats.md, docs/design/fishing.md",
+      "reinstall": "unpack project files 3rk0iu/boats-pack.tar.gz.part-* into Rim3D_Codex, or run the scripts again"
+    },
+    {
+      "name": "Real fish scans",
+      "source": "ffishAsia-and-floraZia and others on Sketchfab, by way of the Objaverse data set on Hugging Face",
+      "licence": "CC-BY 4.0, credit each author",
+      "version": "2026-12-24",
+      "credits": [
+        "BlueCrab: \"タイワンガザミ ♂ Blue Manna Crab, Portunus pelagicus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/6ba084804376461ca7efc1293364f047",
+        "Carp: \"コイ 鯉 Carp, Cyprinus carpio\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/744c5a1c3a4d4a73aeed6c19fa94c4a0",
+        "Catfish: \"ナマズ ♂ Japanese common catfish, Silurus asotus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a",
+        "Flathead: \"ワニゴチ Bartail Flathead, Inegocia ochiaii\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/9b1e0eab2771492dbdc07880d6fbf4f5",
+        "GoldlineBream: \"ヘダイ Goldlined Seabream, Rhabdosargus sarba\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/95740da82a1a4f928c928be424eecded",
+        "Grouper: \"マハタ Sevenband Grouper, E. septemfasciatus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/edd5fda5a44c4acdbae1f1241b80dcc9",
+        "MottledEel: \"オオウナギ Giant Mottled Eel, Anguilla marmorata\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/13fbb800af904775929190b4ab92c34d",
+        "Mullet: \"ボラ Striped mullet, Mugil cephalus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/133e3a2555fd4e0ca627bd8f043df12e",
+        "Octopus: \"マダコ ♂ Common Octopus, Octopus vulgaris\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/db7cab212b95485d8257deaf951e3706",
+        "ParadiseFish: \"タイワンキンギョ  Paradise Fish, Macropodus opercularis\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/f05f406d534d437aa3c614424904ffc0",
+        "Parrotfish: \"アオブダイ ♂ Knobsnout Parrotfish, Scarus ovifrons\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/dac672386dd741af8485fcab811b9db4",
+        "Perch: \"Yellow Bass - Morone mississippiensis\" by MTSUichthyology, https://sketchfab.com/3d-models/908d991cc9da4441be7e9293be18a1f9",
+        "Piranha: \"Piranha - Pygocentrus sp.\" by MTSUichthyology, https://sketchfab.com/3d-models/accc2bd2b38b49358350fb55ef34ef81",
+        "RiverPrawn: \"テナガエビ ♂ Oriental River Prawn, M. nipponense\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/0d66e1233f1a4c2e83c098de2ff97aa8",
+        "Sardine: \"ウルメイワシ Big-eye Sardine, Etrumeus teres\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/3020f73fd53c41eb9237a40dbf0941b0",
+        "Snapper: \"ヨコスジフエダイ Spotstripe Snapper, Lutjanus ophuyseni\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/d253b4e2651644e0aadc7a17b955c051",
+        "SpanishMackerel: \"サワラ Spanish Mackerel, Scomberomorus niphonius\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/517178970aec4501a1e5cb7c8d21d14b",
+        "SpinyLobster: \"イセエビ ♀ Japanese Spiny Lobster, P. japonicus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/29a12f949a53493698568cd76baea8cc",
+        "Stingray: \"アカエイ Red stingray, Dasyatis akajei\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/493bf6de7b89426a8c82f559d35d9df9",
+        "TigerPrawn: \"クマエビ Green tiger prawn, Penaeus semisulcatus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df",
+        "Trevally: \"ギンガメアジ Bigeye Trevally, Caranx sexfasciatus\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/e2f17dae7d524e05be9d82bd877bfced",
+        "YellowfinTuna: \"キハダ Yellowfin Tuna, Thunnus albacares\" by ffishAsia-and-floraZia, https://sketchfab.com/3d-models/d4eeea976932414d91fc786ce6cec547"
+      ],
+      "installedTo": "Rim3D_Codex/Fish_<Name>, then the codex-models and codex-art steps",
+      "usedFor": "every caught fish (docs/design/fishing.md)",
+      "reinstall": "project files 3rk0iu/boats-pack.tar.gz.part-*, or tools/boats/fish_prep.py on the downloaded scans"
+    },
+    {
+      "name": "CMU motion capture: swimming, getting in and out of a pool",
+      "source": "mocap.cs.cmu.edu, swimmers of subjects 79, 80, 125 and 126, and the climbing and sitting takes behind PoolClimbOut, PoolLadderUp, PoolLadderDown and EdgeSitKick (as FBX from huggingface.co/datasets/gbionics/cmu-fbx)",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-24",
+      "installedTo": "Mocap/clean/Swim*, PoolSitIn, PoolPullOut, PoolLadderIn and PoolLadderOut in the project files, imported like the other cleaned clips (assets/animations.json)",
+      "usedFor": "docs/design/pools.md \"The motions\"",
+      "reinstall": "tools/swim/swim_clips.py, tools/pools/pool_clips.py"
+    },
+    {
+      "name": "Swimming pool pieces and swimwear (our own models)",
+      "source": "tools/pools; surfaces start from Poly Haven and ambientCG scans (list in tools/pools/fetch_scans.py)",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/PL_* and assets/raw/pools (not in Git, in the project files puuo1a/pool-pack.tar.gz), then the codex-models, codex-art, garments-fit and makehuman-garments steps",
+      "usedFor": "docs/design/pools.md",
+      "reinstall": "unpack pool-pack.tar.gz, or run the scripts in tools/pools again"
+    },
+    {
+      "name": "Goods wagons, their loads and the open goods car (our own models)",
+      "source": "tools/wagon/ (wagon.py, make_textures.py) with the boats' and the robotics facility's shared surfaces; from Poly Haven and ambientCG scans",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, PackLoad, Harness, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
+      "usedFor": "docs/design/convoys.md",
+      "reinstall": "unpack project files dprq3q/wagons-pack.tar.gz into Rim3D_Codex, or run the scripts again"
+    },
+    {
+      "name": "ICT-FaceKit (USC Institute for Creative Technologies): the main ways scanned real faces differ",
+      "source": "https://github.com/ICT-VGL/ICT-FaceKit",
+      "licence": "MIT, Copyright (c) 2020 USC Institute for Creative Technologies (the notice is in every file and in assets/people_faces/LICENSE.txt)",
+      "version": "FaceXModel identity shapes 0 to 23",
+      "installedTo": "assets/people_faces/*.target.gz (in Git, 0.7 MB), wrapped onto the MakeHuman head by tools/makehuman/people_faces.py",
+      "usedFor": "docs/design/photoreal-people.md: real face shapes for every person",
+      "reinstall": "already in Git; to make them again: git clone the kit and run tools/makehuman/people_faces.py --kit <folder>"
+    },
+    {
+      "name": "Infinite, 3D Head Scan by Lee Perry-Smith (www.triplegangers.com): the fine relief of a real face",
+      "source": "https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith",
+      "licence": "Creative Commons Attribution 3.0 Unported: name the author wherever the game names its sources (the notice is in assets/people_skin/LICENSE.txt)",
+      "version": "Infinite-Level_02_Disp_NoSmoothUV-4096.jpg",
+      "installedTo": "assets/people_skin/relief.png (in Git, 4 MB), moved onto the MakeHuman head by tools/makehuman/face_relief.py",
+      "usedFor": "docs/design/photoreal-people.md: pores, lip creases and fine lines close up",
+      "reinstall": "already in Git; to make it again: download the folder and run tools/makehuman/face_relief.py"
+    },
+    {
+      "name": "MakeHuman eyebrow cards 001 and 002, made wider",
+      "source": "https://github.com/makehumancommunity/makehuman-assets (base/eyebrows)",
+      "licence": "CC0",
+      "version": "makehuman-data 1.1.1",
+      "installedTo": "assets/people_brows/ (in Git, 0.3 MB), widened by tools/makehuman/brow_card.py",
+      "usedFor": "docs/design/photoreal-people.md: the surface the eyebrows are drawn on",
+      "reinstall": "already in Git; to make them again: run tools/makehuman/brow_card.py"
+    },
+    {
+      "name": "Lava's crust, packed from ambientCG Lava005 and Poly Haven rock_face_03",
+      "source": "https://ambientcg.com/a/Lava005 (displacement), https://polyhaven.com/a/rock_face_03 (displacement)",
+      "licence": "CC0",
+      "version": "2026-12-26",
+      "installedTo": "assets/textures/lava_skin.png (in Git, 1.8 MB), packed by tools/volcano/textures.py",
+      "usedFor": "docs/design/volcano.md: the ropes, plates and grain of cooling lava",
+      "reinstall": "already in Git; to make it again: tools/volcano/textures.py"
+    },
+    {
+      "name": "Bark and earth of the entangling roots, packed from Poly Haven chinese_cedar_bark and brown_mud_leaves_01",
+      "source": "https://polyhaven.com/a/chinese_cedar_bark, https://polyhaven.com/a/brown_mud_leaves_01",
+      "licence": "CC0",
+      "version": "2026-12-28",
+      "installedTo": "assets/textures/root_bark.png and root_soil.png (in Git, 5.4 MB), packed by tools/rootfx/textures.py",
+      "usedFor": "docs/design/abilities.md, Entangling roots: colour, and height in the fourth channel",
+      "reinstall": "already in Git; to make them again: tools/rootfx/textures.py <folder>"
+    },
+    {
+      "name": "The volcano's rock, packed from Poly Haven rocks_ground_08, dark_rock and rock_ground and ambientCG Rock035",
+      "source": "https://polyhaven.com/a/rocks_ground_08, https://polyhaven.com/a/dark_rock, https://polyhaven.com/a/rock_ground, https://ambientcg.com/a/Rock035",
+      "licence": "CC0",
+      "version": "2026-12-27",
+      "installedTo": "assets/textures/volcano_rock_0.png to _2.png (in Git, 9.9 MB), packed by tools/volcano/textures.py --rock",
+      "usedFor": "docs/design/volcano.md: lava rock, obsidian and cinder",
+      "reinstall": "already in Git; to make them again: tools/volcano/textures.py <folder> --rock"
+    },
+    {"name": "BodyParts3D, © The Database Center for Life Science (the bones and muscles of a person)", "source": "BodyParts3D 4.0, https://dbarchive.biosciencedbc.jp/en/bodyparts3d/, by way of the npm packages @somakine/bodyparts3d-musculoskeletal and @dagno/anatomy-model", "licence": "CC BY 4.0 (credit in the game's credits: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0; reworked)", "version": "4.0, 2026-12-27", "installedTo": "nowhere: reworked into the lich, the walking dead, the wraith's hands and what lies in the slimes", "usedFor": "docs/design/undead.md, docs/design/dungeon-monsters.md", "reinstall": "python3 tools/monsters/fetch_anatomy.py <folder>"},
+    {
+      "name": "NVIDIA Kimodo (tool; only the motion made with it is ours to use)",
+      "source": "github.com/nv-tlabs/kimodo; huggingface.co nvidia/Kimodo-SOMA-RP-v1.2, ubaada/kimodo-qwen3-0.6b-adapter, Qwen/Qwen3-Embedding-0.6B",
+      "licence": "code, adapter and Qwen Apache-2.0; model NVIDIA Open Model License (commercial use allowed, NVIDIA claims no ownership of what it makes)",
+      "version": "2026-12-25",
+      "installedTo": "cloud only; the motions in project files 0xse71/kimodo",
+      "usedFor": "docs/design/executions.md (trial of the long spear)",
+      "reinstall": "head of tools/executions/kimodo.py"
     }
   ]
 }

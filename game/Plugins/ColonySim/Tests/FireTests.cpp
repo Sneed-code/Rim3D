@@ -8,6 +8,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Fire.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
@@ -288,6 +289,21 @@ TEST_CASE("Fire: a table burns down to ash") {
     CHECK(f.fire().burntUp() >= 1);
     CHECK(f.sim.filth().cellCount() > 0);
     CHECK(f.runUntil(2 * kSecondsPerHour, [&] { return f.fire().count() == 0; }));
+}
+
+// Soak, home map 500 seed 515 day 4: four cells of wood floor burned for a day and more, with nothing else left on them.
+TEST_CASE("Fire: a fire on a bare wood floor burns the floor away in three hours and goes out") {
+    FireFixture f;
+    const CellPos c{30, 30, 0};
+    f.sim.floors().set(c, f.sim.defs().idOf("Terrain", "WoodFloor"));
+    FIRE_REQUIRE(f.sim.floors().at(c).valid());
+    FIRE_REQUIRE(f.fire().ignite(c));
+    f.run(2 * kSecondsPerHour);
+    CHECK(f.fire().burning(c));  // a floor lasts a while
+    CHECK(f.sim.floors().at(c).valid());
+    CHECK(f.runUntil(3 * kSecondsPerHour, [&] { return f.fire().count() == 0; }));
+    CHECK_FALSE(f.sim.floors().at(c).valid());
+    CHECK(f.fire().burnt(c));
 }
 
 TEST_CASE("Fire: rain keeps a fire from starting in the open and puts out one that is lit, but not under a roof") {

@@ -1,4 +1,5 @@
 #include "ColonySim/Plants.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/TerrainDress.h"
 
 #include "ColonySim/Clock.h"
@@ -16,6 +17,7 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr float kPlantsNoiseCell = 40.0f;   // metres between soil patches
 constexpr float kPlantsForestCell = 48.0f;  // metres between forest and meadow patches
+constexpr uint64_t kPlantsForestSalt = 0x666F72657374ULL;
 constexpr float kPlantsGravelBelow = 0.28f;
 constexpr float kPlantsRichAbove = 0.78f;
 
@@ -65,6 +67,7 @@ Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std
     if (const Def* rules = defs.find("Rules", "PlantRules")) {
         growStartHour_ = static_cast<int>(rules->numberAt("growHours", 0, growStartHour_));
         growEndHour_ = static_cast<int>(rules->numberAt("growHours", 1, growEndHour_));
+        regrowHours_ = std::max(1.0, rules->number("regrowHours", regrowHours_));
     }
     const Def* biomeDef = defs.find("Biomes", biome);
     kindOfDef_.assign(defs.size(), -1);
@@ -137,7 +140,17 @@ Plants::Plants(const Map& map, const DefDatabase& defs, uint64_t seed, const std
             patches.denseTrees = biomeDef->number("forestPatches.denseTrees", patches.denseTrees);
             patches.cellMetres = static_cast<float>(std::max(1.0, biomeDef->number("forestPatches.cellMetres", patches.cellMetres)));
         }
-        generate(seed, biomeDef->number("plantDensity", 0.0), patches, dress);
+        seed_ = seed;
+        density_ = biomeDef->number("plantDensity", 0.0);
+        patches_ = patches;
+        dress_ = dress;
+        for (const Kind& k : kinds_) {
+            if (k.commonality > 0.0) {
+                const double life = static_cast<double>(k.lifespanHours);
+                shortestLife_ = shortestLife_ > 0.0 ? std::min(shortestLife_, life) : life;
+            }
+        }
+        generate(seed, density_, patches);
     }
 }
 
@@ -160,6 +173,10 @@ float Plants::fertility(CellPos c) const {
 }
 
 DefId Plants::defAt(CellPos c) const {
+    if (c.level == kTopLevel) {
+        const TopTree* tree = topTree(c);
+        return tree != nullptr ? tree->def : DefId{};
+    }
     const uint16_t k = kind_[indexOf(c)];
     return k == 0 ? DefId{} : kinds_[static_cast<size_t>(k) - 1].def;
 }
@@ -181,6 +198,10 @@ uint64_t Plants::cellHash(size_t i) const {
 }
 
 void Plants::set(size_t i, uint16_t kind, uint32_t growth, uint32_t age) {
+    if (natural_ && !growing_ && kind != kind_[i] && kind_[i] != 0 && kinds_[static_cast<size_t>(kind_[i]) - 1].isTree) {
+        ++treesTouched_;
+    }
+    touch(i);
     if (kind_[i] != 0) {
         hash_ ^= cellHash(i);
         --count_;
@@ -225,12 +246,16 @@ void Plants::setDamage(size_t i, uint16_t damage) {
     if (kind_[i] == 0) {
         return;
     }
+    touch(i);
     hash_ ^= cellHash(i);
     damage_[i] = damage;
     hash_ ^= cellHash(i);
 }
 
 int Plants::maxHitPoints(CellPos c) const {
+    if (const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr) {
+        return kinds_[static_cast<size_t>(kindOfDef(tree->def))].maxHitPoints;
+    }
     if (!map_.onGround(c) || !has(c)) {
         return 0;
     }
@@ -239,10 +264,19 @@ int Plants::maxHitPoints(CellPos c) const {
 
 int Plants::hitPoints(CellPos c) const {
     const int most = maxHitPoints(c);
+    if (const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr) {
+        return std::max(0, most - tree->damage);
+    }
     return most <= 0 ? 0 : std::max(0, most - static_cast<int>(damage_[indexOf(c)]));
 }
 
 bool Plants::damage(CellPos c, int amount) {
+    if (const TopTree* tree = c.level == kTopLevel && amount > 0 ? topTree(c) : nullptr) {
+        const int now = tree->damage + amount;
+        const bool dead = now >= maxHitPoints(c);
+        setTopTree(topCells_.at(map_.index(c)), dead ? -1 : now);
+        return dead;
+    }
     if (amount <= 0 || !map_.onGround(c) || !has(c)) {
         return false;
     }
@@ -257,6 +291,9 @@ bool Plants::damage(CellPos c, int amount) {
 }
 
 bool Plants::isTree(CellPos c) const {
+    if (c.level == kTopLevel) {
+        return has(c);
+    }
     return map_.onGround(c) && has(c) && kinds_[static_cast<size_t>(kind_[indexOf(c)]) - 1].isTree;
 }
 
@@ -306,6 +343,13 @@ bool Plants::trunkOf(CellPos c, float& x, float& y, float& radius, float& height
     if (!isTree(c)) {
         return false;
     }
+    if (const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr) {
+        x = tree->x;
+        y = tree->y;
+        radius = tree->radius;
+        height = tree->height;
+        return true;
+    }
     const size_t i = indexOf(c);
     const Kind& k = kinds_[static_cast<size_t>(kind_[i]) - 1];
     stemPoint(static_cast<int>(i), c.x, c.y, x, y);
@@ -315,7 +359,114 @@ bool Plants::trunkOf(CellPos c, float& x, float& y, float& radius, float& height
     return true;
 }
 
+// ---- Trees of the floating tops ----------------------------------------------------------------
+
+const Plants::TopTree* Plants::topTree(CellPos c) const {
+    if (topCells_.empty() || !map_.surface(c)) {
+        return nullptr;
+    }
+    const auto it = topCells_.find(map_.index(c));
+    return it == topCells_.end() || topTrees_[static_cast<size_t>(it->second)].gone ? nullptr : &topTrees_[static_cast<size_t>(it->second)];
+}
+
+void Plants::attachTopTrees(Map* map, const std::vector<DefId>& woods) {
+    static_assert(kTopLevel == Map::kSkyLevel);
+    tops_ = map;
+    topTrees_.clear();
+    topCells_.clear();
+    topHash_ = 0;
+    if (map == nullptr || !map->hasSkyLevel()) {
+        return;
+    }
+    for (const SkyTree& t : map->skyRocks().trees()) {
+        const DefId def = t.kind < woods.size() ? woods[t.kind] : DefId{};
+        const int k = kindOfDef(def);
+        TopTree tree;
+        tree.def = def;
+        tree.x = t.x;
+        tree.y = t.y;
+        tree.radius = t.trunkM;
+        tree.height = k < 0 ? 3.0f : kinds_[static_cast<size_t>(k)].trunkHeight * t.scale;
+        tree.gone = k < 0;  // data without such a plant: it stands there, and can't be felled
+        const int number = static_cast<int>(topTrees_.size());
+        topTrees_.push_back(tree);
+        const CellPos foot{static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), kTopLevel};
+        const int wide = t.kind == 0 ? 1 : 0;  // as the map lays it: the giant's roots take the cells round it
+        for (int dy = -wide; dy <= wide && k >= 0; ++dy) {
+            for (int dx = -wide; dx <= wide; ++dx) {
+                const CellPos c{foot.x + dx, foot.y + dy, kTopLevel};
+                if (map_.surface(c) && map_.passage(c) == Passage::Blocked && map_.buildingAt(c) == kNoEntity) {
+                    topCells_.emplace(map_.index(c), number);
+                }
+            }
+        }
+    }
+}
+
+std::vector<CellPos> Plants::topTreeCells(CellPos c) const {
+    std::vector<CellPos> out;
+    const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr;
+    if (tree == nullptr) {
+        return out;
+    }
+    const int number = topCells_.at(map_.index(c));
+    const CellPos foot{static_cast<int>(std::floor(tree->x)), static_cast<int>(std::floor(tree->y)), kTopLevel};
+    out.push_back(foot);
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{foot.x + dx, foot.y + dy, kTopLevel};
+            const auto it = map_.inBounds(n) ? topCells_.find(map_.index(n)) : topCells_.end();
+            if (it != topCells_.end() && it->second == number && !(n == foot)) {
+                out.push_back(n);
+            }
+        }
+    }
+    return out;
+}
+
+void Plants::setTopTree(int number, int damage) {
+    TopTree& tree = topTrees_[static_cast<size_t>(number)];
+    const auto mixed = [&] { return tree.gone || tree.damage != 0 ? splitMix64((static_cast<uint64_t>(number) << 32) ^ (tree.gone ? 0xFFFFFFFFULL : static_cast<uint64_t>(tree.damage))) : 0; };
+    const CellPos foot{static_cast<int>(std::floor(tree.x)), static_cast<int>(std::floor(tree.y)), kTopLevel};
+    const std::vector<CellPos> cells = topTreeCells(foot);
+    topHash_ ^= mixed();
+    tree.gone = damage < 0;
+    tree.damage = std::max(0, damage);
+    topHash_ ^= mixed();
+    if (tree.gone) {
+        for (const CellPos& c : cells) {
+            tops_->setSkyTree(c, false);
+        }
+        ++topTreeChanges_;
+    }
+}
+
+std::vector<SkyTreeRecord> Plants::topTreeRecords() const {
+    std::vector<SkyTreeRecord> out;
+    for (size_t i = 0; i < topTrees_.size(); ++i) {
+        const TopTree& tree = topTrees_[i];
+        if (kindOfDef(tree.def) >= 0 && (tree.gone || tree.damage > 0)) {
+            out.push_back({static_cast<int>(i), tree.gone ? -1 : tree.damage});
+        }
+    }
+    return out;
+}
+
+bool Plants::restoreTopTrees(const std::vector<SkyTreeRecord>& records) {
+    for (const SkyTreeRecord& r : records) {
+        if (r.tree < 0 || static_cast<size_t>(r.tree) >= topTrees_.size() || topTrees_[static_cast<size_t>(r.tree)].gone || r.damage < -1) {
+            return false;
+        }
+        setTopTree(r.tree, r.damage);
+    }
+    return true;
+}
+
 void Plants::remove(CellPos c) {
+    if (c.level == kTopLevel && topTree(c) != nullptr) {
+        setTopTree(topCells_.at(map_.index(c)), -1);
+        return;
+    }
     if (map_.onGround(c)) {
         set(indexOf(c), 0, 0, 0);
     }
@@ -335,23 +486,49 @@ size_t Plants::countOf(DefId def) const {
     return k < 0 ? 0 : static_cast<size_t>(std::count(kind_.begin(), kind_.end(), static_cast<uint16_t>(k + 1)));
 }
 
-void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
+void Plants::growHourSlice(int hourOfDay, int slice, int slices, int64_t hour) {
     const bool growing = hourOfDay >= growStartHour_ && hourOfDay < growEndHour_;
     const size_t begin = kind_.size() * static_cast<size_t>(slice) / static_cast<size_t>(slices);
     const size_t end = kind_.size() * static_cast<size_t>(slice + 1) / static_cast<size_t>(slices);
+    if (natural_) {
+        if (slices == PlantChanges::kSlices || slices == 1) {
+            const size_t first = slices == 1 ? 0 : static_cast<size_t>(slice);
+            const size_t last = slices == 1 ? hours_.size() : first + 1;
+            for (size_t s = first; s < last; ++s) {
+                ++hours_[s];
+                growingHours_[s] += growing ? 1 : 0;
+            }
+        } else {
+            natural_ = false;
+        }
+    }
+    growing_ = true;
+    const bool sprouts = growing && sprouting_ && density_ > 0.0 && shortestLife_ > 0.0;
     for (size_t i = begin; i < end; ++i) {
         if (kind_[i] == 0) {
+            if (sprouts && fertility_[i] > 0.0f) {
+                sprout(i, hour);
+            }
             continue;
         }
         // No light under an upper floor: whatever was there dies. Nor does anything grow up through a floor indoors.
         const CellPos cell{static_cast<int>(i % static_cast<size_t>(map_.width())), static_cast<int>(i / static_cast<size_t>(map_.width())), 0};
         if (underUpperFloor(cell) ||
             (floored_ && map_.roof(cell) != Roof::None && map_.buildingAt(cell) == kNoEntity && floored_(i))) {
+            if (natural_) {
+                touched_[i] = true;
+            }
             set(i, 0, 0, 0);
             continue;
         }
         const Kind& k = kinds_[static_cast<size_t>(kind_[i]) - 1];
         const uint32_t age = age_[i] + 1;
+        uint32_t naturalGrowth = growth_[i];
+        uint32_t naturalAge = age_[i];
+        const bool own = natural_ && !touched_[i];
+        if (own) {
+            naturalHours(i, 1, growing ? 1 : 0, naturalGrowth, naturalAge);
+        }
         if (age >= k.lifespanHours) {
             set(i, 0, 0, 0);
             continue;
@@ -366,13 +543,190 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
             const uint64_t step = static_cast<uint64_t>(std::llround(k.growthPerHour * rate * growthTuning_));
             growth = static_cast<uint32_t>(std::min<uint64_t>(kPlantFullGrowth, growth + step));
         }
+        if (own && growth != naturalGrowth) {
+            touched_[i] = true;  // warmth, a lamp, a pot: it goes its own way from here
+        }
         set(i, kind_[i], growth, age);
+    }
+    growing_ = false;
+}
+
+bool Plants::naturalHours(size_t i, uint32_t hours, uint32_t growing, uint32_t& growth, uint32_t& age) const {
+    const Kind& k = kinds_[static_cast<size_t>(kind_[i]) - 1];
+    if (hours > 0 && static_cast<uint64_t>(age) + hours >= k.lifespanHours) {
+        return false;
+    }
+    age += hours;
+    if (growing > 0 && growth < kPlantFullGrowth && fertility_[i] >= k.fertilityMin) {
+        const double rate = std::max(0.0, 1.0 + (static_cast<double>(fertility_[i]) - 1.0) * k.fertilitySensitivity);
+        const uint64_t step = static_cast<uint64_t>(std::llround(k.growthPerHour * rate * growthTuning_));
+        growth = static_cast<uint32_t>(std::min<uint64_t>(kPlantFullGrowth, growth + step * growing));
+    }
+    return true;
+}
+
+void Plants::beginNatural() {
+    natural_ = true;
+    origin_ = hash();
+    treesTouched_ = 0;
+    touched_.assign(kind_.size(), false);
+    hours_.assign(static_cast<size_t>(PlantChanges::kSlices), 0);
+    growingHours_.assign(static_cast<size_t>(PlantChanges::kSlices), 0);
+}
+
+bool Plants::changes(PlantChanges& out) const {
+    if (!natural_) {
+        return false;
+    }
+    out.origin = origin_;
+    out.hours = hours_;
+    out.growing = growingHours_;
+    out.plants.clear();
+    out.bare.clear();
+    for (size_t i = 0; i < touched_.size(); ++i) {
+        if (!touched_[i]) {
+            continue;
+        }
+        if (kind_[i] == 0) {
+            out.bare.push_back(static_cast<uint32_t>(i));
+        } else {
+            out.plants.push_back(PlantRecord{static_cast<int>(i), kinds_[static_cast<size_t>(kind_[i]) - 1].def, growth_[i], age_[i], damage_[i]});
+        }
+    }
+    return true;
+}
+
+bool Plants::restoreChanges(const PlantChanges& in, bool& sameLand) {
+    const size_t slices = static_cast<size_t>(PlantChanges::kSlices);
+    if (in.hours.size() != slices || in.growing.size() != slices) {
+        return false;
+    }
+    // A layer something was already done to since the seed made it is not the one the changes belong to.
+    sameLand = natural_ && hash() == in.origin;
+    beginNatural();
+    origin_ = in.origin;
+    hours_ = in.hours;
+    growingHours_ = in.growing;
+    bulkTrunks_ = trunks_ != nullptr;
+    growing_ = true;  // nothing here is a touch but what the save says
+    const auto done = [this](bool ok) {
+        growing_ = false;
+        if (trunks_ != nullptr) {
+            bulkTrunks_ = false;
+            attachTrunks(trunks_);
+        }
+        return ok;
+    };
+    for (const uint32_t cell : in.bare) {
+        if (cell >= kind_.size()) {
+            return done(false);
+        }
+        touched_[cell] = true;
+        set(cell, 0, 0, 0);
+    }
+    for (const PlantRecord& r : in.plants) {
+        const int k = kindOfDef(r.def);
+        if (k < 0 || r.cell < 0 || static_cast<size_t>(r.cell) >= kind_.size() || touched_[static_cast<size_t>(r.cell)] || r.growth > kPlantFullGrowth ||
+            r.damage >= static_cast<uint32_t>(kinds_[static_cast<size_t>(k)].maxHitPoints)) {
+            return done(false);
+        }
+        touched_[static_cast<size_t>(r.cell)] = true;
+        set(static_cast<size_t>(r.cell), 0, 0, 0);
+        set(static_cast<size_t>(r.cell), static_cast<uint16_t>(k + 1), r.growth, r.ageHours);
+        setDamage(static_cast<size_t>(r.cell), static_cast<uint16_t>(r.damage));
+    }
+    for (size_t s = 0; s < slices; ++s) {
+        const size_t end = kind_.size() * (s + 1) / slices;
+        for (size_t i = kind_.size() * s / slices; i < end; ++i) {
+            if (kind_[i] == 0 || touched_[i]) {
+                continue;
+            }
+            uint32_t growth = growth_[i];
+            uint32_t age = age_[i];
+            if (naturalHours(i, hours_[s], growingHours_[s], growth, age)) {
+                set(i, kind_[i], growth, age);
+            } else {
+                set(i, 0, 0, 0);
+            }
+        }
+    }
+    return done(true);
+}
+
+double Plants::forestAt(int x, int y) const {
+    // Trees come in forests and meadows: the share of trees swings between 0.2 and 1.8
+    // times the biome's. A biome with `forestPatches` has open ground (few trees, the bushes and
+    // grass stay) and dense forest instead, with a 6 m edge between them.
+    const uint64_t forestSeed = splitMix64(seed_ ^ kPlantsForestSalt);
+    if (!patches_.set) {
+        return 0.2 + 1.6 * static_cast<double>(plantsNoise(forestSeed, x, y, kPlantsForestCell));
+    }
+    const float n = plantsNoise(forestSeed, x, y, patches_.cellMetres);
+    const float edge = 6.0f / patches_.cellMetres * 0.25f;  // noise change across about 6 m
+    const float t = std::clamp((n - openBelow_) / (2.0f * edge) + 0.5f, 0.0f, 1.0f);
+    return patches_.openTrees + (patches_.denseTrees - patches_.openTrees) * static_cast<double>(t);
+}
+
+double Plants::wildWeights(int x, int y, float fertility, double forest, std::vector<double>& weight) const {
+    const CellCover cover = dress_ ? dress_->cover({x, y}) : CellCover{};
+    weight.resize(kinds_.size());
+    double total = 0.0;
+    for (size_t k = 0; k < kinds_.size(); ++k) {
+        const Kind& kind = kinds_[k];
+        weight[k] = fertility >= kind.fertilityMin ? kind.commonality * (kind.isTree ? forest : 1.0) : 0.0;
+        if (kind.habitat >= 0 && weight[k] > 0.0) {
+            weight[k] *= dress_->commonality(kind.habitat, cover);
+        }
+        total += weight[k];
+    }
+    return total;
+}
+
+// A bare cell in growing light. Which cells carry a plant is fixed by the seed (`density` of them), so ground that was
+// always bare stays bare. A kind comes up the seldomer the longer it lives, so that in the long run each has the share of
+// the ground that the biome's list gives it.
+void Plants::sprout(size_t i, int64_t hour) {
+    const uint64_t own = splitMix64(splitMix64(seed_ ^ 0x7370726F7574ULL) ^ static_cast<uint64_t>(i));
+    const double carries = density_ * std::min(1.0, static_cast<double>(fertility_[i]));
+    if (static_cast<double>(own >> 32) >= carries * 4294967296.0) {
+        return;
+    }
+    // Growing hours only: the wait is counted over the whole day.
+    const double share = static_cast<double>(std::max(1, growEndHour_ - growStartHour_)) / 24.0;
+    const uint64_t roll = splitMix64(own ^ (static_cast<uint64_t>(hour) * 0x9E3779B97F4A7C15ULL));
+    if (static_cast<double>(roll >> 32) * regrowHours_ * share >= 4294967296.0) {
+        return;
+    }
+    const int width = map_.width();
+    const int x = static_cast<int>(i % static_cast<size_t>(width));
+    const int y = static_cast<int>(i / static_cast<size_t>(width));
+    const PlantSprout allowed = sprouting_(i);
+    if (allowed == PlantSprout::Nothing || underUpperFloor(CellPos{x, y, 0})) {
+        return;
+    }
+    const double total = wildWeights(x, y, fertility_[i], forestAt(x, y), sproutWeight_);
+    if (total <= 0.0) {
+        return;
+    }
+    double pick = static_cast<double>(roll & 0xFFFFFFFFULL) / 4294967296.0 * total;
+    for (size_t k = 0; k < kinds_.size(); ++k) {
+        const double rate = sproutWeight_[k] * shortestLife_ / static_cast<double>(kinds_[k].lifespanHours);
+        if (rate > 0.0 && pick < rate) {
+            if (allowed == PlantSprout::All || !kinds_[k].isTree) {
+                if (natural_) {
+                    touched_[i] = true;  // not one the seed put there: saved by itself
+                }
+                set(i, static_cast<uint16_t>(k + 1), kPlantFullGrowth / 20, 0);
+            }
+            return;
+        }
+        pick -= rate;
     }
 }
 
-void Plants::generate(uint64_t seed, double density, const ForestPatches& patches, const TerrainDress* dress) {
+void Plants::generate(uint64_t seed, double density, const ForestPatches& patches) {
     Rng rng(splitMix64(seed ^ 0x706C616E74ULL), 7);
-    const uint64_t forestSeed = splitMix64(seed ^ 0x666F72657374ULL);
+    const uint64_t forestSeed = splitMix64(seed ^ kPlantsForestSalt);
     // Forest patches: the noise value below which ground is open, taken from this map's own noise so the
     // open share is what the biome asks for.
     float openBelow = 0.0f;
@@ -394,6 +748,7 @@ void Plants::generate(uint64_t seed, double density, const ForestPatches& patche
             openBelow = *nth;
         }
     }
+    openBelow_ = openBelow;
     std::vector<double> weight(kinds_.size());
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
@@ -408,28 +763,7 @@ void Plants::generate(uint64_t seed, double density, const ForestPatches& patche
             if (static_cast<double>(rng.next()) >= chance * 4294967296.0) {
                 continue;
             }
-            // Trees come in forests and meadows: the share of trees swings between 0.2 and 1.8
-            // times the biome's. A biome with `forestPatches` has open ground (few trees, the bushes and
-            // grass stay) and dense forest instead, with a 6 m edge between them.
-            double forest = 0.0;
-            if (patches.set) {
-                const float n = plantsNoise(forestSeed, x, y, patches.cellMetres);
-                const float edge = 6.0f / patches.cellMetres * 0.25f;  // noise change across about 6 m
-                const float t = std::clamp((n - openBelow) / (2.0f * edge) + 0.5f, 0.0f, 1.0f);
-                forest = patches.openTrees + (patches.denseTrees - patches.openTrees) * static_cast<double>(t);
-            } else {
-                forest = 0.2 + 1.6 * static_cast<double>(plantsNoise(forestSeed, x, y, kPlantsForestCell));
-            }
-            const CellCover weights = dress ? dress->cover({x, y}) : CellCover{};
-            double total = 0.0;
-            for (size_t k = 0; k < kinds_.size(); ++k) {
-                const Kind& kind = kinds_[k];
-                weight[k] = fertility >= kind.fertilityMin ? kind.commonality * (kind.isTree ? forest : 1.0) : 0.0;
-                if (kind.habitat >= 0 && weight[k] > 0.0) {
-                    weight[k] *= dress->commonality(kind.habitat, weights);
-                }
-                total += weight[k];
-            }
+            const double total = wildWeights(x, y, fertility, forestAt(x, y), weight);
             if (total <= 0.0) {
                 continue;
             }
@@ -486,6 +820,7 @@ bool Plants::restore(const std::vector<PlantRecord>& records) {
     std::fill(damage_.begin(), damage_.end(), uint16_t{0});
     count_ = 0;
     hash_ = 0;
+    natural_ = false;  // where these came from isn't known
     bulkTrunks_ = trunks_ != nullptr;  // the trunks follow at the end, all at once
     for (const PlantRecord& r : records) {
         const int k = kindOfDef(r.def);

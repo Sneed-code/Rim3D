@@ -40,6 +40,7 @@ enum class ESoundMix : uint8
 	Ambience,
 	Voices,
 	Music,
+	Interface,  // menus, letters, quests
 	Count,
 };
 
@@ -58,6 +59,19 @@ public:
 	/** A one-shot that has handed its last sample to the audio device (a loop never is). */
 	bool IsDone() const { return !bLoop && (!Clip || Cursor.load() >= Clip->Samples.Num()); }
 
+	/**
+	 * How fast it turns, like a record under a hand: 0 runs it down to nothing where it is, 1 lets it come up to speed again from there. Eased
+	 * over a third of a second as it is played; at once (`bNow`) for one that starts out held. For stopped time.
+	 */
+	void SetTurning(float Share, bool bNow = false)
+	{
+		Turning = Share;
+		if (bNow)
+		{
+			Turn = Share;
+		}
+	}
+
 	/** Samples handed to the audio device so far (the smoke test calls OnGeneratePCMAudio itself). */
 	int64 GetSamplesOut() const { return SamplesOut.load(); }
 
@@ -67,6 +81,12 @@ private:
 	bool bWide = false;
 	std::atomic<int64> Cursor{0};
 	std::atomic<int64> SamplesOut{0};
+	std::atomic<float> Turning{1.0f};
+	/** The audio thread's own: how fast it turns now, and how far it is between two frames. */
+	float Turn = 1.0f;
+	double Between = 0.0;
+
+	void GenerateBent(int16* Out, int32 NumSamples);
 };
 
 /** One thing being played or waiting for a voice, for the smoke test and the debug readout. */
@@ -119,11 +139,13 @@ public:
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
+	/** The same for a blow: louder with `Hard` (the root of the energy in it, joules), deeper with the weight behind it. */
+	bool PlayBlow(const FString& Cue, const FVector& Location, float Hard, float Kg, float Share = 1.0f);
 	/** What the ground at a world place (cm) sounds like underfoot: Stone, Wood, Steel, Sand, Water or Dirt (falling debris). */
 	FString SurfaceAt(const FVector& Location, int32 Level);
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
-	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. */
-	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f);
+	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. `Pitch` above 0 bends it (an engine's revs). */
+	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f, float Pitch = 0.0f);
 	/** Stops every HoldLoop loop now (the crash intro when it ends). */
 	void StopHeldLoops();
 
@@ -247,6 +269,12 @@ private:
 		/** The cut files; empty plays the tone. */
 		TArray<TSharedPtr<const FSoundClip>> Clips;
 		TSharedPtr<const FSoundClip> Tone;
+		/** The clip played last: the next one is always another. */
+		mutable int32 LastClip = INDEX_NONE;
+		/** Older recordings kept beside Astra's as another voice (`older`: the share of people and things that have it). */
+		TArray<TSharedPtr<const FSoundClip>> OldClips;
+		float OldShare = 0.0f;
+		mutable int32 LastOldClip = INDEX_NONE;
 	};
 
 	/** Something that should be heard: a one-shot until its clip ends, or a loop until stopped. */
@@ -280,6 +308,10 @@ private:
 		colony::SoundVoice VoiceKind = colony::SoundVoice::None;
 		float TargetGain = 1.0f;
 		bool bDead = false;
+		/** Held with the world while time is stopped (docs/design/abilities.md "Time stop: the sound"). */
+		bool bStill = false;
+		/** What the free one starts farther off begins, and then hangs with the rest: this many real seconds are left of its beginning (below 0: it goes on). */
+		float HangsIn = -1.0f;
 		/** Kept alive by the snapshot (machines, beds), not by events: stops when a scan no longer sees it. */
 		bool bScanned = false;
 		bool bSeen = false;
@@ -303,6 +335,8 @@ private:
 	{
 		int32 Sound = -1;
 		double LastHitAt = -1.0e9;
+		/** Its last grunt at its own blow, shout, gasp and grunt behind a guard (SoundVoice::Effort, Anger, Fear, Guard). */
+		double LastMoodAt[4] = {-1.0e9, -1.0e9, -1.0e9, -1.0e9};
 		/** The clip the pawn is saying, from when (real seconds, as it leaves the mouth) and at what pitch: lip sync
 		 *  reads this, not the sound, so a pawn out of hearing (its sound dropped) still moves its lips. */
 		TSharedPtr<const FSoundClip> SaidClip;
@@ -316,11 +350,15 @@ private:
 		FString Open;
 		FString Close;
 		FString Loop;
+		/** Buildings that live (`life`: the brood mounds' hum), sounding as long as they stand. */
+		FString Life;
 		FString Idle;
 		FString Step;
 		/** Projectiles: what it sounds like passing the ears (`flyby`), and a shell's whistle as it comes down (`incoming`). */
 		FString Flyby;
 		FString Incoming;
+		/** Bullets faster than sound: their crack, heard over the whiz when they pass within arm's reach (`snap`). */
+		FString Snap;
 	};
 
 	/** A work sound repeating while its pawn works (sound.md "Every weapon, surface and job"). */
@@ -350,6 +388,9 @@ private:
 	void PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, const FVector& Location);
 	/** Stops a sound with a fade (40 ms: no click), leaving its voice to finish the fade. */
 	void CutSound(int32 Index, float FadeSeconds = 0.04f);
+	/** Stopped time: what sounds in the world runs down and waits, and comes up to speed again when time goes on. */
+	void UpdateStoppedTime(float OwnDelta);
+	bool IsFreeSound(const FSound& Sound) const;
 	void UpdateLovin();
 	void UpdateBirds(const colony::Sim& Sim, const colony::Snapshot& Snap);
 	void UpdateScape(const colony::Sim& Sim, const colony::Snapshot& Snap, const USimSubsystem& Source, float Delta);
@@ -360,13 +401,19 @@ private:
 	void UpdateEnvironment(const colony::Sim& Sim);
 	USoundAttenuation* SpatialFor(const FCue& Cue);
 	colony::SoundGender GenderOf(colony::Entity Thing) const;
-	int32 AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay = 0.0);
+	/** Its race, and whether it is a child (no cries), for the voices (docs/design/voices.md). */
+	colony::SoundPerson PersonOf(colony::Entity Thing) const;
+	/** How high this one speaks within its race: by its height, and a little of its own. */
+	float VoicePitchOf(colony::Entity Thing) const;
+	int32 AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay = 0.0, uint64 By = 0);
 	void UpdateWorkBeats(const colony::Snapshot& Snap);
 	void UpdateFlybys(const colony::Snapshot& Snap, const USimSubsystem& Source);
 	/** The pawn the player walks as in direct mode (its own steps are not heard), else none. */
 	colony::Entity ControlledPawn() const;
 	void StopSound(int32 Index);
 	void ResetForSim();
+	/** What is remembered by thing number, which another map gives to other things. */
+	void ForgetThings();
 	void UpdateEars();
 	void ReadSnapshot(const USimSubsystem& Bridge, float Delta);
 	void UpdateSteps(const colony::Sim& Sim, const colony::Snapshot& Snap, const USimSubsystem& Bridge, float Delta);
@@ -379,6 +426,7 @@ private:
 		FString Cue;
 		FVector Location = FVector::ZeroVector;
 		float Gain = 1.0f;
+		float Pitch = 0.0f;  // 0: as the cue has it
 		double Until = 0.0;
 	};
 	TMap<uint64, FHeldLoop> HeldLoops;
@@ -390,7 +438,8 @@ private:
 	colony::DefId DefOfEntity(colony::Entity Thing) const;
 	bool EntityLocation(colony::Entity Thing, FVector& Out) const;
 	float GroupVolume(ESoundMix Group) const;
-	TSharedPtr<const FSoundClip> PickClip(const FCue& Cue);
+	/** One of the cue's takes. `By` is who or what makes the sound (0: nobody in particular), for cues with an older voice too. */
+	TSharedPtr<const FSoundClip> PickClip(const FCue& Cue, uint64 By = 0);
 	const FDefSounds& SoundsOfDef(colony::DefId Def);
 	FString StepCueAt(const colony::Sim& Sim, const colony::CellPos& Cell);
 
@@ -434,6 +483,7 @@ private:
 	colony::CellPos EarCell;
 	bool bEarsOnMap = false;
 	int32 SeenGeneration = -1;
+	int32 SeenLand = -1;
 	int32 PlaysTotal = 0;
 	int32 Dropped = 0;
 	int32 MaxVoicesInUse = 0;
@@ -465,7 +515,11 @@ private:
 	FString LastWeatherLoop;
 	int32 Environment = -1;
 	TMap<uint32, FPawnVoice> PawnVoices;
+	/** When anyone last shouted in anger or gasped in fear. */
+	double LastMoodAnyone = -1.0e9;
 	double Now = 0.0;
+	bool bTimeStopped = false;
+	colony::Entity StoppedFree = colony::kNoEntity;  // for whom it isn't
 
 	// Snapshot-driven sounds, by entity number.
 	TMap<uint32, float> StepDistance;

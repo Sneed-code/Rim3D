@@ -23,7 +23,8 @@ Rot4 siteGenTurn(Rot4 r, int quarters) { return static_cast<Rot4>((static_cast<i
 
 class SiteDrawing {
 public:
-    SiteDrawing(const DefDatabase& defs, const Def& kind, uint64_t seed) : defs_(defs), kind_(kind), seed_(seed), rng_(seed ^ 0x736974656765ULL) {}
+    SiteDrawing(const DefDatabase& defs, const Def& kind, uint64_t seed, const SitePlanWants& wants)
+        : defs_(defs), kind_(kind), seed_(seed), wants_(wants), rng_(seed ^ 0x736974656765ULL) {}
 
     bool draw(SitePlan& out) {
         plan_ = SitePlan{};
@@ -46,6 +47,9 @@ public:
         measure();
         if (plan_.rooms.empty()) {
             return false;
+        }
+        if (!showUses()) {
+            return false;  // drawn again
         }
         for (size_t i = 0; i < plan_.rooms.size(); ++i) {
             furnish(i, false);
@@ -77,6 +81,7 @@ private:
     const DefDatabase& defs_;
     const Def& kind_;
     uint64_t seed_;
+    const SitePlanWants& wants_;
     Rng rng_;
     SitePlan plan_;
     std::vector<uint8_t> taken_;  // by cell: 1 a prop that blocks, 2 a trap, 4 kept free (a clue, loot, a post)
@@ -115,6 +120,83 @@ private:
         return static_cast<int>(plan_.rooms.size()) - 1;
     }
 
+    // What a quest wants used goes in before anything else: against a wall of its room, the floor before it kept clear.
+    bool showUses() {
+        for (const SitePlanWants::Use& use : wants_.uses) {
+            struct Spot {
+                CellPos cell;
+                Rot4 rot;
+                Fit fit;
+                CellRect clear;
+            };
+            std::vector<Spot> spots;
+            for (const SiteRoom& r : plan_.rooms) {
+                for (int t = 0; t < 4 && r.role == use.room; ++t) {
+                    const Rot4 rot = static_cast<Rot4>(t);
+                    const Fit f = sizeOf(use.thing, rot);
+                    for (int y = r.rect.minY; y + f.sizeY <= r.rect.minY + r.rect.sizeY; ++y) {
+                        for (int x = r.rect.minX; x + f.sizeX <= r.rect.minX + r.rect.sizeX; ++x) {
+                            const int fx = kSiteGenStepX[t];
+                            const int fy = kSiteGenStepY[t];
+                            const CellRect clear{fx > 0 ? x + f.sizeX : fx < 0 ? x - kSiteUseClear : x, fy > 0 ? y + f.sizeY : fy < 0 ? y - kSiteUseClear : y,
+                                                 fx != 0 ? kSiteUseClear : f.sizeX, fy != 0 ? kSiteUseClear : f.sizeY, 0};
+                            if (fits(x, y, f) && backed(x, y, f, rot) && allFloor(clear)) {
+                                spots.push_back(Spot{CellPos{x, y, 0}, rot, f, clear});
+                            }
+                        }
+                    }
+                }
+            }
+            shuffle(spots);
+            // Room beside it for whoever watches (a scene's camera, docs/design/scenes.md): first the places with open floor
+            // to its left, where such a thing is made to be looked at from.
+            std::stable_partition(spots.begin(), spots.end(), [&](const Spot& s) {
+                const int fx = kSiteGenStepX[static_cast<int>(s.rot)];
+                const int fy = kSiteGenStepY[static_cast<int>(s.rot)];
+                const int leftX = fy;
+                const int leftY = -fx;
+                for (int side = 1; side <= kSiteUseClear; ++side) {
+                    const int x = leftX > 0 ? s.cell.x + s.fit.sizeX - 1 + side : leftX < 0 ? s.cell.x - side : fx > 0 ? s.cell.x + s.fit.sizeX - 1 : s.cell.x;
+                    const int y = leftY > 0 ? s.cell.y + s.fit.sizeY - 1 + side : leftY < 0 ? s.cell.y - side : fy > 0 ? s.cell.y + s.fit.sizeY - 1 : s.cell.y;
+                    if (plan_.at(x, y) != SiteCell::Floor) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+            bool stands = false;
+            for (const Spot& spot : spots) {
+                SiteProp p;
+                p.def = use.thing;
+                p.use = use.id;
+                p.cell = spot.cell;
+                p.rot = spot.rot;
+                p.sizeX = spot.fit.sizeX;
+                p.sizeY = spot.fit.sizeY;
+                if (put(p)) {
+                    take(spot.clear.minX, spot.clear.minY, Fit{spot.clear.sizeX, spot.clear.sizeY}, 4, true);
+                    stands = true;
+                    break;
+                }
+            }
+            if (!stands) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool allFloor(const CellRect& r) const {
+        for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+            for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                if (plan_.at(x, y) != SiteCell::Floor || taken_[idx(x, y)] != 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     // Splits lo..hi into rooms of at least `least` cells with one-cell walls between them.
     std::vector<std::pair<int, int>> split(int lo, int hi, int least, int most) {
         std::vector<std::pair<int, int>> out;
@@ -134,12 +216,20 @@ private:
     // Side rooms' roles: every "must" one, then the "may" ones in a random order, over again if there are more rooms.
     std::vector<std::string> roles(size_t count) {
         std::vector<std::string> all;
+        for (const SitePlanWants::Use& use : wants_.uses) {
+            if (std::find(all.begin(), all.end(), use.room) == all.end()) {
+                all.push_back(use.room);
+            }
+        }
         for (size_t i = 0; i < kind_.count("sideRooms.must"); ++i) {
             all.push_back(kind_.textAt("sideRooms.must", i));
         }
         std::vector<std::string> may;
         for (size_t i = 0; i < kind_.count("sideRooms.may"); ++i) {
             may.push_back(kind_.textAt("sideRooms.may", i));
+        }
+        if (!wants_.uses.empty() && all.size() > count) {
+            return {};  // too small to have what the quest wants as well: drawn again
         }
         while (all.size() < count && !may.empty()) {
             shuffle(may);
@@ -206,6 +296,9 @@ private:
         const auto top = split(x0 + 2, vx0 - 2, 5, 8);
         const auto bottom = split(x0 + 2, vx0 - 2, 5, 8);
         const std::vector<std::string> kinds = roles(top.size() + bottom.size());
+        if (kinds.empty()) {
+            return false;
+        }
         size_t next = 0;
         std::vector<CellRect> outer;  // rooms with an outside wall a breach can open
         for (int side = 0; side < 2; ++side) {
@@ -302,6 +395,9 @@ private:
             sides.push_back(Side{rx1 + 2, a, x1 - 1, b, Rot4::East});
         }
         const std::vector<std::string> kinds = roles(sides.size());
+        if (kinds.empty()) {
+            return false;
+        }
         for (size_t i = 0; i < sides.size(); ++i) {
             const Side& s = sides[i];
             room(s.a0, s.b0, s.a1, s.b1, kinds[i], s.inward);
@@ -400,6 +496,9 @@ private:
         }
         // Aft to nose: the drive, engineering, then the hold and the people's rooms, and the bridge in the nose.
         const std::vector<std::string> kinds = roles(bays.size() - 3);
+        if (kinds.empty()) {
+            return false;
+        }
         for (size_t i = 0; i < bays.size(); ++i) {
             const Bay& b = bays[i];
             const Piece& p = hull[static_cast<size_t>(b.piece)];
@@ -508,6 +607,9 @@ private:
         // The chapels, in mirrored pairs.
         const auto rows = split(by0 + 1, by0 + hallLong, 4, 8);
         const std::vector<std::string> kinds = roles(rows.size());
+        if (kinds.empty()) {
+            return false;
+        }
         for (size_t i = 0; i < rows.size(); ++i) {
             const auto [a, b] = rows[i];
             const int door = roll(a, b);
@@ -796,7 +898,7 @@ private:
                 }
             }
         }
-        for (const std::vector<CellPos>* list : {&plan_.posts, &plan_.clues, &plan_.deep}) {
+        for (const std::vector<CellPos>* list : {&plan_.posts, &plan_.clues, &plan_.extra, &plan_.deep}) {
             for (const CellPos& c : *list) {
                 full[idx(c.x, c.y)] = 1;
             }
@@ -805,6 +907,9 @@ private:
             full[idx(l.cell.x, l.cell.y)] = 1;
         }
         for (const SiteRoom& r : plan_.rooms) {
+            if (kind_.flag(("roles." + r.role + ".dark").c_str())) {
+                continue;
+            }
             const int nx = std::max(1, static_cast<int>(std::lround(static_cast<float>(r.rect.sizeX) / every)));
             const int ny = std::max(1, static_cast<int>(std::lround(static_cast<float>(r.rect.sizeY) / every)));
             for (int j = 0; j < ny; ++j) {
@@ -1053,6 +1158,13 @@ private:
                 plan_.clues.push_back(c);
             }
         }
+        for (int i = 0; i < wants_.extraClues; ++i) {
+            // Spread over all the rooms, a second round where there are more of them than rooms.
+            CellPos c;
+            if (pick(plan_.rooms[static_cast<size_t>(i) % n], true, c)) {
+                plan_.extra.push_back(c);
+            }
+        }
         for (size_t i = 0; i < n; ++i) {
             const SiteRoom& r = plan_.rooms[i];
             const std::string base = "roles." + r.role + ".loot";
@@ -1137,7 +1249,7 @@ private:
     // ---- Any way round ----------------------------------------------------------------------------------------------
 
     void turn() {
-        const bool flip = chance(0.5);
+        const bool flip = chance(0.5) && wants_.uses.empty();  // the room beside a quest's thing stays on its left
         const int quarters = static_cast<int>(rng_.below(4));
         const SitePlan from = plan_;
         const int w = from.width;
@@ -1184,7 +1296,7 @@ private:
         for (SiteLootSpot& l : plan_.loot) {
             l.cell = cell(l.cell);
         }
-        for (std::vector<CellPos>* list : {&plan_.posts, &plan_.clues, &plan_.deep}) {
+        for (std::vector<CellPos>* list : {&plan_.posts, &plan_.clues, &plan_.extra, &plan_.deep}) {
             for (CellPos& c : *list) {
                 c = cell(c);
             }
@@ -1279,7 +1391,7 @@ bool sitePlanSound(const SitePlan& plan, std::string& why) {
     const auto reached = [&](const std::vector<CellPos>& cells) {
         return std::all_of(cells.begin(), cells.end(), [&](const CellPos& c) { return inside(c.x, c.y) && seen[at(c.x, c.y)] != 0; });
     };
-    if (plan.deep.empty() || plan.clues.empty() || !reached(plan.deep) || !reached(plan.clues) || !reached(plan.posts)) {
+    if (plan.deep.empty() || plan.clues.empty() || !reached(plan.deep) || !reached(plan.clues) || !reached(plan.extra) || !reached(plan.posts)) {
         why = "a spot for a guard, a clue or a quest's thing can't be walked to";
         return false;
     }
@@ -1292,10 +1404,10 @@ bool sitePlanSound(const SitePlan& plan, std::string& why) {
     return true;
 }
 
-SitePlan makeSitePlan(const DefDatabase& defs, const Def& kind, uint64_t seed) {
+SitePlan makeSitePlan(const DefDatabase& defs, const Def& kind, uint64_t seed, const SitePlanWants& wants) {
     SitePlan plan;
     for (int i = 0; i < kSiteGenTries; ++i) {
-        SiteDrawing drawing(defs, kind, splitMix64(seed + static_cast<uint64_t>(i) * 0x9E3779B97F4A7C15ULL));
+        SiteDrawing drawing(defs, kind, splitMix64(seed + static_cast<uint64_t>(i) * 0x9E3779B97F4A7C15ULL), wants);
         if (drawing.draw(plan)) {
             return plan;
         }

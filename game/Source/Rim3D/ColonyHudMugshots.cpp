@@ -122,6 +122,10 @@ namespace
 			Mix(static_cast<uint64>(Piece.stuff.value + 1));
 		}
 		Mix(static_cast<uint64>(View.hideGear ? 7 : 3));
+		for (size_t Slot = 0; Slot < View.look.looks.size(); ++Slot)
+		{
+			Mix((static_cast<uint64>(View.look.looks[Slot].value) << 8) | View.look.colours[Slot]);  // the outfit's look
+		}
 		return Hash;
 	}
 

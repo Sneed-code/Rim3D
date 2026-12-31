@@ -1,0 +1,21 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Wild Fire",
+	"Description": "Fire over any stretch of ground, worked out live on the graphics card: flames, smoke, embers, burnt ground. Stands by itself: copy this folder into any Unreal project's Plugins folder (README.md).",
+	"Category": "Effects",
+	"CanContainContent": true,
+	"Modules": [
+		{
+			"Name": "WildFire",
+			"Type": "Runtime",
+			"LoadingPhase": "PostConfigInit"
+		},
+		{
+			"Name": "WildFireEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	]
+}

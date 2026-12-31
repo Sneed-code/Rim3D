@@ -1,6 +1,10 @@
 #include "HandsOnSubsystem.h"
+#include "ExecutionSubsystem.h"
 
+#include "AbilitySubsystem.h"
 #include "AircraftSubsystem.h"
+#include "BoatSubsystem.h"
+#include "ConvoySubsystem.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -25,6 +29,7 @@
 #include "TerrainDraw.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Explosives.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -159,25 +164,33 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 	}
 
 	// Rocks and plants: march along the ray, a cell column at a time, until it is inside one.
+	const int32 RockLevel = GroundLevel == colony::Map::kDeepLevel ? GroundLevel : 0;
 	double BestT = TNumericLimits<double>::Max();
 	colony::CellPos Found;
 	for (double T = Start; T < MarchEnd; T += 10.0)
 	{
 		const FVector Point = Origin + Direction * T;
 		const FVector Local = (Point - Bridge.GetWorldOrigin()) / 100.0;
-		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
+		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), RockLevel};
 		if (!Map.inBounds(Cell))
 		{
 			continue;
 		}
-		const double GroundZ = Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
-		if (Sim->mineables().has(Cell) && Point.Z <= GroundZ + Map.rockHeight(Cell) * 100.0 + 1.0)
+		const double GroundZ = Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), RockLevel).Z;
+		// What stands in a cave or in the insect lair (eggs, pods, dripstone) reaches as high as its def says; the lair's walls go
+		// all the way up.
+		const colony::DefId Rock = Sim->mineables().defAt(Cell);
+		const double RockCm = !Rock.valid() ? 0.0
+			: Sim->mineables().isStanding(Rock) ? Sim->defs().get(Rock).number("mineable.reachM", 1.3) * 100.0
+			: RockLevel == colony::Map::kDeepLevel ? 1.0e6
+												   : Map.rockHeight(Cell) * 100.0;
+		if (Rock.valid() && Point.Z <= GroundZ + RockCm + 1.0)
 		{
 			BestT = T;
 			Found = Cell;
 			break;
 		}
-		if (Sim->plants().has(Cell))
+		if (RockLevel == 0 && Sim->plants().has(Cell))
 		{
 			const double Height = Sim->defs().get(Sim->plants().defAt(Cell)).flag("plant.isTree") ? HandsTreeCm : HandsBushCm;
 			if (Point.Z <= GroundZ + Height)
@@ -200,7 +213,8 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 		const bool bBed = View.category == colony::ThingCategory::Building && !bSite && View.def.valid() &&
 			Sim->defs().get(View.def).flag("building.bed");
 		// A dead animal: F butchers it where it lies (sneed 2026-12-10). A low, wide box round where it fell.
-		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && View.lifeStage >= 0;
+		// So is somebody's body the story wants something of (docs/design/story.md).
+		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && (View.lifeStage >= 0 || View.questBody);
 		FBox Box;
 		if (bCarcass)
 		{
@@ -267,7 +281,22 @@ bool UHandsOnSubsystem::IsLooseWeapon(const USimSubsystem& Bridge, colony::Entit
 		return false;
 	}
 	const colony::Def& Def = Bridge.GetDefs()->get(Item->def);
-	return Def.text("equipmentType") == "Primary" && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
+	// A crate of ammo or a grenade is taken the same way, into the launcher or on the belt, while there is room for it
+	// (docs/design/launcher-ammo.md); else it is only picked up like any other thing.
+	const bool bLoads = Bridge.GetSim() && Bridge.GetSim()->isAmmo(Item->def) && Bridge.GetSim()->ammoRoom(Pawn, Item->def) > 0;
+	return (bLoads || Def.text("equipmentType") == "Primary") && FVector2D::Distance(FVector2D(Me->x, Me->y), FVector2D(Item->x, Item->y)) <= HandsWeaponReachM;
+}
+
+uint32 UHandsOnSubsystem::WaitingCall(const USimSubsystem& Bridge)
+{
+	for (const colony::QuestView& Quest : Bridge.GetCurrentSnapshot().quests)
+	{
+		if (!Quest.scene.empty())
+		{
+			return Quest.id;
+		}
+	}
+	return 0;
 }
 
 void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
@@ -313,10 +342,19 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 		{
 			LastCommand = Bridge.Submit(colony::HandsOnCommand{Pawn, colony::HandsOnMode::Work, Target.Thing, Target.Cell});
 			++Stats.CommandsSent;
-			bInteracting = Plan.kind != colony::HandsOnKind::PickUp;
+			bInteracting = Plan.kind != colony::HandsOnKind::PickUp && Plan.kind != colony::HandsOnKind::Use;
 			WorkKind = Plan.kind;
 			bWorkSeen = false;
 			WorkSentStep = Bridge.GetCurrentSnapshot().steps;
+		}
+		else if (const uint32 Call = Target.Thing == colony::kNoEntity ? WaitingCall(Bridge) : 0; Call != 0)
+		{
+			// Nothing in front of her, and somebody of the story waits for an answer.
+			colony::QuestCommand Answer;
+			Answer.action = "scene";
+			Answer.quest = Call;
+			Bridge.Submit(Answer);
+			++Stats.CommandsSent;
 		}
 		else if (Target.bValid && !Target.bGround)
 		{
@@ -599,10 +637,17 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 
 	// Near a rideable drone, or on one, F gets on or off instead (UAircraftSubsystem, aircraft.md).
 	const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
-	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !(Air && Air->WantsInteract()));
+	// So does a line in the water, or water within a cast's reach with nothing to pick up under the crosshair (boats.md).
+	const UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>();
+	const UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();  // the goods wagons' master (convoys.md)
+	const bool bElse = (Air && Air->WantsInteract()) || (Boats && Boats->WantsInteract()) || (Convoys && Convoys->WantsInteract());
+	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !bElse);
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
-	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
+	// Beside a downed enemy X puts it to death instead (sneed 2026-12-24, executions.md).
+	UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+	const bool bExecutes = !bScripted && PC && Executions && Executions->HandleKey(*PC);
+	if (!bScripted && !bExecutes && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down
 	{
 		PutDown();
 	}
@@ -645,8 +690,9 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 
 	// Bottom middle, stacked from the bottom up (sneed 2026-11-25: the F box goes to the bottom middle): the weapon box
 	// (UFightSubsystem), what is carried, then what F would do and the work in progress.
+	const UAbilitySubsystem* Abilities = GetWorld()->GetSubsystem<UAbilitySubsystem>();
 	const float GunTop = Fight ? Fight->GetBottomBoxTop() : 0.0f;
-	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin;
+	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin - (Abilities ? Abilities->GetBarRoom() : 0.0f);
 
 	// A person on the back, or one in reach to pick up (pawn-carry.md).
 	const FString PutKey = Rim3DKeys::GetKeyLabel(ERim3DAction::PutDown);
@@ -747,7 +793,7 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 				else if (Plan.ok())
 				{
 					ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.95f, 0.55f, 1.0f));
-					HandsText(Plan.kind == colony::HandsOnKind::Sleep ? FString::Printf(TEXT("%s   %s"), *Key, *Label)
+					HandsText(Plan.kind == colony::HandsOnKind::Sleep || Plan.kind == colony::HandsOnKind::Use ? FString::Printf(TEXT("%s   %s"), *Key, *Label)
 																	 : FString::Printf(TEXT("%s   hold: %s"), *Key, *Label));
 				}
 				else
@@ -848,8 +894,14 @@ void UHandsOnSubsystem::DrawDownedLabel(USimSubsystem& Bridge, float Scale)
 	{
 		return;
 	}
-	const FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
+	FString Text = FString::Printf(TEXT("%s   %s"), *Rim3DKeys::GetKeyLabel(bOverFriend ? ERim3DAction::Rescue : ERim3DAction::Capture),
 		bOverFriend ? TEXT("Rescue") : TEXT("Capture"));
+	const UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld());
+	const FString Execute = Executions ? Executions->GetPrompt() : FString();
+	if (!Execute.IsEmpty())
+	{
+		Text += TEXT("\n") + Execute;
+	}
 	// Over the body lying there, about knee high.
 	FVector2D Screen;
 	if (!PC->ProjectWorldLocationToScreen(At + FVector(0.0, 0.0, 55.0), Screen, true))
@@ -886,9 +938,19 @@ void UHandsOnSubsystem::DrawWorldLabel(USimSubsystem& Bridge, float Scale)
 		Name = FString::Printf(TEXT("%s x%d"), *Name, Item->stackCount);
 	}
 	const FString Key = Rim3DKeys::GetKeyLabel(ERim3DAction::Interact);
+	const bool bCrate = Bridge.GetSim()->isAmmo(Item->def) && !Bridge.GetSim()->explosives().isThrown(Item->def);
+	if (Item->ammoLeft >= 0)
+	{
+		Name += FString::Printf(TEXT(" (%d)"), Item->ammoLeft);  // a launcher lying there: what is left in it
+	}
 	FString Text;
 	bool bCan = false;
-	if (IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()) || (Plan.kind == colony::HandsOnKind::PickUp && Plan.ok()))
+	if (bCrate && IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()))
+	{
+		Text = FString::Printf(TEXT("%s   Load %s"), *Key, *Name);
+		bCan = true;
+	}
+	else if (IsLooseWeapon(Bridge, Target.Thing, Protagonist->GetControlled()) || (Plan.kind == colony::HandsOnKind::PickUp && Plan.ok()))
 	{
 		Text = FString::Printf(TEXT("%s   Pick up %s"), *Key, *Name);
 		bCan = true;

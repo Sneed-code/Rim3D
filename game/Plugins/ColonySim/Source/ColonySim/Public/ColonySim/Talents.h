@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -24,6 +25,7 @@ struct Event;
 // talent (the Talents defs). A talent changes one or more stats by so much per rank, and the systems that use a stat ask
 // `statFactor` (a share) or `statAdded` (an amount, metres say). Some only count at the
 // right moment (`when`), and each tree has one move: a talent used with a key (UseTalentMoveCommand).
+// A `toggle` is used with a key too, but hangs among the other talents.
 // Unreal does not include this header: it reads `Snapshot::talents`.
 
 // A talent that is used, not just had: the def's `move`. Every list holds a value for each rank; the last one goes on for
@@ -36,6 +38,14 @@ struct TalentMove {
     std::vector<double> barrier;      // damage swallowed before any reaches her
     std::vector<double> radius;       // enemies this near (metres) and in sight are thrown off their feet
     std::vector<double> knockSeconds;  // and stay down this long
+
+    // A move that is switched on and off instead (the def's `toggle`; focus): no wait, but it uses up a charge while it is on, which
+    // fills again while it is off. `drain` is the share a second and in the player's own seconds: the world, and with it the sim,
+    // goes at `worldSpeed` meanwhile. It ends by itself when the charge is gone, when she can't act, and without a gun or bow in hand.
+    bool toggle = false;
+    double drain = 0.25;
+    double refill = 30.0;     // seconds from empty to full
+    double worldSpeed = 1.0;  // 0.2: the world is slowed by 80%
 
     static double at(const std::vector<double>& list, int rank);
 };
@@ -57,7 +67,7 @@ struct TalentDef {
     std::vector<std::pair<std::string, int>> needs;  // talent and the rank it needs, sorted by name
     int treeRanks = 0;   // ranks of other talents in the same tree it needs
     TalentWhen when = TalentWhen::Always;
-    bool isMove = false;  // `move` is used, `stat` is empty
+    bool isMove = false;  // `move` (or `toggle`) is used, `stat` is empty
     TalentMove move;
     std::string story;   // a story quest that must be done first ("" for none): she remembers it only then
 };
@@ -77,6 +87,8 @@ struct COLONY_API TalentRules {
     int maxPoints = 99;             // the top level is one more
     double hpPerLevel = 0.02;       // share of her base hit points every level after the first adds, not compounding
     int traitPointsPerLevel = 1;    // counted and shown, nothing spends them yet
+    std::string unlockedBy;         // the story quest that opens the whole page, in a game that has a story; "" for open from the start
+    std::string lockedText;         // what the page says until then
     double minFactor = 0.1;         // a stat factor never goes below this
     int killSteps = 180;            // how long `when: kill` holds
     int stillSteps = 30;            // how long she stands still before `when: still` counts
@@ -90,11 +102,13 @@ struct TalentMoveState {
     int active = 0;
     int cooldown = 0;
     int cooldownFrom = 0;  // what `cooldown` started at
+    float spent = 0.0f;    // of a toggle's charge: 0 full, 1 empty. While it is on, `active` is 1
 };
 
 // One pawn's talents: the saved state.
 struct TalentState {
     int64_t xp = 0;
+    int bonusPoints = 0;               // points the story gave, over those her levels earned
     std::map<std::string, int> ranks;  // talent defName -> rank, only ranks above 0
     std::map<std::string, TalentMoveState> moves;  // only those active or cooling down
     float barrier = 0.0f;              // damage the barrier still swallows
@@ -108,6 +122,7 @@ struct TalentState {
 class COLONY_API TalentSystem {
 public:
     TalentSystem(Things& things, const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     const TalentRules& rules() const { return rules_; }
     const std::vector<TalentDef>& talents() const { return talents_; }
@@ -124,7 +139,8 @@ public:
     int64_t xpForPoints(int n) const;
     int pointsEarned(Entity pawn) const;
     int pointsSpent(Entity pawn) const;
-    int pointsFree(Entity pawn) const { return pointsEarned(pawn) - pointsSpent(pawn); }
+    int pointsFree(Entity pawn) const { return pointsEarned(pawn) + bonusPoints(pawn) - pointsSpent(pawn); }
+    int bonusPoints(Entity pawn) const;
     int level(Entity pawn) const { return pointsEarned(pawn) + 1; }  // 1 for anyone without XP
     int traitPoints(Entity pawn) const { return pointsEarned(pawn) * rules_.traitPointsPerLevel; }
     // Times her base hit points at her level (1 at level 1).
@@ -137,7 +153,13 @@ public:
 
     // Says whether a story quest (its defName) is done. The sim's owner of the story sets it; with none set every
     // talent with a `story` stays locked. Not saved: whoever sets it sets it again after a load.
-    void setStoryGate(std::function<bool(const std::string&)> gate) { storyGate_ = std::move(gate); }
+    // `told` says whether this game has a story at all: without one nothing waits for `unlockedBy`.
+    void setStoryGate(std::function<bool(const std::string&)> gate, std::function<bool()> told = {}) {
+        storyGate_ = std::move(gate);
+        storyTold_ = std::move(told);
+    }
+    // True until the story has opened the talents (TalentRules::unlockedBy): no point can be spent. Points are counted anyway.
+    bool shut() const { return !rules_.unlockedBy.empty() && storyTold_ && storyTold_() && !(storyGate_ && storyGate_(rules_.unlockedBy)); }
     // True while a talent waits for its story quest.
     bool storyLocked(const TalentDef& talent) const { return !talent.story.empty() && !(storyGate_ && storyGate_(talent.story)); }
 
@@ -145,6 +167,8 @@ public:
     // Adds XP to the protagonist; a TalentPoint event comes for each point it earns. Fails for a pawn
     // that has no talents or an amount that is not positive.
     bool addXp(Entity pawn, int64_t amount, std::vector<Event>& events, std::string& error);
+    // Points that come from the story, not from a level. A TalentPoint event comes for each.
+    bool addPoints(Entity pawn, int count, std::vector<Event>& events, std::string& error);
     // Spends points on one more rank. Fails for a talent that doesn't exist, is at its top rank,
     // has a requirement missing or costs more than the free points.
     bool spend(Entity pawn, const std::string& talent, std::string& error);
@@ -152,6 +176,8 @@ public:
     // Uses a move she has learned: its cooldown and time start, and what happens at once is done by the hook (setMoveHook).
     // Sends TalentMoveUsed. Fails when it isn't learned or a move, isn't back yet, or she can't act.
     bool useMove(Entity pawn, const std::string& talent, std::vector<Event>& events, std::string& error);
+    // Switches off a move that is a toggle. False: it isn't on (nothing wrong with that: it may have ended by itself just now).
+    bool endMove(Entity pawn, const std::string& talent);
     // The healing and the throwing of a move, done by the sim, which has the systems for it.
     struct MoveEffect {
         float heal = 0.0f;
@@ -187,9 +213,12 @@ private:
     std::vector<TalentDef> talents_;
     std::map<Entity, TalentState> states_;
     std::function<bool(const std::string&)> storyGate_;
+    std::function<bool()> storyTold_;
     std::function<void(Entity, const MoveEffect&)> moveHook_;
 
     bool counts(const TalentState& s, TalentWhen when) const;
+    bool canAct(Entity pawn) const;
+    bool holdsRanged(Entity pawn) const;  // a gun or a bow in the hands
 };
 
 }  // namespace colony

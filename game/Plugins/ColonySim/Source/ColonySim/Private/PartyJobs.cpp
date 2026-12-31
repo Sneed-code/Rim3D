@@ -19,7 +19,7 @@ bool JobSystem::partyCellOk(Entity pawn, CellPos cell) const {
     return reg.valid(pawn) && reg.all_of<Position>(pawn) && map_.walkable(cell) && canReach(cellOf(reg.get<Position>(pawn)), cell);
 }
 
-bool JobSystem::startParty(Entity pawn, CellPos cell, int64_t until, float joyPerHour, std::string& error) {
+bool JobSystem::startParty(Entity pawn, CellPos cell, int64_t until, float joyPerHour, std::string& error, Entity seat) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker>(pawn) || !things_.spawned(pawn)) {
         error = "that pawn can't go to a party";
@@ -51,6 +51,7 @@ bool JobSystem::startParty(Entity pawn, CellPos cell, int64_t until, float joyPe
     Job job;
     job.type = JobType::Party;
     job.cell = cell;
+    job.chair = seat;
     job.until = until;
     job.progress = std::max(0.0f, joyPerHour);
     job.forced = true;  // hunger and tiredness wait until the party is over

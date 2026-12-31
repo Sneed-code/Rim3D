@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,6 +21,7 @@ class Floors;
 class Things;
 class UpperFloors;
 class OilSystem;
+class FishingSystem;
 class PitchedRoofs;
 
 // Building: blueprints, frames, materials, finished buildings and taking them down. See
@@ -135,6 +137,7 @@ public:
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }
     // Pitched roofs (docs/design/pitched-roofs.md): told when a roof tile is planned, cancelled or taken down.
     void setPitchedRoofs(PitchedRoofs* roofs) { pitchedRoofs_ = roofs; }
+    void setFishing(const FishingSystem* fishing) { fishing_ = fishing; }  // traps and set nets go in water (Fishing.h)
     void setOil(const OilSystem* oil) { oil_ = oil; }  // tar patches and water pumps (Oil.h)
     bool isUpperFloor(DefId def) const;
     // The material a ceiling planned under a roof or at the head of stairs is made of: theirs if a ceiling can be, else wood.
@@ -151,6 +154,10 @@ public:
     static constexpr int kWallStoreys = 3;
     bool isWallDef(DefId def) const;
     bool stackedWall(DefId def, CellPos c) const;
+    // Why `d` can't stand on a floating rock's top there (docs/design/sky-rocks.md), empty if it can as far as the rock goes.
+    std::string whyNotOnTop(const Def& d, const CellRect& rect) const;
+    // Lays stone and earth under what is built or planned round `rect` on a floating top until it stands on one level.
+    void evenTop(const CellRect& rect);
     bool finishedWallAt(CellPos c) const;
     // The wall top a pawn standing at `stand` (its work cell) climbs onto to build or mend the stacked wall at
     // `target`: a finished storey beside it, or under it, whose column's foot is next to `stand`. False if none.
@@ -159,6 +166,7 @@ public:
     // Plans upstairs waiting for their floor (the pre-made blueprints, docs/design/blueprints.md "Pre-made"): a building
     // planned on an upper cell with no floor yet but a ceiling planned there is kept here and planned for real once every
     // cell of it has its floor. Dropped when its ceiling plan goes, or it can't be planned when the floor is there.
+    // A lamp or fan that hangs from a ceiling only planned yet waits the same way, on any level.
     struct DeferredPlan {
         DefId def;
         DefId stuff;
@@ -166,6 +174,12 @@ public:
         Rot4 rot = Rot4::North;
     };
     const std::vector<DeferredPlan>& deferredPlans() const { return deferred_; }
+    // One of them covers the cell.
+    bool deferredAt(CellPos c) const;
+    // whyNotBlueprint for a part of a pre-made blueprint that is pasted whole: the ceilings and walls it needs may be in the
+    // same paste, so what only waits for those is no reason against it. ownGround: the blueprint brings its own earthworks, so
+    // nor is the slope there now (the order itself is still checked against the ground as planned).
+    std::string whyNotInBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot, bool ownGround = false) const;
     // Goes up whenever a plan is placed, moved on or goes.
     uint64_t siteChanges() const { return siteChanges_; }
     void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
@@ -249,6 +263,10 @@ public:
     // ground; a building marked for deconstruction is unmarked. False, with `error`, if `thing`
     // is none of these.
     bool cancel(Entity thing, std::string& error);
+    // A town's people plan a piece of theirs again (SimTownLife.cpp), also one nobody else can build (a palisade, a
+    // totem): that one takes `costs` and `work`, any other what it costs everybody.
+    Entity placeTheirs(DefId def, DefId stuff, CellPos cell, Rot4 rot, const std::vector<Cost>& costs, float work, std::string& error);
+    void setTownBuilt(std::function<void(Entity building)> built) { townBuilt_ = std::move(built); }  // one of those stands
     // Marks a finished building to be taken down. False if it isn't one, or it is marked already.
     bool markDeconstruct(Entity building, std::string& error);
 
@@ -402,15 +420,21 @@ private:
     UpperFloors* upperFloors_ = nullptr;
     std::vector<DeferredPlan> deferred_;
     uint64_t deferredStamp_ = ~uint64_t{0};
-    bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
+    mutable bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
+    mutable bool assumeAll_ = false;     // whyNotBlueprint: every wall and ceiling it needs is coming (whyNotInBlueprint)
+    mutable bool assumeLevel_ = false;   // whyNotBlueprint: the blueprint levels the ground itself (whyNotInBlueprint's ownGround)
+    CellRect deferredRect(const DeferredPlan& plan) const;
     bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
     const OilSystem* oil_ = nullptr;
+    const FishingSystem* fishing_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // buildings' plans by packed cell; looked up only, never iterated
     std::unordered_map<uint64_t, Entity> floorSiteAt_;  // floor plans by packed cell
     std::vector<CellPos> geyserVents_;  // the bottom-left cell of each 2x2 vent, in cell order
     bool geyserVentsFound_ = false;
+    bool theirs_ = false;           // placeTheirs: every building def can be planned
+    std::function<void(Entity)> townBuilt_;
     bool ceilingAnywhere_ = false;  // the landing planned with stairs needn't be over walls
     uint64_t siteChanges_ = 0;
     // ceilingOverWalls answers, by packed cell, while nothing was built, planned or dug since (enclosedStamp_).

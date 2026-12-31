@@ -29,6 +29,8 @@ struct FCameraFeel
 	FVector Location = FVector::ZeroVector;
 	/** Post-process: motion blur amount (0.5 is the engine's default), vignette and chromatic fringe pulses. */
 	float MotionBlur = 0.5f;
+	/** 0 to 1: the blur of a very fast move (a dash, a whirl), on top of the other and with a switch of its own. */
+	float MoveBlur = 0.0f;
 	float Vignette = 0.0f;
 	float Fringe = 0.0f;
 	/** Degrees added to the field of view: a first person dash widens it. */
@@ -75,6 +77,8 @@ public:
 	/** The settings (also the console variables Feel.*). */
 	static float GetShakeScale();
 	static float GetBlurScale();
+	/** Speed blur in the fast moves: on or off (Feel.MoveBlur, the Feel page). */
+	static bool IsMoveBlurOn();
 	static float GetKickScale();
 	static bool IsAimFirstPerson();
 	static float GetAimFov();
@@ -240,6 +244,7 @@ private:
 	float DashKick = 0.0f;
 	float RollDip = 0.0f;
 	float BlurPulse = 0.0f;
+	float MoveFast = 0.0f;
 	float VignettePulse = 0.0f;
 	float FlashIntensity = 0.0f;
 	float FlashAge = 99.0f;

@@ -17,6 +17,7 @@
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -36,6 +37,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Medicine.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -516,6 +518,146 @@ void UColonyHudSubsystem::DrawDrugsScreen(USimSubsystem& Bridge, float Scale)
 
 // ---- Outfits -----------------------------------------------------------------------------------
 
+namespace
+{
+	/** One slot of an outfit's look: what the top, legwear or coat is drawn as, and its colour. True when picked anew. */
+	bool HudScrLookSlot(const colony::DefDatabase& Defs, bool bFemale, colony::LookSlot Slot, const TCHAR* Label, bool bUnderDress, colony::LookPick& Pick, float Scale)
+	{
+		bool bPicked = false;
+		ImGui::PushID(static_cast<int32>(Slot));
+		ColonyHud::Text(Label);
+		ImGui::SameLine(70.0f * Scale);
+		if (bUnderDress)
+		{
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("under the dress"));
+			ImGui::PopID();
+			return false;
+		}
+		const colony::Def* Now = Pick.look.empty() ? nullptr : Defs.find("ClothingLooks", Pick.look);
+		ImGui::SetNextItemWidth(150.0f * Scale);
+		if (ImGui::BeginCombo("##look", TCHAR_TO_UTF8(Now ? *HudScrCapital(Now->label()) : TEXT("As worn"))))
+		{
+			if (ImGui::Selectable("As worn", Pick.look.empty()) && !Pick.look.empty())
+			{
+				Pick.look.clear();
+				bPicked = true;
+			}
+			for (const colony::DefId Id : Defs.idsOfKind("ClothingLooks"))
+			{
+				const colony::Def& Look = Defs.get(Id);
+				if (!colony::lookFits(Defs, Look.defName(), Slot, bFemale))
+				{
+					continue;
+				}
+				ImGui::PushID(static_cast<int32>(Id.value));
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*HudScrCapital(Look.label())), Look.defName() == Pick.look) && Look.defName() != Pick.look)
+				{
+					Pick.look = Look.defName();
+					bPicked = true;
+				}
+				ImGui::PopID();
+			}
+			ImGui::EndCombo();
+		}
+		const colony::Def* Rules = Defs.find("Rules", "LookRules");
+		const int32 Colours = Rules ? colony::lookColourCount(Defs) : 0;
+		const auto Dye = [Rules](int32 Colour)
+		{
+			const std::string Path = "colours." + std::to_string(Colour - 1) + ".color";
+			return ImVec4(static_cast<float>(Rules->numberAt(Path.c_str(), 0, 1.0)), static_cast<float>(Rules->numberAt(Path.c_str(), 1, 1.0)),
+				static_cast<float>(Rules->numberAt(Path.c_str(), 2, 1.0)), 1.0f);
+		};
+		ImGui::SameLine();
+		const bool bHasDye = Pick.colour > 0 && Pick.colour <= Colours;
+		if (ImGui::ColorButton("##dye", bHasDye ? Dye(Pick.colour) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f), ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_AlphaPreviewHalf))
+		{
+			ImGui::OpenPopup("##dyes");
+		}
+		ColonyHud::Tip(TEXT("Colour. Empty keeps the garment's own."));
+		if (ImGui::BeginPopup("##dyes"))
+		{
+			if (ColonyHud::Button(TEXT("Own colour"), Pick.colour == 0))
+			{
+				bPicked = bPicked || Pick.colour != 0;
+				Pick.colour = 0;
+				ImGui::CloseCurrentPopup();
+			}
+			for (int32 Colour = 1; Colour <= Colours; ++Colour)
+			{
+				if (Colour % 6 != 1)
+				{
+					ImGui::SameLine();
+				}
+				ImGui::PushID(Colour);
+				if (ImGui::ColorButton("##one", Dye(Colour), ImGuiColorEditFlags_NoTooltip))
+				{
+					bPicked = bPicked || Pick.colour != Colour;
+					Pick.colour = static_cast<uint8_t>(Colour);
+					ImGui::CloseCurrentPopup();
+				}
+				ColonyHud::Tip(*HudScrCapital(Rules->text(("colours." + std::to_string(Colour - 1) + ".name").c_str())));
+				ImGui::PopID();
+			}
+			ImGui::EndPopup();
+		}
+		ImGui::PopID();
+		return bPicked;
+	}
+
+	/** How the women or the men of an outfit look (docs/design/casual-clothes.md "Looks"). True when picked anew. */
+	bool HudScrLook(const colony::DefDatabase& Defs, bool bFemale, colony::OutfitLook& Look, float Scale)
+	{
+		bool bPicked = false;
+		ImGui::PushID(bFemale ? "women" : "men");
+		ImGui::BeginGroup();
+		ColonyHud::Text(bFemale ? TEXT("Women look like") : TEXT("Men look like"));
+		FString Ready = Look.any() ? TEXT("Own mix") : TEXT("What they wear");
+		for (const colony::DefId Id : Defs.idsOfKind("LookSets"))
+		{
+			const colony::Def& Set = Defs.get(Id);
+			if ((Set.text("sex") == "Female") == bFemale && Look.any() && colony::lookOfSet(Set) == Look)
+			{
+				Ready = HudScrCapital(Set.label());
+			}
+		}
+		ImGui::SetNextItemWidth(250.0f * Scale);
+		if (ImGui::BeginCombo("##set", TCHAR_TO_UTF8(*Ready)))
+		{
+			if (ImGui::Selectable("What they wear", !Look.any()) && Look.any())
+			{
+				Look = colony::OutfitLook{};
+				bPicked = true;
+			}
+			for (const colony::DefId Id : Defs.idsOfKind("LookSets"))
+			{
+				const colony::Def& Set = Defs.get(Id);
+				if ((Set.text("sex") == "Female") != bFemale)
+				{
+					continue;
+				}
+				ImGui::PushID(static_cast<int32>(Id.value));
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*HudScrCapital(Set.label())), colony::lookOfSet(Set) == Look))
+				{
+					Look = colony::lookOfSet(Set);
+					bPicked = true;
+				}
+				ImGui::PopID();
+			}
+			ImGui::EndCombo();
+		}
+		using colony::LookSlot;
+		colony::LookPick& Upper = Look.picks[static_cast<size_t>(LookSlot::Upper)];
+		const colony::Def* Top = Upper.look.empty() ? nullptr : Defs.find("ClothingLooks", Upper.look);
+		const bool bDress = Top && Top->text("covers") == "Both";
+		bPicked = HudScrLookSlot(Defs, bFemale, LookSlot::Upper, TEXT("Top"), false, Upper, Scale) || bPicked;
+		bPicked = HudScrLookSlot(Defs, bFemale, LookSlot::Lower, TEXT("Legs"), bDress, Look.picks[static_cast<size_t>(LookSlot::Lower)], Scale) || bPicked;
+		bPicked = HudScrLookSlot(Defs, bFemale, LookSlot::Outer, TEXT("Coat"), false, Look.picks[static_cast<size_t>(LookSlot::Outer)], Scale) || bPicked;
+		ImGui::EndGroup();
+		ImGui::PopID();
+		return bPicked;
+	}
+}
+
 void UColonyHudSubsystem::DrawOutfitsScreen(USimSubsystem& Bridge, float Scale)
 {
 	const colony::Sim& Sim = *Bridge.GetSim();
@@ -672,6 +814,22 @@ void UColonyHudSubsystem::DrawOutfitsScreen(USimSubsystem& Bridge, float Scale)
 		Submit(Command);
 	}
 
+	// How they look, whatever they wear (docs/design/casual-clothes.md "Looks"): armour, warmth and wear stay the worn piece's.
+	ColonyHud::Heading(TEXT("Looks"));
+	ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Only how clothes look. Armour and helmets always show."));
+	for (const bool bFemale : {true, false})
+	{
+		colony::OutfitLook Look = bFemale ? Policy->women : Policy->men;
+		if (HudScrLook(Sim.defs(), bFemale, Look, Scale))
+		{
+			Submit(colony::SetOutfitLookCommand{Policy->id, bFemale, Look});
+		}
+		if (bFemale)
+		{
+			ImGui::SameLine(320.0f * Scale);
+		}
+	}
+
 	// The apparel, grouped by layer, a tick each.
 	std::map<FString, std::vector<colony::DefId>> Groups;
 	for (const colony::DefId Id : Sim.defs().idsOfKind("Things"))
@@ -700,7 +858,7 @@ void UColonyHudSubsystem::DrawOutfitsScreen(USimSubsystem& Bridge, float Scale)
 		}
 		bChanged = true;
 	}
-	if (ImGui::BeginChild("##OutfitApparel", ImVec2(640.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.4f), ImGuiChildFlags_Borders))
+	if (ImGui::BeginChild("##OutfitApparel", ImVec2(640.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.28f), ImGuiChildFlags_Borders))
 	{
 		for (const auto& Group : Groups)
 		{
@@ -968,7 +1126,7 @@ void UColonyHudSubsystem::DrawMedicalScreen(USimSubsystem& Bridge, float Scale)
 	if (PatientPicked != colony::kNoEntity && Sim.healthReport(PatientPicked, Report))
 	{
 		const colony::ThingView* View = Snapshot.find(PatientPicked);
-		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) : FString(TEXT("Patient")));
+		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) + JobTitleText::After(Sim, View->id) : FString(TEXT("Patient")));
 		ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("Pain %.0f%%   Blood lost %.0f%%   Bleeding %.0f%% a day"), Report.pain * 100.0f,
 			Report.bloodLoss * 100.0f, Report.bleedPerDay * 100.0f));
 		if (ImGui::BeginChild("##HudMedicalReport", ImVec2(600.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.22f), ImGuiChildFlags_Borders))
@@ -1147,7 +1305,7 @@ void UColonyHudSubsystem::DrawPrisonersScreen(USimSubsystem& Bridge, float Scale
 			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, Suppression < 0.333f ? ColonyHud::Bad() : (Suppression < 0.5f ? ColonyHud::Warn() : ColonyHud::Good()));
 			ImGui::ProgressBar(Suppression, ImVec2(180.0f * Scale, 0.0f), TCHAR_TO_UTF8(*FString::Printf(TEXT("Suppression %d%%"), FMath::RoundToInt32(Suppression * 100.0f))));
 			ImGui::PopStyleColor();
-			ColonyHud::Tip(TEXT("Falls by itself; wardens raise it by talking to the slave. Low suppression: the slaves may rise up, more so when no free colonist is around."));
+			ColonyHud::Tip(TEXT("Falls 16% a day. At 50% a colonist who does warden work holds a short session with the slave, which gives 65% back. You can also order one: select a colonist and right-click the slave. Low suppression: the slaves may rise up, more so when no free colonist is around."));
 			ImGui::TableNextColumn();
 			if (ColonyHud::Button(TEXT("Emancipate")))
 			{
@@ -1267,6 +1425,7 @@ bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 	Options.Pawns = 0;
 	Options.Items = 0;
 	Options.bFlatMap = false;
+	Options.bInsectLair = true;
 	Options.WildAnimals = 100;
 	Options.bWorld = true;
 	Options.WorldSeed = 0;
@@ -1351,10 +1510,6 @@ void UColonyHudSubsystem::DrawMainMenu(USimSubsystem& Bridge)
 		else if (MainMenuPage == 1)
 		{
 			DrawScenarioPage(Bridge, Scale);
-		}
-		else if (MainMenuPage == 5)
-		{
-			DrawDebugPage(Scale);
 		}
 		else
 		{

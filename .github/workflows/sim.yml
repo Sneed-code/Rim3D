@@ -253,10 +253,15 @@ jobs:
       # Every material has close-up grain or says why not (docs/design/micro-surfaces.md). The models themselves are not in Git.
       - name: Check surfaces
         run: python3 tools/check_surfaces.py
+      # Walls, floors and ground throw enough light on, and not too much (docs/design/clean-shade.md).
+      - name: Check reflectance
+        run: python3 tools/reflectance.py
       - name: Check sound sources
         run: python3 tools/sound_assets.py --check
       - name: Importer tests
-        run: python3 -m unittest discover -s tools/tests -v
+        run: |
+          python3 -m pip install --quiet numpy scipy
+          python3 -m unittest discover -s tools/tests -v
 
   # The game's Unreal side compiled against the real sim headers, with stand-ins for Unreal (docs/setup/simcheck.md): a member or macro
   # that isn't there would otherwise show up only on the PC.

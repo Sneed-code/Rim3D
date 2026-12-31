@@ -1,0 +1,131 @@
+#pragma once
+
+// A singularity, looked at (docs/design/abilities.md "Singularity: the look"). Space near it is drawn in and dragged round, the
+// nearer the more, with waves that wind inwards. It is not the exact way of light round a great weight: that shows the scene mirrored
+// and upside down close to the black, which looks like a glass marble (sneed: "no reflection or shine"). It gives
+// no light and nothing glows round it (sneed 2026-12-28): it is black, and all that is seen near it is seen bent. Metres, seen from
+// its middle, z up. The material M_Singularity includes this file; tools/singularity/look.cpp draws the previews with the same text.
+//
+// SG_SCREEN(p): where a point is on the screen (x and y 0 to 1 from the top left; z metres straight ahead, 0 or less behind the eye).
+// SG_DEPTH(uv): metres straight ahead to the first solid thing there.
+
+// SgEye: the eye as below, and how many metres a metre of it is (a hand holds one a tenth as big).
+
+#ifndef SG_ARGS
+#define SG_ARGS float4 SgEye,
+float3 SgScreen(float3 Way, float Unit)
+{
+	float4 clip = mul(float4(Way * (100.0 * Unit) + ResolvedView.TranslatedWorldCameraOrigin, 1.0), ResolvedView.TranslatedWorldToClip);
+	float w = max(abs(clip.w), 0.0001);
+	return float3(0.5 + 0.5 * clip.x / w, 0.5 - 0.5 * clip.y / w, clip.w / (100.0 * Unit));
+}
+#define SG_SCREEN(p) SgScreen((p) - SgEye.xyz, SgEye.w)
+#define SG_DEPTH(uv) (CalcSceneDepth(ViewportUVToBufferUV(uv)) / (100.0 * SgEye.w))
+#endif
+
+struct SgSeen
+{
+	float Black;   // how much of what lies behind it never comes out
+	float2 Behind; // where on the screen what lies behind it is to be taken from
+	float Bent;    // 0: the way is as good as straight; 1: take it from there
+};
+
+/** Past the edge of the picture there is nothing to take: it folds back. */
+float2 sgFold(float3 at)
+{
+	float2 uv = float2(1.0 - abs(1.0 - abs(at.x)), 1.0 - abs(1.0 - abs(at.y)));
+	return float2(clamp(uv.x, 0.001, 0.999), clamp(uv.y, 0.001, 0.999));
+}
+
+// Eye: metres from its middle; Way one long, Ahead the way the camera looks; Stop: metres along the way to the first solid thing.
+// Weight: metres, the size of the point of no return (the black looks 2.6 times as wide); Reach: the ball it is worked out in.
+// Strong 0 to 1.45: how hard it pulls now.
+SgSeen SingularityLook(SG_ARGS float3 Eye, float3 Way, float3 Ahead, float Stop, float Weight, float Reach, float Strong, float Steps, float Clock, float Jitter)
+{
+	SgSeen o;
+	o.Black = 0.0;
+	o.Behind = float2(0.5, 0.5);
+	o.Bent = 0.0;
+	float b = dot(Eye, Way);
+	float3 past = Eye - Way * b;  // where the straight way comes nearest to the middle
+	float wide = max(length(past), 0.001);
+	if (b >= 0.0 || wide >= Reach || Strong <= 0.001) { return o; }
+	float pull = min(Strong, 1.3);
+	float ball = 2.6 * Weight * pull;  // how big the black looks: light that passes nearer never comes out again
+	float deep = sqrt(max(ball * ball - wide * wide, 0.0));
+	// What stands before the middle is seen as it is, before the black too.
+	if (Stop < -b - deep) { return o; }
+	o.Black = 1.0 - smoothstep(ball, ball * 1.07, wide);
+	if (o.Black >= 0.999 || Stop < -b) { return o; }
+
+	float dist = length(Eye);
+	float3 axis = Eye * (-1.0 / dist);
+	float3 side = normalize(cross(axis, abs(axis.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0)));
+	float3 up = cross(side, axis);
+	float rim = 1.0 - wide / Reach;
+	float turn = atan2(dot(past, up), dot(past, side));
+	// Two arms of waves wind inwards, faster the nearer: what is seen through them flows into it.
+	float round1 = log(wide / ball);
+	float wave = (sin(2.0 * turn + 7.0 * round1 + 5.0 * Clock) + 0.45 * sin(3.0 * turn + 15.0 * round1 + 8.3 * Clock)) * rim * rim * min(pull, 1.0);
+	// Space is drawn in: at this place is seen what would lie nearer to the middle, at the black's edge what lies right behind it. It never goes
+	// past the middle: that would show the scene upside down round the ball, like a glass marble (sneed: "no reflection or shine").
+	float draws = 4.0 * ball;
+	float from = wide - wide * draws / (wide + draws) * pow(rim, 0.9) * (1.0 + 0.2 * wave);
+	// And it is dragged round, the nearer the more.
+	float drag = 1.9 * pow(ball / wide, 1.2) * rim + 0.15 * wave;
+	float flat = dist / -b;  // from the nearest place on the way to the plane through the middle
+
+	float3 plain = SG_SCREEN(Eye + Way * min(Stop, 400.0));
+	float3 seen = plain;
+	float last = 0.0;
+	float far = 0.04 * (0.7 + 0.6 * Jitter);
+	bool hit = false;
+	bool open = true;  // the step before stood in front of what is in the picture there
+	int most = int(Steps);
+	#define SG_ALONG(f) (axis * (f) + (side * cos(turn + drag * (f) / ((f) + 1.2)) + up * sin(turn + drag * (f) / ((f) + 1.2))) \
+		* (flat * lerp(wide, from, (f) / ((f) + 1.2)) * (1.0 + (f) / dist)))
+	for (int k = 0; k < most && !hit; ++k)
+	{
+		// On behind the middle in longer and longer steps, until it goes into something that is in the picture.
+		seen = SG_SCREEN(SG_ALONG(far));
+		// A little past the edge of the picture counts too: there it folds back.
+		float over = seen.z > 0.05 ? seen.z - SG_DEPTH(sgFold(seen)) : -1.0;
+		bool behind = over > 0.0;
+		if (behind && open)
+		{
+			// Somewhere in this step it went behind something: through its face, or only past its edge?
+			float near1 = last;
+			float far1 = far;
+			float3 face = seen;
+			for (int m = 0; m < 7; ++m)
+			{
+				float half1 = 0.5 * (near1 + far1);
+				float3 there = SG_SCREEN(SG_ALONG(half1));
+				if (there.z > SG_DEPTH(sgFold(there))) { far1 = half1; face = there; }
+				else { near1 = half1; }
+			}
+			hit = face.z - SG_DEPTH(sgFold(face)) < 0.12 + 0.06 * far1;
+			if (hit) { seen = face; }
+		}
+		else if (behind)
+		{
+			hit = over < 0.5 + 0.1 * far;  // it comes out from behind a plank and is in the ground by now
+		}
+		open = !behind;
+		last = far;
+		far *= 1.3;
+	}
+	#undef SG_ALONG
+	// Something that stands before the middle hides what would be seen here, or a roof would be there twice: the nearest place on
+	// the way back to the picture as it is that is free of it.
+	float middle = dot(Eye, Ahead) * -1.0 + 1.0;
+	float3 gone = seen;
+	for (int n = 1; n <= 6 && !hit; ++n)
+	{
+		if (SG_DEPTH(sgFold(seen)) >= middle) { break; }
+		seen = lerp(gone, plain, min(1.0, (float(n) - 0.5 + Jitter) / 6.0));
+	}
+	o.Behind = sgFold(seen);
+	o.Bent = saturate(rim * 12.0);
+	return o;
+}

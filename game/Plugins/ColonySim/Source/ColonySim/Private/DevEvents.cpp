@@ -2,12 +2,15 @@
 #include "ColonySim/DevEvents.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Disasters.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -74,7 +77,8 @@ const char* devWayLabel(const std::string& way) {
         {"Thieves", "Thieves"},                     {"Kidnappers", "Kidnappers"},           {"Siege", "Siege camp with mortars"},
         {"Saboteurs", "Saboteurs: one target, then gone"}, {"Abductors", "Abductors, unseen"}, {"Frenzy", "A frenzied pack"},
         {"Landers", "Landing craft"},               {"OnFoot", "On foot"},                  {"Shuttle", "Shuttle"},
-        {"Sky", "Falling out of the sky"},
+        {"Sky", "Falling out of the sky"},     {"SmallStorm", "Small and weak"},      {"GreatStorm", "Great and terrible"},
+        {"SmallEruption", "Small"},           {"GreatEruption", "Great: bombs and a volcanic winter"},
     };
     for (const auto& [name, label] : kNames) {
         if (way == name) {
@@ -195,6 +199,22 @@ std::vector<DevEventInfo> Sim::devEventList() const {
             out.push_back(std::move(info));
         }
     }
+    for (const GatherKind& kind : gatherings_->kinds()) {
+        DevEventInfo info;
+        info.key = "gathering:" + kind.defName;
+        info.label = kind.label;
+        info.group = "Feasts and holidays";
+        info.note = kind.about;
+        out.push_back(std::move(info));
+    }
+    if (trade_->economy() != nullptr && convoys_->rules().present) {
+        DevEventInfo info;
+        info.key = "road:goods";
+        info.label = "goods wagons";
+        info.group = "Traders and visitors";
+        info.note = "What one town sends another comes through here now, with its people. Trade with them, guard them or rob them.";
+        out.push_back(std::move(info));
+    }
     const Def* bosses = defs_->find("Rules", "BossRules");
     for (size_t i = 0; bosses != nullptr && i < bosses->count("bosses"); ++i) {
         const std::string name = bosses->text(("bosses." + std::to_string(i) + ".boss").c_str());
@@ -210,6 +230,7 @@ std::vector<DevEventInfo> Sim::devEventList() const {
         info.spot = true;
         out.push_back(std::move(info));
     }
+    addDevFights(out);
     return out;
 }
 
@@ -229,6 +250,37 @@ bool Sim::makeDevEvent(const DevEventCommand& command, std::string& label, std::
             return false;
         }
         return clusters_->callBoss(boss, false, error);
+    }
+    if (command.key == kDevFightSides) {
+        label = "two sides that fight each other";
+        return makeDevSides(command, error);
+    }
+    if (command.key == kDevFightTargets) {
+        label = "still targets";
+        return makeDevTargets(command, error);
+    }
+    if (command.key == "road:goods") {
+        label = "goods wagons";
+        error = "nobody has goods on the road just now";
+        std::vector<uint32_t> loads;
+        for (const EconomyFreight& f : trade_->economy() != nullptr ? trade_->economy()->state().freight : std::vector<EconomyFreight>()) {
+            if (!f.train && f.id != 0 && f.held < 0) {
+                loads.push_back(f.id);
+            }
+        }
+        for (const bool anywhere : {false, true}) {  // one that passes near here, else any
+            for (size_t i = 0; i < loads.size() && i < (anywhere ? size_t{12} : loads.size()); ++i) {
+                if (convoys_->bring(loads[i], error, anywhere)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    if (const std::string gathering = devNameOf(command.key, "gathering:"); !gathering.empty()) {
+        const Def* def = defs_->find("Gatherings", gathering);
+        label = def != nullptr ? def->label() : gathering;
+        return gatherings_->now(gathering, error);
     }
     if (const std::string chapter = devNameOf(command.key, "story:"); !chapter.empty()) {
         const Def* def = defs_->find("Quests", chapter);
@@ -522,6 +574,7 @@ void Sim::followDevEvents() {
             reg.remove<DevSpawned>(e);
         }
     }
+    markDevPeople();
 }
 
 // An item the colony has put away, wears or carries is the colony's by now.
@@ -717,6 +770,7 @@ void Sim::devRemoveSquads(const std::vector<uint32_t>& ids) {
 void Sim::devRemoveThing(Entity thing) {
     jobs_->forget(thing);
     raids_->forget(thing);
+    convoys_->forget(thing);
     things_->destroy(thing);
 }
 
@@ -789,6 +843,7 @@ bool Sim::clearDevEvent(uint32_t id, std::string& error) {
         (void)event;
         reg.remove<DevSpawned>(e);  // what the colony took is the colony's
     }
+    markDevPeople();
     return true;
 }
 

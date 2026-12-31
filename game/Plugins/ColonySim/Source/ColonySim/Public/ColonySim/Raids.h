@@ -15,6 +15,9 @@
 
 namespace colony {
 
+struct Position;
+
+class AirdropSystem;
 class LandingSystem;
 struct Shuttle;
 class ArtillerySystem;
@@ -32,6 +35,7 @@ class Rooms;
 class RoomStats;
 class StateHasher;
 class Things;
+class ThrowSystem;
 struct GameTime;
 
 // Raids and the colony's defense (task F6). See docs/design/raids.md.
@@ -144,6 +148,8 @@ struct Raider {
 struct Kidnapped {
     Entity by = kNoEntity;
 };
+// Whom of another side `pawn` is carrying off now, on foot or in its feet on the wing; kNoEntity: nobody.
+COLONY_API Entity captiveOf(const entt::registry& reg, Entity pawn);
 
 // How a squad feels about the fight (architecture.md, "Morale and squads").
 enum class SquadState : uint8_t {
@@ -220,6 +226,8 @@ struct RaidState {
 
 // `edge` for a raid that comes by its faction's landers (Factions `landers.raid`).
 inline constexpr int kRaidByLander = -2;
+// ...and for one that jumps out of its faction's craft high overhead (Factions `paradrop`, gliders.md section 5).
+inline constexpr int kRaidByDrop = -3;
 
 // The numbers (RaidRules in data/defs/Rules/RaidRules.json).
 struct RaidRules {
@@ -303,6 +311,7 @@ struct RaidRules {
     float grabReach = 1.6f;            // metres from the loot or the downed colonist a raider can lift it
     float stealMass = 40.0f;           // kilograms of items a thief carries off
     float kidnapRange = 90.0f;         // a kidnapper goes for downed colonists this close
+    float rescueRange = 45.0f;         // armed colonists this close to one being carried off drop what they do and go after them
     float seizeRange = 12.0f;          // and stops fighting to lift one this close
     // Sieges (docs/design/sieges.md). The unverified ones are recalled RimWorld numbers, the rest ours.
     float weightSiege = 8.0f;
@@ -399,16 +408,17 @@ public:
     // People of `faction` whose squad is gone walk off the map together. The new squad's id.
     uint32_t homeSquad(const std::string& faction, const std::vector<Entity>& pawns);
     // Gives a new raider its looks (Sim::giveLooks): pawn, seed, female.
-    void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
+    // `lineage` is the pawn kind's own (PawnKinds `lineage`); empty: whatever the people of these parts are.
+    void setLooksMaker(std::function<void(Entity, uint64_t seed, bool female, const std::string& lineage)> maker) { looks_ = std::move(maker); }
     // Dresses a new raider for the weather once it has its kind's clothes on (Sim::dressForCold).
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // Cells nobody runs to for shelter, whatever roof they have (SiteSystem::unsafe).
     void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
     // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
-    // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
-    bool dangerNear(float x, float y, float radius);
+    // step; what is down in the insect lair is no danger to who stands on the ground above it). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
+    bool dangerNear(const Position& at, float radius);
     // The same for a place away from home: further than `sightRange` from the middle of the colony (known since its first alarm).
-    bool farFromHomeInDanger(float x, float y, float radius);
+    bool farFromHomeInDanger(const Position& at, float radius);
     void forgetDangers() { dangersKnown_ = false; }
     // Riding (riding.md): puts some of a new assault's raiders on mounts (raiders, faction, points, squad), and takes what a
     // raider rides off the map with it.
@@ -418,6 +428,29 @@ public:
     bool raidDue(int64_t within) const;
     void setMounts(std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts) { mounts_ = std::move(mounts); }
     void setLeaves(std::function<void(Entity)> leaves) { leaves_ = std::move(leaves); }
+    // A kidnapper has hold of its captive (one with wings takes them up in its feet: flight.md).
+    void setLifter(std::function<void(Entity, Entity)> lifter) { lifter_ = std::move(lifter); }
+    // Whom one with wings has snatched up in the fight: kNoEntity for nobody (flight.md).
+    void setSnatched(std::function<Entity(Entity)> snatched) { snatched_ = std::move(snatched); }
+    // Whether it has wings of its own: then no wall and no gap in the ground stops it.
+    void setWings(std::function<bool(Entity)> wings) { wings_ = std::move(wings); }
+    // A people that lives on this map (Nests.h): where its raid nearest `from` sets out from and goes home to, and what it does
+    // there with whom it carried off (false: that one is gone for good).
+    void setHomes(std::function<bool(const std::string& faction, CellPos from, CellPos& home)> homes,
+                  std::function<bool(const std::string& faction, CellPos home, Entity captive)> keeper) {
+        homes_ = std::move(homes);
+        keeper_ = std::move(keeper);
+    }
+    // Those who keep whom they carried off somewhere else (Caller.h): true when they have taken the captive over.
+    void setTaker(std::function<bool(const std::string& faction, Entity captive)> taker) { taker_ = std::move(taker); }
+    // A monster that keeps whom it grabs (def `grab.keep`, Thrown.h) has them aboard: it makes for the nearest way out with
+    // them. False for those nobody may take (the protagonist); what is left of the raid goes on without it.
+    void setThrown(ThrowSystem* thrown) { thrown_ = thrown; }
+    bool takeAboard(Entity beast, Entity prey);
+    // Sends one of no squad home: on its own feet to the nearest place at the map's edge it can reach. False: no way out.
+    bool goHome(Entity pawn);
+    // One of `faction` of this PawnKinds def, armed and dressed as its raiders are, in no squad. Not a fighter yet.
+    Entity makeKeeper(const std::string& faction, const std::string& kind, CellPos cell);
     // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
     void setTooHot(std::function<bool(Entity, CellPos)> tooHot) { tooHot_ = std::move(tooHot); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
@@ -493,6 +526,7 @@ public:
     struct SkirmishFighter {
         std::string weapon;
         std::vector<SkirmishWear> apparel;
+        std::string lineage;  // Lineages defName; empty: its faction's own people
     };
     // A squad of `faction` set down one pawn to each of `cells`, armed and dressed as `fighters` says (one to each cell, in
     // order), every pawn a whole person made as a raider is (traits, looks), fighting as an Assault raid that goes for
@@ -500,6 +534,9 @@ public:
     // different factions fight each other. Returns the new squad's id, or 0 with `error` in plain words.
     uint32_t startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,
                            CellPos target, std::string& error);
+    // One person of `faction` who belongs to no squad and only stands there, dressed and armed as `look` says: a target to shoot
+    // at (DevStill, docs/design/dev-events.md).
+    Entity makeTarget(const std::string& faction, const SkirmishFighter& look, CellPos cell);
     // The strategy a raid of these points would pick now, by the rules' weights: sappers favoured when no edge
     // reaches the colony, drop pods only from dropPodsMinPoints, thieves only when loose items exist, kidnappers
     // only when colonists do, sieges only from siegeMinPoints and for a faction that can build (not a neolithic one;
@@ -550,11 +587,18 @@ public:
 
     // Landers: who they land with, and the people of one that touched down or was lost on the way.
     void setLanding(LandingSystem* landing) { landing_ = landing; }
+    void setAirdrop(AirdropSystem* airdrop) { airdrop_ = airdrop; }
+    // One of a squad's people out of a craft overhead, enlisted and armed; kNoEntity when it is all over and it stays in its seat.
+    bool dropping(uint32_t squad) const;  // its craft are on their way over
+    Entity paratrooper(uint32_t squad, const std::string& kind, CellPos cell);
+    // One more of the squad where it came in, over and above what its points paid for (a chief who leads it).
+    Entity joinSquad(uint32_t squad, const std::string& kind);
     void disembark(const Shuttle& lander);
     void landerLost(const Shuttle& lander);
 
 private:
     LandingSystem* landing_ = nullptr;
+    AirdropSystem* airdrop_ = nullptr;
 
     struct PawnKind {
         std::string defName;
@@ -573,6 +617,7 @@ private:
     // Reads a PawnKinds def; false with `error` when a raider can't be made of it.
     bool readPawnKind(const std::string& name, const Def* faction, PawnKind& out, std::string& error) const;
     // Sends as many of `kinds` as fit down in landers and takes them off the list; returns how many are on their way.
+    int sendDrop(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     int sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     // Every other free cell round `from`, nearest first.
     std::vector<CellPos> cellsFrom(CellPos from, size_t count) const;
@@ -582,16 +627,25 @@ private:
     // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
     // looks, faction and Raider; kNoEntity if it can't stand there.
     Entity makeRaider(const std::string& race, CellPos cell, const Squad& squad, const std::string& kind, bool kidnapper, const TroopSpec* troops = nullptr,
-                      uint64_t* seed = nullptr);
+                      uint64_t* seed = nullptr, const std::string& people = std::string());
     // Puts a thing (a weapon or apparel; `stuff` empty: made of none) on `pawn`, or destroys it if it can't be equipped.
+    bool atHome(const Squad& squad, Entity pawn) const;
     void giveGear(Entity pawn, CellPos cell, const std::string& thing, const std::string& stuff);
     // A fighter holding a one-handed melee weapon with no shield gets a medium shield on its arm (sneed 2026-12-10: "the
     // default will be for pawns to wield a shield with 1 hand melee weapon"): wood for a neolithic faction, steel otherwise.
     void giveDefaultShield(Entity pawn, CellPos cell, const std::string& faction);
+    // A shield belt for some who come with a melee weapon (RaidRules `belts`, docs/design/shield-belts.md): `power` its
+    // kind's combat power, `seed` its own, so that nothing else about the raid changes.
+    void giveShieldBelt(Entity pawn, CellPos cell, const std::string& faction, float power, uint64_t seed);
     // F12.
     bool pickWayIn(const std::string& faction, int edge, CellPos target, CellPos& entry);
     bool pickEntry(int edge, CellPos target, bool needReach, CellPos& entry);
     void stepStrategies();
+    // Whether a people carries this one off (Factions `takes`), and never the protagonist or somebody already taken.
+    bool mayTake(const std::string& takes, Entity pawn) const;
+    void abduct(Entity pawn, Entity captive, Squad& squad);
+    // Everybody near who answers an attack goes after whoever carries `captive` off.
+    void callRescue(Entity captor, Entity captive);
     void thinkBreach(Squad& squad);
     void thinkLoot(Squad& squad);
     void thinkKidnap(Squad& squad);
@@ -631,11 +685,12 @@ private:
     void thinkAlarm();
     void thinkAdaptation();
     void setAlarm(bool on, const char* why);
+    DefenseRole alarmRole(Entity pawn) const;
     void callUp(Entity pawn, const std::vector<Entity>& spotted);
     CellPos defensePoint(Entity pawn, const DefensePlan* plan);
     CellPos shelterCell(Entity pawn);
     // Where the shelter rules see danger: able enemies (not calm animals, prisoners, visitors or the downed) and brood mounds.
-    std::vector<std::pair<float, float>> shelterDangers() const;
+    std::vector<Position> shelterDangers() const;
     CellPos exitCell(Entity pawn, const Squad& squad, bool* reachable = nullptr);
     void corner(Entity pawn, const char* why);
     bool nearestFree(float x, float y, int level, CellPos from, int radius, CellPos& out);
@@ -669,14 +724,21 @@ private:
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     const SpawnWish* wish_ = nullptr;  // only while a developer event is being made
-    std::function<void(Entity, uint64_t, bool)> looks_;
+    std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
     std::function<bool(CellPos)> unsafe_;
-    std::vector<std::pair<float, float>> dangers_;  // cache: shelterDangers this step
+    std::vector<Position> dangers_;  // cache: shelterDangers this step
     bool dangersKnown_ = false;
     std::function<bool()> busy_;
     std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts_;
     std::function<void(Entity)> leaves_;
+    std::function<void(Entity, Entity)> lifter_;
+    std::function<Entity(Entity)> snatched_;
+    std::function<bool(Entity)> wings_;
+    std::function<bool(const std::string&, CellPos, CellPos&)> homes_;
+    std::function<bool(const std::string&, CellPos, Entity)> keeper_;
+    std::function<bool(const std::string&, Entity)> taker_;
+    ThrowSystem* thrown_ = nullptr;
     std::function<bool(Entity, CellPos)> tooHot_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;

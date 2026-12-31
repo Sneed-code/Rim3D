@@ -1,13 +1,19 @@
 #include "WindSubsystem.h"
 
+#include "ColonySim/Cyclone.h"
+#include "ColonySim/CycloneWind.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Weather.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "FrameCost.h"
+#include "GravitySubsystem.h"
 #include "SimSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWind, Log, All);
@@ -65,6 +71,7 @@ void UWindSubsystem::Tick(float DeltaTime)
 	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 1.0f);  // a slow frame still eases most of the way (no fps dependence)
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	Blasts.pass(Source && Source->GetSpeed() == 0 ? 0.0f : Dt);
 
 	// What the weather says (a gentle breeze along +Y where there is no sim: the title, a test stage).
 	float Want = Sim ? static_cast<float>(Sim->weather().windStrength()) : 0.6f;
@@ -124,6 +131,42 @@ void UWindSubsystem::Tick(float DeltaTime)
 			const float Plants = FMath::Max(0.0f, GWindPlants.GetValueOnGameThread());
 			Instance->SetVectorParameterValue(TEXT("WindA"), FLinearColor(static_cast<float>(Direction.X), static_cast<float>(Direction.Y), Strength * Plants, GustPhase));
 			Instance->SetVectorParameterValue(TEXT("WindB"), FLinearColor(K, 0.8f, 1.0f, 0.0f));
+			// The storm whose wind is hardest where the eye is bends the plants; there is seldom a second.
+			FLinearColor StormA(0.0f, 0.0f, 0.0f, 0.0f);
+			FLinearColor StormB(0.0f, 0.0f, 0.0f, 0.0f);
+			const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+			if (Sim && PC && PC->PlayerCameraManager && Want > 0.0f)
+			{
+				const FVector Origin = Source->GetWorldOrigin();
+				const FVector2D Eye = FVector2D(PC->PlayerCameraManager->GetCameraLocation() - Origin) * 0.01;
+				double Best = TNumericLimits<double>::Max();
+				for (const colony::CycloneStorm& Storm : Sim->cyclones().storms())
+				{
+					const double Away = FVector2D::Distance(Eye, FVector2D(Storm.x, Storm.y)) - static_cast<double>(Storm.core);
+					if (Storm.wait > 0 || Storm.strength <= 0.0f || Away >= Best)
+					{
+						continue;
+					}
+					Best = Away;
+					StormA = FLinearColor(static_cast<float>(Origin.X) + Storm.x * 100.0f, static_cast<float>(Origin.Y) + Storm.y * 100.0f, Storm.core * 100.0f, Storm.outer * 100.0f);
+					StormB = FLinearColor(Plants * Storm.peak * Storm.strength / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), Storm.spin, Storm.kind == colony::CycloneKind::Cyclone ? 1.0f : 0.0f, 0.0f);
+				}
+				// A singularity near by draws them in (docs/design/abilities.md "Singularity").
+				for (const colony::GravityWell& Well : Sim->gravity().wells())
+				{
+					const double Away = FVector2D::Distance(Eye, FVector2D(Well.x, Well.y));
+					const float Strong = colony::gravity::strength(Well);
+					if (Strong <= 0.0f || Away >= Best)
+					{
+						continue;
+					}
+					Best = Away;
+					StormA = FLinearColor(static_cast<float>(Origin.X) + Well.x * 100.0f, static_cast<float>(Origin.Y) + Well.y * 100.0f, 200.0f, Well.reach * 100.0f);
+					StormB = FLinearColor(Plants * 40.0f * Strong / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), Well.spin, 0.0f, 1.0f);
+				}
+			}
+			Instance->SetVectorParameterValue(TEXT("StormA"), StormA);
+			Instance->SetVectorParameterValue(TEXT("StormB"), StormB);
 		}
 	}
 }
@@ -138,7 +181,7 @@ float UWindSubsystem::GetGustAt(const FVector& World) const
 	return WindGust(FVector2D(World.X, World.Y), Direction, 2.0f * PI / WaveLengthCm, GustPhase);
 }
 
-FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
+bool UWindSubsystem::IsUnderRoof(const FVector& World) const
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
@@ -146,12 +189,50 @@ FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
 	{
 		const FVector Origin = Source->GetWorldOrigin();
 		const colony::CellPos Cell{FMath::FloorToInt32((World.X - Origin.X) * 0.01), FMath::FloorToInt32((World.Y - Origin.Y) * 0.01), 0};
-		if (Sim->map().inBounds(Cell) && !Sim->weather().outdoors(Cell))
+		return Sim->map().inBounds(Cell) && !Sim->weather().outdoors(Cell);
+	}
+	return false;
+}
+
+FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
+{
+	const bool bRoof = IsUnderRoof(World);
+	FVector Air = bRoof ? FVector::ZeroVector : GetVelocity() * (1.0f + 0.8f * GetGustAt(World));
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (Sim && !bRoof && !Sim->cyclones().storms().empty())
+	{
+		// A twister or a cyclone (docs/design/cyclone.md), as steady as it is drawn.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		for (const colony::CycloneStorm& Storm : Sim->cyclones().storms())
 		{
-			return FVector::ZeroVector;  // under a roof
+			const colony::CycloneWind Wind = colony::cyclone::windAt(Storm, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 4.0f, false);
+			Air += FVector(Wind.x, Wind.y, Wind.up) * 100.0;
 		}
 	}
-	return GetVelocity() * (1.0f + 0.8f * GetGustAt(World));
+	if (Sim && !Sim->gravity().wells().empty())
+	{
+		// A singularity draws the air in too, through any roof.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		Air += UGravitySubsystem::AirAt(*Sim, Metres.X, Metres.Y, Metres.Z) * 100.0;
+	}
+	if (!Blasts.still())
+	{
+		const FVector3f Metres(World * 0.01);
+		const colony::cloth::Vec Shove = Blasts.airAt({Metres.X, Metres.Y, Metres.Z}, bRoof ? 0.0f : 1.0f);
+		Air += FVector(Shove.x, Shove.y, Shove.z) * 100.0;
+	}
+	return Air;
+}
+
+void UWindSubsystem::Blow(const FVector& World, float RadiusM, bool bFire)
+{
+	if (GWindEnable.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const FVector3f Metres(World * 0.01);
+	Blasts.add({{Metres.X, Metres.Y, Metres.Z}, RadiusM, colony::blastAirSpeed(RadiusM, bFire), 0.0f, IsUnderRoof(World)});
 }
 
 FVector UWindSubsystem::GetHairWindAt(const FVector& World) const

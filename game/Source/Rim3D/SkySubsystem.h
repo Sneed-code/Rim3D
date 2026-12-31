@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ToneLook.h"
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Defs.h"
@@ -46,6 +47,10 @@ struct FLookQuality
 	bool bClouds = true;
 	/** r.VolumetricFog.GridPixelSize: smaller is sharper and dearer. */
 	int32 FogGridPixels = 12;
+	/** Unreal's own settings this step changes (data/look.json "settings"): how finely bounced light is worked out, room for textures. */
+	TArray<TPair<FString, float>> Settings;
+	/** The same settings as Unreal has them at this step ("unreal"), for Look.FineLight 0 and the smoke tests. */
+	TArray<TPair<FString, float>> Unreal;
 };
 
 /** How the world is lit and graded (data/look.json, docs/design/look.md). The numbers here are the defaults the file overrides. */
@@ -167,11 +172,11 @@ struct FLookConfig
 	float ShaftSky = 0.35f;
 
 	// Film and lens.
-	float FilmSlope = 0.88f;
-	float FilmToe = 0.55f;
-	float FilmShoulder = 0.26f;
-	float FilmBlackClip = 0.0f;
-	float FilmWhiteClip = 0.04f;
+	FToneFilm Film;
+	/** Our own tone curves ("toneCurves", ToneLook.h): the film settings they run on, and the grades for a low sun and the night. */
+	FToneFilm ToneShaper = {0.54f, 0.4f, 0.4f, 0.0f, 0.04f};
+	FToneGrade ToneDusk;
+	FToneGrade ToneNight;
 	float Bloom = 0.35f;
 	float Vignette = 0.2f;
 	float AmbientOcclusion = 0.55f;
@@ -181,6 +186,9 @@ struct FLookConfig
 	/** Lumen's skylight leaking (post process): a little sky light that reaches every shaded spot, so shade under hardware ray tracing
 	 * (which leaks less than software Lumen) does not go near black. 0 is the engine's default. */
 	float SkylightLeaking = 0.0f;
+	/** Lumen's diffuse colour boost (post process): dark surfaces throw a little more light on than they show, so shade gets more light
+	 * to work with and less grain. 1 is the engine's default; the surfaces themselves look the same. */
+	float BounceBoost = 1.0f;
 
 	/** Spring, summer, autumn, winter. */
 	FLookSeason Seasons[4];
@@ -323,6 +331,8 @@ public:
 	float GetCanopyShare() const { return CanopyShare; }
 	float GetShaftShare() const { return ShaftShare; }
 	/** The lightning light's intensity right now (0 between flashes). */
+	/** Lightning in the cloud right over a place, as strong as that share of the storm's own: the land and the cloud flicker. */
+	void FlashAbove(const FVector& World, float Strength);
 	float GetFlashIntensity() const { return FlashIntensity; }
 	/** The centre of the block of air the precipitation fills, world units. */
 	FVector GetPrecipitationCentre() const { return PrecipCentre; }
@@ -344,7 +354,9 @@ public:
 	/** The darkest the eye may open up to under a roof (EV100). */
 	float GetIndoorMinEV() const
 	{
-		return FMath::Max(State.ExposureEV - FMath::Max(Look.BrighterEV, Look.IndoorBrighterEV), FMath::Min(Look.MinEV - 5.0f, State.ExposureEV - Look.BrighterEV));
+		const float NightRoom = FMath::Min(Look.MinEV - 5.0f, State.ExposureEV - Look.BrighterEV);
+		// No daylight reaches the insect lair: down there it is a room at night at any hour.
+		return bDeepBelow ? NightRoom : FMath::Max(State.ExposureEV - FMath::Max(Look.BrighterEV, Look.IndoorBrighterEV), NightRoom);
 	}
 	/** The look file's numbers (data/look.json), and whether the file was read. */
 	const FLookConfig& GetLook() const { return Look; }
@@ -354,6 +366,8 @@ public:
 	FString GetQualityName() const;
 	/** The post-process settings the sky drives (exposure, film, grade); null before the scene is built. */
 	const FPostProcessSettings* GetPostProcess() const;
+	/** The tone curve drawn now: Unreal's when the wanted one's table is missing. */
+	EToneLook GetToneLook() const { return ToneTable ? AppliedTone : EToneLook::Unreal; }
 	/** Holds the sky at this hour of the day whatever the sim's clock says (the new game's character screen); < 0 lets go. */
 	void SetHourOverride(float Hour) { HourOverride = Hour; }
 	float GetHourOverride() const { return HourOverride; }
@@ -361,6 +375,8 @@ public:
 	int32 GetExposureCuts() const { return ExposureCuts; }
 	/** The exposure (EV100) the renderer really used for the player's view, -99 before it has one. */
 	float GetMeasuredExposure() const { return MeasuredExposureEV; }
+	/** Whether the camera's own exposure keeps to what the sky allows it now (the overseer's bias and the lens model aside). */
+	bool IsExposureKept() const;
 	/** How many times a stuck exposure had its view history reset (WatchExposure). */
 	int32 GetExposureHeals() const { return ExposureHeals; }
 	/** The title screen's starship stage stands (ATitleStage, docs/design/new-game.md "Title"): the sky's lights,
@@ -398,7 +414,11 @@ private:
 	void ShowLevelParts();
 	void ApplyState(const FSkyState& NewState);
 	void LoadLook();
+	/** Lays the wanted tone curve on the camera; does nothing while it is the one in use. */
+	void ApplyTone();
 	void ApplyQuality(int32 Level);
+	/** Whether the finer bounced light and the bigger room for textures are on (Look.FineLight; off in smoke tests unless it is 2). */
+	static bool WantsFineLight();
 	void ApplyWetness(const colony::Sim& Sim, float GameSeconds, float RealDelta);
 	void UpdateLightning(const colony::Sim& Sim, float RealDelta);
 	// SkySubsystemStorms.cpp.
@@ -444,6 +464,14 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> StormLowMaterial;
 	UPROPERTY()
 	TObjectPtr<UPostProcessComponent> Exposure;
+	/** The tone curve in use (Look.Tone) and its colour table; no table is Unreal's own look. */
+	UPROPERTY()
+	TObjectPtr<UTexture2D> ToneTable;
+	EToneLook AppliedTone = EToneLook::Unreal;
+	bool bToneApplied = false;
+	/** Exposure's own actor: the sky's Holder is hidden while the overseer looks into the insect lair, the camera's eye never is. */
+	UPROPERTY()
+	TObjectPtr<AActor> EyeHolder;
 	/** The star dome: a huge sphere round the camera with the star map (made by the SkyArt commandlet; none without it). */
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> StarDome;
@@ -478,6 +506,7 @@ private:
 	void FindMistBase(const colony::Sim& Sim, const USimSubsystem& Source);
 	bool bLookLoaded = false;
 	int32 AppliedQuality = -1;
+	bool bAppliedFineLight = false;
 	int32 ExposureCuts = 0;
 	TSharedPtr<FSkyExposureWatch, ESPMode::ThreadSafe> ExposureWatch;
 	float MeasuredExposureEV = -99.0f;
@@ -491,6 +520,9 @@ private:
 	float LastExposureEV = -100.0f;
 	/** 0 with the camera outdoors, 1 under a roof; eased so stepping through a door is not a jump. */
 	float IndoorShare = 0.0f;
+	/** Looking down into the insect lair, or playing somebody who is in it. */
+	bool bDeepBelow = false;
+	bool bDeepFromAbove = false;
 	void UpdateIndoorShare(const colony::Sim& Sim, const USimSubsystem& Source, float RealDelta);
 
 	FSkyState State;

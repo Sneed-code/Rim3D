@@ -196,7 +196,7 @@ better than plain text.
 - **Name**: the painted logo `assets/ui/icons/title_logo.png` (`tools/title_logo.py`, Orbitron Black: brushed titanium
   capitals with a lit bevel, cracked through the A with the right half knocked down and the crack glowing like hot
   metal) drawn 40% of the screen wide over the menu's left edge, a jade bar under it. Nothing else on the screen but
-  the menu words: no subtitle, no foot lines, no note beside Continue or Debug. The window title is Crashlanded
+  the menu words: no subtitle, no foot lines, no note beside Continue. The window title is Crashlanded
   (`DefaultGame.ini`).
 - **The lounge**: the Codex model `TitleShipInterior` (`tools/codex_assets/TitleShipInterior.md`: a sealed glitterworld
   observation lounge, ribs and panels, consoles with layered screens, a pilot seat, cove lights, a 4.2 x 1.9 m viewport
@@ -231,15 +231,17 @@ stranger only (`NEWGAME hair style`: nobody else's look changes), and Start (the
 hidden). On every page only the one being shaped stands on the spot (`NEWGAME <page>: slot N shown/hidden`); the clothes
 page also turns the camera 35 degrees round with the orbit. One 1080p screenshot each with the UI.
 
-## Debug scenes
+## Test scenes
 
-The title's **Debug** button (sneed, 2026-11-21: one game, every merge reaches everything) opens a page of test scenes
-that used to need their own launch file or their own copy of the game (`DebugScenes.h`): **play** scenes that run until
-you leave (the gun range, the gun range with unaware guards, the character creator, the body showcase, the rainforest
-colony straight from the menus, the trial town beside the rainforest start: `-SimTown=`, docs/design/town-ai.md) and **watch** scenes, the smoke tests that show something and end (finishers, melee,
-gore, wounds and dirt, a gunfight, hands-on work, sky, fire, water, animals, clothes, the shuttle, sounds).
+**No longer on the title** (sneed 2026-12-29: "simplify the game", keep the core game and spawn things from the developer
+options). What they were for is in any real game now: F10, Developer options, **Any weapon, with ammo**
+([god-mode.md](god-mode.md)), **Spawn an event** > still targets and two sides that fight ([dev-events.md](dev-events.md)),
+and **Travel anywhere** for the towns ([dev-travel.md](dev-travel.md)).
 
-**Start scene** loads the scene inside the running game (sneed 2026-11-22: the window closing and reopening felt like a
+The scenes themselves stay (`DebugScenes.h`), started only from the command line, because the automatic checks are made of
+them: `-SmokeTest=gunrange`, `battle`, `duel`, `melee` and so on, and `-DebugSceneHop`, which loads one inside the running game.
+
+`DebugScenes::Launch` loads a scene inside the running game (sneed 2026-11-22: the window closing and reopening felt like a
 separate program): the scene's arguments (exactly what its old `.bat` passed) go on the game's command line and the level
 loads again, so every world system starts fresh and reads them as in a fresh copy. The console settings a scene changes
 (graphics, the sky's hour, the overseer UI, the near clip plane, screen messages) are remembered when it starts and put

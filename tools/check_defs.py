@@ -11,6 +11,7 @@ An optional argument checks another folder instead of data/defs (the importer's 
 with --no-references because their small samples leave references dangling).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,15 @@ ROOT = Path(ARGS[0]) if ARGS else Path(__file__).resolve().parent.parent / "data
 # of list x, "x{}" takes the keys of object x, and "**" is the node plus every node nested in its
 # "parts" lists (the body tree).
 REFERENCES = [
+    ("Rules", "raids.by[].faction", "Factions"),
+    ("Customs", "defName", "Factions"),
+    ("Customs", "brings[].thing", "Things"),
+    ("Customs", "minds[].things[]", "Things"),
+    ("Customs", "dress[].thing", "Things"),
+    ("Customs", "dress[].stuff", "Things"),
+    ("Customs", "holidays[].dress[].thing", "Things"),
+    ("Customs", "holidays[].dress[].stuff", "Things"),
+    ("Customs", "dead.things[]", "Things"),
     ("Things", "plant.harvestedThingDef", "Things"),
     ("Things", "hold.style", "HoldStyles"),
     ("Things", "mineable.dropDef", "Things"),
@@ -35,6 +45,7 @@ REFERENCES = [
     ("Things", "race.milk.thing", "Things"),
     ("Things", "race.wool.thing", "Things"),
     ("Things", "race.eggs.unfertilizedThing", "Things"),
+    ("Genes", "eggs.thing", "Things"),
     ("Things", "race.eggs.fertilizedThing", "Things"),
     ("Things", "hatches.into", "Things"),
     ("Things", "verbs[].defaultProjectile", "Projectiles"),
@@ -112,6 +123,11 @@ REFERENCES = [
     ("Incidents", "leaves", "Things"),
     ("Incidents", "animals[]", "Things"),
     ("Quests", "after", "Quests"),
+    ("Quests", "persona", "Personas"),
+    ("Quests", "teaches[]", "Research"),
+    ("Personas", "topics[].starts", "Quests"),
+    ("Personas", "guide[].quest", "Quests"),
+    ("Things", "use.becomes", "Things"),
     ("Quests", "foes[]", "Factions"),
     ("Quests", "places[]", "SiteKinds"),
     ("Quests", "cargo[].thing", "Things"),
@@ -122,13 +138,29 @@ REFERENCES = [
     ("Quests", "then[]", "Quests"),
     ("Quests", "logs[]", "StoryLogs"),
     ("Quests", "doneLogs[]", "StoryLogs"),
+    ("Quests", "steps[].logs[]", "StoryLogs"),
+    ("Quests", "steps[].gives", "QuestItems"),
+    ("Quests", "steps[].scene", "Scenes"),
+    ("Quests", "itemsTurn[].from", "QuestItems"),
+    ("Quests", "itemsTurn[].to", "QuestItems"),
+    ("Quests", "village.faction", "Factions"),
+    ("QuestItems", "quest", "Quests"),
+    ("Factions", "chief.kind", "PawnKinds"),
     ("Quests", "steps[].things[]", "Things"),
     ("Quests", "steps[].clues[]", "StoryLogs"),
     ("Quests", "sites[].clues[]", "StoryLogs"),
     ("Quests", "sites[].items[].thing", "Things"),
+    ("Quests", "sites[].uses[].thing", "Things"),
+    ("Things", "use.scene", "Scenes"),
+    ("Scenes", "shots[].lines[].voice", "SoundCues"),
+    ("Scenes", "sounds[].cue", "SoundCues"),
+    ("Scenes", "shots[].cues[].sound", "SoundCues"),
+    ("Rules", "unlockedBy", "Quests"),
     ("Scenarios", "story", "Quests"),
     ("Incidents", "hediff", "Hediffs"),
     ("Incidents", "faction", "Factions"),
+    ("Incidents", "rift.def", "Rifts"),
+    ("Rifts", "monsters{}", "Things"),
     ("Rules", "defaultNarrator", "Narrators"),
     ("Rules", "defaultDifficulty", "Difficulties"),
     ("Rules", "minIncidentChanceFactorByNarrator{}", "Narrators"),
@@ -167,6 +199,11 @@ REFERENCES = [
     ("Scenarios", "colonistApparel[].stuff", "Things"),
     ("Outfits", "allowed[]", "Things"),
     ("Outfits", "disallowed[]", "Things"),
+    ("Outfits", "looks.women", "LookSets"),
+    ("Outfits", "looks.men", "LookSets"),
+    ("LookSets", "upper.look", "ClothingLooks"),
+    ("LookSets", "lower.look", "ClothingLooks"),
+    ("LookSets", "outer.look", "ClothingLooks"),
     ("Lineages", "genes[]", "Genes"),
     ("Genes", "aptitudes{}", "Skills"),
     ("Scenarios", "lineageWeights{}", "Lineages"),
@@ -236,6 +273,53 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # machines, falls, food, clothes, news (Sound.cpp soundForEvent, docs/design/sound.md "The whole world sounds")
+    "Mach_StartUp", "Mach_WindDown", "Mach_OutOfFuel", "Rock_Break", "Foam_Pop", "Body_Fall_Soft", "Body_Fall_Hard", "Body_Fall_Giant",
+    "Drug_Pill", "Milk_Pail", "Hide_Shear", "Gear_On", "Gear_Off", "Cloth_On", "Work_Done", "Quest_New", "Quest_Done", "Quest_Failed", "Level_Up",
+    "Letter_Threat", "Letter_Bad", "Letter_Good", "Letter_Plain", "Letter_Death",
+    # vehicles, trains, wagons, craft, what a body does (UWorldSoundsSubsystem)
+    "Tyres_Dirt", "Tyres_Skid", "Vehicle_Bump", "Vehicle_CrashLight", "Vehicle_CrashHeavy", "Vehicle_Mount",
+    "Train_Engine_Idle", "Train_Engine_Run", "Train_Wheels", "Train_Horn", "Train_HornFar", "Train_Brake", "Train_AirRelease",
+    "Train_Couplers", "Train_Pass", "Train_Doors", "Wagon_Roll", "Wagon_Creak", "Harness_Jingle", "Mount_Shake",
+    "Craft_GearDown", "Craft_GearUp", "Craft_Touchdown", "Craft_Ramp", "Craft_FlyBy", "Ship_HullGroan",
+    "Land_Soft", "Land_Hard", "Climb_Grip", "Ladder_Step", "Vault", "Water_In", "Water_Out", "Water_Wade", "Swim_Stroke",
+    # the interface (UiSounds.cpp watches ImGui, UWorldSoundsSubsystem the player's commands)
+    "Ui_Click", "Ui_Back", "Ui_Tab", "Ui_Open", "Ui_Close", "Ui_Toggle", "Ui_Slider", "Ui_Deny", "Ui_Place", "Ui_Mark", "Ui_Cancel",
+    "Ui_Order", "Ui_Draft", "Ui_Undraft", "Ui_ItemLift", "Ui_ItemDrop", "Ui_Equip", "Ui_Coin", "Ui_Save", "Talent_Learned",
+    # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
+    "Focus_Beat", "Focus_Out",  # UFocusTimeSubsystem
+    "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
+    # Fireball, Thunderbolt and Cone of cold (USpellSubsystem and UFrostSubsystem play these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
+    "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
+    "Spell_BoltAir", "Spell_Fizzle", "Spell_ColdBreath", "Spell_ColdBlast", "Spell_IceForm", "Spell_IceBreak", "Spell_IceCrack", "Lightning_Strike",
+    # knell, frostbolt, starless maw and blink (USpellSubsystem and UArcaneFxSubsystem)
+    "Spell_KnellDraw", "Spell_KnellPulse", "Spell_KnellFly", "Spell_KnellHit", "Spell_FrostGrow", "Spell_FrostFull", "Spell_FrostHold", "Spell_FrostThrow", "Spell_FrostFly",
+    "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
+    # chain lightning and flight (USpellSubsystem, ULevitateSubsystem)
+    "Spell_ChainCall", "Spell_ChainStrike", "Spell_ChainShock", "Spell_FlightCall", "Spell_FlightRise", "Spell_FlightHold", "Spell_FlightWarn", "Spell_FlightSink", "Spell_FlightLand",
+    # a singularity (USpellSubsystem, UGravitySubsystem)
+    "Spell_WellCall", "Spell_WellGather", "Spell_WellOpen", "Spell_WellHold", "Spell_WellCreak", "Spell_WellBuckle", "Spell_WellGrind", "Spell_WellShut",
+    "Spell_StopCall", "Spell_StopHit", "Spell_StopHold", "Spell_StopLast", "Spell_StopRuns",
+    # shockwave, blast wave and dragon's breath (USpellSubsystem, USurgeSubsystem)
+    "Spell_ShockRaise", "Spell_ShockBlast", "Spell_RingGather", "Spell_RingBurst", "Spell_BreathIn", "Spell_BreathFire",
+    # entangling roots (USpellSubsystem, URootsSubsystem)
+    "Spell_RootsCall", "Spell_RootsBurst", "Spell_RootsTighten", "Spell_RootsStrain", "Spell_RootsSnap", "Spell_RootsWither",
+    # a meteor (USpellSubsystem, UMeteorSubsystem); its impact is the explosion's own cue
+    "Spell_MeteorCall", "Spell_MeteorHeave", "Spell_MeteorFall", "Spell_MeteorClose", "Spell_MeteorPunch", "Spell_MeteorSplash", "Spell_MeteorRain", "Spell_MeteorLump",
+    "Spell_MeteorCrackle",
+    "Spell_ScreamDraw", "Spell_Scream", "Spell_ScreamGrip",
+    # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
+    "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
+    # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
+    "Spell_TwisterCall", "Spell_TwisterHold", "Cyclone_TouchDown", "Cyclone_Roar", "Cyclone_Howl",
+    # the volcano and lava (ULavaSubsystem, docs/design/volcano.md)
+    "Volcano_Rumble", "Volcano_Roar", "Volcano_Blast", "Volcano_Bomb", "Volcano_Crack", "Lava_Flow", "Lava_Steam",
+    # looks that hurt (Sound.cpp, docs/design/onlooker.md)
+    "Gaze_Aim", "Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot", "Gaze_Hit",
+    # calling your own horse (UMountCallSubsystem, docs/design/mount-calls.md)
+    "Player_Whistle",
+    # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
+    "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
     "Shot_Rifle", "Shot_Pistol",
     # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
@@ -244,7 +328,7 @@ EVENT_CUES = {
     "RoofVent_Open", "Shards_Dirt", "Shards_Metal", "Shards_Small", "Shards_Step", "Shards_Stone", "Shards_Wood", "Sprinkler_Loop",
     "MagnetHit_Metal", "MagnetHit_Stone", "MagnetHit_Wood", "MagnetHit_Soft", "MagnetHit_Crate", "Pod_Hatch", "Pod_Fall", "Pod_Thrusters",
     "Pod_Impact", "Meteor_Roar", "Meteor_Impact", "Pod_Reentry", "Pod_SonicBoom",
-    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
+    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Parry_Clash", "Parry_Wood", "Parry_Body", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
     "Grenade_Throw", "Grenade_Landed", "Trap_Spring", "Trap_Rearm", "Window_Shatter", "Item_PickUp", "Item_PutDown", "Power_On",
     "Power_Off", "Short_Circuit", "Roof_Collapse", "Fire_Ignite", "Fire_Burning", "Fire_Out", "Alarm", "Raid_Horn",
     "Research_Done", "Work_Mine", "Work_Chop", "Work_Harvest", "Work_Build", "Work_Cook", "Work_Smith", "Work_Craft",
@@ -253,7 +337,10 @@ EVENT_CUES = {
     "Voice_LovinCouple", "Voice_LovinFem",  # Unreal, from the Lovin event (soundLovinCue)
     "Voice_TestSpeech",  # Unreal, Developer options "Say a test line" and the newgame smoke (lip sync)
     "Amb_ShipInterior", "Mus_TitleSpace",  # Unreal, the title screen's ship (SoundSubsystem UpdateBeds)
+    "Queen_Call",  # MoundNews "queencall" (soundForEvent)
+    "Amb_Nest",  # Unreal, the ears inside the insect lair (SoundSubsystem UpdateBeds)
     "Amb_Waterfall",  # Unreal, UWaterfallSubsystem (docs/design/mountains.md)
+    "Glide_Open", "Glide_Air", "Glide_Cloth",  # Unreal, UGliderSubsystem (docs/design/gliders.md)
     # MeleeHit by material (soundMeleeCue): weapon wood or steel on flesh, wood, steel or stone
     "Hit_Wood_Flesh", "Hit_Wood_Wood", "Hit_Wood_Steel", "Hit_Wood_Stone",
     "Hit_Sharp_Steel", "Hit_Sharp_Stone", "Hit_Sharp_Wood", "Hit_Sharp_Dirt", "Hit_Blunt_Steel", "Hit_Blunt_Stone", "Hit_Blunt_Wood", "Hit_Blunt_Dirt", "Hit_Blunt_Flesh",
@@ -340,6 +427,49 @@ def check_research_unlocks(defs_by_kind):
     return problems
 
 
+def check_first_person(defs_by_kind):
+    """First person holds (docs/design/first-person.md), made by tools/first_person/make.py: a gun's own def names a gun, its
+    two hands and every point have a finger shape, and its reload rows are sevens that start and end at rest. A bow must
+    have its own, a gun its own or its reload family's; the rest are held as a rifle or a pistol."""
+    problems = []
+    holds = defs_by_kind.get("FirstPerson", {})
+    things = defs_by_kind.get("Things", {})
+    point = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+    for name, (file, entry) in holds.items():
+        where = f"{file}: FirstPerson '{name}'"
+        if not name.startswith("FP_") and name not in things:
+            problems.append(f"{where} is no weapon and no family (FP_...)")
+        shapes = entry.get("shapes", {})
+        spots = {"main": entry.get("main"), "off": entry.get("off"), "pouch": entry.get("pouch"), **{f"points.{k}": v for k, v in entry.get("points", {}).items()}}
+        for key, spot in spots.items():
+            if key == "off" and entry.get("oneHand") and isinstance(spot, dict) and not spot.get("shape"):
+                continue  # one hand only: the other hangs down
+            if not isinstance(spot, dict) or not all(point(spot.get(k)) for k in ("at", "fingers", "palm")):
+                problems.append(f"{where} {key} needs at, fingers and palm: [x, y, z]")
+            elif spot.get("shape") and spot["shape"] not in shapes:
+                problems.append(f"{where} {key} has no shape '{spot['shape']}'")
+        for key, shape in shapes.items():
+            if [len(shape.get(k, [])) for k in ("bend", "aside", "thumb")] != [12, 4, 6]:
+                problems.append(f"{where} shapes.{key} needs 12 bend, 4 aside and 6 thumb numbers")
+            if len(shape.get("sizes", [])) % 26:
+                problems.append(f"{where} shapes.{key}.sizes needs rows of 26 numbers (size, move, bend, aside, thumb)")
+        for plan, rows in entry.get("reload", {}).items():
+            if plan not in ("tactical", "empty", "cycle") or len(rows) % 7:
+                problems.append(f"{where} reload.{plan}: rows of 7 numbers for tactical, empty or cycle")
+            elif rows and (any(rows[1:7]) or any(rows[-6:]) or rows[::7] != sorted(rows[::7])):
+                problems.append(f"{where} reload.{plan} must start and end at rest and go forward")
+        steps = entry.get("steps")
+        if steps and len(steps.get("hands", [])) != len(steps.get("seconds", [])):
+            problems.append(f"{where} steps need as many seconds as hands")
+    if holds:
+        for name, (file, _) in things.items():
+            family = inherited(things, name, "reloadFamily")
+            style = (inherited(things, name, "hold") or {}).get("style")
+            if name not in holds and (style == "Hold_Bow" or (family and f"FP_{family}" not in holds)):
+                problems.append(f"{file}: Things '{name}' has no first person hold: neither its own nor FP_{family}")
+    return problems
+
+
 def check_garment_cuts(defs_by_kind):
     """Every garment a def's visual.cuts names ('+' joins several) must be in assets/makehuman_garments.json."""
     path = Path(__file__).resolve().parent.parent / "assets" / "makehuman_garments.json"
@@ -351,6 +481,9 @@ def check_garment_cuts(defs_by_kind):
         for name, (file, entry) in kind_defs.items():
             visual = entry.get("visual")
             cuts = visual.get("cuts") if isinstance(visual, dict) else None
+            tear = visual.get("tear") if isinstance(visual, dict) else None
+            if tear is not None and tear not in ("Woven", "Knit", "Leather", "Plate"):  # how it tears (PawnTearOf)
+                problems.append(f"{file}: {kind} '{name}' visual.tear must be Woven, Knit, Leather or Plate")
             if cuts is None:
                 continue
             if not isinstance(cuts, list) or not all(isinstance(c, str) and c for c in cuts):
@@ -386,12 +519,28 @@ def check_sound_cues(defs_by_kind):
                     if cue not in ("Impact", "Arrow", "Pila"):
                         problems.append(f"{file}: {kind} '{name}' visual.sound.impactSet must be Impact, Arrow or Pila")
                     continue
+                if slot == "feet":  # what kind of foot it walks on (soundFeetCue): Step_<feet>, or its _Hard and _Soft
+                    if cue != "None" and f"Step_{cue}" not in cues and not {f"Step_{cue}_Hard", f"Step_{cue}_Soft"} <= set(cues):
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.feet has no Step_{cue} cue")
+                    used.update({f"Step_{cue}", f"Step_{cue}_Hard", f"Step_{cue}_Soft"})
+                    continue
                 if cue == "":  # an empty slot clears what the parent gives (a bow throws no spent case)
+                    continue
+                if isinstance(cue, list):  # best first: the first that exists plays, so some may be missing
+                    known = [c for c in cue if isinstance(c, str) and c in cues]
+                    used.update(known)
+                    if not all(isinstance(c, str) for c in cue) or not known and slot != "effort":
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} lists no SoundCues def that exists")
                     continue
                 if not isinstance(cue, str) or cue not in cues:
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
                     used.add(cue)
+    for name, (file, entry) in defs_by_kind.get("Letters", {}).items():  # a letter with a sound of its own (soundLetterCue)
+        cue = entry.get("sound", "none")
+        if cue != "none" and cue not in cues:
+            problems.append(f"{file}: Letters '{name}' sound names unknown SoundCues def '{cue}'")
+        used.add(cue)
     # A recipe's finishing sound (doneSound: the star port's machines, Sound.cpp RecipeDone).
     for name, (file, entry) in defs_by_kind.get("Recipes", {}).items():
         cue = entry.get("doneSound")
@@ -403,13 +552,30 @@ def check_sound_cues(defs_by_kind):
             used.add(cue)
     # A talent move's sound (move.sound, Sound.cpp TalentMoveUsed).
     for name, (file, entry) in defs_by_kind.get("Talents", {}).items():
-        cue = (entry.get("move") or {}).get("sound")
+        cue = (entry.get("move") or entry.get("toggle") or {}).get("sound")
         if cue is None:
             continue
         if cue not in cues:
             problems.append(f"{file}: Talents '{name}' move.sound names unknown SoundCues def '{cue}'")
         else:
             used.add(cue)
+    # What is used with a key has a slot of the action bar to start in, each its own (ActionBar.h kBarSlots).
+    homes = {}
+    for name, (file, entry) in defs_by_kind.get("Abilities", {}).items():
+        if "cooldown" in entry and "cooldown" not in entry.get("source", ""):
+            problems.append(f"{file}: ability '{name}' has a 'cooldown' its source doesn't name: without one it waits by its mana (AbilityRules dearFrom)")
+    for kind in ("Talents", "Abilities"):
+        for name, (file, entry) in defs_by_kind.get(kind, {}).items():
+            home = entry.get("bar")
+            if home is None:
+                if kind == "Abilities" or "move" in entry or "toggle" in entry:
+                    problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
+                continue
+            if not isinstance(home, int) or not 1 <= home <= 29:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 29")
+            elif home in homes:
+                problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
+            homes[home] = name
     # The living soundscape's layers and calls (docs/design/soundscape.md).
     for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
         if name != "Soundscape":
@@ -419,6 +585,23 @@ def check_sound_cues(defs_by_kind):
                 problems.append(f"{file}: Soundscape '{rule.get('id')}' names unknown SoundCues def '{rule.get('cue')}'")
             else:
                 used.add(rule["cue"])
+    # The voices of the races (docs/design/voices.md, soundRaceCue): a Voices def has its lineage's name, and its cues follow
+    # from both. The Guess's cues wait for the Guess (docs/design/party-line.md).
+    lineages = defs_by_kind.get("Lineages", {})
+    voices = defs_by_kind.get("Voices", {})
+    variants = {v for _, entry in voices.values() for v in entry.get("variants", [])}
+    for v in sorted(variants - set(voices)):
+        problems.append(f"Voices: variants name unknown Voices def '{v}'")
+    for name, (file, entry) in voices.items():
+        if entry.get("abstract"):
+            continue
+        if name not in lineages and name not in variants:
+            problems.append(f"{file}: Voices '{name}' is neither the name of a Lineages def nor a variant of one that is")
+        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Anger|Fear|Attack|Strong|Vicious|Block|Plead|Last|Strain|Relief)", cue))
+    for name, (file, entry) in lineages.items():
+        if entry.get("voice") is not None and entry["voice"] not in defs_by_kind.get("Voices", {}):
+            problems.append(f"{file}: Lineages '{name}' voice names unknown Voices def '{entry['voice']}'")
+    used.update(cue for cue in cues if cue.startswith("Guess_"))
     for name, (file, entry) in cues.items():
         far = entry.get("far")
         if far is not None:  # the distant layer a shot or a blast turns into (sound.md "Distance layers")
@@ -598,6 +781,9 @@ def check_build_menu(defs_by_kind, blueprints):
     for file in sorted(blueprints.glob("*.json")):
         for part in json.loads(file.read_text(encoding="utf-8")).get("parts", []):
             used_in.setdefault(part["def"], set()).add(file.name)
+            finish_of = (defs_by_kind.get("Things", {}).get(part["def"]) or (None, {}))[1]
+            if "finish" in finish_of.get("visual", {}):      # the same piece in other materials
+                used_in.setdefault(finish_of["parent"], set()).add(file.name)
     for kind in ("Things", "Terrain"):
         kind_defs = defs_by_kind.get(kind, {})
         by_file = {}
@@ -678,6 +864,7 @@ def main() -> int:
 
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
+        problems.extend(check_first_person(defs_by_kind))
         problems.extend(check_garment_cuts(defs_by_kind))
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:
@@ -693,6 +880,15 @@ def main() -> int:
         reload_problems, reload_cues = check_gun_reloads(defs_by_kind)
         problems.extend(reload_problems)
         used = used | reload_cues
+        for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
+            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
+                used = used | set(walk(scene, path.split(".")))
+        for _, rule in defs_by_kind.get("Rules", {}).values():  # executions: each moment's sounds (docs/design/executions.md)
+            for moment, cues in (rule.get("sounds") if isinstance(rule.get("sounds"), dict) else {}).items():
+                if not isinstance(cues, list):
+                    continue
+                used = used | set(cues)
+                problems.extend(f"rule '{rule.get('defName')}': sounds.{moment} names unknown SoundCues def '{c}'" for c in cues if c not in defs_by_kind["SoundCues"])
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

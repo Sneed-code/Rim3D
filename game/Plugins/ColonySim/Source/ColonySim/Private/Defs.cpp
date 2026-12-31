@@ -170,7 +170,82 @@ std::string Def::json(const char* path) const {
 
 namespace {
 
+void defsNumbers(const Json& j, const std::string& at, std::vector<std::pair<std::string, double>>& out) {
+    if (j.is_number()) {
+        out.emplace_back(at, j.get<double>());
+    } else if (j.is_boolean() && at.size() > 6 && at.compare(at.size() - 6, 6, ".value") == 0) {
+        out.emplace_back(at, j.get<bool>() ? 1.0 : 0.0);  // an on/off entry of a rules def ({value, name, note})
+    } else if (j.is_object()) {
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            defsNumbers(it.value(), at.empty() ? it.key() : at + "." + it.key(), out);
+        }
+    } else if (j.is_array()) {
+        for (size_t i = 0; i < j.size(); ++i) {
+            defsNumbers(j[i], at + "." + std::to_string(i), out);
+        }
+    }
+}
+
+}  // namespace
+
+std::vector<std::pair<std::string, double>> Def::numbers() const {
+    std::vector<std::pair<std::string, double>> out;
+    if (data_) {
+        defsNumbers(data_->json, std::string(), out);
+    }
+    return out;
+}
+
+Def Def::with(const std::vector<std::pair<std::string, double>>& numbers) const {
+    Def out;
+    out.id_ = id_;
+    out.kind_ = kind_;
+    out.defName_ = defName_;
+    out.label_ = label_;
+    out.parents_ = parents_;
+    if (data_) {
+        out.data_ = std::make_unique<Data>(*data_);
+        for (const auto& [path, value] : numbers) {
+            const Json* found = defsFindPath(out.data_->json, path.c_str());
+            if (found != nullptr && found->is_number()) {
+                *const_cast<Json*>(found) = value;  // the copy just made here
+            } else if (found != nullptr && found->is_boolean()) {
+                *const_cast<Json*>(found) = value > 0.5;
+            }
+        }
+    }
+    return out;
+}
+
+namespace {
+
 // Content hash of a database with no defs and no tuning values (see DefDatabase::build).
+// "{persona:ShipPersona}" in a text is that Personas def's label, so a name is written down once (docs/design/persona.md).
+void defsFillNames(Json& value, const std::map<std::string, std::string>& labels, const std::string& where,
+                   std::vector<std::string>& errors) {
+    if (value.is_structured()) {
+        for (Json& child : value) defsFillNames(child, labels, where, errors);
+        return;
+    }
+    if (!value.is_string()) return;
+    static const std::string kOpen = "{persona:";
+    std::string text = value.get<std::string>();
+    size_t at = text.find(kOpen);
+    if (at == std::string::npos) return;
+    while (at != std::string::npos) {
+        const size_t close = text.find('}', at);
+        const std::string name = close == std::string::npos ? "" : text.substr(at + kOpen.size(), close - at - kOpen.size());
+        const auto label = labels.find(name);
+        if (label == labels.end()) {
+            errors.push_back(where + ": a text names a persona that doesn't exist: '" + name + "'");
+            return;
+        }
+        text.replace(at, close + 1 - at, label->second);
+        at = text.find(kOpen, at + label->second.size());
+    }
+    value = text;
+}
+
 uint64_t defsEmptyHash() {
     StateHasher h;
     h.add(static_cast<uint64_t>(0));
@@ -382,6 +457,24 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
         }
     }
 
+    // The personae's names, wherever a story's text says them.
+    std::map<std::string, std::string> personaLabels;
+    if (const auto personas = raws.find("Personas"); personas != raws.end()) {
+        for (const DefsRaw& raw : personas->second) {
+            const auto label = raw.json.find("label");
+            if (label != raw.json.end() && label->is_string()) {
+                personaLabels[raw.json["defName"].get<std::string>()] = label->get<std::string>();
+            }
+        }
+    }
+    for (const char* kind : {"Personas", "QuestItems", "Quests", "Scenes", "StoryLogs"}) {
+        const auto list = raws.find(kind);
+        if (list == raws.end()) continue;
+        for (DefsRaw& raw : list->second) {
+            defsFillNames(raw.json, personaLabels, raw.source + ": " + raw.json["defName"].get<std::string>(), errors);
+        }
+    }
+
     // Resolve parents, give ids to the concrete defs, apply tuning.
     for (auto& [kind, list] : raws) {
         const auto& names = rawByName[kind];
@@ -446,6 +539,24 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
     }
     out.lookup_->values = std::move(tuneValues);
     defsAddPlastic(out);
+    // A sound slot may list several cues, best first: the first one that exists is it (docs/design/sound.md).
+    for (Def& def : out.defs_) {
+        const auto visual = def.data_->json.find("visual");
+        if (visual == def.data_->json.end() || !visual->is_object()) continue;
+        const auto sound = visual->find("sound");
+        if (sound == visual->end() || !sound->is_object()) continue;
+        for (Json& slot : *sound) {
+            if (!slot.is_array()) continue;
+            std::string first;
+            for (const Json& cue : slot) {
+                if (cue.is_string() && out.idOf("SoundCues", cue.get<std::string>()).valid()) {
+                    first = cue.get<std::string>();
+                    break;
+                }
+            }
+            slot = first;
+        }
+    }
 
     if (errors.size() != errorsBefore) {
         out = DefDatabase();

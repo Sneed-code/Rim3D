@@ -1,6 +1,7 @@
 // Smoke test `devevents` (docs/design/dev-events.md): from the Developer options a raid comes where the player looks and is drawn,
 // landing craft on their way down are taken back without a crash, a cluster falls and goes, and the page itself is there.
-// Nothing here depends on the frame rate.
+// Then what took the gun range's and the battle's place: a weapon with ammo, a target, two sides that fight. Those only record
+// until they have passed once (docs/setup/record-only-checks.md). Nothing here depends on the frame rate.
 #include "SmokeTest.h"
 
 #include "ColonyHudSubsystem.h"
@@ -11,8 +12,11 @@
 
 #include "Engine/World.h"
 
+#include "ColonySim/Combat.h"
 #include "ColonySim/DevEvents.h"
 #include "ColonySim/Falls.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/Plants.h"
@@ -27,7 +31,45 @@ namespace
 	struct FDevEventSmokeState
 	{
 		TArray<colony::Entity> Raiders;
+		TArray<colony::Entity> Targets;
+		TArray<colony::Entity> Fighters;
+		TArray<FVector2D> TargetsAt;
 	};
+
+	template <typename Mark>
+	void DevEventSmokeMarked(const colony::Sim& Sim, TArray<colony::Entity>& Out)
+	{
+		Out.Reset();
+		for (const auto [E, Kind] : Sim.things().registry().view<const colony::Thing>().each())
+		{
+			if (Sim.things().registry().all_of<Mark>(E) && Sim.things().spawned(E))
+			{
+				Out.Add(E);
+			}
+		}
+	}
+
+	int32 DevEventSmokeDrawn(UWorld* World, const TArray<colony::Entity>& Who)
+	{
+		const USimPawnSubsystem* Pawns = World->GetSubsystem<USimPawnSubsystem>();
+		int32 Drawn = 0;
+		for (const colony::Entity E : Who)
+		{
+			Drawn += Pawns && Pawns->FindPawn(E) ? 1 : 0;
+		}
+		return Drawn;
+	}
+
+	int32 DevEventSmokeHurt(const colony::Sim& Sim, const TArray<colony::Entity>& Who)
+	{
+		int32 Hurt = 0;
+		for (const colony::Entity E : Who)
+		{
+			const colony::Health* Body = Sim.things().registry().valid(E) ? Sim.things().registry().try_get<colony::Health>(E) : nullptr;
+			Hurt += !Body || Body->dead || !Body->injuries.empty() ? 1 : 0;
+		}
+		return Hurt;
+	}
 }
 
 void USmokeTestSubsystem::BuildDevEventPhases()
@@ -179,5 +221,116 @@ void USmokeTestSubsystem::BuildDevEventPhases()
 			Fail(TEXT("devevents_menu: the page has no \"Make it happen now\" or \"Remove every enemy on this map\" button"));
 		}
 		Hud()->SetGameMenuOpen(false);
+	});
+
+	// ---- In place of the gun range and the battle. These write down what is wrong and don't fail the test yet. ----
+	const auto Record = [this](const FString& Wrong) { Notes.Add(TEXT("DEV FIGHT CHECK (advisory): ") + Wrong); };
+
+	// The page with every weapon, open, then one of them by the page's own order.
+	AddPhase(TEXT("devevents_weapons_page"), [=]() { Hud()->OpenDevWeapons(); }, 1.0f, 1.0f, [=, this]()
+	{
+		FBox2D Rect;
+		if (!Hud()->GetButtonRect(TEXT("Back"), Rect))
+		{
+			Record(TEXT("the weapon page has no \"Back\" button"));
+		}
+		Hud()->SetGameMenuOpen(false);
+		Hud()->GiveDevWeapon(TEXT("Gun_AssaultRifle"));
+	});
+
+	AddPhase(TEXT("devevents_armed"), []() {}, 1.5f, 1.0f, [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const colony::Entity Hero = Sim->controlledPawn();
+		const colony::Gear* Gear = Hero != colony::kNoEntity ? Sim->things().registry().try_get<colony::Gear>(Hero) : nullptr;
+		const colony::Thing* Held = Gear && Sim->things().registry().valid(Gear->weapon) ? Sim->things().registry().try_get<colony::Thing>(Gear->weapon) : nullptr;
+		const FString Name = Held ? FString(UTF8_TO_TCHAR(Sim->defs().get(Held->def).defName().c_str())) : FString(TEXT("nothing"));
+		const int32 Rounds = Held ? Sim->combat().roundsLeft(Hero) : 0;
+		if (Name != TEXT("Gun_AssaultRifle") || Rounds <= 0)
+		{
+			Record(FString::Printf(TEXT("asked for an assault rifle, in the hands: %s with %d rounds"), *Name, Rounds));
+		}
+		Notes.Add(FString::Printf(TEXT("devevents_armed: %s, %d rounds"), *Name, Rounds));
+	});
+
+	AddPhase(TEXT("devevents_targets"), [=, this]()
+	{
+		Hud()->PickDevEvent(TEXT("fight:targets"));
+		if (!Hud()->FireDevEvent())
+		{
+			Record(TEXT("no targets: ") + Hud()->GetDevEventSaid());
+		}
+		const colony::Sim* Sim = Bridge()->GetSim();
+		DevEventSmokeMarked<colony::DevStill>(*Sim, State->Targets);
+		State->TargetsAt.Reset();
+		for (const colony::Entity E : State->Targets)
+		{
+			const colony::Position& At = Sim->things().registry().get<colony::Position>(E);
+			State->TargetsAt.Add(FVector2D(At.x, At.y));
+		}
+	}, 4.0f, 2.0f, [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		double Moved = 0.0;
+		for (int32 I = 0; I < State->Targets.Num(); ++I)
+		{
+			if (const colony::Position* At = Sim->things().spawned(State->Targets[I]) ? Sim->things().registry().try_get<colony::Position>(State->Targets[I]) : nullptr)
+			{
+				Moved = FMath::Max(Moved, FVector2D::Distance(FVector2D(At->x, At->y), State->TargetsAt[I]));
+			}
+		}
+		const int32 Drawn = DevEventSmokeDrawn(GetWorld(), State->Targets);
+		if (State->Targets.IsEmpty() || Drawn < State->Targets.Num() || Moved > 0.5)
+		{
+			Record(FString::Printf(TEXT("%d targets, %d drawn, one moved %.2f m"), State->Targets.Num(), Drawn, Moved));
+		}
+		Notes.Add(FString::Printf(TEXT("devevents_targets: %d targets, %d drawn, moved %.2f m at most"), State->Targets.Num(), Drawn, Moved));
+		Hud()->ClearDevEvents(0);
+	});
+
+	// Two sides, chosen on the open page so its own headings and the head count are drawn too.
+	AddPhase(TEXT("devevents_sides_page"), [=]()
+	{
+		Hud()->OpenDevEvents();
+		Hud()->PickDevEvent(TEXT("fight:sides"));
+		Hud()->SetDevEventChoicesForTest(TEXT("Pirate"), TEXT("Concord"), 0);
+	}, 1.0f, 1.0f, [=, this]()
+	{
+		FBox2D Rect;
+		if (!Hud()->GetButtonRect(TEXT("Make it happen now"), Rect))
+		{
+			Record(TEXT("the page can't start a fight between two sides"));
+		}
+		Hud()->SetGameMenuOpen(false);
+		if (!Hud()->FireDevEvent())
+		{
+			Record(TEXT("no fight: ") + Hud()->GetDevEventSaid());
+		}
+		DevEventSmokeMarked<colony::DevApart>(*Bridge()->GetSim(), State->Fighters);
+	});
+
+	AddPhase(TEXT("devevents_sides"), []() {}, 25.0f, 2.0f, [=, this]()
+	{
+		const colony::Sim* Sim = Bridge()->GetSim();
+		const int32 Drawn = DevEventSmokeDrawn(GetWorld(), State->Fighters);
+		const int32 Hurt = DevEventSmokeHurt(*Sim, State->Fighters);
+		int32 AtColony = 0;
+		for (const colony::Entity E : State->Fighters)
+		{
+			const colony::Fighter* F = Sim->things().registry().valid(E) ? Sim->things().registry().try_get<colony::Fighter>(E) : nullptr;
+			AtColony += F && F->target != colony::kNoEntity && Sim->things().exists(F->target) && Sim->fighters().factionOf(F->target) == colony::kPlayerFaction ? 1 : 0;
+		}
+		if (State->Fighters.Num() != 30 || Drawn == 0 || Hurt == 0 || AtColony > 0)
+		{
+			Record(FString::Printf(TEXT("%d fighters, %d drawn, %d hurt after 25 s, %d aim at the colony"), State->Fighters.Num(), Drawn, Hurt, AtColony));
+		}
+		Notes.Add(FString::Printf(TEXT("devevents_sides: %d fighters, %d drawn, %d hurt"), State->Fighters.Num(), Drawn, Hurt));
+		Hud()->ClearDevEvents(0);
+		TArray<colony::Entity> Rest;
+		DevEventSmokeMarked<colony::DevApart>(*Sim, Rest);
+		if (!Rest.IsEmpty())
+		{
+			Record(FString::Printf(TEXT("%d fighters are still there after clearing"), Rest.Num()));
+		}
 	});
 }

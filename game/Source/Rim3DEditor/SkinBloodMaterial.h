@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -37,24 +38,40 @@ namespace SkinBloodMaterial
 		return false;
 	}
 
-	/** Takes the blood out again (to make it anew): each property goes back to what fed it before. */
+	/** What fed a blood node before the blood was laid over it (through several, if it was added more than once). */
+	inline void Unwind(FExpressionInput& Input)
+	{
+		for (int32 Guard = 0; Guard < 16; ++Guard)
+		{
+			const auto* Custom = Cast<UMaterialExpressionCustom>(Input.Expression);
+			if (!IsTagged(Custom) || Custom->Inputs.IsEmpty())
+			{
+				return;
+			}
+			const FExpressionInput Before = Custom->Inputs[0].Input;
+			Input.Connect(Before.OutputIndex, Before.Expression);
+		}
+	}
+
+	/** Takes the blood out again (to make it anew): whatever read it, a property or a layer put over it since (a harpy's
+	 *  scales, a kin's fur), reads what fed it before. */
 	inline void Strip(UMaterial* Material)
 	{
 		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
-		FExpressionInput* Properties[] = {&Data->BaseColor, &Data->Roughness, &Data->Normal};
-		bool bChanged = true;
-		while (bChanged)
+		for (FExpressionInput* Property : {static_cast<FExpressionInput*>(&Data->BaseColor), static_cast<FExpressionInput*>(&Data->Roughness), static_cast<FExpressionInput*>(&Data->Normal)})
 		{
-			bChanged = false;
-			for (FExpressionInput* Property : Properties)
+			Unwind(*Property);
+		}
+		for (UMaterialExpression* Expression : Material->GetExpressions())
+		{
+			for (int32 Index = 0; Expression && !IsTagged(Expression); ++Index)
 			{
-				auto* Custom = Cast<UMaterialExpressionCustom>(Property->Expression);
-				if (IsTagged(Custom) && Custom->Inputs.Num() > 0)
+				FExpressionInput* const Input = Expression->GetInput(Index);
+				if (!Input)
 				{
-					const FExpressionInput Before = Custom->Inputs[0].Input;
-					Property->Connect(Before.OutputIndex, Before.Expression);
-					bChanged = true;
+					break;
 				}
+				Unwind(*Input);
 			}
 		}
 		TArray<UMaterialExpression*> Gone;
@@ -128,35 +145,60 @@ namespace SkinBloodMaterial
 		auto* UV = Node<UMaterialExpressionTextureCoordinate>(Material, -200, 4050, TEXT("UV"));
 
 		// Colour: a thin pink-brown stain where there is a little, the blood itself where there is more; the open core
-		// of a hole or gash much darker.
+		// of a hole or gash much darker. Fresh blood on bare skin is a film, not paint: the skin's own colour and pores show through
+		// it, orange-red where it is thin, near black where it has pooled, its thickness uneven all over (sneed 2026-12-24).
 		auto* Colour = Custom(Material, -700, TEXT("Colour"), CMOT_Float3,
 			TEXT("float4 m = Texture2DSample(Mask, MaskSampler, UV);\n"
 				 "float a = saturate(m.r * 1.25) * On;\n"
 				 "if (a <= 0.001) return Base;\n"
 				 "float3 blood = lerp(Dry, Wet, saturate(m.g));\n"
+				 "struct FBloodFilm { float h(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); } float n(float2 p) { float2 i = floor(p); float2 f = p - i; f = f * f * (3.0 - 2.0 * f); return lerp(lerp(h(i), h(i + float2(1.0, 0.0)), f.x), lerp(h(i + float2(0.0, 1.0)), h(i + float2(1.0, 1.0)), f.x), f.y); } };\n"
+				 "FBloodFilm F; float uneven = F.n(UV * 90.0) * 0.45 + F.n(UV * 260.0 + 7.3) * 0.35 + F.n(UV * 800.0 + 3.1) * 0.20;\n"
+				 "float thick = a * (0.15 + 2.6 * uneven * uneven + 0.9 * saturate(m.r * 1.25 - 0.6));\n"
+				 "float3 film = Base * exp(log(saturate(Wet / 0.45) + 0.004) * thick) * lerp(1.0, 0.45, saturate(0.45 * thick)) + Wet * 0.10 * saturate(thick);\n"
+				 "blood = lerp(blood * lerp(1.25, 0.7, uneven), film, saturate(m.g) * (1.0 - saturate(8.0 * dot(abs(Grain - 0.5), 1.0))));\n"
 				 "blood *= 1.0 - 0.8 * saturate(m.b * On);\n"
+				 // Fur drinks it: darker than on skin, the hairs still showing (0.5 all over on bare skin: unchanged).
+				 "float3 hair = Grain - 0.5;\n"
+				 "blood *= max(1.0 + 2.2 * hair.g + 0.9 * hair.r + 0.8 * hair.b, 0.12) * lerp(1.0, 0.42, saturate(8.0 * dot(abs(hair), 1.0)));\n"
 				 "float3 stained = Base * lerp(float3(1, 1, 1), float3(0.72, 0.4, 0.38), saturate(m.r * 4.0) * On);\n"
 				 "return lerp(stained, blood, a * 0.96);"),
-			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("Wet"), TEXT("Dry")});
+			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("Wet"), TEXT("Dry"), TEXT("Grain")});
 		Colour->Inputs[0].Input.Connect(Data->BaseColor.OutputIndex, Data->BaseColor.Expression);
 		Colour->Inputs[1].Input.Connect(0, Mask);
 		Colour->Inputs[2].Input.Connect(0, UV);
 		Colour->Inputs[3].Input.Connect(0, On);
 		Colour->Inputs[4].Input.Connect(0, Wet);
 		Colour->Inputs[5].Input.Connect(0, Dry);
+		UMaterialExpression* Hair = nullptr;  // the coat's hairs, where the skin has one (KinMaterials.h)
+		for (UMaterialExpression* Expression : Material->GetExpressions())
+		{
+			const auto* Named = Cast<UMaterialExpressionCustom>(Expression);
+			Hair = Named && Named->Description == TEXT("KinHair") ? Expression : Hair;
+		}
+		if (!Hair)
+		{
+			auto* Even = Node<UMaterialExpressionConstant3Vector>(Material, -200, 4150, TEXT("Even"));
+			Even->Constant = FLinearColor(0.5f, 0.5f, 0.5f);
+			Hair = Even;
+		}
+		Colour->Inputs[6].Input.Connect(0, Hair);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
 		// Roughness: wet blood glossy, dry matte.
 		auto* Rough = Custom(Material, 1500, TEXT("Roughness"), CMOT_Float1,
 			TEXT("float4 m = Texture2DSample(Mask, MaskSampler, UV);\n"
 				 "float a = saturate(m.r * 1.25) * On;\n"
-				 "return lerp(Base, lerp(0.68, WetRough, saturate(m.g)), a);"),
-			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("WetRough")});
+				 // (in a coat it is matted, not a smooth film)
+				 "float coat = saturate(8.0 * dot(abs(Grain - 0.5), 1.0));\n"
+				 "return lerp(Base, lerp(0.68, WetRough + 0.2 * coat, saturate(m.g)), a);"),
+			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("WetRough"), TEXT("Grain")});
 		Rough->Inputs[0].Input.Connect(Data->Roughness.OutputIndex, Data->Roughness.Expression);
 		Rough->Inputs[1].Input.Connect(0, Mask);
 		Rough->Inputs[2].Input.Connect(0, UV);
 		Rough->Inputs[3].Input.Connect(0, On);
 		Rough->Inputs[4].Input.Connect(0, WetRough);
+		Rough->Inputs[5].Input.Connect(0, Hair);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
 
 		// Normal: blood a little raised, a wound's core sunk in.
@@ -179,5 +221,16 @@ namespace SkinBloodMaterial
 		Normal->Inputs[5].Input.Connect(0, Bump);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Normal, TEXT(""), MP_Normal);
 		return true;
+	}
+
+	/** Blood lies on whatever covers the skin: scales and fur are added after it, so it is taken out and laid over them. A
+	 *  material without blood stays without. */
+	inline void PutOnTop(UMaterial* Material)
+	{
+		if (Has(Material))
+		{
+			Strip(Material);
+			Add(Material);
+		}
 	}
 }

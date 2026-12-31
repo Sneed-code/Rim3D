@@ -1,5 +1,7 @@
 # Thrown bodies: the T-rex's grab, run-downs and riders flung off
 
+Things in the air, blows between things and people, and telekinesis use the same law: [abilities.md](abilities.md).
+
 sneed, 2026-12-23: a T-rex that bites, lifts, holds, shakes and flings a pawn; the pawn bounces off solid things and gets up
 again; the same for people flung from or hit by vehicles; and whatever hits someone is slowed by their weight. All of it is one
 rule in the sim (`Thrown.h`, `ThrowSystem`). RimWorld throws nobody about, so every number is ours (`Rules/ThrowRules`).
@@ -72,6 +74,10 @@ faces is `(facingY, -facingX)`. The held pawn's place is `track`, so what the si
 drawn are the same place. Nothing over `maxKg`, nobody riding. The grab is saved half way (section `thrown`).
 
 Measured: held 82 steps, up to 4.9 m, thrown 12 m, about 80 damage in all in the open to someone without armour.
+
+**Monsters that grab** (sneed 2026-12-25): a `race.hunter` with a `grab` block does the same (`FighterSystem::startGrab`). With `keep` it doesn't throw: from
+`flingStep` on it has them aboard (`ThrowSystem::aboard`) and runs for the nearest way out of the map. They count as carried off (`Kidnapped`, the usual alarm and rescue);
+at the edge they are gone like anybody a raider carried off. Killing it, stunning it or hurting it by `letGo` puts them down. The protagonist is never kept, only thrown.
 
 ## On screen
 

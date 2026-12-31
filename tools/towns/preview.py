@@ -37,10 +37,15 @@ P.add_argument("--plants", type=float, default=1.0)
 P.add_argument("--person", nargs=4, action="append", default=[], metavar=("BLEND", "X", "Y", "YAW"), help="somebody for size, from a .blend with a figure standing at 0")
 P.add_argument("--near", type=float, default=1e9, help="leaves out what is further from the eye than this (a room needs no town)")
 P.add_argument("--fill", type=float, default=0, help="watts of soft light above the eye's room, for the light that comes in at its windows and door")
+P.add_argument("--island", help="the mountain under a town in the air: townplan's --island file")
 A = P.parse_args()
 D = json.load(open(A.plan))
 N = D["size"][0]
-CLAN = D["style"].startswith("Clan")
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "defs", "Rules", "TownStyles.json"), encoding="utf-8") as f:
+    STYLES = json.load(f)[0]["styles"]
+    STYLE = {**STYLES.get(STYLES.get(D["style"], {}).get("base", ""), {}), **STYLES.get(D["style"], {})}
+RACE = D["style"] in ("ThirdShift", "NinthDock", "Stokehold", "Ropewalk", "Gamekeepers", "OverlandPost", "SixpennyFair", "SluiceBoard", "Pantiles", "WeatherOffice")
+CLAN = D["style"].startswith("Clan") or RACE and D["style"] not in ("ThirdShift", "NinthDock", "Stokehold", "SixpennyFair", "Pantiles")  # things grow between the houses
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 COL = SC.collection
@@ -155,7 +160,7 @@ def sheet(name, indoors=False):
             m = bpy.data.materials.new(name)
             m.use_nodes = True
             p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            col = (1.0, 0.33, 0.07, 1) if "Fire" in name else (1.0, 0.62, 0.28, 1)
+            col = (1.0, 0.33, 0.07, 1) if "Fire" in name else (0.62, 0.80, 0.42, 1) if "Door" in name else (1.0, 0.62, 0.28, 1)
             p.inputs["Base Color"].default_value = col
             p.inputs["Emission Color"].default_value = col
             p.inputs["Emission Strength"].default_value = A.glow * (3 if "Fire" in name else 1)
@@ -227,6 +232,9 @@ def far(x, y):
     return math.hypot(x - A.eye[0], y - A.eye[1]) > A.near
 
 
+# Every model before the first is stood anywhere: Blender goes over the whole scene at each import.
+for mesh in sorted({m for m, x, y, *_ in D["dress"] if not far(x, y)} | {t["thing"] for t in D["things"] + D.get("inside", []) if not far(*t["at"][:2])} | {d[0] for d in D.get("doors", [])}):
+    model(mesh)
 for mesh, x, y, z, yaw, scale, tall in D["dress"]:
     if far(x, y):
         continue
@@ -250,7 +258,11 @@ def cube(lo, hi, material):
 
 G = D["ground"]
 WALLS = {"TW_WallMud": "TN_Mud", "TW_WallMat": "TN_Mat", "TW_WallBamboo": "TN_Cane", "TW_WallScrap": "TN_Iron", "TW_WallContainer": "TN_Box", "TW_WallPlank": "TN_Wood", "TW_WallConcord": "TN_White",
-         "TW_Palisade": "TN_Bark", "TW_RampartScrap": "TN_Rust", "TW_RampartConcord": "TN_Concrete"}
+         "TW_Palisade": "TN_Bark", "TW_RampartScrap": "TN_Rust", "TW_RampartConcord": "TN_Concrete",
+         "TW_WallTar": "TN_Tar", "TW_WallTile": "TN_Tile", "TW_RampartLine": "TN_Concrete",
+         "TW_WallRubble": "TN_Rubble", "TW_WallLogs": "TN_Bark", "TW_WallBrick": "TN_Brick", "TW_WallFramed": "TN_Lime", "TW_WallBoards": "TN_Silver", "TW_WallShow": "TN_PaintRed",
+         "TW_WallSilt": "TN_Silt", "TW_RampartRubble": "TN_Rubble", "TW_RampartLogs": "TN_Bark", "TW_RampartBrick": "TN_Brick", "TW_RampartPark": "TN_Beam", "TW_RampartShow": "TN_Wood",
+         "TW_RampartDyke": "TN_Field", "TW_WallLime": "TN_Lime", "TW_WallShingle": "TN_Silver"}
 
 
 def cell(x, y):
@@ -354,6 +366,9 @@ def ground_material():
         wild, way, plaza = ("aerial_grass_rock", 5.0), ("brown_mud_dry", 3.0), ("dirt_floor", 3.0)
     if hard:
         wild, way, plaza = ("aerial_grass_rock", 5.0), ("concrete_tiles_02", 3.2), ("marble_01", 3.0)
+    if RACE:
+        lies = {"RoadGravel": ("gravel_ground_01", 2.6), "PackedDirt": ("brown_mud_dry", 3.0), "Concrete": ("concrete_floor_02", 3.0), "FlagstoneTile": ("stone_floor", 2.4)}
+        way, plaza = lies[STYLE["laneFloor"]], lies[STYLE["squareFloor"]]
     out = {}
     for part in ("Diffuse", "nor_gl", "arm"):
         a = mix(sep.outputs[2], tex(*wild[:1], part, wild[1]), tex("brown_mud_dry", part, 2.4))
@@ -375,8 +390,9 @@ def ground_material():
 R = 260
 me = bpy.data.meshes.new("ground")
 me.from_pydata([(-N / 2 - R, N / 2 - R, 0), (-N / 2 + R, N / 2 - R, 0), (-N / 2 + R, N / 2 + R, 0), (-N / 2 - R, N / 2 + R, 0)], [], [(0, 1, 2, 3)])
-me.materials.append(ground_material())
-COL.objects.link(bpy.data.objects.new("ground", me))
+if not A.island:
+    me.materials.append(ground_material())
+    COL.objects.link(bpy.data.objects.new("ground", me))
 
 
 # ---- plants ----
@@ -411,7 +427,13 @@ def free(x, y, room):
     return not (abs(x - gate[0] - 2.5) < 3 + room and y < 4)
 
 
-if A.plants > 0:
+if A.island:
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import island
+    island.build(A.island, A.scans, N, ground_material(), haven, free, A.eye, COL,
+                 [(z["rect"][0] + z["rect"][2] / 2, z["rect"][1] + z["rect"][3] / 2) for z in D["zones"] if z["kind"] == "landing"])
+elif A.plants > 0:
     eye = A.eye
     kinds = [("grass_medium_01", 7000, 0, (0.7, 1.2)), ("fern_02", 700 if CLAN else 60, 0, (0.8, 1.6)), ("shrub_02", 260 if CLAN else 120, 1, (0.6, 1.3)), ("anthurium_botany_01", 260 if CLAN else 0, 0, (0.9, 1.6))]
     wall = D["wall"]["rect"]
@@ -468,14 +490,22 @@ def lampx(x, y, z, watts, colour, size=0.1):
 
 def stick(a, b, rad, what):
     a, b = (Vector((-v[0], v[1], v[2])) for v in (a, b))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=rad, depth=(b - a).length, location=(a + b) / 2, rotation=(b - a).to_track_quat("Z", "Y").to_euler())
-    bpy.context.object.data.materials.append(sheet(what))
+    d, turn = b - a, (b - a).to_track_quat("Z", "Y").to_matrix()  # by hand: Blender's operators go over the whole scene each time
+    round_ = [turn @ Vector((math.cos(i * math.tau / 10) * rad, math.sin(i * math.tau / 10) * rad, 0)) for i in range(10)]
+    me = bpy.data.meshes.new("stick")
+    me.from_pydata([a + q for q in round_] + [a + d + q for q in round_], [], [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)] + [tuple(range(9, -1, -1)), tuple(range(10, 20))])
+    me.materials.append(sheet(what))
+    COL.objects.link(bpy.data.objects.new("stick", me))
 
 
 def lump(x, y, z, size, what, seed):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(-x, y, z), rotation=(0, 0, seed))
-    o = bpy.context.object
-    o.scale = size
+    import bmesh
+    bm, me = bmesh.new(), bpy.data.meshes.new("lump")
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("lump", me)
+    o.location, o.rotation_euler, o.scale = (-x, y, z), (0, 0, seed), size
+    COL.objects.link(o)
     for v in o.data.vertices:
         v.co *= 1 + 0.22 * math.sin(v.co.x * 5 + seed) * math.cos(v.co.y * 4 + seed * 2)
     o.data.materials.append(sheet(what))
@@ -486,6 +516,8 @@ for p in D["plots"]:
     x, y, w, h = p["rect"]
     if w > 5 and h > 3 and not far(x + w / 2, y + h / 2):
         plain, own = FLOORS.get(D["style"], ("TN_Mud", {"hall": "TN_Wood", "trade": "TN_Wood"}))
+        if RACE:
+            plain, own = {"WoodFloor": "TN_Wood", "Concrete": "TN_Concrete"}.get(STYLE.get("floor"), "TN_Mud"), {}
         what = own.get(p["id"].split("_")[0], plain)
         f = os.path.join(A.sheets, f"T_{what}_")
         m = pictures("floor" + what, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", 1.6 if what == "TN_White" else 2.0, tint=(0.5, 0.47, 0.43) if what == "TN_Concrete" else (0.62, 0.64, 0.66) if what == "TN_White" else (1, 1, 1))
@@ -529,6 +561,21 @@ def stand_in(name, x, y, w, h, yaw):
         cube((-0.36, 0.2, 0.44), (0.36, 0.38, 0.95), sheet("TN_Hide"))
         for i in (-1, 1):
             cube((i * 0.36 - 0.07, -0.34, 0.1), (i * 0.36 + 0.07, 0.36, 0.62), sheet("TN_Hide"))
+    elif "Bench" in name or name in ("ButcherTable", "FueledSmithy", "ElectricSmithy", "MachiningTable"):
+        for i in (-1, 1):
+            for j in (-1, 1):
+                cube((i * (w / 2 - 0.12) - 0.05, j * (h / 2 - 0.12) - 0.05, 0), (i * (w / 2 - 0.12) + 0.05, j * (h / 2 - 0.12) + 0.05, 0.84), sheet("TN_Beam"))
+        for i in range(max(2, int(h * 5))):
+            a = -h / 2 + 0.03 + i * (h - 0.06) / max(2, int(h * 5))
+            cube((-w / 2 + 0.03, a, 0.84), (w / 2 - 0.03, a + (h - 0.06) / max(2, int(h * 5)) - 0.006, 0.9), sheet("TN_Wood" if i % 3 else "TN_Silver"))
+        cube((-w / 2 + 0.1, -h / 2 + 0.1, 0.3), (w / 2 - 0.1, h / 2 - 0.1, 0.34), sheet("TN_Wood"))
+        if "Smithy" in name:
+            cube((-0.45, -0.35, 0.9), (0.45, 0.35, 1.2), sheet("TN_Brick"))
+            for i in range(9):
+                lump(-(rnd.uniform(-0.3, 0.3)), rnd.uniform(-0.2, 0.2), 1.2, (0.07, 0.06, 0.05), "TN_Fire_Glow" if i % 3 == 0 else "TN_Burnt", i)
+        for i in range(int(w * 3)):
+            a = rnd.uniform(-w / 2 + 0.2, w / 2 - 0.2)
+            cube((a, -0.15, 0.9), (a + rnd.uniform(0.05, 0.25), 0.05, 0.93 + rnd.uniform(0, 0.12)), sheet(("TN_Iron", "TN_Wood", "TN_Cloth", "TN_Rust")[i % 4]))
     elif name not in ("CraftingSpot",):
         tall = {"ServerRack": 2.0, "Dresser": 1.0, "ToolCabinet": 1.1, "PokerTable": 0.8, "FermentingBarrel": 0.95, "PlanterLong": 0.5}.get(name, 0.9)
         cube((-w / 2 + 0.06, -h / 2 + 0.06, 0), (w / 2 - 0.06, h / 2 - 0.06, tall - 0.04), metal)
@@ -582,6 +629,40 @@ for t in D["things"] + D.get("inside", []):
         cube((cx - 0.03, cy - 0.03, 0), (cx + 0.03, cy + 0.03, 1.6), sheet("TN_Bark"))
         cube((cx - 0.08, cy - 0.1, 1.55), (cx + 0.08, cy + 0.1, 1.76), sheet("TN_Bone"))
 
+    elif name == "UtilityPole":
+        stick((cx, cy, 0), (cx + 0.05, cy, 7.4), 0.12, "TN_Bark")
+        for z_, w_ in ((6.9, 1.1), (6.2, 0.8)):
+            cube((cx - w_, cy - 0.06, z_), (cx + w_, cy + 0.06, z_ + 0.12), sheet("TN_Beam"))
+            for i in (-0.9, -0.45, 0.45, 0.9):
+                stick((cx + i * w_, cy, z_ + 0.1), (cx + i * w_, cy, z_ + 0.28), 0.04, "TN_Linen")
+        cube((cx + 0.1, cy - 0.2, 4.6), (cx + 0.5, cy + 0.2, 5.3), sheet("TN_Grey"))
+    elif name in ("Brazier", "Drum"):
+        for i in range(3):
+            a = i * 2.09
+            stick((cx + math.cos(a) * 0.3, cy + math.sin(a) * 0.3, 0), (cx + math.cos(a) * 0.12, cy + math.sin(a) * 0.12, 0.7), 0.02, "TN_Iron" if name == "Brazier" else "TN_Beam")
+        if name == "Drum":  # staves round, a hide over the top
+            for i in range(18):
+                a = i * math.tau / 18
+                stick((cx + math.cos(a) * 0.22, cy + math.sin(a) * 0.22, 0.5), (cx + math.cos(a) * 0.27, cy + math.sin(a) * 0.27, 0.98), 0.05, "TN_Beam")
+            lump(cx, cy, 0.98, (0.33, 0.33, 0.05), "TN_Hide", 3)
+        else:
+            stick((cx, cy, 0.62), (cx, cy, 0.82), 0.3, "TN_Rust")
+        if name == "Brazier":
+            for i in range(8):
+                lump(cx + rnd.gauss(0, 0.1), cy + rnd.gauss(0, 0.1), 0.84, (0.06, 0.05, 0.05), "TN_Fire_Glow" if i % 3 == 0 else "TN_Burnt", i)
+            lampx(cx, cy, 1.3, 14 * A.glow, (1, 0.4, 0.1))
+    elif name in ("WoodFiredGenerator", "ChemfuelGenerator"):
+        cube((cx - 0.92, cy - 0.7, 0), (cx + 0.92, cy + 0.7, 0.12), sheet("TN_Concrete"))
+        stick((cx - 0.8, cy, 0.75), (cx + 0.35, cy, 0.75), 0.5, "TN_Rust")
+        for i in range(5):
+            stick((cx - 0.75 + i * 0.26, cy, 0.75), (cx - 0.70 + i * 0.26, cy, 0.75), 0.53, "TN_Iron")
+        cube((cx + 0.4, cy - 0.45, 0.12), (cx + 0.88, cy + 0.45, 1.05), sheet("TN_Grey"))
+        stick((cx - 0.55, cy, 1.1), (cx - 0.55, cy, 2.9), 0.12, "TN_Rust")
+        for i in range(3):
+            stick((cx + 0.64, cy - 0.3 + i * 0.3, 1.05), (cx + 0.64, cy - 0.3 + i * 0.3, 1.25), 0.05, "TN_Linen")
+    elif name == "Cistern":
+        stick((cx, cy, 0), (cx, cy, 1.5), w * 0.45, "TN_Iron")
+        stick((cx, cy, 1.5), (cx, cy, 1.58), w * 0.47, "TN_Rust")
     elif "house" in t:
         stand_in(name, cx, cy, *full, 90 * t.get("rot", 0))
         if name == "StandingLamp":
@@ -616,7 +697,7 @@ t.links.new(co.outputs["Generated"], mp.inputs[0])
 t.links.new(mp.outputs[0], env.inputs[0])
 t.links.new(env.outputs[0], bg.inputs[0])
 cam = bpy.data.cameras.new("Cam")
-cam.lens, cam.clip_end, cam.clip_start = A.lens, 2000, 0.05
+cam.lens, cam.clip_end, cam.clip_start = A.lens, 9000 if A.island else 2000, 0.05
 o = bpy.data.objects.new("Cam", cam)
 a, b = (Vector((-v[0], v[1], v[2])) for v in (A.eye, A.look))
 o.location = a
@@ -627,4 +708,8 @@ SC.render.image_settings.file_format = "JPEG"
 SC.render.image_settings.quality = 92
 SC.render.filepath = os.path.abspath(A.out)
 print("objects", len(bpy.data.objects), flush=True)
+if A.island:
+    SC.view_layers[0].use_pass_z = True
 bpy.ops.render.render(write_still=True)
+if A.island:
+    island.haze(SC, os.path.abspath(A.out))

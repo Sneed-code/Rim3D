@@ -87,6 +87,7 @@ const PowerInfo& PowerGrid::info(DefId id) const {
         p.any = def.has("power");
         p.transmitter = def.flag("power.transmitter");
         p.switchable = def.flag("power.switchable");
+        p.wiring = def.flag("power.wiring");
         p.output = std::max(0.0, def.number("power.output"));
         p.sun = def.flag("power.scalesWithSun");
         p.wind = def.flag("power.scalesWithWind");
@@ -123,16 +124,69 @@ const PowerPart* PowerGrid::partOf(Entity building) const {
 }
 
 void PowerGrid::update() {
-    if (!dirty_ && buildingChanges_ == map_.buildingChanges()) {
+    if (!dirty_ && buildingChanges_ == map_.buildingChanges() && floorChanges_ == map_.upperFloorChanges()) {
         return;
     }
     rebuild();
+}
+
+void PowerGrid::joinWiredFloors(std::vector<uint32_t>& parent, std::vector<uint8_t>& linked) const {
+    // Upper floors and ceilings are no buildings but a look of their cell. From every member that touches a wired one, its
+    // whole sheet is walked: what stands on it, what is under it, and the wired walls it lies on are one net.
+    const auto wired = [this](CellPos c) {
+        if (c.level < 1 || c.level >= Map::kLevels || !map_.inBounds(c)) {
+            return false;
+        }
+        const DefId style = map_.upperFloorStyle(c);
+        return style.valid() && info(style).wiring;
+    };
+    std::unordered_map<uint64_t, uint32_t> sheetOf;  // by cell: the first member that reached its sheet; looked up only
+    std::vector<CellPos> open;
+    for (uint32_t i = 0; i < members_.size(); ++i) {
+        const Member& m = members_[i];
+        if (m.info->switchable && !things_.registry().get<PowerPart>(m.entity).on) {
+            continue;
+        }
+        for (const CellPos c : m.cells) {
+            // On it, under it, and for a wall with wires in it also the sheet that ends against its side.
+            const CellPos starts[6] = {c, {c.x, c.y, c.level + 1}, {c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
+            for (int s = 0; s < (m.info->wiring ? 6 : 2); ++s) {
+                const CellPos start = starts[s];
+                if (!wired(start)) {
+                    continue;
+                }
+                const auto known = sheetOf.find(powerCellKey(start));
+                if (known != sheetOf.end()) {
+                    if (known->second != i) {
+                        powerUnion(parent, i, known->second);
+                        linked[i] = 1;
+                        linked[known->second] = 1;
+                    }
+                    continue;
+                }
+                sheetOf[powerCellKey(start)] = i;
+                open.assign(1, start);
+                while (!open.empty()) {
+                    const CellPos at = open.back();
+                    open.pop_back();
+                    static const int kAround[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                    for (const auto& side : kAround) {
+                        const CellPos next{at.x + side[0], at.y + side[1], at.level};
+                        if (wired(next) && sheetOf.emplace(powerCellKey(next), i).second) {
+                            open.push_back(next);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 void PowerGrid::rebuild() {
     ++rebuilds_;
     dirty_ = false;
     buildingChanges_ = map_.buildingChanges();
+    floorChanges_ = map_.upperFloorChanges();
     entt::registry& reg = things_.registry();
 
     std::vector<Entity> found;
@@ -162,7 +216,7 @@ void PowerGrid::rebuild() {
     for (uint32_t i = 0; i < count; ++i) {
         const Member& m = members_[i];
         const PowerPart& part = reg.get<PowerPart>(m.entity);
-        if (m.info->transmitter && (part.on || !m.info->switchable)) {
+        if ((m.info->transmitter && (part.on || !m.info->switchable)) || m.info->wiring) {
             for (const CellPos c : m.cells) {
                 transmitterAt[powerCellKey(c)] = i;
             }
@@ -223,6 +277,9 @@ void PowerGrid::rebuild() {
             for (const auto& side : kSides) {
                 tryJoin(CellPos{c.x + side[0], c.y + side[1], c.level});
             }
+            if (m.info->wiring && c.level > 0) {
+                tryJoin(CellPos{c.x, c.y, c.level - 1});  // the wires go up from storey to storey in the wall
+            }
         }
     }
 
@@ -248,10 +305,12 @@ void PowerGrid::rebuild() {
         linked[b->second] = 1;
     }
 
+    joinWiredFloors(parent, linked);
+
     // A net is a group of linked buildings with at least one that is not a conduit or a switch.
     std::vector<uint8_t> hasUser(nodes, 0);
     for (uint32_t i = 0; i < count; ++i) {
-        if (linked[i] != 0 && !members_[i].info->transmitter) {
+        if (linked[i] != 0 && members_[i].info->user()) {
             hasUser[powerFind(parent, i)] = 1;
         }
     }
@@ -291,6 +350,12 @@ void PowerGrid::rebuild() {
     for (size_t n = 0; n < nets_.size(); ++n) {
         nets_[n].id = static_cast<uint32_t>(n + 1);
         nets_[n].satisfied = wasSatisfied[n] != 0;
+        // What flowed when this was last worked out, for whoever asks before the next balance (a torn wire: is it live?).
+        for (const uint32_t i : netMembers_[n].members) {
+            const PowerPart& part = reg.get<PowerPart>(members_[i].entity);
+            nets_[n].generation += members_[i].info->output > 0.0 ? std::max(0.0, part.watts) : 0.0;
+            nets_[n].stored += members_[i].info->battery > 0.0 ? part.stored : 0.0;
+        }
     }
 
     // How open to the wind each turbine is (checked again every game hour).
@@ -318,7 +383,7 @@ double PowerGrid::sunFactor(const Member& m) const {
     }
     int open = 0;
     for (const CellPos c : m.cells) {
-        if (map_.onGround(c) && map_.roof(c) == Roof::None) {
+        if (map_.surface(c) && map_.roof(c) == Roof::None) {
             ++open;
         }
     }
@@ -348,7 +413,7 @@ double PowerGrid::windOpenShare(const Member& m) const {
     int blocked = 0;
     const auto look = [&](int x, int y) {
         const CellPos c{x, y, level};
-        if (!map_.onGround(c)) {
+        if (!map_.surface(c)) {
             return;  // off the map is open sky
         }
         ++total;
@@ -448,7 +513,7 @@ void PowerGrid::balance(const GameTime& time) {
             const Member& m = members_[i];
             PowerPart& part = reg.get<PowerPart>(m.entity);
             part.watts = 0.0;
-            if (m.info->transmitter) {
+            if (!m.info->user()) {
                 continue;
             }
             if (m.info->output > 0.0) {
@@ -561,8 +626,8 @@ void PowerGrid::balance(const GameTime& time) {
         if (now != part.powered) {
             part.powered = now;
             anyChanged = true;
-            if (m.info->transmitter) {
-                continue;  // conduits and switches would only add noise
+            if (!m.info->user()) {
+                continue;  // conduits, switches and wired walls would only add noise
             }
             Event event;
             event.type = EventType::PowerChanged;
@@ -606,6 +671,9 @@ PowerState PowerGrid::stateOf(Entity building) const {
     const PowerPart* part = partOf(building);
     if (part == nullptr) {
         return PowerState::None;
+    }
+    if (const PowerInfo& info = infoOf(building); info.wiring && !info.user()) {
+        return PowerState::None;  // a wall with wires in it is neither on nor off
     }
     if (!part->on) {
         return PowerState::Off;
@@ -655,6 +723,10 @@ bool PowerGrid::flick(Entity building, bool on, std::string& error) {
     const PowerInfo& p = infoOf(building);
     if (p.transmitter && !p.switchable) {
         error = "a conduit has no switch";
+        return false;
+    }
+    if (!p.user() && !p.transmitter) {
+        error = "its cables have no switch";
         return false;
     }
     if (p.battery > 0.0 && p.output <= 0.0 && p.consumption <= 0.0) {

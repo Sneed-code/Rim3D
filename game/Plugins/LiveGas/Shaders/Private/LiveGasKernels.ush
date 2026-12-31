@@ -1,0 +1,992 @@
+// The gas itself (docs/design/abilities.md "Live fire"): one function a step, called for every cell of the box. LiveGas.usf turns
+// them into compute shaders; tools/spellfx/live.cpp compiles this same file as C++ and runs it in the cloud, so what a preview
+// shows is what the game works out. Keep to what both languages read: float2/3/4 and int3 made by their constructors, .x .y .z .w,
+// GET (a cell), TAP (between cells, whole numbers are middles), PUT, and the names in LiveGas.usf.
+//
+// Vel: the air's speed (m/s) through the low x, y and z side of its cell. Gas: heat, fuel, soot, dust. Open: how open those three
+// sides are, 0 to 1, and in w whether the cell itself is. Pressure lives on several levels, each half as fine, solved from the
+// coarse to the fine (multigrid), so that a blast is felt across the whole box at once.
+
+#define CALM 7.0
+
+float Hash(int3 p, int s)
+{
+	uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 2147483647u + uint(s) * 1274126177u;
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	h = h ^ (h >> 16u);
+	return float(h & 0xffffffu) / 16777215.0;
+}
+
+float Lumps(float3 x, int s)
+{
+	float3 f = floor(x);
+	int3 i = int3(int(f.x), int(f.y), int(f.z));
+	float3 a = x - f;
+	a = a * a * (float3(3.0, 3.0, 3.0) - a * 2.0);
+	float n0 = lerp(lerp(Hash(i, s), Hash(i + int3(1, 0, 0), s), a.x), lerp(Hash(i + int3(0, 1, 0), s), Hash(i + int3(1, 1, 0), s), a.x), a.y);
+	float n1 = lerp(lerp(Hash(i + int3(0, 0, 1), s), Hash(i + int3(1, 0, 1), s), a.x), lerp(Hash(i + int3(0, 1, 1), s), Hash(i + int3(1, 1, 1), s), a.x), a.y);
+	return lerp(n0, n1, a.z);
+}
+
+float Cloud(float3 x, int s)
+{
+	return 0.52 * Lumps(x, s) + 0.27 * Lumps(x * 2.1, s + 1) + 0.14 * Lumps(x * 4.3, s + 2) + 0.07 * Lumps(x * 8.7, s + 3);
+}
+
+float3 Metres(int3 p)
+{
+	return Low + float3(float(p.x) + 0.5, float(p.y) + 0.5, float(p.z) + 0.5) * Cell;
+}
+
+bool Inside(int3 p)
+{
+	return p.x >= 0 && p.y >= 0 && p.z >= 0 && p.x < Size.x && p.y < Size.y && p.z < Size.z;
+}
+
+// The first body that place is in, or -1. Bodies: what moves (people, animals, vehicles, things in flight), as capsules.
+int BodyAt(float3 m, float fat)
+{
+	for (int i = 0; i < Bodies; ++i)
+	{
+		float3 a = float3(BodyA(i).x, BodyA(i).y, BodyA(i).z);
+		float3 d = float3(BodyB(i).x, BodyB(i).y, BodyB(i).z) - a;
+		float t = saturate(dot(m - a, d) / max(dot(d, d), 0.0001));
+		if (length(m - a - d * t) < BodyA(i).w + fat)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+float3 BodySpeed(int i)
+{
+	return float3(BodyC(i).x, BodyC(i).y, BodyC(i).z);
+}
+
+// ---- What stands in the way. Walls: 1 where the world is solid (worked out on the processor when the box or the world changes).
+
+void KOpen(int3 p)
+{
+	bool here = GET(Walls, p).x < 0.5 && BodyAt(Metres(p), 0.0) < 0;
+	bool left = p.x == 0 || (GET(Walls, p - int3(1, 0, 0)).x < 0.5 && BodyAt(Metres(p - int3(1, 0, 0)), 0.0) < 0);
+	bool front = p.y == 0 || (GET(Walls, p - int3(0, 1, 0)).x < 0.5 && BodyAt(Metres(p - int3(0, 1, 0)), 0.0) < 0);
+	bool under = p.z > 0 && GET(Walls, p - int3(0, 0, 1)).x < 0.5 && BodyAt(Metres(p - int3(0, 0, 1)), 0.0) < 0;
+	PUT(OutA, p, float4(here && left ? 1.0 : 0.0, here && front ? 1.0 : 0.0, here && under ? 1.0 : 0.0, here ? 1.0 : 0.0));
+}
+
+// Half as fine: a side is as open as the four it is made of. Walls inside a coarse cell are left for the finer grids to find; to
+// count them here would shut cells up whole, whose answer would then be far too hard.
+float Through(int3 o, int3 way, int3 a, int3 b)
+{
+	float sum = 0.0;
+	for (int i = 0; i < 4; ++i)
+	{
+		float4 on = GET(OpenIn, o + a * (i & 1) + b * (i >> 1));
+		sum += way.x * on.x + way.y * on.y + way.z * on.z;
+	}
+	return sum * 0.25;
+}
+
+void KOpenDown(int3 p)
+{
+	int3 o = p * 2;
+	float w = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		w += GET(OpenIn, o + int3(i & 1, (i >> 1) & 1, i >> 2)).w * 0.125;
+	}
+	PUT(OutA, p, float4(Through(o, int3(1, 0, 0), int3(0, 1, 0), int3(0, 0, 1)), Through(o, int3(0, 1, 0), int3(1, 0, 0), int3(0, 0, 1)), Through(o, int3(0, 0, 1), int3(1, 0, 0), int3(0, 1, 0)), w));
+}
+
+// ---- The start: a skin of burning liquid breaking open, or, when the box grows, all of it again in the new cells.
+
+void KLight(int3 p)
+{
+	float3 d = Metres(p) - Heart;
+	float r = length(d);
+	float3 n = d / max(r, 0.01);
+	float rough = Cloud(n * 2.3 + float3(9.0, 9.0, 9.0), Seed) - 0.5;
+	float edge = Ball * (1.0 + 1.1 * rough);
+	float in1 = saturate((edge - r) / (Ball * 0.25)) * GET(OpenIn, p).w;
+	float n2 = Cloud(d / Ball * 3.0 + float3(30.0, 30.0, 0.0), Seed + 9) - 0.5;
+	PUT(OutA, p, float4(Wind.x, Wind.y, 0.0, 0.0));
+	PUT(OutB, p, float4(in1 * (2.6 + 0.8 * n2), in1 * (2.6 + 3.4 * n2 + 1.6 * rough), 0.0, 0.0));
+}
+
+// Between cells by the curve through four of them each way: what lies in the new cells is as crisp as it was. By straight lines the
+// whole fire went soft in one step.
+float4 Curve(float t)
+{
+	float t2 = t * t;
+	float t3 = t2 * t;
+	return float4(t2 - 0.5 * t - 0.5 * t3, 1.5 * t3 - 2.5 * t2 + 1.0, 0.5 * t + 2.0 * t2 - 1.5 * t3, 0.5 * t3 - 0.5 * t2);
+}
+
+float4 GasCrisp(float3 q)
+{
+	float3 f = floor(q);
+	int3 o = int3(int(f.x), int(f.y), int(f.z));
+	float4 wx = Curve(q.x - f.x);
+	float4 wy = Curve(q.y - f.y);
+	float4 wz = Curve(q.z - f.z);
+	float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+	for (int i = 0; i < 64; ++i)
+	{
+		int x = i & 3;
+		int y = (i >> 2) & 3;
+		int z = i >> 4;
+		int3 c = int3(clamp(o.x + x - 1, 0, Size.x - 1), clamp(o.y + y - 1, 0, Size.y - 1), clamp(o.z + z - 1, 0, Size.z - 1));
+		float w = (x == 0 ? wx.x : x == 1 ? wx.y : x == 2 ? wx.z : wx.w) * (y == 0 ? wy.x : y == 1 ? wy.y : y == 2 ? wy.z : wy.w) * (z == 0 ? wz.x : z == 1 ? wz.y : z == 2 ? wz.z : wz.w);
+		sum = sum + GET(GasIn, c) * w;
+	}
+	return max(sum, float4(0.0, 0.0, 0.0, 0.0));
+}
+
+void KAgain(int3 p)
+{
+	// Where that place was in the old box, in its cells.
+	float3 q = (Metres(p) - OldLow) / OldCell - float3(0.5, 0.5, 0.5);
+	float s = 0.5 * Cell / OldCell;
+	bool in1 = q.x > -0.5 && q.y > -0.5 && q.z > -0.5 && q.x < float(Size.x) - 0.5 && q.y < float(Size.y) - 0.5 && q.z < float(Size.z) - 0.5;
+	if (!in1)
+	{
+		PUT(OutA, p, float4(Wind.x, Wind.y, 0.0, 0.0));
+		PUT(OutB, p, float4(0.0, 0.0, 0.0, 0.0));
+		return;
+	}
+	PUT(OutA, p, float4(TAP(VelIn, q + float3(0.5 - s, 0.0, 0.0)).x, TAP(VelIn, q + float3(0.0, 0.5 - s, 0.0)).y, TAP(VelIn, q + float3(0.0, 0.0, 0.5 - s)).z, 0.0));
+	PUT(OutB, p, GasCrisp(q));
+}
+
+// ---- Carried along by itself.
+
+float3 SpeedAt(float3 q)
+{
+	return float3(TAP(VelIn, q + float3(0.5, 0.0, 0.0)).x, TAP(VelIn, q + float3(0.0, 0.5, 0.0)).y, TAP(VelIn, q + float3(0.0, 0.0, 0.5)).z);
+}
+
+// Where what is at q now was (way 1) or will be (way -1): along its path, and no farther than the first thing in the way.
+float3 Trace(float3 q, float way)
+{
+	float s = way * Dt / Cell;
+	float3 v = SpeedAt(q);
+	v = SpeedAt(q - v * (0.5 * s));
+	float3 d = v * (-s);
+	float far = max(abs(d.x), max(abs(d.y), abs(d.z)));
+	int bits = min(int(far * 1.4) + 1, 6);
+	float open = 0.0;
+	for (int i = 1; i <= bits; ++i)
+	{
+		float t = float(i) / float(bits);
+		if (TAP(OpenIn, q + d * t).w < 0.35) { break; }
+		open = t;
+	}
+	return q + d * open;
+}
+
+bool Beyond(float3 q)
+{
+	return q.x < 0.0 || q.y < 0.0 || q.z < 0.0 || q.x > float(Size.x - 1) || q.y > float(Size.y - 1) || q.z > float(Size.z - 1);
+}
+
+// Out of the cells that are open; what is solid holds nothing, and would only thin it out.
+float4 GasAt(float3 q)
+{
+	return TAP(GasIn, q) / max(TAP(OpenIn, q).w, 0.35);
+}
+
+void KCarry(int3 p)
+{
+	float3 q = float3(float(p.x), float(p.y), float(p.z));
+	float3 a = Trace(q - float3(0.5, 0.0, 0.0), Way) + float3(0.5, 0.0, 0.0);
+	float3 b = Trace(q - float3(0.0, 0.5, 0.0), Way) + float3(0.0, 0.5, 0.0);
+	float3 c = Trace(q - float3(0.0, 0.0, 0.5), Way) + float3(0.0, 0.0, 0.5);
+	PUT(OutA, p, float4(TAP(VelFrom, a).x, TAP(VelFrom, b).y, TAP(VelFrom, c).z, 0.0));
+	float3 g = Trace(q, Way);
+	float4 k = TAP(GasFrom, g) / max(TAP(OpenIn, g).w, 0.35);
+	PUT(OutB, p, Beyond(g) ? float4(0.0, 0.0, 0.0, 0.0) : k * GET(OpenIn, p).w);
+}
+
+// There and back again shows what the carrying lost; half of that is put right, within what stood round the place it came from.
+void KPutRight(int3 p)
+{
+	float3 q = float3(float(p.x), float(p.y), float(p.z));
+	float4 v = GET(VelOn, p) + (GET(VelIn, p) - GET(VelBack, p)) * 0.5;
+	float4 k = GET(GasOn, p) + (GET(GasIn, p) - GET(GasBack, p)) * 0.5;
+	float3 g = Trace(q, 1.0);
+	int3 o = int3(clamp(int(floor(g.x)), 0, Size.x - 2), clamp(int(floor(g.y)), 0, Size.y - 2), clamp(int(floor(g.z)), 0, Size.z - 2));
+	float4 vl = GET(VelIn, o);
+	float4 vh = vl;
+	float4 kl = GET(GasIn, o);
+	float4 kh = kl;
+	for (int i = 1; i < 8; ++i)
+	{
+		int3 c = o + int3(i & 1, (i >> 1) & 1, i >> 2);
+		float4 e = GET(VelIn, c);
+		vl = min(vl, e);
+		vh = max(vh, e);
+		float4 f = GET(GasIn, c);
+		kl = min(kl, f);
+		kh = max(kh, f);
+	}
+	PUT(OutA, p, clamp(v, vl, vh));
+	PUT(OutB, p, Beyond(g) ? float4(0.0, 0.0, 0.0, 0.0) : clamp(k, kl, kh));
+}
+
+// Whether nothing stands between that place and where it went off: what the blast's own front can reach.
+bool SeesFrom(float3 m, float3 eye)
+{
+	float3 to = eye - m;
+	int bits = clamp(int(length(to) / (Cell * 0.6)), 2, 110);  // finer than a wall is thick, or it shows through in stripes
+	for (int i = 1; i < bits; ++i)
+	{
+		float3 q = (m + to * (float(i) / float(bits)) - Low) / Cell - float3(0.5, 0.5, 0.5);
+		if (TAP(OpenIn, q).w < 0.4) { return false; }
+	}
+	return true;
+}
+
+bool Sees(float3 m)
+{
+	return SeesFrom(m, Heart + float3(0.0, 0.0, 0.3 * Scale));
+}
+
+// ---- What burns, rises, whirls and is stirred.
+
+void KCurl(int3 p)
+{
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	if (p.x < 1 || p.y < 1 || p.z < 1 || p.x > Size.x - 2 || p.y > Size.y - 2 || p.z > Size.z - 2)
+	{
+		PUT(OutA, p, float4(0.0, 0.0, 0.0, 0.0));
+		return;
+	}
+	float4 x0 = GET(VelIn, p - X);
+	float4 x1 = GET(VelIn, p + X);
+	float4 y0 = GET(VelIn, p - Y);
+	float4 y1 = GET(VelIn, p + Y);
+	float4 z0 = GET(VelIn, p - Z);
+	float4 z1 = GET(VelIn, p + Z);
+	float3 c = float3(y1.z - y0.z - z1.y + z0.y, z1.x - z0.x - x1.z + x0.z, x1.y - x0.y - y1.x + y0.x) * (0.5 / Cell);
+	PUT(OutA, p, float4(c.x, c.y, c.z, length(c)));
+}
+
+void KBurn(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float swell = 0.0;
+	if (on.w > 0.5)
+	{
+		// The liquid flashes to vapour and is flung apart: most of the size in the first tenth of a second.
+		// What goes down can only go out along the ground.
+		float burst = Blow * saturate(k.y * 1.2) * (1.0 + 1.1 * saturate(1.0 - m.z / (0.9 * Scale)));
+		// Rich in the middle, where no air gets to it, it burns slowly; at the ragged edges at once.
+		float gone = k.y * (1.0 - exp(-5.0 / (1.0 + 2.5 * k.y) * saturate((k.x - 0.12) / 0.15) * Dt * Quick));
+		k.y = (k.y - gone) * exp(-0.14 * burst * Dt);
+		k.x += 0.64 * gone;
+		k.z = (k.z + 0.62 * gone) * exp(-0.16 * Dt);
+		swell = burst + 1.9 * gone / Dt;
+		// Heat goes by radiation, the fourth power: white is over at once, red lasts.
+		float t2 = k.x * k.x;
+		k.x = max(0.0, k.x - min(k.x * 0.5, (1.35 * t2 * t2 * Quick + 0.26 * k.x) * Dt));
+		// Hard wind along the ground takes dust with it; it settles again.
+		k.w = k.w * exp(-0.55 * Dt);
+		if (on.z < 0.5 && m.z < Heart.z + 1.0)
+		{
+			float fast = length(float2(v.x, v.y));
+			k.w += Dt * Dusty * saturate((fast - 4.0) * 0.12) * 14.0 * (0.4 + 1.2 * Lumps(m * 2.2, Seed + 3));
+			k.w = min(k.w, 1.4);
+		}
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	// The blast's front runs out over the ground ahead of the fire, faster than this air can carry it: a ring that lifts the dust.
+	if (Ring.y > 0.0 && on.w > 0.5)
+	{
+		float3 o = m - Heart;
+		float r = length(float2(o.x, o.y));
+		float deep = 0.55 * Scale + 0.10 * Ring.x;
+		float d = (r - Ring.x) / deep;
+		float at = exp(-d * d) * saturate(1.0 - m.z / (0.35 * Scale + 0.06 * Ring.x)) * (0.25 + 1.5 * Cloud(m * (1.3 / Scale), Seed + 60) * Lumps(m * (4.0 / Scale), Seed + 61));
+		if (at < 0.01 || !Sees(m)) { at = 0.0; }
+		k.w = min(k.w + Dt * Dusty * at * 26.0 * Ring.y, 1.6);
+		float push = Dt * at * 260.0 * Ring.y / max(r, 0.3);
+		v.x += o.x * push;
+		v.y += o.y * push;
+		v.z += Dt * at * 40.0 * Ring.y;
+	}
+	// Burning pieces in flight: each drags its own flame and smoke after it.
+	for (int i = 0; i < Chunks; ++i)
+	{
+		float3 a = float3(ChunkA(i).x, ChunkA(i).y, ChunkA(i).z);
+		float3 d = float3(ChunkB(i).x, ChunkB(i).y, ChunkB(i).z) - a;
+		float t = saturate(dot(m - a, d) / max(dot(d, d), 0.0001));
+		float3 e = m - a - d * t;
+		float in1 = saturate(1.6 - length(e) / max(ChunkA(i).w, Cell * 0.8)) * on.w;
+		if (in1 > 0.0)
+		{
+			k.x = max(k.x, in1 * ChunkB(i).w);
+			k.z = max(k.z, in1 * 0.55);
+			v.x = lerp(v.x, d.x / Dt * 0.35, in1 * 0.5);
+			v.y = lerp(v.y, d.y / Dt * 0.35, in1 * 0.5);
+			v.z = lerp(v.z, d.z / Dt * 0.35, in1 * 0.5);
+		}
+	}
+	// Fire that is driven, not burst: a breath of it out of a mouth, or a ring that runs out over the ground
+	// (docs/design/abilities.md "Dragon's breath", "Blast wave"). JetWay.w: how fast, metres a second; under 0 for the ring.
+	if (JetWay.w > 0.1 && on.w > 0.5)
+	{
+		// JetAt: the mouth and how wide it is; Ring.x: how wide the cone is at the end of its reach.
+		float3 way = float3(JetWay.x, JetWay.y, JetWay.z);
+		float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+		float s = dot(o, way);
+		float3 e = o - way * s;
+		float r = length(e);
+		float far = saturate(s / (4.5 * Scale));
+		float lane = JetAt.w + (Ring.x - JetAt.w) * far;
+		// It comes in gulps, and each is thrown a little aside of the last.
+		float gulp = Cloud(float3(0.0, 0.0, Clock * 9.0 - s * 0.55), Seed + 11);
+		float3 q = o * (1.0 / max(lane, 0.2)) - way * (Clock * 7.0);
+		float torn = Cloud(q, Seed + 12);
+		float in1 = saturate((JetAt.w * (0.8 + 0.5 * torn) - r) / (0.35 * JetAt.w) + 0.5) * saturate(s / Cell + 0.5) * saturate((JetAt.w * 3.0 - s) / (Cell * 2.0));
+		if (in1 > 0.0)
+		{
+			float hard = JetWay.w * (0.75 + 0.5 * gulp);
+			v.x = lerp(v.x, way.x * hard, in1);
+			v.y = lerp(v.y, way.y * hard, in1);
+			v.z = lerp(v.z, way.z * hard, in1);
+			k.y = max(k.y, in1 * (2.2 + 2.6 * gulp));
+			k.x = max(k.x, in1 * (0.9 + 0.7 * torn));
+		}
+		// The breath opens on its way: what is in the cone is carried on and outward, ragged at its rim and thicker here than there.
+		float front = Clock * JetWay.w * 0.95;
+		float in2 = saturate((lane * (0.55 + 0.95 * torn) - r) / (0.40 * lane)) * saturate((front - s) * 1.5) * saturate((4.5 * Scale - s) * 0.6);
+		if (s > 0.0 && in2 > 0.01 && Sees(m))
+		{
+			float hard = JetWay.w * (0.45 + 0.8 * gulp) * (1.0 - 0.62 * far);
+			float draw = in2 * (1.0 - exp(-Dt * 20.0));
+			float3 out1 = way + e * ((Ring.x - JetAt.w) / (4.5 * Scale) / max(lane, 0.1));
+			v.x = lerp(v.x, out1.x * hard, draw);
+			v.y = lerp(v.y, out1.y * hard, draw);
+			v.z = lerp(v.z, out1.z * hard, draw);
+			// The jet draws in air as it widens; what vapour is left there flares.
+			k.y = max(k.y, in2 * saturate(torn * 2.6 - 0.75) * (1.5 - 1.1 * far));
+			k.x = max(k.x, in2 * saturate(torn * 2.6 - 0.75) * (1.35 - 0.6 * far));
+		}
+	}
+	if (JetWay.w < -0.1 && on.w > 0.5)
+	{
+		// JetAt: the foot of whoever it bursts from, and how far out it is now.
+		float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+		float r = max(length(float2(o.x, o.y)), 0.05);
+		float2 out1 = float2(o.x / r, o.y / r);
+		float lobe = Cloud(float3(out1.x * 2.6, out1.y * 2.6, o.z * 0.7 + Clock * 1.5), Seed + 14);
+		float fine = Cloud(m * 1.9 - float3(0.0, 0.0, Clock * 4.0), Seed + 15);
+		float edge = JetAt.w * (0.80 + 0.42 * lobe);
+		float deep = 0.30 + 0.13 * JetAt.w;
+		float d = (r - edge) / deep;
+		// Steep in front and drawn out behind; a wall of it near the middle, lower and curling over farther out.
+		float in1 = (d > 0.0 ? saturate(1.0 - d * 1.6) : exp(-d * d * 0.8)) * saturate(1.25 - o.z / (0.75 + 1.1 * lobe + 0.10 * JetAt.w));
+		if (in1 > 0.02 && SeesFrom(m, float3(JetAt.x + out1.x * 0.6, JetAt.y + out1.y * 0.6, JetAt.z + 0.7)))  // from beside whoever it bursts from
+		{
+			float hard = (0.0 - JetWay.w) * (0.70 + 0.65 * lobe);
+			float draw = in1 * (1.0 - exp(-Dt * 45.0));
+			v.x = lerp(v.x, out1.x * hard, draw);
+			v.y = lerp(v.y, out1.y * hard, draw);
+			v.z = lerp(v.z, hard * 0.16 * saturate(o.z), draw * 0.6);
+			float rich = in1 * saturate(fine * 2.4 - 0.55);
+			k.y = max(k.y, rich * (1.55 - 0.75 * saturate(JetAt.w / (4.5 * Scale))));
+			k.x = max(k.x, rich * 1.7);
+		}
+	}
+	// Ring.z: such a fire, from first to last. Past its reach the air takes the speed out of it, and it stands up there and burns out.
+	if (Ring.z > 0.5)
+	{
+		float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+		float past = saturate((length(float2(o.x, o.y)) - 4.5 * Scale * 0.70) / (4.5 * Scale * 0.35));
+		float hold = exp(-Dt * 26.0 * past);
+		v.x *= hold;
+		v.y *= hold;
+		// A ring that has run its way is a skin of flame and no ball: with air on both sides of it, it is gone in half a second.
+		if (JetAt.w > 0.8 && JetWay.w > -0.1)
+		{
+			k.y *= exp(-Dt * 5.0);
+			k.x *= exp(-Dt * 1.5);
+			k.z *= exp(-Dt * 1.1);
+		}
+	}
+	// Hot gas rises, heavy smoke and dust hold it down.
+	if (p.z > 0)
+	{
+		float4 u = GET(GasIn, p - Z);
+		v.z += Dt * (13.0 * min(0.5 * (k.x + u.x), 1.5) - 0.8 * 0.5 * (k.z + u.z) - 0.5 * (k.w + u.w));
+	}
+	// Small whirls the cells would rub out are given back what they lost.
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float hot = saturate(k.x * 3.0 + k.z * 2.0 + k.w);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x);
+		v.x += push.x * Whirl * Cell * Dt * hot;
+		v.y += push.y * Whirl * Cell * Dt * hot;
+		v.z += push.z * Whirl * Cell * Dt * hot;
+		// The air is never still: what is hot is stirred, more while it bursts, or it would blow up as round as a balloon.
+		float stir = (9.0 + Rough * 16.0) * Dt * hot;
+		float3 n = m * (1.1 / Scale) - float3(0.0, 0.0, Clock * 2.0);
+		v.x += stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+		swell *= 1.0 + 1.3 * Rough * (Cloud((m - Heart) / Scale * 2.1, Seed + 20) - 0.5) * 2.0;
+	}
+	// Toward the open sides the air is the wind's again, or what flows out and in there would feed on itself.
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 22.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 5.0 * (1.0 - side / CALM));
+	}
+	// Nothing goes through what is solid; what moves pushes the air along.
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
+// ---- Icy wind (docs/design/abilities.md "Cone of cold"): KCold takes the place of KBurn, KStill that of KLight. In Gas: nothing hot,
+// nothing that burns; mist where soot is, blown snow and splinters where dust is. JetAt: the middle of the mouth and how wide it is;
+// JetWay: which way it blows and how fast, 0 when it has stopped.
+
+void KStill(int3 p)
+{
+	PUT(OutA, p, float4(Wind.x, Wind.y, 0.0, 0.0));
+	PUT(OutB, p, float4(0.0, 0.0, 0.0, 0.0));
+}
+
+void KCold(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 way = float3(JetWay.x, JetWay.y, JetWay.z);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float swell = 0.0;
+	k.x = 0.0;
+	k.y = 0.0;
+	float fast = length(float3(v.x, v.y, v.z));
+	if (on.w > 0.5)
+	{
+		// It dries up: thin mist first, most of all past its reach; snow falls out where the air is slow.
+		float past = saturate((length(o) - Scale * 4.5) * 0.8);
+		k.z = max(0.0, k.z * exp(-Dt * (0.30 + 5.0 * past)) - Dt * (0.05 + 0.06 * saturate(Clock - 0.8)));
+		k.w = max(0.0, k.w * exp(-Dt * (0.9 * saturate(1.0 - fast * 0.12) + 0.25 + 5.0 * past)) - Dt * 0.04);
+		// What the wind tears off the ground it runs over: snow that lay there a moment ago.
+		if (on.z < 0.5 && k.z > 0.05)
+		{
+			k.w = min(k.w + Dt * saturate((fast - 6.0) * 0.08) * 5.0 * Lumps(m * 3.1, Seed + 3), 1.4);
+		}
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	if (JetWay.w > 0.1)
+	{
+		float s = dot(o, way);
+		float3 e = o - way * s;
+		float r = length(e);
+		// Never an even stream: it comes in gusts, thicker here than there, and frays at its rim.
+		float3 q = o * (1.7 / JetAt.w) - way * (Clock * JetWay.w * 1.7 / JetAt.w);
+		float gust = Cloud(q, Seed + 11);
+		float rim = JetAt.w * (0.55 + 0.9 * gust) * lerp(0.35, 1.0, saturate((s + Cell) / JetAt.w));
+		float in1 = saturate((rim - r) / (0.30 * JetAt.w)) * saturate(s / (Cell * 2.0) + 1.0) * saturate((JetAt.w * 1.1 - s) / (Cell * 2.0)) * on.w;
+		if (in1 > 0.0)
+		{
+			float hard = JetWay.w * (0.72 + 0.56 * gust);
+			v.x = lerp(v.x, way.x * hard, in1);
+			v.y = lerp(v.y, way.y * hard, in1);
+			v.z = lerp(v.z, way.z * hard, in1);
+			k.z = max(k.z, in1 * (0.12 + 1.5 * gust * gust));
+			k.w = max(k.w, in1 * saturate(gust * 2.6 - 0.7) * 1.2);
+			swell = in1 * JetWay.w / JetAt.w * 0.35;
+		}
+		// The blow goes ahead of the mist: the air before it is already on its way, or it would pile up into a mushroom. Only where the
+		// mouth can be seen, or it would blow on behind a wall.
+		float front = Clock * JetWay.w * 1.15;
+		float lane = JetAt.w * (0.85 + 0.42 * s / (Scale * 4.5));
+		float in2 = saturate((lane * (0.75 + 0.6 * gust) - r) / (0.35 * lane)) * saturate(front - s) * saturate((Scale * 4.5 - s) * 0.7) * on.w;
+		if (s > 0.0 && in2 > 0.01 && Sees(m))
+		{
+			float hard = JetWay.w * (0.55 + 0.75 * gust) * (1.0 - 0.45 * saturate(s / (Scale * 4.5)));
+			float draw = in2 * (1.0 - exp(-Dt * 26.0));
+			v.x = lerp(v.x, way.x * hard, draw);
+			v.y = lerp(v.y, way.y * hard, draw);
+			v.z = lerp(v.z, way.z * hard, draw);
+		}
+	}
+	// Heavier than the air it is in: it sinks, and runs out over the ground.
+	if (p.z > 0)
+	{
+		float4 u = GET(GasIn, p - Z);
+		v.z -= Dt * 0.5 * (5.0 * (k.z + u.z) + 3.0 * (k.w + u.w));
+	}
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float there = saturate(k.z * 2.0 + k.w);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x);
+		v.x += push.x * Whirl * Cell * Dt * there;
+		v.y += push.y * Whirl * Cell * Dt * there;
+		v.z += push.z * Whirl * Cell * Dt * there;
+		// Fast air tears itself to and fro; slow mist hardly stirs.
+		float stir = (2.0 + 6.5 * min(fast, 40.0)) * Dt * there;
+		float3 n = m * 2.1 - way * (Clock * 22.0);
+		v.x += stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 22.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 9.0 * (1.0 - side / CALM));
+	}
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
+// ---- Ink (docs/design/abilities.md "Starless maw"): KInk takes the place of KBurn. Black where soot is, crumbs of frost where dust is.
+// JetAt: the middle of it on the floor and how wide it is now; JetWay.w: 1 while the mouth stands open, 0 once it has shut. It is fed
+// only where there is ink already, so it creeps through doors and round corners and never shows up behind a wall.
+
+void KInk(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float wide = max(JetAt.w, 0.1);
+	float flat1 = length(float2(o.x, o.y));
+	float r = length(float3(o.x, o.y, max(o.z, 0.0)));
+	float3 out1 = o / max(r, 0.1);
+	float open = JetWay.w;
+	float swell = 0.0;
+	k.x = 0.0;
+	k.y = 0.0;
+	if (on.w > 0.5)
+	{
+		// Its rim is never a ball's: slow swells wander over it, and along the ground arms grope out and draw back.
+		float turn = Clock * 0.35;
+		float3 round1 = float3(out1.x * cos(turn) - out1.y * sin(turn), out1.x * sin(turn) + out1.y * cos(turn), out1.z);
+		float bulge = Cloud(round1 * 1.7 + float3(0.0, 0.0, Clock * 0.25), Seed + 31) - 0.5;
+		float lobe = abs(Lumps(round1 * 3.1 - float3(0.0, 0.0, Clock * 0.45), Seed + 32) * 2.0 - 1.0);
+		float vein = abs(Lumps(round1 * 5.3 + float3(Clock * 0.4, 3.0, 0.0), Seed + 33) - 0.5);
+		float arm = saturate(1.0 - vein * 6.0) * saturate(1.0 - o.z / (0.30 * wide));
+		// Tongues: where two slow folds cross, one stands out of it, bends with its length, and sinks back as they part.
+		float3 bend = round1 * 2.3 + float3(0.0, 0.7 * r / wide, 0.5 * r / wide - Clock * 0.30);
+		float tongue = saturate(1.0 - 4.2 * (abs(Lumps(bend, Seed + 38) - 0.5) + abs(Lumps(bend + float3(9.0, 4.0, 2.0), Seed + 39) - 0.5)));
+		float rim = 0.84 + 0.20 * bulge + 0.09 * lobe + 0.16 * arm + 0.42 * tongue;
+		// No tongue reaches as far as the edge of what is worked out: it would be cut off square there.
+		rim = wide * (rim < 1.0 ? rim : 1.0 + 0.14 * (1.0 - exp((1.0 - rim) / 0.14)));
+		float in1 = saturate((rim - r) / (0.12 * wide));
+		// What the cells round it hold, two each way, as far as the way to each is open: from cell to cell black spreads only square on,
+		// and one cell a step is too slow across the corners for a round rim.
+		float near = 0.0;
+		if (p.x > 0) { near += on.x * GET(GasIn, p - X).z; }
+		if (p.y > 0) { near += on.y * GET(GasIn, p - Y).z; }
+		if (p.z > 0) { near += on.z * GET(GasIn, p - Z).z; }
+		if (p.x < Size.x - 1) { near += GET(OpenIn, p + X).x * GET(GasIn, p + X).z; }
+		if (p.y < Size.y - 1) { near += GET(OpenIn, p + Y).y * GET(GasIn, p + Y).z; }
+		if (p.z < Size.z - 1) { near += GET(OpenIn, p + Z).z * GET(GasIn, p + Z).z; }
+		if (p.x > 1) { near += on.x * GET(OpenIn, p - X).x * GET(GasIn, p - X - X).z; }
+		if (p.y > 1) { near += on.y * GET(OpenIn, p - Y).y * GET(GasIn, p - Y - Y).z; }
+		if (p.z > 1) { near += on.z * GET(OpenIn, p - Z).z * GET(GasIn, p - Z - Z).z; }
+		if (p.x < Size.x - 2) { near += GET(OpenIn, p + X).x * GET(OpenIn, p + X + X).x * GET(GasIn, p + X + X).z; }
+		if (p.y < Size.y - 2) { near += GET(OpenIn, p + Y).y * GET(OpenIn, p + Y + Y).y * GET(GasIn, p + Y + Y).z; }
+		if (p.z < Size.z - 2) { near += GET(OpenIn, p + Z).z * GET(OpenIn, p + Z + Z).z * GET(GasIn, p + Z + Z).z; }
+		if (r < 0.12 * wide + 0.3 && Clock < 0.25) { near = 6.0; }
+		// Folds: thick here, thin there, and they go round with it.
+		float fold = Cloud(m * (3.2 / wide) + float3(0.0, 0.0, 0.0 - Clock * 0.5), Seed + 35);
+		float want = in1 * (0.55 + 1.5 * fold);
+		k.z = k.z + open * saturate(near * 4.0) * max(0.0, want - k.z) * (1.0 - exp(-Dt * lerp(26.0, 5.0, saturate(Clock * 2.0))));
+		// Past the rim it is gone in a hand's breadth; when the mouth shuts it is drawn in and thins from its edges.
+		float past = saturate((r - rim) / (0.10 * wide));
+		k.z = max(0.0, k.z * exp(-Dt * (5.0 * past + 1.5 * (1.0 - open))) - Dt * (0.25 * past + 0.35 * (1.0 - open)));
+		float crumbs = saturate(Lumps(m * 2.7 + float3(0.0, 0.0, Clock * 0.6), Seed + 37) * 2.4 - 1.35);
+		k.w = k.w + (0.55 * crumbs * saturate(k.z * 2.0) - k.w) * (1.0 - exp(-Dt * 2.2));
+		// It opens with a shove outward, then turns on itself: round the middle, up at the rim, over and down again.
+		float burst = open * saturate(1.0 - Clock / 0.40) * 15.0;
+		float there = saturate(k.z * 1.6);
+		float share = saturate(flat1 / wide);
+		float round2 = 2.4 * share * (1.25 - share) * 2.0;
+		float3 go = float3(0.0 - o.y, o.x, 0.0) * (round2 / max(flat1, 0.2));
+		float roll = 0.6 * sin(share * 5.6 + Clock * 0.6 + 1.5 * bulge);
+		go = go + float3(0.0, 0.0, roll) + out1 * (burst + 0.7 * tongue - 0.5 * roll * saturate(o.z / wide));
+		// Shut: all of it goes down the hole it came out of.
+		go = lerp(out1 * (-5.0 * saturate(r / (0.3 * wide))) + float3(0.0 - o.y, o.x, 0.0) * (3.0 / max(flat1, 0.4)), go, open);
+		float draw = there * (1.0 - exp(-Dt * (1.6 + burst + 3.0 * (1.0 - open))));
+		v.x = lerp(v.x, go.x, draw);
+		v.y = lerp(v.y, go.y, draw);
+		v.z = lerp(v.z, go.z, draw);
+		swell = burst * 0.10 * saturate(1.0 - r / wide) - 0.8 * (1.0 - open) * saturate(1.0 - r / (0.25 * wide));
+		if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+		{
+			float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+			g = g / (length(g) + 0.0001);
+			float4 c = GET(CurlIn, p);
+			float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (Whirl * Cell * Dt * there);
+			float stir = (4.0 + 1.2 * burst) * Dt * there;
+			float3 n = m * 0.9 - float3(0.0, 0.0, Clock * 0.8);
+			v.x += push.x + stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+			v.y += push.y + stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+			v.z += push.z + stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+		}
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 22.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 9.0 * (1.0 - side / CALM));
+	}
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
+// ---- Miasma (docs/design/void-rift.md): KMiasma takes the place of KBurn. Its box is wide and low, and its height is counted from the ground
+// under each column, so it lies on a slope as it lies on a floor. In Gas: the light of what is below (x), the miasma (z). JetAt: the middle
+// of the rift and how wide it is now; JetWay.w: 1 while it is open, 0 once it shuts. Ring: how low the lowest ground in the box is, and how
+// much higher the highest, metres; Walls holds that height beside what is solid (ColonySim/FireSolids.h, fireCellsOver).
+
+float GroundAt(int3 p)
+{
+	float w = GET(Walls, int3(clamp(p.x, 0, Size.x - 1), clamp(p.y, 0, Size.y - 1), 0)).x;
+	return Ring.x + Ring.y * (w < 0.5 ? w : w - 0.6) * 2.5;
+}
+
+// The ragged edge of the rift, a share of its width: the look and the sim's spots (Rifts.cpp) have the same line.
+float RiftEdge(float x, float y, float seed)
+{
+	float a = atan2(y, x + 0.00001);
+	return 0.84 + 0.09 * sin(2.0 * a + seed * 1.7) + 0.07 * sin(3.0 * a + seed * 2.9) + 0.045 * sin(7.0 * a + seed * 0.7) + 0.025 * sin(13.0 * a + seed * 4.1);
+}
+
+void KMiasma(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float reach = 4.5 * Scale;
+	float open = JetWay.w;
+	float r = length(float2(o.x, o.y));
+	float edge = max(JetAt.w, 0.05) * RiftEdge(o.x, o.y, float(Seed));
+	float swell = 0.0;
+	k.y = 0.0;
+	k.w = 0.0;
+	if (on.w > 0.5)
+	{
+		// It wells up in slow lumps, never as an even sheet, and only down at the ground.
+		// It comes up along the rim more than over the middle, so that one can look down the hole now and then.
+		float over = saturate((edge - r) / (0.30 * edge + 0.05)) * (1.0 - 0.85 * saturate((0.80 * edge - r) / (0.35 * edge + 0.05)));
+		float low = over * saturate(1.0 - o.z / 0.42);
+		float lump = Cloud(float3(m.x * 1.15, m.y * 1.15, Clock * 0.50), Seed + 35);
+		float want = low * (0.55 + 4.2 * lump * lump);
+		k.z += open * max(0.0, want - k.z) * (1.0 - exp(-Dt * 14.0));
+		// What shines up out of it: seams of cold light that open and shut under the lumps.
+		float seam = saturate(1.0 - 7.0 * abs(Cloud(float3(m.x * 0.9, m.y * 0.9, Clock * 0.22), Seed + 41) - 0.5));
+		k.x = k.x * exp(-Dt * 5.0);
+		k.x = max(k.x, open * low * seam * 1.15 * saturate(1.0 - o.z / 0.25));
+		// Air wears it away, at its edge most of all and above a person's waist; shut off, it is gone in a few breaths.
+		float past = saturate((r / reach - 0.62) / 0.38);
+		float high = saturate((o.z - 0.75) / 0.9);
+		k.z = max(0.0, k.z * exp(-Dt * (0.030 + 0.85 * past * past + 0.9 * high + 0.55 * (1.0 - open))) - Dt * (0.007 + 0.10 * past + 0.05 * high + 0.07 * (1.0 - open)));
+		// It evens out sideways as it creeps: without that its foot runs out in fine spokes.
+		float beside = 0.25 * (GET(GasIn, p + X).z * GET(OpenIn, p + X).w + GET(GasIn, p - X).z * GET(OpenIn, p - X).w + GET(GasIn, p + Y).z * GET(OpenIn, p + Y).w + GET(GasIn, p - Y).z * GET(OpenIn, p - Y).w);
+		k.z = lerp(k.z, max(beside, 0.6 * k.z), 1.0 - exp(-Dt * 0.055 / (Cell * Cell)));
+		float up = open * low * (0.08 + 0.42 * lump);
+		v.z = lerp(v.z, up, low * open * (1.0 - exp(-Dt * 5.0)));
+		swell = open * low * (1.6 + 5.0 * lump);
+		// Where it lies thick it goes on swelling: that is what gives it its depth, up to a person's knees.
+		swell += 2.2 * open * saturate(k.z - 0.25) * saturate((0.55 - o.z) / 0.25) * (1.0 - past);
+		// It shuts: what lies about goes back down the hole.
+		if (open < 0.5)
+		{
+			float back = saturate(k.z * 2.0) * (1.0 - exp(-Dt * 1.6)) * saturate(1.0 - r / reach);
+			v.x = lerp(v.x, o.x / max(r, 0.2) * -2.6, back);
+			v.y = lerp(v.y, o.y / max(r, 0.2) * -2.6, back);
+			swell -= 1.5 * low;
+		}
+		// Far heavier than air: it falls back, runs out along the ground, down into hollows and round whatever stands there.
+		// Up to a person's knees it bears itself, or it would lie there as thin as water.
+		float heavy = lerp(2.0, 9.0, saturate((o.z - 0.10) / 0.42));
+		float below = p.z > 0 ? GET(GasIn, p - Z).z : k.z;
+		v.z -= Dt * heavy * min(0.5 * (k.z + below), 1.6);
+		float dense = min(k.z, 1.6);
+		v.x -= Dt * heavy * 1.6 * dense * (GroundAt(p + X) - GroundAt(p - X)) / (2.0 * Cell);
+		v.y -= Dt * heavy * 1.6 * dense * (GroundAt(p + Y) - GroundAt(p - Y)) / (2.0 * Cell);
+		// Grass and stones hold its foot, so its front rolls over itself.
+		float drag = exp(-Dt * (0.12 + 0.8 * saturate(1.0 - o.z / 0.16)));
+		v.x *= drag;
+		v.y *= drag;
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float there = saturate(k.z * 2.0);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (0.25 * Whirl * Cell * Dt * there);
+		float stir = 1.5 * Dt * there;
+		float3 n = m * 1.2 - float3(0.0, 0.0, Clock * 0.5);
+		v.x += push.x + stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += push.y + stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += push.z + stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 12.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 4.0 * (1.0 - side / CALM));
+	}
+	float3 low1 = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low1 = BodySpeed(b); }
+	}
+	v.x = lerp(low1.x, v.x, on.x);
+	v.y = lerp(low1.y, v.y, on.y);
+	v.z = lerp(low1.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
+// ---- The air keeps its room, but for what swells.
+
+void KWant(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float r = p.x < Size.x - 1 ? GET(VelIn, p + int3(1, 0, 0)).x : v.x;
+	float a = p.y < Size.y - 1 ? GET(VelIn, p + int3(0, 1, 0)).y : v.y;
+	float u = p.z < Size.z - 1 ? GET(VelIn, p + int3(0, 0, 1)).z : v.z;
+	PUT(OutR, p, GET(OpenIn, p).w > 0.0 ? ((r - v.x + a - v.y + u - v.z) / Cell - v.w) / Dt : 0.0);
+}
+
+// What the six neighbours hold and how open the way to each is. At the box's sides, half a cell away, the pressure is 0; under it is ground.
+float Round(int3 p, OUT(float) sum)
+{
+	float4 lo = GET(OpenIn, p);
+	float ox = p.x < Size.x - 1 ? GET(OpenIn, p + int3(1, 0, 0)).x : 2.0 * lo.w;
+	float oy = p.y < Size.y - 1 ? GET(OpenIn, p + int3(0, 1, 0)).y : 2.0 * lo.w;
+	float oz = p.z < Size.z - 1 ? GET(OpenIn, p + int3(0, 0, 1)).z : 2.0 * lo.w;
+	sum = lo.x * (p.x > 0 ? 1.0 : 2.0) + lo.y * (p.y > 0 ? 1.0 : 2.0) + lo.z + ox + oy + oz;
+	float q = 0.0;
+	if (p.x > 0) { q += lo.x * GETP(p - int3(1, 0, 0)); }
+	if (p.y > 0) { q += lo.y * GETP(p - int3(0, 1, 0)); }
+	if (p.z > 0) { q += lo.z * GETP(p - int3(0, 0, 1)); }
+	if (p.x < Size.x - 1) { q += ox * GETP(p + int3(1, 0, 0)); }
+	if (p.y < Size.y - 1) { q += oy * GETP(p + int3(0, 1, 0)); }
+	if (p.z < Size.z - 1) { q += oz * GETP(p + int3(0, 0, 1)); }
+	return q;
+}
+
+// Every other cell at a time, black then red. A little gives way even in a shut room: no door is tight.
+void KSmooth(int3 p)
+{
+	if (((p.x + p.y + p.z + Turn) & 1) != 0) { return; }
+	float sum = 0.0;
+	float q = Round(p, sum);
+	PUTP(p, sum > 0.24 ? (q - GET(WantIn, p).x * Cell * Cell) / (sum + 0.02 * Cell * Cell) : 0.0);
+}
+
+void KLeft(int3 p)
+{
+	float sum = 0.0;
+	float q = Round(p, sum);
+	PUT(OutR, p, sum > 0.24 ? GET(WantIn, p).x - (q - (sum + 0.02 * Cell * Cell) * GETP(p)) / (Cell * Cell) : 0.0);
+}
+
+void KDown(int3 p)
+{
+	float s = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		s += GET(WantIn, p * 2 + int3(i & 1, (i >> 1) & 1, i >> 2)).x;
+	}
+	PUT(OutR, p, s * 0.125);
+	PUTP(p, 0.0);
+}
+
+// Of the coarse answer (WantIn, its openness in Walls): its own cell's, leaning to the three it is nearest to, but not through walls.
+void KUp(int3 p)
+{
+	if (GET(OpenIn, p).w <= 0.0) { return; }
+	int3 c = int3(p.x / 2, p.y / 2, p.z / 2);
+	int3 e = int3((p.x & 1) * 2 - 1, (p.y & 1) * 2 - 1, (p.z & 1) * 2 - 1);
+	int3 h = int3(Size.x / 2, Size.y / 2, Size.z / 2);
+	float here = GET(WantIn, c).x;
+	float add = 0.0;
+	if (c.x + e.x < 0 || c.x + e.x >= h.x) { add -= 2.0 * here; }
+	else { add += GET(Walls, e.x > 0 ? c + int3(1, 0, 0) : c).x * (GET(WantIn, c + int3(e.x, 0, 0)).x - here); }
+	if (c.y + e.y < 0 || c.y + e.y >= h.y) { add -= 2.0 * here; }
+	else { add += GET(Walls, e.y > 0 ? c + int3(0, 1, 0) : c).y * (GET(WantIn, c + int3(0, e.y, 0)).x - here); }
+	if (c.z + e.z >= h.z) { add -= 2.0 * here; }
+	else if (c.z + e.z >= 0) { add += GET(Walls, e.z > 0 ? c + int3(0, 0, 1) : c).z * (GET(WantIn, c + int3(0, 0, e.z)).x - here); }
+	PUTP(p, GETP(p) + here + 0.25 * add);
+}
+
+void KSettle(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 on = GET(OpenIn, p);
+	float s = Dt / Cell;
+	float q = GETP(p);
+	v.x -= on.x * s * (q - (p.x > 0 ? GETP(p - int3(1, 0, 0)) : -q));
+	v.y -= on.y * s * (q - (p.y > 0 ? GETP(p - int3(0, 1, 0)) : -q));
+	v.z -= p.z > 0 ? on.z * s * (q - GETP(p - int3(0, 0, 1))) : 0.0;
+	v.w = 0.0;
+	PUT(OutA, p, v);
+}
+
+// ---- Made ready to be seen.
+
+// The flames as lamps, a quarter as fine, then their light spread out through what is open.
+void KLamp(int3 p)
+{
+	float3 q = float3(float(p.x), float(p.y), float(p.z)) * 4.0 + float3(1.5, 1.5, 1.5);
+	float s = 0.0;
+	for (int i = 0; i < 8; ++i)
+	{
+		float4 k = TAP(GasIn, q + float3(float(i & 1) * 2.0 - 1.0, float((i >> 1) & 1) * 2.0 - 1.0, float(i >> 2) * 2.0 - 1.0));
+		float h = min(k.x, 2.4);
+		s += h * h * h * saturate(k.z * 3.0 + k.y) * 0.125;
+	}
+	float w = TAP(OpenIn, q).w;
+	PUT(OutR, p, s * w);
+}
+
+void KGlow(int3 p)
+{
+	float s = 0.0;
+	float n = 0.0;
+	for (int i = 0; i < 6; ++i)
+	{
+		int e = (i & 1) * 2 - 1;
+		int3 o = p + int3(i < 2 ? e : 0, i >= 2 && i < 4 ? e : 0, i >= 4 ? e : 0);
+		if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= Size.x / 4 || o.y >= Size.y / 4 || o.z >= Size.z / 4) { continue; }
+		s += GET(LampIn, o).x;
+	}
+	float3 q = float3(float(p.x), float(p.y), float(p.z)) * 4.0 + float3(1.5, 1.5, 1.5);
+	float dark = exp(-(TAP(GasIn, q).z) * Cell * 3.0);
+	PUT(OutR, p, (GET(WantIn, p).x * 0.5 + s / 6.0 * 0.86 * dark) * saturate(TAP(OpenIn, q).w * 2.0));
+}
+
+float Shade(float3 q, float3 way)
+{
+	float thick = 0.0;
+	// In metres, not in cells, or the light on it would change when the box grows.
+	float big = 0.1215 * Scale / Cell;
+	float step1 = 1.3 * big;
+	float at = 1.2 * big;
+	for (int i = 0; i < 9; ++i)
+	{
+		float3 o = q + way * at;
+		if (Beyond(o)) { break; }
+		float4 k = TAP(GasIn, o);
+		float w = TAP(OpenIn, o).w;
+		thick += ((k.z + 0.25 * k.y) * 5.5 + k.w * 2.2) * step1 * Cell + (1.0 - w) * step1 / big * 1.2;
+		at += step1;
+		step1 *= 1.45;
+	}
+	return exp(-thick);
+}
+
+// Look: heat, soot, the sky it sees, the flames' light on it, each as the root. More: dust, the sun on it, and of a miasma how high the ground is.
+void KShow(int3 p)
+{
+	float4 k = GET(GasIn, p);
+	float soot = k.z + 0.25 * k.y;
+	float3 q = float3(float(p.x), float(p.y), float(p.z));
+	float sky = 0.0;
+	float sun = 0.0;
+	float glow = 0.0;
+	if (soot + k.w > 0.003)
+	{
+		sky = 0.4 * Shade(q, float3(0.0, 0.0, 1.0)) + 0.15 * (Shade(q, float3(0.75, 0.0, 0.66)) + Shade(q, float3(-0.75, 0.0, 0.66)) + Shade(q, float3(0.0, 0.75, 0.66)) + Shade(q, float3(0.0, -0.75, 0.66)));
+		sun = Shade(q, Sun);
+		glow = TAPL(LampIn, (q - float3(1.5, 1.5, 1.5)) * 0.25).x;
+	}
+	PUT(OutA, p, float4(sqrt(saturate(k.x / 3.2)), sqrt(saturate(soot * 0.5)), sky, sqrt(saturate(glow * 0.35))));
+	PUT(OutB, p, float4(sqrt(saturate(k.w * 0.7)), sun, Ring.z > 0.5 ? (GroundAt(p) - Ring.x) / max(Ring.y, 0.001) : 0.0, 0.0));
+}

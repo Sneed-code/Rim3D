@@ -16,6 +16,7 @@
 namespace colony {
 
 class TalentSystem;
+class StateHasher;
 class HealthModel;
 class MoodSystem;
 class Things;
@@ -46,7 +47,8 @@ enum class DeathCause : uint8_t {
     Executed,       // a warden executed a prisoner (Prisoners.h)
     Overdose,       // the Overdose hediff reached its lethal severity (Drugs.h)
     Withdrawal,     // a withdrawal hediff did (luciferium)
-    Wounds          // the protagonist's hit points ran out (body zones, docs/design/body-health.md)
+    Wounds,         // the protagonist's hit points ran out (body zones, docs/design/body-health.md)
+    PutToDeath      // finished where it lay (Executions.h); its cry comes with the Execution event
 };
 
 COLONY_API const char* deathCauseName(DeathCause cause);
@@ -147,6 +149,23 @@ enum SeveredBit : uint16_t {
     // The trunk itself burst into gibs (sneed, 2026-11-22: overkill on a corpse carries until it is fully gibbed): the
     // body is gone; every other bit is set with it. Never on its own piece (the gibs are drawn, not kept).
     kSeveredTrunk = 1u << 9,
+    // The wings of a body that has them (Wings). They lie about like a limb.
+    kSeveredLeftWing = 1u << 10,
+    kSeveredRightWing = 1u << 11,
+    // A monster's body (race.monster), only once it is dead: its trunk is torn open where the killing blow went in, and what
+    // came off was crushed or blown to bits, so no whole piece of it lies about.
+    kSeveredTorn = 1u << 12,
+    kSeveredBurst = 1u << 13,
+};
+inline constexpr uint16_t kSeveredWings = kSeveredLeftWing | kSeveredRightWing;
+
+// On a body with wings of its own (flight.md "Losing a wing") once a wing was hurt. They are no parts of the RimWorld body it
+// has, so nothing counts them among its hit points: a blow that meets one hurts the body under it less. Every field is saved.
+struct Wings {
+    float hurt[2] = {0.0f, 0.0f};  // hit points gone, left then right; as many as it has and it is broken: no flying till it mends
+    bool lost[2] = {false, false};
+    int64_t hurtAt = -1;           // game second of the last blow to either
+    uint32_t hits = 0;             // blows that could have met one so far: their rolls
 };
 
 // A piece the killing blow took off a body (body-health.md part F): it lies where it fell until it has rotted away
@@ -329,6 +348,15 @@ public:
     // `tear` (a blast at a corpse): on a dead body all of it piles past 0, whatever hit points the zone had left.
     bool applyHit(Entity pawn, DefId damageType, float amount, int part, bool tear = false);
     // A dead body with zones (not the protagonist's) still takes bullets, blows and blasts (sneed, 2026-11-19).
+    // How much of what strikes its trunk or arms meets a wing, 0 for a body without any (FlightSystem::wingShare).
+    void setWings(std::function<float(Entity pawn)> share) { wingShare_ = std::move(share); }
+    // Whether both its wings are on and neither is broken. True for a body whose wings were never hurt.
+    bool wingsWhole(Entity pawn) const;
+    // Hit points of its two wings together.
+    float wingHitPoints(Entity pawn) const;
+    // How hurt one wing is (0 the left, 1 the right), 0 whole to 1 broken or gone. For drawing.
+    float wingHurt(Entity pawn, int side) const;
+    void hashWings(Entity pawn, StateHasher& h) const;
     bool takesCorpseHits(Entity pawn) const;
     // Takes off the piece body part `part` is on, as dismemberment would (the head for a part of the head; an arm or a
     // leg whole, or below the elbow or knee for a part there): the zeushammer's execution and head smash (sneed
@@ -405,6 +433,8 @@ public:
     // (as dismemberment picks by the part struck). True if it came off. Never the head or torso, the dead (their
     // blasts pile past 0 in applyHit) or the protagonist.
     bool blastTear(Entity pawn, int part, float amount);
+    // Somebody takes the head of a dead body along (docs/design/story.md): it is off, and no piece of it lies about.
+    void takeHead(Entity pawn);
     // Whether the body burst into gibs (kSeveredTrunk): nothing is left of it to hit, carry or draw.
     bool gibbed(Entity pawn) const;
     // The pieces lying about, by id; how many game days one lies before it is gone.
@@ -579,6 +609,7 @@ private:
     std::function<bool(Entity)> paused_;
     TalentSystem* talents_ = nullptr;
     std::function<bool(Entity)> safe_;
+    std::function<float(Entity)> wingShare_;
     bool pulledBlow_ = false;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
@@ -587,9 +618,15 @@ private:
     std::function<void(Entity, HealthMods&)> mods_;
     std::vector<DroppedPart> droppedParts_;
 
+    // A blow of `amount` at `part`: whether a wing took it, and what it leaves for the body under it.
+    bool hitWing(Entity pawn, Health& health, int part, DefId damageType, float& amount);
+    uint16_t severedLimbs(Entity pawn) const;  // severed() without the wings
+    void healWings(Entity pawn, Health& health, int64_t seconds);
+    void dropPiece(Entity pawn, uint16_t bit);
+
     // Works out pain, bleeding, capacities and what they mean (the death cause and whether the
     // pawn should be downed) into `health`'s derived fields. Changes nothing else.
-    void derive(int body, float healthScale, bool mechanical, const HealthMods& mods, Health& health, DeathCause& cause,
+    void derive(int body, float healthScale, bool mechanical, bool monster, const HealthMods& mods, Health& health, DeathCause& cause,
                 bool& shouldBeDown, float painShockOffset = 0.0f) const;
     void recompute(Entity pawn, Health& health, bool announce);
     void emit(EventType type, Entity pawn, DefId def = DefId{}, int part = -1, float amount = 0.0f,
@@ -603,6 +640,8 @@ private:
     bool damagePart(Entity pawn, Health& health, int part, DefId hediff, float amount);
     void destroyPart(Entity pawn, Health& health, int part, float amount);
     void dismember(Entity pawn, Health& health, int zone, int struck, float overkill);
+    // A monster (race.monster) just died of this blow: the part it struck is torn off, crushed or laid open.
+    void tearDead(Entity pawn, Health& health, DefId damageType, float amount, int struck);
     // The artificial whole limb fitted in a zone (its body part), -1 for none.
     int zoneArtificialLimb(Entity pawn, const Health& health, int zone) const;
     // A body that piles damage past 0 and comes apart (zones, not the protagonist, dismemberment on).

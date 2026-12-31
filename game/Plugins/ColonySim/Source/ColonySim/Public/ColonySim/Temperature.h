@@ -103,6 +103,8 @@ public:
     // Whether anywhere at all can be between the two: false saves searching the map cell by cell.
     bool mayBeBetween(float low, float high);
     // What a pawn feels: the temperature at the cell it stands in.
+    // The most a body waist deep in water feels, whatever the air (PoolRules).
+    void setWaterMost(float celsius) { waterMostC_ = celsius; }
     float ambientOf(Entity pawn);
     // A room's temperature; the outdoor temperature for the outdoors and for ids that are gone.
     float roomTemperature(RoomId room) const;
@@ -163,6 +165,7 @@ private:
         // RimWorld's Building_Cooler: it stands in a wall, cools the room in front of it and pushes
         // `exhaustFactor` times that heat into the cell behind; it works less the hotter that side is.
         bool inWall = false;
+        bool exhaustFront = false;  // it is a wall whose front is the outside: it cools the room behind it
         DefId companion;  // a split cooler's outdoor unit (`building.companion`): it works only with that built behind it
         float exhaustFactor = 1.25f;
         float efficiencyHotStartC = 40.0f;
@@ -194,6 +197,7 @@ private:
     uint64_t seed_;
     TemperatureNumbers numbers_;
     float outdoor_ = 10.0f;
+    float waterMostC_ = 1000.0f;
     float ground_ = 10.0f;
     std::function<bool(Entity)> running_;
     std::function<void(Entity, double)> drawFactor_;

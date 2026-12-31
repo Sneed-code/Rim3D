@@ -170,6 +170,15 @@ void USmokeTestSubsystem::BuildProfilePhases()
 					Screen->BuyTalent(Talent);
 				}
 			}
+			else if (Page == ECharacterPage::Persona)
+			{
+				colony::QuestCommand Found;
+				Found.action = "givePersona";
+				Found.kind = "ShipPersona";
+				B->Submit(Found);
+				B->StepOnce();
+				Screen->AskPersona(TEXT("what"));
+			}
 			Screen->OpenPage(Page);
 			if (Page == ECharacterPage::Workshop)
 			{
@@ -252,6 +261,15 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			else if (Page == ECharacterPage::Skills && Seen.SkillCards != 12)
 			{
 				Fail(FString::Printf(TEXT("profile_skills: %d skills drawn, not 12"), Seen.SkillCards));
+			}
+			else if (Page == ECharacterPage::Persona)
+			{
+				PhaseNumbers.Add(TEXT("personaTopics"), Seen.PersonaTopics);
+				PhaseNumbers.Add(TEXT("personaLines"), Seen.PersonaLines);
+				if (Seen.PersonaTopics < 4 || Seen.PersonaLines != 2)
+				{
+					Fail(FString::Printf(TEXT("profile_persona: %d things to ask and %d said, not its greeting and one answer"), Seen.PersonaTopics, Seen.PersonaLines));
+				}
 			}
 			else if (Page == ECharacterPage::Talents)
 			{

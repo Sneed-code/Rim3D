@@ -1,8 +1,11 @@
 #include "ColonySim/Sound.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/Narrator.h"
 #include "ColonySim/Random.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <initializer_list>
 
@@ -79,7 +82,7 @@ const char* soundWorkCue(PawnAction action) {
         case PawnAction::Patch: return "Work_Tend";
         case PawnAction::Drill:
         case PawnAction::Scan: return "Work_Drill";
-        case PawnAction::DropCorpse: return "Pawn_Death";
+        case PawnAction::DropCorpse: return "Body_Fall_Soft";
         case PawnAction::LieDown: return "Bed_Creak";
         case PawnAction::Cook: return "Work_Cook";
         case PawnAction::Research: return "Work_Research";
@@ -165,6 +168,7 @@ void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& de
             if (!own.empty() && db.find("SoundCues", own) != nullptr) name = own;
         }
     }
+    if (e.action == PawnAction::Eat) name = soundSlotOr(soundDefOfEntity(db, defOf, e.target), "eat", cue);  // a beer is drunk
     if (db.find("SoundCues", name) == nullptr) name = cue;
     // A bench names its own work sound ("work"): a smithy rings, a stove sizzles.
     if (e.action == PawnAction::Cook || e.action == PawnAction::Research || e.action == PawnAction::Butcher) {
@@ -182,6 +186,33 @@ void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& de
 }
 
 }  // namespace
+
+bool soundHardGround(const std::string& step) {
+    if (step.rfind("FT_Step_", 0) == 0) return step != "FT_Step_Straw";
+    return step == "Step_Stone" || step == "Step_Tile" || step == "Step_Concrete" || step == "Step_Asphalt" || step == "Step_Wood" ||
+           step == "SP_Step_Pad";
+}
+
+bool soundOlderTake(const std::string& cue, uint64_t source, double share) {
+    uint64_t h = 1469598103934665603ull;
+    for (const char c : cue.substr(0, cue.find('_'))) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+    h ^= source * 0x9E3779B97F4A7C15ull;
+    h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
+    h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
+    h ^= h >> 31;
+    return static_cast<double>(h >> 11) / 9007199254740992.0 < share;
+}
+
+std::string soundFeetCue(const DefDatabase& db, const Def& walker, const std::string& step) {
+    const std::string feet = soundSlot(walker, "feet");
+    if (feet.empty()) return step;
+    if (feet == "None") return {};
+    if (step == "Step_Water" || step == "Step_Mud" || step == "Step_Snow") return step;
+    const std::string cue = "Step_" + feet;
+    if (db.find("SoundCues", cue) != nullptr) return cue;
+    const std::string byGround = cue + (soundHardGround(step) ? "_Hard" : "_Soft");
+    return db.find("SoundCues", byGround) != nullptr ? byGround : step;
+}
 
 std::string soundMaterialOf(const DefDatabase& db, DefId def) {
     const Def* d = soundDef(db, def);
@@ -445,6 +476,30 @@ double soundEventRoll(const Event& e, uint64_t salt) {
     return static_cast<double>(roll >> 11) * 0x1.0p-53;
 }
 
+// The Voices def that speaks for a lineage, or the one of its variants this person has; null when there are none (the test defs).
+const Def* soundVoiceDef(const DefDatabase& db, const std::string& lineage, uint64_t id = 0) {
+    const Def* voice = nullptr;
+    if (const Def* race = lineage.empty() ? nullptr : db.find("Lineages", lineage); race != nullptr) {
+        const std::string named = race->text("voice");
+        voice = db.find("Voices", named.empty() ? lineage : named);
+    }
+    if (voice == nullptr) return db.find("Voices", "Baseline");
+    uint64_t others = 0;
+    while (!voice->text(("variants." + std::to_string(others)).c_str()).empty()) ++others;
+    if (others == 0 || id == 0) return voice;
+    const uint64_t pick = splitMix64(id ^ 0x5641524945ull) % (others + 1);
+    const Def* variant = pick == 0 ? voice : db.find("Voices", voice->text(("variants." + std::to_string(pick - 1)).c_str()));
+    return variant != nullptr ? variant : voice;
+}
+
+// Whether a pawn is a person who cries out in the voice of its race (docs/design/voices.md), or, a child, not at all: then
+// none of the general cries (Pawn_Hurt, Pawn_Death) nor its body def's own voice slots are for it.
+bool soundRaceVoice(const DefDatabase& db, const SoundGenderOf& genderOf, const SoundPersonOf& personOf, Entity pawn) {
+    if (!genderOf || !personOf || pawn == kNoEntity || genderOf(pawn) == SoundGender::Unknown) return false;
+    const SoundPerson person = personOf(pawn);
+    return person.child || !soundRaceCue(db, person.lineage, genderOf(pawn), "Hurt", person.id).empty();
+}
+
 // The pawn's voice cue for this kind of cry; empty if it has none.
 std::string soundVoiceCue(const DefDatabase& db, const SoundDefOf& defOf, const SoundGenderOf& genderOf, Entity pawn,
                           SoundVoice voice) {
@@ -467,9 +522,10 @@ SoundPlay soundVoiceOn(const std::string& cue, Entity pawn, SoundVoice voice, fl
 
 // A grunt from the one struck by a hard hit (melee or shot), some of the time.
 void soundHitVoice(const DefDatabase& db, const Event& e, const SoundDefOf& defOf, const SoundGenderOf& genderOf,
-                   std::vector<SoundPlay>& out) {
+                   const SoundPersonOf& personOf, std::vector<SoundPlay>& out) {
     // A melee blow that landed ("hit"), or a bullet, arrow or shard that struck the pawn (ProjectileHit on a Pawn).
-    if (e.hit != ProjectileHitKind::Pawn) return;
+    // People with the voice of their race cry out at the wound itself, whatever made it (soundWoundVoice).
+    if (e.hit != ProjectileHitKind::Pawn || soundRaceVoice(db, genderOf, personOf, e.target)) return;
     if (e.type == EventType::MeleeHit && e.message != "hit") return;
     const std::string cue = soundVoiceCue(db, defOf, genderOf, e.target, SoundVoice::Hit);
     const Def* cueDef = cue.empty() ? nullptr : db.find("SoundCues", cue);
@@ -481,7 +537,141 @@ void soundHitVoice(const DefDatabase& db, const Event& e, const SoundDefOf& defO
     out.push_back(soundVoiceOn(cue, e.target, SoundVoice::Hit, e.x, e.y, e.z, true));
 }
 
+// A wound (PawnInjured, PawnPartLost): a bad one is cried out at, a light one grunted at, in the voice of the race.
+void soundWoundVoice(const DefDatabase& db, const Event& e, const SoundGenderOf& genderOf, const SoundPersonOf& personOf,
+                     std::vector<SoundPlay>& out) {
+    const SoundPerson person = personOf(e.thing);
+    const Def* voice = soundVoiceDef(db, person.lineage, person.id);
+    if (person.child || voice == nullptr) return;
+    const bool bad = e.type == EventType::PawnPartLost || e.amount >= static_cast<float>(voice->number("badHit", 14.0));
+    const std::string cue = soundRaceCue(db, person.lineage, genderOf(e.thing), bad ? "Pain" : "Hurt", person.id);
+    const Def* cueDef = cue.empty() ? nullptr : db.find("SoundCues", cue);
+    if (cueDef == nullptr || (!bad && e.amount <= static_cast<float>(cueDef->number("minDamage", 3.0)))) return;
+    const uint64_t roll = splitMix64(static_cast<uint64_t>(e.thing) ^ (soundFloatBits(e.amount) << 32) ^
+                                     splitMix64(static_cast<uint64_t>(e.part + 1) ^ (static_cast<uint64_t>(static_cast<uint32_t>(e.cell.x)) << 20) ^
+                                                (static_cast<uint64_t>(static_cast<uint32_t>(e.cell.y)) << 40)));
+    if (static_cast<double>(roll >> 11) * 0x1.0p-53 >= cueDef->number("chance", 0.5)) return;
+    out.push_back(soundVoiceOn(cue, e.thing, SoundVoice::Hit, 0.0f, 0.0f, 0.0f, false));
+}
+
+// A grunt, a shout or a gasp: who, which kind, and how often (Unreal rolls: an event says too little to hash).
+void soundMoodVoice(const DefDatabase& db, const SoundGenderOf& genderOf, const SoundPersonOf& personOf, Entity pawn,
+                    SoundVoice voice, const char* kind, bool always, std::vector<SoundPlay>& out) {
+    if (!genderOf || !personOf || pawn == kNoEntity) return;
+    const SoundPerson person = personOf(pawn);
+    if (person.child) return;
+    const std::string cue = soundRaceCue(db, person.lineage, genderOf(pawn), kind, person.id);
+    if (cue.empty()) return;
+    SoundPlay p = soundOn(cue, pawn);
+    p.voice = voice;
+    p.chance = always ? 1.0f : static_cast<float>(db.find("SoundCues", cue)->number("chance", 1.0));
+    out.push_back(p);
+}
+
+// What a pawn's action says about its temper: spotting an enemy or being cornered is met with a shout, a run for cover or a
+// dive from a grenade with a gasp.
+void soundActionVoice(const DefDatabase& db, const Event& e, const SoundGenderOf& genderOf, const SoundPersonOf& personOf,
+                      std::vector<SoundPlay>& out) {
+    const std::string& why = e.message;
+    const bool alerted = e.action == PawnAction::Alert && e.amount >= 1.5f && why != "calm" && why != "lost them" &&
+                         why != "ordered" && why != "site raised";
+    if (alerted || e.action == PawnAction::Cornered || (e.action == PawnAction::TakeCover && why == "fights back")) {
+        soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", e.action == PawnAction::Cornered, out);
+    } else if (e.action == PawnAction::Dive || (e.action == PawnAction::TakeCover && why == "runs")) {
+        soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Fear, "Fear", false, out);
+    }
+}
+
+// Someone put to death where they lie (Executions.h): each moment of the move has its sounds (ExecutionRules `sounds`), the
+// weapon adds its own, and the victim begs, defies, cries out or goes with a last breath, in the voice of its race.
+void soundExecution(const DefDatabase& db, const Event& e, const SoundGenderOf& genderOf, const SoundPersonOf& personOf, bool canSpeak,
+                    std::vector<SoundPlay>& out) {
+    const Def* rules = db.find("Rules", "ExecutionRules");
+    if (rules == nullptr) return;
+    const float z = static_cast<float>(e.cell.level) * Map::kLevelHeightM;
+    const std::string list = "sounds." + e.message;
+    for (size_t i = 0; i < rules->count(list.c_str()); ++i) {
+        const std::string cue = rules->textAt(list.c_str(), i);
+        if (db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
+    }
+    const auto among = [&](const char* name) {
+        for (size_t i = 0; i < rules->count(name); ++i) {
+            if (rules->textAt(name, i) == e.message) return true;
+        }
+        return false;
+    };
+    const Def* weapon = soundDef(db, e.def);
+    if (weapon != nullptr && e.message == "swing") {
+        const std::string cue = soundSlot(*weapon, "swing");
+        if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
+    }
+    const bool blow = among("blows");
+    if (weapon != nullptr && blow) {
+        const bool kills = (e.count & 4) != 0;
+        for (const char* slot : {"hit", kills ? "execute" : "hitExtra"}) {
+            const std::string cue = soundSlot(*weapon, slot);
+            if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundAt(cue.c_str(), e.x, e.y, z));
+        }
+    }
+    if (!genderOf || !personOf || e.target == kNoEntity) return;
+    const SoundPerson person = personOf(e.target);
+    if (person.child) return;
+    const SoundGender gender = genderOf(e.target);
+    const auto cry = [&](SoundVoice voice, const char* kind, const char* orElse) {
+        std::string cue = soundRaceCue(db, person.lineage, gender, kind, person.id);
+        if (cue.empty()) cue = soundRaceCue(db, person.lineage, gender, orElse, person.id);
+        if (!cue.empty()) out.push_back(soundVoiceOn(cue, e.target, voice, e.x, e.y, z, true));
+    };
+    if (e.message == "plead") {
+        cry(SoundVoice::Scream, "Plead", "Fear");
+    } else if (e.message == "defy") {
+        cry(SoundVoice::Scream, "Anger", "Hurt");
+    } else if (e.message == "fear") {
+        cry(SoundVoice::Scream, "Fear", "Hurt");  // it sees who is coming
+    } else if ((e.count & 4) != 0) {
+        if (!among("mute")) cry(SoundVoice::Scream, "Last", "Death");  // a head that is gone makes no sound
+    } else if (e.message == "wake") {
+        cry(SoundVoice::Scream, "Hurt", "Pain");  // it comes to with a gasp
+    } else if ((e.count & 8) == 0 && canSpeak && among("cries")) {
+        // Women are the louder on the whole, and each person is more or less so than another, the same all through.
+        const double own = static_cast<double>(splitMix64(static_cast<uint64_t>(e.target) ^ 0x455845435259ull) >> 11) * 0x1.0p-53;
+        const double chance = rules->number(gender == SoundGender::Female ? "criesFemale" : "criesMale", 0.8) * (0.7 + 0.6 * own);
+        if (soundEventRoll(e, 0x435259ull) < chance) cry(SoundVoice::Scream, "Pain", "Hurt");
+    }
+}
+
 }  // namespace
+
+std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind, uint64_t id) {
+    const Def* voice = soundVoiceDef(db, lineage, id);
+    if (voice == nullptr || gender == SoundGender::Unknown) return {};
+    const std::string cue = "Voice_" + voice->defName() + (gender == SoundGender::Female ? "_F_" : "_M_") + kind;
+    return db.find("SoundCues", cue) != nullptr ? cue : std::string();
+}
+
+float soundVoicePitch(const DefDatabase& db, const std::string& lineage, SoundGender gender, float height, uint64_t id) {
+    const Def* voice = soundVoiceDef(db, lineage);
+    if (voice == nullptr || gender == SoundGender::Unknown || height <= 0.0f) return 1.0f;
+    double usual = gender == SoundGender::Female ? 0.94 : 1.0;
+    if (const Def* looks = db.find("Rules", "LooksRules"); looks != nullptr) {
+        const std::string range = gender == SoundGender::Female ? "heightFemale" : "heightMale";
+        const double lo = looks->number((range + ".0").c_str(), usual);
+        const double hi = looks->number((range + ".1").c_str(), usual);
+        usual = 0.5 * (lo + hi);
+    }
+    const double size = std::pow(usual / static_cast<double>(height), voice->number("sizePower", 0.7));
+    const double roll = static_cast<double>(splitMix64(id ^ 0x564f494345ull) >> 11) * 0x1.0p-53;
+    const double own = 1.0 + voice->number("personal", 0.05) * (2.0 * roll - 1.0);
+    return static_cast<float>(std::clamp(size, 0.8, 1.25) * own);
+}
+
+std::string soundDownedVoice(const DefDatabase& db, const Def& pawnDef, SoundGender gender, const SoundPerson& person) {
+    if (person.child) return {};
+    const std::string human = soundDownedVoice(pawnDef, gender);
+    if (human.empty()) return {};  // a body with no voice (an animal, a machine)
+    const std::string own = soundRaceCue(db, person.lineage, gender, "Downed", person.id);
+    return own.empty() ? human : own;
+}
 
 std::string soundDownedVoice(const Def& pawnDef, SoundGender gender) {
     if (gender == SoundGender::Female) return soundSlot(pawnDef, "femaleDowned");
@@ -510,13 +700,60 @@ std::string soundStepCue(const DefDatabase& db, DefId terrain) {
     return soundSlotOr(soundDef(db, terrain), "step", "Step_Dirt");
 }
 
+namespace {
+
+// A body going down: how heavy, on what. Small animals make no thud, machines have falls of their own (MachineRig).
+void soundBodyFall(const DefDatabase& db, const SoundDefOf& defOf, const SoundStepAt& stepAt, Entity body, CellPos cell,
+                   std::vector<SoundPlay>& out) {
+    const Def* d = soundDefOfEntity(db, defOf, body);
+    if (d == nullptr || soundMachineStruck(db, defOf, body)) return;
+    const double size = d->number("race.baseBodySize", 1.0);
+    if (size < 0.4) return;
+    const char* cue = size >= 3.0 ? "Body_Fall_Giant" : soundHardGround(stepAt ? stepAt(cell) : std::string()) ? "Body_Fall_Hard" : "Body_Fall_Soft";
+    SoundPlay p = soundOn(cue, body);
+    p.delay = 0.45f;  // the knees give first
+    out.push_back(p);
+}
+
+// Whether a building has a motor that is heard running up and down: its `loop` cue says so (`motor`).
+bool soundHasMotor(const DefDatabase& db, const Def* building) {
+    const std::string loop = building != nullptr ? soundSlot(*building, "loop") : std::string();
+    const Def* cue = loop.empty() ? nullptr : db.find("SoundCues", loop);
+    return cue != nullptr && cue->flag("motor");
+}
+
+// News on paper (docs/design/sound.md "Letters"): by how good or bad it is, or the def's own `sound` ("none": silent).
+std::string soundLetterCue(const DefDatabase& db, const Event& e) {
+    const Def* letter = soundDef(db, e.def);
+    if (const std::string own = letter != nullptr ? letter->text("sound") : std::string(); !own.empty()) return own == "none" ? std::string() : own;
+    switch (static_cast<LetterKind>(e.count)) {
+        case LetterKind::ThreatBig: return "Letter_Threat";
+        case LetterKind::NegativeEvent: return "Letter_Bad";
+        case LetterKind::PositiveEvent: return "Letter_Good";
+        default: return "Letter_Plain";
+    }
+}
+
+}  // namespace
+
 void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defOf, std::vector<SoundPlay>& out,
-                   const SoundGenderOf& genderOf, const SoundStepAt& stepAt, const SoundAliveOf& aliveOf) {
+                   const SoundGenderOf& genderOf, const SoundStepAt& stepAt, const SoundAliveOf& aliveOf,
+                   const SoundPersonOf& personOf) {
     const auto voiced = [&](Entity pawn) { return !aliveOf || pawn == kNoEntity || aliveOf(pawn); };
+    const auto everywhere = [&](const char* cue) {
+        SoundPlay p;
+        p.cue = cue;
+        out.push_back(p);
+    };
     switch (e.type) {
         case EventType::ShotFired: {
             const Def* gun = soundDef(db, e.def);
-            const std::string cue = soundSlotOr(gun, "shot", "Shot_Pistol");
+            std::string cue = soundSlotOr(gun, "shot", "Shot_Pistol");
+            // A charged gun let go early (under half a charge) has its own smaller shot, `shotTap`.
+            if (const std::string tap = gun != nullptr ? soundSlot(*gun, "shotTap") : std::string();
+                !tap.empty() && e.amount < 0.5f && db.find("SoundCues", tap) != nullptr) {
+                cue = tap;
+            }
             out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             // A firearm throws its spent case, which tinkles on the ground half a second later (the gun's `shell`).
             const std::string shell = gun != nullptr ? soundSlot(*gun, "shell") : std::string();
@@ -548,7 +785,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 }
             }
             if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
-            if (e.hit == ProjectileHitKind::Pawn && voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
+            if (e.hit == ProjectileHitKind::Pawn && voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, personOf, out);
             if (onMachine || e.hit == ProjectileHitKind::Rock || e.hit == ProjectileHitKind::Armor ||
                 (e.hit == ProjectileHitKind::Building && cue.find("_Wood") == std::string::npos && cue.rfind("SteelWall_", 0) != 0)) {
                 // A bullet off stone or steel whines away now and then (a quarter of the time, by a hash of the hit).
@@ -567,12 +804,17 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             // charge whine, sneed 2026-12-01).
             const Def* weapon = soundDef(db, e.def);
             const std::string cue = weapon != nullptr ? soundSlot(*weapon, "swing") : std::string();
+            // A creature with a strain of its own in every blow (`effort`: the Guess).
+            if (const std::string own = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), "effort", ""); !own.empty()) out.push_back(soundOn(own, e.thing));
             if (!cue.empty()) out.push_back(soundOn(cue, e.thing));
             const std::string heavy = weapon != nullptr && e.count >= 1 ? soundSlot(*weapon, "swingHeavy") : std::string();
             if (!heavy.empty() && db.find("SoundCues", heavy) != nullptr) out.push_back(soundOn(heavy, e.thing));
+            // Its own grunt: a light blow, a strong one, or the roar of an execution (sneed 2026-12-24).
+            soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Effort, e.count >= 2 ? "Vicious" : e.count == 1 ? "Strong" : "Attack", false, out);
             break;
         }
         case EventType::MeleeHit:
+            if (e.message == "parried") break;  // MeleeParried sounds
             if (e.hit == ProjectileHitKind::Pawn && e.message == "hit" && soundMachineStruck(db, defOf, e.target)) {
                 // A blow on a machine: the blade screeches on plate, a club or hammer clangs (Hit_Sharp_Steel,
                 // Hit_Blunt_Steel), with a deep clunk under it.
@@ -588,8 +830,23 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 soundMeleeHit(db, e, out);
             }
             soundMeleeExtra(db, defOf, e, out);
-            if (voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
+            if (voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, personOf, out);
+            // A critical blow, or one that fells its victim, is roared at; one caught on a guard is grunted at behind it.
+            if (e.count == 4) soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Effort, "Vicious", false, out);
+            if (e.message == "blocked" && voiced(e.target)) soundMoodVoice(db, genderOf, personOf, e.target, SoundVoice::Guard, "Block", false, out);
             break;
+        // A timed parry (docs/design/parry.md): the clash of the two weapons, or a duller knock when it met a fist, a claw or a horn.
+        case EventType::MeleeParried: {
+            const Def* met = soundDef(db, e.struckDef);
+            const bool armed = met != nullptr && !met->has("race");
+            const Def* mine = soundDef(db, e.def);
+            const bool wood = armed && (soundSlot(*met, "material") == "Wood" || (mine != nullptr && soundSlot(*mine, "material") == "Wood"));
+            const std::string cue = wood ? soundFirstCue(db, {"Parry_Wood", "Hit_Blunt_Wood", "Melee_Block"}) : armed ? soundFirstCue(db, {"Parry_Clash", "Hit_Sharp_Steel", "Melee_Clang"}) : soundFirstCue(db, {"Parry_Body", "Melee_Block"});
+            if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            if (voiced(e.thing)) soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Guard, "Block", false, out);
+            break;
+        }
+        case EventType::ShieldShoved: soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Guard, "Block", false, out); break;
         // A hit softened by a raised shield (docs/design/shields.md); one it stopped already sounds as a blocked blow or an
         // armour impact.
         // A steel wall battered to pieces tears and comes down with a long crash (Codex Astra 6.3's sounds); a wall still
@@ -621,7 +878,10 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::ShieldBlocked:
-            if (e.message == "softened") out.push_back(soundOn("Melee_Block", e.thing));
+            if (e.message == "softened") {
+                out.push_back(soundOn("Melee_Block", e.thing));
+                soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Guard, "Block", false, out);
+            }
             break;
         case EventType::Explosion: {
             // The grenade, shell or rocket's own `explosion` (EMP, smoke, a mortar shell); else a big blast (radius 4.5 m
@@ -641,9 +901,11 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             }
             break;
         }
+        // Lightning near by, called or from a storm: the crack and what rolls after it; far off only the roll (the cue's `far`).
+        case EventType::LightningStrike: out.push_back(soundAt("Lightning_Strike", e.x, e.y, e.z)); break;
         case EventType::TalentMoveUsed: {
             const Def* talent = soundDef(db, e.def);
-            const std::string cue = talent != nullptr ? talent->text("move.sound") : std::string();
+            const std::string cue = talent != nullptr ? talent->text(talent->has("toggle") ? "toggle.sound" : "move.sound") : std::string();
             if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundOn(cue, e.thing));
             break;
         }
@@ -654,7 +916,7 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             break;
         }
-        case EventType::TrapSprung: out.push_back(soundAt("Trap_Spring", e.x, e.y, e.z)); break;
+        case EventType::TrapSprung: out.push_back(soundAt(soundSlotOr(soundDef(db, e.def), "spring", "Trap_Spring").c_str(), e.x, e.y, e.z)); break;
         case EventType::TrapRearmed: out.push_back(soundAtCell("Trap_Rearm", e.cell)); break;
         case EventType::WindowBroken: {
             // The wall's `break` (a glass house pane), else a window's shatter.
@@ -678,6 +940,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             if (const std::string cue = recipe != nullptr ? recipe->text("doneSound") : std::string(); !cue.empty() &&
                 db.find("SoundCues", cue) != nullptr) {
                 out.push_back(soundOn(cue, e.target));
+            } else if (e.amount > 0.0f) {
+                out.push_back(soundOn("Work_Done", e.thing));  // the finished piece is set down
             }
             break;
         }
@@ -702,13 +966,53 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             }
             break;
         }
-        case EventType::PawnAction: soundPawnAction(db, e, defOf, out); break;
+        // A shield belt's bubble (shield-belts.md): the belt's own slots.
+        case EventType::BeltBlocked:
+        case EventType::BeltBroken:
+        case EventType::BeltRaised: {
+            const char* slot = e.type == EventType::BeltBlocked ? "fieldHit" : e.type == EventType::BeltBroken ? "fieldDown" : "fieldUp";
+            const std::string cue = soundSlotOr(soundDef(db, e.def), slot, "");
+            if (cue.empty()) break;
+            if (e.type == EventType::BeltBlocked) {
+                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            } else {
+                out.push_back(soundOn(cue, e.thing));
+            }
+            break;
+        }
+        case EventType::PawnAction:
+            soundPawnAction(db, e, defOf, out);
+            soundActionVoice(db, e, genderOf, personOf, out);
+            break;
+        case EventType::PawnMentalBreak:
+            if (e.message == "Berserk" || e.message == "Tantrum") soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", true, out);
+            break;
+        case EventType::Spell:
+            if (e.message == "shout") soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Anger, "Anger", true, out);
+            break;
+        case EventType::Gaze: {  // an eye that hurts with a look (onlooker.md)
+            static constexpr const char* kLooks[] = {"Gaze_Burn", "Gaze_Cold", "Gaze_Shove", "Gaze_Rot"};
+            if (e.message == "aim") {
+                out.push_back(soundOn("Gaze_Aim", e.thing));
+            } else if (e.message == "beam" && e.part >= 0 && e.part < 4) {
+                out.push_back(soundOn(kLooks[e.part], e.thing));
+            } else if (e.message == "hit" || e.message == "land") {
+                out.push_back(soundAt("Gaze_Hit", e.x, e.y, e.z));
+            }
+            break;
+        }
+        case EventType::EggStrain: soundMoodVoice(db, genderOf, personOf, e.thing, SoundVoice::Hit, "Strain", true, out); break;
+        case EventType::EggLaid: soundMoodVoice(db, genderOf, personOf, e.target, SoundVoice::Hit, "Relief", true, out); break;
         case EventType::WeaponSwitched: break;  // the PawnAction Switch already sounded
         case EventType::PawnInjured:
         case EventType::PawnPartLost: {
             const Def* pawn = soundDefOfEntity(db, defOf, e.thing);
             const std::string cue = soundSlotOr(pawn, "hurt", "");
-            if (!cue.empty() && voiced(e.thing)) out.push_back(soundOn(cue, e.thing));
+            if (voiced(e.thing) && soundRaceVoice(db, genderOf, personOf, e.thing)) {
+                soundWoundVoice(db, e, genderOf, personOf, out);
+            } else if (!cue.empty() && voiced(e.thing)) {
+                out.push_back(soundOn(cue, e.thing));
+            }
             if (e.type == EventType::PawnPartLost) {
                 // Gore (sneed, 2026-11-20): a limb comes off with a wet tear and a crack of bone, a head with a heavier
                 // chop; the piece slaps down on the ground a moment later. Mechanoids (a `gore` slot of "none") don't.
@@ -748,18 +1052,30 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::PawnDied: {
             const char* slot = e.type == EventType::PawnDied ? "death" : "downed";
             const std::string cue = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), slot, "");
-            if (!cue.empty()) out.push_back(soundOn(cue, e.thing));
+            const bool died = e.type == EventType::PawnDied;
+            const bool raceVoice = soundRaceVoice(db, genderOf, personOf, e.thing);
+            if (!cue.empty() && !(died && raceVoice)) out.push_back(soundOn(cue, e.thing));
+            if (!died || e.amount <= 0.0f) soundBodyFall(db, defOf, stepAt, e.thing, e.cell, out);  // who lay downed lies there already
             // A woman screams every time she goes down, and every time a fight kills her: outright, or again while she
             // lies downed (sneed, 2026-11-17: "when downed - they will scream again if killed"). Cold, hunger or illness: no.
             const bool screams = e.type == EventType::PawnDowned || soundViolentDeath(e.message);
             if (screams) {
-                const std::string scream = soundVoiceCue(db, defOf, genderOf, e.thing, SoundVoice::Scream);
+                std::string scream = soundVoiceCue(db, defOf, genderOf, e.thing, SoundVoice::Scream);
+                if (raceVoice) {
+                    // Going down is a cry of pain, or what the voice's `fall` names (humans scream as they do when killed).
+                    const SoundPerson person = personOf(e.thing);
+                    const Def* voice = soundVoiceDef(db, person.lineage, person.id);
+                    const std::string fall = voice != nullptr ? voice->text("fall") : std::string();
+                    const std::string kind = died ? "Death" : fall.empty() ? "Pain" : fall;
+                    scream = person.child ? std::string() : soundRaceCue(db, person.lineage, genderOf(e.thing), kind.c_str(), person.id);
+                }
                 if (!scream.empty()) out.push_back(soundVoiceOn(scream, e.thing, SoundVoice::Scream, static_cast<float>(e.cell.x) + 0.5f,
                                                       static_cast<float>(e.cell.y) + 0.5f,
                                                       static_cast<float>(e.cell.level) * Map::kLevelHeightM, true));
             }
             break;
         }
+        case EventType::Execution: soundExecution(db, e, genderOf, personOf, voiced(e.target), out); break;
         case EventType::PawnCaughtFire:
         case EventType::PawnFireOut: {
             SoundPlay p = soundOn(soundSlotOr(soundDefOfEntity(db, defOf, e.thing), "burning", "Pawn_Burning"), e.thing);
@@ -781,7 +1097,57 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(soundAtCell("Fire_Out", e.cell));
             break;
         }
-        case EventType::PowerChanged: out.push_back(soundOn(e.message == "on" ? "Power_On" : "Power_Off", e.thing)); break;
+        case EventType::PowerChanged: {
+            // A gun mount wakes, a machine with a motor runs up or down, the rest is a switch and a relay.
+            const Def* building = soundDefOfEntity(db, defOf, e.thing);
+            const bool on = e.message == "on";
+            const std::string wake = on ? soundSlotOr(building, "wake", "") : std::string();
+            out.push_back(soundOn(!wake.empty()                    ? wake
+                                  : soundHasMotor(db, building) ? (on ? "Mach_StartUp" : "Mach_WindDown")
+                                                                 : (on ? "Power_On" : "Power_Off"),
+                                  e.thing));
+            break;
+        }
+        case EventType::OutOfFuel:
+            if (soundHasMotor(db, soundDef(db, e.def))) out.push_back(soundOn("Mach_OutOfFuel", e.thing));
+            break;
+        case EventType::CellMined: out.push_back(soundAtCell("Rock_Break", e.cell)); break;
+        case EventType::FirefoamPopped: out.push_back(soundAtCell("Foam_Pop", e.cell)); break;
+        case EventType::PawnKnockedDown: soundBodyFall(db, defOf, stepAt, e.thing, e.cell, out); break;
+        case EventType::PawnTookDrug: out.push_back(soundOn(soundSlotOr(soundDef(db, e.def), "take", "Drug_Pill"), e.thing)); break;
+        case EventType::AnimalGathered: out.push_back(soundOn(e.message == "milk" ? "Milk_Pail" : "Hide_Shear", e.thing)); break;
+        case EventType::ApparelDestroyed: out.push_back(soundOn("Gear_Off", e.thing)); break;
+        case EventType::JobEnded:
+            if (e.message != "done") break;
+            if (e.job == JobType::StripPawn) out.push_back(soundOn("Gear_Off", e.thing));
+            if (e.job == JobType::WearApparel) {
+                // Plate and vests are buckled on; the rest is pulled over the head.
+                const Def* piece = soundDefOfEntity(db, defOf, e.target);
+                const bool armour = piece != nullptr && piece->text("gear.kind") == "Armour";
+                out.push_back(soundOn(armour ? "Gear_On" : "Cloth_On", e.thing));
+            }
+            break;
+        case EventType::FacilityNote: {
+            // Pods and caskets: the lid opens for whoever goes in or comes out, and shuts again.
+            const Def* pod = soundDefOfEntity(db, defOf, e.thing);
+            const std::string opens = soundSlotOr(pod, "enter", "");
+            if (opens.empty()) break;
+            out.push_back(soundOn(opens, e.thing));
+            if (const std::string shuts = soundSlotOr(pod, "shut", ""); !shuts.empty()) {
+                SoundPlay p = soundOn(shuts, e.thing);
+                p.delay = 2.5f;
+                out.push_back(p);
+            }
+            break;
+        }
+        // The player's own news: no place, quiet, short (no fanfares: sneed wants no stingers).
+        case EventType::Letter:
+            if (const std::string cue = soundLetterCue(db, e); !cue.empty()) everywhere(cue.c_str());
+            break;
+        case EventType::QuestOffered: everywhere("Quest_New"); break;
+        case EventType::QuestCompleted: everywhere("Quest_Done"); break;
+        case EventType::QuestFailed: everywhere("Quest_Failed"); break;
+        case EventType::TalentPoint: everywhere("Level_Up"); break;
         case EventType::WireBroke: out.push_back(soundAtCell(e.amount > 0.0f ? "Short_Circuit" : "Shards_Metal", e.cell)); break;
         case EventType::WireShock: out.push_back(soundAtCell("Electric_Sparks", e.cell)); break;
         case EventType::ShortCircuit: out.push_back(soundAtCell("Short_Circuit", e.cell)); break;
@@ -792,6 +1158,12 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(p);
             break;
         }
+        case EventType::MoundNews:
+            // The queen calls her hive to her (docs/design/insect-lair.md "The queen").
+            if (e.message == "queencall") {
+                out.push_back(soundOn("Queen_Call", e.thing));
+            }
+            break;
         case EventType::RaidArrived: {
             SoundPlay p;
             p.cue = "Raid_Horn";

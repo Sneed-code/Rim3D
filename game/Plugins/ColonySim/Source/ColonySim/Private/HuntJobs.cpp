@@ -49,7 +49,7 @@ float huntTargetScale(JobSystem& jobs, Entity animal) {
         return 1.0f;
     }
     const Position& pos = jobs.things().registry().get<Position>(animal);
-    return std::clamp((z - jobs.map().heightAt(pos.x, pos.y)) / kHuntManAimHeight, 0.05f, 1.0f);
+    return std::clamp((z - jobs.map().heightAt(pos.x, pos.y, Map::footLevel(pos.level))) / kHuntManAimHeight, 0.05f, 1.0f);
 }
 
 bool huntDead(const entt::registry& reg, Entity e) {

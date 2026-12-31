@@ -23,6 +23,7 @@ struct TownRoomAsk {
     CellRect rect;               // its outer walls
     std::vector<CellPos> doors;  // in those walls
     int beds = 0;
+    std::string purpose;         // what the building is for (TownPurposes def): its own list before its kind's
 };
 
 struct TownRoomPiece {

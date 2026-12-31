@@ -5,6 +5,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Drugs.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
@@ -42,6 +43,7 @@ float needJobsDistSq(const Position& a, CellPos b) {
 
 // How far a pawn looks for shelter (cells), how long it stays, and how often a busy pawn checks.
 constexpr int kNeedJobsShelterRadius = 30;
+constexpr int kNeedJobsGaleRadius = 60;  // from a cyclone they go further
 constexpr int64_t kNeedJobsShelterSeconds = 120;
 constexpr int64_t kNeedJobsShelterCheckEvery = 30;
 constexpr float kNeedJobsFireHeatC = 20.0f;  // a room this much hotter than outside was heated by a fire (ours)
@@ -85,7 +87,7 @@ bool JobSystem::thinkNeeds(Entity pawn, Job& out) {
     }
     const ScheduleKind slot = scheduleNow(pawn);
     if (!mindIsPlayersOwn(reg, pawn) && needs->rest < (slot == ScheduleKind::Work ? rules_.napBelowWork : rules_.napBelow)) {
-        return makeSleepJob(pawn, out);
+        return goToBed(pawn, out);
     }
     return false;
 }
@@ -103,12 +105,15 @@ bool JobSystem::thinkSchedule(Entity pawn, Job& out) {
             if (mindIsPlayersOwn(things_.registry(), pawn)) {
                 break;  // no rest need: a sleep hour is a free hour (the player may still sleep the night away)
             }
-            return needs->rest < rules_.fallAsleepBelow && makeSleepJob(pawn, out);
+            return needs->rest < rules_.fallAsleepBelow && goToBed(pawn, out);
         case ScheduleKind::Joy:
             if (mindIsPlayersOwn(things_.registry(), pawn)) {
                 break;  // no recreation need: a joy hour is a free hour
             }
             if (makeRecreationJob(pawn, out, recreation_.joyHoursUntil)) {
+                return true;
+            }
+            if (thinkTownAfter(pawn, out)) {
                 return true;
             }
             out = Job{};
@@ -124,6 +129,29 @@ bool JobSystem::thinkSchedule(Entity pawn, Job& out) {
 // RimWorld's SeekSafeTemperature: a pawn outside its safe range goes to the nearest cell it would find comfortable (a
 // heated room, a cool cellar), searching outwards in rings, and stays there for `kNeedJobsShelterSeconds`.
 bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
+    // Out in a cyclone or in its way: under the nearest roof that will stay on, or under any (docs/design/cyclone.md). Lava close by:
+    // to the nearest place well clear of it (volcano.md).
+    if (const CellPos here = cellOf(things_.registry().get<Position>(pawn)); gale_ && galeShelter_ && gale_(here)) {
+        for (const bool strong : {true, false}) {
+            for (int ring = 1; ring <= kNeedJobsGaleRadius; ++ring) {
+                for (int dy = -ring; dy <= ring; ++dy) {
+                    const int stride = std::abs(dy) == ring ? 1 : 2 * ring;
+                    for (int dx = -ring; dx <= ring; dx += stride) {
+                        const CellPos c{here.x + dx, here.y + dy, here.level};
+                        if (!map_.inBounds(c) || !map_.walkable(c) || !galeShelter_(c, strong) || (unsafe_ && unsafe_(c)) ||
+                            avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(here, c)) {
+                            continue;
+                        }
+                        out = Job{};
+                        out.type = JobType::SeekShelter;
+                        out.cell = c;
+                        out.until = now() + kNeedJobsShelterSeconds;
+                        return true;
+                    }
+                }
+            }
+        }
+    }
     if (temperature_ == nullptr || !temperature_->outsideSafeRange(pawn)) {
         return false;
     }
@@ -170,6 +198,18 @@ bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
 
 // A pawn on a job it may drop (hauling, waiting) who has become hungry enough to eat or tired
 // enough to sleep puts that job down. Player orders and the need jobs themselves run to the end.
+namespace {
+
+// On her way to the store with the egg she has just laid: that comes before bed (docs/design/egg-laying.md).
+bool needsJobEggInHand(const EggLaying* eggs, const entt::registry& reg, Entity pawn, const Job& job, int64_t now) {
+    const EggSpec* spec = eggs != nullptr && job.type == JobType::HaulToCell ? eggs->specOf(pawn) : nullptr;
+    const EggClock* clock = spec != nullptr ? reg.try_get<EggClock>(pawn) : nullptr;
+    const Thing* thing = clock != nullptr && reg.valid(job.thing) ? reg.try_get<Thing>(job.thing) : nullptr;
+    return thing != nullptr && thing->def == spec->thing && now - clock->laidAt < kSecondsPerHour;
+}
+
+}  // namespace
+
 void JobSystem::interruptForNeeds(Entity pawn) {
     entt::registry& reg = things_.registry();
     const Job& current = reg.get<Worker>(pawn).job;
@@ -177,11 +217,21 @@ void JobSystem::interruptForNeeds(Entity pawn) {
         endJob(pawn, JobEnd::Interrupted, "time to work");
         return;
     }
+    // A cyclone is close: in, unless what they are at takes them indoors anyway.
+    if (!current.forced && current.type != JobType::SeekShelter && gale_ && (now() + static_cast<int64_t>(entt::to_integral(pawn))) % 10 == 0 &&
+        gale_(cellOf(reg.get<Position>(pawn))) && (!map_.inBounds(current.cell) || current.type == JobType::Wait || gale_(current.cell))) {
+        Job shelter;
+        if (makeShelterJob(pawn, shelter)) {
+            endJob(pawn, JobEnd::Interrupted, "danger is coming this way");
+            startJob(pawn, std::move(shelter));
+            return;
+        }
+    }
     // Out in the cold or heat: off to shelter. Looked at every half minute, not every second, as the search is wide.
     // With a serious hypothermia or heatstroke (RimWorld's JobGiver_SeekSafeTemperature) any job of its own is
     // dropped, firefighting and sleep included: a colonist doesn't keep beating flames in a room at 400 degrees.
     if (!current.forced && current.type != JobType::SeekShelter &&
-        (current.type == JobType::Wait || current.type == JobType::HaulToCell || current.type == JobType::Recreate ||
+        (current.type == JobType::Wait || current.type == JobType::HaulToCell || current.type == JobType::Recreate || current.type == JobType::TownChore ||
          jobIsGather(current.type) || (temperature_ != nullptr && temperature_->seriousTemperatureInjury(pawn))) &&
         (now() + static_cast<int64_t>(entt::to_integral(pawn))) % kNeedJobsShelterCheckEvery == 0) {
         Job shelter;
@@ -192,7 +242,7 @@ void JobSystem::interruptForNeeds(Entity pawn) {
         }
     }
     if (current.forced || (current.type != JobType::Wait && current.type != JobType::HaulToCell &&
-                           current.type != JobType::Recreate && current.type != JobType::BedRest &&
+                           current.type != JobType::Recreate && current.type != JobType::TownChore && current.type != JobType::BedRest &&
                            current.type != JobType::Butcher && current.type != JobType::HaulCorpse &&
                            current.type != JobType::CarryToFacility && current.type != JobType::Hunt &&
                            !jobIsGather(current.type))) {
@@ -204,7 +254,7 @@ void JobSystem::interruptForNeeds(Entity pawn) {
     }
     const bool hungry = needs->food < rules_.foodSeekBelow && now() >= needs->foodSearchAfter;
     // A patient resting in bed gets up to eat but not to sleep: it is in bed already.
-    const bool sleepy = current.type != JobType::BedRest && needs->rest < sleepBelow(scheduleNow(pawn));
+    const bool sleepy = current.type != JobType::BedRest && !needsJobEggInHand(eggs_, things_.registry(), pawn, current, now()) && needs->rest < sleepBelow(scheduleNow(pawn));
     if (!hungry && !sleepy) {
         return;
     }
@@ -214,7 +264,12 @@ void JobSystem::interruptForNeeds(Entity pawn) {
         startJob(pawn, std::move(job));
         return;
     }
-    if (!(thinkNeeds(pawn, job) || thinkSchedule(pawn, job)) || (job.type != JobType::Ingest && job.type != JobType::LayDown)) {
+    if (health_.urgentlyNeedsTending(pawn) && thinkSelfTend(pawn, job)) {  // it stops its own bleeding before that too
+        endJob(pawn, JobEnd::Interrupted, "emergency");
+        startJob(pawn, std::move(job));
+        return;
+    }
+    if (!(thinkNeeds(pawn, job) || thinkSchedule(pawn, job)) || (job.type != JobType::Ingest && job.type != JobType::LayDown && job.type != JobType::LayEgg)) {
         return;
     }
     endJob(pawn, JobEnd::Interrupted, job.type == JobType::Ingest ? "hungry" : "tired");
@@ -248,8 +303,15 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::Hunt:
         case JobType::HaulCorpse:
         case JobType::GraveWork:
+        case JobType::LayTable:
+        case JobType::HangBunting:
         case JobType::StringWire:
         case JobType::WireWork:
+        case JobType::Fish:
+        case JobType::CrewBoat:
+        case JobType::LoadBoat:
+        case JobType::FillPool:
+        case JobType::TownChore:
         case JobType::CarryToFacility:
             return true;
         default:
@@ -508,6 +570,25 @@ bool JobSystem::autoEatFromBag(Entity pawn) {
     event.part = humanIngredient ? 1 : -1;
     events_.push_back(std::move(event));
     return true;
+}
+
+void JobSystem::eatServed(Entity pawn, DefId meal, bool human) {
+    entt::registry& reg = things_.registry();
+    Needs* needs = reg.valid(pawn) ? reg.try_get<Needs>(pawn) : nullptr;
+    if (needs == nullptr || !meal.valid() || !reg.all_of<Position>(pawn)) {
+        return;
+    }
+    const float before = needs->food;
+    needs->food = std::min(1.0f, needs->food + nutrition_[meal.value]);
+    Event event;
+    event.type = EventType::PawnAte;
+    event.thing = pawn;
+    event.def = meal;
+    event.cell = cellOf(reg.get<Position>(pawn));
+    event.amount = needs->food - before;
+    event.message = "table";
+    event.part = human ? 1 : -1;
+    events_.push_back(std::move(event));
 }
 
 Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {
@@ -902,6 +983,9 @@ void JobSystem::wakeUp(Entity pawn, const Job& job) {
     }
     if (job.until == 0) {
         return;  // never lay down
+    }
+    if (eggs_ != nullptr) {
+        eggs_->woke(pawn);
     }
     pawnDid(pawn, PawnAction::GetUp, job.thing);
     Event event;

@@ -40,7 +40,7 @@ public:
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
-private:
+protected:
 	struct FRoof
 	{
 		UProceduralMeshComponent* Body = nullptr;
@@ -54,11 +54,13 @@ private:
 	};
 
 	void Teardown();
+
+private:
 	void Rebuild();
 	void ApplyVisibility(bool bForce);
 	bool WantRoofs() const;
 	/** The surface of a wall under the roof, for its sides. */
-	UMaterialInterface* SideOf(const colony::PitchedRoof& Roof) const;
+	UMaterialInterface* SideOf(const colony::PitchedRoof& Roof, FString& OutSheet, double& OutMetres) const;
 
 	UPROPERTY()
 	TObjectPtr<AActor> DrawActor;

@@ -1,5 +1,8 @@
 # Animal life (animals on the map)
 
+**Since 2026-12-24 herds come from a counted country and go back to it ([wildlife.md](wildlife.md)).** Where this page says
+that groups walk in from nowhere or that animals roll to leave at the edge, that is only for a sim without a `WildlifeSystem`.
+
 Newer: strolling, drinking, resting, alertness, stalking and looks are in [animal-ways.md](animal-ways.md), which wins.
 
 Code: `ColonySim/Animals.h`, `Private/Animals.cpp`. Tests: `Tests/AnimalTests.cpp`, the ctest

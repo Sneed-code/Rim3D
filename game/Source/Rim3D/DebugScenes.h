@@ -3,7 +3,8 @@
 #include "CoreMinimal.h"
 
 /**
- * The title screen's Debug page (docs/design/new-game.md "Debug scenes"): the test scenes that used to need their own
+ * The test scenes behind the automatic checks (docs/design/new-game.md "Test scenes"). Command line only: no menu offers them
+ * any more (sneed 2026-12-29), developer options in a real game do what they were for. They are the scenes that used to need their own
  * launch file or their own copy of the game (the gun range, the character creator, the showcase, the watchable smoke
  * tests), started from inside the one game in C:\Dev\Rim3D, so every merge reaches them.
  *
@@ -29,7 +30,7 @@ namespace DebugScenes
 		const TCHAR* Args;
 	};
 
-	/** Every scene, in the page's order. */
+	/** Every scene, in this order. */
 	TConstArrayView<FScene> All();
 
 	/** Loads the scene in this game (the level loads again with the scene's arguments). False if it could not start. */

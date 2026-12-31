@@ -3,6 +3,8 @@
 #include "Animation/AnimSequence.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Dom/JsonObject.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 #include "ReferenceSkeleton.h"
 #include "Engine/World.h"
@@ -74,7 +76,12 @@ TStatId USimAnimalSubsystem::GetStatId() const
 void USimAnimalSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Collection.InitializeDependency<USimSubsystem>();
+	if (USimSubsystem* const Bridge = Collection.InitializeDependency<USimSubsystem>())
+	{
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &USimAnimalSubsystem::OnCrossed);
+		PassedHandle = Bridge->OnPassed.AddUObject(this, &USimAnimalSubsystem::OnPassed);
+		EventSource = Bridge;
+	}
 }
 
 void USimAnimalSubsystem::LoadArtTable()
@@ -213,7 +220,24 @@ void USimAnimalSubsystem::LoadArtTable()
 						}
 					}
 				}
+				if (const TSharedPtr<FJsonObject>* Lamp = nullptr; Entry->TryGetObjectField(TEXT("lamp"), Lamp))
+				{
+					FString LampBone;
+					const TArray<TSharedPtr<FJsonValue>>* Colour = nullptr;
+					if ((*Lamp)->TryGetStringField(TEXT("bone"), LampBone) && (*Lamp)->TryGetArrayField(TEXT("colour"), Colour) && Colour->Num() == 3)
+					{
+						Ride.LampBone = FName(*LampBone);
+						Ride.LampColour = FLinearColor((*Colour)[0]->AsNumber(), (*Colour)[1]->AsNumber(), (*Colour)[2]->AsNumber());
+						(*Lamp)->TryGetNumberField(TEXT("candela"), Ride.LampCandela);
+						(*Lamp)->TryGetNumberField(TEXT("reachM"), Ride.LampReachM);
+						(*Lamp)->TryGetBoolField(TEXT("steady"), Ride.bLampSteady);
+					}
+				}
 				ImportRides.Add(ModelName, Ride);
+			}
+			if (Entry->HasField(TEXT("packs")))
+			{
+				ImportPacks.Add(ModelName);
 			}
 			if (const TSharedPtr<FJsonObject>* Heavy = nullptr; Entry->TryGetObjectField(TEXT("heavyWalk"), Heavy))
 			{
@@ -252,6 +276,87 @@ void USimAnimalSubsystem::LoadArtTable()
 				{
 					Rigs.Add(ModelName, Rig);
 				}
+			}
+			if (const TSharedPtr<FJsonObject>* Gaze = nullptr; Entry->TryGetObjectField(TEXT("gaze"), Gaze))
+			{
+				TArray<FName>& Eyes = ImportGazes.Add(ModelName);
+				FString Great;
+				(*Gaze)->TryGetStringField(TEXT("great"), Great);  // a lich has none: its rays come out of its hands
+				Eyes.Add(FName(*Great));
+				bool bHands = false;
+				if ((*Gaze)->TryGetBoolField(TEXT("hands"), bHands) && bHands)
+				{
+					ImportGazeHands.Add(ModelName);
+				}
+				for (const TSharedPtr<FJsonValue>& One : (*Gaze)->GetArrayField(TEXT("eyes")))
+				{
+					Eyes.Add(FName(*One->AsString()));
+				}
+			}
+			if (const TSharedPtr<FJsonObject>* DroolJson = nullptr; Entry->TryGetObjectField(TEXT("drool"), DroolJson))
+			{
+				const auto Way = [](const TSharedPtr<FJsonObject>& From, const TCHAR* Field)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& Three = From->GetArrayField(Field);  // ahead, to its left, up
+					return Three.Num() == 3 ? FVector(Three[0]->AsNumber(), -Three[1]->AsNumber(), Three[2]->AsNumber()) : FVector::ZeroVector;
+				};
+				FSimAnimalModel& Wet = ImportDrools.Add(ModelName);
+				Wet.DroolRest = static_cast<float>((*DroolJson)->GetNumberField(TEXT("rest")));
+				for (const TSharedPtr<FJsonValue>& PlaceValue : (*DroolJson)->GetArrayField(TEXT("places")))
+				{
+					const TSharedPtr<FJsonObject> PlaceJson = PlaceValue->AsObject();
+					FSimDroolPlace& Place = Wet.Drool.AddDefaulted_GetRef();
+					Place.Bone = FName(*PlaceJson->GetStringField(TEXT("bone")));
+					Place.FromBoneM = Way(PlaceJson, TEXT("at"));
+					Place.Out = Way(PlaceJson, TEXT("out"));
+					Place.Wet = static_cast<float>(PlaceJson->GetNumberField(TEXT("wet")));
+					Place.FreeM = static_cast<float>(PlaceJson->GetNumberField(TEXT("free")));
+					PlaceJson->TryGetNumberField(TEXT("with"), Place.With);
+				}
+			}
+			if (const TSharedPtr<FJsonObject>* LiveJson = nullptr; Entry->TryGetObjectField(TEXT("live"), LiveJson))
+			{
+				FSimAnimalModel& Alive = ImportLives.Add(ModelName);
+				const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+				if ((*LiveJson)->TryGetArrayField(TEXT("burns"), Listed))
+				{
+					for (const TSharedPtr<FJsonValue>& FlameValue : *Listed)
+					{
+						const TSharedPtr<FJsonObject> FlameJson = FlameValue->AsObject();
+						FSimLiveFlame& Flame = Alive.LiveFlames.AddDefaulted_GetRef();
+						Flame.Bone = FName(*FlameJson->GetStringField(TEXT("bone")));
+						FString To;
+						if (FlameJson->TryGetStringField(TEXT("to"), To))
+						{
+							Flame.To = FName(*To);
+						}
+						Flame.FatCm = 100.0f * static_cast<float>(FlameJson->GetNumberField(TEXT("fat")));
+					}
+				}
+				if ((*LiveJson)->TryGetArrayField(TEXT("arcs"), Listed))
+				{
+					for (const TSharedPtr<FJsonValue>& BoneValue : *Listed)
+					{
+						Alive.LiveArcs.Add(FName(*BoneValue->AsString()));
+					}
+					Alive.LiveArcsASecond = static_cast<float>((*LiveJson)->GetNumberField(TEXT("arcsASecond")));
+				}
+			}
+			if (const TSharedPtr<FJsonObject>* MarksJson = nullptr; Entry->TryGetObjectField(TEXT("marks"), MarksJson))
+			{
+				ImportMarkSheets.Add(ModelName, FName(*(*MarksJson)->GetStringField(TEXT("sheet"))));
+				FSimMarks& Marked = ImportMarks.Add(ModelName);
+				const auto Four = [](const TArray<TSharedPtr<FJsonValue>>& From)
+				{
+					return From.Num() == 4 ? FLinearColor(static_cast<float>(From[0]->AsNumber()), static_cast<float>(From[1]->AsNumber()), static_cast<float>(From[2]->AsNumber()), static_cast<float>(From[3]->AsNumber())) : FLinearColor::White;
+				};
+				const TArray<TSharedPtr<FJsonValue>>& Kinds = (*MarksJson)->GetArrayField(TEXT("colours"));
+				for (int32 K = 0; K < FMath::Min(4, Kinds.Num()); ++K)
+				{
+					Marked.Colours[K] = Four(Kinds[K]->AsArray());
+				}
+				Marked.Deep = Four((*MarksJson)->GetArrayField(TEXT("deep")));
+				Marked.Rough = Four((*MarksJson)->GetArrayField(TEXT("rough")));
 			}
 			if (const TSharedPtr<FJsonObject>* ClipRoles = nullptr; Entry->TryGetObjectField(TEXT("clips"), ClipRoles))
 			{
@@ -330,6 +435,44 @@ void USimAnimalSubsystem::LoadArtTable()
 			for (const TSharedPtr<FJsonValue>& One : *More)
 			{
 				Item.Variants.Add(FName(*One->AsString()));
+			}
+		}
+		if (const TSharedPtr<FJsonObject>* VaryJson = nullptr; Entry->TryGetObjectField(TEXT("vary"), VaryJson))
+		{
+			const auto Range = [](const TArray<TSharedPtr<FJsonValue>>& Two)
+			{
+				return Two.Num() == 2 ? FVector2D(Two[0]->AsNumber(), Two[1]->AsNumber()) : FVector2D(1.0, 1.0);
+			};
+			const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+			if ((*VaryJson)->TryGetArrayField(TEXT("size"), Listed))
+			{
+				Item.Vary.Size = Range(*Listed);
+			}
+			if ((*VaryJson)->TryGetArrayField(TEXT("glow"), Listed))
+			{
+				Item.Vary.Glow = Range(*Listed);
+			}
+			if (const TSharedPtr<FJsonObject>* BuildJson = nullptr; (*VaryJson)->TryGetObjectField(TEXT("build"), BuildJson))
+			{
+				for (const auto& Part : (*BuildJson)->Values)
+				{
+					Item.Vary.Build.Emplace(FString(Part.Key), Range(Part.Value->AsArray()));
+				}
+			}
+			if ((*VaryJson)->TryGetArrayField(TEXT("tint"), Listed))
+			{
+				for (const TSharedPtr<FJsonValue>& TintJson : *Listed)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& Rgb = TintJson->AsArray();
+					Item.Vary.Tints.Add(Rgb.Num() == 3 ? FLinearColor(static_cast<float>(Rgb[0]->AsNumber()), static_cast<float>(Rgb[1]->AsNumber()), static_cast<float>(Rgb[2]->AsNumber())) : FLinearColor::White);
+				}
+			}
+			if ((*VaryJson)->TryGetArrayField(TEXT("marks"), Listed))
+			{
+				for (const TSharedPtr<FJsonValue>& MarkJson : *Listed)
+				{
+					Item.Vary.Marks.Add(Range(MarkJson->AsArray()));
+				}
 			}
 		}
 		Art.Add(FName(*Entry->GetStringField(TEXT("def"))), Item);
@@ -569,6 +712,57 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.MouthTurnDeg = Ride->MouthTurnDeg;
 			Model.MouthTipDeg = Ride->MouthTipDeg;
 			Model.MouthLipsM = Ride->MouthLipsM;
+			Model.LampBone = Ride->LampBone;
+			Model.LampColour = Ride->LampColour;
+			Model.LampCandela = Ride->LampCandela;
+			Model.LampReachM = Ride->LampReachM;
+			Model.bLampSteady = Ride->bLampSteady;
+		}
+		if (const TArray<FName>* Eyes = ImportGazes.Find(ModelName))
+		{
+			Model.GazeGreat = (*Eyes)[0];
+			Model.GazeEyes = TArray<FName>(Eyes->GetData() + 1, Eyes->Num() - 1);
+			Model.bGazeHands = ImportGazeHands.Contains(ModelName);
+		}
+		if (const FSimAnimalModel* Wet = ImportDrools.Find(ModelName))
+		{
+			Model.Drool = Wet->Drool;
+			Model.DroolRest = Wet->DroolRest;
+		}
+		if (const FSimAnimalModel* Alive = ImportLives.Find(ModelName))
+		{
+			Model.LiveFlames = Alive->LiveFlames;
+			Model.LiveArcs = Alive->LiveArcs;
+			Model.LiveArcsASecond = Alive->LiveArcsASecond;
+		}
+		if (const FSimMarks* Marked = ImportMarks.Find(ModelName))
+		{
+			// Without its sheet (the art step monster-marks has not run) it only goes without marks.
+			Model.Marks = *Marked;
+			const FString Sheet = FString::Printf(TEXT("T_%s_Marks"), *ImportMarkSheets.FindRef(ModelName).ToString());
+			Model.Marks.Sheet = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Marks/%s.%s"), *Sheet, *Sheet), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			Model.Marks.Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Marks/M_BodyMarks.M_BodyMarks"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Model.Marks.Sheet && Model.Marks.Material)
+			{
+				KeepAlive.Add(Model.Marks.Sheet);
+				KeepAlive.Add(Model.Marks.Material);
+			}
+			else
+			{
+				UE_LOG(LogSimAnimals, Display, TEXT("%s: no sheet of marks yet (art step monster-marks)"), *Name);
+			}
+		}
+		if (ImportPacks.Contains(ModelName))
+		{
+			Model.PackLoad = AnimalLoad<USkeletalMesh>(Name + TEXT("_Packs"), Name + TEXT("_PackLoad"));
+			Model.Harness = AnimalLoad<USkeletalMesh>(Name + TEXT("_Packs"), Name + TEXT("_Harness"));
+			for (USkeletalMesh* const Worn : {Model.PackLoad.Get(), Model.Harness.Get()})
+			{
+				if (Worn)
+				{
+					KeepAlive.Add(Worn);
+				}
+			}
 		}
 		if (ImportTacks.Contains(ModelName))
 		{
@@ -633,8 +827,82 @@ int32 USimAnimalSubsystem::GetModelsLoaded() const
 
 ASimAnimalActor* USimAnimalSubsystem::FindAnimal(colony::Entity Thing) const
 {
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (Bridge && Bridge->IsLookingBeyond() && !bBodiesSwapped)
+	{
+		const TMap<uint32, TObjectPtr<ASimAnimalActor>>* const Map = BeyondAnimals.Maps.Find(Bridge->GetViewedTile());
+		const TObjectPtr<ASimAnimalActor>* const Over = Map ? Map->Find(AnimalKey(Thing)) : nullptr;
+		return Over ? Over->Get() : nullptr;
+	}
 	const TObjectPtr<ASimAnimalActor>* Found = Animals.Find(AnimalKey(Thing));
 	return Found ? Found->Get() : nullptr;
+}
+
+int32 USimAnimalSubsystem::GetBeyondCount() const
+{
+	int32 Count = 0;
+	for (const TPair<int32, TMap<uint32, TObjectPtr<ASimAnimalActor>>>& Map : BeyondAnimals.Maps)
+	{
+		Count += Map.Value.Num();
+	}
+	return Count;
+}
+
+void USimAnimalSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
+{
+	USimAnimalSubsystem* const This = CastChecked<USimAnimalSubsystem>(InThis);
+	for (TPair<int32, TMap<uint32, TObjectPtr<ASimAnimalActor>>>& Map : This->BeyondAnimals.Maps)
+	{
+		for (TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Map.Value)
+		{
+			Collector.AddReferencedObject(Pair.Value, InThis);
+		}
+	}
+	Super::AddReferencedObjects(InThis, Collector);
+}
+
+void USimAnimalSubsystem::Deinitialize()
+{
+	if (USimSubsystem* const Bridge = EventSource.Get())
+	{
+		Bridge->OnCrossed.Remove(CrossedHandle);
+		Bridge->OnPassed.Remove(PassedHandle);
+	}
+	Super::Deinitialize();
+}
+
+void USimAnimalSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	// The herds on both sides of the line stay as they are drawn, and the horse under the rider goes along (joined-world.md).
+	BeyondAnimals.Cross(Animals, Crossing);
+	for (const TPair<colony::Entity, colony::Entity>& P : Crossing.Pawns)
+	{
+		if (const TObjectPtr<ASimAnimalActor>* const Drawn = Animals.Find(AnimalKey(P.Value)); Drawn && IsValid(*Drawn))
+		{
+			(*Drawn)->Renumber(P.Value);
+		}
+	}
+	LastSim = Bridge->GetSim();
+}
+
+void USimAnimalSubsystem::OnPassed(const FSimPassing& Passing)
+{
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (!Bridge || Bridge->GetSim() != LastSim)
+	{
+		return;
+	}
+	BeyondAnimals.Pass(Animals, Bridge->GetViewedTile(), Passing);
+	const TMap<uint32, TObjectPtr<ASimAnimalActor>>* const There = Passing.ToTile == Bridge->GetViewedTile() ? &Animals : BeyondAnimals.Maps.Find(Passing.ToTile);
+	if (const TObjectPtr<ASimAnimalActor>* const Drawn = There ? There->Find(AnimalKey(Passing.Now)) : nullptr; Drawn && IsValid(*Drawn))
+	{
+		(*Drawn)->Renumber(Passing.Now);
+	}
 }
 
 void USimAnimalSubsystem::RemoveAll()
@@ -647,6 +915,13 @@ void USimAnimalSubsystem::RemoveAll()
 		}
 	}
 	Animals.Reset();
+	BeyondAnimals.Clear([](TObjectPtr<ASimAnimalActor>& Body)
+	{
+		if (IsValid(Body))
+		{
+			Body->Destroy();
+		}
+	});
 	DetailCounts = FSimAnimalDetailCounts();
 }
 
@@ -666,6 +941,41 @@ void USimAnimalSubsystem::Tick(float DeltaTime)
 		LastSim = Bridge->GetSim();
 	}
 
+	DrawShown(*Bridge, DeltaTime);
+	// The ones over the line, on the joined maps beside this one (docs/design/joined-world.md "Who is over the line").
+	BeyondAnimals.Trim(*Bridge, [](TObjectPtr<ASimAnimalActor>& Body)
+	{
+		if (IsValid(Body))
+		{
+			Body->Destroy();
+		}
+	});
+	for (const int32 Tile : Bridge->GetBeyondTiles())
+	{
+		const FSimBeyondLook Look(*Bridge, Tile);
+		if (!Look.IsOpen())
+		{
+			continue;
+		}
+		Swap(Animals, BeyondAnimals.Maps.FindOrAdd(Tile));
+		bBodiesSwapped = true;
+		DrawShown(*Bridge, DeltaTime);
+		bBodiesSwapped = false;
+		Swap(Animals, BeyondAnimals.Maps.FindOrAdd(Tile));
+	}
+
+	FVector Camera = FVector::ZeroVector;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		Camera = PC->PlayerCameraManager->GetCameraLocation();
+	}
+	AssignDetail(Camera);
+}
+
+void USimAnimalSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
+{
+	USimSubsystem* const Bridge = &Source;
+	const bool bBeyond = Bridge->IsLookingBeyond();
 	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
 	const colony::Snapshot& Before = Bridge->GetPreviousSnapshot();
 	const colony::DefDatabase* Defs = Bridge->GetDefs().get();
@@ -679,6 +989,10 @@ void USimAnimalSubsystem::Tick(float DeltaTime)
 		if (View.lifeStage < 0 && !DrawsMachine(FName(UTF8_TO_TCHAR(Defs->get(View.def).defName().c_str()))))
 		{
 			continue;  // a person (USimPawnSubsystem draws it)
+		}
+		if (bBeyond && !Bridge->IsInBeyondSight(View))
+		{
+			continue;
 		}
 		const uint32 Key = AnimalKey(View.id);
 		TObjectPtr<ASimAnimalActor>* Existing = Animals.Find(Key);
@@ -695,7 +1009,8 @@ void USimAnimalSubsystem::Tick(float DeltaTime)
 			FVector Location;
 			Bridge->GetBlendedLocation(View.id, Location);
 			ASimAnimalActor* Animal = GetWorld()->SpawnActor<ASimAnimalActor>(Location, FRotator::ZeroRotator, Params);
-			Animal->Setup(*Model, Looks.Scale, View.id);
+			Animal->Setup(*Model, Looks.Scale * Looks.Vary.SizeOf(Key), View.id);
+			Animal->SetVary(Looks.Vary, Key);
 			Existing = &Animals.Add(Key, Animal);
 		}
 		Seen.Add(Key);
@@ -712,13 +1027,6 @@ void USimAnimalSubsystem::Tick(float DeltaTime)
 			It.RemoveCurrent();
 		}
 	}
-
-	FVector Camera = FVector::ZeroVector;
-	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
-	{
-		Camera = PC->PlayerCameraManager->GetCameraLocation();
-	}
-	AssignDetail(Camera);
 }
 
 void USimAnimalSubsystem::AssignDetail(const FVector& CameraLocation)
@@ -727,9 +1035,8 @@ void USimAnimalSubsystem::AssignDetail(const FVector& CameraLocation)
 	const double Mid = FMath::Square(GAnimalsMidDistance.GetValueOnGameThread() * 100.0);
 	const double Hide = FMath::Square(GAnimalsHideDistance.GetValueOnGameThread() * 100.0);
 	DetailCounts = FSimAnimalDetailCounts();
-	for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals)
+	const auto Assign = [&](ASimAnimalActor* Animal)
 	{
-		ASimAnimalActor* Animal = Pair.Value;
 		const double Distance = FVector::DistSquared(Animal->GetActorLocation(), CameraLocation);
 		Animal->SetTackDistance(FMath::Sqrt(Distance));
 		if (Distance < Near)
@@ -751,6 +1058,20 @@ void USimAnimalSubsystem::AssignDetail(const FVector& CameraLocation)
 		{
 			Animal->SetDetail(ESimAnimalDetail::Hidden);
 			++DetailCounts.Hidden;
+		}
+	};
+	for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals)
+	{
+		Assign(Pair.Value);
+	}
+	for (const TPair<int32, TMap<uint32, TObjectPtr<ASimAnimalActor>>>& Map : BeyondAnimals.Maps)
+	{
+		for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Map.Value)
+		{
+			if (IsValid(Pair.Value))
+			{
+				Assign(Pair.Value);
+			}
 		}
 	}
 }

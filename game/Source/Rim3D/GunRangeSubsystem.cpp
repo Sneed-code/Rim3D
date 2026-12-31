@@ -824,8 +824,17 @@ void UGunRangeSubsystem::Tick(float DeltaTime)
 	// shows the scope's view and nothing else; AProtagonistPawn reads the field of view and puts the camera at the eyes.
 	const FGunRangeGun* HeldGun = Def.IsEmpty() ? nullptr : FindGunByDef(Def);
 	ScopeFovNow = Body && Player && Me && !Me->downed && !Me->dead && !Me->reloading && HeldGun ? HeldGun->ScopeFov : 0.0f;
+	if (ScopeFovNow <= 0.0f && Body && Body->IsFirstPerson() && Me && !Me->downed && !Me->dead && !Me->reloading)
+	{
+		// A scope that third person only aims over: before the eye it is looked through.
+		const UWeaponDrawSubsystem* Weapons = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+		ScopeFovNow = Weapons ? Weapons->GetViewScopeFov() : 0.0f;
+	}
 	AimCameraNow = HeldGun ? HeldGun->AimCamera : FVector2D(-1.0, -1.0);
-	if (!Body || !Player || !Me || Me->downed || Me->dead || !Body->IsFirstPerson() || !EnsureRig(*Player))
+	// The old arms before the camera (one rig for every gun) are gone: first person shows the player's own body and gun
+	// (docs/design/first-person.md), which UWeaponDrawSubsystem draws. This keeps what the scope needs.
+	static bool bOldArms = false;
+	if (!Body || !Player || !Me || Me->downed || Me->dead || !bOldArms || !EnsureRig(*Player))
 	{
 		HideAll();
 		bScoped = ScopeFovNow > 0.0f && Body && Body->IsScopeView();
@@ -1647,7 +1656,7 @@ void UGunRangeSubsystem::DrawPanel()
 			ImGui::TextUnformatted("Left mouse fire   Right mouse aim");
 		}
 		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("1-%s: weapon   =: pick a weapon   Home: new targets   U: guards   M: machines   F2 pause"), *KeyName(FMath::Max(0, Guns.Num() + Melee.Num() - 1)))));
-		ImGui::TextUnformatted("G: grenade (hold to aim, at the locked-on enemy in third person)   R: frag / molotov");
+		ImGui::TextUnformatted("G: grenade (hold to see its path, let go to throw)   R: frag / molotov");
 		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Third person   [ ] mouse speed %.2f"), AProtagonistPawn::GetMouseTurn())));
 		if (!SceneLine.IsEmpty())
 		{

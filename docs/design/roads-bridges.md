@@ -27,10 +27,13 @@ there are no roads; maps under 256 m and flat maps get none.
 
 Placed after the ruins and geysers when a new game's map is made (own random stream); not when loading.
 
+The home world's highways are wider, planned and laid on their own: [home-atlas.md](home-atlas.md) "Highways".
+
 ## Bridges
 
 A bridge is a **building, one per cell**, that lays a **deck**: the cell can be walked even over deep water, at the
-deck's height, `Map::kDeckLiftM` (0.25 m, ours) above the water (or the cell's highest corner where that is higher).
+deck's height, `Map::kDeckLiftM` (0.25 m, ours) above the water (or the cell's highest corner where that is higher). It keeps the height it was
+built at, also in a loaded game (save section "decks").
 `Map::heightAt` gives the deck's height there, so pawns are drawn on it, stand dry (`waterDepthAt` 0), walk at full
 speed (no path cost, as RimWorld's 100% move speed), and shots and blasts meet it. The regions see the cell as
 walkable, so pathing crosses it and goes round a broken span.

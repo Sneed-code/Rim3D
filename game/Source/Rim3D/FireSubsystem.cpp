@@ -1,8 +1,10 @@
 #include "FireSubsystem.h"
 #include "FrameCost.h"
+#include "GreatTempleSubsystem.h"
 #include "LampSubsystem.h"
 #include "WindSubsystem.h"
 
+#include "GameFireSubsystem.h"
 #include "LiveFireSubsystem.h"
 
 #include "BlastFxData.h"
@@ -112,9 +114,14 @@ namespace
 		return H;
 	}
 
+	// How bright a fire is just now: it swells and sinks without a beat, and gutters now and then.
 	float FireNoise(float T, float Seed)
 	{
-		return 0.82f + 0.12f * FMath::Sin(T * 13.0f + Seed * 50.0f) + 0.06f * FMath::Sin(T * 31.0f + Seed * 17.0f);
+		const float At = Seed * 311.0f;
+		const float Slow = FMath::PerlinNoise1D(T * 1.7f + At);
+		const float Quick = FMath::PerlinNoise1D(T * 6.3f + At * 1.7f);
+		const float Lick = FMath::PerlinNoise1D(T * 15.0f + At * 2.3f);
+		return FMath::Clamp(0.82f + 0.16f * Slow + 0.13f * Quick + 0.07f * Lick, 0.5f, 1.15f);
 	}
 }
 
@@ -482,11 +489,13 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		Emitter.Scale = Lamp.FlameScale;
 		Emitter.SpreadCm = FMath::Max(2.5f, Lamp.FlameSize * 22.0f);
 		Emitter.bSmoke = Lamp.FlameSize > 0.3f;
+		Emitter.FlameKey = static_cast<int64>(Lamp.Key);
 		Out.Add(Emitter);
 	}
 	// Burning oil and gas out of broken pipes, and the refinery's flare up on its mast (docs/design/oil.md).
 	if (const UOilSubsystem* Oil = GetWorld()->GetSubsystem<UOilSubsystem>())
 	{
+		int64 OilKey = 1LL << 62;
 		for (const FOilFlame& Flame : Oil->GetFlames())
 		{
 			FEmitter Emitter;
@@ -495,6 +504,23 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 			Emitter.Scale = Flame.Scale;
 			Emitter.SpreadCm = Flame.SpreadCm;
 			Emitter.bSmoke = Flame.bSmoke;
+			Emitter.FlameKey = OilKey++;
+			Out.Add(Emitter);
+		}
+	}
+	// The bronze bowls of the great temple near the camera (docs/design/great-temple.md).
+	if (const UGreatTempleSubsystem* Temple = GetWorld()->GetSubsystem<UGreatTempleSubsystem>())
+	{
+		for (const FTempleFlame& Flame : Temple->GetFlames())
+		{
+			FEmitter Emitter;
+			Emitter.Position = Flame.Position;
+			Emitter.Size = Flame.Size;
+			Emitter.Scale = 0.8f;
+			Emitter.SpreadCm = Flame.SpreadCm;
+			Emitter.bSmoke = false;  // a clean flame: seventy bowls would fill the hall with smoke
+			// One number per bowl, told from its place: which bowls burn changes as the camera goes through the hall.
+			Emitter.FlameKey = (3LL << 60) + static_cast<int64>(GetTypeHash(FIntVector(FMath::RoundToInt32(Flame.Position.X), FMath::RoundToInt32(Flame.Position.Y), FMath::RoundToInt32(Flame.Position.Z))));
 			Out.Add(Emitter);
 		}
 	}
@@ -513,6 +539,7 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		++BurningPawns;
 		FEmitter Emitter;
 		Emitter.Position = Location;
+		Emitter.Thing = static_cast<uint32>(View.id);
 		Emitter.Size = 0.6f;
 		Emitter.Scale = 0.8f;
 		Emitter.SpreadCm = 22.0f;
@@ -617,9 +644,43 @@ bool UFireSubsystem::BurnTree(const USimSubsystem& Source, FEmitter& Emitter)
 	Emitter.HeightSpreadCm = static_cast<float>(Size.Z * 0.85);
 	Emitter.Size = FMath::Max(Emitter.Size, 0.8f);
 	Emitter.Scale = 1.5f;
+	if (UGameFireSubsystem* Wild = GetWorld()->GetSubsystem<UGameFireSubsystem>(); Wild && Wild->IsOn())
+	{
+		float TrunkX = 0.0f;
+		float TrunkY = 0.0f;
+		float TrunkWide = 0.15f;
+		float TrunkHigh = 0.0f;
+		Plants.trunkOf(Cell, TrunkX, TrunkY, TrunkWide, TrunkHigh);
+		// About its trunk, not the middle of its branches.
+		const FVector Stem = Look.Transform.GetLocation();
+		const double Round = FMath::Max(Size.X, Size.Y) * 0.5;
+		Wild->AddTree(Emitter.CellIndex, FBox(FVector(Stem.X - Round, Stem.Y - Round, Bounds.Min.Z), FVector(Stem.X + Round, Stem.Y + Round, Bounds.Max.Z)), 100.0f * TrunkWide, Emitter.Size, Burn.Burned);
+		Emitter.bLive = true;
+		return true;
+	}
 	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
 	Emitter.bLive = Live && Live->AddTreeFire(static_cast<uint64>(Emitter.CellIndex), Look.Mesh, Look.Transform, FMath::Min(1.75f, Emitter.Size));
 	return true;
+}
+
+void UFireSubsystem::BurnWild(UGameFireSubsystem& Wild, const USimSubsystem& Source, const FEmitter& Emitter, bool bTree) const
+{
+	if (Emitter.CellIndex < 0)
+	{
+		// About as high as the cones it had: a torch a forearm, a campfire to the hip, a pyre over a man's head.
+		const float Tall = 100.0f * FMath::Clamp(0.15f + 1.75f * Emitter.Size * FMath::Sqrt(Emitter.Scale), 0.25f, 3.5f);
+		Wild.AddFlame(Emitter.FlameKey, Emitter.Position, Tall, FMath::Max(2.0f * Emitter.SpreadCm, 0.3f * Tall));
+		return;
+	}
+	const colony::Sim& Sim = *Source.GetSim();
+	const colony::CellPos Cell = Sim.map().cellAt(Emitter.CellIndex);
+	// Grass flares up and is gone, a line of fire going over the ground; wood, goods and walls burn on for as long as the sim says.
+	const bool bPlant = Cell.level == 0 && Sim.map().inBounds(Cell) && Sim.plants().has(Cell);
+	const float Lasts = bTree || !bPlant || Sim.map().buildingAt(Cell) != colony::kNoEntity ? 1.0f : 0.3f;
+	// A wall burns up to its top.
+	const float Stands = Sim.map().inBounds(Cell) && Sim.map().buildingAt(Cell) != colony::kNoEntity && Sim.map().obstacleDm(Cell) == colony::kObstacleTallDm ? colony::Map::kLevelHeightM : 0.0f;
+	// Under a tree only what lies round it burns here, its own fire is higher up.
+	Wild.AddCell(Emitter.Position, bTree ? 0.5f * Emitter.Size : Emitter.Size, Lasts, Cell.level != 0, Stands);
 }
 
 void UFireSubsystem::UpdateTrees(const USimSubsystem& Source, float Delta)
@@ -1116,11 +1177,10 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 	Chunk.Ash = Ash.Num();
 
 	const colony::Map& Map = Source.GetSim()->map();
-	const int32 MapW = Map.width();
-	const int32 MapH = Map.height();
-	const auto Height = [&Map, MapW, MapH](int32 CX, int32 CY)
+	// A point on the ground as it is drawn.
+	const auto OnGround = [&Map](double PX, double PY, double Lift)
 	{
-		return static_cast<double>(Map.groundHeight(FMath::Clamp(CX, 0, MapW - 1), FMath::Clamp(CY, 0, MapH - 1))) * 100.0;
+		return FVector(PX * 100.0, PY * 100.0, Map.landHeight(static_cast<float>(PX), static_cast<float>(PY)) * 100.0 + Lift);
 	};
 	TArray<FVector> Positions;
 	TArray<FVector> Normals;
@@ -1154,7 +1214,7 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 	// The charcoal is a little lighter or darker at each corner, so the patches have no cell edges.
 	const auto Shade = [](int32 CX, int32 CY)
 	{
-		return (FireBurntColor * (0.8f + 0.45f * static_cast<float>(FireHash(CX, CY) & 255u) / 255.0f)).ToFColor(false);
+		return 0.8f + 0.45f * static_cast<float>(FireHash(CX, CY) & 255u) / 255.0f;
 	};
 	for (const int32 Packed : ScorchMarks ? TArray<int32>() : Burnt)
 	{
@@ -1164,12 +1224,27 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 		{
 			continue;
 		}
-		const FVector A(X * 100.0, Y * 100.0, Height(X, Y) + FireBurntLiftCm);
-		const FVector B((X + 1) * 100.0, Y * 100.0, Height(X + 1, Y) + FireBurntLiftCm);
-		const FVector C((X + 1) * 100.0, (Y + 1) * 100.0, Height(X + 1, Y + 1) + FireBurntLiftCm);
-		const FVector E(X * 100.0, (Y + 1) * 100.0, Height(X, Y + 1) + FireBurntLiftCm);
-		AddTriangle3(A, E, B, Shade(X, Y), Shade(X, Y + 1), Shade(X + 1, Y));
-		AddTriangle3(B, E, C, Shade(X + 1, Y), Shade(X, Y + 1), Shade(X + 1, Y + 1));
+		// Split as finely as the ground ever is (docs/design/smooth-ground.md), along the same diagonals.
+		constexpr int32 Pieces = 4;
+		const auto Tone = [&](int32 VX, int32 VY)
+		{
+			const float FX = static_cast<float>(VX) / Pieces;
+			const float FY = static_cast<float>(VY) / Pieces;
+			return (FireBurntColor * FMath::Lerp(FMath::Lerp(Shade(X, Y), Shade(X + 1, Y), FX), FMath::Lerp(Shade(X, Y + 1), Shade(X + 1, Y + 1), FX), FY)).ToFColor(false);
+		};
+		for (int32 VY = 0; VY < Pieces; ++VY)
+		{
+			for (int32 VX = 0; VX < Pieces; ++VX)
+			{
+				const auto Point = [&](int32 PX, int32 PY) { return OnGround(X + static_cast<double>(PX) / Pieces, Y + static_cast<double>(PY) / Pieces, FireBurntLiftCm); };
+				const FVector A = Point(VX, VY);
+				const FVector B = Point(VX + 1, VY);
+				const FVector C = Point(VX + 1, VY + 1);
+				const FVector E = Point(VX, VY + 1);
+				AddTriangle3(A, E, B, Tone(VX, VY), Tone(VX, VY + 1), Tone(VX + 1, VY));
+				AddTriangle3(B, E, C, Tone(VX + 1, VY), Tone(VX, VY + 1), Tone(VX + 1, VY + 1));
+			}
+		}
 	}
 	for (const int32 Packed : Ash)
 	{
@@ -1182,11 +1257,12 @@ bool UFireSubsystem::BuildGroundChunk(const USimSubsystem& Source, int32 ChunkX,
 		// A grey patch a little smaller than the cell, turned and moved a little by the cell.
 		const uint32 H = FireHash(X + 17, Y + 91);
 		const float Yaw = static_cast<float>(H & 1023u) / 1023.0f * 2.0f * PI;
-		const FVector Centre((X + 0.5 + (static_cast<float>((H >> 10) & 255u) / 255.0f - 0.5f) * 0.2) * 100.0, (Y + 0.5 + (static_cast<float>((H >> 18) & 255u) / 255.0f - 0.5f) * 0.2) * 100.0,
-			(Height(X, Y) + Height(X + 1, Y + 1)) * 0.5 + FireAshLiftCm);
+		const FVector Centre = OnGround(X + 0.5 + (static_cast<float>((H >> 10) & 255u) / 255.0f - 0.5f) * 0.2, Y + 0.5 + (static_cast<float>((H >> 18) & 255u) / 255.0f - 0.5f) * 0.2, FireAshLiftCm);
 		const double Half = 20.0;
-		const FVector Axis1(FMath::Cos(Yaw) * Half, FMath::Sin(Yaw) * Half, 0.0);
-		const FVector Axis2(-FMath::Sin(Yaw) * Half, FMath::Cos(Yaw) * Half, 0.0);
+		// Lying to the slope.
+		const FVector Slope = TerrainDraw::LandNormal(Map, Centre.X * 0.01, Centre.Y * 0.01);
+		const FVector Axis1 = FVector::VectorPlaneProject(FVector(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.0), Slope).GetSafeNormal() * Half;
+		const FVector Axis2 = FVector::CrossProduct(Slope, Axis1);
 		const float Variation = static_cast<float>((H >> 26) & 63u) / 63.0f;
 		const FColor Color = (FireAshColor * (0.8f + 0.4f * Variation)).ToFColor(false);
 		AddTriangle(Centre - Axis1 - Axis2, Centre - Axis1 + Axis2, Centre + Axis1 - Axis2, Color);
@@ -1324,9 +1400,39 @@ void UFireSubsystem::Tick(float DeltaTime)
 	// burning tree burns as a whole tree, its flames off its own trunk and crown (sneed 2026-12-14: a burning tree was only
 	// an orange glow on its bark).
 	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+	UGameFireSubsystem* Wild = GetWorld()->GetSubsystem<UGameFireSubsystem>();
+	Wild = Wild && Wild->IsOn() ? Wild : nullptr;
+	if (Wild)
+	{
+		Wild->ShowBurnt();
+	}
+	if (ScorchMarks && ScorchMarks->IsVisible() == (Wild != nullptr))
+	{
+		ScorchMarks->SetVisibility(!Wild);
+	}
 	for (FEmitter& Emitter : Emitters)
 	{
-		if (BurnTree(*Source, Emitter))
+		const FEmitter Said = Emitter;
+		const bool bTree = BurnTree(*Source, Emitter);
+		if (Wild && Emitter.Thing != 0)
+		{
+			// Whoever burns: the kit's flames cling to them; a few embers fly from here.
+			Wild->AddBody(Emitter.Thing, Emitter.Size);
+			Emitter.bLive = true;
+			continue;
+		}
+		if (Wild)
+		{
+			BurnWild(*Wild, *Source, Said, bTree);
+			if (!bTree)
+			{
+				// Its flames, smoke and embers are the kit's; a lamp keeps its few embers from here.
+				Emitter.bLive = true;
+				Emitter.Size = Emitter.CellIndex >= 0 ? 0.0f : Emitter.Size;
+				continue;
+			}
+		}
+		if (bTree)
 		{
 			continue;
 		}

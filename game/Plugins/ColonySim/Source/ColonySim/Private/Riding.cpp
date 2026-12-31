@@ -13,7 +13,11 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
+#include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MountCalls.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Parkour.h"
@@ -22,6 +26,8 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/WorkFlights.h"
+#include "ColonySim/WallRun.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -35,7 +41,15 @@ namespace {
 constexpr float kRideStepsPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kRidePi = 3.14159265f;
 constexpr float kRideGravity = 9.81f;
+constexpr float kRideConvoySpeed = 4.4f;     // m/s: a truck with the towns' goods (Convoys.h)
 constexpr int kRideInputSteps = 6;        // the player's hands count for this many steps after the last PilotCommand
+constexpr float kRideMeetEveryM = 5.0f;     // places along somebody's way where a mount could meet them
+constexpr float kRideMeetWorth = 0.6f;      // of tripMin that must be left to ride from there
+constexpr float kRideWideEnd = 6.0f;        // metres from the end of the walk that a mount may stop at
+constexpr float kRideOwnWorth = 0.35f;     // of tripMin that whoever came on a mount takes it for
+constexpr float kRideMeetSpare = 60.0f;     // steps it should be there before them
+constexpr float kRideCrawl = 1.0f / 30.0f;  // metres a step past somebody who doesn't move
+constexpr int kRideHeldSteps = 60;          // waited behind them this long first
 constexpr int kRideMountUpSteps = 1800;   // a pawn on its way to a mount forgets it after this long
 constexpr int kRideStuckSteps = 60;       // a driver held up this long backs off...
 constexpr int kRideBackSteps = 40;        // ...for this long
@@ -133,6 +147,15 @@ RidingRules ridingRulesFrom(const DefDatabase& defs) {
     num("tripNear", r.tripNear);
     num("tripOff", r.tripOff);
     count("tripEvery", r.tripEvery);
+    num("tripCall", r.tripCall);
+    count("meetMost", r.meetMost);
+    num("fightOff", r.fightOff);
+    num("yieldRoom", r.yieldRoom);
+    num("travelChance", r.travelChance);
+    num("travelWheels", r.travelWheels);
+    count("travelMost", r.travelMost);
+    count("travelMapMin", r.travelMapMin);
+    num("mountedAttack", r.mountedAttack);
     count("tripWaitSeconds", r.tripWaitSeconds);
     count("idleSteps", r.idleSteps);
     count("craftOnSteps", r.craftOnSteps);
@@ -174,6 +197,21 @@ float rideLift(const entt::registry& reg, Entity pawn) {
     if (const Held* held = reg.try_get<Held>(pawn)) {
         return held->z;  // in a beast's jaws (thrown-bodies.md)
     }
+    if (const Flight* flight = reg.try_get<Flight>(pawn); flight != nullptr && flight->phase != FlightPhase::Ground) {
+        return flight->lift;  // on the wing (flight.md)
+    }
+    if (const WallRunner* w = reg.try_get<WallRunner>(pawn); w != nullptr && w->move != WallMove::Ground) {
+        return w->lift;  // on a wall (wall-running.md)
+    }
+    if (const Gliding* glide = reg.try_get<Gliding>(pawn)) {
+        return glide->lift;  // under a glider (gliders.md)
+    }
+    if (const Levitating* levitating = reg.try_get<Levitating>(pawn)) {
+        return levitating->lift;  // by a spell (Levitate.h)
+    }
+    if (const CraftFare* fare = reg.try_get<CraftFare>(pawn); fare != nullptr && fare->seat != CraftFare::kNoSeat) {
+        return fare->lift;  // aboard a craft (WorkFlights.h)
+    }
     const Rider* r = reg.try_get<Rider>(pawn);
     return r != nullptr ? r->lift : 0.0f;
 }
@@ -194,6 +232,12 @@ RidingSystem::RidingSystem(Things& things, Map& map, CombatSystem& combat, Healt
 }
 
 int64_t RidingSystem::now() const { return time_.steps; }
+
+bool ridesDown(const entt::registry& reg, Entity rider) {
+    const Rider* const r = reg.valid(rider) ? reg.try_get<Rider>(rider) : nullptr;
+    const Fighter* const f = r != nullptr ? reg.try_get<Fighter>(rider) : nullptr;
+    return f != nullptr && (r->stay || f->drafted || f->fallingBack);
+}
 
 const RideSpec* RidingSystem::spec(DefId def) const {
     for (const auto& [id, s] : specs_) {
@@ -248,7 +292,7 @@ bool RidingSystem::canRide(Entity pawn, Entity animal, bool any, std::string& er
         error = "it is too young to ride";
         return false;
     }
-    if (reg.all_of<Mount>(animal)) {
+    if (reg.all_of<Mount>(animal) && !reg.all_of<Called>(animal)) {
         error = "someone is on it already";
         return false;
     }
@@ -320,6 +364,7 @@ bool RidingSystem::mount(Entity pawn, Entity animal, bool near, std::string& err
         startOn(pawn, r, stoodX, stoodY);
     }
     animals_.wake(animal);
+    reg.remove<Called>(animal);
     reg.emplace_or_replace<Saddled>(animal);
     Mover& beast = reg.get<Mover>(animal);
     rideClearRoute(beast, at);
@@ -543,7 +588,13 @@ bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int se
         error = "draft that pawn first";
         return false;
     }
-    if (!fighters_.orderMove(pawn, CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}, error)) {
+    CellPos stand{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+    if (const Aircraft* boat = animal == kNoEntity ? aircraft_.find(craft) : nullptr;
+        boat != nullptr && aircraft_.spec(boat->def)->boat && !aircraft_.boatLanding(*boat, pos.x, pos.y, stand)) {
+        error = "it lies too far from land: swim to it, or have it brought in";
+        return false;
+    }
+    if (!fighters_.orderMove(pawn, stand, error)) {
         return false;
     }
     reg.emplace_or_replace<MountUp>(pawn, MountUp{animal, craft, take, false, now() + kRideMountUpSteps});
@@ -551,10 +602,13 @@ bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int se
 }
 
 void RidingSystem::tryMountUp(Entity pawn, const MountUp& up) {
+    if (rideOnTrain(up.craft)) {
+        return;  // Sim::stepPassengers
+    }
     entt::registry& reg = things_.registry();
     const Mover* mover = reg.try_get<Mover>(pawn);
     if (now() > up.until || !things_.spawned(pawn) || health_.incapacitated(pawn) || mover == nullptr || reg.all_of<Rider>(pawn) ||
-        (up.trip && (reg.any_of<Fighter, PlayerControl>(pawn) || mover->arrived()))) {
+        (up.trip && ((reg.all_of<Fighter>(pawn) && !walksFar(pawn)) || reg.all_of<PlayerControl>(pawn) || mover->arrived()))) {
         reg.remove<MountUp>(pawn);
         return;
     }
@@ -562,8 +616,10 @@ void RidingSystem::tryMountUp(Entity pawn, const MountUp& up) {
     float y = 0.0f;
     float reach = 0.0f;
     std::string why;
+    const OwnRide* const own = reg.try_get<OwnRide>(pawn);
+    const bool any = own != nullptr && own->mount != kNoEntity && own->mount == up.mount;  // its own, though nobody tamed it here
     if (up.mount != kNoEntity) {
-        if (!canRide(pawn, up.mount, false, why)) {
+        if (!canRide(pawn, up.mount, any, why)) {
             reg.remove<MountUp>(pawn);
             return;
         }
@@ -588,9 +644,13 @@ void RidingSystem::tryMountUp(Entity pawn, const MountUp& up) {
         return;
     }
     const MountUp take = up;  // getting on removes it
-    const bool on = take.mount != kNoEntity ? mount(pawn, take.mount, true, why) : mountCraft(pawn, take.craft, take.seat, true, why);
+    const bool on = take.mount != kNoEntity ? mount(pawn, take.mount, true, why, any) : mountCraft(pawn, take.craft, take.seat, true, why);
     reg.remove<MountUp>(pawn);
     if (!on) {
+        return;
+    }
+    if (take.trip && reg.all_of<Fighter>(pawn)) {
+        fighters_.replan(pawn);  // a guest or a raider: how they ride on, and where they get off, is the fighters' business
         return;
     }
     reg.get<Rider>(pawn).trip = take.trip;
@@ -678,7 +738,9 @@ void RidingSystem::throwOff(Entity pawn) {
         return;
     }
     const Rider r = *on;
-    if (health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn) || !throw_) {
+    const Aircraft* from = r.craft != 0 ? aircraft_.find(r.craft) : nullptr;
+    const AircraftSpec* fromSpec = from != nullptr ? aircraft_.spec(from->def) : nullptr;
+    if (health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn) || !throw_ || (fromSpec != nullptr && fromSpec->boat)) {
         std::string ignored;
         dismount(pawn, ignored);  // it slides off as it is
         ++throws_;
@@ -726,7 +788,7 @@ void RidingSystem::leaveWith(Entity pawn) {
 
 bool RidingSystem::shootsOwnGun(Entity pawn) const {
     const Rider* r = of(pawn);
-    if (r == nullptr) {
+    if (r == nullptr || rideOnTrain(r->craft)) {
         return false;
     }
     if (r->mount != kNoEntity || r->seat > 0) {
@@ -870,6 +932,12 @@ void RidingSystem::lookForTrips() {
     order_.clear();
     for (const auto [e, worker, mover, pos] : reg.view<const Worker, const Mover, const Position>().each()) {
         (void)worker;
+        if (saved_.trips && (now() + static_cast<int64_t>(entt::to_integral(e))) % rules_.tripEvery == 0 && !mover.arrived() && !mover.hold && pos.level == 0) {
+            order_.push_back(e);
+        }
+    }
+    for (const auto [e, own, mover, pos] : reg.view<const OwnRide, const Mover, const Position>(entt::exclude<Worker>).each()) {
+        (void)own;
         if ((now() + static_cast<int64_t>(entt::to_integral(e))) % rules_.tripEvery == 0 && !mover.arrived() && !mover.hold && pos.level == 0) {
             order_.push_back(e);
         }
@@ -888,37 +956,60 @@ void RidingSystem::lookForTrips() {
     std::string ignored;
     const std::vector<Entity> walkers = order_;
     for (const Entity pawn : walkers) {
-        if (!things_.spawned(pawn) || reg.any_of<Animal, Fighter, PlayerControl, Rider, MountUp, GotOff, Prisoner, Visitor, CaravanMember, Outing, KnockedDown, Stunned>(pawn) ||
-            fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn) || (busy_ && busy_(pawn))) {
+        if (!walksFar(pawn) || reg.any_of<Rider, MountUp, GotOff>(pawn) || (busy_ && busy_(pawn))) {
             continue;
         }
+        const OwnRide* const own = reg.try_get<OwnRide>(pawn);
         Mover& mover = reg.get<Mover>(pawn);
         const Position pos = reg.get<Position>(pawn);
         bool ends = false;
-        if (openWay(pawn, mover, rules_.tripMin, ends) < rules_.tripMin) {
+        // Their own they don't leave behind, so a shorter way is worth it to them.
+        const float least = own != nullptr ? kRideOwnWorth * rules_.tripMin : rules_.tripMin;
+        if (openWay(pawn, mover, least, ends) < least) {
             continue;
         }
-        if (!gathered) {
+        if (!gathered && own == nullptr) {
             gathered = true;
             for (const auto [e, a, thing, at] : reg.view<const Animal, const Thing, const Position>().each()) {
-                if (!a.wild && spec(thing.def) != nullptr && at.level == 0 && !animals_.asleep(e) && canRide(pawn, e, false, ignored)) {
+                const OwnMount* const kept = reg.try_get<OwnMount>(e);
+                if (!a.wild && (kept == nullptr || kept->former) && spec(thing.def) != nullptr && at.level == 0 && !animals_.asleep(e) && canRide(pawn, e, false, ignored)) {
                     offers.push_back(Offer{e, 0, at.x, at.y});
                 }
             }
             std::sort(offers.begin(), offers.end(), [](const Offer& a, const Offer& b) { return a.animal < b.animal; });
             for (const Aircraft& a : aircraft_.all()) {
                 const AircraftSpec* s = aircraft_.spec(a.def);
-                if (s != nullptr && s->ground && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
-                    a.faction == kPlayerFaction && a.id != saved_.playersCraft && a.hp > 0.4f * s->maxHp) {
+                if (s != nullptr && s->ground && !s->boat && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
+                    a.faction == kPlayerFaction && a.id != saved_.playersCraft && (a.own.mount == 0 || a.own.former) && a.hp > 0.4f * s->maxHp) {
                     offers.push_back(Offer{kNoEntity, a.id, a.x, a.y});
                 }
             }
         }
+        std::vector<Offer> theirs;
+        if (own != nullptr) {
+            const Aircraft* const a = own->craft != 0 ? aircraft_.find(own->craft) : nullptr;
+            if (a != nullptr && a->rider == kNoEntity && a->phase == AircraftPhase::Parked) {
+                theirs.push_back(Offer{kNoEntity, a->id, a->x, a->y});
+            } else if (own->mount != kNoEntity && canRide(pawn, own->mount, true, ignored) && reg.get<Position>(own->mount).level == 0) {
+                theirs.push_back(Offer{own->mount, 0, reg.get<Position>(own->mount).x, reg.get<Position>(own->mount).y});
+            }
+        }
+        const std::vector<Offer>& open = own != nullptr ? theirs : offers;
         const Offer* best = nullptr;
+        const Offer* far = nullptr;
+        const Offer* tight = nullptr;  // one that can't take the way the walker is on
         float bestD = rules_.tripNear;
-        for (const Offer& o : offers) {
+        float farD = rules_.tripCall;
+        for (const Offer& o : open) {
             const float d = rideDist(pos.x, pos.y, o.x, o.y);
+            if (d < bestD && calls_ != nullptr && calls_->runOf(o.animal, o.craft) != nullptr) {
+                continue;  // still coming
+            }
             if (d >= bestD) {
+                if (d < farD && best == nullptr && calls_ != nullptr && !calls_->asked(pawn, o.animal, o.craft)) {
+                    far = &o;
+                    farD = d;
+                }
                 continue;
             }
             bool spoken = false;
@@ -931,7 +1022,11 @@ void RidingSystem::lookForTrips() {
             const CellPos to = mover.path[mover.next];
             const float tx = static_cast<float>(to.x) + 0.5f;
             const float ty = static_cast<float>(to.y) + 0.5f;
-            if (spoken || !straightWalkIsClear(map_, pos.x, pos.y, o.x, o.y, kPawnRadius, 0) || !straightClear(as, o.x, o.y, tx, ty)) {
+            if (spoken || !straightWalkIsClear(map_, pos.x, pos.y, o.x, o.y, kPawnRadius, 0)) {
+                continue;
+            }
+            if (!straightClear(as, o.x, o.y, tx, ty)) {
+                tight = &o;
                 continue;
             }
             if (o.craft != 0) {
@@ -949,13 +1044,38 @@ void RidingSystem::lookForTrips() {
                     y = ny;
                 }
                 if (!room) {
+                    tight = &o;
                     continue;
                 }
             }
             best = &o;
             bestD = d;
         }
+        if (best == nullptr && tight != nullptr) {
+            // A way of its own then, with room for it all along; the last of it is walked.
+            const CellPos end = mover.path.back();
+            std::vector<std::pair<float, float>> way;
+            if (calls_ == nullptr || end.level != 0 || !calls_->mayLook() ||
+                !calls_->wayTo(tight->craft != 0, tight->craft != 0 ? aircraft_.find(tight->craft)->def : reg.get<Thing>(tight->animal).def, tight->x, tight->y, end, kRideWideEnd, way)) {
+                continue;
+            }
+            mover.path.clear();
+            mover.next = 0;
+            for (const auto& [wx, wy] : way) {
+                mover.path.push_back(CellPos{static_cast<int>(std::floor(wx)), static_cast<int>(std::floor(wy)), 0});
+            }
+            mover.path.push_back(end);
+            mover.fromX = pos.x;
+            mover.fromY = pos.y;
+            reg.emplace<MountUp>(pawn, MountUp{tight->animal, tight->craft, 0, true, now() + kRideMountUpSteps / 2});
+            continue;
+        }
         if (best == nullptr) {
+            // One look in four: every one of them is a way to be found.
+            const bool turn = (now() / rules_.tripEvery + static_cast<int64_t>(entt::to_integral(pawn))) % 4 == 0;
+            if (far != nullptr && turn && calls_->meeting() < static_cast<size_t>(rules_.meetMost)) {
+                askFor(pawn, far->animal, far->craft, far->x, far->y);
+            }
             continue;
         }
         // By way of the mount: its cell goes in front of the rest of the route.
@@ -965,6 +1085,137 @@ void RidingSystem::lookForTrips() {
         mover.fromY = pos.y;
         reg.emplace<MountUp>(pawn, MountUp{best->animal, best->craft, 0, true, now() + kRideMountUpSteps / 2});
     }
+}
+
+// A colonist at work, or somebody who came to the map on a mount and isn't fighting now.
+bool RidingSystem::walksFar(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(pawn) || reg.any_of<Animal, PlayerControl, Prisoner, KnockedDown, Stunned>(pawn) || health_.incapacitated(pawn)) {
+        return false;
+    }
+    const Fighter* const f = reg.try_get<Fighter>(pawn);
+    if (reg.all_of<OwnRide>(pawn)) {
+        return f == nullptr || (!f->drafted && f->known.empty() && f->target == kNoEntity && f->mode != FightMode::Shelter && f->mode != FightMode::Seize &&
+                                f->mode != FightMode::Rescue);
+    }
+    return f == nullptr && !reg.any_of<Visitor, CaravanMember, Outing>(pawn) && fighters_.factionOf(pawn) == kPlayerFaction;
+}
+
+// Sends that mount to where the pawn's way and its own come together, if the ride after that is still worth it.
+bool RidingSystem::askFor(Entity pawn, Entity animal, uint32_t craft, float x, float y) {
+    const entt::registry& reg = things_.registry();
+    const Mover& mover = reg.get<Mover>(pawn);
+    const Position& pos = reg.get<Position>(pawn);
+    const float walks = std::max(0.01f, mover.metresPerStep);
+    const float comes = craft != 0 ? 8.0f / kRideStepsPerSecond : std::max(0.01f, reg.get<Mover>(animal).metresPerStep * rules_.run);
+    bool ends = false;
+    const float whole = openWay(pawn, mover, 3.0f * rules_.tripMin, ends);
+    const float worth = (reg.all_of<OwnRide>(pawn) ? kRideOwnWorth : 1.0f) * kRideMeetWorth * rules_.tripMin;
+    float px = pos.x;
+    float py = pos.y;
+    float way = 0.0f;
+    for (size_t i = mover.next; i < mover.path.size(); ++i) {
+        const float tx = static_cast<float>(mover.path[i].x) + 0.5f;
+        const float ty = static_cast<float>(mover.path[i].y) + 0.5f;
+        const float len = rideDist(px, py, tx, ty);
+        const int parts = std::max(1, static_cast<int>(std::ceil(len / kRideMeetEveryM)));
+        for (int k = 1; k <= parts; ++k) {
+            const float t = static_cast<float>(k) / static_cast<float>(parts);
+            const float mx = px + (tx - px) * t;
+            const float my = py + (ty - py) * t;
+            const float at = way + len * t;
+            if (whole - at < worth) {
+                return false;
+            }
+            const CellPos meet{static_cast<int>(std::floor(mx)), static_cast<int>(std::floor(my)), 0};
+            if (at / walks >= 1.3f * rideDist(x, y, mx, my) / comes + kRideMeetSpare && openCell(meet) && map_.obstacleDm(meet) == 0) {
+                return calls_->mayLook() && calls_->ask(pawn, animal, craft, meet);
+            }
+        }
+        way += len;
+        px = tx;
+        py = ty;
+    }
+    return false;
+}
+
+// What other people came on waits where they left it, for as long as they are about.
+void RidingSystem::keepOwnRides() {
+    if (now() % rules_.tripEvery != 0) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    order_.clear();
+    for (const Entity e : reg.view<const OwnRide>()) {
+        order_.push_back(e);
+    }
+    std::sort(order_.begin(), order_.end());
+    for (const Entity e : order_) {
+        const OwnRide own = reg.get<OwnRide>(e);
+        const Health* const health = reg.try_get<Health>(e);
+        const Aircraft* const a = own.craft != 0 ? aircraft_.find(own.craft) : nullptr;
+        const bool there = own.craft != 0 ? a != nullptr && rideMachineRuns(*a)
+                                          : things_.spawned(own.mount) && reg.all_of<Animal, Health>(own.mount) && !reg.get<Health>(own.mount).dead;
+        if (!there || (health != nullptr && health->dead) || reg.all_of<Prisoner>(e) || fighters_.factionOf(e) == kPlayerFaction) {
+            reg.remove<OwnRide>(e);
+            continue;
+        }
+        if (own.mount != kNoEntity && !reg.all_of<Mount>(own.mount) && reg.get<Animal>(own.mount).temper == AnimalTemper::Calm &&
+            reg.get<Animal>(own.mount).mode != AnimalMode::Flee) {
+            animals_.hold(own.mount, time_.seconds + 4 * rules_.tripEvery);
+        }
+    }
+    order_.clear();
+}
+
+void RidingSystem::gatherBodies() {
+    if (bodiesAt_ == now()) {
+        return;
+    }
+    bodiesAt_ = now();
+    bodies_.clear();
+    const entt::registry& reg = things_.registry();
+    for (const auto [e, health, pos, mover] : reg.view<const Health, const Position, const Mover>(entt::exclude<Animal>).each()) {
+        if (pos.level == 0 && !health.dead && things_.spawned(e)) {
+            bodies_.push_back(Walker{pos.x, pos.y, mover.vx * kRideStepsPerSecond, mover.vy * kRideStepsPerSecond, e});
+        }
+    }
+    std::sort(bodies_.begin(), bodies_.end(), [](const Walker& a, const Walker& b) { return a.x != b.x ? a.x < b.x : a.e < b.e; });
+}
+
+// The speed (metres a second) it may go at for whoever is in its way; a big number when nobody is.
+float RidingSystem::yieldTo(Entity pawn, const Rider& r, float x, float y, float hx, float hy, float speed, float brake) {
+    gatherBodies();
+    const entt::registry& reg = things_.registry();
+    const float look = speed * speed / (2.0f * brake) + rules_.yieldRoom + 3.0f;
+    const float wide = bodyRadius(r) + 0.55f;
+    const bool down = ridesDown(reg, pawn);
+    float most = 1.0e6f;
+    const auto first = std::lower_bound(bodies_.begin(), bodies_.end(), x - look, [](const Walker& a, float value) { return a.x < value; });
+    for (auto it = first; it != bodies_.end() && it->x <= x + look; ++it) {
+        const float dx = it->x - x;
+        const float dy = it->y - y;
+        const float ahead = dx * hx + dy * hy;
+        if (it->e == pawn || ahead <= 0.0f || ahead > look || !reg.valid(it->e)) {
+            continue;
+        }
+        // Where they will be when it gets there: somebody about to step into its way counts as well.
+        const float in = std::min(1.0f, ahead / std::max(2.0f, speed));
+        const float side = dx * hy - dy * hx;
+        const float then = side + (it->vx * hy - it->vy * hx) * in;
+        if (std::min(std::fabs(side), std::fabs(then)) > wide && side * then > 0.0f) {
+            continue;
+        }
+        const Rider* const other = reg.try_get<Rider>(it->e);
+        if (other != nullptr && r.craft != 0 && other->craft == r.craft) {
+            continue;
+        }
+        if (down && fighters_.sideOf(it->e) != fighters_.sideOf(pawn) && !reg.any_of<Visitor, Prisoner>(it->e)) {
+            continue;
+        }
+        most = std::min(most, rideStopSpeed(brake, ahead - rules_.yieldRoom) + std::max(0.0f, it->vx * hx + it->vy * hy));
+    }
+    return most;
 }
 
 // A colonist on its way to a job gets off where the ride ends: near the end of the way, or where a door, a wall or the
@@ -986,11 +1237,10 @@ bool RidingSystem::endTrip(Entity pawn, Rider& r, const Mover& mover) {
 
 void RidingSystem::prepare() {
     entt::registry& reg = things_.registry();
-    if (saved_.trips) {
-        lookForTrips();
-    }
+    keepOwnRides();
+    lookForTrips();
     order_.clear();
-    for (const auto [e, m] : reg.view<const Mount>().each()) {
+    for (const auto [e, m] : reg.view<const Mount>(entt::exclude<Led, Called>).each()) {
         const Rider* up = of(m.rider);
         if (up == nullptr || up->mount != e) {
             order_.push_back(e);  // its rider is gone from the game (destroyed, not killed)
@@ -1042,6 +1292,9 @@ void RidingSystem::prepare() {
         if (!things_.spawned(pawn) || !reg.all_of<Position, Mover>(pawn)) {
             letGo(pawn, r);  // off the map some other way (a caravan, a pod)
             reg.remove<Rider>(pawn);
+            continue;
+        }
+        if (rideOnTrain(r.craft)) {
             continue;
         }
         const bool out = health_.incapacitated(pawn);
@@ -1123,7 +1376,7 @@ float RidingSystem::wantedPace(Entity pawn, Rider& r, float own) const {
     bool ends = false;
     const float way = openWay(pawn, mover, look, ends);
     float factor = rules_.everyday;
-    if (r.trip) {
+    if (r.trip || (f != nullptr && reg.all_of<OwnRide>(pawn) && f->known.empty() && (f->mode == FightMode::Fight || reg.all_of<Visitor>(pawn)))) {
         factor = rules_.run;
     } else if (f != nullptr && (!f->known.empty() || f->moveOrdered || f->fallingBack || f->mode == FightMode::Flee)) {
         const bool hurry = way > 12.0f || f->fallingBack || f->mode == FightMode::Flee || f->target != kNoEntity;
@@ -1150,8 +1403,20 @@ void RidingSystem::rideAnimal(Entity pawn, Rider& r) {
     if (reg.all_of<PlayerControl>(pawn)) {
         handsOnReins(pawn, r);
     } else {
-        const float want = wantedPace(pawn, r, own);
+        float want = wantedPace(pawn, r, own);
         const float perStep = 1.0f / (kRideStepsPerSecond * kRideStepsPerSecond);
+        const Mover& mover = reg.get<Mover>(pawn);
+        if (want > 0.0f) {
+            // Along the way it goes, not the way it looks.
+            float hx = static_cast<float>(mover.path[mover.next].x) + 0.5f - pos.x;
+            float hy = static_cast<float>(mover.path[mover.next].y) + 0.5f - pos.y;
+            const float len = std::sqrt(hx * hx + hy * hy);
+            hx = len > 0.5f ? hx / len : r.headX;
+            hy = len > 0.5f ? hy / len : r.headY;
+            const float room = yieldTo(pawn, r, pos.x, pos.y, hx, hy, r.pace * kRideStepsPerSecond, rules_.brake) / kRideStepsPerSecond;
+            r.held = room < std::min(want, kRideCrawl) ? r.held + 1 : 0;
+            want = std::min(want, r.held > kRideHeldSteps ? std::max(room, kRideCrawl) : room);  // long enough: it picks its way past
+        }
         r.pace = rideApproach(r.pace, want, (want > r.pace ? rules_.accel : rules_.brake) * perStep);
     }
     // Wind: a gallop spends it, anything slower brings it back.
@@ -1189,11 +1454,14 @@ void RidingSystem::handsOnReins(Entity pawn, Rider& r) {
     }
     const float perStep = 1.0f / (kRideStepsPerSecond * kRideStepsPerSecond);
     r.pace = rideApproach(r.pace, want, (want > r.pace ? rules_.accel : rules_.brake) * perStep);
-    const float step = r.pace * walkSpeedFactor(map_, pos.x, pos.y, r.headX, r.headY);
+    const float step = r.pace * walkSpeedFactor(map_, pos.x, pos.y, r.headX, r.headY) * footingSpeedFactor(map_, pos.x, pos.y, r.headX, r.headY);
     float vx = r.headX * step;
     float vy = r.headY * step;
     const float radius = rules_.bodyRadius * 0.8f;
     const auto fits = [&](float x, float y) {
+        if (outside_ && (x < 1.0f || y < 1.0f || x > static_cast<float>(map_.width()) - 1.0f || y > static_cast<float>(map_.height()) - 1.0f)) {
+            return outside_(x, y, radius);
+        }
         return openCell(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}) && pawnFitsAt(map_, x, y, radius, 0) &&
                clearOfTrunks(map_, x, y, radius, 0);
     };
@@ -1263,6 +1531,9 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
     }
     const Aircraft& a = *aircraft_.find(r.craft);
     const AircraftSpec& s = *aircraft_.spec(a.def);
+    if (s.boat) {
+        return;  // steered over the water by BoatSystem
+    }
     Mover& mover = reg.get<Mover>(pawn);
     const float noseX = std::cos(a.yaw);
     const float noseY = std::sin(a.yaw);
@@ -1317,6 +1588,9 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
         const float dist = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
         const bool flat = f != nullptr && (f->fallingBack || f->mode == FightMode::Flee);
         want = flat && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+        if (reg.all_of<Visitor>(pawn)) {
+            want = std::min(want, kRideConvoySpeed);  // goods on the road, with others behind
+        }
         const float brake = 0.6f * s.brake;
         const float off = std::fabs(rideAngleTo(a.yaw, std::atan2(dy, dx)));
         if (off > 0.15f) {
@@ -1339,16 +1613,20 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
             const float stop = r.trip ? rules_.tripOff - 1.0f : 1.0f;
             want = std::min(want, std::max(1.5f, rideStopSpeed(brake, way - stop)));
         }
+        const float room = yieldTo(pawn, r, a.x, a.y, noseX, noseY, std::max(0.0f, speed), brake);
+        r.held = room < 0.6f ? r.held + 1 : 0;
+        want = std::min(want, r.held > kRideHeldSteps ? std::max(room, 1.0f) : room);
+        const bool waits = r.held > 0 && r.held <= kRideHeldSteps;
         const bool boost = want > s.maxSpeed && s.boostSpeed > s.maxSpeed;
         const float throttle = std::clamp(want / (boost ? s.boostSpeed : s.maxSpeed), 0.11f, 1.0f);
-        in.fx = dx / dist * throttle;
-        in.fy = dy / dist * throttle;
+        in.fx = waits ? 0.0f : dx / dist * throttle;  // no throttle: it brakes
+        in.fy = waits ? 0.0f : dy / dist * throttle;
         in.boost = boost;
         if (r.backing > 0) {
             --r.backing;
             in.fx = noseX * backing;
             in.fy = noseY * backing;
-        } else if (std::fabs(speed) < 0.4f) {
+        } else if (std::fabs(speed) < 0.4f && !waits) {
             if (++r.stuck > kRideStuckSteps) {
                 r.stuck = 0;
                 r.backing = kRideBackSteps;
@@ -1391,9 +1669,12 @@ void RidingSystem::passenger(Entity pawn, Rider& r) {
         return;
     }
     const uint32_t craft = r.craft;
+    const bool stay = r.stay;
     std::string ignored;
     reg.remove<Rider>(pawn);
-    if (!mountCraft(pawn, craft, 0, false, ignored) && putDown_) {
+    if (mountCraft(pawn, craft, 0, false, ignored)) {
+        reg.get<Rider>(pawn).stay = stay;
+    } else if (putDown_) {
         const Position pos = reg.get<Position>(pawn);
         putDown_(pawn, pos.x, pos.y);
     }
@@ -1551,9 +1832,17 @@ void RidingSystem::hashThing(Entity e, StateHasher& h) const {
             h.add(r->fromX);
             h.add(r->fromY);
         }
+        if (r->stay || r->held != 0) {
+            h.add(r->stay);
+            h.add(r->held);
+        }
     }
     if (const Mount* m = reg.try_get<Mount>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(m->rider)));
+    }
+    if (const OwnRide* own = reg.try_get<OwnRide>(e)) {
+        h.add(static_cast<uint64_t>(entt::to_integral(own->mount)));
+        h.add(own->craft);
     }
     if (const GotOff* off = reg.try_get<GotOff>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(off->mount)));

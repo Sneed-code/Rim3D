@@ -5,6 +5,8 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Flight.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
@@ -99,7 +101,7 @@ TEST_CASE("battlefield: two hostile sides of 30, half naked, different weapons, 
     auto sim = battleSim(42);
     BATTLE_REQUIRE(sim->setupErrors().empty());
     BattlefieldCounts counts;
-    const std::string error = setUpBattlefield(*sim, 42, counts);
+    const std::string error = setUpBattlefield(*sim, 42, counts, 30);
     MESSAGE(error);
     BATTLE_REQUIRE(error.empty());
     CHECK(counts.fighters[0] == 30);
@@ -138,13 +140,66 @@ TEST_CASE("battlefield: two hostile sides of 30, half naked, different weapons, 
     }
 }
 
+// sneed 2026-12-26: "pawns of all races ... 100 vs 100".
+TEST_CASE("battlefield: the scene itself is 100 against 100, every race the game has on both sides, winged people with every kind of weapon") {
+    auto sim = battleSim(42);
+    BATTLE_REQUIRE(sim->setupErrors().empty());
+    BattlefieldCounts counts;
+    const std::string error = setUpBattlefield(*sim, 42, counts);
+    MESSAGE(error);
+    BATTLE_REQUIRE(error.empty());
+    size_t known = 0;
+    for (const DefId id : sim->defs().idsOfKind("Lineages")) {
+        known += id.valid() ? 1 : 0;
+    }
+    const entt::registry& reg = sim->things().registry();
+    std::set<std::string> races[2];
+    int shooters[2] = {0, 0};
+    int blades[2] = {0, 0};
+    int shields = 0;
+    for (const auto [pawn, raider] : reg.view<const Raider>().each()) {
+        const int side = raider.squad == counts.squads[0] ? 0 : 1;
+        BATTLE_REQUIRE(reg.all_of<PawnLooks>(pawn));
+        races[side].insert(reg.get<PawnLooks>(pawn).lineage);
+        if (sim->flight().canFly(pawn)) {
+            const bool ranged = sim->fighters().weaponRange(pawn) > 0.0f;
+            shooters[side] += ranged ? 1 : 0;
+            blades[side] += ranged ? 0 : 1;
+            shields += sim->combat().apparelStats().shieldWorn(reg, pawn) != kNoEntity ? 1 : 0;
+        }
+    }
+    for (int side = 0; side < 2; ++side) {
+        CHECK(counts.fighters[side] == 100);
+        CHECK(counts.races[side] == static_cast<int>(known));  // a new race belongs in BattlefieldRules' `lineages`
+        CHECK(races[side].size() == known);
+        CHECK(counts.winged[side] >= 15);
+        CHECK(shooters[side] + blades[side] == counts.winged[side]);
+        CHECK(shooters[side] >= 4);
+        CHECK(blades[side] >= 3);
+    }
+    CHECK(shields == 0);
+    // They fight: some from the air.
+    int shotsAloft = 0;
+    uint64_t most = 0;
+    for (int step = 0; step < 1200; ++step) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            shotsAloft += e.type == EventType::ShotFired && sim->flight().aloft(e.thing) ? 1 : 0;
+        }
+        most = std::max(most, sim->flight().strikes());
+    }
+    MESSAGE("shots from the air " << shotsAloft << ", dives struck home " << most);
+    CHECK(shotsAloft >= 10);
+    CHECK(most >= 3);
+}
+
 TEST_CASE("battlefield: a new seed is a new battle") {
     auto a = battleSim(1);
     auto b = battleSim(2);
     BattlefieldCounts ca;
     BattlefieldCounts cb;
-    const bool madeA = setUpBattlefield(*a, 1, ca).empty();
-    const bool madeB = setUpBattlefield(*b, 2, cb).empty();
+    const bool madeA = setUpBattlefield(*a, 1, ca, 30).empty();
+    const bool madeB = setUpBattlefield(*b, 2, cb, 30).empty();
     BATTLE_REQUIRE(madeA);
     BATTLE_REQUIRE(madeB);
     std::vector<std::string> wa;
@@ -161,7 +216,7 @@ TEST_CASE("battlefield: a new seed is a new battle") {
 TEST_CASE("battlefield: the sides close in and fight") {
     auto sim = battleSim(7);
     BattlefieldCounts counts;
-    const bool made = setUpBattlefield(*sim, 7, counts).empty();
+    const bool made = setUpBattlefield(*sim, 7, counts, 30).empty();
     BATTLE_REQUIRE(made);
     int shots = 0;
     int downed = 0;
@@ -182,7 +237,7 @@ TEST_CASE("battlefield: the sides close in and fight") {
 TEST_CASE("battlefield: debug trace" * doctest::skip()) {
     auto sim = battleSim(7);
     BattlefieldCounts counts;
-    const bool made = setUpBattlefield(*sim, 7, counts).empty();
+    const bool made = setUpBattlefield(*sim, 7, counts, 30).empty();
     BATTLE_REQUIRE(made);
     const entt::registry& reg = sim->things().registry();
     int shots = 0, blows = 0;
@@ -218,7 +273,7 @@ TEST_CASE("battlefield: AI audit" * doctest::skip()) {
     for (uint64_t seed : {7ull, 23ull}) {
         auto sim = battleSim(seed);
         BattlefieldCounts counts;
-        const bool made = setUpBattlefield(*sim, seed, counts).empty();
+        const bool made = setUpBattlefield(*sim, seed, counts, 30).empty();
         BATTLE_REQUIRE(made);
         const entt::registry& reg = sim->things().registry();
         std::map<Entity, std::pair<float, float>> lastPos;
@@ -280,7 +335,7 @@ TEST_CASE("battlefield: AI audit" * doctest::skip()) {
 TEST_CASE("battlefield: you stand at the edge and nobody goes for you") {
     auto sim = battleSim(11);
     BattlefieldCounts counts;
-    const bool made = setUpBattlefield(*sim, 11, counts).empty();
+    const bool made = setUpBattlefield(*sim, 11, counts, 30).empty();
     BATTLE_REQUIRE(made);
     const Entity player = addBattlefieldPlayer(*sim, 11, counts);
     BATTLE_REQUIRE(player != kNoEntity);

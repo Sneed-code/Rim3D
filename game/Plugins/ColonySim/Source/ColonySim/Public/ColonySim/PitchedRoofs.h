@@ -84,6 +84,11 @@ public:
     // The def is a roof tile, and its style.
     bool isRoofTile(DefId def) const;
     RoofStyle styleOf(DefId def) const;
+    // What stands on the slope in a tile's place (`building.pitchedRoofOf`: a roof solar panel, a roof vent of the pre-made
+    // buildings): it covers its cells like the roof tile it names, which comes back there if it is lost.
+    bool isRoofFitting(DefId def) const;
+    // How high the roof over (x, y) stands above its ceiling, m; 0 where there is none on `level`.
+    float surfaceAt(float x, float y, int level) const;
 
     // Why a roof tile can't go on the cell (no ceiling there), or empty.
     std::string whyNotPlace(CellPos c) const;
@@ -124,7 +129,9 @@ private:
     const DefDatabase& defs_;
     std::vector<Event>& events_;
     PitchedRoofNumbers numbers_;
+    DefId tileOf(DefId def) const;    // the roof tile a fitting stands for; any other def itself
     std::vector<uint8_t> tileStyle_;  // per def id: 0 none, 1 gable, 2 shed
+    std::vector<DefId> fittingOf_;    // per def id: the roof tile a fitting covers for, else none
     DefId upperFloorDef_;
     DefId woodDef_;
     std::vector<PitchedRoof> roofs_;

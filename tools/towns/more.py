@@ -13,7 +13,7 @@ from mathutils import Vector
 import detail as D
 from clan import basket, jar
 from kit import (BARK, BONE, BOX, BURNT, CANE, CLAY, CLOTH, CONCRETE, DARK, FADED, GLASS, GOLD, GREEN, GREY, HIDE, IRON, LEAF, LINEN, LOG, MARBLE, MAT, MUD, OCHRE, PAVING, PEEL,
-                 RED, REED, ROPE, RUBBER, RUST, SLATE, STONE, TARP, TREAD, WARM, WHITE, WOOD, ZINC, K, door, kit, rx, ry, rz)
+                 RED, REED, ROPE, RUBBER, RUST, SLATE, STONE, TARP, TREAD, TURF, WARM, WHITE, WOOD, ZINC, K, door, kit, rx, ry, rz)
 from pirate import iron, lamp, sheet
 
 TAU = 2 * math.pi
@@ -730,9 +730,10 @@ def TR_Top_Things():
     """On the thatch: moss and seedlings, poles that hold it down, a ladder."""
     k = K("TR_Top_Moss")
     r = k.r
-    for i in range(12):
-        x, y = r.gauss(0, 0.2), 0.5 + r.gauss(0, 0.17)
-        k.lump((x, y, y + 0.09), (r.uniform(0.05, 0.13), r.uniform(0.05, 0.11), 0.045), LEAF, 0.5, i, 2)
+    for i in range(34):  # cushions, thick where the damp sits and small round the edge of the patch
+        x, y = r.gauss(0, 0.19), 0.5 + r.gauss(0, 0.16)
+        s = max(0.35, 1 - 2.2 * math.hypot(x, y - 0.5)) * r.uniform(0.7, 1.2)
+        k.lump((x, y, y + 0.075), (0.085 * s, 0.075 * s, 0.05 * s), TURF, 0.7, i, 3)
     for i in range(4):
         D.tuft(k, (r.uniform(-0.3, 0.3), 0.5, 0.58), 7, 0.24, i)
     k.done()

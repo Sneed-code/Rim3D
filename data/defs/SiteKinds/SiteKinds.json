@@ -316,6 +316,14 @@
     ],
     "loot": [{"table": "SiteMedical", "chance": 1}]
    },
+   "record": {
+    "dark": true,
+    "props": [
+     {"thing": "ServerRack", "place": "wall", "count": [2, 4]},
+     {"thing": "DiningChair", "place": "free", "count": [1, 1], "chance": 0.7}
+    ],
+    "loot": [{"table": "SitePapers", "chance": 1}]
+   },
    "bridge": {
     "props": [
      {"thing": "PilotConsole", "place": "end", "count": [1, 1]},

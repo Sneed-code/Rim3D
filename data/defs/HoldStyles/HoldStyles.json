@@ -34,7 +34,7 @@
       "fpReady": {"anchor": "View", "at": [34, 15, -24], "turn": [55, -12, 180]},
       "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [12, -80, 90]},
       "shieldReady": {"anchor": "Chest", "at": [22, 25, -28], "turn": [38, 20, 180]},
-      "shieldBlock": {"anchor": "Chest", "at": [12, 32, -4], "turn": [50, 4, 180]}
+      "shieldBlock": {"anchor": "Chest", "at": [16, 32, -7], "turn": [50, 4, 180]}
     }
   },
   {
@@ -55,7 +55,9 @@
       "ready": {"anchor": "Chest", "at": [28, 17, -34], "turn": [60, -8, 180]},
       "block": {"anchor": "Chest", "at": [32, 14, 0], "turn": [12, -80, 90]},
       "fpReady": {"anchor": "View", "at": [38, 16, -24], "turn": [65, -10, 180]},
-      "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [12, -80, 90]}
+      "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [12, -80, 90]},
+      "shieldReady": {"anchor": "Chest", "at": [22, 25, -28], "turn": [38, 20, 180]},
+      "shieldBlock": {"anchor": "Chest", "at": [16, 32, -7], "turn": [50, 4, 180]}
     }
   },
   {
@@ -75,7 +77,7 @@
     "places": {
       "ready": {"anchor": "Chest", "at": [32, 8, -30], "turn": [50, -6, 180]},
       "rest": {"anchor": "Chest", "at": [18, 24, -52], "turn": [-30, 10, 180]},
-      "block": {"anchor": "Chest", "at": [32, 14, 2], "turn": [14, -78, 90]},
+      "block": {"anchor": "Chest", "at": [38, 2, -5], "turn": [55, -60, 165]},
       "fpReady": {"anchor": "View", "at": [40, 9, -27], "turn": [55, -8, 180]},
       "fpBlock": {"anchor": "View", "at": [40, 12, -8], "turn": [14, -78, 90]}
     }
@@ -96,7 +98,7 @@
     "holster": "Back",
     "offTurn": [0, 0, 80],
     "places": {
-      "ready": {"anchor": "Chest", "at": [-5, 16, -42], "turn": [10, -15, 180]},
+      "ready": {"anchor": "Chest", "at": [-5, 24, -40], "turn": [10, -20, 180]},
       "block": {"anchor": "Chest", "at": [26, 24, -8], "turn": [10, -80, 90]},
       "fpReady": {"anchor": "View", "at": [0, 16, -50], "turn": [12, -14, 180]},
       "fpBlock": {"anchor": "View", "at": [30, 22, -14], "turn": [10, -80, 90]}

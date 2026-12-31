@@ -14,11 +14,11 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | ` (the key left of 1) | **walk / run, on / off** (sneed 2026-11-29, [gait.md](gait.md)): walking is 40% of the old pace with the walk animation, running 140%. Was hold Left Alt to walk slowly. The Unreal console moved to Insert |
 | Left Ctrl | **take cover** at the nearest wall, sandbags or other cover in reach, or leave it; in cover right mouse leans out round the side to aim, holding a way out of it for 2 s, a roll or Left Ctrl again leaves ([take-cover.md](take-cover.md)) |
 | Left Shift | **sprint on / off**: 210% of the old pace with the sprint animation, draining 10 stamina a second, and no stamina back for a third of the sprint's time after it ([gait.md](gait.md)). It stays on until pressed again or the stamina runs out, also when you take over another colonist |
-| Space | **dive** (the dodge roll; sneed 2026-11-29, was the mouse wheel click) |
+| Space | **dive** (the dodge roll; sneed 2026-11-29, was the mouse wheel click). **Held in mid-air**: open a glider from the bag, held again: fold it; under it W A D steer, S brakes, sprint held dives ([gliders.md](gliders.md)) |
 | T | **jump** (sneed 2026-11-29, was Space) |
 | Mouse wheel click | the melee **thrust** (sneed 2026-11-29, its own thread) |
 | F (hold) | **interact**: pick up, mine, chop, harvest, build, sleep in a bed, and take a weapon lying in reach into your hands. Work reaches two cells; held on, it goes on to the next of the same kind in reach ([handson.md](handson.md)) |
-| X | put down what you hold |
+| X | beside a downed enemy, with any melee weapon or bare hands: execute (again: stop). Anywhere else: put down what you hold |
 | E | take the nearest weapon (within 8 m) |
 | Q | switch weapon |
 | R | reload |
@@ -44,9 +44,10 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Middle mouse drag / Q E / Ctrl+W S | overseer view: turn and tilt the camera (sneed 2026-12-07: the drag reads Slate's own cursor and buttons, as the player controller missed them under the panels); tilt goes from 8 to 89 degrees, low enough to look out at the horizon and the sky; Home resets. The camera may pan 10 km out past the map's edge |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
-| Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
+| Caps Lock | **first person** on or off, with any weapon ([first-person.md](first-person.md)) |
+| Insert | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
 | ; | the quest list on the right side, show or hide (both views): main quest first, then side quests |
-| 1 2 3 4 | **talent moves**: Overclock, Adrenal Surge, Force Wave, Field Barrier, each once it is learned ([talents.md](talents.md)); until then 1 to 3 set the game speed (F3 and the numpad always do) |
+| 1 to 9, 0, -, =, [ and ] | **the action bar**, below. While nothing learned sits on them, 1 to 3 set the game speed (F3 and the numpad always do) |
 | Left Alt | use the chosen resonance power at the crosshair |
 | , | next resonance power |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |
@@ -56,6 +57,28 @@ The page also has the **Lock-on focus** on / off setting for the focus task (`Ri
 **Resources are picked up by walking past them**: no key. Every 10 game seconds (a third of a real second) any
 resource stack within 1.5 m of your colonist goes into your bag, as much as fits under the carry limit
 ([inventory.md](inventory.md) "Picking up resources"). Things in a stockpile, stone chunks and food are left alone.
+
+## The action bar
+
+sneed, 2026-12-26: what is used with a key sits on a bar whose keys start at 1 2 3 4 5 and can be changed in the settings.
+
+Twenty-nine slots, each with a key of its own. **Settings > Controls**, "Action bar", changes a slot's key and what sits in it.
+
+| Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] | / | ' | Backspace | Delete | End | Num 4 | Num 5 | Num 6 | Num 7 | Num 8 | Num 9 | Num 1 | Num 2 | Num 3 | Num 0 |
+| Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | steady hand | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision | twister | chain lightning | flight | singularity | psychic scream | time stop | shockwave | blastwave | dragon's breath | entangling roots | meteor | dash | heroic leap | whirlwind | steel wind strike |
+
+- **One key, one job on foot.** A slot never shares a key with another slot or with anything else you do while walking about: give it a
+  key that is taken and the two swap. (Keys for riding, free hand mode and the overseer's outlines may be the same: they are read at other times.)
+- **What is on the bar wins.** While something you can use sits on a key, no fixed key of the game (speed, pause) acts on it.
+- A def names its first slot with `bar` (`Talents`, `Abilities`); `check_defs.py` wants one, and each its own. A new one that finds its slot
+  taken goes into the first free one, and what the player placed is never moved. Past twenty-nine: raise `kBarSlots` and add actions.
+- Code: `ColonySim/ActionBar.h` (who sits where), `Rim3DBar` in `ActionBar.h` (keys, saving, the page). To read a thing's key:
+  `Rim3DBar::ActionOf(TEXT("ability:Fireball"))`. The places are saved with the keys, not with a game.
+
+**Period** calls your own mount, or sends it away; held, it lets you choose; the Mounts tab has them all ([mount-calls.md](mount-calls.md)).
+Paused, it steps the game as before.
 
 ## AI pawns and sprinting
 

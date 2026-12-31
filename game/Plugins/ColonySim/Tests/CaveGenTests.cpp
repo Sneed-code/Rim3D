@@ -637,6 +637,60 @@ TEST_CASE("Caves: Player mining reuse: dressMinedCell exposes ore glints and upd
     CHECK(liveA.chunkVersion(targetX / kCaveChunkM, targetY / kCaveChunkM) > verBefore);
 }
 
+TEST_CASE("Caves: rough rock covers the ceilings and floors, and leaves room under it") {
+    CaveRules rules;
+    PROCGEN_REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
+    const CaveMapInput in = caveTestBuildMap(777, 256, true, false, false);
+    const CaveOutput out = generate(in, rules);
+
+    std::vector<CavePiece> ceilings;
+    std::map<std::string, int> count;
+    for (const CavePiece& p : out.pieces_) {
+        const PropDef& kind = rules.props_[p.kind_];
+        ++count[kind.kind_];
+        if (kind.group_ == "cave_ceiling") {
+            ceilings.push_back(p);
+            const size_t i = static_cast<size_t>(p.y_) * static_cast<size_t>(out.width_) + static_cast<size_t>(p.x_);
+            CHECK(p.z_ >= out.groundHeight_[i] + 3.0f);  // nothing at head height
+        } else if (kind.group_ == "cave_floor") {
+            CHECK(p.sz_ < 0.27f);  // stepped over, not into
+            // On the ground, not under it: the pieces rise only a few centimetres over their own zero.
+            const size_t i = static_cast<size_t>(p.y_) * static_cast<size_t>(out.width_) + static_cast<size_t>(p.x_);
+            CHECK(p.z_ > out.groundHeight_[i] - 0.03f);
+        }
+        if (kind.group_ == "breakdown" && p.blocksWalk_) {
+            CHECK(kind.kind_ == "Cave_Breakdown_A");
+        }
+    }
+    CHECK(count["Cave_Wall_A"] > 0);
+    CHECK(count["Cave_Floor_A"] + count["Cave_Floor_B"] > 0);
+    CHECK(count["Cave_Breakdown_B"] > 0);
+    CHECK(count["Cave_Straws"] > 0);
+    CHECK(count["Cave_Foot_A"] > 20);
+    CHECK(count["Cave_Foot_B"] > 20);
+    CHECK(count["Cave_Pebbles_A"] + count["Cave_Pebbles_B"] > 20);
+    int covered = 0;
+    int under = 0;
+    for (int y = 0; y < out.height_; ++y) {
+        for (int x = 0; x < out.width_; ++x) {
+            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(out.width_) + static_cast<size_t>(x);
+            const CaveZone z = out.cellZone_[i];
+            if (out.terrain_[i] == CellTerrain::Rock || out.roof_[i] != CellRoof::Thick || (z != CaveZone::NaturalTunnel && z != CaveZone::Chamber)) {
+                continue;
+            }
+            ++covered;
+            for (const CavePiece& p : ceilings) {
+                if (std::hypot(p.x_ - static_cast<float>(x) - 0.5f, p.y_ - static_cast<float>(y) - 0.5f) < 0.5f * p.sx_) {
+                    ++under;
+                    break;
+                }
+            }
+        }
+    }
+    CHECK(covered > 0);
+    CHECK(static_cast<float>(under) > 0.93f * static_cast<float>(covered));
+}
+
 TEST_CASE("Caves: Performance and instance budget benchmark (256x256 tropical mountain)") {
     CaveRules rules;
     PROCGEN_REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));

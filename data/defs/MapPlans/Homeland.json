@@ -7,6 +7,8 @@
     "hillShare": 0.24,
     "mountainShare": 0.13,
     "marsh": 0.5,
+    "skyRocks": 1,
+    "skyRockAt": [330, 765],
     "greenTops": 0.9,
     "rollM": 15,
     "rollWideM": 135,

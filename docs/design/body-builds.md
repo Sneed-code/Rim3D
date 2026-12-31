@@ -1,0 +1,134 @@
+# Body builds: petite to huge
+
+sneed, 2026-12-23: "more varied body types ... (petite build to, say, a jacked male) without clothing armor issues, to dynamically
+fit, no bespoke work", an obese slider, where fat and muscle sit, and "hands etc change too with muscle size, fat, petiteness, and
+feet". All bodies are adults. Everything here is one rule for all: nothing is made per person, garment or suit.
+
+## Sliders (creator, new game)
+
+| Slider | Range | What |
+|---|---|---|
+| Weight | -1 .. 2 | thin, average, heavy (1, the old end), obese (2) |
+| Belly, hips and legs, chest and arms | -1 .. 1 | where the fat sits; hardly anything on a thin body, all of it on an obese one |
+| Muscle | -1 .. 2 | soft, average, athletic (1, the old end), a giant (2) |
+| Chest and back, arms, legs | -1 .. 1 | where the muscle sits |
+| Definition | -1 .. 1 | smooth to cut: the lines between the muscles; fat covers them |
+| Frame | -1 .. 1 | petite to big-boned: hands, feet, neck, jaw, shoulders, hips |
+
+`ColonySim/BodyBuild.h` turns them into morph weights and into what the skeleton does; it is the only place with these rules, and
+`BodyBuildTests.cpp` tests it. **With the new sliders at 0 and the old two within -1 .. 1 a pawn is drawn as before.**
+
+## Who gets what
+
+- `PawnLooks::builds` (sim) and the look key `builds=1` mark a pawn made with the whole range. An older save has 0: its people stay.
+- `rollBuild`: about 1 in 14 is clearly fat, 1 in 60 very obese, 1 in 30 very muscular, 1 in 300 a giant. It draws from its own
+  stream, so nothing else about a person's looks changes.
+
+## The shapes
+
+- `tools/makehuman/mh_builds.py` sculpts ten shapes for each sex on MakeHuman's mesh: `Obese`, `FatBelly`, `FatHips`, `FatUpper`,
+  `Massive`, `MuscleTorso`, `MuscleArms`, `MuscleLegs`, `Petite`, `BigBoned`. Run `python tools/makehuman/mh_builds.py <MakeHuman
+  data>` after a change: it writes `assets/mh_builds/` (in Git, 2 MB). `creator.json` names them as the last morphs of each base.
+- **Muscles** (sneed, 2026-12-23: the first giant was swollen, not built): `mh_muscles.py` lists some 50 real muscles, each as the patch of
+  skin between its own borders, from where it starts to where it ends, with a height and a place where it is thickest. It swells between its
+  borders and stops at them, so grooves come by themselves: three heads of the shoulder, two plates of the chest, lats, serratus, six
+  belly blocks, biceps apart from triceps, the four of the thigh, two heads of the calf. They sit on MakeHuman's own muscular man. At
+  the fullest his shoulders are about 3.6 heads wide and his waist 1.4 (average man: 2.4 and 1.2). A woman gets 0.72 of it.
+- **Fat** (`FAT`, `FOLDS`): lines where it gathers, a pull straight down for what hangs, and lines where it folds over itself: under the
+  belly, at the flanks, on the back, under the chest and the seat.
+- **Faces** (`FACES`): the head follows by the same sliders. Fat: full cheeks, double chin, thick neck, smaller eyes. Muscle: wide
+  square jaw, heavy brow, thick neck. Petite: narrow jaw, slim neck. A woman's muscular face takes 0.45 of his. Expressions add on top.
+- **Joints.** A big body's shoulders and hips are further apart. `creator.json` "builds" says by how many metres each arm and leg
+  joint moves out; the export takes that out of the shapes (`mh_build_keys.joints_carry`) and the game moves the joints
+  (`FMakeHumanSuitNode`), so an arm still turns about its own shoulder. The same node sizes hands and feet and keeps hanging arms and standing
+  thighs clear of a wide body.
+- **Muscle lines.** `mh_muscle_map.py` bakes the same list of muscles into `muscle_normal.png` beside each body: what the body's points are too coarse for, the sharp borders and the fibres. The skin
+  shows it by `MuscleDefinition` (`docs/design/skin-rules.md`), under its own pores, veins and creases.
+
+## The tick box
+
+NEW BODY BUILDS (character screen, Settings under Graphics, the creator's body tab; `Pawns.BodyBuilds`, on by default) switches everyone
+between the new and the old bodies, live. Off means `withoutBuilds`: every new shape at 0, the old slider ends, the old joints, the old cloth
+folds, no muscle lines, the old outline. The body, its older shapes and every garment's older fit are the same numbers as
+before (checked by fitting both sexes with and without the builds: not one point differs), so there is no second copy to
+keep, build or load. Saves don't know about the box.
+
+## The outline
+
+sneed, 2026-12-23: jagged fingertips, toes, feet and shoulders. `tools/makehuman/mh_smooth.py` adds points only where the surface turns
+sharply and puts them on its curve; shapes, weights and texture follow. About 14,000 points become 27,000. It is written as `<body>_Smooth.fbx`,
+becomes the body's second level of detail, and is drawn within 7 m of the camera (`Pawns.SmoothOutlineMetres`). The first level is the
+body as it was. The METAHUMAN MESH body doesn't have one yet.
+
+## Clothes
+
+A garment takes the skin's own move under it (as before), then `lift_off_skin` raises it wherever a big build's skin would come
+through. Between the legs it takes the move of the cloth around, not of the anatomy. A big body folds deeper at the joints,
+so the bend shapes count up to 1.8 times (`clothBend`).
+
+`tools/makehuman/build_check.py` dresses the extreme bodies in every garment in 8 poses and measures the skin that shows through (cm2, only
+skin the game would draw). Run it after adding a garment or changing a shape. `build_show.py` makes pictures of any people in any clothes.
+
+Measured 2026-12-23 (`build_check.py`: 9 bodies, both sexes, 30 to 32 garments, 8 poses; only what can be seen from outside counts).
+Skin showing through one garment, mean over all garments and poses, cm2 (a palm is about 100):
+
+| Body | Men | Women | Worst single case | Gaps, men / women |
+|---|---|---|---|---|
+| average (the old fit, unchanged) | 1.7 | 1.8 | 43, HoodedJacket, arms_up | 1.8 / 0.5 |
+| petite | 1.6 | 1.6 | 43, HoodedJacket, arms_up | 1.8 / 0.3 |
+| obese | 2.9 | 2.7 | 64, SweaterFisherman, arms_up | 4.2 / 5.7 |
+| giant of muscle | 2.4 | 1.0 | 77, TeeCrude, arms_up | 3.9 / 1.1 |
+| giant and obese | 3.5 | 2.7 | 149, TeeCrude, arms_up | 10.5 / 5.3 |
+
+Gaps are skin the cover mask cut away that comes into view. How: `mh_build_poses.py`, one rule for every garment. Every spot of drawn skin under a garment is followed through all the poses on all the big
+bodies, and the garment's build shapes are lifted by what is missing (at most 3.5 cm). Trousers go first; what hangs over them starts from their
+lift and has to clear them as well (at most 7 cm; shirts hang over the waistband the same way). It adds about a minute and a half per sex to garments-fit. Before it, the giant and obese man
+in a sweater with his arms overhead showed 328 cm2; now 83. In every other pose the big bodies show about what the average one does. Closing
+the raised arms fully (more lift, no easing at the end) left shirts crumpled at the shoulders in every pose, which looks worse.
+
+Gaps, solved after that table was made: on the biggest bodies a coat or a blouse hangs open wider than on the average body, and the
+skin cut away under it came into view as a hole. `mh_cover_gaps.py` (last step of `lift_in_poses`, about 40 s a sex) now draws that skin again
+instead of changing any garment: every piece that comes into view on any body in any pose, unless it would poke through the cloth in any pose
+on the average or petite body, or on the big ones more than a third as often as it closes a hole. The mask stays one for all bodies.
+
+| Body (`build_check.py`) | Mean gap before / after, men | Women | Mean skin through cloth before / after, men | Women |
+|---|---|---|---|---|
+| Average | 1.5 / 1.2 | 0.4 / 0.1 | 1.8 / 1.8 | 1.9 / 2.0 |
+| Obese | 3.4 / 1.1 | 4.3 / 0.5 | 2.8 / 2.9 | 2.5 / 2.8 |
+| Giant and obese | 8.1 / 2.7 | 4.0 / 0.7 | 3.4 / 3.7 | 2.5 / 2.9 |
+
+`build_check.py` counts a gap only where one looks at the inside of the cloth or of the body through it. Worst coat, shirt or tunic
+on the giant and obese body: 70 cm2 before, 14 after (long cardigan, men, sitting). Left: trousers when men sit, run or crouch (cargo trousers up to
+64 cm2, women's up to 20). Behind nearly all of it lies the inside of the trousers, and the garment material is two-sided, so it
+draws as shaded cloth (seen in Blender, not yet in the game). Drawing the crotch's skin again (cover bit 31) was tried and made it worse: ragged
+edges, and the body stands out past the cloth there. A better crotch needs a better garment shape, not a mask.
+
+Seams: a sliver triangle whose corners lie on different islands of the skin map covers everything between them on the map. The
+woman's crotch cut strips of skin off a forearm, the ribs and the thighs with every pair of trousers that way. `at_seam` leaves such slivers
+out, both when the mask is made and when skin is given back.
+
+Also left: a patch of about 2 cm at the hip pocket of `Trousers` on the obese man, and specks at its crotch on the giant.
+
+## Suits of armour
+
+`tools/makehuman/suit_builds.py` (art step `suit-builds`, about 10 s a piece) gives every finished suit piece the same ten morphs. Every layer takes one
+smooth move, the skin's averaged over a hand's breadth, by limb, so plates, straps and cloth stay together and edges stay crisp; small
+fittings (buckles, pouches, lamps) keep their shape and only turn, shift and grow; what stands far off the skin is averaged wider. A new suit needs
+nothing of its own. Suits are made on the creator's man: on a woman they take his shapes, and her body inside is not drawn.
+
+## What it does in play
+
+`Rules/NeedRules` "physique" (ours; RimWorld has none). A colonist's own fat and muscle start at 0 and move a little each day to
+where their food and work would settle: hard work (mining, hauling, building, felling) builds muscle and takes fat, hunger takes
+both. Muscle hits up to 12 % harder and carries up to 16 % more, and eats more. Steps of a twentieth, so a day's drift is nothing. It is drawn
+on top of the person's sliders (`fatNow`, `muscleNow`). How someone looks when they come has no effect.
+
+## Cost
+
+Ten more morphs on a body and its clothes. A morph at 0 costs nothing, and one is only worked out for people drawn as full models. The
+pose work is a few additions a pawn. Memory grows with the ten shapes; the first PC build must measure how much.
+
+## Not covered
+
+- Vests, helmets and other gear with its own mesh outside the garments and suits keep one shape.
+- Only seen in Blender so far; the first PC run should look at arms at rest on obese bodies, mounted poses, and shoulder plates with raised arms.

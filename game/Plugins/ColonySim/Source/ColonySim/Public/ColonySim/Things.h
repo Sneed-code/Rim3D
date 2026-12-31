@@ -8,11 +8,13 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
 
+#include <algorithm>
 #include <entt/entity/registry.hpp>
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -60,7 +62,7 @@ COLONY_API GroundFit groundFitOf(const Def& d);
 // Bridges (docs/design/roads-bridges.md), the def's `building.bridge`: Light (a wooden bridge: shallow water,
 // marsh, mud), Heavy (a steel heavy bridge: those and a river's deep water) or Ancient (the old bridges map
 // generation lays where a road crosses water: any water). A bridge lays a deck its cell can be walked on.
-enum class BridgeKind : uint8_t { None, Light, Heavy, Ancient };
+enum class BridgeKind : uint8_t { None, Light, Heavy, Ancient, Jetty };
 COLONY_API BridgeKind bridgeKindOf(const Def& d);
 // The building stands on water (a watermill or a bridge), so its ground is never levelled.
 COLONY_API bool standsOnWater(const Def& d);
@@ -225,7 +227,7 @@ public:
 
     // Items lying in a cell, in entity id order. Usually none or one (one stack per cell is the
     // storage rule), but spawning can put more in one cell.
-    const std::vector<Entity>& itemsAt(CellPos cell) const;
+    COLONY_API const std::vector<Entity>& itemsAt(CellPos cell) const;
     // Goes up whenever an item is put on the map or taken off it, so a system that reads what lies
     // in cells can tell its picture is stale (RoomStats).
     uint64_t itemChanges() const { return itemChanges_; }
@@ -257,6 +259,8 @@ public:
     // Where spawn, despawn and destroy report ThingSpawned, ThingDespawned and ThingDestroyed
     // events; null (the default) reports nothing. The sim points it at its event list.
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Told of a town's own thing just before it is destroyed (SimTownLife.cpp).
+    void setTownsLoss(std::function<void(Entity)> loss) { townsLoss_ = std::move(loss); }
 
     // Puts a spawned building's solid shape on the map's solid layer as it stands now (docs/design/solids.md), or lying
     // where it fell when it is Toppled; takes it off when the def has none. Spawning and relinking do this; the topple
@@ -268,6 +272,38 @@ public:
     // `lying` says (null: standing); (cx, cy) its centre. False for a thing with no solid shape.
     bool solidHullsOnMap(Entity thing, const Toppled* lying, std::vector<std::vector<float>>& hulls, float& cx, float& cy) const;
     std::vector<SolidPlate> solidPlatesOnMap(Entity thing, const Toppled* lying) const;
+
+    // Time standing still (abilities.md "Time stop"): for everybody and everything but `free` and what `free` has let loose
+    // and which hasn't struck anything yet. Every system asks still() before it moves somebody on.
+    void stopFor(Entity free) {
+        stopped_ = true;
+        free_ = free;
+        loosed_.clear();
+    }
+    void runOn() {
+        stopped_ = false;
+        free_ = kNoEntity;
+        loosed_.clear();
+    }
+    bool stopped() const { return stopped_; }
+    Entity freed() const { return free_; }
+    bool still(Entity e) const { return stopped_ && (e == kNoEntity || e != free_); }
+    // The same for what flies or is held up: it goes on when `free` has let it loose.
+    bool hangs(Entity e) const { return still(e) && std::find(loosed_.begin(), loosed_.end(), e) == loosed_.end(); }
+    // Takes those it stands still for off a list of who moves this step.
+    void dropStill(std::vector<Entity>& list) const {
+        if (stopped_) {
+            list.erase(std::remove_if(list.begin(), list.end(), [this](Entity e) { return still(e); }), list.end());
+        }
+    }
+    // Something the free one holds up or throws goes on with them, until it hangs again.
+    void loosen(Entity e) {
+        if (hangs(e)) {
+            loosed_.push_back(e);
+        }
+    }
+    void hang(Entity e) { loosed_.erase(std::remove(loosed_.begin(), loosed_.end(), e), loosed_.end()); }
+    const std::vector<Entity>& loosed() const { return loosed_; }
 
     bool exists(Entity thing) const { return registry_.valid(thing); }
     bool spawned(Entity thing) const { return registry_.valid(thing) && registry_.all_of<Position>(thing); }
@@ -282,9 +318,13 @@ private:
     std::shared_ptr<const DefDatabase> defs_;
     entt::registry registry_;
     std::vector<Event>* events_ = nullptr;
+    std::function<void(Entity)> townsLoss_;
     // Items per cell, by packed cell key. Looked up only, never iterated (its order is not fixed).
     std::unordered_map<uint64_t, std::vector<Entity>> itemsAt_;
     uint64_t itemChanges_ = 0;
+    bool stopped_ = false;
+    Entity free_ = kNoEntity;
+    std::vector<Entity> loosed_;
     mutable std::vector<SolidShape> solidShapes_;   // by def id, made on first use
     mutable std::vector<uint8_t> solidShapeMade_;
 

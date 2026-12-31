@@ -234,6 +234,382 @@ TEST_CASE("BodyLife: nothing is added to a body that lies limp, and paused time 
     CHECK(f.life.size() == 0);
 }
 
+TEST_CASE("BodyLife: an animal's kin pants when spent or hot, a person never does") {
+    LivelyField f;
+    const size_t person = f.add(20.5f, 20.5f);
+    const size_t kin = f.add(30.5f, 20.5f);
+    f.bodies[kin].tongue = true;
+    f.snap.outdoorTemperature = 18.0f;
+    f.run(4.0f);
+    CHECK(f.life.pantOf(f.bodies[kin].id) < 0.05f);
+    const auto most = [&f](size_t i, float seconds) {
+        float out = 0.0f;
+        float before = f.pose(i).tongueHang + f.pose(i).tongueReach;
+        for (int k = 0; k < static_cast<int>(seconds * 60.0f); ++k) {
+            f.run(1.0f / 61.0f);
+            const BodyLifePose& p = f.pose(i);
+            const float sum = p.tongueReach + p.tongueHang + p.tongueUp;
+            CHECK(sum <= 1.001f);
+            CHECK(std::min({p.tongueReach, p.tongueHang, p.tongueUp}) >= 0.0f);
+            CHECK(std::fabs(p.tongueSide) <= 1.0f);
+            CHECK(std::fabs(sum - before) < 0.25f);  // no jumps
+            before = sum;
+            out = std::max(out, p.tongueHang);
+        }
+        return out;
+    };
+    // Hot.
+    f.snap.outdoorTemperature = 45.0f;
+    CHECK(most(kin, 8.0f) > 0.7f);
+    // Over one side's teeth, not always the same side, and never swinging across while it is out.
+    float left = 0.0f;
+    float right = 0.0f;
+    float last = f.pose(kin).tongueSide;
+    for (int k = 0; k < 61 * 90; ++k) {
+        f.run(1.0f / 61.0f);
+        const float at = f.pose(kin).tongueSide;
+        CHECK(std::fabs(at - last) < 0.2f);
+        last = at;
+        left = std::max(left, at);
+        right = std::min(right, at);
+    }
+    CHECK(left > 0.35f);
+    CHECK(right < -0.35f);
+    f.view(kin).job = JobType::Ingest;  // a full mouth
+    f.run(1.0f);
+    CHECK(f.pose(kin).tongueHang < 0.1f);
+    f.view(kin).job = JobType::None;
+    f.snap.outdoorTemperature = 18.0f;
+    f.run(15.0f);
+    CHECK(f.life.pantOf(f.bodies[kin].id) < 0.05f);
+    // Spent.
+    for (const size_t i : {person, kin}) f.view(i).sprinting = true;
+    CHECK(most(kin, 25.0f) > 0.6f);
+    CHECK(f.life.pantOf(f.bodies[person].id) == doctest::Approx(0.0f));
+    CHECK(f.pose(person).tongueHang == doctest::Approx(0.0f));
+}
+
+TEST_CASE("BodyLife: a kin licks its lips now and then and after a meal, and its hand only when it is free") {
+    LivelyField f;
+    const size_t kin = f.add(20.5f, 20.5f);
+    f.bodies[kin].tongue = true;
+    f.snap.outdoorTemperature = 18.0f;
+    f.view(kin).job = JobType::Ingest;
+    f.run(2.0f);
+    CHECK(f.pose(kin).tongueUp < 0.01f);
+    f.view(kin).job = JobType::None;
+    float up = 0.0f;
+    float left = 0.0f;
+    float right = 0.0f;
+    for (int k = 0; k < 150; ++k) {
+        f.run(1.0f / 61.0f);
+        up = std::max(up, f.pose(kin).tongueUp);
+        left = std::max(left, f.pose(kin).tongueSide);
+        right = std::min(right, f.pose(kin).tongueSide);
+    }
+    CHECK(up > 0.95f);
+    CHECK(left > 0.5f);
+    CHECK(right < -0.5f);
+    // Its hand is busy: never. Free: within a few minutes, for some seconds, and it lets go at once when it moves off.
+    const auto groomed = [&f, kin](float seconds) {
+        float most = 0.0f;
+        for (int k = 0; k < static_cast<int>(seconds * 30.0f) && most < 0.999f; ++k) {
+            f.run(0.5f / 30.0f, 30.0f);
+            most = std::max(most, f.pose(kin).groom);
+        }
+        return most;
+    };
+    CHECK(groomed(400.0f) == doctest::Approx(0.0f));
+    f.bodies[kin].handFree = true;
+    CHECK(groomed(400.0f) > 0.99f);
+    f.bodies[kin].vx = 1.4f;
+    f.run(0.9f);
+    CHECK(f.pose(kin).groom < 0.01f);
+}
+
+TEST_CASE("BodyLife: the eyes get there before the head and hold on while it comes round") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t other = f.add(23.5f, 23.5f);  // 45 degrees round
+    f.run(0.6f);
+    f.view(me).talkWith = f.bodies[other].id;
+    float headAtLanding = -1.0f;
+    float seconds = 0.0f;
+    bool cornered = false;
+    for (int i = 0; i < 120 * 3 && headAtLanding < 0.0f; ++i) {
+        f.run(0.5f / 120.0f, 120.0f);
+        const BodyLifePose& p = f.pose(me);
+        if (f.life.whyOf(f.bodies[me].id) != LookWhy::Talk) continue;
+        seconds += 1.0f / 120.0f;
+        cornered |= p.eyeYaw > 20.0f;
+        if (std::fabs(p.headYaw + p.eyeYaw - 45.0f) < 3.5f) headAtLanding = p.headYaw;
+    }
+    CHECK(cornered);
+    CHECK(headAtLanding > 5.0f);
+    CHECK(headAtLanding < 32.0f);  // still on its way
+    CHECK(seconds < 0.4f);
+    // The head has come round: the eyes are nearly straight in it again, and still on them.
+    int on = 0;
+    int still = 0;
+    for (int i = 0; i < 60; ++i) {
+        f.run(0.5f / 60.0f);
+        if (f.life.whyOf(f.bodies[me].id) != LookWhy::Talk) continue;
+        ++still;
+        const BodyLifePose& p = f.pose(me);
+        if (std::fabs(p.headYaw + p.eyeYaw - 45.0f) < 2.5f) ++on;
+    }
+    CHECK(on >= still * 6 / 10);
+}
+
+TEST_CASE("BodyLife: small looks are the eyes' alone, and a clip that turns the head does not take them off it") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    f.bodies[me].hasView = true;
+    f.bodies[me].viewYaw = 6.0f / 57.29578f;
+    f.run(1.0f);
+    CHECK(f.pose(me).headYaw < 3.0f);
+    CHECK(f.pose(me).headYaw + f.pose(me).eyeYaw == doctest::Approx(6.0f).epsilon(0.5));
+    f.bodies[me].viewYaw = 0.5f;
+    f.run(1.5f);
+    for (const float clip : {-12.0f, 9.0f}) {
+        f.bodies[me].clipYaw = clip;
+        f.run(1.0f / 60.0f);
+        CHECK(std::fabs(f.pose(me).headYaw + clip + f.pose(me).eyeYaw - 28.65f) < 3.5f);
+    }
+}
+
+TEST_CASE("BodyLife: eyes stay inside their lids' reach, rest and jump, and blink a few times a minute") {
+    LivelyField f;
+    const BodyLifeRules rules = BodyLifeRules::read(*livelyDefs());
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t other = f.add(21.6f, 21.0f);
+    f.view(me).talkWith = f.bodies[other].id;
+    for (const bool aiming : {false, true}) {
+        f.bodies[me].aiming = aiming;
+        f.run(1.0f);
+        int blinks = 0;
+        int jumps = 0;
+        int away = 0;
+        bool shut = false;
+        float before = f.pose(me).eyeYaw + f.pose(me).headYaw;
+        bool moving = false;
+        const int frames = 60 * 120;
+        for (int i = 0; i < frames; ++i) {
+            f.run(0.5f / 60.0f);
+            const BodyLifePose& p = f.pose(me);
+            CHECK(std::fabs(p.eyeYaw) <= rules.eyeYawMax + 0.01f);
+            CHECK(p.eyePitch <= rules.eyeUpMax + 0.01f);
+            CHECK(p.eyePitch >= -rules.eyeDownMax - 0.01f);
+            CHECK(p.lidShut >= 0.0f);
+            CHECK(p.lidShut <= 1.0f);
+            if (p.lidShut > 0.9f && !shut) ++blinks;
+            shut = p.lidShut > 0.9f || (shut && p.lidShut > 0.5f);
+            const float now = p.eyeYaw + p.headYaw;
+            const bool moved = std::fabs(now - before) > 0.5f;
+            if (moved && !moving) ++jumps;
+            moving = moved;
+            before = now;
+            if (std::fabs(p.eyeYaw) > 9.0f) ++away;
+        }
+        if (aiming) {
+            CHECK(blinks < 22);
+            CHECK(away == 0);
+        } else {
+            CHECK(blinks > 18);  // people: 10 to 25 a minute
+            CHECK(blinks < 60);
+            CHECK(jumps > 60);
+            CHECK(away > frames / 60);  // brief looks away,
+            CHECK(away < frames / 3);   // but mostly not
+        }
+    }
+}
+
+TEST_CASE("BodyLife: eyes stay on the enemy while the weapon is up, whatever the head does") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t foe = f.add(22.5f, 21.3f);  // 21.8 degrees round
+    f.bodies[me].aiming = true;
+    f.view(me).fighting = true;
+    f.view(me).fightTarget = f.bodies[foe].id;
+    const auto on = [&](float want) {
+        int held = 0;
+        for (int i = 0; i < 120; ++i) {
+            f.run(0.5f / 60.0f);
+            const BodyLifePose& p = f.pose(me);
+            CHECK(p.headYaw == doctest::Approx(0.0f).epsilon(0.01));  // the swing or the sights keep the head
+            if (std::fabs(f.bodies[me].clipYaw + p.eyeYaw - want) < 2.5f) ++held;
+        }
+        return held;
+    };
+    f.run(0.8f);
+    CHECK(f.life.eyesOnFoe(f.bodies[me].id));
+    CHECK(on(21.8f) > 115);
+    // A swing takes the whole body and turns the head from one side to the other: they hold on.
+    f.bodies[me].off = true;
+    f.bodies[me].eyesFree = true;
+    f.view(me).meleePhase = MeleePhase::Windup;
+    f.view(me).meleeTarget = f.bodies[foe].id;
+    f.run(0.8f);
+    for (const float clip : {25.0f, 0.0f, 35.0f, 8.0f}) {
+        f.bodies[me].clipYaw = clip;
+        CHECK(on(21.8f) > 112);
+    }
+    // Nobody there any more, or right behind: they let go.
+    f.view(me).meleeTarget = kNoEntity;
+    f.view(me).fightTarget = kNoEntity;
+    f.run(0.5f);
+    CHECK_FALSE(f.life.eyesOnFoe(f.bodies[me].id));
+}
+
+TEST_CASE("BodyLife: lids narrow over the sights, and a hit shuts them and leaves them wide for a moment") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    f.bodies[me].aiming = true;
+    f.bodies[me].sights = true;
+    f.run(3.0f);
+    float squint = 0.0f;
+    for (int i = 0; i < 30; ++i) {
+        f.run(0.5f / 60.0f);
+        squint = std::max(squint, f.pose(me).lidSquint);
+    }
+    CHECK(squint > 0.4f);
+    Event hit;
+    hit.type = EventType::PawnInjured;
+    hit.thing = f.bodies[me].id;
+    f.life.hear(hit, f.snap);
+    float shut = 0.0f;
+    float wide = 0.0f;
+    for (int i = 0; i < 24; ++i) {
+        f.run(0.5f / 60.0f);
+        shut = std::max(shut, f.pose(me).lidShut);
+        wide = std::max(wide, f.pose(me).lidWide);
+    }
+    CHECK(shut > 0.9f);
+    CHECK(wide > 0.3f);
+    f.bodies[me].aiming = false;
+    f.bodies[me].sights = false;
+    f.run(2.0f);
+    CHECK(f.pose(me).lidWide < 0.4f);
+    CHECK(f.pose(me).lidSquint < 0.01f);
+}
+
+TEST_CASE("BodyLife: fright opens the eyes and pupils and wears off; limp and paused eyes do nothing") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    f.run(3.0f);
+    CHECK(f.pose(me).pupilFear < 0.01f);
+    f.life.bang(22.0f, 24.0f, f.bodies[me].z, 30.0f, 1.0f);
+    f.run(0.8f);
+    CHECK(f.pose(me).pupilFear > 0.5f);
+    const BodyLifePose before = f.pose(me);
+    f.life.update(*f.sim, f.snap, f.bodies, 0.0f);
+    CHECK(f.pose(me).eyeYaw == before.eyeYaw);
+    CHECK(f.pose(me).lidShut == before.lidShut);
+    f.run(20.0f);
+    CHECK(f.pose(me).pupilFear < 0.05f);
+    f.bodies[me].off = true;
+    f.run(1.5f);
+    CHECK(std::fabs(f.pose(me).eyeYaw) < 0.1f);
+    CHECK(std::fabs(f.pose(me).eyePitch) < 0.1f);
+    CHECK(f.pose(me).lidShut < 0.01f);
+}
+
+TEST_CASE("BodyLife: a lizard-kin's frill spreads in anger, fear and surprise and lies flat when calm") {
+    LivelyField f;
+    const size_t i = f.add(20.5f, 20.5f);
+    f.bodies[i].tongue = true;
+    const auto feel = [&f, i](float mood, float angry, float hurt) {
+        f.view(i).mood = mood;
+        f.bodies[i].angry = angry;
+        f.bodies[i].hurt = hurt;
+        f.run(6.0f);
+        return f.pose(i).frill;
+    };
+    CHECK(feel(50.0f, 0.0f, 0.0f) < 0.02f);
+    CHECK(feel(50.0f, 1.0f, 0.0f) > 0.95f);
+    CHECK(feel(50.0f, 0.0f, 1.0f) > 0.8f);
+    CHECK(feel(5.0f, 0.0f, 0.0f) < 0.02f);
+    // Half open it trembles, never jumps and never leaves its reach.
+    feel(50.0f, 0.5f, 0.0f);
+    float least = 1.0f;
+    float most = 0.0f;
+    float last = f.pose(i).frill;
+    for (int k = 0; k < 61 * 4; ++k) {
+        f.run(1.0f / 61.0f);
+        const float now = f.pose(i).frill;
+        CHECK(std::fabs(now - last) < 0.1f);
+        last = now;
+        least = std::min(least, now);
+        most = std::max(most, now);
+    }
+    CHECK(most - least > 0.03f);
+    CHECK(least > 0.35f);
+    CHECK(most < 0.65f);
+    // Asleep it lies flat, whatever it felt before.
+    feel(50.0f, 1.0f, 0.0f);
+    f.view(i).asleep = true;
+    f.run(8.0f);
+    CHECK(f.pose(i).frill < 0.02f);
+    // The same for a made face: cross, afraid, surprised; not sad, not smiling.
+    CHECK(animalFrillFor(0.6f, 0.0f, 0.25f, 0.3f, 0.3f, 0.12f) > 0.7f);
+    CHECK(animalFrillFor(0.25f, 0.4f, 0.0f, 0.0f, 0.85f, 0.6f) > 0.9f);
+    CHECK(animalFrillFor(0.0f, 0.85f, 0.0f, 0.0f, 0.6f, 0.0f) > 0.8f);
+    CHECK(animalFrillFor(0.0f, 0.1f, 0.6f, 0.0f, 0.0f, 0.0f) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("BodyLife: a kin's ears and tail show how it feels") {
+    LivelyField f;
+    const size_t dog = f.add(20.5f, 20.5f);
+    const size_t cat = f.add(60.5f, 20.5f);
+    for (const size_t i : {dog, cat}) f.bodies[i].tongue = true;
+    f.bodies[cat].cat = true;
+    const auto feel = [&f, dog, cat](float mood, float angry, float hurt) {
+        for (const size_t i : {dog, cat}) {
+            f.view(i).mood = mood;
+            f.bodies[i].angry = angry;
+            f.bodies[i].hurt = hurt;
+        }
+        f.run(4.0f);
+    };
+    // Whatever single ear flicks, the other one tells.
+    const auto ears = [&f](size_t i) { return std::min(f.pose(i).earLeft, f.pose(i).earRight); };
+    feel(50.0f, 0.0f, 0.0f);
+    CHECK(ears(dog) < 0.05f);
+    CHECK(f.pose(dog).tailLow < 0.05f);
+    CHECK(f.pose(dog).tailWag < 0.05f);
+    feel(95.0f, 0.0f, 0.0f);
+    CHECK(f.pose(dog).tailWag > 0.25f);
+    CHECK(f.pose(cat).tailWag < 0.05f);
+    feel(95.0f, 1.0f, 0.0f);
+    CHECK(ears(dog) > 0.8f);
+    CHECK(f.pose(dog).tailWag < 0.05f);
+    CHECK(f.pose(cat).tailWag > 0.6f);
+    feel(50.0f, 0.0f, 1.0f);
+    CHECK(ears(dog) > 0.95f);
+    CHECK(f.pose(dog).tailLow > 0.95f);
+    feel(5.0f, 0.0f, 0.0f);
+    CHECK(ears(dog) == doctest::Approx(0.55f).epsilon(0.05));
+    CHECK(f.pose(dog).tailLow > 0.6f);
+    // One ear flicks by itself, both stay in reach, and nothing jumps.
+    feel(50.0f, 0.0f, 0.0f);
+    float apart = 0.0f;
+    float last = f.pose(dog).earLeft;
+    for (int k = 0; k < 61 * 60; ++k) {
+        f.run(1.0f / 61.0f);
+        const BodyLifePose& p = f.pose(dog);
+        CHECK(std::fabs(p.earLeft - last) < 0.2f);
+        CHECK(std::max(std::fabs(p.earLeft), std::fabs(p.earRight)) <= 1.0f);
+        last = p.earLeft;
+        apart = std::max(apart, std::fabs(p.earLeft - p.earRight));
+    }
+    CHECK(apart > 0.4f);
+    // The same for a made face: cross and afraid back, surprised forward, a smile as they stand.
+    CHECK(animalEarsFor(0.6f, 0.0f, 0.25f, 0.3f, 0.3f, 0.12f) > 0.6f);
+    CHECK(animalEarsFor(0.25f, 0.4f, 0.0f, 0.0f, 0.85f, 0.6f) > 0.9f);
+    CHECK(animalEarsFor(0.0f, 0.85f, 0.0f, 0.0f, 0.6f, 0.0f) < -0.35f);
+    CHECK(animalEarsFor(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f) == doctest::Approx(0.0f));
+}
+
 TEST_CASE("BodyLife: a back with somebody on it holds still, and moves again when it is free") {
     LivelyField f;
     const size_t me = f.add(20.5f, 20.5f);

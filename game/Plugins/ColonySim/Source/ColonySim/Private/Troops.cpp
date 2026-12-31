@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Resonance.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -29,6 +30,10 @@ void troopRead(const Def& def, TroopSpec& out) {
             const std::string at = "troops.implants." + std::to_string(i);
             out.implants.emplace_back(def.text((at + ".hediff").c_str()), static_cast<float>(def.number((at + ".chance").c_str(), 1.0)));
         }
+    }
+    out.powerLevel = static_cast<int>(def.integer("troops.powers.level", out.powerLevel));
+    for (size_t i = 0; i < def.count("troops.powers.names"); ++i) {
+        out.powers.push_back(def.textAt("troops.powers.names", i));
     }
     for (size_t i = 0; i < def.count("troops.traits"); ++i) {
         out.traits.push_back(def.textAt("troops.traits", i));
@@ -86,6 +91,18 @@ void outfitTroop(Things& things, HealthSystem& health, const DefDatabase& defs, 
                 reg.emplace_or_replace<Quality>(item, Quality{static_cast<uint8_t>(level)});
             }
         }
+    }
+    if (spec.powerLevel > 0 && reg.valid(pawn)) {
+        Attunement given;
+        given.level = spec.powerLevel;
+        given.focus = 1.0f;
+        for (const std::string& name : spec.powers) {
+            if (const DefId id = defs.idOf("Powers", name); id.valid()) {
+                given.powers.push_back(id);
+            }
+        }
+        std::sort(given.powers.begin(), given.powers.end(), [](DefId x, DefId y) { return x.value < y.value; });
+        reg.emplace_or_replace<Attunement>(pawn, std::move(given));
     }
     const Thing* body = reg.try_get<Thing>(pawn);
     for (const auto& [name, chance] : spec.implants) {

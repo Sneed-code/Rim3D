@@ -3,6 +3,7 @@
 //          [--fronts frontages.json]
 // district --walls SEED --out walls.json   rows of plain house walls for far_kit.py to photograph
 // district --scene data/city/scenes/harbourside.json --detail high --reach 272 --out placement.json   exactly what the game draws, highway and all
+// district --scene ... --size 1000 --next 1000,0 --next 500,1000 --cut 1 --out placement.json   and the boulevards to the districts beside it
 // Tiles come from tools/citygen, highway pieces from tools/procgen/highways (both unmodified).
 #include <cmath>
 #include <cstdio>
@@ -45,7 +46,10 @@ int main(int argc, char** argv) {
     std::string text;
     std::string scene;
     double reach = 0.0;
+    LinkAsk ask;
+    PieceBook book;
     bool walls = false;
+    bool cut = false;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
         const char* const v = argv[i + 1];
@@ -61,11 +65,42 @@ int main(int argc, char** argv) {
             if (!load(v, scene) || !readScene(scene, in, rules, seed)) {
                 return 1;
             }
+        } else if (a == "--districts") {  // after --scene
+            if (!load(v, text) || !readDistricts(text, rules)) {
+                std::fprintf(stderr, "%s lacks the scene's character, or a building it names\n", v);
+                return 1;
+            }
+            const std::string path = v;  // the pieces' measured sizes lie beside it
+            if (!load(path.substr(0, path.find_last_of("/\\") + 1) + "district_pieces.json", text) || !readPieceBook(text, book)) {
+                return 1;
+            }
         } else if (a == "--walls") {
             walls = true;
             seed = std::strtoull(v, nullptr, 10);
         } else if (a == "--reach") {
             reach = std::atof(v);
+        } else if (a == "--road") {  // dir,cross,width: a world road over that side, after --scene
+            LinkAsk::Road r;
+            if (std::sscanf(v, "%d,%lf,%lf", &r.dir, &r.cross, &r.width) == 3) {
+                ask.roads.push_back(r);
+            }
+        } else if (a == "--rail") {  // from,cross,to,cross: a railway through it
+            LinkAsk::Line l;
+            if (std::sscanf(v, "%d,%lf,%d,%lf", &l.from, &l.fromCross, &l.to, &l.toCross) == 4) {
+                ask.rails.push_back(l);
+            }
+        } else if (a == "--size") {  // of the map, for the ones above and for --next
+            ask.size = std::atof(v);
+        } else if (a == "--lean") {  // 1: only the circle, the boulevards and the ways to them in full
+            ask.lean = std::atoi(v) != 0;
+        } else if (a == "--next") {  // x,y: the middle of a district on a tile beside this one, from the focus
+            LinkAsk::Next n;
+            if (std::sscanf(v, "%lf,%lf", &n.x, &n.y) == 2) {
+                n.tile = static_cast<int>(ask.next.size());
+                ask.next.push_back(n);
+            }
+        } else if (a == "--cut") {  // 1: without what lies on those tiles
+            cut = std::atoi(v) != 0;
         } else if (a == "--focus") {
             const char* const comma = std::strchr(v, ',');
             rules.focus = {std::atof(v), comma ? std::atof(comma + 1) : 0.0};
@@ -95,11 +130,21 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "need --tile and --out\n");
         return 1;
     }
+    Links links = planLinks(in, rules, ask, book);
+    for (const Venue& v : in.venues) {
+        links.presets.push_back(v.preset);  // here every pre-made building counts as there
+    }
+    addLinks(in, rules, links);
     Output o = walls ? wallSheet(seed) : build(in, rules, seed);
     if (!scene.empty()) {
         placeHighway(scene, seed, o);
     }
     applyDetail(o, quality, rules.focus, reach);
+    for (const LinkAsk::Next& n : links.next) {
+        if (cut) {
+            takeBeyond(o, links, n, rules.focus);
+        }
+    }
     json j;
     j["seed"] = seed;
     j["lamps"] = lightBudget(quality);
@@ -122,6 +167,14 @@ int main(int argc, char** argv) {
     for (const Light& l : o.lights) {
         j["lights"].push_back({r3(l.x), r3(l.y), r3(l.z), l.kelvin, l.watts, l.kind});
     }
+    j["base"] = o.base;
+    for (const Links::Line& l : links.lines) {
+        json pts = json::array();
+        for (std::size_t i = 0; i < l.points.size(); ++i) {
+            pts.push_back({r3(l.points[i].x), r3(l.points[i].y), r3(l.z[i])});
+        }
+        j["rails"].push_back(std::move(pts));
+    }
     for (const Ribbon& r : o.ribbons) {
         json pts = json::array();
         for (const Vec2& p : r.points) {
@@ -138,6 +191,9 @@ int main(int argc, char** argv) {
     }
     for (const Lot& l : o.lots) {
         j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
+    }
+    for (const Room& r : o.rooms) {
+        j["rooms"].push_back({{"trade", r.trade}, {"style", r.style}, {"house", r.house}, {"x", r3(r.x)}, {"y", r3(r.y)}, {"yaw", r3(r.yaw)}, {"w", r3(r.w)}, {"d", r3(r.d)}, {"h", r3(r.h)}, {"doorX", r3(r.doorX)}});
     }
     j["closedRoutes"] = o.closedRoutes;
     if (o.slaveMarket.built) {

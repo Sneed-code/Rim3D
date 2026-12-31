@@ -97,6 +97,11 @@ the one dropped when full is the far, old one, never the one being hit. Clothes 
 **Exit wounds** are found on the drawn body: a trace from 70 cm beyond back towards the entry finds where the bullet
 left the skin; the exit mark is smaller than before (it read as a shorts-shaped stain on the hips).
 
+### Damp
+
+`AddDamp(At, RadiusCm, Ignore)`: a patch of clear water, no colour of its own, by the same decals and the same clock. It dries in 2.5 game hours, the shine first.
+Laid eggs leave one (egg-laying.md). Cosmetic.
+
 ## Blood lands on the ground the sim draws (sneed 2026-12-03)
 
 sneed, the third time: "I burst a torso open, I see blood for a split second then it's gone, like the burst blows the blood
@@ -160,6 +165,20 @@ half size of 35-90 cm by blood loss, about a metre across at most, so it shows r
 A downed body that crawls leaves a smeared trail (a smear decal every 30 cm of crawl), and once it is more than
 60 cm past its pool's edge the old pool stops growing and a new one starts under it (third PC look, 2026-11-20: she
 crawled 2 m off her pool, and from 12 m only that patch showed).
+
+**Fur, scales and feathers** (2026-12-24): the mask belongs to the plain body, so a hit on a muzzle or a big build is moved to where that skin
+lies on the plain body (`ReadShape`, `ToPlain`), and grown parts read the same mask through their own materials (`GrownMaterials::AddGore`).
+In fur the blood goes darker and follows the hairs (`Grain` in `SkinBloodMaterial.h`); bare skin is unchanged. On bare skin fresh blood is a film: the skin
+shows through, orange-red where it is thin and near black where it has pooled, uneven all over (sneed 2026-12-24; it was flat red paint before).
+The skin round a fresh cut is soaked all the way round (`UBloodSubsystem::SoakCut`). The blood layer is always put on top
+of coat and scales (`PutOnTop`), whatever order the art steps ran in.
+
+## Feathers (sneed, 2026-12-24)
+
+Whoever has wings loses feathers when hit (`GoreFeathers.h`, `AFeatherSprayActor`): a few for a graze, a handful for a hard blow, a cloud when a wing comes off.
+They burst out, slow at once, then rock and spin down on the wind, and lie where they land; some are bloody. They wear the bird's own feather
+material and colours. One actor and two instanced meshes draw every feather in the world (`Gore.FeatherMax` 600, `Gore.FeatherSeconds` 240), and
+each hit gives fewer when many are already in the air. No physics: the path is a small formula.
 
 ## Assets
 

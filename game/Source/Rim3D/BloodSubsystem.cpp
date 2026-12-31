@@ -17,10 +17,12 @@
 #include "Misc/ScopeExit.h"
 
 #include "FightSubsystem.h"
+#include "HardBreak.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkinBlood.h"
+#include "SlowTime.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Filth.h"
@@ -124,6 +126,9 @@ namespace
 	// A stain on skin under water while swimming (the sim's GrimeRules swimWashSeconds is 600 game seconds: 20 s at 1x).
 	constexpr float BloodBodySwimWashSeconds = 20.0f;
 	constexpr float BloodGoingSeconds = 1.5f;
+	constexpr float BloodDampSeconds = 300.0f;      // a damp patch is dry after this long at 1x (2.5 hours of the game)
+	constexpr float BloodDampSpreadSeconds = 1.6f;  // and this long in spreading
+	constexpr float BloodDampOpacity = 0.36f;
 
 	FVector BloodAnyPerpendicular(const FVector& V, FRandomStream& Random)
 	{
@@ -332,6 +337,45 @@ FLinearColor UBloodSubsystem::DecalColorFor(const FBloodFluid& Fluid, float Age,
 	// Alpha: floor(alpha) / 62 is the wetness (31 steps, even numbers), frac(alpha) the opacity (M_BloodSplatter).
 	Color.A = FMath::RoundToFloat(Wet * 31.0f) * 2.0f + FMath::Clamp(Opacity, 0.0f, 0.995f);
 	return Color;
+}
+
+FLinearColor UBloodSubsystem::StainColor(const FStain& Stain, float Age, float Left) const
+{
+	if (Stain.DampSeconds <= 0.0f)
+	{
+		return DecalColorFor(Stain.Fluid, Age, Left);
+	}
+	// Water in cloth, wood or earth: only darker, and shiny while it is fresh. The shine goes first, then the dark.
+	const float Dried = FMath::Clamp(Age / Stain.DampSeconds, 0.0f, 1.0f);
+	const float Shine = FMath::Clamp(1.0f - 2.2f * Dried, 0.0f, 1.0f) * 0.75f;
+	const float Dark = BloodDampOpacity * (1.0f - FMath::SmoothStep(0.25f, 1.0f, Dried)) * FMath::SmoothStep(0.0f, BloodDampSpreadSeconds, Age);
+	FLinearColor Color = Stain.Fluid.Wet;
+	Color.A = FMath::RoundToFloat(Shine * 31.0f) * 2.0f + FMath::Clamp(Dark * Left, 0.0f, 0.995f);
+	return Color;
+}
+
+void UBloodSubsystem::AddDamp(const FVector& At, float RadiusCm, AActor* Ignore)
+{
+	if (!IsReady() || !CellMaterials.IsValidIndex(BloodWorldCells + BloodCellPool + 1))
+	{
+		return;
+	}
+	// Onto what is really drawn there, when that is about where it should be: a mattress has its own dips.
+	const float Found = GroundBelow(At, Ignore);
+	const FVector On(At.X, At.Y, FMath::Abs(Found - At.Z) < 15.0 ? static_cast<double>(Found) : At.Z);
+	FBloodFluid Water;
+	Water.Wet = Water.Dry = FLinearColor(0.030f, 0.032f, 0.030f);
+	const float Turn = Random.FRandRange(0.0f, 2.0f * PI);
+	UDecalComponent* Decal = MakeWorldDecal(BloodCellPool + Random.RandRange(0, 1), On, FVector::UpVector, FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0), RadiusCm,
+		RadiusCm * Random.FRandRange(0.78f, 0.95f), FLinearColor(Water.Wet.R, Water.Wet.G, Water.Wet.B, 0.0f), false);
+	const int32 Serial = AddStain(Decal, On, FVector::UpVector, RadiusCm, Water, false);
+	for (FStain& Stain : Stains)
+	{
+		if (Decal && Stain.Serial == Serial)
+		{
+			Stain.DampSeconds = BloodDampSeconds;
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -628,6 +672,16 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 	{
 		return;  // burns char; they do not bleed
 	}
+	// A body of china chips; one of wood splinters and lets a little sap (monsters.md "China and wood").
+	const EHardStuff Stuff = View && View->def.valid() ? HardBreak::Of(Sim->defs().get(View->def)) : EHardStuff::None;
+	if (Stuff != EHardStuff::None && GetWorld())
+	{
+		HardBreak::Hit(*GetWorld(), Stuff, Hit.At, Hit.Direction.IsNearlyZero() ? -FVector::UpVector : Hit.Direction, Hit.Damage);
+		if (Stuff != EHardStuff::Wood)
+		{
+			return;
+		}
+	}
 	FBloodFluid Fluid = Hit.Fluid;
 	if (!Hit.bHasFluid && View)
 	{
@@ -639,6 +693,10 @@ void UBloodSubsystem::DrawHit(const FBloodHit& Hit)
 	if (Kind == EBloodWound::Blunt && Hit.Damage < 5.0f && Hit.Force < 0.0f)
 	{
 		Force *= 0.4f;  // a light blow bruises: a little blood at most
+	}
+	if (Stuff == EHardStuff::Wood)
+	{
+		Force = FMath::Min(0.35f * Force, 0.5f);  // sap wells up, nothing pumps it
 	}
 	const int32 MaxDrops = FMath::Max(100, GBloodMaxDrops.GetValueOnGameThread());
 	const float Room = FMath::Clamp(static_cast<float>(MaxDrops - Drops.Num()) / static_cast<float>(MaxDrops) * 1.5f, 0.12f, 1.0f);
@@ -1172,15 +1230,16 @@ void UBloodSubsystem::UpdateSpray(float Dt)
 	for (int32 Index = Spray.Num() - 1; Index >= 0; --Index)
 	{
 		FSprayStreak& Streak = Spray[Index];
-		Streak.Age += Dt;
+		const float StreakDt = Rim3DSlowTime::EffectSeconds(GetWorld(), Streak.Age, Dt);
+		Streak.Age += StreakDt;
 		if (Streak.Age >= Streak.Life)
 		{
 			Spray.RemoveAtSwap(Index);
 			continue;
 		}
-		Streak.Velocity *= FMath::Exp(-2.5f * Dt);
-		Streak.Velocity.Z -= BloodGravity * Dt;
-		Streak.Position += Streak.Velocity * Dt;
+		Streak.Velocity *= FMath::Exp(-2.5f * StreakDt);
+		Streak.Velocity.Z -= BloodGravity * StreakDt;
+		Streak.Position += Streak.Velocity * StreakDt;
 		if (Streak.Position.Z < Streak.GroundZ + 1.0f)
 		{
 			Spray.RemoveAtSwap(Index);  // came down on the ground: no card sliding along under it
@@ -1709,7 +1768,8 @@ void UBloodSubsystem::UpdateDrops(float Dt)
 	for (int32 Index = Drops.Num() - 1; Index >= 0; --Index)
 	{
 		FDrop& Drop = Drops[Index];
-		Drop.Age += Dt;
+		const float DropDt = Rim3DSlowTime::EffectSeconds(GetWorld(), Drop.Age, Dt);
+		Drop.Age += DropDt;
 		if (Drop.Age >= Drop.Life)
 		{
 			Drops.RemoveAtSwap(Index);
@@ -1718,9 +1778,9 @@ void UBloodSubsystem::UpdateDrops(float Dt)
 		// Air slows small drops much more than big ones; gravity pulls them all.
 		const float Drag = 0.15f + 0.6f / FMath::Max(0.05f, Drop.RadiusCm);
 		const FVector From = Drop.Position;
-		Drop.Velocity *= FMath::Exp(-Drag * Dt * (Drop.Kind == EDropKind::Chunk ? 0.3f : 1.0f));
-		Drop.Velocity.Z -= BloodGravity * Dt;
-		Drop.Position += Drop.Velocity * Dt;
+		Drop.Velocity *= FMath::Exp(-Drag * DropDt * (Drop.Kind == EDropKind::Chunk ? 0.3f : 1.0f));
+		Drop.Velocity.Z -= BloodGravity * DropDt;
+		Drop.Position += Drop.Velocity * DropDt;
 
 		bool bLanded = false;
 		if (Drop.bTraced && TracesThisFrame < BloodTracesPerFrame)
@@ -1759,15 +1819,47 @@ void UBloodSubsystem::UpdateMist(float Dt)
 	for (int32 Index = Mist.Num() - 1; Index >= 0; --Index)
 	{
 		FMistPuff& Puff = Mist[Index];
-		Puff.Age += Dt;
+		const float PuffDt = Rim3DSlowTime::EffectSeconds(GetWorld(), Puff.Age, Dt);
+		Puff.Age += PuffDt;
 		if (Puff.Age >= Puff.Life)
 		{
 			Mist.RemoveAtSwap(Index);
 			continue;
 		}
-		Puff.Velocity *= FMath::Exp(-6.0f * Dt);
-		Puff.Velocity.Z -= 60.0f * Dt;  // the finest drops settle slowly
-		Puff.Position += Puff.Velocity * Dt;
+		Puff.Velocity *= FMath::Exp(-6.0f * PuffDt);
+		Puff.Velocity.Z -= 60.0f * PuffDt;  // the finest drops settle slowly
+		Puff.Position += Puff.Velocity * PuffDt;
+	}
+}
+
+void UBloodSubsystem::SoakCut(USkeletalMeshComponent* Mesh, const FVector& At, const FVector& Along, float RadiusCm, colony::Entity Victim)
+{
+	const FVector Out = Along.GetSafeNormal();
+	if (!IsReady() || !Mesh || !SkinBlood || Out.IsNearlyZero() || !SkinBlood->CanPaint(Mesh))
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::ThingView* View = Bridge && Victim != colony::kNoEntity ? Bridge->GetCurrentSnapshot().find(Victim) : nullptr;
+	const FBloodFluid Fluid = View ? FluidForPawnDef(Bridge->GetSim(), View->def) : FluidForPawnDef(nullptr, colony::DefId{});
+	// Four overlapping splashes round it, just back from the edge, none alike; and four on the skin that was just past it: what is
+	// left of that is stretched over the end (and drawn on the stump's collar), and stood out clean and pale.
+	const FVector Side = BloodAnyPerpendicular(Out, Random);
+	const float Turn = Random.FRandRange(0.0f, 90.0f);
+	for (int32 I = 0; I < 8; ++I)
+	{
+		const bool bPast = I >= 4;
+		const FVector Round = Side.RotateAngleAxis(Turn + 90.0f * static_cast<float>(I) + Random.FRandRange(-20.0f, 20.0f), Out);
+		FSkinBloodPaint Mark;
+		Mark.At = At + Round * RadiusCm + Out * (bPast ? 0.8f * RadiusCm : -Random.FRandRange(0.2f, 1.6f));
+		Mark.To = Mark.At;
+		Mark.Inward = -Round;
+		Mark.Depth = RadiusCm;
+		Mark.Core = 1.2f;
+		Mark.Soak = (bPast ? 1.1f : 0.75f) * RadiusCm + Random.FRandRange(1.0f, 3.5f);
+		Mark.Spatter = Mark.Soak + 5.0f;
+		Mark.Run = bPast ? 0.0f : Random.FRandRange(4.0f, 13.0f);
+		SkinBlood->Paint(Mesh, Mark, Fluid, Clock);
 	}
 }
 
@@ -2187,7 +2279,8 @@ void UBloodSubsystem::UpdateStains(float Dt, float GameSeconds)
 			Stains.RemoveAt(Index);
 			continue;
 		}
-		Stain.Decal->SetDecalColor(DecalColorFor(Stain.Fluid, Clock - Stain.WetSince, Stain.Fade * BloodAgeFade(Clock - Stain.WetSince) * (0.35f + 0.65f * Stain.WashLeft)));
+		const float GoingAge = Clock - Stain.WetSince;
+		Stain.Decal->SetDecalColor(StainColor(Stain, GoingAge, Stain.Fade * (Stain.DampSeconds > 0.0f ? 1.0f : BloodAgeFade(GoingAge)) * (0.35f + 0.65f * Stain.WashLeft)));
 	}
 
 	// The rest a slice a frame: drying colour, rain.
@@ -2220,17 +2313,17 @@ void UBloodSubsystem::UpdateStains(float Dt, float GameSeconds)
 			}
 		}
 		const float Age = Clock - Stain.WetSince;
-		const float Left = BloodAgeFade(Age);
+		const float Left = Stain.DampSeconds > 0.0f ? (Age < Stain.DampSeconds ? 1.0f : 0.0f) : BloodAgeFade(Age);
 		if (Left <= 0.0f)
 		{
 			Stain.bGoing = true;
 			++Washed;
 			continue;
 		}
-		if (Age - Stain.LastColorAge > 2.0f || Rain > 0.001f)
+		if (Age - Stain.LastColorAge > 2.0f || Rain > 0.001f || (Stain.DampSeconds > 0.0f && Age < BloodDampSpreadSeconds + 0.2f))
 		{
 			Stain.LastColorAge = Age;
-			Stain.Decal->SetDecalColor(DecalColorFor(Stain.Fluid, Age, Left * (0.35f + 0.65f * Stain.WashLeft)));
+			Stain.Decal->SetDecalColor(StainColor(Stain, Age, Left * (0.35f + 0.65f * Stain.WashLeft)));
 		}
 	}
 

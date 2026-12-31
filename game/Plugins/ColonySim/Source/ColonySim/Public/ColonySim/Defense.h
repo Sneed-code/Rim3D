@@ -126,6 +126,8 @@ public:
     // How far a turret of `def` shoots, metres; 0 for what isn't a working turret (danger-aware paths).
     float turretRange(DefId def) const;
     bool isTrap(DefId def) const;
+    // A gun of an old place, a town or a cluster that isn't dead or silent could hit one of the colony's people standing there.
+    bool enemyGunCovers(const Position& at) const;
 
     // Rearms a sprung trap. False, with a reason, if it is not a trap, is armed already, or can't be used again
     // (an IED is gone once it goes off).
@@ -206,7 +208,7 @@ private:
     const std::vector<ArmedTrap>& armedTraps() const;
     void stepTurret(Entity building, Turret& turret, Rng& rng);
     Entity pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const;
-    bool canSee(const Position& pos, float height, Entity target, float range) const;
+    bool canSee(const Position& pos, float height, Entity target, float range, FactionId side) const;
     void stepTraps(Rng& rng);
     void spring(Entity trap, Entity victim, Rng& rng);
     void learn(Trap& trap, FactionId faction);

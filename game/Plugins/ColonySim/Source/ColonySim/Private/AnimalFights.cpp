@@ -175,6 +175,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
 
     // Its herd mates run.
     if (a.herd != 0) {
+        std::vector<Entity> mates;
         for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
             if (mate == victim || reg.all_of<Mount>(mate) || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
                 ma.mode == AnimalMode::Chase || ma.mode == AnimalMode::Fight || fightDead(reg, mate) ||
@@ -183,8 +184,12 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
             }
             const Kind* mk = kindOf(mate);
             if (mk != nullptr && ma.started && !mk->predator) {
-                startFlee(mate, ma, *mk, ax, ay, rng);
+                mates.push_back(mate);
             }
+        }
+        std::sort(mates.begin(), mates.end());  // they roll the same dice one after another
+        for (const Entity mate : mates) {
+            startFlee(mate, reg.get<Animal>(mate), *kindOf(mate), ax, ay, rng);
         }
     }
 
@@ -209,7 +214,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
         return;
     }
     const float chance = manhunterChance(kind);
-    if (rng.unit() < chance) {
+    if (kind.tracker || rng.unit() < chance) {  // a hive insect always turns on them, and its nest with it (Nests.h)
         enrage(victim, AnimalTemper::Manhunter, attacker);
     } else if (kind.predator || kind.tusker) {
         // Fights back at the one who hurt it, for a while.
@@ -239,10 +244,12 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
             const float own = ev.def.valid() && ev.def.value < noise_.size() ? noise_[ev.def.value] : 0.0f;  // a bow is quiet
             const float run = own > 0.0f ? std::min(rules_.scareRadius, own * rules_.quietScare) : rules_.scareRadius;
             points.push_back(Point{ev.x, ev.y, run, own > 0.0f ? std::min(own, rules_.hearShot) : rules_.hearShot, own > 0.0f ? 0 : 1});
+            addUnrest(ev.x, ev.y, own > 0.0f ? 6 : 20);
         } else if (ev.type == EventType::MeleeHit && (ev.hit == ProjectileHitKind::Pawn || ev.hit == ProjectileHitKind::Armor)) {
             points.push_back(Point{ev.x, ev.y, rules_.scareRadius, rules_.scareRadius, 0});
         } else if (ev.type == EventType::Explosion) {
             points.push_back(Point{ev.x, ev.y, std::max(rules_.scareRadius, rules_.blastScare), 2.0f * rules_.hearShot, 2});
+            addUnrest(ev.x, ev.y, 150);
         }
     }
     if (points.empty()) {
@@ -261,7 +268,7 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
         for (const Point& p : points) {
             near = near || fightDist2(pos.x, pos.y, p.x, p.y) <= std::max(p.run, p.hear) * std::max(p.run, p.hear);
         }
-        if (near) {
+        if (const Kind* own = near ? kindOf(e) : nullptr; own != nullptr && !own->tracker) {  // hive insects go for a noise (Nests.h)
             scared.push_back(e);
         }
     }
@@ -331,6 +338,11 @@ bool AnimalSystem::walkAt(Entity e, Animal& a, const Kind& kind, float x, float 
 void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare,
                              float distance, int legs) {
     const float reach = distance > 0.0f ? distance : rules_.fleeDistance;
+    if (a.raider || a.trek == TrekWhy::Crops) {
+        a.raider = false;  // chased out of the field
+        a.trek = TrekWhy::None;
+        a.trekUntil = time_.seconds;
+    }
     entt::registry& reg = things_.registry();
     const Position pos = reg.get<Position>(e);
     float dx = pos.x - fromX;
@@ -363,6 +375,27 @@ void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX,
             }
         }
     }
+}
+
+float AnimalSystem::frighten(Entity animal, float fromX, float fromY, float most, int steps) {
+    entt::registry& reg = things_.registry();
+    Animal* a = reg.valid(animal) ? reg.try_get<Animal>(animal) : nullptr;
+    const Kind* kind = a != nullptr ? kindOf(animal) : nullptr;
+    if (kind == nullptr || !reg.all_of<Position, Mover>(animal)) {
+        return 0.0f;
+    }
+    wake(animal);
+    Rng rng = fightRngFor(seed_, animal, time_.seconds);
+    const AnimalMode before = a->mode;
+    a->mode = AnimalMode::Idle;
+    startFlee(animal, *a, *kind, fromX, fromY, rng, 1.0f, most);
+    if (a->mode != AnimalMode::Flee) {
+        a->mode = before;
+        return 0.0f;
+    }
+    a->until = time_.seconds + steps;
+    const Position& pos = reg.get<Position>(animal);
+    return std::max(0.5f, std::hypot(static_cast<float>(a->goal.x) + 0.5f - pos.x, static_cast<float>(a->goal.y) + 0.5f - pos.y));
 }
 
 // ---- Each look at an animal in a fight ------------------------------------------------------------
@@ -510,6 +543,9 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         }
         a.enemy = kNoEntity;
     }
+    if (kind.tracker && a.temper == AnimalTemper::Calm && searchStep(e, a, kind, now)) {
+        return true;  // on its way to a noise (AnimalTrack.cpp)
+    }
     switch (a.mode) {
         case AnimalMode::Flee:
             if (now < a.until && !mover.arrived() && !mover.gaveUp) {
@@ -626,12 +662,16 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         a.nextThink = now;
         return true;
     }
-    bool lost = !valid || dead || reg.get<Position>(enemy).level != reg.get<Position>(e).level || now >= a.until;
+    // An insect follows into its lair and out of it (AnimalTrack.cpp); others lose whoever is on another level.
+    const auto otherLevel = [&](int l0, int l1) {
+        return l0 != l1 && !(kind.tracker && map_.hasDeepLevel() && (l0 == 0 || l0 == Map::kDeepLevel) && (l1 == 0 || l1 == Map::kDeepLevel));
+    };
+    bool lost = !valid || dead || otherLevel(reg.get<Position>(enemy).level, reg.get<Position>(e).level) || now >= a.until;
     if (!lost) {
         const Position& p = reg.get<Position>(e);
         const Position& q = reg.get<Position>(enemy);
         const float giveUp = a.temper == AnimalTemper::Revenge ? rules_.revengeGiveUp : rules_.chaseGiveUp;
-        lost = fightDist2(p.x, p.y, q.x, q.y) > giveUp * giveUp;
+        lost = map_.apart(p.x, p.y, p.level, q.x, q.y, q.level) > giveUp;
         const Health* h = reg.try_get<Health>(enemy);
         // Revenge is over once the one it fought can't fight on.
         lost = lost || (a.temper == AnimalTemper::Revenge && h != nullptr && h->downed);
@@ -656,7 +696,8 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         return true;
     }
     // A beast with a `grab` plunges at someone a few metres off, picks them up and flings them (thrown-bodies.md).
-    if (thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
+    const bool sameLevel = reg.get<Position>(e).level == reg.get<Position>(enemy).level;
+    if (sameLevel && thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
         fightStop(mover);
         a.mode = AnimalMode::Fight;
         a.nextThink = now + 1;
@@ -702,13 +743,21 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     // Out of reach: run at it. The goal is set again when it has moved or the last walk is over.
     const float d = std::sqrt(fightDist2(pos.x, pos.y, target.x, target.y));
     // A burrower far off digs in and comes up beside it instead (AnimalBurrow.cpp).
-    if (kind.burrower && target.level == 0 && startDive(e, a, kind, d, now)) {
+    if (kind.burrower && sameLevel && target.level == 0 && startDive(e, a, kind, d, now)) {
         return true;
     }
     // A raptor springs the last few metres (`pounce`, animal-fights.md): not the young, not at someone on a horse.
-    if (kind.pounces && fighters_ != nullptr && isAdult(e) && !reg.all_of<Rider>(enemy) && fighters_->spring(e, enemy)) {
+    if (kind.pounces && sameLevel && fighters_ != nullptr && isAdult(e) && !reg.all_of<Rider>(enemy) && fighters_->spring(e, enemy)) {
         a.mode = AnimalMode::Chase;
         a.nextThink = now + 1;
+        return true;
+    }
+    // A hive insect goes round walls, and through a door it can't get past (AnimalTrack.cpp).
+    if (kind.tracker && trackChase(e, a, kind, enemy, now)) {
+        return true;
+    }
+    if (!sameLevel) {
+        finish(true);  // no way there
         return true;
     }
     const bool moved = fightDist2(static_cast<float>(a.goal.x) + 0.5f, static_cast<float>(a.goal.y) + 0.5f, target.x, target.y) >
@@ -872,7 +921,6 @@ bool AnimalSystem::feastStep(Entity e, Animal& a, const Kind& kind, int64_t now)
             a.nextThink = a.until;
             return true;
         }
-        const float cap = capacity(kind, now - a.bornAt);
         // Its pack mates at the kill have had their share.
         std::vector<Entity> mates;
         if (a.herd != 0) {
@@ -883,26 +931,41 @@ bool AnimalSystem::feastStep(Entity e, Animal& a, const Kind& kind, int64_t now)
                 }
             }
         }
-        const float each = meatNutritionOf(corpse) / static_cast<float>(1 + mates.size());
+        std::sort(mates.begin(), mates.end());  // with too little for all, who eats must not hang on the order they are kept in
+        // Each eats what it can hold; what is left stays there for the next (wildlife.md).
+        const float all = meatNutritionOf(corpse);
+        Animal& body = reg.get<Animal>(corpse);
+        float left = all * (1.0f - body.eaten);
+        const auto eat = [&](Animal& eater, const Kind& ek) {
+            const float room = capacity(ek, now - eater.bornAt);
+            const float had = std::max(0.0f, eater.food - foodFallPerSecond(ek, now - eater.bornAt) * static_cast<float>(now - eater.foodAt));
+            const float bite = std::clamp(room - had, 0.0f, left);
+            eater.food = had + bite;
+            eater.foodAt = now;
+            left -= bite;
+        };
+        eat(a, kind);
         for (const Entity mate : mates) {
             Animal& ma = reg.get<Animal>(mate);
             if (const Kind* mk = kindOf(mate)) {
-                ma.food = std::clamp(ma.food - foodFallPerSecond(*mk, now - ma.bornAt) * static_cast<float>(now - ma.foodAt) + each, 0.0f, capacity(*mk, now - ma.bornAt));
-                ma.foodAt = now;
+                eat(ma, *mk);
             }
             fightStop(reg.get<Mover>(mate));
             ma.mode = AnimalMode::Idle;
             ma.enemy = kNoEntity;
             ma.nextThink = now + 2;
         }
-        a.food = std::min(cap, a.food - foodFallPerSecond(kind, now - a.bornAt) * static_cast<float>(now - a.foodAt) + each);
-        a.foodAt = now;
         a.feeding = false;
         ++saved_.stats.meals;
         fightStop(mover);
         a.mode = AnimalMode::Idle;
         a.enemy = kNoEntity;
         a.nextThink = now + 2;
+        body.eaten = all > 0.0f ? 1.0f - left / all : 1.0f;
+        if (body.eaten < 0.9f) {
+            body.nextThink = now;  // it is looked at again: it rots sooner now
+            return true;
+        }
         // Last: destroying a thing moves the last component of each kind into its place, so `a` and
         // `mover` may point at nothing afterwards.
         things_.destroy(corpse);

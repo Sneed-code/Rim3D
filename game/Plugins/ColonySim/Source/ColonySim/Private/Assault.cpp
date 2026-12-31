@@ -4,10 +4,12 @@
 #include "ColonySim/Assault.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -113,7 +115,7 @@ void Sim::refreshAllies() {
         const Relation relation = trade_->relation(faction);
         // Those who came to help are on its side until they are home, unless the colony made enemies of them.
         const bool called = relation != Relation::Hostile &&
-                            (allies_->fighting(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
+                            (allies_->fighting(faction) || convoys_->beside(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
         if (called || relation == Relation::Ally) {
             allies.push_back(static_cast<FactionId>(i + 2));  // RaidState: faction id = index + 2
         }
@@ -142,7 +144,7 @@ void Sim::razeSettlement(int tile) {
 void Sim::noteAssaults(OtherMap& map) {
     for (const Event& e : map.sim->events()) {
         if (e.type != EventType::AssaultStarted && e.type != EventType::AssaultLineFell && e.type != EventType::AssaultArrived &&
-            e.type != EventType::AssaultEnded && e.type != EventType::AllyNews) {
+            e.type != EventType::AssaultEnded && e.type != EventType::AllyNews && e.type != EventType::ConvoyNews) {
             continue;
         }
         events_.push_back(e);  // the colony hears how the fight there goes (`amount` the tile)
@@ -547,7 +549,7 @@ void Sim::stepAssault() {
 
     if (assault_.phase != AssaultPhase::UnderAttack) {
         // A settlement at war with the colony is under attack as soon as the colony's people stand on its map.
-        if (settlement != nullptr && settlement->phase == VisitPhase::Defending && ableColonists > 0) {
+        if (settlement != nullptr && settlement->phase == VisitPhase::Defending && ableColonists > 0 && !townUnaware(settlement->id)) {
             startAssault(*settlement, rules);
         }
         return;
@@ -631,6 +633,13 @@ void Sim::stepAssault() {
             continue;
         }
         const CellPos at = cellOf(reg.get<Position>(e));
+        if (reg.all_of<StoryChief>(e)) {
+            // Whoever leads them doesn't run from their own houses.
+            Fighter& stays = reg.get<Fighter>(e);
+            stays.mode = FightMode::Fight;
+            stays.hasGoal = false;
+            continue;
+        }
         if (at.x <= 2 || at.y <= 2 || at.x >= map_.width() - 3 || at.y >= map_.height() - 3) {
             raids_->leaveMap(e);
         }

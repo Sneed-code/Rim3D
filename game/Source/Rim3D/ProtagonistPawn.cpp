@@ -1,37 +1,49 @@
 #include "ProtagonistPawn.h"
 #include "FrameCost.h"
+#include "ExecutionSubsystem.h"
 #include "GroundMarkerSubsystem.h"
+#include "MartialSubsystem.h"
+#include "AbilitySubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Components/InputComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "Misc/ConfigCacheIni.h"
+#include "RenderingThread.h"
 
 #include "FightSubsystem.h"
 #include "GunRangeSubsystem.h"
 #include "FreeHandSubsystem.h"
 #include "HandsOnSubsystem.h"
 #include "KeyBindings.h"
+#include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "StarshipSubsystem.h"
+#include "WeaponDrawSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Gait.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
@@ -62,6 +74,77 @@ namespace
 			GProtagonistMouseTurn->Set(Saved, ECVF_SetByGameSetting);
 		}
 	}
+	TAutoConsoleVariable<int32> GProtagonistFirstPerson(TEXT("FirstPerson.On"), 0,
+		TEXT("1: the view is from the eyes of the colonist you play (Caps Lock, docs/design/first-person.md); 0 from behind."));
+	TAutoConsoleVariable<float> GProtagonistFirstPersonFov(TEXT("FirstPerson.Fov"), AProtagonistPawn::kDefaultFirstPersonFov,
+		TEXT("First person's field of view, degrees across (70 to 110)."));
+	TAutoConsoleVariable<float> GProtagonistFirstPersonMotion(TEXT("FirstPerson.Motion"), 1.0f,
+		TEXT("How much the gun and the view move with the body in first person: 0 still, 1 as made, up to 1.5."));
+	bool bProtagonistFirstPersonLoaded = false;
+	void ProtagonistLoadFirstPerson()
+	{
+		if (bProtagonistFirstPersonLoaded || !GConfig)
+		{
+			return;
+		}
+		bProtagonistFirstPersonLoaded = true;
+		bool bOn = false;
+		if (GConfig->GetBool(ProtagonistControlsSection, TEXT("FirstPerson"), bOn, GGameUserSettingsIni))
+		{
+			GProtagonistFirstPerson->Set(bOn ? 1 : 0, ECVF_SetByGameSetting);
+		}
+		float Saved = 0.0f;
+		if (GConfig->GetFloat(ProtagonistControlsSection, TEXT("FirstPersonFov"), Saved, GGameUserSettingsIni) && Saved > 0.0f)
+		{
+			GProtagonistFirstPersonFov->Set(Saved, ECVF_SetByGameSetting);
+		}
+		if (GConfig->GetFloat(ProtagonistControlsSection, TEXT("FirstPersonMotion"), Saved, GGameUserSettingsIni))
+		{
+			GProtagonistFirstPersonMotion->Set(Saved, ECVF_SetByGameSetting);
+		}
+	}
+	void ProtagonistSaveFirstPerson(const TCHAR* Key, float Value)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(ProtagonistControlsSection, Key, Value, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+	// First person draws what is nearer than the engine's usual 10 cm: a gun's rear sight, a sleeve.
+	constexpr float ProtagonistNearClipCm = 2.0f;
+	float GProtagonistNearClipWas = -1.0f;
+	void ProtagonistNearClip(bool bClose)
+	{
+		if (bClose == (GProtagonistNearClipWas > 0.0f))
+		{
+			return;
+		}
+		FlushRenderingCommands();
+		if (bClose)
+		{
+			GProtagonistNearClipWas = GNearClippingPlane;
+			GNearClippingPlane = FMath::Min(GNearClippingPlane, ProtagonistNearClipCm);
+		}
+		else
+		{
+			GNearClippingPlane = GProtagonistNearClipWas;
+			GProtagonistNearClipWas = -1.0f;
+		}
+	}
+	// The eyes over the joint under the neck, and ahead of it (cm at height 1): as colony::fp::step hangs the body under them.
+	constexpr double ProtagonistEyeOverNeck = 17.0;
+	constexpr double ProtagonistEyeBeforeNeck = 10.5;
+	// The view takes this long to follow the animated head up and down, and to the sides (seconds).
+	constexpr float ProtagonistEyeRiseSeconds = 0.11f;
+	constexpr float ProtagonistEyeSideSeconds = 0.16f;
+	// The eyes never lean out further than this from over the feet (cm), so a wall is never looked into; and stay this far off one.
+	constexpr double ProtagonistEyeLeanMost = 24.0;
+	constexpr double ProtagonistEyeWallGap = 9.0;
+	// Back into first person this long after what took the view out of it is over (seconds).
+	constexpr float ProtagonistFirstPersonWait = 0.35f;
+	// Aimed in first person the view narrows further than over the shoulder: the sight fills the middle.
+	constexpr float ProtagonistFirstPersonAimShare = 52.0f / 60.0f;
 	TAutoConsoleVariable<float> GProtagonistDepthOfField(TEXT("Look.DepthOfField"), 0.0f,
 		TEXT("The third person camera's cinematic depth of field: the lens f-stop, focused on the colonist (lower blurs the distance more; 0 turns it off). Fades out while aiming and in first person."));
 	// The sprint and walk toggles belong to the player, not the body: they carry over to the next colonist taken over.
@@ -72,6 +155,8 @@ namespace
 	constexpr float ProtagonistZoomPerNotch = 0.85f;
 	// How quickly the body gets up to speed and stops, per second (higher is snappier).
 	constexpr float ProtagonistAcceleration = 12.0f;
+	// A sprint interrupted by shooting has this long to be taken up by the sim again before a breather turns the key off (s).
+	constexpr float ProtagonistShotSprintBack = 0.5f;
 	/** The local walk is swept in pieces no longer than this (metres): a slow frame's long step goes as far as fits, up to
 	 *  the face, instead of standing still because the whole step would end inside it (PC smoke 2026-12-08: at 12 fps the
 	 *  body stopped 0.5 m short of a wall, so its push never reached the face and it never climbed; after a 0.4 s hitch it
@@ -83,8 +168,15 @@ namespace
 	constexpr float ProtagonistReconcileDistance = 1.0f;
 	// The camera never goes lower than this above the ground (cm).
 	constexpr double ProtagonistMinCameraHeight = 30.0;
+	// In a tunnel or cave it stays this far over the floor (cm): the ceiling's rock hangs down to 3.25 m (CaveRules "dug").
+	constexpr double ProtagonistUnderRock = 305.0;
+	constexpr float ProtagonistUnderRockEase = 12.0f;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
+	/** On a train the camera stands this far off, over the carriages (cm; docs/design/railway.md "Riding"): there is no room inside. */
+	constexpr float ProtagonistTrainArm = 1300.0f;
+	constexpr double ProtagonistTrainLift = 180.0;
+	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
 	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
 	constexpr double ProtagonistEyeForward = 12.0;
@@ -130,6 +222,7 @@ namespace
 	constexpr double ProtagonistFollowTeleport = 500.0;
 	// The engine's default vignette, which the pulses add to.
 	constexpr float ProtagonistBaseVignette = 0.4f;
+	constexpr int32 ProtagonistBlurFps = 60;
 	// Walking through one of its own sword swings the feet only shuffle (not a glide).
 	constexpr float ProtagonistSwingShuffleSpeed = 0.9f;  // m/s: the feet through a sword attack (60% of the old 1.5 m/s walk)
 	// Elden Ring's fight camera (sneed 2026-11-29: "the camera as I fight feels wrong, it's not like Elden Ring"), with
@@ -219,6 +312,31 @@ colony::Gait AProtagonistPawn::GetGait() const
 	return bSprinting ? colony::Gait::Sprint : (bWalking ? colony::Gait::Walk : colony::Gait::Run);
 }
 
+void AProtagonistPawn::NoteOwnShot()
+{
+	if (!bScriptedShotSlow && !Rim3DKeys::IsShotSlowEnabled())
+	{
+		return;
+	}
+	ShotSlowPace = 1.0f - (bScriptedShotSlow ? 0.75f : Rim3DKeys::GetShotSlowShare());
+	ShotSlowSeconds = bScriptedShotSlow ? 0.4f : Rim3DKeys::GetShotSlowSeconds();
+	ShotSlowLeft = ShotSlowSeconds;
+}
+
+void AProtagonistPawn::KeepShotSlow()
+{
+	if (ShotSlowLeft <= 0.0f)
+	{
+		return;
+	}
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	if (View && !View->reloading && View->ammoLeft != 0 && HasGunDrawn())
+	{
+		ShotSlowLeft = ShotSlowSeconds;
+	}
+}
+
 float AProtagonistPawn::GetMouseTurn()
 {
 	ProtagonistLoadMouseTurn();
@@ -269,7 +387,7 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
-		if (View->traverse.kind != colony::TraverseKind::None || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
 		}
@@ -455,7 +573,7 @@ void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
 		return;
 	}
 	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
-	if (!View || View->traverse.kind != colony::TraverseKind::None || bClimbing || bSimLed)
+	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || bClimbing || bSimLed)
 	{
 		return;
 	}
@@ -511,6 +629,14 @@ void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPositio
 	SnapCamera();
 }
 
+void AProtagonistPawn::CarryOver(colony::Entity NewThing, const FVector2D& ShiftM)
+{
+	Thing = NewThing;
+	Position += ShiftM;
+	JetTarget += ShiftM;
+	SteerStairs = colony::kNoEntity;
+}
+
 void AProtagonistPawn::SetScriptedInput(double Right, double Forward, bool bWalk, bool bSprint)
 {
 	bScripted = true;
@@ -524,12 +650,17 @@ void AProtagonistPawn::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("player pawn");
 	Super::Tick(DeltaTime);
+	DeltaTime = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);
 
 	double Right = 0.0;
 	double Forward = 0.0;
 	bool bWalk = false;
 	bSprinting = false;
 	bWalking = false;
+	if (const USimSubsystem* ShotBridge = GetBridge(); ShotBridge && ShotBridge->GetSpeed() != 0)
+	{
+		ShotSlowLeft = FMath::Max(-10.0f, ShotSlowLeft - DeltaTime);
+	}
 	if (bScripted)
 	{
 		Right = ScriptRight;
@@ -557,7 +688,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 		}
 		// Out of stamina the sprint key turns off (the sim has already turned the sprint into a run) and stays off until
 		// pressed again (sneed 2026-11-30: "make sure the toggle-to run turns off when stamina reaches 0 so it doesn't perma
-		// drain it"). Within one step's drain of empty counts as empty, and so does the sim already running us out of breath
+		// drain it"). Shooting only interrupts a sprint: it goes on once the slowing is over, unless the stamina is gone. Within one step's drain of empty counts as empty, and so does the sim already running us out of breath
 		// while the key still says sprint: either way the key no longer asks the sim to sprint on a sliver of stamina.
 		if (IsSprintToggleOn())
 		{
@@ -565,11 +696,16 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			{
 				const colony::ThingView* StaminaMe = StaminaBridge->GetCurrentSnapshot().find(Thing);
 				if (StaminaMe && StaminaBridge->GetCurrentSnapshot().souls &&
-					(StaminaMe->stamina <= ProtagonistSprintEmptyShare || (StaminaMe->breathing && StaminaMe->gait != colony::Gait::Sprint)))
+					(StaminaMe->stamina <= ProtagonistSprintEmptyShare || (StaminaMe->breathing && StaminaMe->gait != colony::Gait::Sprint && ShotSlowLeft < -ProtagonistShotSprintBack)))
 				{
 					SetSprintToggle(false);
 				}
 			}
+		}
+		// Caps Lock (sneed 2026-12-27): first person or third, whatever is in the hands.
+		if (WasPressed(PC, ERim3DAction::ToggleView) && !Rim3DKeys::AreGameKeysBlocked())
+		{
+			ToggleFirstPerson();
 		}
 		bWalk = IsWalkToggleOn();
 		// Sprint is a toggle (sneed 2026-11-17): on until pressed again, and it stays on when you take over another colonist.
@@ -640,7 +776,19 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			Look(bFocusLocked && !bFirstPerson ? 0.0f : MouseX * Turn, bMeleeLock ? 0.0f : MouseY * Turn);
 		}
 	}
-	bWalking = bWalk && !bSprinting;
+	bool bShotWalk = false;
+	if (IsShotSlowed())
+	{
+		// Shooting slows you down: no sprint, and the walk's legs where that pace is nearer to a walk than to a run.
+		bSprinting = false;
+		if (const USimSubsystem* PaceBridge = GetBridge(); PaceBridge && PaceBridge->GetSim())
+		{
+			const colony::GaitRules& Paces = PaceBridge->GetSim()->gaitRules();
+			const float RunShare = Paces.factor(colony::Gait::Run);
+			bShotWalk = ShotSlowPace * RunShare < 0.5f * (RunShare + Paces.factor(colony::Gait::Walk));
+		}
+	}
+	bWalking = (bWalk || bShotWalk) && !bSprinting;
 	if (Thing != colony::kNoEntity)
 	{
 		FollowFocus(DeltaTime);
@@ -666,9 +814,12 @@ void AProtagonistPawn::Tick(float DeltaTime)
 			&& !(View->shield.valid() && !View->shieldSlung);
 	}
 	bAimHeld = bWantAim;
-	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, DeltaTime, ProtagonistAimBlendPerSecond);
+	// The view and the gun coming up keep up with the hand however slow the world is (focus).
+	const float OwnDelta = Rim3DSlowTime::OwnSeconds(GetWorld(), DeltaTime);
+	AimBlend = FMath::FInterpConstantTo(AimBlend, bAimHeld ? 1.0f : 0.0f, OwnDelta, ProtagonistAimBlendPerSecond);
 	RollFollow = FMath::FInterpConstantTo(RollFollow, bRollingNow ? 1.0f : 0.0f, DeltaTime, ProtagonistRollFollowPerSecond);
-	CameraDelta = DeltaTime;
+	CameraDelta = OwnDelta;
+	UpdateFirstPerson(OwnDelta);
 	UpdateCamera();
 	CameraDelta = 0.0f;
 }
@@ -770,7 +921,7 @@ void AProtagonistPawn::FollowFocus(float DeltaTime)
 
 bool AProtagonistPawn::IsBodyHiddenInView() const
 {
-	return bScopeView;
+	return bScopeView || (bFirstPerson && bRollingNow);
 }
 
 float AProtagonistPawn::GetFieldOfView() const
@@ -790,6 +941,7 @@ float AProtagonistPawn::GetMotionBlurAmount() const
 
 void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float DeltaTime)
 {
+	WantedStep = FVector2D::ZeroVector;
 	const USimSubsystem* Bridge = GetBridge();
 	if (!Bridge || !Bridge->GetSim())
 	{
@@ -824,7 +976,8 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	{
 		// Ground and slope slow the walk the way they slow every pawn (the sim's own numbers).
 		const float Factor = colony::walkSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y),
-			static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
+			static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y)) *
+			colony::footingSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y), static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
 		// ... and so do load, worn weight and hunger (a starving colonist walks at 75%): the sim's own factor.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Thing);
 		const float SimFactor = Self ? FMath::Clamp(Self->moveFactor, 0.05f, 2.0f) : 1.0f;
@@ -832,15 +985,27 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// (40%, 140%, 210%).
 		const colony::GaitRules& Gaits = Bridge->GetSim()->gaitRules();
 		float Speed = CruiseSpeed * Gaits.factor(bSprinting ? colony::Gait::Sprint : (bWalk || bCrouched ? colony::Gait::Walk : colony::Gait::Run));
+		// Shooting slows you down (sneed 2026-12-28): walking, running and sprinting all come down to one pace.
+		if (IsShotSlowed())
+		{
+			Speed = FMath::Min(Speed, CruiseSpeed * Gaits.factor(colony::Gait::Run) * ShotSlowPace);
+		}
 		// Through one of its own sword attacks the feet only shuffle (PC recording 2026-11-29: a heavy started from a sprint
 		// slid on at 5.5 m/s right past the enemy, the swing playing over a glide). A running attack's own clip carries it.
 		if (Self && Self->meleeKind != 255 && Self->meleePhase != colony::MeleePhase::Ready)
 		{
-			Speed = FMath::Min(Speed, ProtagonistSwingShuffleSpeed);
+			// "Move while attacking" (sneed 2026-12-27): asked for in full, the sim lets through what the attack allows.
+			Speed = Self->meleeWalks ? FMath::Min(Speed, CruiseSpeed * Gaits.factor(colony::Gait::Run)) : FMath::Min(Speed, ProtagonistSwingShuffleSpeed);
+		}
+		// Whirling, at the share of a run that the move allows (docs/design/martial-arts.md).
+		if (const colony::MartialView* Whirl = UMartialSubsystem::Find(Bridge->GetCurrentSnapshot(), Thing); Whirl && Whirl->pace > 0.0f)
+		{
+			Speed = CruiseSpeed * Gaits.factor(colony::Gait::Run) * Whirl->pace;
 		}
 		Target = Wanted * Speed * Factor * SimFactor;
 	}
 	TargetSpeed = static_cast<float>(Target.Size());
+	WantedStep = Target / colony::kStepsPerRealSecondAt1x;
 	if (bSimLed)
 	{
 		// Hanging or in cover: the sim moves the body; the keys are sent as the way to go.
@@ -1005,14 +1170,198 @@ void AProtagonistPawn::Zoom(float Notches)
 		{
 			return;
 		}
+		// Something held with the mind: the wheel brings it nearer or sends it off (docs/design/abilities.md).
+		if (UAbilitySubsystem* Abilities = World->GetSubsystem<UAbilitySubsystem>(); Abilities && Abilities->HandleWheel(Notches))
+		{
+			return;
+		}
 	}
 	ArmLength = FMath::Clamp(ArmLength * FMath::Pow(ProtagonistZoomPerNotch, Notches), kMinArm, kMaxArm);
 }
 
-void AProtagonistPawn::SetFirstPerson(bool /*bFirst*/)
+bool AProtagonistPawn::IsFirstPersonWanted()
 {
-	bFirstPerson = false;
+	ProtagonistLoadFirstPerson();
+	return GProtagonistFirstPerson.GetValueOnGameThread() != 0;
+}
+
+void AProtagonistPawn::SetFirstPerson(bool bFirst)
+{
+	ProtagonistLoadFirstPerson();
+	GProtagonistFirstPerson->Set(bFirst ? 1 : 0, ECVF_SetByGameSetting);
+	FirstPersonOutFor = ProtagonistFirstPersonWait;
+	UpdateFirstPerson(0.0f);
 	SnapCamera();
+}
+
+void AProtagonistPawn::ToggleFirstPerson()
+{
+	const bool bFirst = !IsFirstPersonWanted();
+	SetFirstPerson(bFirst);
+	if (GConfig)
+	{
+		GConfig->SetBool(ProtagonistControlsSection, TEXT("FirstPerson"), bFirst, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+float AProtagonistPawn::GetFirstPersonFov()
+{
+	ProtagonistLoadFirstPerson();
+	return FMath::Clamp(GProtagonistFirstPersonFov.GetValueOnGameThread(), 60.0f, 120.0f);
+}
+
+void AProtagonistPawn::SetFirstPersonFov(float Degrees)
+{
+	ProtagonistLoadFirstPerson();
+	GProtagonistFirstPersonFov->Set(FMath::Clamp(Degrees, 60.0f, 120.0f), ECVF_SetByGameSetting);
+	ProtagonistSaveFirstPerson(TEXT("FirstPersonFov"), GetFirstPersonFov());
+}
+
+float AProtagonistPawn::GetFirstPersonMotion()
+{
+	ProtagonistLoadFirstPerson();
+	return FMath::Clamp(GProtagonistFirstPersonMotion.GetValueOnGameThread(), 0.0f, 1.5f);
+}
+
+void AProtagonistPawn::SetFirstPersonMotion(float Share)
+{
+	ProtagonistLoadFirstPerson();
+	GProtagonistFirstPersonMotion->Set(FMath::Clamp(Share, 0.0f, 1.5f), ECVF_SetByGameSetting);
+	ProtagonistSaveFirstPerson(TEXT("FirstPersonMotion"), GetFirstPersonMotion());
+}
+
+bool AProtagonistPawn::CanFirstPerson() const
+{
+	const UWorld* World = GetWorld();
+	const USimSubsystem* Bridge = GetBridge();
+	const UProtagonistSubsystem* Protagonist = World ? World->GetSubsystem<UProtagonistSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || Thing == colony::kNoEntity || bFrozen || !Protagonist || !Protagonist->IsDirectMode())
+	{
+		return false;
+	}
+	const colony::ThingView* Me = Bridge->GetCurrentSnapshot().find(Thing);
+	if (!Me || Me->dead || Me->downed || Me->asleep || Me->knockedDown || Me->swimming || Me->riding != 0 || Me->flying.on ||
+		Me->gliding.open > 0.0f || Me->levitation.on || Me->hang.on || Me->carriedBy != colony::kNoEntity || Me->meleeFinisher != 0 ||
+		Me->executing != colony::kNoEntity || Me->executedBy != colony::kNoEntity)
+	{
+		return false;
+	}
+	const colony::Sim* Sim = Bridge->GetSim();
+	if (Sim->things().registry().valid(Thing) && Sim->melee().executing(Thing))
+	{
+		return false;
+	}
+	// The free hand has its own view from the eyes (J).
+	if (const UFreeHandSubsystem* FreeHand = World->GetSubsystem<UFreeHandSubsystem>(); FreeHand && FreeHand->IsOn())
+	{
+		return false;
+	}
+	const USimPawnSubsystem* Pawns = World->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Drawn = Pawns ? Pawns->FindPawn(Thing) : nullptr;
+	// A body that can be looked out of: its head folds away and its arms take the gun.
+	const USkeletalMeshComponent* Mesh = Drawn ? Drawn->GetMakeHumanMesh() : nullptr;
+	return Mesh && !Drawn->IsRagdoll() && Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) != nullptr;
+}
+
+void AProtagonistPawn::UpdateFirstPerson(float DeltaTime)
+{
+	const bool bWas = bFirstPerson;
+	if (!IsFirstPersonWanted() || !CanFirstPerson())
+	{
+		bFirstPerson = false;
+		FirstPersonOutFor = 0.0f;
+	}
+	else if (!bFirstPerson)
+	{
+		FirstPersonOutFor += DeltaTime;
+		bFirstPerson = FirstPersonOutFor >= ProtagonistFirstPersonWait || !bFirstPersonBefore;
+	}
+	if (bFirstPerson != bWas)
+	{
+		bFirstPersonBefore = true;
+		bEyeValid = false;
+		bSmoothFeetValid = false;
+	}
+	ProtagonistNearClip(bFirstPerson);
+}
+
+void AProtagonistPawn::EndPlay(const EEndPlayReason::Type Reason)
+{
+	ProtagonistNearClip(false);
+	Super::EndPlay(Reason);
+}
+
+FVector AProtagonistPawn::FirstPersonEye(const FVector& Feet, double BodyScale)
+{
+	// Where the neck is over the feet as the body was last animated, before first person moved it: standing, crouched, lying,
+	// stepping up. Smoothed, so a step is felt and not shaken; turned with the look, so it never trails a turn.
+	FVector Want(0.0, 0.0, kEyeHeight * BodyScale);
+	bool bLow = false;
+	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Drawn = Pawns && Thing != colony::kNoEntity ? Pawns->FindPawn(Thing) : nullptr;
+	const USkeletalMeshComponent* Mesh = Drawn ? Drawn->GetMakeHumanMesh() : nullptr;
+	const FRotator Facing(0.0, Yaw, 0.0);
+	if (const UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr)
+	{
+		FFirstPersonBodyRead Read;
+		FVector Neck = FVector::ZeroVector;
+		if (Anim->GetFirstPersonRead(Read))
+		{
+			Neck = Mesh->GetComponentTransform().TransformPosition(Read.Neck);
+		}
+		else
+		{
+			Neck = Mesh->GetSocketLocation(TEXT("neck_01"));
+		}
+		const FVector Off = Facing.UnrotateVector(Neck - Drawn->GetActorLocation());
+		if (Off.Size() < 260.0)
+		{
+			Want = Off + FVector(ProtagonistEyeBeforeNeck, 0.0, ProtagonistEyeOverNeck) * BodyScale;
+			bLow = Want.Z < 80.0 * BodyScale;  // lying: the head is far ahead of the middle of the body
+		}
+	}
+	if (!bLow)
+	{
+		const FVector2D Lean = FVector2D(Want.X, Want.Y).GetClampedToMaxSize(ProtagonistEyeLeanMost * BodyScale);
+		Want.X = Lean.X;
+		Want.Y = Lean.Y;
+	}
+	if (!bEyeValid)
+	{
+		EyeOffset = Want;
+		bEyeValid = true;
+	}
+	else if (CameraDelta > 0.0f)
+	{
+		const double Rise = 1.0 - FMath::Exp(-CameraDelta / ProtagonistEyeRiseSeconds);
+		const double Side = 1.0 - FMath::Exp(-CameraDelta / ProtagonistEyeSideSeconds);
+		EyeOffset = FVector(FMath::Lerp(EyeOffset.X, Want.X, Side), FMath::Lerp(EyeOffset.Y, Want.Y, Side), FMath::Lerp(EyeOffset.Z, Want.Z, Rise));
+	}
+	FVector Eye = Feet + Facing.RotateVector(EyeOffset);
+	// Close to a wall the eyes stay on this side of it.
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::ThingView* Me = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
+	if (Me)
+	{
+		const FVector From(Feet.X, Feet.Y, Eye.Z);
+		const FVector Way = (Eye - From).GetSafeNormal2D();
+		if (!Way.IsNearlyZero())
+		{
+			const FVector Origin = Bridge->GetWorldOrigin();
+			const FVector A = (From - Origin) / 100.0;
+			const FVector B = (Eye + Way * ProtagonistEyeWallGap - Origin) / 100.0;
+			const colony::TraceHit Hit = Bridge->GetSim()->combat().trace(static_cast<float>(A.X), static_cast<float>(A.Y), static_cast<float>(A.Z),
+				static_cast<float>(B.X), static_cast<float>(B.Y), static_cast<float>(B.Z), Me->level, Thing,
+				colony::CellPos{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level}, false);
+			if (Hit.kind != colony::ProjectileHitKind::None)
+			{
+				const double Free = FMath::Max(0.0, FVector::Dist2D(Origin + FVector(Hit.x, Hit.y, Hit.z) * 100.0, From) - ProtagonistEyeWallGap);
+				Eye = From + Way * FMath::Min(Free, FVector::Dist2D(Eye, From));
+			}
+		}
+	}
+	return Eye;
 }
 
 void AProtagonistPawn::SnapCamera()
@@ -1036,6 +1385,14 @@ void AProtagonistPawn::SetSimPosition(const FVector2D& SimPosition)
 {
 	Position = SimPosition;
 	Velocity = FVector2D::ZeroVector;
+}
+
+void AProtagonistPawn::BlinkTo(const FVector2D& SimPosition, int32 InLevel)
+{
+	Position = SimPosition;
+	Level = InLevel;
+	bClimbing = false;
+	SnapCamera();
 }
 
 void AProtagonistPawn::FollowSim(const FVector2D& SimPosition, int32 SimLevel, bool bSimClimbing, bool bInSimLed)
@@ -1158,7 +1515,7 @@ void AProtagonistPawn::UpdateCamera()
 	EffectiveArm = ArmLength;
 	if (bFirstPerson)
 	{
-		Location = Eye;
+		Location = FirstPersonEye(Feet, BodyScale);
 		EffectiveArm = 0.0f;
 	}
 	else
@@ -1166,6 +1523,10 @@ void AProtagonistPawn::UpdateCamera()
 		// Aimed (over the shoulder): the camera comes in close behind and to the right of the colonist.
 		const FVector Pivot = SmoothFeet + FVector(0.0, 0.0, ProtagonistPivotHeight * BodyScale);
 		EffectiveArm = FMath::Lerp(ArmLength, FMath::Min(ArmLength, ProtagonistAimArm), Blend) * FMath::Lerp(1.0f, ProtagonistExecuteArmShare, ExecBlend);
+		// Under a glider (docs/design/gliders.md): further back, so the wing overhead is in the view.
+		const USimPawnSubsystem* GlidePawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* GlideActor = GlidePawns && Thing != colony::kNoEntity ? GlidePawns->FindPawn(Thing) : nullptr;
+		EffectiveArm *= FMath::Lerp(1.0f, ProtagonistGliderArm, FMath::SmoothStep(0.0f, 1.0f, GlideActor ? GlideActor->GetGliderWeight() : 0.0f));
 		const FVector Right = FRotator(0.0, Yaw, 0.0).RotateVector(FVector::RightVector);
 		// A gun may ask for its own shoulder offset (guns.json "aimCamera": the rocket launcher sits in front of the
 		// usual one); it eases over when the gun changes.
@@ -1198,14 +1559,58 @@ void AProtagonistPawn::UpdateCamera()
 			EffectiveArm = ArmLength * ProtagonistStarshipArm;
 			Location = ShipMiddle + FVector(0.0, 0.0, ProtagonistStarshipLift) - Look.Vector() * EffectiveArm;
 		}
+		if (const colony::ThingView* const Passenger = Bridge->GetCurrentSnapshot().find(Thing); Passenger && colony::rideOnTrain(Passenger->riding))
+		{
+			EffectiveArm = FMath::Max(ArmLength * 2.0f, ProtagonistTrainArm);
+			Location = Pivot + FVector(0.0, 0.0, ProtagonistTrainLift) - Look.Vector() * EffectiveArm;
+		}
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
-		if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
+		// In the insect lair (docs/design/insect-lair.md) the camera comes in as far as the walls and the ceiling leave it room.
+		const FVector PivotM = (Pivot - Bridge->GetWorldOrigin()) / 100.0;
+		const auto InLair = [&Map](const FVector& P)
+		{
+			const float X = static_cast<float>(P.X);
+			const float Y = static_cast<float>(P.Y);
+			const colony::InsectLair& Lair = Map.lair();
+			return Lair.in(X, Y) > 0.3f && Lair.pastSeam(X, Y) > -0.5f && P.Z < Lair.ceilingAt(X, Y) - 0.2f && P.Z > Lair.floorAt(X, Y) - 0.5f;
+		};
+		if (Map.hasDeepLevel() && InLair(PivotM))
+		{
+			FVector Free = Pivot;
+			for (int32 Step = 1; Step <= 24; ++Step)
+			{
+				const FVector At = FMath::Lerp(Pivot, Location, Step / 24.0);
+				const FVector AtM = (At - Bridge->GetWorldOrigin()) / 100.0;
+				if (Map.lair().pastSeam(static_cast<float>(AtM.X), static_cast<float>(AtM.Y)) > -0.5f && !InLair(AtM))
+				{
+					break;
+				}
+				Free = At;
+			}
+			Location = Free;
+			const float X = static_cast<float>((Location.X - Bridge->GetWorldOrigin().X) / 100.0);
+			const float Y = static_cast<float>((Location.Y - Bridge->GetWorldOrigin().Y) / 100.0);
+			Location.Z = FMath::Max(Location.Z, Bridge->GetWorldOrigin().Z + Map.lair().floorAt(X, Y) * 100.0 + ProtagonistMinCameraHeight);
+		}
+		else if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
 			Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))  // the land past the edge (outland.md)
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
-			Location.Z = FMath::Max(Location.Z, GroundZ + ProtagonistMinCameraHeight);
+			// Under a mountain: not up in the ceiling's rock, nor lower than what it looks at. Eased, so nothing jumps at a mouth.
+			const auto UnderRock = [&Map](const FVector& P)
+			{
+				const colony::CellPos Cell{FMath::FloorToInt32(P.X), FMath::FloorToInt32(P.Y), 0};
+				return Map.onGround(Cell) && Map.roof(Cell) == colony::Roof::Thick && Map.terrain(Cell) != colony::Terrain::Rock;
+			};
+			float WantDrop = 0.0f;
+			if (UnderRock(Local) && UnderRock(PivotM) && Pivot.Z < GroundZ + colony::Map::kRockBlockM * 100.0)  // and not over the mountain
+			{
+				WantDrop = static_cast<float>(FMath::Max(0.0, Location.Z - FMath::Max(GroundZ + ProtagonistUnderRock, Pivot.Z)));
+			}
+			RockOverDrop = FMath::FInterpTo(RockOverDrop, WantDrop, CameraDelta, ProtagonistUnderRockEase);
+			Location.Z = FMath::Max(Location.Z - RockOverDrop, GroundZ + ProtagonistMinCameraHeight);
 		}
 	}
 	// A scoped gun (the bolt-action rifle) fully aimed: straight to the scope, never a first-person view of the arms or
@@ -1220,7 +1625,7 @@ void AProtagonistPawn::UpdateCamera()
 		}
 	}
 	bScopeView = bScopeAllowed && ScopeFov > 0.0f && bAimHeld && AimBlend >= ProtagonistScopeAt;
-	if (bScopeView)
+	if (bScopeView && !bFirstPerson)
 	{
 		Location = Eye;
 		EffectiveArm = 0.0f;
@@ -1239,11 +1644,24 @@ void AProtagonistPawn::UpdateCamera()
 		Location = FreeHandEyeNow;
 		EffectiveArm = 0.0f;
 	}
-	SetActorLocationAndRotation(Location, Look);
+	// The player's own execution is seen from where it shows best (docs/design/executions.md).
+	FRotator View = Look;
+	const float RestFov = bFirstPerson ? GetFirstPersonFov() : ProtagonistNormalFov;
+	float AimFov = UShooterFeelSubsystem::GetAimFov() * (bFirstPerson ? ProtagonistFirstPersonAimShare : 1.0f);
+	if (const UWeaponDrawSubsystem* ViewWeapons = bFirstPerson && GetWorld() ? GetWorld()->GetSubsystem<UWeaponDrawSubsystem>() : nullptr)
+	{
+		AimFov = FMath::Lerp(RestFov, AimFov, ViewWeapons->GetViewAimZoom());
+	}
+	float ViewFov = FMath::Lerp(RestFov, AimFov, Blend);
+	if (UExecutionSubsystem* Executions = UExecutionSubsystem::Get(GetWorld()); Executions && !bScopeView && !bFreeHandView)
+	{
+		Executions->BlendCamera(Location, View, ViewFov, CameraDelta);
+	}
+	SetActorLocationAndRotation(Location, View);
 
 	// The field of view narrows while aiming, and the camera is nudged by the gun's kick, the shake and a roll (the aim
 	// above is not: the crosshair stays where the bullet goes).
-	Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(ProtagonistNormalFov, UShooterFeelSubsystem::GetAimFov(), Blend));
+	Camera->SetFieldOfView(bScopeView ? ScopeFov : ViewFov);
 	if (UWorld* World = GetWorld())
 	{
 		if (UShooterFeelSubsystem* Feel = World->GetSubsystem<UShooterFeelSubsystem>())
@@ -1251,12 +1669,19 @@ void AProtagonistPawn::UpdateCamera()
 			const FCameraFeel& Nudge = Feel->GetCameraFeel();
 			// A sword fight: only a little of the gun's kicks and dips, and almost no blur (the body smeared in every swing).
 			const float FeelShare = IsMeleeCamera() ? ProtagonistMeleeFeelShare : 1.0f;
-			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(ProtagonistNormalFov, UShooterFeelSubsystem::GetAimFov(), Blend) + Nudge.FovAdd * FeelShare);
+			Camera->SetFieldOfView(bScopeView ? ScopeFov : FMath::Lerp(RestFov, AimFov, Blend) + Nudge.FovAdd * FeelShare);
 			Camera->SetRelativeRotation(Nudge.Rotation * FeelShare);
 			Camera->SetRelativeLocation(Nudge.Location * FeelShare);
 			FPostProcessSettings& PostProcess = Camera->PostProcessSettings;
 			PostProcess.bOverride_MotionBlurAmount = true;
 			PostProcess.MotionBlurAmount = IsMeleeCamera() ? FMath::Min(Nudge.MotionBlur, ProtagonistMeleeBlurMax) : Nudge.MotionBlur;
+			// A dash or a whirl smears by its own switch, in a sword fight's camera too (Feel.MoveBlur).
+			PostProcess.MotionBlurAmount = FMath::Max(PostProcess.MotionBlurAmount, 0.85f * Nudge.MoveBlur);
+			PostProcess.bOverride_MotionBlurMax = true;
+			PostProcess.MotionBlurMax = 5.0f + 7.0f * Nudge.MoveBlur;
+			// Unreal blurs as if a frame lasted 1/30 s, whatever the real frame rate; this is half of that.
+			PostProcess.bOverride_MotionBlurTargetFPS = true;
+			PostProcess.MotionBlurTargetFPS = Nudge.MoveBlur > 0.3f ? ProtagonistBlurFps / 2 : ProtagonistBlurFps;
 			PostProcess.bOverride_VignetteIntensity = true;
 			PostProcess.VignetteIntensity = ProtagonistBaseVignette + Nudge.Vignette;
 			PostProcess.bOverride_SceneFringeIntensity = true;

@@ -18,7 +18,7 @@ https://claude.ai/artifact/QXsccQCbcwoBLcugZisa6N. sneed will add more as they s
 Full width along the bottom, like RimWorld. Left to right:
 
 **Build** (RimWorld's Architect; the word is Build) · Work · Schedule · Assign · Animals · Mechs ·
-Wildlife · Research · Quests · World · **Storage** (new; was "Inventory"). Far right: the speed buttons (pause, 1, 2,
+Wildlife · Research · Quests · World · **Storage** (new; was "Inventory") · Blueprint · Colony · Character · Mounts. Far right: the speed buttons (pause, 1, 2,
 3), then the Factions and Menu icons. Keys and Tutorial (the learning helper) are entries of the Menu (sneed 2026-11-25). The date, time and weather sit just
 above the right end of the bar.
 
@@ -65,6 +65,7 @@ one shown fixed by the game's seed; `faction_unknown_*` for one without), and "Y
 | Animals | tame animals |
 | Mechs | robots |
 | Wildlife | wild animals on the map |
+| Mounts | your own mounts, and what else you could ride ([mount-calls.md](mount-calls.md)) |
 | Research | RimWorld's format (tree, info panel on the left, active project bar), in our own look |
 | Quests | Available / Active / Historical, made to look better |
 | World | the world map |
@@ -208,6 +209,10 @@ painted `build_<defname>` icon (sheets bld00-bld19; a building without one falls
 `crop_<name>` icon in the growing zone's crop picker (`Plant_Rice` is `crop_rice`; else the picture of its harvest), and
 the roof area and blueprint area tools theirs (`order_roof_area`, `order_no_roof_area`, `order_clear_roof_area`,
 `order_blueprint_area`).
+Since 2026-12-26 (4x4 sheets `fur1` to `gun`, 16 icons a picture) every talent has its own `talent_<defname>` and every ability its own
+`ability_<defname>` icon (the `icon` field of the def), every lineage a portrait `race_<defname>` (left of its button on the companions screen),
+every faction that trades or raids at least `faction_<defname>_1`, and the furniture, ship, oil, pipe, pole, pool, fishing and street
+buildings a `build_<defname>` icon. Weapons, armour with a model, turrets and explosive traps keep the picture of their own model.
 
 Each faction also shows its last three goodwill changes with why and the day ("Lately: -19 a caravan called (day 3)"),
 from the sim's goodwill log (`comms-console.md`). Build tiles fill their rows evenly (27 tiles: 9, 9, 9, not 13, 13, 1).

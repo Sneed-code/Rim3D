@@ -39,7 +39,9 @@ chunk that changed.
 
 `UProcDressSubsystem` draws them instanced, in regions of 128 m, and rebuilds a region when a chunk's version changes. A kind
 whose mesh is not in the project is skipped and named once in the log (`LogProcDress`). Small pieces fade out sooner and the
-smallest cast no shadow. Console: `ProcDress.Enable`, `ProcDress.CullM`.
+smallest cast no shadow. Console: `ProcDress.Enable`, `ProcDress.CullM`,
+`ProcDress.WindM` (how far vines and the like move). Forest pieces take a plant library model where one fits the spot and is held
+the same way (`dressPick`, `docs/design/plant-library.md`); the others keep their own mesh.
 Per-instance data: moss, wet, weather, tint (0 to 3).
 
 ## Houses in settlements
@@ -48,6 +50,8 @@ A walled-in faction's 3 x 3 base gets four long houses round the yard. The first
 `SettlementRules.houses`. `InteriorGen` plans walls, windows, doors, floors and furniture so that every room and every
 work place can be reached. Only furniture the game already has is placed. Clutter on tables, wall and ceiling fittings are
 in the plan but the sim has no thing for them yet. Tribes keep the simple rooms.
+
+Cave and mine pieces: `cave-kit.md`.
 
 ## Preview renders
 

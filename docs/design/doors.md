@@ -51,3 +51,10 @@ it. Walls stop it, and so does a door that is not open yet.
 A shutter's cells are drawn one by one, always at the same height, so they read as one sheet. It goes up behind the wall of the
 storey over it; with no wall there (the one-storey hangar), or with that storey cut away in the colony view, it rolls up
 under its own top edge instead of standing out in the air.
+
+
+### Doors two storeys high
+
+A def with `building.doorHead` (the upper half of the hangar's door) is a wall to the sim: it holds the ceiling and stands on the door under it. It has no state
+of its own: `ThingView::doorOpen` of a head is the one of the door below. In Unreal both leaves go up together and gather under the top of the head
+(`visual.doorLeaf.gatherZ`, metres above the piece's own foot).

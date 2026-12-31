@@ -4,6 +4,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/PlantLibrary.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/ProcDress.h"
 
 #include <doctest.h>
 
@@ -200,4 +201,71 @@ TEST_CASE("plant sites: a creek bank is wetter, a grove shadier, a beach saltier
     CHECK(far.shade < 0.1f);
     CHECK(PlantSites().empty());
     CHECK(PlantSites().at(1.0f, 1.0f, 0.7f).fertility == 0.7f);
+}
+
+TEST_CASE("plant library: ground cover knows open ground, shade and a forest's edge") {
+    const auto share = [](const std::map<std::string, int>& seen, const std::set<std::string>& kinds) {
+        int hit = 0;
+        int all = 0;
+        for (const auto& [id, n] : seen) {
+            all += n;
+            if (kinds.count(id) != 0) hit += n;
+        }
+        return all > 0 ? static_cast<float>(hit) / static_cast<float>(all) : 0.0f;
+    };
+    const auto open = plantLibCensus("GroundCoverOpen", kPlantLibGap, 80.0f);
+    const auto shade = plantLibCensus("GroundCoverShade", kPlantLibForest, 80.0f);
+    PlantSite border = kPlantLibGap;
+    border.shade = 0.35f;  // half under the trees
+    const auto edge = plantLibCensus("GroundCoverEdge", border, 80.0f, 0.0f, 7, PlantAge::Young);
+    CHECK(open.size() >= 3);
+    CHECK(shade.size() >= 5);
+    CHECK(edge.size() >= 5);
+    CHECK(share(open, {"MeadowHerbs"}) > 0.2f);
+    CHECK(share(shade, {"SeedlingCarpet"}) > 0.15f);
+    CHECK(share(shade, {"MeadowHerbs", "MatGrass", "TuftGrass"}) == 0.0f);
+    // The edge of a forest has trees in leaf to the ground; its deep inside does not.
+    CHECK(share(plantLibCensus("Plant_TreeTeak", kPlantLibGap, 200.0f), {"EdgeTree"}) > 0.2f);
+    CHECK(share(plantLibCensus("Plant_TreeTeak", kPlantLibForest, 200.0f), {"EdgeTree"}) == 0.0f);
+}
+
+TEST_CASE("plant library: what the forest hangs on its trees finds a model held the same way") {
+    MapSettings flat;
+    flat.width = 64;
+    flat.height = 64;
+    flat.seed = 5;
+    flat.flat = true;
+    const Map map(flat);
+    const Plants plants(map, plantLibDefs(), 5, "TropicalRainforest");
+    const PlantSites sites = PlantSites::from(map, plants, 26.0f, 2600.0f, false);
+    CHECK(std::string(dressDrawName(0)).empty());
+    CHECK(std::string(dressDrawName(200)).empty());
+    struct Want {
+        const char* name;
+        PlantAttach attach;
+    };
+    for (const Want& w : {Want{"LianaVine", PlantAttach::CanopyHang}, Want{"LianaVine", PlantAttach::TrunkSide}, Want{"Epiphyte", PlantAttach::TrunkSide}, Want{"FallenLog", PlantAttach::Ground},
+                          Want{"LeafLitterDecal", PlantAttach::Ground}}) {
+        ProcPiece piece;
+        for (uint8_t d = 1; d < 20; ++d) {
+            if (std::string(dressDrawName(d)) == w.name) piece.draw = d;
+        }
+        CHECK(piece.draw > 0);
+        piece.attach = w.attach;
+        int found = 0;
+        for (int i = 0; i < 200; ++i) {
+            piece.x = 4.0f + static_cast<float>(i % 20) * 2.7f;
+            piece.y = 4.0f + static_cast<float>(i / 20) * 5.1f;
+            piece.z = 1.0f + static_cast<float>(i % 7);
+            const PlantPick pick = dressPick(plantLibGame(), sites, piece, 7);
+            if (!pick.valid()) continue;
+            ++found;
+            CHECK(plantLibGame().species()[static_cast<size_t>(pick.species)].attach == w.attach);
+            CHECK(dressPick(plantLibGame(), sites, piece, 7).model == pick.model);
+        }
+        INFO(w.name);
+        CHECK(found > 150);
+    }
+    ProcPiece rock;
+    CHECK(!dressPick(plantLibGame(), sites, rock, 7).valid());
 }

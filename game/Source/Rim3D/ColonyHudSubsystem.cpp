@@ -1,4 +1,7 @@
 #include "ColonyHudSubsystem.h"
+
+#include "AbilityTuningSubsystem.h"
+#include "ActionBar.h"
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
 
@@ -24,6 +27,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
+#include "GliderSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
@@ -43,6 +47,7 @@
 #include "DebugScenes.h"
 
 #include "GraphicsOptionsSubsystem.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
@@ -97,7 +102,7 @@ namespace
 		TEXT("UI.LogBoxes"), 0, TEXT("1 logs each box's width (BOXWIDTH) and stops boxes holding their widths, to measure them."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorldAndArgs GHudTabCommand(
-		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint, Character); no name closes it."),
+		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint, Colony, Character, Mounts); no name closes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
@@ -222,6 +227,19 @@ void UColonyHudSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			else
 			{
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Start or load a game first."));
+			}
+		}
+		ImGui::EndChild();
+	});
+	// sneed 2026-12-29: every number of every spell and move, and what they spare (docs/design/ability-tuning.md).
+	AddSettingsPage(TEXT("Spells and moves"), [this](float Scale)
+	{
+		UAbilityTuningSubsystem* Powers = GetWorld() ? GetWorld()->GetSubsystem<UAbilityTuningSubsystem>() : nullptr;
+		if (ImGui::BeginChild("##PowersPage", ImVec2(680.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.62f)))
+		{
+			if (Powers)
+			{
+				Powers->Draw(Scale);
 			}
 		}
 		ImGui::EndChild();
@@ -418,6 +436,7 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::Blueprint: return TEXT("Blueprint");
 		case EHudTab::Colony: return TEXT("Colony");
 		case EHudTab::Character: return TEXT("Character");
+		case EHudTab::Mounts: return TEXT("Mounts");
 		default: return TEXT("");
 	}
 }
@@ -639,7 +658,7 @@ namespace
 	}
 }
 
-// -DebugSceneHop, the PC check of scenes loading inside the game: title, Debug > Gun range in this same game, F10 back
+// -DebugSceneHop, the PC check of scenes loading inside the game: title, the gun range in this same game, F10 back
 // to the title, then quit, with a picture of each and log lines. The stage lives in a static, so it surviving the level
 // loads shows it all happened in one process.
 void UColonyHudSubsystem::TickSceneHop()
@@ -764,7 +783,7 @@ void UColonyHudSubsystem::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("hud");
 	Super::Tick(DeltaTime);
-	// A scene started from the title screen's Debug page: F10 goes back to the title (docs/design/new-game.md).
+	// A test scene (DebugScenes.h): F10 goes back to the title (docs/design/new-game.md).
 	// Not cached: scenes load inside this game, so the command line changes while it runs.
 	if (!bLeavingDebugScene && DebugScenes::IsDebugScene())
 	{
@@ -944,6 +963,7 @@ void UColonyHudSubsystem::DrawHud(USimSubsystem& Bridge)
 		case EHudTab::Research: DrawResearchTab(Bridge, Scale); break;
 		case EHudTab::Inventory: DrawInventoryTab(Bridge, Scale); break;
 		case EHudTab::Colony: DrawColonyTab(Bridge, Scale); break;
+		case EHudTab::Mounts: DrawMountsTab(Bridge, Scale); break;
 		default: break;
 	}
 	DrawScreen(Bridge, Scale);
@@ -1069,10 +1089,6 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		for (int32 Index = 1; Index <= TabCount; ++Index)
 		{
 			const EHudTab Tab = static_cast<EHudTab>(Index);
-			if (Tab == EHudTab::Colony && Open != Tab && !Bridge.GetSim()->departments().unlocked())
-			{
-				continue;  // a handful of people need no departments
-			}
 			FString Label = TabLabel(Tab);
 			bool bEmber = false;
 			if (Tab == EHudTab::Quests && Quests)
@@ -1086,8 +1102,9 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 			{
 				ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::EmberDark());
 			}
-			// The tab's painted icon sits left of its label. The icon file keeps its old name "tab_inventory" for the Storage tab.
-			UTexture* TabIcon = HudIcons::Get(Tab == EHudTab::Inventory ? FString(TEXT("tab_inventory")) : TEXT("tab_") + FString(TabLabel(Tab)).ToLower(), TabHeight);
+			// The tab's painted icon sits left of its label. The icon file keeps its old name "tab_inventory" for the Storage tab;
+			// Mounts has none of its own yet.
+			UTexture* TabIcon = HudIcons::Get(Tab == EHudTab::Inventory ? FString(TEXT("tab_inventory")) : Tab == EHudTab::Mounts ? FString(TEXT("tab_animals")) : TEXT("tab_") + FString(TabLabel(Tab)).ToLower(), TabHeight);
 			const float TabWidth = TabIcon ? TabWidthFor(Label) : ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x + 2.0f * Style.FramePadding.x;
 			TabsWidth += TabWidth + Style.ItemSpacing.x;
 			if (TabIcon ? HudIcons::Button(TabIcon, Label + TEXT("##tab"), Open == Tab, ImVec2(TabWidth, TabHeight))
@@ -1121,8 +1138,9 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
-				case EHudTab::Colony: ColonyHud::Tip(TEXT("What is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
+				case EHudTab::Colony: ColonyHud::Tip(TEXT("Feasts and holidays, what is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
 				case EHudTab::Character: ColonyHud::Tip(FString::Printf(TEXT("Your own character: gear, health, skills and talents. Pauses the game (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile))); break;
+				case EHudTab::Mounts: ColonyHud::Tip(FString::Printf(TEXT("Your own mounts, and what else you could ride: call one, send it away, pick what the key calls (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CallMount))); break;
 				default: break;
 			}
 			ImGui::SameLine();
@@ -1317,6 +1335,11 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 			}
 			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
 			DrawDevSwitches(Width);
+			if (Row(TEXT("Gliders and parachutes...")))
+			{
+				GameMenuPage = 5;
+			}
+			ColonyHud::Tip(TEXT("Every number of the gliders and the wind they fly in, and a jump to try them"));
 			// Lip sync check (sneed 2026-12-14): the pawn you control says a recorded line; its mouth follows the sound.
 			const colony::Entity Speaker = DevSim ? DevSim->controlledPawn() : colony::kNoEntity;
 			if (Row(TEXT("Say a test line (lip sync)")) && Speaker != colony::kNoEntity)
@@ -1361,6 +1384,31 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		else if (GameMenuPage == 4)
 		{
 			DrawDevEventsPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 6)
+		{
+			DrawDevAbilitiesPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 7)
+		{
+			DrawDevWeaponsPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 5)
+		{
+			ColonyHud::Title(TEXT("Gliders and parachutes"));
+			ImGui::Separator();
+			if (UGliderSubsystem* Gliders = GetWorld()->GetSubsystem<UGliderSubsystem>())
+			{
+				if (Gliders->DrawSettings(Bridge, Width))
+				{
+					SetGameMenuOpen(false);
+				}
+			}
+			ImGui::Separator();
+			if (Row(TEXT("Back")) || bEsc)
+			{
+				GameMenuPage = 2;
+			}
 		}
 		else
 		{
@@ -1498,6 +1546,15 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 				ColonyHud::Tip((Level == 0 ? FString(TEXT("Look inside the ground floor")) : FString::Printf(TEXT("Look inside storey %d"), Level)) +
 					TEXT(". Everything above it is hidden, and you build there. Page Up and Page Down do the same."));
 			}
+			if (Sim.map().hasSkyLevel())
+			{
+				ImGui::SameLine(0.0f, 5.0f * Scale);
+				if (ColonyHud::Button(TEXT("Rocks##HudStoreyRocks"), Levels->GetViewLevel() == colony::Map::kSkyLevel) && Pawn)
+				{
+					Pawn->GoToTops();
+				}
+				ColonyHud::Tip(TEXT("Look at the floating mountains (Page Up from the highest storey)"));
+			}
 			if (ColonyHud::Button(bRoofs ? TEXT("Roofs on##HudRoofs") : TEXT("Roofs off##HudRoofs"), bRoofs))
 			{
 				Overseer->ToggleRoofs();
@@ -1565,7 +1622,7 @@ void UColonyHudSubsystem::UpdateHoverCell(USimSubsystem& Bridge)
 	{
 		return;
 	}
-	const FSimPick Pick = SimPicking::PickGroundFromRay(Bridge, Origin, Direction, ULevelsSubsystem::TopShownLevel(World));
+	const FSimPick Pick = SimPicking::PickGroundFromRay(Bridge, Origin, Direction, ULevelsSubsystem::LookedAtLevel(World));
 	if (Pick.Kind == ESimPickKind::Cell && Bridge.GetSim()->map().inBounds(Pick.Cell))
 	{
 		HoverCell = Pick.Cell;
@@ -1764,6 +1821,11 @@ void UColonyHudSubsystem::DrawInfoWindow(USimSubsystem& Bridge, float Scale)
 						if (const colony::Colonist* Colonist = Sim.colonistOf(View->id))
 						{
 							HudStatRow(TEXT("Age"), FString::FromInt(Colonist->age), Row);
+							const FString JobTitle = JobTitleText::Of(Sim, View->id);
+							if (!JobTitle.IsEmpty())
+							{
+								HudStatRow(TEXT("Job"), JobTitle, Row);
+							}
 							if (!Colonist->workGroup.empty())
 							{
 								HudStatRow(TEXT("Work group"), UTF8_TO_TCHAR(Colonist->workGroup.c_str()), Row);
@@ -1882,6 +1944,33 @@ void UColonyHudSubsystem::DrawSettings(USimSubsystem& Bridge, float Scale)
 		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("How fast the mouse turns the view when you play as a pawn."));
 		ImGui::Spacing();
 
+		// First person (docs/design/first-person.md): how wide it sees, and how much it moves.
+		float EyeFov = AProtagonistPawn::GetFirstPersonFov();
+		ImGui::SetNextItemWidth(260.0f * Scale);
+		if (ImGui::SliderFloat("First person: width of view", &EyeFov, 70.0f, 110.0f, "%.0f degrees"))
+		{
+			AProtagonistPawn::SetFirstPersonFov(EyeFov);
+		}
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Default##FirstPersonFov")))
+		{
+			AProtagonistPawn::SetFirstPersonFov(AProtagonistPawn::kDefaultFirstPersonFov);
+		}
+		int32 EyeMotion = FMath::RoundToInt32(AProtagonistPawn::GetFirstPersonMotion() * 100.0f);
+		ImGui::SetNextItemWidth(260.0f * Scale);
+		if (ImGui::SliderInt("First person: movement of the gun", &EyeMotion, 0, 150, "%d%%"))
+		{
+			AProtagonistPawn::SetFirstPersonMotion(static_cast<float>(EyeMotion) / 100.0f);
+		}
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Default##FirstPersonMotion")))
+		{
+			AProtagonistPawn::SetFirstPersonMotion(1.0f);
+		}
+		ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("%s goes in and out of first person. The gun sways, steps and settles by this much; 0%% holds it still."),
+			*Rim3DKeys::GetKeyLabel(ERim3DAction::ToggleView)));
+		ImGui::Spacing();
+
 		// Text size: the two sizes of every panel, both bigger.
 		const int32 TextSize = GHudTextSize.GetValueOnGameThread();
 		ColonyHud::Text(TEXT("Text size"));
@@ -1919,9 +2008,13 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	ColonyHud::Text(TEXT("WASD  pan the camera        Q / E  turn        wheel  zoom        middle drag  orbit"));
 	ColonyHud::Text(TEXT("Click  select        F  centre on selection        Home  reset view        Esc  deselect"));
 	ColonyHud::Text(TEXT("Page Up / Page Down  level above / below        R  draft colonist / turn building"));
+	ColonyHud::Text(TEXT("Hold Z / X  raise / sink the view freely        Page Up over the top floor  the floating mountains"));
 	ColonyHud::Text(FString::Printf(TEXT("Right click  order a drafted colonist        %s  take control of the selected colonist"),
 		*Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)));
 	ColonyHud::Text(TEXT("Space  pause        1, 2, 3  speed        M  world map"));
+	ImGui::Spacing();
+	ColonyHud::Heading(TEXT("Action bar"));
+	Rim3DBar::DrawPage(Scale);
 	ImGui::Spacing();
 	ColonyHud::Heading(TEXT("Playing as a pawn (click a key to change it)"));
 	Rim3DKeys::DrawControlsPage(Scale);

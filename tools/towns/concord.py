@@ -437,6 +437,15 @@ def CR_ParapetCorner():
         k.box((a[0], a[1], -0.02), (b[0], b[1], 0.70), WHITE, 0.015)
         k.box((a[0] - 0.0, a[1] - 0.06 * (a[0] > 0), 0.70), (b[0], b[1] + 0.05, 0.86), WHITE, 0.02) if a[0] > 0 else \
             k.box((a[0] - 0.06, a[1], 0.70), (b[0] + 0.05, b[1], 0.86), WHITE, 0.02)
+    # The arms like the parapet they run into: a dark band under the coping, a gold line, joints between the blocks.
+    for turn in (0, 1):
+        def side(p, q, sheet, bev):
+            k.box(p if not turn else (p[1], p[0], p[2]), q if not turn else (q[1], q[0], q[2]), sheet, bev)
+        side((0.44, -0.078, 0.18), (0.96, -0.06, 0.52), SLATE, 0.004)
+        side((0.40, -0.086, 0.60), (1.0, -0.06, 0.63), GOLD, 0.004)
+        side((0.40, -0.09, -0.02), (1.0, -0.06, 0.09), WHITE, 0.008)
+        for x in (0.44, 0.612, 0.784, 0.95):
+            side((x, -0.086, 0.18), (x + 0.012, -0.07, 0.52), GREY, 0.002)
     # A finial: a ball in a tipped ring on a turned foot.
     k.turned((0.11, 0.11, 1.12), [(0.17, 0), (0.16, 0.04), (0.07, 0.08), (0.05, 0.16), (0.08, 0.2), (0.04, 0.24)], WHITE, 18)
     k.lump((0.11, 0.11, 1.47), (0.12,) * 3, GOLD, 0, 0, 3)

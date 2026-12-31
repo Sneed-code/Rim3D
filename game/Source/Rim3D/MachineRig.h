@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+#include "LegPlant.h"
+
 class UPoseableMeshComponent;
 class USkeletalMesh;
 class FJsonObject;
@@ -55,7 +57,14 @@ struct FSimMachineRig
 	TArray<FName> CoreKeep;
 	TArray<FName> CoreDrop;
 
-	bool IsSet() const { return Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone() || Shed.Num() > 0 || Sever.Num() > 0 || CoreKeep.Num() > 0; }
+	/** `legs`: feet planted by rule (LegPlant.h, the hive insects). */
+	TArray<FSimLegChain> Legs;
+	/** `gait` and `carry`: how one that runs by its own rules holds itself (LegPlant.h). */
+	FSimLegCarry LegCarry;
+	/** `arms`, written the same way: striking arms and jaws, kept off the ground. */
+	TArray<FSimLegChain> Arms;
+
+	bool IsSet() const { return Legs.Num() > 0 || Segments.Num() >= 2 || !YawBone.IsNone() || !PitchBone.IsNone() || Shed.Num() > 0 || Sever.Num() > 0 || CoreKeep.Num() > 0; }
 	/** Reads a `rig` object; false (and an empty rig) when there is none. */
 	bool Read(const FJsonObject& Rig);
 };

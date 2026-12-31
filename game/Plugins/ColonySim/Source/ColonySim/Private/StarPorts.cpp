@@ -13,6 +13,7 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace colony {
@@ -22,67 +23,12 @@ namespace {
 constexpr float kStarPortDefaultReachM = 30.0f;
 constexpr float kVehicleBayDefaultReachM = 18.0f;
 
-// Every pad on the map: groups of finished landing-pad buildings touching side by side.
-std::vector<StarPad> starPortPads(const Things& things, const Map& map, const DefDatabase& defs) {
-    const entt::registry& reg = things.registry();
-    std::vector<Entity> slabs;
-    reg.view<const Thing, const Footprint, const Position>().each([&](Entity e, const Thing& thing, const Footprint&, const Position& pos) {
-        if (pos.level == 0 && !reg.all_of<ConstructionSite>(e) && thing.def.valid() && defs.get(thing.def).flag("building.landingPad")) {
-            slabs.push_back(e);
-        }
-    });
-    std::sort(slabs.begin(), slabs.end());  // a fixed order (deterministic)
-    std::vector<int> group(slabs.size(), -1);
-    std::vector<StarPad> pads;
-    for (size_t i = 0; i < slabs.size(); ++i) {
-        if (group[i] >= 0) {
-            continue;
-        }
-        const int g = static_cast<int>(pads.size());
-        pads.push_back(StarPad{});
-        StarPad& pad = pads.back();
-        pad.minX = pad.minY = std::numeric_limits<int>::max();
-        pad.maxX = pad.maxY = std::numeric_limits<int>::min();
-        double sx = 0.0;
-        double sy = 0.0;
-        std::vector<size_t> open{i};
-        group[i] = g;
-        while (!open.empty()) {
-            const size_t k = open.back();
-            open.pop_back();
-            const CellRect r = reg.get<Footprint>(slabs[k]).rect();
-            pad.minX = std::min(pad.minX, r.minX);
-            pad.minY = std::min(pad.minY, r.minY);
-            pad.maxX = std::max(pad.maxX, r.minX + r.sizeX - 1);
-            pad.maxY = std::max(pad.maxY, r.minY + r.sizeY - 1);
-            sx += (r.minX + r.sizeX * 0.5) * r.sizeX * r.sizeY;
-            sy += (r.minY + r.sizeY * 0.5) * r.sizeX * r.sizeY;
-            pad.cells += r.sizeX * r.sizeY;
-            for (size_t m = 0; m < slabs.size(); ++m) {
-                if (group[m] >= 0) {
-                    continue;
-                }
-                const CellRect o = reg.get<Footprint>(slabs[m]).rect();
-                // Touching along a side (not only at a corner).
-                const bool besideX = (o.minX == r.minX + r.sizeX || r.minX == o.minX + o.sizeX) &&
-                                     o.minY < r.minY + r.sizeY && r.minY < o.minY + o.sizeY;
-                const bool besideY = (o.minY == r.minY + r.sizeY || r.minY == o.minY + o.sizeY) &&
-                                     o.minX < r.minX + r.sizeX && r.minX < o.minX + o.sizeX;
-                if (besideX || besideY) {
-                    group[m] = g;
-                    open.push_back(m);
-                }
-            }
-        }
-        pad.x = static_cast<float>(sx / pad.cells);
-        pad.y = static_cast<float>(sy / pad.cells);
-    }
-    (void)map;
-    return pads;
-}
-
+// A machine that stands on the pad, or that the pad is kept for on its way down (AirTraffic.h).
 bool starPortMachineOn(const Aircraft& a, const StarPad& pad) {
     // Parked, starting up, lifting off, coming down or spooling down there; flying over it doesn't count.
+    if (a.phase == AircraftPhase::Flying && a.cleared && a.padLevel == pad.level && pad.contains(a.padX, a.padY)) {
+        return true;
+    }
     return a.phase != AircraftPhase::Wreck && a.phase != AircraftPhase::Crashing && a.phase != AircraftPhase::Flying &&
            pad.contains(a.x, a.y);
 }
@@ -91,6 +37,82 @@ bool starPortMachineOn(const Aircraft& a, const StarPad& pad) {
 
 StarPortSystem::StarPortSystem(Things& things, const Map& map, const DefDatabase& defs, AircraftSystem& aircraft)
     : things_(things), map_(map), defs_(defs), aircraft_(aircraft) {}
+
+// Groups of finished landing-pad buildings touching side by side.
+const std::vector<StarPad>& StarPortSystem::pads() const {
+    if (padsAt_ == map_.buildingChanges()) {
+        return pads_;
+    }
+    padsAt_ = map_.buildingChanges();
+    pads_.clear();
+    const entt::registry& reg = things_.registry();
+    std::vector<Entity> slabs;
+    reg.view<const Thing, const Footprint, const Position>().each([&](Entity e, const Thing& thing, const Footprint&, const Position&) {
+        if (!reg.all_of<ConstructionSite>(e) && thing.def.valid() && defs_.get(thing.def).flag("building.landingPad")) {
+            slabs.push_back(e);
+        }
+    });
+    std::sort(slabs.begin(), slabs.end());  // a fixed order (deterministic)
+    std::unordered_map<uint64_t, size_t> at;  // which slab covers a cell
+    const auto key = [](int x, int y, int level) {
+        return static_cast<uint64_t>(static_cast<uint32_t>(level)) << 48U | static_cast<uint64_t>(static_cast<uint32_t>(y) & 0xFFFFFFU) << 24U |
+               (static_cast<uint32_t>(x) & 0xFFFFFFU);
+    };
+    std::vector<CellRect> rects;
+    for (size_t i = 0; i < slabs.size(); ++i) {
+        rects.push_back(reg.get<Footprint>(slabs[i]).rect());
+        const CellRect& r = rects.back();
+        for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+            for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                at.emplace(key(x, y, r.level), i);
+            }
+        }
+    }
+    std::vector<bool> seen(slabs.size(), false);
+    for (size_t i = 0; i < slabs.size(); ++i) {
+        if (seen[i]) {
+            continue;
+        }
+        StarPad pad;
+        pad.minX = pad.minY = std::numeric_limits<int>::max();
+        pad.maxX = pad.maxY = std::numeric_limits<int>::min();
+        pad.level = rects[i].level;
+        double sx = 0.0;
+        double sy = 0.0;
+        std::vector<size_t> open{i};
+        seen[i] = true;
+        while (!open.empty()) {
+            const CellRect r = rects[open.back()];
+            open.pop_back();
+            pad.minX = std::min(pad.minX, r.minX);
+            pad.minY = std::min(pad.minY, r.minY);
+            pad.maxX = std::max(pad.maxX, r.minX + r.sizeX - 1);
+            pad.maxY = std::max(pad.maxY, r.minY + r.sizeY - 1);
+            sx += (r.minX + r.sizeX * 0.5) * r.sizeX * r.sizeY;
+            sy += (r.minY + r.sizeY * 0.5) * r.sizeX * r.sizeY;
+            pad.cells += r.sizeX * r.sizeY;
+            const auto beside = [&](int x, int y) {
+                const auto it = at.find(key(x, y, r.level));
+                if (it != at.end() && !seen[it->second]) {
+                    seen[it->second] = true;
+                    open.push_back(it->second);
+                }
+            };
+            for (int x = r.minX; x < r.minX + r.sizeX; ++x) {  // touching along a side, not only at a corner
+                beside(x, r.minY - 1);
+                beside(x, r.minY + r.sizeY);
+            }
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                beside(r.minX - 1, y);
+                beside(r.minX + r.sizeX, y);
+            }
+        }
+        pad.x = static_cast<float>(sx / pad.cells);
+        pad.y = static_cast<float>(sy / pad.cells);
+        pads_.push_back(pad);
+    }
+    return pads_;
+}
 
 bool StarPortSystem::isPadBuilding(Entity e) const {
     const entt::registry& reg = things_.registry();
@@ -107,7 +129,10 @@ bool StarPortSystem::padOf(Entity bench, StarPad& pad) const {
     const Position& at = reg.get<Position>(bench);
     float best = reach * reach;
     bool found = false;
-    for (const StarPad& p : starPortPads(things_, map_, defs_)) {
+    for (const StarPad& p : pads()) {
+        if (p.level != at.level) {
+            continue;
+        }
         // From the bench to the pad's nearest cell.
         const float nx = std::clamp(at.x, static_cast<float>(p.minX), static_cast<float>(p.maxX + 1));
         const float ny = std::clamp(at.y, static_cast<float>(p.minY), static_cast<float>(p.maxY + 1));
@@ -133,7 +158,7 @@ const Aircraft* StarPortSystem::onPad(const StarPad& pad) const {
 bool StarPortSystem::freePadNear(float x, float y, float maxM, StarPad& pad) const {
     float best = maxM > 0.0f ? maxM * maxM : std::numeric_limits<float>::max();
     bool found = false;
-    for (const StarPad& p : starPortPads(things_, map_, defs_)) {
+    for (const StarPad& p : pads()) {
         if (onPad(p) != nullptr || (taken_ && taken_(p.x, p.y))) {
             continue;
         }
@@ -174,6 +199,35 @@ bool StarPortSystem::robotOutput(Entity bench, float& x, float& y, float& yaw) c
     x = pos.x + std::cos(yaw) * f - std::sin(yaw) * l;
     y = pos.y + std::sin(yaw) * f + std::cos(yaw) * l;
     return true;
+}
+
+// A slipway's foot (docs/design/boats.md): its def's `slipway.output` metres out over the water, where a new boat goes in and a
+// damaged one is hauled up to be mended.
+bool StarPortSystem::slipway(Entity bench, float& x, float& y, float& yaw) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(bench) || !reg.all_of<Thing, Position, Footprint>(bench)) {
+        return false;
+    }
+    const Def& def = defs_.get(reg.get<Thing>(bench).def);
+    if (!def.has("slipway")) {
+        return false;
+    }
+    const float out = static_cast<float>(def.number("slipway.output", 6.0));
+    yaw = 1.5707964f - 1.5707964f * static_cast<float>(static_cast<int>(reg.get<Footprint>(bench).rotation));
+    const CellRect r = reg.get<Footprint>(bench).rect();
+    x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f + std::cos(yaw) * out;
+    y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f + std::sin(yaw) * out;
+    return true;
+}
+
+const Aircraft* StarPortSystem::boatAt(float x, float y) const {
+    for (const Aircraft& a : aircraft_.all()) {
+        const AircraftSpec* s = aircraft_.spec(a.def);
+        if (s != nullptr && s->boat && a.faction == kPlayerFaction && a.phase == AircraftPhase::Parked && aircraft_.hullGap(a, x, y) < 5.0f) {
+            return &a;
+        }
+    }
+    return nullptr;
 }
 
 // Where a new robot goes to stand guard: the first free place in rows of four before the output.
@@ -247,6 +301,23 @@ const Aircraft* StarPortSystem::mendable(Entity bench, std::string* why) const {
 }
 
 bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* why) const {
+    if (float wx = 0.0f, wy = 0.0f, wyaw = 0.0f; (recipe.aircraft.valid() || recipe.repairAircraft > 0.0f) && slipway(bench, wx, wy, wyaw)) {
+        const Aircraft* moored = boatAt(wx, wy);
+        if (recipe.aircraft.valid()) {
+            const AircraftSpec* hull = aircraft_.spec(recipe.aircraft);
+            const bool room = hull != nullptr && moored == nullptr && (aircraft_.boatFits(*hull, wx, wy, wyaw) || aircraft_.boatRoom(*hull, wx, wy, wyaw));
+            if (!room && why != nullptr) {
+                *why = moored != nullptr ? "a boat lies at the foot of the slipway" : "the water at its foot is too shallow or too narrow for that boat";
+            }
+            return room;
+        }
+        const AircraftSpec* hull = moored != nullptr ? aircraft_.spec(moored->def) : nullptr;
+        const bool hurt = hull != nullptr && moored->rider == kNoEntity && (moored->hp < hull->maxHp - 0.01f || moored->tilt > 0.01f);
+        if (!hurt && why != nullptr) {
+            *why = "no damaged boat lies at the foot of the slipway";
+        }
+        return hurt;
+    }
     if (!recipe.aircraft.valid() && recipe.repairAircraft <= 0.0f) {
         return true;
     }
@@ -288,6 +359,21 @@ bool StarPortSystem::finish(Entity bench, const Recipe& recipe, std::string& err
         return false;
     }
     if (!recipe.aircraft.valid() && recipe.repairAircraft <= 0.0f) {
+        return true;
+    }
+    if (float wx = 0.0f, wy = 0.0f, wyaw = 0.0f; slipway(bench, wx, wy, wyaw)) {
+        if (recipe.aircraft.valid()) {
+            uint32_t id = 0;
+            if (!aircraft_.launch(recipe.aircraft, wx, wy, wyaw, kPlayerFaction, id, error)) {
+                return false;
+            }
+            ++made_;
+            return true;
+        }
+        const Aircraft* moored = boatAt(wx, wy);
+        aircraft_.repair(moored->id, aircraft_.spec(moored->def)->maxHp * recipe.repairAircraft);
+        aircraft_.pumpOut(moored->id);
+        ++mended_;
         return true;
     }
     if (float x = 0.0f, y = 0.0f, yaw = 0.0f; recipe.aircraft.valid() && robotOutput(bench, x, y, yaw)) {

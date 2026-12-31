@@ -256,6 +256,9 @@ void FighterSystem::noise(float x, float y, int level, float radius, Entity make
             continue;
         }
         Fighter& f = reg.get<Fighter>(pawn);
+        if (reg.all_of<DevApart>(pawn) != (makerValid && reg.all_of<DevApart>(maker))) {
+            continue;  // two sides that fight only each other: their shots are nothing to the rest, nor the rest's to them
+        }
         const bool enemy = makerValid && makerSide != sideOf(pawn) && !reg.all_of<Prisoner>(maker) && !reg.all_of<Visitor>(maker);
         if (makerValid && !enemy && f.alert == Alert::Alerted) {
             continue;  // a friend's shot tells an alerted fighter nothing new
@@ -311,7 +314,8 @@ void FighterSystem::hear(const std::vector<Event>& events, size_t from) {
 void FighterSystem::struck(Entity victim, Entity attacker) {
     entt::registry& reg = things_.registry();
     Fighter* f = reg.valid(victim) ? reg.try_get<Fighter>(victim) : nullptr;
-    if (f == nullptr || f->mode != FightMode::Fight || !things_.spawned(victim) || reg.all_of<PlayerControl>(victim)) {
+    if (f == nullptr || f->mode != FightMode::Fight || !things_.spawned(victim) || reg.all_of<PlayerControl>(victim) ||
+        (attacker != kNoEntity && reg.valid(attacker) && reg.all_of<DevApart>(victim) != reg.all_of<DevApart>(attacker))) {
         return;
     }
     const Position* from = attacker != kNoEntity && reg.valid(attacker) ? reg.try_get<Position>(attacker) : nullptr;

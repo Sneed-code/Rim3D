@@ -15,6 +15,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -22,8 +23,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RenderingThread.h"
 #include "Scalability.h"
 #include "SceneView.h"
 #include "SceneViewExtension.h"
@@ -33,10 +36,13 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "ProtagonistSubsystem.h"
+#include "InsectLairSubsystem.h"
+#include "LevelsSubsystem.h"
 #include "SkinDetailSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
+#include "TextureReport.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Clock.h"
@@ -74,6 +80,10 @@ namespace
 		TEXT("Sky.Precipitation"), 1, TEXT("1 draws rain and snow in the air, 0 draws none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GLookQuality(
 		TEXT("Look.Quality"), 2, TEXT("How the world is drawn: 0 Low, 1 Medium, 2 High (Lumen light and reflections, volumetric fog), 3 Epic (data/look.json \"quality\")."), ECVF_Default);
+	TAutoConsoleVariable<int32> GLookFineLight(
+		TEXT("Look.FineLight"), 1,
+		TEXT("1 finer bounced light (less grain in the shade) and more room for textures (data/look.json \"settings\"), 0 as Unreal has them. Smoke tests stay at Unreal's unless it is 2."),
+		ECVF_Default);
 	TAutoConsoleVariable<float> GLookExposure(
 		TEXT("Look.Exposure"), -99.0f, TEXT("An exposure (EV100) to hold the camera at instead of the one that follows the light; below -50 follows the light."), ECVF_Default);
 	TAutoConsoleVariable<float> GLookIndoorDust(
@@ -110,6 +120,7 @@ namespace
 	// is reset. The auto exposure itself only moves a few EV either side (data/look.json brighter/darker).
 	constexpr float SkyExposureHealEV = 6.0f;
 	constexpr float SkyExposureHealSeconds = 2.0f;
+	constexpr float SkyExposureMovingEV = 0.25f;  // closer by this much within that time: it is on its way, not stuck
 	constexpr int32 SkyExposureMaxHeals = 3;
 
 	// Rain and snow: a block of air round where the camera looks, and how much goes in it.
@@ -158,6 +169,22 @@ namespace
 		{
 			Out = FLinearColor(static_cast<float>((*Values)[0]->AsNumber()), static_cast<float>((*Values)[1]->AsNumber()), static_cast<float>((*Values)[2]->AsNumber()));
 		}
+	}
+
+	void LookFilm(const TSharedPtr<FJsonObject>& Parent, FToneFilm& Out)
+	{
+		LookNumber(Parent, TEXT("slope"), Out.Slope);
+		LookNumber(Parent, TEXT("toe"), Out.Toe);
+		LookNumber(Parent, TEXT("shoulder"), Out.Shoulder);
+		LookNumber(Parent, TEXT("blackClip"), Out.BlackClip);
+		LookNumber(Parent, TEXT("whiteClip"), Out.WhiteClip);
+	}
+
+	void LookGrade(const TSharedPtr<FJsonObject>& Parent, FToneGrade& Out)
+	{
+		LookNumber(Parent, TEXT("saturation"), Out.Saturation);
+		LookNumber(Parent, TEXT("contrast"), Out.Contrast);
+		LookColor(Parent, TEXT("gain"), Out.Gain);
 	}
 
 	const TCHAR* const LookSeasonNames[4] = {TEXT("spring"), TEXT("summer"), TEXT("autumn"), TEXT("winter")};
@@ -274,11 +301,11 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(StarsJson, TEXT("cloudCut"), StarCloudCut);
 
 	const TSharedPtr<FJsonObject> FilmJson = LookObject(Root, TEXT("film"));
-	LookNumber(FilmJson, TEXT("slope"), FilmSlope);
-	LookNumber(FilmJson, TEXT("toe"), FilmToe);
-	LookNumber(FilmJson, TEXT("shoulder"), FilmShoulder);
-	LookNumber(FilmJson, TEXT("blackClip"), FilmBlackClip);
-	LookNumber(FilmJson, TEXT("whiteClip"), FilmWhiteClip);
+	LookFilm(FilmJson, Film);
+	const TSharedPtr<FJsonObject> ToneJson = LookObject(Root, TEXT("toneCurves"));
+	LookFilm(LookObject(ToneJson, TEXT("shaper")), ToneShaper);
+	LookGrade(LookObject(ToneJson, TEXT("dusk")), ToneDusk);
+	LookGrade(LookObject(ToneJson, TEXT("night")), ToneNight);
 	LookNumber(FilmJson, TEXT("bloom"), Bloom);
 	LookNumber(FilmJson, TEXT("vignette"), Vignette);
 	LookNumber(FilmJson, TEXT("ambientOcclusion"), AmbientOcclusion);
@@ -286,6 +313,7 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(FilmJson, TEXT("localExposureHighlights"), LocalExposureHighlights);
 	LookNumber(FilmJson, TEXT("localExposureShadows"), LocalExposureShadows);
 	LookNumber(FilmJson, TEXT("skylightLeaking"), SkylightLeaking);
+	LookNumber(FilmJson, TEXT("bounceBoost"), BounceBoost);
 
 	const TSharedPtr<FJsonObject> SeasonsJson = LookObject(Root, TEXT("seasons"));
 	for (int32 Index = 0; Index < 4; ++Index)
@@ -340,6 +368,20 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 			Level->TryGetBoolField(TEXT("contactShadows"), Q.bContactShadows);
 			Level->TryGetBoolField(TEXT("clouds"), Q.bClouds);
 			Level->TryGetNumberField(TEXT("fogGridPixels"), Q.FogGridPixels);
+			for (const bool bOurs : {true, false})
+			{
+				if (const TSharedPtr<FJsonObject> Own = LookObject(Level, bOurs ? TEXT("settings") : TEXT("unreal")); Own.IsValid())
+				{
+					for (const auto& Pair : Own->Values)
+					{
+						double Number = 0.0;
+						if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Number))
+						{
+							(bOurs ? Q.Settings : Q.Unreal).Emplace(FString(*Pair.Key), static_cast<float>(Number));
+						}
+					}
+				}
+			}
 			Quality.Add(Q);
 		}
 	}
@@ -389,6 +431,7 @@ public:
 		}
 	}
 	std::atomic<float> SeenExposure{0.0f};
+	float StuckFrom = 0.0f;  // game thread: how far outside it was when the present wait began (EV)
 };
 
 void USkySubsystem::WatchExposure(float RealDelta)
@@ -414,7 +457,17 @@ void USkySubsystem::WatchExposure(float RealDelta)
 	// Stuck is far outside what the camera is allowed now: in a dim room it may rightly sit 8 stops under the open air.
 	const float Outside = FMath::Max(Exposure->Settings.AutoExposureMinBrightness - MeasuredExposureEV, MeasuredExposureEV - Exposure->Settings.AutoExposureMaxBrightness);
 	const bool bStuck = !bSane || Outside > SkyExposureHealEV;
-	ExposureStuckSeconds = bStuck ? ExposureStuckSeconds + RealDelta : 0.0f;
+	// On its way back is not stuck either (down into a dark cave from a bright day it eases for seconds), and one long frame
+	// is no wait at all: the eye had a single frame to move in.
+	if (!bStuck || ExposureStuckSeconds <= 0.0f || (bSane && Outside < ExposureWatch->StuckFrom - SkyExposureMovingEV))
+	{
+		ExposureStuckSeconds = 0.0f;
+		ExposureWatch->StuckFrom = bSane ? Outside : 0.0f;
+	}
+	if (bStuck)
+	{
+		ExposureStuckSeconds += FMath::Min(RealDelta, 0.1f);
+	}
 	if (ExposureStuckSeconds > SkyExposureHealSeconds && ExposureHeals < SkyExposureMaxHeals)
 	{
 		ExposureStuckSeconds = 0.0f;
@@ -423,6 +476,8 @@ void USkySubsystem::WatchExposure(float RealDelta)
 			State.ExposureEV, ExposureHeals);
 		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 		{
+			// The command frees what the renderer is drawing with: without waiting for it the game crashes (insectlair, 2026-12-31).
+			FlushRenderingCommands();
 			PC->ConsoleCommand(TEXT("r.ResetViewState"));
 		}
 		if (APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
@@ -430,6 +485,12 @@ void USkySubsystem::WatchExposure(float RealDelta)
 			CameraManager->SetGameCameraCutThisFrame();
 		}
 	}
+}
+
+bool USkySubsystem::IsExposureKept() const
+{
+	return Exposure && Exposure->bEnabled && MeasuredExposureEV > -90.0f && MeasuredExposureEV > Exposure->Settings.AutoExposureMinBrightness - 2.0f &&
+		MeasuredExposureEV < Exposure->Settings.AutoExposureMaxBrightness + 1.0f;
 }
 
 void USkySubsystem::SetStageMode(bool bOn)
@@ -500,8 +561,33 @@ const FPostProcessSettings* USkySubsystem::GetPostProcess() const
 	return Exposure ? &Exposure->Settings : nullptr;
 }
 
+void USkySubsystem::ApplyTone()
+{
+	const EToneLook Wanted = ToneLook::Wanted();
+	if (!Exposure || (bToneApplied && Wanted == AppliedTone))
+	{
+		return;
+	}
+	AppliedTone = Wanted;
+	bToneApplied = true;
+	ToneTable = nullptr;
+	const USimSubsystem* Source = Bridge.Get();
+	if (const TCHAR* Name = ToneLook::FileName(Wanted); Name && Source)
+	{
+		FString Error;
+		ToneTable = ToneLook::LoadTable(Source->GetDataRoot() / TEXT("looks") / FString(Name) + TEXT(".cube"), Error);
+		if (!ToneTable)
+		{
+			UE_LOG(LogSky, Error, TEXT("Sky: no tone curve: %s; Unreal's own is used"), *Error);
+		}
+	}
+	ToneLook::ApplyCurve(Exposure->Settings, Look.Film, Look.ToneShaper, ToneTable);
+	UE_LOG(LogSky, Display, TEXT("Sky: tone curve %d (%s)"), static_cast<int32>(Wanted), ToneTable ? TEXT("our table") : TEXT("Unreal's own"));
+}
+
 void USkySubsystem::LoadLook()
 {
+	bToneApplied = false;
 	USimSubsystem* Source = Bridge.Get();
 	const FString Path = Source ? Source->GetDataRoot() / TEXT("look.json") : FString();
 	FLookConfig Fresh;
@@ -517,6 +603,13 @@ void USkySubsystem::LoadLook()
 		UE_LOG(LogSky, Warning, TEXT("Look: %s; the built-in numbers are used"), *Error);
 	}
 	AppliedQuality = -1;
+}
+
+bool USkySubsystem::WantsFineLight()
+{
+	// The PC tests run at 8 to 15 frames a second with little memory to spare: they keep Unreal's lighter numbers, whatever the player saved.
+	static const bool bInTest = FString(FCommandLine::Get()).Contains(TEXT("-SmokeTest="));
+	return GLookFineLight.GetValueOnGameThread() >= (bInTest ? 2 : 1);
 }
 
 void USkySubsystem::ApplyQuality(int32 Level)
@@ -537,8 +630,25 @@ void USkySubsystem::ApplyQuality(int32 Level)
 	{
 		Grid->Set(Q.FogGridPixels, ECVF_SetByCode);
 	}
+	const bool bFine = WantsFineLight();
+	for (const TPair<FString, float>& Setting : bFine ? Q.Settings : Q.Unreal)
+	{
+		IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Setting.Key);
+		if (!Var)
+		{
+			UE_LOG(LogSky, Warning, TEXT("Look.Quality: this Unreal has no setting called %s (data/look.json)"), *Setting.Key);
+			continue;
+		}
+		float Value = Setting.Value;
+		if (Setting.Key == TEXT("r.Streaming.PoolSize"))
+		{
+			Value = TextureReport::PoolFor(Value);
+		}
+		Var->Set(*FString::SanitizeFloat(Value, 0), ECVF_SetByCode);
+	}
 	AppliedQuality = Level;
-	UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, Q.Scalability,
+	bAppliedFineLight = bFine;
+	UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): fine light %d, scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, bFine ? 1 : 0, Q.Scalability,
 		Q.bVolumetricFog ? 1 : 0, Q.bContactShadows ? 1 : 0, Q.bClouds ? 1 : 0);
 }
 
@@ -872,7 +982,11 @@ void USkySubsystem::BuildScene()
 	Fog->RegisterComponent();
 
 	// The camera: an exposure held near the one the light calls for, the film curve and the season's grade (ApplyState).
-	Exposure = NewObject<UPostProcessComponent>(Holder);
+	// On an actor of its own: a post process on a hidden actor is switched off, and the lair hides the sky (the camera then fell
+	// back to the engine's fixed exposure and the lair stood black, 2026-12-31).
+	EyeHolder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	UInsectLairSubsystem::KeepWithLair(EyeHolder);
+	Exposure = NewObject<UPostProcessComponent>(EyeHolder);
 	Exposure->bUnbound = true;
 	Exposure->Priority = 5.0f;
 	{
@@ -889,16 +1003,6 @@ void USkySubsystem::BuildScene()
 		P.AutoExposureSpeedUp = Look.SpeedUp;
 		P.bOverride_AutoExposureSpeedDown = true;
 		P.AutoExposureSpeedDown = Look.SpeedDown;
-		P.bOverride_FilmSlope = true;
-		P.FilmSlope = Look.FilmSlope;
-		P.bOverride_FilmToe = true;
-		P.FilmToe = Look.FilmToe;
-		P.bOverride_FilmShoulder = true;
-		P.FilmShoulder = Look.FilmShoulder;
-		P.bOverride_FilmBlackClip = true;
-		P.FilmBlackClip = Look.FilmBlackClip;
-		P.bOverride_FilmWhiteClip = true;
-		P.FilmWhiteClip = Look.FilmWhiteClip;
 		P.bOverride_BloomIntensity = true;
 		P.BloomIntensity = Look.Bloom;
 		P.bOverride_VignetteIntensity = true;
@@ -917,14 +1021,17 @@ void USkySubsystem::BuildScene()
 		P.LocalExposureShadowContrastScale = Look.LocalExposureShadows;
 		P.bOverride_LumenSkylightLeaking = true;
 		P.LumenSkylightLeaking = Look.SkylightLeaking;
+		P.bOverride_LumenDiffuseColorBoost = true;
+		P.LumenDiffuseColorBoost = Look.BounceBoost;
 		P.bOverride_WhiteTemp = true;
 		P.bOverride_ColorSaturation = true;
 		P.bOverride_ColorContrast = true;
 		P.bOverride_ColorGain = true;
 	}
-	Exposure->SetupAttachment(Root);
+	EyeHolder->SetRootComponent(Exposure);
 	Exposure->RegisterComponent();
 	LastExposureEV = -100.0f;
+	bToneApplied = false;
 
 	// Clouds from the engine's simple volumetric cloud material (its coverage is driven by the weather).
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, SkyCloudMaterialPath))
@@ -999,6 +1106,11 @@ void USkySubsystem::DestroyScene()
 	{
 		Holder->Destroy();
 		Holder = nullptr;
+	}
+	if (EyeHolder)
+	{
+		EyeHolder->Destroy();
+		EyeHolder = nullptr;
 	}
 	Sun = nullptr;
 	Moon = nullptr;
@@ -1183,10 +1295,17 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 		P.LumenSkylightLeaking = FMath::Lerp(Look.SkylightLeaking, FMath::Max(Look.SkylightLeaking, SkyIndoorLeaking), Lift);
 		P.LocalExposureShadowContrastScale = FMath::Lerp(Look.LocalExposureShadows, FMath::Min(Look.LocalExposureShadows, SkyIndoorShadows), Lift);
 		const FLookSeason Grade = Look.GradeFor(State.DayOfYear);
+		// Our own curve (Settings > Graphics "Picture") also has a grade for dusk and night; Unreal's look stays as it was.
+		ApplyTone();
+		const FToneGrade HourTone = ToneTable ? ToneLook::HourGrade(Look.ToneDusk, Look.ToneNight, State.SunElevation) : FToneGrade();
+		const FToneGrade PlayerTone = ToneLook::PlayerGrade();
+		const float Saturation = Grade.Saturation * HourTone.Saturation * PlayerTone.Saturation;
+		const float Contrast = Grade.Contrast * HourTone.Contrast * PlayerTone.Contrast;
+		const FLinearColor Gain = Grade.Gain * HourTone.Gain * PlayerTone.Gain;
 		P.WhiteTemp = Grade.White;
-		P.ColorSaturation = FVector4(Grade.Saturation, Grade.Saturation, Grade.Saturation, 1.0);
-		P.ColorContrast = FVector4(Grade.Contrast, Grade.Contrast, Grade.Contrast, 1.0);
-		P.ColorGain = FVector4(Grade.Gain.R, Grade.Gain.G, Grade.Gain.B, 1.0);
+		P.ColorSaturation = FVector4(Saturation, Saturation, Saturation, 1.0);
+		P.ColorContrast = FVector4(Contrast, Contrast, Contrast, 1.0);
+		P.ColorGain = FVector4(Gain.R, Gain.G, Gain.B, 1.0);
 		if (LastExposureEV < -50.0f || FMath::Abs(State.ExposureEV - LastExposureEV) > SkyExposureJumpEV)
 		{
 			if (APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
@@ -1340,6 +1459,8 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 	// camera behind it is often still outside the wall. Then the eye may open up more than outdoors, so a room lit through its windows
 	// reads as lit instead of black next to the bright outside, as a real eye does after a moment.
 	float Wanted = 0.0f;
+	const bool bFromAbove = ULevelsSubsystem::TopShownLevel(GetWorld()) == colony::Map::kDeepLevel;
+	bool bDeep = bFromAbove;
 	if (const APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
 	{
 		const FVector CamAt = CameraManager->GetCameraLocation();
@@ -1364,6 +1485,7 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 		const colony::Entity Played = Protagonist ? Protagonist->GetControlled() : colony::kNoEntity;
 		if (const colony::ThingView* Me = Played != colony::kNoEntity ? Source.GetCurrentSnapshot().find(Played) : nullptr)
 		{
+			bDeep = bDeep || (Me->level == colony::Map::kDeepLevel && FVector::Dist(CamAt, Source.SimToWorld(Me->x, Me->y, Me->level)) < 1200.0);
 			const colony::CellPos MyCell{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
 			if (Map.inBounds(MyCell) && Map.roof(MyCell) != colony::Roof::None && FVector::Dist(CamAt, Source.SimToWorld(Me->x, Me->y, Me->level)) < 1200.0)
 			{
@@ -1371,6 +1493,19 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 			}
 		}
 	}
+	bDeepBelow = bDeep;
+	if (bFromAbove != bDeepFromAbove)
+	{
+		// The overseer's eye jumps between the open land and the lair: a cut, not a walk through a door.
+		bDeepFromAbove = bFromAbove;
+		IndoorShare = bFromAbove ? 1.0f : Wanted;
+		if (APlayerCameraManager* CutCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
+		{
+			CutCamera->SetGameCameraCutThisFrame();
+			++ExposureCuts;
+		}
+	}
+	Wanted = bDeep ? 1.0f : Wanted;
 	const float Step = FMath::Max(Look.IndoorEase, 0.01f) * FMath::Min(RealDelta, 0.25f);
 	IndoorShare = FMath::Clamp(IndoorShare + FMath::Clamp(Wanted - IndoorShare, -Step, Step), 0.0f, 1.0f);
 }
@@ -1386,9 +1521,7 @@ double USkySubsystem::GroundZ(const colony::Sim& Sim, const USimSubsystem& Sourc
 	const colony::Map& Map = Sim.map();
 	const double XM = (X - Origin.X) * 0.01;
 	const double YM = (Y - Origin.Y) * 0.01;
-	const int32 CX = FMath::Clamp(FMath::FloorToInt32(XM), 0, Map.width() - 1);
-	const int32 CY = FMath::Clamp(FMath::FloorToInt32(YM), 0, Map.height() - 1);
-	return Origin.Z + static_cast<double>(Map.groundHeight(CX, CY)) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
+	return Origin.Z + static_cast<double>(Map.landHeight(static_cast<float>(XM), static_cast<float>(YM))) * 100.0 + TerrainDraw::SurfaceBonusCm(Map, XM, YM);
 }
 
 void USkySubsystem::RespawnDrop(FDrop& Drop, const colony::Sim& Sim, const USimSubsystem& Source, bool bAnywhere)
@@ -1597,7 +1730,7 @@ void USkySubsystem::Tick(float DeltaTime)
 		}
 		LoadLook();
 	}
-	if (const int32 Wanted = FMath::Clamp(GLookQuality.GetValueOnGameThread(), 0, FMath::Max(Look.Quality.Num() - 1, 0)); AppliedQuality != Wanted)
+	if (const int32 Wanted = FMath::Clamp(GLookQuality.GetValueOnGameThread(), 0, FMath::Max(Look.Quality.Num() - 1, 0)); AppliedQuality != Wanted || bAppliedFineLight != WantsFineLight())
 	{
 		ApplyQuality(Wanted);
 	}
@@ -1614,13 +1747,14 @@ void USkySubsystem::Tick(float DeltaTime)
 	if (!Holder)
 	{
 		BuildScene();
-		BuiltGeneration = Source->GetSimGeneration();
+		BuiltGeneration = Source->GetLandGeneration();
 		FindMistBase(Sim, *Source);
 	}
-	else if (BuiltGeneration != Source->GetSimGeneration())
+	else if (BuiltGeneration != Source->GetLandGeneration())
 	{
-		// A new game or a load: the weather starts over, so the particles and the soak do too.
-		BuiltGeneration = Source->GetSimGeneration();
+		// A new game or a load: the weather starts over, so the particles and the soak do too. (Not on the next tile of one
+		// connected world: the same rain goes on.)
+		BuiltGeneration = Source->GetLandGeneration();
 		FindMistBase(Sim, *Source);
 		ResetPrecipitation();
 		GroundWet = 0.0f;

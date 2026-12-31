@@ -36,6 +36,7 @@ struct StarPad {
     int minY = 0;
     int maxX = -1;
     int maxY = -1;
+    int level = 0;   // the storey it is on (a roof pad)
     int cells = 0;   // cells covered (16 x 16 m pad: 256)
     bool contains(float px, float py) const {
         return px >= static_cast<float>(minX) && px < static_cast<float>(maxX + 1) && py >= static_cast<float>(minY) &&
@@ -47,6 +48,8 @@ class COLONY_API StarPortSystem {
 public:
     StarPortSystem(Things& things, const Map& map, const DefDatabase& defs, AircraftSystem& aircraft);
 
+    // Every pad on the map, in a fixed order.
+    const std::vector<StarPad>& pads() const;
     // The pad a bench works for, if any.
     bool padOf(Entity bench, StarPad& pad) const;
     // The pad with no machine on it nearest (x, y), within `maxM` metres of its middle (0: anywhere).
@@ -54,6 +57,8 @@ public:
     // A machine of any side on the pad (parked, landing or taking off), or null.
     const Aircraft* onPad(const StarPad& pad) const;
     // Where a robotics facility's cell sets a finished robot down, facing its way out (robots.md); false for other benches.
+    bool slipway(Entity bench, float& x, float& y, float& yaw) const;
+    const Aircraft* boatAt(float x, float y) const;
     bool robotOutput(Entity bench, float& x, float& y, float& yaw) const;
     // Turns that spot into the robot's first post: the nearest free place in rows before it.
     void robotPost(Entity bench, float& x, float& y, float yaw) const;
@@ -87,6 +92,8 @@ private:
     AircraftSystem& aircraft_;
     std::function<bool(float, float)> taken_;
     std::function<uint32_t(CellPos)> roomAt_;
+    mutable std::vector<StarPad> pads_;
+    mutable uint64_t padsAt_ = ~0ULL;  // Map::buildingChanges they were read at
     uint64_t made_ = 0;
     uint64_t mended_ = 0;
 };

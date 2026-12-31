@@ -88,7 +88,9 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | pirates | `Pirate` | pirates (kept) | `Pirate` |
 
 Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Seven Shores and the Breakaway (modern), the Red Ledger (mercenaries), the Gorewired
-(cyberpsychotic cannibals), the Hollow Choir (cultists), survivors. Who they are: [factions.md](factions.md).
+(cyberpsychotic cannibals), the Party Line (cultists, with the Guess and the Cradle), survivors. Alone in the dark: the Porch Light, the Undertow and the Onlooker (never by its name in the other game). Who they are: [factions.md](factions.md). The races' own peoples: the Third Shift (drow), the Ninth Dock
+(orcoids), the Stokehold (impids), the Ropewalk (cat-strain), the Gamekeepers (panther-kin), the Overland Post (wolf-kin), the Sixpenny Fair (fox-kin), the Sluice Board
+(lizard-kin): [race-towns.md](race-towns.md); in the air the Pantiles (Serpentrix) and the Weather Office (Buteos): [sky-towns.md](sky-towns.md).
 
 ### Places, powers and lore words
 
@@ -129,9 +131,14 @@ Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Se
 | (none: the other six vassal cities) | | Basileia (the exarch's seat), Kyrene, Myra, Sardis, Tarsa, Phocaea | |
 | (none: a governor's seat over a city's Sleeper core) | | the Palatine | |
 | (none: the lessons played to frozen sleepers; sneed's "Ordo") | | the Cold Primer | |
+| Ordo Historia (sneed's word 2026-12-24) | | the Ordo Historia, a history of the known worlds, read on data pads | `Pad_OrdoHistoria_1..3` |
+| persona core | | persona (the mind), core (the casting it lives in) | `Personas` defs |
+| (ours) | | Tamsin, the persona of the Long Mercy, a she (sneed 2026-12-25; first called Dunnage) | `ShipPersona` (its label) |
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
+| (none: the lizard-kin village of main quest three, and its leader) | | Bask, Marl "Longnoon" (sneed 2026-12-25 gave the story, the names are ours) | `LowWater`, `StoryChief` |
+| (none: the voice on the radio, never named, never a he or a she) | | the unknown station, the stranger | |
 | stellarch (title) | | exarch | |
 | royal tribute collector | | tithe collector | |
 | tribute (to the Empire) | | tithe | |
@@ -179,3 +186,16 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | proximity activator, countdown activator | | remnant proximity sensor, remnant countdown timer | `RemnantProximitySensor`, `RemnantCountdown` |
 | mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
 | centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
+| (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |
+
+## Mana
+
+What spells and powers of the mind cost is called **mana**, everywhere: bars, tooltips, icon labels, data, code and docs (sneed,
+2026-12-26: "change psy to mana as a rule for the game to keep it simple"). The word "psy" is left only as the name of one of the four
+talent trees, and as the key in old save files.
+
+## Words to stay away from in game text
+
+sneed, 2026-12-23: "dont use claude brain or generic terms". Not in names, letters or descriptions, whatever the subject:
+vesper, whisper, veil, hollow, ember, echo, void, shroud, pale, ancient, shadow, silence, silent, abyss, tapestry, testament, crimson, obsidian, eternal, beneath, hush, choir, dread, tendril, eldritch, chosen, ascend, vessel, harvest, bloom, hum, thrum, shimmer, forgotten, nameless, relic, sigil, weave, woven. (The Hush is a name in the setting and stays.)
+Also no "not X but Y", no lists of three for the rhythm, no one-line prophecies. Write what somebody does with their hands, and with which object.

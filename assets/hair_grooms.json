@@ -54,7 +54,14 @@
     "Hair_S_SweptUp",
     "Hair_S_Updo",
     "Hair_S_UpdoBraids",
-    "Hair_S_UpdoBuns"
+    "Hair_S_UpdoBuns",
+    "OrcTopknot",
+    "OrcCrest",
+    "OrcBraids",
+    "OrcTousled",
+    "OrcCrown",
+    "OrcCurls",
+    "OrcSweep"
   ],
   "still": [
     "Buzz",
@@ -84,7 +91,10 @@
     "Hair_S_SweptUp",
     "Hair_S_Updo",
     "Hair_S_UpdoBraids",
-    "Hair_S_UpdoBuns"
+    "Hair_S_UpdoBuns",
+    "OrcCrest",
+    "OrcTousled",
+    "OrcCurls"
   ],
   "bend": {
     "comment": "A style's own bend stiffness for its physics: [at the root, share of it left at the tips]. Default [0.05, 0.15]: stiff roots, soft swinging ends. The braid is a rope: soft ends let its guides relax out of the plait and the strands drawn from them came apart into waves (sneed 2026-11-30).",
@@ -92,6 +102,8 @@
       0.5,
       1.0
     ],
+    "OrcBraids": [0.5, 1.0],
+    "OrcCrown": [0.5, 1.0],
     "Hair_M_TwistedBraids": [
       0.5,
       1.0
@@ -147,6 +159,13 @@
     "Updo": "Hair_S_Updo",
     "Braided updo": "Hair_S_UpdoBraids",
     "Buns": "Hair_S_UpdoBuns",
-    "Pigtails": "Twintails"
+    "Pigtails": "Twintails",
+    "Topknot": "OrcTopknot",
+    "Crest": "OrcCrest",
+    "Heavy braids": "OrcBraids",
+    "Tousled crop": "OrcTousled",
+    "Crown braids": "OrcCrown",
+    "Tight curls": "OrcCurls",
+    "Long sweep": "OrcSweep"
   }
 }

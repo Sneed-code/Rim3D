@@ -33,6 +33,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectGlobals.h"
 
+#include "ClothShared.h"
 #include "MicroSurface.h"
 #include "WetnessShared.h"
 
@@ -56,7 +57,8 @@ namespace
 	// sides a little less, undersides almost dry.
 	const TCHAR* const WetLookAmountCode = TEXT(
 		"float w = saturate(Wet);\n"
-		"if (w <= 0.0) { return 0.0; }\n"
+		"float own = saturate(Own);\n"  // wet by itself (WetnessShared::OwnDataIndex)
+		"if (w <= 0.0) { return own; }\n"
 		"float3 n = normalize(N);\n"
 		"float2 cell = (P.xy - Map.xy) * 0.01 + n.xy * 0.55;\n"
 		"float2 uv = (floor(cell) + 0.5) * Map.w;\n"
@@ -68,7 +70,7 @@ namespace
 		"    dry = z < top - 0.15 ? 1.0 : 0.0;\n"
 		"}\n"
 		"float facing = lerp(0.6, 1.0, saturate(n.z)) * (1.0 - 0.85 * saturate(-n.z));\n"
-		"return w * (1.0 - dry) * facing;\n");
+		"return max(own, w * (1.0 - dry) * facing);\n");
 
 	// The same without the facing, for a material that draws its own wet look from a `Wetness` parameter (the ground).
 	const TCHAR* const WetLookCoverCode = TEXT(
@@ -418,6 +420,11 @@ namespace
 	{
 		UMaterialExpression* Node = UMaterialEditingLibrary::CreateMaterialExpression(Material, Class, X, Y);
 		Node->Desc = WetLookTag;
+		if (auto* Where = Cast<UMaterialExpressionWorldPosition>(Node); Where && Material->GetName().EndsWith(ClothShared::MaterialSuffix))
+		{
+			// Cloth moves (docs/design/cloth.md): its marks are laid where it hangs, or they would swim over it.
+			Where->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+		}
 		return Node;
 	}
 
@@ -662,6 +669,12 @@ namespace
 			Wet->ParameterName = WetnessShared::WetnessParam;
 			Wet->ParameterId = Collection->GetParameterId(WetnessShared::WetnessParam);
 			WetLookInputNode(Amount, TEXT("Wet"), Wet);
+			auto* Own = Cast<UMaterialExpressionScalarParameter>(WetLookNode(Material, UMaterialExpressionScalarParameter::StaticClass(), -1300, 1540));
+			Own->ParameterName = TEXT("OwnWetness");
+			Own->DefaultValue = 0.0f;
+			Own->bUseCustomPrimitiveData = true;
+			Own->PrimitiveDataIndex = WetnessShared::OwnDataIndex;
+			WetLookInputNode(Amount, TEXT("Own"), Own);
 		}
 		else
 		{
@@ -1065,6 +1078,10 @@ namespace
 		{
 			return true;
 		}
+		if (Amount->Code != WetLookAmountCode)
+		{
+			return false;
+		}
 		// Without scans whatever wear is there stays.
 		const UMaterialExpressionCustom* Worn = WetLookFind(Material, TEXT("Wear"));
 		const bool bWearCurrent = !Wear.IsReady() || (WetLookTakesWear(Material) ? Worn && Worn->Code == WetLookWearCodeFor(Material, Wear) : Worn == nullptr);
@@ -1144,6 +1161,12 @@ UWetLookCommandlet::UWetLookCommandlet()
 	IsEditor = true;
 	IsServer = false;
 	LogToConsole = true;
+}
+
+bool UWetLookCommandlet::MakeWeather()
+{
+	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+	return WetLookCollection(Tools) != nullptr && WetLookCoverTexture() != nullptr;
 }
 
 int32 UWetLookCommandlet::Main(const FString& Params)

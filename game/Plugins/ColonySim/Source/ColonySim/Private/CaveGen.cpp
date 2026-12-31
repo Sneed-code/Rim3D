@@ -2594,11 +2594,6 @@ void caveGenDressInterior(CaveGenWork& w) {
     const int hiveKind = w.rules.findPropIndex("Hive");
 
     // Rock-kit wall lining & corner breaking pieces (assets/rock_kit.json)
-    std::vector<int> wallFaceIdx;
-    for (const std::string& nm : w.rules.wallFaceKinds_) {
-        const int idx = w.rules.findPropIndex(nm);
-        if (idx >= 0) wallFaceIdx.push_back(idx);
-    }
     std::vector<int> footIdx;
     for (const std::string& nm : w.rules.footPieceKinds_) {
         const int idx = w.rules.findPropIndex(nm);
@@ -2609,10 +2604,6 @@ void caveGenDressInterior(CaveGenWork& w) {
         const int idx = w.rules.findPropIndex(nm);
         if (idx >= 0) lipIdx.push_back(idx);
     }
-    const int cornerOuterIdx = w.rules.findPropIndex(w.rules.cornerOuterKind_);
-    const int cornerInnerIdx = w.rules.findPropIndex(w.rules.cornerInnerKind_);
-    const uint64_t wallNoiseSeed = splitMix64(w.in.seed_ ^ 0x57414C4CULL);
-
     std::vector<int> hivePropIndices;
     for (const std::string& name : w.rules.hivePropKinds_) {
         const int idx = w.rules.findPropIndex(name);
@@ -2638,11 +2629,6 @@ void caveGenDressInterior(CaveGenWork& w) {
 
             // Adjacent rock walls, rock-kit lining (breaks voxel staircase look) & ore exposure
             int adjRockDir = -1;
-            bool rockDir[4] = {false, false, false, false};
-            const float wallSpan = std::max(1.5f, w.rules.wallNoiseSpanM_);
-            const float wallNoise = caveGenValueNoise(wallNoiseSeed, static_cast<float>(x), static_cast<float>(y), wallSpan) * 2.0f - 1.0f;
-            const float wallCov = isMine ? w.rules.mineWallCoverage_ : w.rules.naturalWallCoverage_;
-
             for (int d = 0; d < 4; ++d) {
                 const int nx = x + kCaveGenDirX[d];
                 const int ny = y + kCaveGenDirY[d];
@@ -2650,34 +2636,11 @@ void caveGenDressInterior(CaveGenWork& w) {
                 if (w.out.terrain_[ni] != CellTerrain::Rock) {
                     continue;
                 }
-                rockDir[d] = true;
                 if (adjRockDir < 0) {
                     adjRockDir = d;
                 }
                 const float faceYaw = caveGenDirToYawDeg(static_cast<float>(-kCaveGenDirX[d]),
                                                          static_cast<float>(-kCaveGenDirY[d]));
-
-                // Break flat voxel tunnel wall with rock_kit Cliff_Face_4m pieces + organic wall noise
-                if ((isNatural || isMine || z == CaveZone::Cenote || z == CaveZone::Skylight) &&
-                    !wallFaceIdx.empty() && rng.unit() < wallCov) {
-                    const int wfPick = wallFaceIdx[rng.below(static_cast<uint32_t>(wallFaceIdx.size()))];
-                    const float pushIn = caveGenClamp(0.38f + wallNoise * w.rules.wallNoiseJitterM_ * 0.35f, 0.28f, 0.45f);
-                    const float latJitter = caveGenClamp(rng.range(-w.rules.wallNoiseJitterM_, w.rules.wallNoiseJitterM_) * 0.55f, -0.22f, 0.22f);
-                    const float perpX = static_cast<float>(-kCaveGenDirY[d]);
-                    const float perpY = static_cast<float>(kCaveGenDirX[d]);
-                    const float wx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[d]) * pushIn + perpX * latJitter;
-                    const float wy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[d]) * pushIn + perpY * latJitter;
-                    const float wyaw = faceYaw + wallNoise * w.rules.wallYawJitterDeg_ + rng.range(-4.5f, 4.5f);
-                    const float wlean = rng.range(-w.rules.wallLeanMaxDeg_, w.rules.wallLeanMaxDeg_);
-                    const float scX = rng.range(w.rules.wallScaleMin_, w.rules.wallScaleMax_);
-                    const float scY = rng.range(0.85f, 1.25f);
-                    const float maxH = w.rules.ceilingHeightM_;
-                    const float scZ = maxH / std::max(0.1f, w.rules.props_[static_cast<size_t>(wfPick)].sizeZ_);
-                    caveGenTryAddPiece(w, wfPick, wx, wy, floorZ, wyaw, wlean, scX, scY, scZ,
-                                       z == CaveZone::Cenote || z == CaveZone::Skylight ? 150 : 35,
-                                       isMine ? 85 : 195, 70, 124 + static_cast<uint8_t>(wallNoise * 14.0f),
-                                       true, false);
-                }
 
                 // Wall-to-floor toe rock kit piece to break 90-degree floor crease
                 if (isNatural && w.corridorMask[i] == 0 && !footIdx.empty() && rng.unit() < w.rules.footChance_) {
@@ -2713,40 +2676,6 @@ void caveGenDressInterior(CaveGenWork& w) {
                 }
             }
 
-            // Break 90-degree voxel staircase corners with Cliff_Corner_Inner (concave) and Cliff_Corner_Outer (convex)
-            if (isNatural || z == CaveZone::Cenote || z == CaveZone::Skylight) {
-                static constexpr int kOrthoPairs[4][2] = {{0, 2}, {0, 3}, {1, 2}, {1, 3}};
-                for (int p = 0; p < 4; ++p) {
-                    const int dA = kOrthoPairs[p][0];
-                    const int dB = kOrthoPairs[p][1];
-                    const int diagX = x + kCaveGenDirX[dA] + kCaveGenDirX[dB];
-                    const int diagY = y + kCaveGenDirY[dA] + kCaveGenDirY[dB];
-                    if (rockDir[dA] && rockDir[dB] && cornerInnerIdx >= 0 && rng.unit() < w.rules.cornerCoverage_) {
-                        // Concave 90-degree rock pocket -> chamfer with Cliff_Corner_Inner
-                        const float cx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[dA] + kCaveGenDirX[dB]) * 0.36f;
-                        const float cy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[dA] + kCaveGenDirY[dB]) * 0.36f;
-                        const float cyaw = caveGenDirToYawDeg(static_cast<float>(-(kCaveGenDirX[dA] + kCaveGenDirX[dB])),
-                                                              static_cast<float>(-(kCaveGenDirY[dA] + kCaveGenDirY[dB])));
-                        const float scZ = w.rules.ceilingHeightM_ / std::max(0.1f, w.rules.props_[static_cast<size_t>(cornerInnerIdx)].sizeZ_);
-                        caveGenTryAddPiece(w, cornerInnerIdx, cx, cy, floorZ, cyaw + rng.range(-6.0f, 6.0f),
-                                           rng.range(-3.0f, 3.0f), rng.range(0.9f, 1.15f), rng.range(0.9f, 1.15f), scZ,
-                                           40, 195, 70, 128, true, false);
-                    } else if (!rockDir[dA] && !rockDir[dB] && cornerOuterIdx >= 0 &&
-                               caveGenInBounds(diagX, diagY, width, height) &&
-                               w.out.terrain_[caveGenIdx(diagX, diagY, width)] == CellTerrain::Rock &&
-                               rng.unit() < w.rules.cornerCoverage_) {
-                        // Convex staircase corner sticking into tunnel -> round off with Cliff_Corner_Outer
-                        const float cx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[dA] + kCaveGenDirX[dB]) * 0.40f;
-                        const float cy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[dA] + kCaveGenDirY[dB]) * 0.40f;
-                        const float cyaw = caveGenDirToYawDeg(static_cast<float>(-(kCaveGenDirX[dA] + kCaveGenDirX[dB])),
-                                                              static_cast<float>(-(kCaveGenDirY[dA] + kCaveGenDirY[dB])));
-                        const float scZ = w.rules.ceilingHeightM_ / std::max(0.1f, w.rules.props_[static_cast<size_t>(cornerOuterIdx)].sizeZ_);
-                        caveGenTryAddPiece(w, cornerOuterIdx, cx, cy, floorZ, cyaw + rng.range(-6.0f, 6.0f),
-                                           rng.range(-3.0f, 3.0f), rng.range(0.85f, 1.1f), rng.range(0.85f, 1.1f), scZ,
-                                           35, 195, 70, 128, true, false);
-                    }
-                }
-            }
             const bool nearWall = (adjRockDir >= 0);
 
             if (isNatural && hasThickRoof) {
@@ -2945,6 +2874,273 @@ void caveGenDressInterior(CaveGenWork& w) {
                     ch.hasHive = true;
                     ++hivesPlaced;
                 }
+            }
+        }
+    }
+}
+
+// How much of what is round a place is rock, 0 to 1, smooth over about two metres.
+float caveGenRockShare(const CaveOutput& out, float x, float y) {
+    constexpr float kReach = 2.0f;
+    float rock = 0.0f;
+    float all = 0.0f;
+    const int cx = static_cast<int>(std::floor(x));
+    const int cy = static_cast<int>(std::floor(y));
+    for (int ny = cy - 2; ny <= cy + 2; ++ny) {
+        for (int nx = cx - 2; nx <= cx + 2; ++nx) {
+            const float dx = static_cast<float>(nx) + 0.5f - x;
+            const float dy = static_cast<float>(ny) + 0.5f - y;
+            const float near = 1.0f - (dx * dx + dy * dy) / (kReach * kReach);
+            if (near <= 0.0f || !caveGenInBounds(nx, ny, out.width_, out.height_)) {
+                continue;
+            }
+            all += near * near;
+            if (out.terrain_[caveGenIdx(nx, ny, out.width_)] == CellTerrain::Rock) {
+                rock += near * near;
+            }
+        }
+    }
+    return all > 0.0f ? rock / all : 1.0f;
+}
+
+// Rock faces along the walls. They follow the wall's smooth line, not the steps of the cells: each stands where half of what
+// is round it is rock, square to that line, and is only as wide as it can be without a side sticking out into the cave.
+void caveGenLineWalls(CaveGenWork& w, Rng& rng, const std::vector<int>& faces, const std::vector<int>& feet) {
+    if (faces.empty()) {
+        return;
+    }
+    struct Face {
+        float x, y, nx, ny, wide;
+    };
+    const int width = w.out.width_;
+    const int height = w.out.height_;
+    std::vector<std::vector<Face>> done(w.out.terrain_.size() == 0 ? 0 : static_cast<size_t>((width / 4 + 1) * (height / 4 + 1)));
+    const auto bucket = [width](int bx, int by) { return static_cast<size_t>(by * (width / 4 + 1) + bx); };
+    const uint64_t patchSeed = splitMix64(w.in.seed_ ^ 0x57414C4CULL);
+    const int corner = w.rules.findPropIndex(w.rules.wallCornerKind_);
+    for (int y = 1; y < height - 1; ++y) {
+        for (int x = 1; x < width - 1; ++x) {
+            const size_t i = caveGenIdx(x, y, width);
+            const CaveZone z = w.out.cellZone_[i];
+            const bool mine = z == CaveZone::MineAdit || z == CaveZone::MineCollapse || z == CaveZone::MineVentShaft;
+            const bool natural = z == CaveZone::NaturalTunnel || z == CaveZone::Chamber || z == CaveZone::RiverCave || z == CaveZone::SeaCave ||
+                                 z == CaveZone::Cenote || z == CaveZone::Skylight;
+            if (w.out.terrain_[i] == CellTerrain::Rock || (!mine && !natural)) {
+                continue;
+            }
+            for (int d = 0; d < 4; ++d) {
+                if (w.out.terrain_[caveGenIdx(x + kCaveGenDirX[d], y + kCaveGenDirY[d], width)] != CellTerrain::Rock) {
+                    continue;
+                }
+                const float sx = static_cast<float>(x) + 0.5f + 0.5f * static_cast<float>(kCaveGenDirX[d]);
+                const float sy = static_cast<float>(y) + 0.5f + 0.5f * static_cast<float>(kCaveGenDirY[d]);
+                float px = sx;
+                float py = sy;
+                float nx = static_cast<float>(kCaveGenDirX[d]);  // into the rock
+                float ny = static_cast<float>(kCaveGenDirY[d]);
+                for (int turn = 0; turn < 4; ++turn) {
+                    constexpr float kStep = 0.25f;
+                    const float gx = (caveGenRockShare(w.out, px + kStep, py) - caveGenRockShare(w.out, px - kStep, py)) / (2.0f * kStep);
+                    const float gy = (caveGenRockShare(w.out, px, py + kStep) - caveGenRockShare(w.out, px, py - kStep)) / (2.0f * kStep);
+                    const float steep = std::sqrt(gx * gx + gy * gy);
+                    if (steep < 0.05f) {
+                        break;
+                    }
+                    nx = gx / steep;
+                    ny = gy / steep;
+                    const float move = caveGenClamp((0.5f - caveGenRockShare(w.out, px, py)) / steep, -0.3f, 0.3f);
+                    px = caveGenClamp(px + nx * move, sx - 0.6f, sx + 0.6f);
+                    py = caveGenClamp(py + ny * move, sy - 0.6f, sy + 0.6f);
+                }
+                const int kind = faces[std::min(faces.size() - 1, static_cast<size_t>(caveGenValueNoise(patchSeed, px, py, 7.0f) * static_cast<float>(faces.size())))];
+                const PropDef& def = w.rules.props_[static_cast<size_t>(kind)];
+                float half = 0.5f * def.sizeX_;
+                while (half > 0.55f && std::min(caveGenRockShare(w.out, px - ny * half, py + nx * half), caveGenRockShare(w.out, px + ny * half, py - nx * half)) < 0.44f) {
+                    half -= 0.15f;
+                }
+                const Face face{px, py, nx, ny, 2.0f * half};
+                const int bx = std::clamp(static_cast<int>(px) / 4, 0, width / 4);
+                const int by = std::clamp(static_cast<int>(py) / 4, 0, height / 4);
+                bool taken = false;
+                for (int qy = std::max(0, by - 1); qy <= std::min(height / 4, by + 1) && !taken; ++qy) {
+                    for (int qx = std::max(0, bx - 1); qx <= std::min(width / 4, bx + 1) && !taken; ++qx) {
+                        for (const Face& other : done[bucket(qx, qy)]) {
+                            const float apart = std::hypot(other.x - px, other.y - py);
+                            if (apart < 0.36f * std::min(face.wide, other.wide) && other.nx * nx + other.ny * ny > 0.8f) {
+                                taken = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (taken) {
+                    continue;
+                }
+                done[bucket(bx, by)].push_back(face);
+                if (rng.unit() >= (mine ? w.rules.mineWallCoverage_ : w.rules.naturalWallCoverage_)) {
+                    continue;
+                }
+                // Out from the smooth line far enough to hide the cells' corners, but in the open cell it belongs to.
+                const float ox = caveGenClamp(px - nx * 0.24f, static_cast<float>(x) + 0.02f, static_cast<float>(x) + 0.98f);
+                const float oy = caveGenClamp(py - ny * 0.24f, static_cast<float>(y) + 0.02f, static_cast<float>(y) + 0.98f);
+                caveGenTryAddPiece(w, kind, ox, oy, w.out.groundHeight_[i], caveGenDirToYawDeg(-nx, -ny) + rng.range(-1.0f, 1.0f) * w.rules.wallYawJitterDeg_,
+                                   rng.range(-1.0f, 1.0f) * w.rules.wallLeanMaxDeg_, face.wide / std::max(0.1f, def.sizeX_) * rng.range(1.0f, w.rules.wallScaleMax_),
+                                   rng.range(w.rules.wallScaleMin_, w.rules.wallScaleMax_), w.rules.ceilingHeightM_ / std::max(0.1f, def.sizeZ_),
+                                   z == CaveZone::Cenote || z == CaveZone::Skylight ? 150 : 35, mine ? 85 : 195, 70, 128, true, false);
+                // What has crumbled off the rock lies along its foot.
+                if (!feet.empty() && caveGenTerrainWalkable(w.out.terrain_[i]) && w.out.terrain_[i] != CellTerrain::ShallowWater &&
+                    rng.unit() < w.rules.wallFootChance_) {
+                    const int foot = feet[rng.below(static_cast<uint32_t>(feet.size()))];
+                    caveGenTryAddPiece(w, foot, caveGenClamp(ox - nx * 0.10f, static_cast<float>(x) + 0.02f, static_cast<float>(x) + 0.98f),
+                                       caveGenClamp(oy - ny * 0.10f, static_cast<float>(y) + 0.02f, static_cast<float>(y) + 0.98f), w.out.groundHeight_[i],
+                                       caveGenDirToYawDeg(-nx, -ny) + rng.range(-6.0f, 6.0f), 0.0f,
+                                       face.wide / std::max(0.1f, w.rules.props_[static_cast<size_t>(foot)].sizeX_) * rng.range(0.9f, 1.15f), rng.range(0.75f, 1.05f),
+                                       rng.range(0.75f, 1.2f), 25, 140, 85, 128, true, false);
+                }
+            }
+            // A corner of rock that sticks out into the cave gets a rough half column over its edge.
+            for (int d = 0; d < 4; ++d) {
+                const int dx = (d & 1) != 0 ? 1 : -1;
+                const int dy = (d & 2) != 0 ? 1 : -1;
+                if (corner < 0 || w.out.terrain_[caveGenIdx(x + dx, y + dy, width)] != CellTerrain::Rock ||
+                    w.out.terrain_[caveGenIdx(x + dx, y, width)] == CellTerrain::Rock || w.out.terrain_[caveGenIdx(x, y + dy, width)] == CellTerrain::Rock) {
+                    continue;
+                }
+                const float fx = static_cast<float>(dx);
+                const float fy = static_cast<float>(dy);
+                caveGenTryAddPiece(w, corner, static_cast<float>(x) + 0.5f + 0.48f * fx, static_cast<float>(y) + 0.5f + 0.48f * fy, w.out.groundHeight_[i],
+                                   caveGenDirToYawDeg(-fx, -fy) + rng.range(-1.0f, 1.0f) * w.rules.wallYawJitterDeg_, 0.0f,
+                                   rng.range(1.0f, w.rules.wallScaleMax_), rng.range(1.0f, w.rules.wallScaleMax_),
+                                   w.rules.ceilingHeightM_ / std::max(0.1f, w.rules.props_[static_cast<size_t>(corner)].sizeZ_), 35, mine ? 85 : 195, 70, 128, true,
+                                   false);
+            }
+        }
+    }
+}
+
+// Rough rock over the flat ceilings and floors, and what falls or drips from them. Its own stream of chance, after everything
+// else: the caves themselves don't change with it.
+void caveGenRoughen(CaveGenWork& w) {
+    const int width = w.out.width_;
+    const int height = w.out.height_;
+    Rng rng(splitMix64(w.in.seed_ ^ 0x524F554748ULL), kCaveGenStreamDress);
+    const auto kinds = [&w](const std::vector<std::string>& names) {
+        std::vector<int> found;
+        for (const std::string& name : names) {
+            const int idx = w.rules.findPropIndex(name);
+            if (idx >= 0) {
+                found.push_back(idx);
+            }
+        }
+        return found;
+    };
+    const std::vector<int> ceilings = kinds(w.rules.ceilingKinds_);
+    const std::vector<int> floors = kinds(w.rules.floorKinds_);
+    const int straws = w.rules.findPropIndex("Cave_Straws");
+    const int bigFall = w.rules.findPropIndex("Cave_Breakdown_A");
+    const int smallFall = w.rules.findPropIndex("Cave_Breakdown_B");
+    const int rimstone = w.rules.findPropIndex("Cave_Rimstone");
+    const std::vector<int> pebbles = kinds(w.rules.pebbleKinds_);
+    const uint64_t patchSeed = splitMix64(w.in.seed_ ^ 0x5041544348ULL);
+    const uint64_t pebbleSeed = splitMix64(w.in.seed_ ^ 0x50454242ULL);
+    caveGenLineWalls(w, rng, kinds(w.rules.wallFaceKinds_), kinds(w.rules.wallFootKinds_));
+    const int step = std::max(1, static_cast<int>(std::lround(w.rules.skinSpacingM_)));
+
+    const auto natural = [&w](size_t i) {
+        const CaveZone z = w.out.cellZone_[i];
+        return w.out.terrain_[i] != CellTerrain::Rock &&
+               (z == CaveZone::NaturalTunnel || z == CaveZone::Chamber || z == CaveZone::RiverCave || z == CaveZone::SeaCave);
+    };
+    for (int y = 1; y < height - 1; ++y) {
+        for (int x = 1; x < width - 1; ++x) {
+            const size_t i = caveGenIdx(x, y, width);
+            if (!natural(i)) {
+                continue;
+            }
+            const bool covered = w.out.roof_[i] == CellRoof::Thick;
+            const bool dry = caveGenTerrainWalkable(w.out.terrain_[i]) && w.out.terrain_[i] != CellTerrain::ShallowWater;
+            const float floorZ = w.out.groundHeight_[i];
+            const float ceilZ = floorZ + w.rules.ceilingHeightM_;
+            const float px = static_cast<float>(x) + 0.5f;
+            const float py = static_cast<float>(y) + 0.5f;
+            const float patch = caveGenValueNoise(patchSeed, px, py, 9.0f);
+            if (x % step == 0 && y % step == 0) {
+                if (covered && !ceilings.empty() && rng.unit() < w.rules.ceilingCoverage_) {
+                    // The same sort of rock over a stretch of cave, another now and then.
+                    const size_t main = std::min(ceilings.size() - 1, static_cast<size_t>(patch * static_cast<float>(ceilings.size())));
+                    const int kind = rng.unit() < 0.7f ? ceilings[main] : ceilings[rng.below(static_cast<uint32_t>(ceilings.size()))];
+                    const float deep = rng.range(0.8f, 1.2f);
+                    caveGenTryAddPiece(w, kind, px + rng.range(-0.25f, 0.25f), py + rng.range(-0.25f, 0.25f),
+                                       ceilZ - w.rules.ceilingDropM_ * deep, rng.range(0.0f, 359.0f), 0.0f, rng.range(0.92f, 1.12f),
+                                       rng.range(0.92f, 1.12f), deep, 5, 190, 60, 128, true, false);
+                }
+                if (dry && !floors.empty() && rng.unit() < w.rules.floorCoverage_) {
+                    const size_t pick = std::min(floors.size() - 1, static_cast<size_t>(patch * static_cast<float>(floors.size())));
+                    caveGenTryAddPiece(w, floors[pick], px + rng.range(-0.3f, 0.3f), py + rng.range(-0.3f, 0.3f), floorZ - 0.015f,
+                                       rng.range(0.0f, 359.0f), 0.0f, rng.range(0.9f, 1.15f), rng.range(0.9f, 1.15f), 1.0f, 15, 150, 80,
+                                       128, true, false);
+                }
+            }
+            // Loose stones: thick in some stretches of cave, almost none in others.
+            if (dry && !pebbles.empty() && rng.unit() < w.rules.pebbleChance_ * 2.0f * caveGenValueNoise(pebbleSeed, px, py, 5.0f)) {
+                caveGenTryAddPiece(w, pebbles[rng.below(static_cast<uint32_t>(pebbles.size()))], px + rng.range(-0.4f, 0.4f), py + rng.range(-0.4f, 0.4f),
+                                   floorZ, rng.range(0.0f, 359.0f), 0.0f, rng.range(0.8f, 1.25f), rng.range(0.8f, 1.25f), rng.range(0.8f, 1.2f), 10,
+                                   150, 80, 128, true, false);
+            }
+            if (covered && rng.unit() < w.rules.strawChance_) {
+                const float size = rng.range(0.8f, 1.2f);
+                caveGenTryAddPiece(w, straws, px, py, ceilZ - 0.18f - 0.47f * size, rng.range(0.0f, 359.0f), 0.0f, 1.0f, 1.0f, size, 0, 230,
+                                   30, 134, true, false);
+            }
+            int dx = 0;
+            int dy = 0;
+            if (dry && w.corridorMask[i] == 0 && caveGenFindAdjacentRockDir(w.out, x, y, dx, dy) && rng.unit() < w.rules.breakdownChance_) {
+                caveGenTryAddPiece(w, smallFall, px + static_cast<float>(dx) * 0.25f, py + static_cast<float>(dy) * 0.25f, floorZ - 0.02f,
+                                   rng.range(0.0f, 359.0f), 0.0f, rng.range(0.8f, 1.15f), rng.range(0.8f, 1.15f), rng.range(0.8f, 1.2f), 25,
+                                   130, 90, 128, true, false);
+            }
+        }
+    }
+    for (const CaveGenChamber& ch : w.chambers) {
+        if (rng.unit() < w.rules.bigBreakdownChancePerChamber_) {
+            for (int tries = 0; tries < 16; ++tries) {
+                const float ang = rng.range(0.0f, kCaveGenTwoPi);
+                const float rad = rng.range(0.45f, 0.95f) * ch.radius;
+                const float px = ch.x + std::cos(ang) * rad;
+                const float py = ch.y + std::sin(ang) * rad;
+                const int gx = static_cast<int>(std::floor(px));
+                const int gy = static_cast<int>(std::floor(py));
+                if (!caveGenInBounds(gx, gy, width, height)) {
+                    continue;
+                }
+                const size_t i = caveGenIdx(gx, gy, width);
+                if (!natural(i) || w.corridorMask[i] != 0 || w.out.terrain_[i] != CellTerrain::RoughStone) {
+                    continue;
+                }
+                if (caveGenTryAddPiece(w, bigFall, px, py, w.out.groundHeight_[i] - 0.05f, rng.range(0.0f, 359.0f), 0.0f, rng.range(0.85f, 1.1f),
+                                       rng.range(0.85f, 1.1f), rng.range(0.85f, 1.15f), 30, 120, 90, 128)) {
+                    break;
+                }
+            }
+        }
+        if (ch.hasPool && rng.unit() < w.rules.rimstoneChancePerPool_) {
+            // Beside the pool on the dry side, its lowest step to the water.
+            for (int tries = 0; tries < 12; ++tries) {
+                const float ang = rng.range(0.0f, kCaveGenTwoPi);
+                const float px = ch.x + std::cos(ang) * (w.rules.poolRadiusMaxM_ + 0.4f);
+                const float py = ch.y + std::sin(ang) * (w.rules.poolRadiusMaxM_ + 0.4f);
+                const int gx = static_cast<int>(std::floor(px));
+                const int gy = static_cast<int>(std::floor(py));
+                if (!caveGenInBounds(gx, gy, width, height)) {
+                    continue;
+                }
+                const size_t i = caveGenIdx(gx, gy, width);
+                if (!natural(i) || w.corridorMask[i] != 0 || w.out.terrain_[i] != CellTerrain::RoughStone) {
+                    continue;
+                }
+                caveGenTryAddPiece(w, rimstone, px, py, w.out.groundHeight_[i] - 0.02f, caveGenDirToYawDeg(-std::cos(ang), -std::sin(ang)), 0.0f,
+                                   rng.range(0.8f, 1.1f), rng.range(0.8f, 1.1f), rng.range(0.8f, 1.1f), 0, 255, 20, 134, true, false);
+                break;
             }
         }
     }
@@ -3284,15 +3480,12 @@ bool loadCaveRulesFromText(const std::string& rulesText, const std::string& prop
 
     if (doc.contains("wallDressing") && doc["wallDressing"].is_object()) {
         const auto& wd = doc["wallDressing"];
-        r.wallNoiseSpanM_ = caveGenJsonFloat(wd, "wallNoiseSpanM", 5.5f);
-        r.wallNoiseJitterM_ = caveGenJsonFloat(wd, "wallNoiseJitterM", 0.24f);
         r.wallYawJitterDeg_ = caveGenJsonFloat(wd, "wallYawJitterDeg", 11.0f);
         r.wallLeanMaxDeg_ = caveGenJsonFloat(wd, "wallLeanMaxDeg", 5.0f);
         r.wallScaleMin_ = caveGenJsonFloat(wd, "wallScaleMin", 0.88f);
         r.wallScaleMax_ = caveGenJsonFloat(wd, "wallScaleMax", 1.18f);
         r.naturalWallCoverage_ = caveGenJsonFloat(wd, "naturalWallCoverage", 0.94f);
         r.mineWallCoverage_ = caveGenJsonFloat(wd, "mineWallCoverage", 0.60f);
-        r.cornerCoverage_ = caveGenJsonFloat(wd, "cornerCoverage", 0.95f);
         r.footChance_ = caveGenJsonFloat(wd, "footChance", 0.58f);
         r.lipChance_ = caveGenJsonFloat(wd, "lipChance", 0.78f);
         auto readStrVec = [&](const char* key, std::vector<std::string>& outVec) {
@@ -3303,15 +3496,9 @@ bool loadCaveRulesFromText(const std::string& rulesText, const std::string& prop
             }
         };
         readStrVec("wallFaces", r.wallFaceKinds_);
-        readStrVec("lowFaces", r.lowFaceKinds_);
         readStrVec("footPieces", r.footPieceKinds_);
+        r.wallCornerKind_ = wd.value("wallCorner", std::string());
         readStrVec("lipPieces", r.lipPieceKinds_);
-        if (wd.contains("cornerOuter") && wd["cornerOuter"].is_string()) {
-            r.cornerOuterKind_ = wd["cornerOuter"].get<std::string>();
-        }
-        if (wd.contains("cornerInner") && wd["cornerInner"].is_string()) {
-            r.cornerInnerKind_ = wd["cornerInner"].get<std::string>();
-        }
     }
 
     const auto& k = doc["karst"];
@@ -3449,6 +3636,32 @@ bool loadCaveRulesFromText(const std::string& rulesText, const std::string& prop
     r.rubbleToeChance_ = caveGenJsonFloat(dr, "rubbleToeChance", 0.18f);
     r.oreGlintChance_ = caveGenJsonFloat(dr, "oreGlintChance", 0.55f);
     r.crystalClusterChance_ = caveGenJsonFloat(dr, "crystalClusterChance", 0.06f);
+    if (doc.contains("roughing") && doc["roughing"].is_object()) {
+        const auto& ro = doc["roughing"];
+        const auto names = [&ro](const char* key, std::vector<std::string>& to) {
+            if (ro.contains(key) && ro[key].is_array()) {
+                for (const auto& name : ro[key]) {
+                    if (name.is_string()) {
+                        to.push_back(name.get<std::string>());
+                    }
+                }
+            }
+        };
+        names("ceilings", r.ceilingKinds_);
+        names("floors", r.floorKinds_);
+        names("pebbles", r.pebbleKinds_);
+        names("feet", r.wallFootKinds_);
+        r.pebbleChance_ = caveGenJsonFloat(ro, "pebbleChance", 0.0f);
+        r.wallFootChance_ = caveGenJsonFloat(ro, "footChance", 0.0f);
+        r.skinSpacingM_ = caveGenJsonFloat(ro, "spacingM", 2.0f);
+        r.ceilingCoverage_ = caveGenJsonFloat(ro, "ceilingCoverage", 0.0f);
+        r.ceilingDropM_ = caveGenJsonFloat(ro, "ceilingDropM", 0.0f);
+        r.floorCoverage_ = caveGenJsonFloat(ro, "floorCoverage", 0.0f);
+        r.strawChance_ = caveGenJsonFloat(ro, "strawChance", 0.0f);
+        r.breakdownChance_ = caveGenJsonFloat(ro, "breakdownChance", 0.0f);
+        r.bigBreakdownChancePerChamber_ = caveGenJsonFloat(ro, "bigBreakdownChancePerChamber", 0.0f);
+        r.rimstoneChancePerPool_ = caveGenJsonFloat(ro, "rimstoneChancePerPool", 0.0f);
+    }
     r.hiveSpotChancePerDeepChamber_ = caveGenJsonFloat(dr, "hiveSpotChancePerDeepChamber", 0.50f);
     r.hiveMinEntranceDistM_ = caveGenJsonFloat(dr, "hiveMinEntranceDistM", 12.0f);
     r.hivePropsPerSpot_ = caveGenJsonInt(dr, "hivePropsPerSpot", 4);
@@ -3710,6 +3923,7 @@ CaveOutput generate(const CaveMapInput& input, const CaveRules& rules) {
     // Pass 5: Entrance distances, interior dressing, Chitinid hive spots & surface blends
     caveGenComputeEntranceDistances(work);
     caveGenDressInterior(work);
+    caveGenRoughen(work);
     caveGenComputeSurfaces(work);
 
     // Pass 6: Unreal lighting, fog volumes & 32 m chunks

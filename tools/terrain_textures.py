@@ -10,6 +10,8 @@ A layer with "source": "local" is never downloaded: put <layer>_color.jpg and <l
 import io, json, shutil, sys, urllib.request, zipfile
 from pathlib import Path
 
+import reflectance
+
 ROOT = Path(__file__).resolve().parent.parent
 LIST = ROOT / "assets" / "terrain_textures.json"
 DEST = ROOT / "game" / "Content" / "ThirdParty" / "TerrainTextures"
@@ -46,6 +48,12 @@ def complete(layer, height):
     return all(any((DEST / f"{layer}_{n}.{ext}").exists() for ext in ("jpg", "png")) for n in names)
 
 
+def lift(layer, info):
+    """A photo too dark to throw any light on is brightened once (docs/design/clean-shade.md)."""
+    if reflectance.lift(DEST / f"{layer}_color.jpg", info):
+        print("brightened", layer)
+
+
 def main():
     layers = json.loads(LIST.read_text(encoding="utf-8"))["layers"]
     DEST.mkdir(parents=True, exist_ok=True)
@@ -59,6 +67,7 @@ def main():
             continue
         height = bool(info.get("height"))
         if complete(layer, height):
+            lift(layer, info)
             continue
         # "ids" lists fallbacks tried in order (the first that downloads wins), as {"source", "id"} or plain ids.
         tries = [{"source": info["source"], "id": info["id"]}] + [t if isinstance(t, dict) else {"source": info["source"], "id": t} for t in info.get("fallbacks", [])]
@@ -66,6 +75,8 @@ def main():
             try:
                 {"polyhaven": polyhaven, "ambientcg": ambientcg}[t["source"]](layer, t["id"], info.get("res", "1k"), height)
                 print("downloaded", layer, t["source"], t["id"])
+                (DEST / f"{layer}_color.lifted").unlink(missing_ok=True)
+                lift(layer, t)
                 break
             except Exception as error:  # a texture renamed or gone: try the next
                 print(f"{layer}: {t['source']} {t['id']} failed ({error}), trying the next")

@@ -219,6 +219,36 @@ TEST_CASE("Earthworks: Level earth is dug by a colonist, outside in; plants on m
     CHECK_FALSE(sim.plants().has(CellPos{21, 21, 0}));
 }
 
+TEST_CASE("Earthworks: a tree is marked once the building planned over it is gone, in the running game as in a loaded one") {
+    std::unique_ptr<Sim> owned = earthSim(0.2f);
+    Sim& sim = *owned;
+    const DefId tree = sim.defs().idOf("Things", "Plant_TreeOak");
+    EARTH_REQUIRE(tree.valid());
+    const CellPos at{22, 22, 0};
+    sim.plants().place(at, tree, 1.0f);
+    const int baseCm = static_cast<int>(std::lround(sim.map().groundHeight(20, 20) * 100.0f));
+    sim.submit(PlaceBlueprintCommand{"Wall", "WoodLog", at, Rot4::North});
+    sim.submit(LevelEarthCommand{CellRect{20, 20, 5, 5, 0}, baseCm});
+    sim.step();
+    const Entity site = sim.construction().siteAt(at);
+    EARTH_REQUIRE(site != kNoEntity);
+    sim.stepMany(5);
+    EARTH_REQUIRE(sim.designations().at(at) == DesignationKind::None);  // its builder clears the ground
+    sim.things().destroy(site);  // blown up, or burnt
+    sim.step();
+    EARTH_REQUIRE(sim.construction().siteAt(at) == kNoEntity);
+    EARTH_REQUIRE(sim.map().earthPending(at));
+    SaveLoadResult loaded = loadSim(saveSim(sim), earthDefs());
+    EARTH_REQUIRE(loaded.sim != nullptr);
+    for (int i = 0; i < 70; ++i) {
+        sim.step();
+        loaded.sim->step();
+        CHECK(loaded.sim->designations().at(at) == sim.designations().at(at));
+    }
+    CHECK(sim.designations().at(at) == DesignationKind::CutPlant);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
 TEST_CASE("Earthworks: Level earth refuses more than twice a wall's height; cancelling drops the plan") {
     std::unique_ptr<Sim> owned = earthSim(0.1f);
     Sim& sim = *owned;
@@ -324,4 +354,23 @@ TEST_CASE("Stuck: the unstuck order puts a pawn on the nearest clear spot") {
     CHECK((at.x < 19 || at.x > 21 || at.y < 19 || at.y > 21));
     CHECK(std::abs(at.x - 20) <= 2);
     CHECK(std::abs(at.y - 20) <= 2);
+}
+
+TEST_CASE("Earthworks: a wall planned on ground that is planned to a height keeps that height") {
+    auto sim = earthSim(0.0f);
+    Map& map = sim->editMap();
+    for (int y = 0; y < 48; ++y) {
+        for (int x = 0; x < 48; ++x) {
+            map.setGroundHeight(CellPos{x, y, 0}, 2.0f);
+        }
+    }
+    sim->submit(LevelEarthCommand{CellRect{10, 10, 6, 6, 0}, 250});
+    sim->step();
+    EARTH_REQUIRE(map.levelBase(CellPos{12, 12, 0}) == doctest::Approx(2.5f));
+    sim->submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{12, 12, 0}, Rot4::North});
+    sim->submit(PlaceBlueprintCommand{"Wall", "WoodLog", CellPos{10, 10, 0}, Rot4::North});
+    sim->step();
+    CHECK(map.levelBase(CellPos{12, 12, 0}) == doctest::Approx(2.5f));
+    CHECK(map.levelBase(CellPos{10, 10, 0}) == doctest::Approx(2.5f));
+    CHECK(map.earthTarget(12 * map.width() + 12) == doctest::Approx(2.5f));
 }

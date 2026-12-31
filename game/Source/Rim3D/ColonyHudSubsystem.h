@@ -9,6 +9,7 @@
 #include "ColonySim/Grid.h"
 #include "CreatorPeople.h"
 
+#include <string>
 #include <vector>
 
 #include "ColonyHudSubsystem.generated.h"
@@ -57,6 +58,8 @@ enum class EHudTab : uint8
 	Colony,
 	/** Your own character's full-screen profile (UCharacterProfileSubsystem; sneed 2026-12-22). */
 	Character,
+	/** Your own mounts, and what else you could ride (UMountCallSubsystem; sneed 2026-12-27). */
+	Mounts,
 	Count
 };
 
@@ -179,7 +182,17 @@ public:
 	bool FireDevEvent();
 	void ClearDevEvents(uint32 Only);
 	void ClearDevEnemies();
+	/** Any weapon with its ammo (docs/design/god-mode.md, ColonyHudDevWeapons.cpp): the page, and one (a Things defName) into the
+	 *  hands of the person you control. */
+	void OpenDevWeapons();
+	void GiveDevWeapon(const FString& DefName);
 	const FString& GetDevEventSaid() const { return DevEventSaid; }
+	/** A twister (false) or a cyclone set down where the player looks, as the storm sliders say, off at once and the way they look. */
+	bool MakeDevStorm(bool bWide);
+	void SetDevStormForTest(float Core, float Peak, float Travel) { DevStormCore = Core; DevStormPeak = Peak; DevStormTravel = Travel; }
+	/** The volcano wakes up, or (true) the ground cracks open where the player looks, as the lava sliders say. */
+	bool MakeDevLava(bool bFissure);
+	void SetDevLavaForTest(float Power, float Rate) { DevLavaPower = Power; DevLavaRate = Rate; }
 	void SetDevEventChoicesForTest(const FString& Faction, const FString& Way, int32 Place)
 	{
 		DevEventFaction = Faction;
@@ -214,6 +227,8 @@ public:
 	void SetPeopleFocusForTest(float Share) { PeopleFocusForTest = Share; }
 	/** Aims the character screen's camera at one bone, from this pitch (down is negative); NAME_None: the usual aim again. */
 	void SetPeopleBoneForTest(FName Bone, float Pitch) { PeopleBoneForTest = Bone; PeoplePitch = PeopleBonePitchForTest = Pitch; }
+	/** How far over that bone to look (the eyes stand 3 to 4 cm over the head's). */
+	void SetPeopleLiftForTest(float Centimetres) { PeopleLiftForTest = Centimetres; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
 	/** Start on the people page, as the button does. */
 	void LandColonyForTest();
@@ -264,6 +279,8 @@ public:
 	void UndoAutoAssign();
 	/** The auto assign page, drawn inside the open window. */
 	void DrawAutoAssign(const colony::Sim& Sim, float Scale);
+	/** The Feasts page (ColonyHudGatherings.cpp). */
+	void DrawFeastsPage(const colony::Sim& Sim, float Scale);
 
 	// ---- State for tests ----------------------------------------------------------------------
 	const FHudStats& GetStats() const { return Stats; }
@@ -315,12 +332,20 @@ private:
 	bool DevRow(const TCHAR* Label, float Width, bool bActive = false);
 	void DrawDevSwitches(float Width);
 	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	/** A tick box for every ability, talent and power (ColonyHudDevAbilities.cpp, docs/design/abilities.md). */
+	void DrawDevAbilitiesPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	void DrawDevWeaponsPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	char DevWeaponSearch[64] = {};
 	/** After a travel: nothing in the way of looking round. */
 	void CloseScreensOnArrival();
 	FString DevTravelWhyNot;
 	/** The events page, and what can be chosen for the event picked on it (ColonyHudDevEvents.cpp). */
 	void DrawDevEventsPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	void DrawDevEventChoices(const colony::DevEventInfo& Info, bool bPeace, float Width);
+	/** Size, wind and pace of a storm, and of those that are on (docs/design/cyclone.md). */
+	void DrawDevStorms(bool bWide, float Width);
+	/** Strength, lava, bombs and ash of the volcano, or a crack's lava and length (docs/design/volcano.md). */
+	void DrawDevLava(bool bFissure, float Width);
 	/** The map cell in the middle of the view. False: off the map. */
 	bool DevEventLookCell(int32& OutX, int32& OutY) const;
 	char DevEventSearch[64] = {};
@@ -330,6 +355,16 @@ private:
 	int32 DevEventPlace = 0;   // 0 anywhere, 1 to 4 north, east, south, west, 5 where the player looks
 	float DevEventSize = 1.0f; // times the usual
 	bool bDevEventStart = true;
+	float DevStormCore = -1.0f;    // metres from the eye's middle to the hardest wind; under 0 the usual, as the next two
+	float DevStormPeak = -1.0f;    // metres a second
+	float DevStormTravel = -1.0f;  // metres a second
+	float DevLavaPower = 1.0f;     // the volcano's strength, 1 a proper eruption
+	float DevLavaRate = -1.0f;     // cubic metres a second; under 0 the usual, as the next three
+	float DevLavaBombs = -1.0f;    // thrown a minute
+	float DevLavaAsh = -1.0f;      // 0 to 1
+	float DevLavaLength = -1.0f;   // metres of a crack
+	float DevLavaWarn = 10.0f;     // seconds of rumbling first
+	float DevLavaMinutes = 5.0f;   // real minutes it goes on
 	FString DevEventSaid;      // what came of the last one
 	bool bDevEventFailed = false;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
@@ -364,8 +399,6 @@ private:
 	/** Loads a save from the title or the load page and goes to the colony. */
 	void LoadFromMenu(USimSubsystem& Bridge, const FString& Slot);
 	void DrawScenarioPage(USimSubsystem& Bridge, float Scale);
-	/** The Debug page: the test scenes (gun range, creator, ...) started from the title screen (DebugScenes.h). */
-	void DrawDebugPage(float Scale);
 	void DrawPeoplePage(USimSubsystem& Bridge, float Scale);
 	/** After "Choose landing site": the world screen's landing opens the people page, its Back the scenario page. */
 	void CheckLanding(USimSubsystem& Bridge);
@@ -402,6 +435,8 @@ private:
 	void DrawInventoryTab(USimSubsystem& Bridge, float Scale);
 	// The Colony tab (ColonyHudColony.cpp).
 	void DrawColonyTab(USimSubsystem& Bridge, float Scale);
+	/** ColonyHudMounts.cpp. */
+	void DrawMountsTab(USimSubsystem& Bridge, float Scale);
 	void DrawColonyOverview(const colony::Sim& Sim, const colony::ColonyReport& Report, float Scale);
 	void DrawDepartmentPage(const colony::Sim& Sim, const colony::Department& Department, float Scale);
 	void DrawStockPage(const colony::Sim& Sim, float Scale);
@@ -439,8 +474,9 @@ private:
 	FString ResearchPicked;
 	// The Inventory tab's search box.
 	char InventorySearch[64] = {};
-	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets), the department shown, the report and when it was made.
+	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets, 3 auto assign, 4 feasts), the department shown, the report and when it was made.
 	int32 ColonyPage = 0;
+	std::string FeastGuests;  // the faction to ask to the next feast, by defName
 	uint32 DepartmentPicked = 0;
 	std::vector<colony::AssignChange> AssignPlan;  // who auto assign would change, looked at once a second
 	double AssignPlanAt = -10.0;
@@ -468,7 +504,7 @@ private:
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;
 	bool bMainMenuChecked = false;
-	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel, 4 spawn an event), the speed to put back. */
+	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel, 4 spawn an event, 5 gliders, 6 abilities, 7 weapons), the speed to put back. */
 	bool bGameMenuOpen = false;
 	int32 GameMenuPage = 0;
 	int32 GameMenuSpeedBefore = 1;
@@ -477,9 +513,7 @@ private:
 	/** The load page was opened from the game menu: its Back comes back to the game menu. */
 	bool bLoadFromGameMenu = false;
 	char SaveName[64] = {};
-	int32 MainMenuPage = 0;  // 0 the title, 1 new colony (scenario), 2 load, 3 you, 4 your companions, 5 debug scenes (docs/design/new-game.md)
-	/** The Debug page's picked scene (DebugScenes::All()). */
-	int32 DebugScenePicked = 0;
+	int32 MainMenuPage = 0;  // 0 the title, 1 new colony (scenario), 2 load, 3 you, 4 your companions (docs/design/new-game.md)
 	/** F10 in a debug scene has started the title screen; this copy is closing. */
 	bool bLeavingDebugScene = false;
 	void TickSceneHop();
@@ -530,6 +564,7 @@ private:
 	float PeopleFocusForTest = -10.0f;  // SetPeopleFocusForTest
 	FName PeopleBoneForTest;            // SetPeopleBoneForTest
 	float PeopleBonePitchForTest = 0.0f;
+	float PeopleLiftForTest = 0.0f;
 	float PeopleOrbit = 0.0f;    // degrees the camera is carried round the body by holding the right mouse button
 	bool bPeopleOrbiting = false;        // a right-button orbit under way (started over the open middle)
 	bool bPeopleHadCursor = false;

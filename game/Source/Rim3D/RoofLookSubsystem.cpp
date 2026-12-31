@@ -16,6 +16,9 @@ namespace
 	// Trim is a few centimetres: past this it is less than a pixel or two.
 	constexpr float RoofLookTrimCm = 9000.0f;
 
+	// One repeat of the other roof sheets (assets/stuff_textures.json: roof_sheet_*).
+	constexpr double RoofLookSheetMetres = 2.0;
+
 	struct FRoofLookSlot
 	{
 		const TCHAR* Surface;
@@ -37,6 +40,39 @@ namespace
 	};
 }
 
+UMaterialInterface* URoofLookSubsystem::MakeSurface(const FString& Surface, float Roughness, bool bMetal)
+{
+	UMaterialInterface* Pbr = LoadObject<UMaterialInterface>(nullptr, RoofLookPbrPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UTexture2D* MetalMask = LoadObject<UTexture2D>(nullptr, RoofLookMetalMaskPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	const TCHAR* const Kinds[3] = {TEXT("color"), TEXT("normal"), TEXT("rough")};
+	UTexture2D* Maps[3] = {nullptr, nullptr, nullptr};
+	for (int32 K = 0; K < 3; ++K)
+	{
+		const FString Name = FString::Printf(TEXT("T_%s_%s"), *Surface, Kinds[K]);
+		Maps[K] = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Surfaces/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	UMaterialInstanceDynamic* Made = Pbr && Maps[0] && Maps[1] && Maps[2] ? UMaterialInstanceDynamic::Create(Pbr, this) : nullptr;
+	if (!Made)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Roofs: the %s scans are missing (art steps stuff-textures, surface-materials); a plain colour"), *Surface);
+		return nullptr;
+	}
+	Made->SetTextureParameterValue(TEXT("BaseColorMap"), Maps[0]);
+	Made->SetTextureParameterValue(TEXT("NormalMap"), Maps[1]);
+	Made->SetTextureParameterValue(TEXT("RoughnessMap"), Maps[2]);
+	Made->SetScalarParameterValue(TEXT("RoughnessScale"), Roughness);
+	if (bMetal && MetalMask)
+	{
+		Made->SetTextureParameterValue(TEXT("MetallicMap"), MetalMask);
+		Textures.AddUnique(MetalMask);
+	}
+	for (UTexture2D* Map : Maps)
+	{
+		Textures.Add(Map);
+	}
+	return Made;
+}
+
 void URoofLookSubsystem::Load()
 {
 	if (Materials.Num() == colony::kRoofSlots)
@@ -46,47 +82,13 @@ void URoofLookSubsystem::Load()
 	Materials.Reset();
 	Textures.Reset();
 	TexturedSlots = 0;
-	UMaterialInterface* Pbr = LoadObject<UMaterialInterface>(nullptr, RoofLookPbrPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
-	UTexture2D* MetalMask = LoadObject<UTexture2D>(nullptr, RoofLookMetalMaskPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	UMaterialInterface* Plain = WetnessShared::LoadSolidMaterial();
 	for (int32 I = 0; I < colony::kRoofSlots; ++I)
 	{
 		const FRoofLookSlot& Slot = RoofLookSlots[I];
-		UTexture2D* Maps[3] = {nullptr, nullptr, nullptr};
-		if (Pbr && Slot.Surface)
-		{
-			const TCHAR* const Kinds[3] = {TEXT("color"), TEXT("normal"), TEXT("rough")};
-			for (int32 K = 0; K < 3; ++K)
-			{
-				const FString Name = FString::Printf(TEXT("T_%s_%s"), Slot.Surface, Kinds[K]);
-				Maps[K] = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Surfaces/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-			}
-		}
-		UMaterialInstanceDynamic* Made = Maps[0] && Maps[1] && Maps[2] ? UMaterialInstanceDynamic::Create(Pbr, this) : nullptr;
-		if (!Made)
-		{
-			if (Slot.Surface)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("Roofs: the %s scans are missing (art steps stuff-textures, surface-materials); a plain colour"), Slot.Surface);
-			}
-			Materials.Add(Plain);
-			continue;
-		}
-		Made->SetTextureParameterValue(TEXT("BaseColorMap"), Maps[0]);
-		Made->SetTextureParameterValue(TEXT("NormalMap"), Maps[1]);
-		Made->SetTextureParameterValue(TEXT("RoughnessMap"), Maps[2]);
-		Made->SetScalarParameterValue(TEXT("RoughnessScale"), Slot.Roughness);
-		if (Slot.bMetal && MetalMask)
-		{
-			Made->SetTextureParameterValue(TEXT("MetallicMap"), MetalMask);
-			Textures.AddUnique(MetalMask);
-		}
-		for (UTexture2D* Map : Maps)
-		{
-			Textures.Add(Map);
-		}
-		Materials.Add(Made);
-		TexturedSlots |= 1u << I;
+		UMaterialInterface* Made = Slot.Surface ? MakeSurface(Slot.Surface, Slot.Roughness, Slot.bMetal) : nullptr;
+		Materials.Add(Made ? Made : Plain);
+		TexturedSlots |= Made ? 1u << I : 0u;
 	}
 }
 
@@ -120,10 +122,26 @@ UProceduralMeshComponent* URoofLookSubsystem::MakeMesh(AActor* Owner, bool bTrim
 	return Mesh;
 }
 
-int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array<colony::RoofSurface, colony::kRoofSlots>& Surfaces, UMaterialInterface* Wall)
+int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array<colony::RoofSurface, colony::kRoofSlots>& Surfaces, UMaterialInterface* Wall,
+	const FString& Sheet, double WallMetres)
 {
 	Load();
+	UMaterialInterface* Other = nullptr;
+	if (!Sheet.IsEmpty())
+	{
+		// Painted, rusty or dull sheet doesn't shine like new steel: no metal mask.
+		const TObjectPtr<UMaterialInterface>* Found = Sheets.Find(Sheet);
+		Other = Found ? Found->Get() : Sheets.Add(Sheet, MakeSurface(Sheet, 1.0f, false)).Get();
+	}
 	Mesh->ClearAllMeshSections();
+	FMade* Known = Laid.FindByPredicate([Mesh](const FMade& One) { return One.Mesh.Get() == Mesh; });
+	if (!Known)
+	{
+		Laid.RemoveAllSwap([](const FMade& One) { return !One.Mesh.IsValid(); });
+		Known = &Laid.AddDefaulted_GetRef();
+		Known->Mesh = Mesh;
+	}
+	++Known->Serial;
 	int32 Section = 0;
 	int32 Count = 0;
 	for (int32 S = 0; S < colony::kRoofSlots; ++S)
@@ -135,7 +153,9 @@ int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array
 		}
 		const bool bWall = S == static_cast<int32>(colony::RoofSlot::Wall);
 		const int32 Used = bWall && !Wall ? static_cast<int32>(colony::RoofSlot::Boards) : S;
-		const double Scale = RoofLookSlots[Used].Metres > 0.0 ? 1.0 / RoofLookSlots[Used].Metres : 1.0;
+		UMaterialInterface* const Sheeted = S == static_cast<int32>(colony::RoofSlot::Sheet) ? Other : nullptr;
+		const double Metres = Sheeted ? RoofLookSheetMetres : bWall && Wall && WallMetres > 0.0 ? WallMetres : RoofLookSlots[Used].Metres;
+		const double Scale = Metres > 0.0 ? 1.0 / Metres : 1.0;
 		const int32 Vertices = static_cast<int32>(From.vertices.size());
 		TArray<FVector> Positions;
 		TArray<FVector> Normals;
@@ -183,7 +203,7 @@ int32 URoofLookSubsystem::Apply(UProceduralMeshComponent* Mesh, const std::array
 			}
 		}
 		Mesh->CreateMeshSection(Section, Positions, Triangles, Normals, UVs, Colors, Tangents, false);
-		Mesh->SetMaterial(Section, bWall && Wall ? Wall : Materials[Used].Get());
+		Mesh->SetMaterial(Section, bWall && Wall ? Wall : Sheeted ? Sheeted : Materials[Used].Get());
 		Count += Triangles.Num() / 3;
 		++Section;
 	}

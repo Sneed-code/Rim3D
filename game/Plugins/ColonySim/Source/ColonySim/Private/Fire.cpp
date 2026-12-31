@@ -6,6 +6,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Filth.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -77,6 +78,7 @@ FireNumbers FireNumbers::read(const DefDatabase& defs) {
         n.heatMaxC = fireNum(*d, "heatMaxC", n.heatMaxC);
         n.beatPerTick = fireNum(*d, "beatPerTick", n.beatPerTick);
         n.floorBurnPasses = static_cast<int>(d->number("floorBurnPasses", n.floorBurnPasses));
+        n.floorBurnTicks = d->number("floorBurnTicks", n.floorBurnTicks);
         n.burntFadeDays = fireNum(*d, "burntFadeDays", n.burntFadeDays);
         n.autoHomeRadius = static_cast<int>(d->number("autoHomeRadius", n.autoHomeRadius));
         n.startHomeRadius = static_cast<int>(d->number("startHomeRadius", n.startHomeRadius));
@@ -126,6 +128,10 @@ Fire::Fire(Map& map, Things& things, Plants& plants, Floors& floors, Filth& filt
         }
     }
     burnType_ = defs.idOf("DamageTypes", "Burn");
+    blastIgnites_.assign(defs.size(), 0.0f);
+    for (const DefId id : defs.idsOfKind("DamageTypes")) {  // other blasts that set things alight say how likely
+        blastIgnites_[id.value] = fireNum(defs.get(id), "explosion.igniteChance", id == burnType_ ? numbers_.blastIgniteChance : 0.0f);
+    }
     home_.assign(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0);
 }
 
@@ -281,6 +287,21 @@ void Fire::mark(int index, bool alight) {
     }
 }
 
+void Fire::setMolten(int index, bool on) {
+    if (layer_.cells.empty()) {
+        if (!on) {
+            return;
+        }
+        layer_.cells.resize(static_cast<size_t>(map_.width()) * static_cast<size_t>(map_.height()), 0);
+    }
+    uint8_t& here = layer_.cells[static_cast<size_t>(index)];
+    if (((here & FireLayer::kMolten) != 0) != on) {
+        here = static_cast<uint8_t>(here ^ FireLayer::kMolten);
+        layer_.molten += on ? size_t{1} : ~size_t{0};
+        ++layer_.changes;
+    }
+}
+
 void Fire::layerFrom(const FireSaved& saved) {
     // Loading sets it before the path queue and comes by again with the fires: the same fires are no change, which would
     // start a half-done search again.
@@ -290,7 +311,9 @@ void Fire::layerFrom(const FireSaved& saved) {
     if (layer_.alight == saved.fires.size() && std::all_of(saved.fires.begin(), saved.fires.end(), marked)) {
         return;
     }
-    std::fill(layer_.cells.begin(), layer_.cells.end(), uint8_t{0});
+    for (uint8_t& c : layer_.cells) {
+        c = static_cast<uint8_t>(c & FireLayer::kMolten);
+    }
     layer_.alight = 0;
     ++layer_.changes;
     for (const FireRecord& r : saved.fires) {
@@ -346,7 +369,7 @@ bool Fire::ignite(CellPos cell, float size, bool force) {
     return true;
 }
 
-bool Fire::igniteRadius(float x, float y, int level, float radius, float chance, int64_t now) {
+bool Fire::igniteRadius(float x, float y, int level, float radius, float chance, int64_t now, const std::function<bool(CellPos)>& notHere, const std::function<bool(Entity)>& notHim) {
     bool any = false;
     const int r = static_cast<int>(std::ceil(radius));
     const int cx = static_cast<int>(std::floor(x));
@@ -363,13 +386,13 @@ bool Fire::igniteRadius(float x, float y, int level, float radius, float chance,
                 continue;
             }
             Rng rng(rngSeed(now, map_.index(c), 5), 5);
-            if (rng.unit() < chance && ignite(c)) {
+            if (rng.unit() < chance && !(notHere && notHere(c)) && ignite(c)) {
                 any = true;
             }
         }
     }
     // The cell the blast went off in always burns a moment, even on bare ground (the fuel was in the blast).
-    if (ignite(CellPos{cx, cy, level}, 0.0f, true)) {
+    if (!(notHere && notHere(CellPos{cx, cy, level})) && ignite(CellPos{cx, cy, level}, 0.0f, true)) {
         any = true;
     }
     const entt::registry& reg = things_.registry();
@@ -379,14 +402,14 @@ bool Fire::igniteRadius(float x, float y, int level, float radius, float chance,
         (void)health;
         const float dx = pos.x - x;
         const float dy = pos.y - y;
-        if (pos.level == level && dx * dx + dy * dy <= radius * radius) {
+        if (pos.level == level && dx * dx + dy * dy <= radius * radius && !aloftNow(reg, pawn)) {
             pawns.push_back(pawn);
         }
     }
     std::sort(pawns.begin(), pawns.end());
     for (const Entity pawn : pawns) {
         Rng rng(rngSeed(now, static_cast<int>(entt::to_integral(pawn)), 6), 6);
-        if (rng.unit() < chance && setPawnAlight(pawn, now)) {
+        if (rng.unit() < chance && !(notHim && notHim(pawn)) && setPawnAlight(pawn, now)) {
             any = true;
         }
     }
@@ -466,6 +489,12 @@ bool Fire::extinguish(CellPos cell, float amount, const char* how) {
 }
 
 // ---- Burnt ground ---------------------------------------------------------------------------
+
+void Fire::scorch(CellPos cell, int64_t now) {
+    if (map_.onGround(cell) && map_.terrain(cell) != Terrain::Water && map_.terrain(cell) != Terrain::Rock) {
+        markBurnt(map_.index(cell), now);
+    }
+}
 
 void Fire::markBurnt(int index, int64_t now) {
     burnt_[index] = now;
@@ -572,9 +601,16 @@ void Fire::step(int64_t now, size_t from) {
                     reg.get<Thing>(thing).category == ThingCategory::Building) {
                     stampHome(reg.get<Footprint>(thing).origin, numbers_.autoHomeRadius);
                 }
-            } else if (type == EventType::Explosion && burnType_.valid() && (*events_)[i].def == burnType_) {
+            } else if (type == EventType::Explosion && (*events_)[i].def.valid() && (*events_)[i].def.value < blastIgnites_.size() &&
+                       blastIgnites_[(*events_)[i].def.value] > 0.0f) {
                 const Event e = (*events_)[i];
-                igniteRadius(e.x, e.y, e.cell.level, e.amount, numbers_.blastIgniteChance, now);
+                // An ability's blast is told by what burst: the Abilities def.
+                if (spares_ != nullptr && e.struckDef.valid() && defs_.get(e.struckDef).kind() == "Abilities") {
+                    igniteRadius(e.x, e.y, e.cell.level, e.amount, blastIgnites_[e.def.value], now, [&](CellPos c) { return spares_->ground(e.target, c); },
+                                 [&](Entity one) { return (*spares_)(e.target, one); });
+                } else {
+                    igniteRadius(e.x, e.y, e.cell.level, e.amount, blastIgnites_[e.def.value], now);
+                }
             }
         }
     }
@@ -1064,6 +1100,14 @@ void Fire::pass(int64_t now) {
                                                 numbers_.damageMax) *
                                      static_cast<float>(ticks);
                 burnThings(c, fire, damage, rng);
+                // The floor is fuel too, and goes in the end: a fire on a wood floor used to burn on for days.
+                if (fire.age * ticks >= numbers_.floorBurnTicks) {
+                    const DefId floor = floors_.at(c);
+                    if (floor.valid() && defFlammability(floor) > 0.0f) {
+                        floors_.set(c, DefId{});
+                        markBurnt(index, now);
+                    }
+                }
                 flam = flammabilityAt(c);
             }
             if (pawnHere) {
@@ -1144,7 +1188,7 @@ void Fire::pass(int64_t now) {
     // ---- Pawns standing in the fire (or in a room that is too hot) catch.
     std::vector<Entity> candidates;
     for (const auto [pawn, pos, health] : reg.view<const Position, const Health>().each()) {
-        if (!health.dead && !reg.all_of<Burning>(pawn)) {
+        if (!health.dead && !reg.all_of<Burning>(pawn) && !aloftNow(reg, pawn)) {
             candidates.push_back(pawn);
             (void)pos;
         }

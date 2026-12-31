@@ -3,7 +3,10 @@
 // over the tile's map (made the first time) and lands; everyone gets out there.
 #include "ColonySim/Sim.h"
 
+#include "ColonySim/AirTraffic.h"
 #include "ColonySim/Aircraft.h"
+#include "ColonySim/SkyRocks.h"
+#include "ColonySim/Boats.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
@@ -33,6 +36,7 @@ constexpr float kShuttleArriveOutM = 150.0f;
 // Game seconds a 1 km tile of the world takes (ours: a shuttle is quicker than a caravan, slower than a drop pod).
 constexpr double kShuttleSecondsPerTile = 20.0;
 constexpr double kShuttleMinSeconds = 30.0;
+constexpr double kVoyageSlower = 5.0;  // a boat makes eight or nine metres a second where the shuttle makes forty-five
 
 float shuttleOutside(const Map& map, float x, float y) {
     const float ox = x < 0.0f ? -x : (x > static_cast<float>(map.width()) ? x - static_cast<float>(map.width()) : 0.0f);
@@ -75,6 +79,9 @@ bool Sim::checkShuttleTrip(uint32_t aircraftId, int map, int tile, Entity pilot,
         error = "only the colony's own riding machines make trips";
         return false;
     }
+    if (spec->boat && !checkVoyage(aircraftId, *from, tile, error)) {
+        return false;
+    }
     const Entity atControls = a->rider != kNoEntity ? a->rider : pilot;
     if (atControls == kNoEntity || from->colonistOf(atControls) == nullptr) {
         error = "a colonist has to be at the controls";
@@ -89,7 +96,7 @@ bool Sim::checkShuttleTrip(uint32_t aircraftId, int map, int tile, Entity pilot,
         return false;
     }
     if (a->phase != AircraftPhase::Parked && a->phase != AircraftPhase::Settling && a->phase != AircraftPhase::Flying &&
-        a->phase != AircraftPhase::Landing && a->phase != AircraftPhase::Lifting && a->phase != AircraftPhase::Spooling) {
+        a->phase != AircraftPhase::Landing && a->phase != AircraftPhase::Lifting && a->phase != AircraftPhase::Spooling && a->phase != AircraftPhase::Taxiing) {
         error = "it can't fly";
         return false;
     }
@@ -116,13 +123,14 @@ std::vector<Entity> Sim::shuttlePassengers(uint32_t aircraftId, int map, Entity 
         return out;
     }
     const entt::registry& reg = from->things_->registry();
+    const int level = from->airTraffic_->levelAt(a->x, a->y, a->z);  // on a roof pad, those up there
     std::vector<std::pair<float, Entity>> near;
     for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
         (void)colonist;
         const float dx = pos.x - a->x;
         const float dy = pos.y - a->y;
         const float d2 = dx * dx + dy * dy;
-        if (e == a->rider || e == pilot || d2 > spec->boardReach * spec->boardReach || pos.level != 0 || reg.all_of<PlayerControl>(e) ||
+        if (e == a->rider || e == pilot || d2 > spec->boardReach * spec->boardReach || pos.level != level || reg.all_of<PlayerControl>(e) ||
             from->health_->incapacitated(e) || from->aircraft_->ridden(e) != nullptr) {
             continue;
         }
@@ -158,7 +166,8 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
         wx += static_cast<float>(world_->width());
     }
     const std::vector<Entity> inside = shuttlePassengers(aircraftId, map, kNoEntity);
-    if (!from->aircraft_->depart(aircraftId, wx, wy, error)) {
+    const bool boat = from->aircraft_->spec(a->def)->boat;
+    if (boat ? !from->boats_->leave(aircraftId, error) : !from->aircraft_->depart(aircraftId, wx, wy, error)) {
         return false;
     }
     if (a->def == starship_->craftDef()) {
@@ -170,8 +179,9 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
     trip.aircraft = aircraftId;
     trip.def = defs_->get(a->def).defName();
     trip.hp = a->hp;
-    trip.wayX = a->cx;
-    trip.wayY = a->cy;
+    const float far = std::max(1.0e-3f, std::sqrt(wx * wx + wy * wy));
+    trip.wayX = boat ? wx / far : a->cx;
+    trip.wayY = boat ? wy / far : a->cy;
     for (const Entity e : inside) {
         from->things_->despawn(e);
         trip.pawns.push_back(e);
@@ -196,7 +206,20 @@ void Sim::stepShuttleTrips() {
         if (t.stage == 0) {
             Sim* from = t.fromMap < 0 ? this : otherMap(t.fromMap);
             const Aircraft* a = from != nullptr ? from->aircraft_->find(t.aircraft) : nullptr;
-            if (from == nullptr || a == nullptr || a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck ||
+            const AircraftSpec* hull = a != nullptr ? from->aircraft_->spec(a->def) : nullptr;
+            if (hull != nullptr && hull->boat && a->phase != AircraftPhase::Crashing && a->phase != AircraftPhase::Wreck) {
+                const BoatState* b = from->boats_->find(t.aircraft);
+                if (b == nullptr || b->task != BoatTask::Leave) {
+                    done = true;  // called back, or nobody at the helm any more: it lies where it is
+                } else if (b->route.empty()) {
+                    from->putToSea(t);
+                    t.progress = 0.0;
+                    t.aircraft = 0;
+                    t.seconds = shuttleTripSeconds(t.fromMap < 0 ? world_->startTile() : t.fromMap, t.to) * kVoyageSlower;
+                    t.stage = 1;
+                    emitTrip(EventType::ShuttleDeparted, static_cast<int>(t.pawns.size()), t.to, CellPos{});
+                }
+            } else if (from == nullptr || a == nullptr || a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck ||
                 a->order != AircraftOrder::Depart) {
                 // Shot down (or turned back) before it left: those inside get out where it came down.
                 if (from != nullptr) {
@@ -282,15 +305,37 @@ void Sim::stepShuttleTrips() {
                             inside = moved;
                         }
                     }
+                    const DefId sailed = defs_->idOf("Things", t.def);
+                    if (const AircraftSpec* hull = sailed.valid() ? to->aircraft_->spec(sailed) : nullptr; hull != nullptr && hull->boat) {
+                        CellPos at;
+                        if (to->comeInFromSea(t, inside, error)) {
+                            const Aircraft* in = to->aircraft_->find(t.aircraft);
+                            at = CellPos{static_cast<int>(in->x), static_cast<int>(in->y), 0};
+                        } else {
+                            at = to->pods_->landHere(inside, {}, CellPos{-1, -1, 0});  // no way in: put ashore along the coast
+                        }
+                        emitTrip(EventType::ShuttleLanded, static_cast<int>(inside.size()), toMap, at);
+                        shuttleTrips_.erase(shuttleTrips_.begin() + static_cast<std::ptrdiff_t>(i));
+                        continue;
+                    }
                     // In over the edge on the side it came from, down near the middle.
                     const Map& m = to->map_;
                     const float cxm = static_cast<float>(m.width()) * 0.5f;
                     const float cym = static_cast<float>(m.height()) * 0.5f;
                     const float reach = std::max(cxm, cym) + kShuttleArriveOutM;
-                    const float ex = cxm - t.wayX * reach;
-                    const float ey = cym - t.wayY * reach;
+                    float ex = cxm - t.wayX * reach;
+                    float ey = cym - t.wayY * reach;
+                    // Others came in this way a moment ago: beside them.
+                    for (int k = 1; k <= 24 && std::any_of(to->aircraft_->all().begin(), to->aircraft_->all().end(), [&](const Aircraft& o) {
+                             return !to->aircraft_->standing(o) && std::hypot(o.x - ex, o.y - ey) < 45.0f;
+                         });
+                         ++k) {
+                        const float side = 50.0f * static_cast<float>((k + 1) / 2) * (k % 2 == 1 ? 1.0f : -1.0f);
+                        ex = cxm - t.wayX * reach - t.wayY * side;
+                        ey = cym - t.wayY * reach + t.wayX * side;
+                    }
                     uint32_t id = 0;
-                    // Home to a free star port pad if the colony has one (star-port.md), else the map's middle.
+                    // To a pad, the landing zone or open ground near the map's middle (air-traffic.md).
                     float padX = cxm + 0.5f;
                     float padY = cym + 0.5f;
                     const DefId craft = defs_->idOf("Things", t.def);
@@ -306,13 +351,14 @@ void Sim::stepShuttleTrips() {
                             wantY = starship_->state().dockY;
                         }
                         to->findRoomToLand(wantX, wantY, spec->landLength, spec->landWidth, padX, padY, padYaw);
-                    } else if (StarPad pad; to->starPorts_->freePadNear(cxm, cym, 0.0f, pad)) {
-                        padX = pad.x;
-                        padY = pad.y;
                     }
                     if (to->aircraft_->arrive(craft, ex, ey, padX, padY, t.hp, kPlayerFaction, id, error)) {
                         if (spec != nullptr && spec->landLength > 0.0f) {
                             to->aircraft_->bringDown(id, padX, padY, padYaw);
+                        } else if (const SkyRock* island = m.skyRocks().townIsland()) {
+                            to->aircraft_->arrivedNew(id, island->x, island->y, Map::kSkyLevel);
+                        } else {
+                            to->aircraft_->arrivedNew(id, padX, padY, 0);
                         }
                         if (starship) {
                             starship_->state().craft = id;
@@ -341,7 +387,7 @@ void Sim::stepShuttleTrips() {
                 emitTrip(EventType::ShuttleLost, static_cast<int>(t.pawns.size()), t.atMap, cell);
                 done = true;
             } else if (a->phase == AircraftPhase::Settling || a->phase == AircraftPhase::Parked) {
-                const CellPos pad{std::clamp(static_cast<int>(a->x), 0, at->map_.width() - 1), std::clamp(static_cast<int>(a->y), 0, at->map_.height() - 1), 0};
+                const CellPos pad{std::clamp(static_cast<int>(a->x), 0, at->map_.width() - 1), std::clamp(static_cast<int>(a->y), 0, at->map_.height() - 1), at->airTraffic_->levelAt(a->x, a->y, a->z)};
                 const CellPos cell = at->pods_->landHere(t.pawns, {}, pad);
                 emitTrip(EventType::ShuttleLanded, static_cast<int>(t.pawns.size()), t.atMap, cell);
                 done = true;

@@ -8,6 +8,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/ThreatMap.h"
 
@@ -22,6 +23,8 @@ namespace colony {
 
 struct AnimalCare;
 class CombatSystem;
+class Farming;
+class WildlifeSystem;
 struct FireCell;
 class Fire;
 class FighterSystem;
@@ -79,7 +82,19 @@ enum class AnimalMode : uint8_t {
     Stalk,     // a predator creeping up on `enemy`, before the chase
     Roar = 20, // standing and roaring at `enemy` (`race.roarSteps`) until `nextThink`, then the chase (`until` is the chase's end)
     Nuzzle = 21, // a tame animal on its way to a person it likes (`enemy`, no enemy at all) to be petted
-    Petted = 22  // beside that person, being petted, until `until`
+    Petted = 22, // beside that person, being petted, until `until`
+    Trek = 23    // on the way to `Animal::trekTo`, a leg at a time (docs/design/wildlife.md)
+};
+
+// Why a wild animal is on a long walk (docs/design/wildlife.md). Saved as a number: add at the end only.
+enum class TrekWhy : uint8_t {
+    None,
+    Leave,   // off the map, over the edge at `trekTo`
+    Roam,    // to other ground: newcomers from the edge, and herds that people have made uneasy
+    Pasture, // to better grazing
+    Water,
+    Crops,   // to a field of the colony's
+    Prey     // a hungry predator on the trail of an animal
 };
 
 // A burrowing creature's way through the ground (the tunnel wyrm, docs/design/monsters.md "Burrowers"). Saved as a
@@ -132,6 +147,12 @@ struct Animal {
     float fleeX = 0.0f;        // what it runs from (metres), for the next leg of a long flight
     float fleeY = 0.0f;
     uint8_t fleeLegs = 0;      // legs left to run after this one
+    // Wildlife (docs/design/wildlife.md).
+    TrekWhy trek = TrekWhy::None;
+    CellPos trekTo;
+    int64_t trekUntil = 0;     // it gives the walk up at this game second; without one, it starts no other before it
+    bool raider = false;       // in a field: it eats crops too
+    float eaten = 0.0f;        // on a dead animal: the share of its meat that is gone
     float bodyShare = 1.0f;    // the share of its adult hit points last given to its Health (`stageHp`), for the save
 };
 
@@ -139,6 +160,20 @@ struct Animal {
 enum class AnimalHours : uint8_t { Day, Night, Dusk };
 
 struct BurrowView;  // Snapshot.h
+
+// How a hive insect finds its way (`race.tracker`, AnimalTrack.cpp, docs/design/monsters.md "Insects think"): a path round
+// walls and through caves to whoever it is after, or to a noise it goes to look at, and the door or wall it breaks on the
+// way. Only on an animal that has needed one.
+enum class TrackPhase : uint8_t { None, Wait, Follow, Break };
+enum class TrackTask : uint8_t { Chase, Search, Home };  // after its enemy; calm, on its way to a noise; calm, back to its mound
+struct InsectTrack {
+    TrackTask task = TrackTask::Chase;
+    TrackPhase phase = TrackPhase::None;
+    PathTicket path;           // Wait: the path it asked for
+    CellPos goal;              // where the path goes (the enemy's cell when it was asked for, or the noise)
+    Entity blocker = kNoEntity;  // the building at the end of the path that it has to break
+    int64_t again = 0;         // it asks for no other path before this step
+};
 
 // How a kind keeps together (`race.flock`; docs/design/big-animals.md): spread out grazing, a family round its young, a flock
 // flank to flank, or hunters well apart.
@@ -216,7 +251,7 @@ struct AnimalRules {
     float youngShare = 0.25f;      // of a herd's members after the second, the share that are young
     int nuzzleRange = 40;          // metres a tame animal goes to a person to be petted
     int nuzzleWalkSeconds = 900;   // it gives up when it has not caught up with them by then
-    int pettedSeconds = 150;       // how long it is petted
+    int pettedSeconds = 300;       // how long it is petted
     int drinkEvery = 36000;        // game seconds between drinks, about
     int drinkSeconds = 240;
     int drinkRadius = 45;          // cells it looks for water within
@@ -262,6 +297,23 @@ struct AnimalRules {
     float calmFroude = 0.09f;      // speed squared over gravity times leg length: grazing about
     float tripFroude = 0.25f;      // and a long way, for one that never trots
     float packPrey = 0.25f;        // and each lets them take prey this much bigger
+    // Wildlife (docs/design/wildlife.md, all ours).
+    float trekPace = 1.3f;         // a herd on a long walk, against its stroll
+    float trekLeg = 26.0f;         // metres of one leg
+    int trekSteps = 129600;        // it gives up a long walk after this long (a day and a half)
+    float bornOnMap = 0.4f;        // share of the young that are born in sight, of those due on the map
+    float unrestShy = 250.0f;      // unrest (0 to 1000) from which the wildest kinds keep away from a place ...
+    float unrestTame = 750.0f;     // ... and the least wild
+    float pastureRadius = 120.0f;  // metres a hungry herd goes for better grazing
+    float waterRadius = 220.0f;    // and for water
+    float cropRadius = 90.0f;      // metres plant-eaters smell a ripening field at
+    float cropChance = 0.12f;      // of going for it, at each look round while hungry
+    int cropGraceDays = 6;         // not in the first days
+    int cropsPerDay = 14;          // plants the wild animals take from the colony's fields in a day, at most
+    float carrionRadius = 60.0f;   // metres predators smell a dead animal at
+    float carrionBelow = 0.7f;     // share of its food capacity under which one goes to eat there
+    int carrionDays = 3;           // days it is worth eating; one mostly eaten is gone after that
+    float trailRadius = 140.0f;    // metres a hungry predator follows the trail of prey for
 };
 
 struct AnimalStats {
@@ -281,6 +333,10 @@ struct AnimalStats {
     uint64_t stalks = 0;      // hunts begun by creeping up
     uint64_t packHunts = 0;   // pack mates that joined one
     uint64_t fireFlights = 0; // flights from flames
+    uint64_t born = 0;        // young born to wild animals on the map
+    uint64_t treks = 0;       // long walks begun, by herds and loners
+    uint64_t scavenged = 0;   // times one went to eat from an animal that was dead already
+    uint64_t crops = 0;       // plants eaten in the colony's fields
 };
 
 // What the save keeps of the system itself; the animals are components.
@@ -292,6 +348,10 @@ struct AnimalSaved {
     uint32_t nextHerd = 1;
     bool over = false;     // the wild herd was over its density at the last hourly count
     AnimalStats stats;
+    // How uneasy animals are about each 16 m square of the map, 0 to 1000, by y then x; empty: all quiet.
+    std::vector<uint16_t> unrest;
+    int64_t cropDay = -1;  // the day `cropsEaten` is of
+    int cropsEaten = 0;
 };
 
 // The component a freshly made animal gets: an adult, full of the defaults. Used by Things::make.
@@ -300,7 +360,7 @@ COLONY_API Animal makeAnimalFor(const Def& def);
 class COLONY_API AnimalSystem {
 public:
     // `biome` names the Biomes def that says which animals live here and how many.
-    AnimalSystem(Things& things, const Map& map, Plants& plants, HealthSystem& health, const DefDatabase& defs,
+    AnimalSystem(Things& things, Map& map, Plants& plants, HealthSystem& health, const DefDatabase& defs,
                  const GameTime& time, uint64_t seed, const std::string& biome);
     ~AnimalSystem();
     AnimalSystem(const AnimalSystem&) = delete;
@@ -359,6 +419,24 @@ public:
     // Counters for tests and simrun.
     uint64_t dives() const { return dives_; }
     uint64_t emergences() const { return emergences_; }
+    // ---- Wildlife (AnimalRange.cpp, docs/design/wildlife.md)
+    // The animals beyond the map's edge. With it herds come from there and go back, and the young are born; without it the
+    // map is topped up from nowhere, as before.
+    void setWildlife(WildlifeSystem* wildlife);
+    // Whether an animal is a female (Breeding::female). Without it no wild young are born.
+    // The colony's fields. Without them no crops are eaten.
+    void setFields(const Farming* fields) { fields_ = fields; }
+    // Fish-eaters (`race.fisher`) feed from the water at a bank cell: `take` is asked for that much nutrition and says how
+    // much there was (the fishing system's stocks). Without it they only drink there.
+    void setFishing(std::function<float(CellPos, float)> take) { fish_ = std::move(take); }
+    // Another map of a tile with fewer animals than it once had: some of the herds it was made with are not there.
+    void thinToWildlife();
+    // How uneasy the place makes animals, 0 to 1000: people about, buildings in use, shots.
+    int unrestAt(float x, float y) const;
+    // Sends the animal's herd (or itself, if alone) on a long walk. False if it is no wild animal that could.
+    bool sendHerd(Entity animal, CellPos to, TrekWhy why);
+    // The share of a dead animal's meat that is left.
+    float meatLeft(Entity corpse) const;
     // Something hurt `victim`: a hurt animal runs, fights back or turns manhunter; its herd runs.
     // Called by the combat code the moment the hit lands.
     void hurt(Entity victim, Entity attacker);
@@ -366,16 +444,19 @@ public:
     float manhunterChanceOf(Entity animal) const;
     // Calm animals near the shots and blows among `events[from..]` run from them.
     void scare(const std::vector<Event>& events, size_t from);
+    // Sends it running from there whatever its temper (a psychic scream, Dread.h): the metres it runs, 0 when it can't.
+    float frighten(Entity animal, float fromX, float fromY, float most, int steps);
     // ---- Animal ways (AnimalWays.cpp, docs/design/animal-ways.md)
     // Animals near flames run from them; `fires` is Fire::all(), keyed by ground cell index.
     void fearFire(const std::map<int, FireCell>& fires);
     // How the animal looks: its own size, build and colours (cosmetic, from the game's seed and its id; AnimalLook.h).
     AnimalLook look(Entity animal, bool female) const;
+    uint64_t lookSalt(Entity animal) const;  // what its looks are drawn from
     // Makes the animal an enemy of `target` (and of every colonist if `temper` is Manhunter) at once;
     // the incident tasks use it. False if it is no living animal that could.
     bool enrage(Entity animal, AnimalTemper temper, Entity target);
     // Sends a calm wild animal that is standing about or wandering walking straight back toward `goal` (insects keep to
-    // their mounds, Monsters.h). False if it can't set off now: asleep, eating, fighting or fleeing, or not set up yet.
+    // their mounds, Monsters.h; a tracker finds a path if there is no straight way). False if it can't set off now: asleep, eating, fighting or fleeing, or not set up yet.
     bool walkBack(Entity animal, CellPos goal);
     // Whether the fighter AI takes the animal for an enemy.
     bool hostile(Entity animal) const;
@@ -407,6 +488,13 @@ public:
     float foodCapacity(Entity animal) const;
     // Adds nutrition (up to what it can hold).
     void addFood(Entity animal, float nutrition);
+    // Hive insects (AnimalTrack.cpp). Sends a calm tracker to look at a noise at `cell`; it attacks whoever it finds there.
+    // False if it can't: not a tracker, busy, or no way to it.
+    bool investigate(Entity animal, CellPos cell);
+    // Metres within which animals hear a shot of `gun` (its own `noiseRadius`, else AnimalRules.hearShot).
+    float hearingOf(DefId gun) const;
+    // On its way to a noise or back to its mound.
+    bool onErrand(Entity animal) const;
     // Sends a tame animal walking to a cell, round walls if need be (a male setting out for a female, Breeding.h). False if it
     // can't set off now: it is wild, asleep, not set up yet, or waiting for another path.
     bool goTo(Entity animal, CellPos goal);
@@ -479,6 +567,10 @@ private:
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
         // least `minDistance` off for it to dig in, and it comes up within `emergeDistance`; the burst as it comes up.
         bool burrower = false;
+        bool fisher = false;   // `race.fisher` (ours)
+        bool omnivore = false;
+        int range = -1;        // its number in the WildlifeSystem
+        bool tracker = false;  // `race.tracker` (ours): finds paths to its enemies and breaks doors and walls in its way
         int diveSteps = 60;
         int emergeSteps = 48;
         int maxUnderSteps = 900;
@@ -509,6 +601,14 @@ private:
     void goRound(Entity e, Animal& a, const Kind& kind, int64_t now, Entity enemy);
     bool feastStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     bool startDive(Entity e, Animal& a, const Kind& kind, float enemyDistance, int64_t now);
+    bool trackChase(Entity e, Animal& a, const Kind& kind, Entity enemy, int64_t now);
+    bool searchStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    bool sendTrack(Entity animal, CellPos cell, TrackTask task);
+    bool askTrack(Entity e, InsectTrack& t, CellPos goal, int64_t now);
+    void takeTrack(Entity e, Animal& a, const Kind& kind, InsectTrack& t, float speedShare, AnimalMode mode);
+    void dropTrack(Entity e);
+    Entity shutDoorAt(CellPos c) const;
+    Entity wallBetween(Entity e, CellPos goal, CellPos& stand) const;
     void burrowStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     void emerge(Entity e, Animal& a, const Kind& kind, int64_t now);
     Entity nearestColonist(Entity e, float range) const;
@@ -560,6 +660,7 @@ private:
     bool bankCell(CellPos c) const;
     bool startDrink(Entity e, Animal& a, const Kind& kind, Rng& rng);
     void faceToward(Entity e, float x, float y);
+    void standSideOn(Entity e, float x, float y);
     void lookUp(Entity e, Animal& a, float x, float y, int64_t seconds);
     void callHerd(Entity leader, const Animal& a);
     int herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const;  // returns the followers
@@ -579,9 +680,31 @@ private:
     bool stalkStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     void callPack(Entity e, const Animal& a, const Kind& kind, Entity prey, int64_t until);
     int packSize(Entity e, const Animal& a) const;
+    // Wildlife (AnimalRange.cpp).
+    void rangeHour(int64_t now);
+    void rangeGroups(int64_t now, int season, const std::vector<int>& onMap);
+    void rangeBirths(int64_t now, int season);
+    double rangeShare(const Kind& kind, int season) const;
+    double stayHours() const;
+    void addUnrest(float x, float y, int amount);
+    void noteUnrest();
+    void fadeUnrest();
+    int unrestLimit(const Kind& kind) const;
+    void startTrek(Entity leader, CellPos to, TrekWhy why);
+    bool trekStep(Entity e, Animal& a, const Kind& kind, Rng& rng);
+    // What a leader or a loner does about a place that doesn't suit it. True if it set off.
+    bool moveOn(Entity e, Animal& a, const Kind& kind, Rng& rng, float cap);
+    bool calmerGround(Entity e, const Kind& kind, Rng& rng, float radius, bool grazing, CellPos& out) const;
+    int grazingAround(CellPos c) const;
+    bool farWater(Entity e, Rng& rng, CellPos& out) const;
+    bool fieldNear(Entity e, const Kind& kind, CellPos& out) const;
+    bool mayRaidFields() const;
+    bool startCarrion(Entity e, Animal& a, const Kind& kind, int64_t now);
+    bool startTrail(Entity e, Animal& a, const Kind& kind, int64_t now);
+    float mealOf(CellPos c, bool raider) const;
 
     Things& things_;
-    const Map& map_;
+    Map& map_;
     Plants& plants_;
     HealthSystem& health_;
     const DefDatabase& defs_;
@@ -606,6 +729,11 @@ private:
     CombatSystem* combat_ = nullptr;
     FighterSystem* fighters_ = nullptr;
     ThrowSystem* thrown_ = nullptr;
+    WildlifeSystem* wildlife_ = nullptr;
+    std::function<bool(Entity)> female_;
+    const Farming* fields_ = nullptr;
+    std::function<float(CellPos, float)> fish_;
+    std::vector<float> cropMeal_;   // by DefId.value: what an animal gets from a ripe food crop, 0 for other plants
     uint64_t dives_ = 0;
     uint64_t emergences_ = 0;
     std::vector<float> noise_;      // by DefId.value: a weapon's own `noiseRadius`, 0 for none
@@ -613,7 +741,6 @@ private:
     mutable std::vector<int> searchQueue_;
     std::vector<Entity> burning_;   // scratch: animals alight
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
-    std::function<bool(Entity)> female_;
     mutable std::unordered_map<uint32_t, float> scales_;  // this hour's drawn sizes
     mutable int64_t scalesHour_ = -1;
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed

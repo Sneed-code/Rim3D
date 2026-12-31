@@ -21,14 +21,14 @@
     {
       "name": "terrain-textures",
       "what": "Download the ground and rock textures",
-      "inputs": ["tools/terrain_textures.py", "assets/terrain_textures.json"],
+      "inputs": ["tools/terrain_textures.py", "assets/terrain_textures.json", "tools/reflectance.py", "assets/reflectance.json"],
       "needs": ["internet"],
       "run": [{"python": ["tools/terrain_textures.py"]}]
     },
     {
       "name": "stuff-textures",
       "what": "Download the wood, stone and metal textures",
-      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/roofs/roof_shingles_color.jpg",
+      "inputs": ["tools/stuff_textures.py", "assets/stuff_textures.json", "assets/textures/floors/*", "assets/textures/roofs/roof_shingles_color.jpg",
                  "assets/textures/roofs/roof_shingles_normal.jpg", "assets/textures/roofs/roof_shingles_rough.jpg"],
       "needs": ["internet"],
       "run": [{"python": ["tools/stuff_textures.py"]}]
@@ -62,6 +62,13 @@
       "inputs": ["assets/live_fire.json"],
       "makes": ["game/Content/Rim3D/Generated/LiveFire"],
       "run": [{"commandlet": "LiveFireArt", "args": ["-force"]}]
+    },
+    {
+      "name": "wild-fire-art",
+      "what": "The materials of the wild fire kit: flames, smoke and burnt ground worked out live (docs/design/wild-fire.md)",
+      "inputs": ["game/Plugins/WildFire/Shaders/Private/WildFireLook.ush"],
+      "makes": ["game/Plugins/WildFire/Content"],
+      "run": [{"commandlet": "WildFireArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
       "name": "fx-textures",
@@ -105,9 +112,10 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py"],
+      "inputs": ["tools/makehuman/mh_creator.py", "assets/people_brows/*/*", "assets/eye_pieces/*", "assets/eye_lashes/*", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_muscle_map.py", "tools/makehuman/mh_muscles.py", "tools/makehuman/mh_smooth.py", "assets/mh_builds/*", "tools/makehuman/mh_mouth.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_races.py", "assets/mh_races/*.target.gz", "assets/mh_uneven/*.target.gz", "assets/people_faces/*.target.gz"],
+      "raw": ["assets/raw/kin"],
       "needs": ["blender", "internet"],
-      "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
+      "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorMale/builds.npz", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale_Smooth.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale_Smooth.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
     },
     {
@@ -115,11 +123,14 @@
       "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments", "game/Saved/MakeHuman/CreatorMale/Garments"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"], "cacheWhole": true,
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
-                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
+      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_races.py", "tools/makehuman/mh_build_poses.py", "tools/makehuman/mh_cover_gaps.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json", "tools/harpy/scraps.py", "tools/harpy/breech_skin.json",
+                 "tools/pools/swimwear.py", "tools/pools/swimsuit.py", "tools/pools/swimtrunks.py", "tools/pools/swimwear_cut.json",
+                 "tools/clothes/garment.py", "tools/clothes/shape.py", "tools/clothes/cuts.py", "tools/clothes/plain_f.json", "tools/clothes/plain_m.json",
                  "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
-              "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
+              "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg",
+              "assets/raw/harpy", "assets/raw/kin", "assets/raw/pools", "assets/raw/clothes"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_garments.py"]}]
@@ -134,13 +145,26 @@
     {
       "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"], "cacheWhole": true, "runsSideBySide": true,
       "what": "Grow the strand hair on the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/grow_hair_cached.py", "tools/makehuman/hair_keys.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
+      "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/grow_hair_cached.py", "tools/makehuman/hair_keys.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json", "tools/makehuman/hair_own.py", "assets/hair_own.json", "assets/hair_own/*.xz"],
       "after": ["creator-bodies", "metahuman-hair-export"],
       "needs": ["blender"],
       "makes": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"],
       "run": [
         {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale"]},
         {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale"]}
+      ]
+    },
+    {
+      "name": "hair-life", "cacheDirs": ["game/Saved/GroomsLife/CreatorFemale", "game/Saved/GroomsLife/CreatorMale"], "cacheWhole": true, "runsSideBySide": true,
+      "what": "Loosen the grown strand hair: lift, locks, loose strands (the one version of every style the game has)",
+      "inputs": ["tools/makehuman/hair_life.py", "tools/makehuman/hair_clear.py", "tools/makehuman/loosen_hair.py", "assets/hair_own.json"],
+      "after": ["creator-bodies", "hair-grow"],
+      "raw": ["game/Saved/Grooms"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/GroomsLife/CreatorFemale", "game/Saved/GroomsLife/CreatorMale"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/loosen_hair.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale", "game/Saved/GroomsLife/CreatorFemale"]},
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/loosen_hair.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale", "game/Saved/GroomsLife/CreatorMale"]}
       ]
     },
     {
@@ -196,9 +220,9 @@
     },
     {
       "name": "astra-gun-sounds",
-      "what": "Put the gun sounds Astra made (shots, distant shots, tails, actions, casings) into the game",
+      "what": "Put the gun sounds Astra made (shots, distant shots, actions, casings, blasts, fire) into the game",
       "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
-      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/Spell_Sounds_Roots", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop", "{codex}/_backlog/Psychic_Sounds_1", "{codex}/_backlog/Melee_Sounds_Parry"],
       "needs": ["codex"],
       "makes": ["game/Content/ThirdParty/Sounds/astra"],
       "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
@@ -212,16 +236,25 @@
       "run": [{"python": ["tools/astra_polish/install_polish.py", "{codex}"]}]
     },
     {
+      "name": "preset-pieces",
+      "what": "Put the pre-made buildings' models, pictures and sounds in place",
+      "inputs": ["tools/presets/install_pieces.py", "tools/presets/recolour.py", "tools/presets/finishes.py", "tools/presets/finishes.glb", "tools/mend_doubles.py", "tools/check_doubles.py", "tools/presets/pieces/*", "data/defs/SoundCues/FrontierTropical.json"],
+      "raw": ["{codex}/_presets/FT_Shell", "{codex}/_presets/FT_Base", "{codex}/_presets/FT_Props_Living", "{codex}/_presets/FT_Props_Care",
+              "{codex}/_presets/FT_Props_Work", "{codex}/_presets/FT_Props_Social", "{codex}/_presets/FT_Sounds"],
+      "needs": ["codex", "internet"],
+      "run": [{"python": ["tools/presets/install_pieces.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
+      "after": ["preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/concord_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json", "assets/temple_kit.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -275,7 +308,7 @@
     {
       "name": "terrain-materials",
       "what": "Ground material",
-      "inputs": ["assets/terrain_textures.json"],
+      "inputs": ["assets/terrain_textures.json", "assets/textures/volcano_rock_0.png", "assets/textures/volcano_rock_1.png", "assets/textures/volcano_rock_2.png", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush"],
       "after": ["terrain-textures"],
       "run": [{"commandlet": "TerrainMaterials", "args": ["-AllowCommandletRendering"]}]
     },
@@ -314,6 +347,16 @@
       "run": [{"commandlet": "WireArt", "args": ["-maps={codex}/BS_Textures", "-AllowCommandletRendering"]}]
     },
     {
+      "name": "belt-art",
+      "what": "Force field bubbles and the worn shield belts' webbing (docs/design/field-bubble.md, shield-belts.md)",
+      "inputs": ["game/Source/Rim3DEditor/FieldBubbleShader.hlsl", "game/Source/Rim3DEditor/BeltArtCommandlet.cpp", "game/Source/Rim3D/FieldBubbleShared.h",
+                 "game/Source/Rim3D/WornBeltShared.h"],
+      "raw": ["{codex}/ShieldBeltWeb"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Belts"],
+      "run": [{"commandlet": "BeltArt", "args": ["-maps={codex}/ShieldBeltWeb", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "plant-art",
       "what": "The jungle plant library: 99 kinds of plant from young to dead (docs/design/plant-library.md)",
       "inputs": ["data/defs/Rules/PlantModels.json"],
@@ -334,6 +377,71 @@
       "what": "Overseer outlines of people and buildings hidden behind trees",
       "makes": ["game/Content/Rim3D/Generated/Overseer"],
       "run": [{"commandlet": "SeeThroughArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "mind-art",
+      "what": "Telekinesis: bent air, outlines (also those in a starless maw) and the aim's flight path",
+      "inputs": ["game/Source/Rim3D/MindArtData.h", "game/Source/Rim3DEditor/SpellGuideShader.h"],
+      "makes": ["game/Content/Rim3D/Generated/Mind"],
+      "run": [{"commandlet": "MindArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "spell-art",
+      "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt, icy wind and ice, the black of a starless maw, and what a knell, a frostbolt and a blink leave in the air, and drool",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3D/SpellGasShape.h", "game/Source/Rim3DEditor/SpellFxShader.h", "game/Source/Rim3DEditor/SpellGas.h", "game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush", "game/Plugins/LiveGas/Shaders/Private/IceLook.ush", "game/Plugins/LiveGas/Shaders/Private/SpellStreak.ush", "assets/spells/burst.gas", "assets/spells/flight.gas"],
+      "makes": ["game/Content/Rim3D/Generated/Spells"],
+      "run": [{"commandlet": "SpellArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "cyclone-art",
+      "what": "Twisters and cyclones: the noise they are made of and the material that is marched through (docs/design/cyclone.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Cyclone"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Cyclone", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "lava-art",
+      "what": "Lava, the smoke over a volcano and what it throws: the noise, the crust's texture and four materials; obsidian blades, splinters and lava boulders (docs/design/volcano.md)",
+      "inputs": ["game/Source/Rim3D/LavaFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/VolcanoLook.ush", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/VolcanoShards.h", "assets/textures/volcano_rock_0.png", "assets/textures/lava_skin.png"],
+      "after": ["terrain-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Lava"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Lava", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "singularity-art",
+      "what": "The singularity spell: the material of the black ball and the bent picture behind it (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/SingularityLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Singularity"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Singularity", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "time-stop-art",
+      "what": "The time stop spell: the material that takes the colour out of all but its caster (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/TimeStopLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/TimeStop"],
+      "run": [{"commandlet": "SpellArt", "args": ["-TimeStop", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "surge-art",
+      "what": "The shockwave spell: the material of the pressed air that rushes out, and the noise in its dust (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/SurgeLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Surge"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Surge", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "roots-art",
+      "what": "Entangling roots: the bark and the earth they throw up, two scans and two materials (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/RootLook.ush", "assets/textures/root_bark.png", "assets/textures/root_soil.png"],
+      "makes": ["game/Content/Rim3D/Generated/Roots"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Roots", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "meteor-art",
+      "what": "The meteor spell: its fire and smoke, the earth it throws up, its glowing rock and six stones it breaks into (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Shaders/Private/MeteorLook.ush", "game/Plugins/LiveGas/Shaders/Private/LiveGasLook.ush", "game/Plugins/LiveGas/Shaders/Private/VolcanoRock.ush", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/VolcanoShards.h"],
+      "after": ["terrain-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Meteor"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Meteor", "-AllowCommandletRendering"]}]
     },
     {
       "name": "water-art",
@@ -438,11 +546,40 @@
       "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/pet_prep.py", "--"]}]
     },
     {
+      "name": "insect-shells",
+      "cacheDirs": ["assets/raw/insects"],
+      "what": "Give the hive insects a real shell, bristles and compound eyes, and make the stalker from a real tarantula (docs/design/insect-motion.md)",
+      "inputs": ["tools/insects/surface.py", "tools/insects/queen.py", "tools/insects/eyes.py", "tools/insects/stalker.py", "tools/insects/gait.py", "tools/insects/legbridge.cpp", "tools/insects/solid.py", "tools/insects/stalker_clips.npz"],
+      "after": ["codex-models"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/insects/Chitinid_Stalker.glb", "assets/raw/insects/Chitinid_Ravager.glb", "assets/raw/insects/Chitinid_Warrior.glb", "assets/raw/insects/Chitinid_Razorwing.glb", "assets/raw/insects/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/Chitinid_Queen.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/queen.py", "--", "assets/raw/codex/Chitinid_Ravager/Chitinid_Ravager.glb", "assets/raw/insects/raw/Chitinid_Queen.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/insects/raw/Chitinid_Queen.glb", "assets/raw/insects/raw/painted/Chitinid_Queen.glb", "assets/raw/insects/scans", "look=queen", "hairs=1800", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Queen.glb", "assets/raw/insects/Chitinid_Queen.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/stalker.py", "--", "assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb", "assets/raw/insects/raw/Chitinid_Stalker.glb", "assets/raw/insects/raw/legs.json"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/insects/raw/Chitinid_Stalker.glb", "assets/raw/insects/Chitinid_Stalker.glb", "assets/raw/insects/scans", "hairs=2600", "own=0.75"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Ravager/Chitinid_Ravager.glb", "assets/raw/insects/raw/painted/Chitinid_Ravager.glb", "assets/raw/insects/scans", "look=ravager", "hairs=1400", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Ravager.glb", "assets/raw/insects/Chitinid_Ravager.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Warrior/Chitinid_Warrior.glb", "assets/raw/insects/raw/painted/Chitinid_Warrior.glb", "assets/raw/insects/scans", "look=warrior", "hairs=1400", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Warrior.glb", "assets/raw/insects/Chitinid_Warrior.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Razorwing/Chitinid_Razorwing.glb", "assets/raw/insects/raw/painted/Chitinid_Razorwing.glb", "assets/raw/insects/scans", "look=razorwing", "hairs=900", "flesh=1"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Razorwing.glb", "assets/raw/insects/Chitinid_Razorwing.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Tunnelwyrm/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/scans", "look=wyrm", "hairs=1200", "flesh=1", "size=4096"]}]
+    },
+    {
+      "name": "convoy-packs", "cacheDirs": ["assets/raw/packs"],
+      "what": "Fit the goods wagons' packs and harness to the horse, the buffalo, the camel, the elephant, the muffalo and the yak, each on its own body (docs/design/convoys.md)",
+      "inputs": ["tools/wagon/fit_packs.py", "tools/wagon/worn.py", "tools/wagon/wagon.py", "tools/boats/boatkit.py", "tools/robotics/rflib.py", "tools/animals/tack.py", "assets/animal_art.json"],
+      "raw": ["{codex}/WG_Textures", "assets/raw/sketchfab/rim3d-animals-4/clean"],
+      "after": ["animal-wild-prep", "animal-coat", "animal-body"],
+      "needs": ["blender", "codex"],
+      "makes": ["assets/raw/packs/AkhalTeke_PackLoad.glb", "assets/raw/packs/AkhalTeke_Harness.glb", "assets/raw/packs/WildBuffalo_PackLoad.glb",
+                "assets/raw/packs/Camel_PackLoad.glb", "assets/raw/packs/Elephant_PackLoad.glb",
+                "assets/raw/packs/MuffaloBody_PackLoad.glb", "assets/raw/packs/YakBody_PackLoad.glb"],
+      "run": [
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "AkhalTeke", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "WildBuffalo", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Camel", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Elephant", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "MuffaloBody", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "YakBody", "{codex}/WG_Textures"]}
+      ]
+    },
+    {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack", "convoy-packs", "insect-shells"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/packs", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra", "assets/raw/insects"],
       "rawNamedIn": {"assets/raw/codex": "assets/animal_art.json"},
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
@@ -470,6 +607,14 @@
       "run": [{"commandlet": "BirdArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "child-art", "cacheDirs": ["game/Content/Rim3D/Generated/Children"],
+      "what": "The four children of Thalassa with their movements (docs/design/town-children.md)",
+      "inputs": ["assets/town_children.json", "game/Source/Rim3DEditor/ChildArtCommandlet.cpp"],
+      "raw": ["assets/raw/children"],
+      "makes": ["game/Content/Rim3D/Generated/Children"],
+      "run": [{"commandlet": "ChildArt", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "pawn-looks",
       "what": "MetaHuman body looks",
       "run": [{"commandlet": "PawnLooks", "args": ["-nullrhi"]}]
@@ -493,18 +638,19 @@
       "name": "scan-skin-export",
       "what": "Write the MetaHuman body and face, the Creator's scanned skin textures and synthesized faces to game/Saved/ScanSkin (for scan-skin-bake)",
       "inputs": ["assets/scan_skin.json"],
-      "makes": ["game/Saved/ScanSkin/mesh_body.json", "game/Saved/ScanSkin/mesh_face.json", "game/Saved/ScanSkin/textures.json"],
+      "makes": ["game/Saved/ScanSkin/mesh_body.json", "game/Saved/ScanSkin/mesh_face.json", "game/Saved/ScanSkin/textures.json", "game/Saved/ScanSkin/body_tones.json"],
       "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
     },
     {
-      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/ScanSkin/skins"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
       "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
       "after": ["creator-bodies", "scan-skin-export"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png",
-                "game/Saved/MakeHuman/CreatorFemale/skin_scan_mh.png", "game/Saved/MakeHuman/CreatorMale/skin_scan_mh.png"],
+                "game/Saved/MakeHuman/CreatorFemale/skin_scan_mh.png", "game/Saved/MakeHuman/CreatorMale/skin_scan_mh.png",
+                "game/Saved/ScanSkin/skins/CreatorFemale/Grace.png", "game/Saved/ScanSkin/skins/CreatorMale/Kelvin.png"],
       "run": [{"python": ["tools/makehuman/scan_skin.py"]}]
     },
     {
@@ -514,23 +660,35 @@
       "after": ["creator-bodies", "scan-skin-bake"],
       "waitsFor": ["garments-fit"],
       "raw": ["game/Saved/MakeHuman"],
+      "rawSkip": ["*/Garments/*"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
-      "run": [{"commandlet": "WetLook", "args": ["-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
+      "run": [{"commandlet": "WetLook", "args": ["-TakeOut=/Game/Rim3D/Generated/PawnLooks/M_PawnSkin", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=Woman,PetitePale,Imp,CreatorFemale", "-StartClean", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=CreatorMale", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=CreatorFemaleMH", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Body=CreatorMaleMH", "-nullrhi"]}]
     },
     {
       "name": "skin-rules",
       "what": "Nails, creases, veins, freckles and the rest of every pawn's skin detail (docs/design/skin-rules.md; no bodies are remade, two minutes)",
-      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz"],
-      "after": ["makehuman-bodies"],
+      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz", "tools/makehuman/scalp_sheet.py", "tools/makehuman/makeup_sheet.py", "assets/people_skin/micro.png", "assets/people_skin/relief.png", "game/Source/Rim3DEditor/SkinRulesCommandlet.cpp"],
+      "after": ["makehuman-bodies", "scan-skin-bake"],
       "makes": ["game/Saved/SkinRules/hand_n.png", "game/Saved/SkinRules/hand_m.png", "game/Saved/SkinRules/body.png", "game/Saved/SkinRules/tile.png",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandN.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandM.uasset",
-                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
-      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Scalp.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Makeup.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Relief.uasset",
+                "game/Saved/SkinRules/scalp.png", "game/Saved/SkinRules/makeup.png", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Micro.uasset",
+                "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
+      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"python": ["tools/makehuman/scalp_sheet.py"]}, {"python": ["tools/makehuman/makeup_sheet.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "eye-life",
+      "what": "The lifelike eye people wear while \"Lifelike people\" is ticked: its pictures and materials, lashes too (docs/design/eyes.md; no bodies are remade, a minute)",
+      "inputs": ["assets/eye_life/*", "game/Source/Rim3DEditor/EyeLifeCommandlet.cpp", "game/Source/Rim3DEditor/EyeLife.h", "game/Source/Rim3DEditor/EyeTurn.h"],
+      "after": ["makehuman-bodies"],
+      "makes": ["game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeLife.uasset", "game/Content/Rim3D/Generated/MakeHuman/M_MH_LashLife.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_Lash.uasset",
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_Iris.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_EyeLife_White.uasset"],
+      "run": [{"commandlet": "EyeLife", "args": ["-nullrhi"]}]
     },
     {
       "name": "metahuman-eyes",
       "what": "MetaHuman's own eye material fitted to the MakeHuman eyeballs (the MetaHuman eyes tick box)",
-      "inputs": ["game/Source/Rim3DEditor/MetaHumanEyesCommandlet.cpp"],
+      "inputs": ["game/Source/Rim3DEditor/MetaHumanEyesCommandlet.cpp", "game/Source/Rim3DEditor/EyeTurn.h"],
       "after": ["makehuman-bodies"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeReal.uasset", "game/Content/Rim3D/Generated/MakeHuman/MI_MH_EyeReal.uasset"],
       "run": [{"commandlet": "MetaHumanEyes", "args": ["-nullrhi"]}]
@@ -539,7 +697,8 @@
       "name": "stumps-fit",
       "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments/Stump_*", "game/Saved/MakeHuman/CreatorMale/Garments/Stump_*"], "cacheWhole": true,
       "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
-      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py", "tools/makehuman/mh_garments.py", "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
+      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_kin_faces.py", "tools/makehuman/mh_stumps_blender.py", "tools/makehuman/mh_garments.py", "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
+      "raw": ["assets/raw/kin"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_stumps_fit.py"]}]
@@ -547,10 +706,10 @@
     {
       "name": "makehuman-garments",
       "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
-      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
+      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "game/Source/Rim3DEditor/EyeTurn.h", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/SkinStretch.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Private/StretchTable.cpp"],
       "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
-      "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
+      "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-Body=Woman,PetitePale,Imp,CreatorFemale", "-StartClean", "-nullrhi"]}, {"commandlet": "MakeHumanArt", "args": ["-Garments", "-Body=CreatorMale", "-nullrhi"]}]
     },
     {
       "name": "mixamo-extra",
@@ -572,6 +731,19 @@
         {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/mixamo_prep.py", "--", "assets/raw/mixamo/new", "game/Saved/Mocap/MixamoNew"]},
         {"python": ["tools/makehuman/mixamo_extra.py"]},
         {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=BoxingGuard,BodyBlock", "-nullrhi"]}
+      ]
+    },
+    {
+      "name": "mixamo-inplace",
+      "what": "A feet-planted Lead Jab (the bare fists' first punch stepped 45 cm forward and read as a shuffle, sneed 2026-12-14): made from the prepared clip by Blender and imported",
+      "inputs": ["tools/makehuman/inplace_clip.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/extra"],
+      "needs": ["blender"],
+      "after": ["mixamo-extra", "mixamo-guard"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/inplace_clip.py", "--", "assets/raw/mixamo/extra/LeadJab.fbx", "game/Saved/Mocap/MixamoNew/LeadJabInPlace.fbx", "0.1"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LeadJabInPlace", "-nullrhi"]}
       ]
     },
     {
@@ -614,14 +786,33 @@
     },
     {
       "name": "melee-clips",
-      "what": "Hand-keyed melee attacks (sneed 2026-12-08): five lunges, the dual-wield combo and the zeushammer's sledgehammer slam, made on the game's clip rig and imported",
-      "inputs": ["tools/makehuman/melee_clips.py"],
+      "what": "Mocap cuts, mirrored off-hand swings, retimed axe landings and foot clearance on the shared rig",
+      "inputs": ["tools/makehuman/melee_clips.py", "tools/makehuman/mixamo_prep.py"],
       "needs": ["blender"],
-      "after": ["mixamo-motions"],
-      "makes": ["game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HammerSledgeSlam.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyOneHand.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyDual.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyTwoHand.uasset"],
+      "after": ["mixamo-extra", "mixamo-motions"],
+      "makes": [
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_DualString.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_DualClap.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_StepSlam.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_AxeLeap.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_AxeCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_BladeCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_BladeSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_ClubReturn.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_ClubSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_LowCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_RunCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SpearStep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordLanding.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordStep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_RisingCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_LowSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_GuardChop.uasset"
+      ],
       "run": [
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
-        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LungeTwoHandBlunt,LungeTwoHandSharp,LungeOneHandBlunt,LungeOneHandSharp,LungeDualWield,DualCombo1,DualCombo2,DualCombo3,HammerSledgeSlam,HeavyOneHand,HeavyDual,HeavyTwoHand", "-nullrhi"]}
+        {"blender": ["-b", "-t", "4", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=DualString,DualClap,StepSlam,AxeLeap,AxeCuts,BladeCuts,BladeSweep,ClubReturn,ClubSweep,LowCut,RunCut,SpearStep,SwordCuts,SwordLanding,SwordStep,RisingCut,LowSweep,GuardChop", "-nullrhi"]}
       ]
     },
     {
@@ -636,8 +827,8 @@
       "name": "hair-grooms",
       "what": "Bring the grown strand hair into the game",
       "inputs": ["assets/hair_grooms.json", "game/Source/Rim3DEditor/HairGroomsCommandlet.cpp", "game/Source/Rim3DEditor/HairColourMaterial.h"],
-      "after": ["hair-grow", "makehuman-bodies"],
-      "raw": ["game/Saved/Grooms"],
+      "after": ["hair-grow", "hair-life", "makehuman-bodies"],
+      "raw": ["game/Saved/Grooms", "game/Saved/GroomsLife"],
       "makes": ["game/Content/Rim3D/Generated/Grooms"],
       "run": [{"commandlet": "HairGrooms", "args": ["-nullrhi"]}]
     },
@@ -650,11 +841,72 @@
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
     },
+    {"name": "eggs", "what": "Make the harpies', Serpentrix' and lizard-kin's eggs in Blender", "inputs": ["tools/eggs/eggs.py"], "needs": ["blender"], "cacheDirs": ["assets/raw/eggs"], "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/eggs/eggs.py", "--", "assets/raw/eggs"]}]},
+    {"name": "eggs-prep", "what": "Turn the big eggs into game files in Blender", "inputs": ["tools/codex_prep.py", "assets/eggs_art.json"], "after": ["eggs"], "raw": ["assets/raw/eggs"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/eggs", "-List=assets/eggs_art.json"]}]},
+    {"name": "eggs-art", "what": "The big eggs", "inputs": ["assets/eggs_art.json"], "after": ["lamp-art", "eggs-prep"], "raw": ["assets/raw/codex/EggHarpy", "assets/raw/codex/EggSerpentrix", "assets/raw/codex/EggLizardKin"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/eggs_art.json", "-nullrhi"]}]},
+    {"name": "harpy-nest", "what": "Turn the harpies' nest into a game file in Blender", "inputs": ["tools/codex_prep.py", "assets/harpy_nest_art.json"], "raw": ["assets/raw/harpy/nest"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/harpy/nest", "-List=assets/harpy_nest_art.json"]}]},
+    {"name": "harpy-nest-art", "what": "The harpies' nest", "inputs": ["assets/harpy_nest_art.json"], "after": ["lamp-art", "harpy-nest"], "raw": ["assets/raw/codex/Harpy_Nest"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/harpy_nest_art.json", "-nullrhi"]}]},
+    {
+      "name": "harpy-art",
+      "what": "The harpy's and Buteos' feathered wings, the Serpentrix's leather ones, and their scale, talon, feather and leather materials (docs/design/harpies.md, serpentrix.md)",
+      "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/WingWoundShader.h", "game/Source/Rim3D/HarpyArt.h"],
+      "after": ["makehuman-bodies", "makehuman-garments"],
+      "raw": ["assets/raw/harpy", "assets/raw/serpentrix"],
+      "makes": ["game/Content/Rim3D/Generated/Harpy"],
+      "run": [{"commandlet": "HarpyArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "kin-parts",
+      "what": "Make the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's ears, teeth, claws, horns, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
+      "inputs": ["tools/kin/build_parts.py", "tools/makehuman/mh_kin_faces.py"],
+      "after": ["creator-bodies"],
+      "raw": ["assets/raw/kin"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/Kin/KinStrands.png", "game/Saved/Kin/KinParts_panther_CreatorFemale.fbx", "game/Saved/Kin/KinParts_panther_CreatorMale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorFemale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorMale.fbx", "game/Saved/Kin/KinParts_fox_CreatorFemale.fbx", "game/Saved/Kin/KinParts_fox_CreatorMale.fbx", "game/Saved/Kin/KinParts_lizard_CreatorFemale.fbx", "game/Saved/Kin/KinParts_lizard_CreatorMale.fbx", "game/Saved/Kin/KinParts_skink_CreatorFemale.fbx", "game/Saved/Kin/KinParts_skink_CreatorMale.fbx", "game/Saved/Kin/KinParts_snake_CreatorFemale.fbx", "game/Saved/Kin/KinParts_snake_CreatorMale.fbx"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "assets/raw/kin", "game/Saved/Kin"]},
+              {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "assets/raw/kin", "game/Saved/Kin"]}]
+    },
+    {
+      "name": "kin-art",
+      "what": "Bring the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's coats, parts and fur materials into the game (docs/design/kin.md)",
+      "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
+      "after": ["kin-parts", "makehuman-bodies", "makehuman-garments"],
+      "raw": ["assets/raw/kin", "game/Saved/Kin"],
+      "makes": ["game/Content/Rim3D/Generated/Kin"],
+      "run": [{"commandlet": "KinArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "race-parts", "cacheDirs": ["game/Saved/Races"],
+      "what": "Make the orcoid's tusks, the impid's horns, and the races' claws, tails and fur on the finished bodies in Blender (docs/design/races.md)",
+      "inputs": ["tools/races/build_parts.py", "tools/kin/build_parts.py", "assets/mh_races/*.npz"],
+      "after": ["creator-bodies"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/Races/RaceParts_orc_CreatorFemale.fbx", "game/Saved/Races/RaceParts_orc_CreatorMale.fbx", "game/Saved/Races/RaceParts_imp_CreatorFemale.fbx", "game/Saved/Races/RaceParts_imp_CreatorMale.fbx", "game/Saved/Races/RaceParts_drow_CreatorFemale.fbx", "game/Saved/Races/RaceParts_drow_CreatorMale.fbx", "game/Saved/Races/RaceParts_delver_CreatorFemale.fbx", "game/Saved/Races/RaceParts_delver_CreatorMale.fbx", "game/Saved/Races/RaceParts_ash_CreatorFemale.fbx", "game/Saved/Races/RaceParts_ash_CreatorMale.fbx", "game/Saved/Races/RaceParts_frost_CreatorFemale.fbx", "game/Saved/Races/RaceParts_frost_CreatorMale.fbx"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/races/build_parts.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "assets/mh_races", "game/Saved/Races"]},
+              {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/races/build_parts.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "assets/mh_races", "game/Saved/Races"]}]
+    },
+    {
+      "name": "race-art",
+      "what": "Bring the races' skins, horns, tusks, claws, tails and fur into the game (docs/design/races.md)",
+      "inputs": ["game/Source/Rim3DEditor/RaceArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "assets/mh_races/*.png"],
+      "after": ["race-parts", "makehuman-bodies", "makehuman-garments", "kin-art"],
+      "raw": ["game/Saved/Races"],
+      "makes": ["game/Content/Rim3D/Generated/Races"],
+      "run": [{"commandlet": "RaceArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "suit-builds",
+      "what": "Make the Concord's suits follow every body build, petite to giant (docs/design/body-builds.md)",
+      "inputs": ["tools/makehuman/suit_builds.py"],
+      "after": ["concord-pack", "creator-bodies"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "-noaudio", "--python", "tools/makehuman/suit_builds.py", "--", "game/Saved/MakeHuman/CreatorMale/builds.npz", "assets/raw/suits"]}]
+    },
     {
       "name": "suit-art",
       "what": "Bring the Concord's suits into the game on the body's own skeleton",
-      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp"],
-      "after": ["concord-pack", "makehuman-bodies"],
+      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/SkinStretch.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Private/StretchTable.cpp"],
+      "after": ["concord-pack", "suit-builds", "makehuman-bodies"],
       "raw": ["assets/raw/suits"],
       "makes": ["game/Content/Rim3D/Generated/Suits"],
       "run": [{"commandlet": "SuitArt", "args": ["-nullrhi"]}]
@@ -745,10 +997,88 @@
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cliff_scans_art.json", "-nullrhi"]}]
     },
     {
+      "name": "cave-kit-models",
+      "what": "Model the cave and mine pieces by rule and paint them with scanned rock, wood and rust (docs/design/cave-kit.md)",
+      "inputs": ["tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/cave_kit_art.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/cavekit"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/cavekit/cavekit.py", "--", "{codex}", "assets/raw/cavekit/scans", "prep"]}]
+    },
+    {
+      "name": "cave-kit-art",
+      "what": "The cave and mine pieces as game meshes (Nanite)",
+      "inputs": ["assets/cave_kit_art.json"],
+      "after": ["cave-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/cave_kit_art.json"},
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/cave_kit_art.json", "-nullrhi"]}]
+    },
+    {
+      "name": "temple-kit-models",
+      "what": "Model the great temple's pieces by rule and make their shared sheets out of scanned stone, bronze and plaster (docs/design/great-temple.md)",
+      "inputs": ["tools/temple/*.py", "tools/check_doubles.py", "tools/codex_prep.py", "assets/temple_kit.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/temple"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/temple/make_kit.py", "--", "{codex}", "assets/raw/temple", "prep"]}]
+    },
+    {
+      "name": "temple-kit-art",
+      "what": "The great temple's pieces as game meshes (Nanite)",
+      "inputs": ["assets/temple_kit.json"],
+      "after": ["temple-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/temple_kit.json"},
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/temple_kit.json", "-nullrhi"]}]
+    },
+    {
+      "name": "lair-kit-models",
+      "what": "Model the insect lair's pieces by rule and paint them with scans (docs/design/insect-lair.md)",
+      "inputs": ["tools/lairkit/lairkit.py", "tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/lair_kit_art.json", "assets/temple_kit.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/lairkit"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/lairkit/lairkit.py", "--", "{codex}", "assets/raw/lairkit/scans", "prep"]}]
+    },
+    {
+      "name": "lair-kit-art",
+      "what": "The insect lair's pieces as game meshes (Nanite)",
+      "inputs": ["assets/lair_kit_art.json", "assets/temple_kit.json"],
+      "after": ["lair-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "rawNamedIn": {"assets/raw/codex": "assets/lair_kit_art.json"},
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/lair_kit_art.json", "-nullrhi"]}]
+    },
+    {
+      "name": "lair-hide-tex",
+      "what": "Bake the square the insect hive's wet hide is drawn with (docs/design/insect-lair.md)",
+      "inputs": ["tools/lairkit/hide_tex.py"],
+      "cacheDirs": ["assets/raw/lairhide"],
+      "needs": ["blender"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/lairkit/hide_tex.py", "--", "assets/raw/lairhide", "assets/raw/lairhide/scans"]}]
+    },
+    {
+      "name": "lair-hide-art",
+      "what": "The hive's wet hide and its thin skins as game materials",
+      "after": ["lair-hide-tex"],
+      "raw": ["assets/raw/lairhide"],
+      "commandletSource": "LairHide",
+      "run": [{"commandlet": "LairHide", "args": ["-In=assets/raw/lairhide", "-nullrhi"]}]
+    },
+    {
+      "name": "monster-marks",
+      "what": "Scars, chips, moss and soot on monsters, a share of its own for each (docs/design/monster-making.md)",
+      "raw": ["assets/raw/marks"],
+      "makes": ["game/Content/Rim3D/Generated/Marks"],
+      "commandletSource": "MonsterMarks",
+      "run": [{"commandlet": "MonsterMarks", "args": ["-In=assets/raw/marks", "-nullrhi"]}]
+    },
+    {
       "name": "cliff-scans-look",
       "what": "The scanned cliffs' materials moved onto the rock material (one rock colour per map, moss, tide mark)",
-      "inputs": ["data/defs/Rules/CliffScans.json"],
-      "after": ["cliff-scans-art", "rock-kit-look"],
+      "inputs": ["data/defs/Rules/CliffScans.json", "assets/cave_kit_art.json"],
+      "after": ["cliff-scans-art", "rock-kit-look", "cave-kit-art"],
       "commandletSource": "RockKitArt",
       "run": [{"commandlet": "RockKitArt", "args": ["-nullrhi"]}]
     },
@@ -799,7 +1129,9 @@
     {
       "name": "blood-art",
       "what": "Blood, spray and skin blood",
-      "after": ["makehuman-bodies"],
+      "inputs": ["game/Source/Rim3DEditor/BloodArtCommandlet.cpp", "game/Source/Rim3DEditor/SkinBloodMaterial.h",
+                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/GoreFrayShader.h", "game/Source/Rim3DEditor/GoreOrganShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h"],
+      "after": ["makehuman-bodies", "makehuman-garments"],
       "makes": ["game/Content/Rim3D/Generated/Blood"],
       "run": [{"commandlet": "BloodArt", "args": ["-force", "-nullrhi"]}]
     },
@@ -823,6 +1155,24 @@
       "run": [{"commandlet": "FxArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "break-inside-textures",
+      "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
+      "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/breakage/inside_textures.py"]}]
+    },
+    {
+      "name": "district-art", "cacheDirs": ["game/Content/Rim3D/Generated/District"],
+      "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
+      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json", "data/city/district_files.json", "tools/citygen/district/pack.py"],
+      "raw": ["{codex}/CityDistrict"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/District"],
+      "after": ["lamp-art"],
+      "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
+              {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
+    },
+    {
       "name": "imperial-art",
       "what": "The imperial cruiser: hull pieces, guns, rooms and engine fire with their worn metal materials",
       "inputs": ["data/ships/imperial_cruiser.json"],
@@ -843,43 +1193,6 @@
       "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/Starship", "-ship=starship", "-folder=/Game/Rim3D/Generated/Starship", "-first=SS_Hull", "-wear=SS_Wear", "-detail=SS_Detail", "-fine=SS_Fine", "-nullrhi"]}]
     },
     {
-      "name": "solid-shapes",
-      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
-      "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "imperial-art", "starship-art"],
-      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
-    },
-    {
-      "name": "break-inside-textures",
-      "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
-      "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
-      "needs": ["internet"],
-      "run": [{"python": ["tools/breakage/inside_textures.py"]}]
-    },
-    {
-      "name": "breakables",
-      "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
-      "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
-      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "imperial-art", "starship-art", "solid-shapes"],
-      "needs": ["blender"],
-      "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
-      "run": [{"python": ["tools/breakage/list_models.py"]},
-              {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
-              {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
-              {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
-    },
-    {
-      "name": "district-art", "cacheDirs": ["game/Content/Rim3D/Generated/District"],
-      "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
-      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json", "data/city/district_files.json", "tools/citygen/district/pack.py"],
-      "raw": ["{codex}/CityDistrict"],
-      "needs": ["codex"],
-      "makes": ["game/Content/Rim3D/Generated/District"],
-      "after": ["lamp-art"],
-      "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
-              {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
-    },
-    {
       "name": "concord-shuttle-art",
       "what": "The Concord's shuttles: hull, hold, ramp, engines and fittings with their 4K hull paint",
       "inputs": ["data/ships/concord_shuttle.json"],
@@ -890,19 +1203,49 @@
       "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ConcordShuttle", "-ship=concord_shuttle", "-folder=/Game/Rim3D/Generated/ConcordShuttle", "-first=CS_White", "-fine=SS_Fine", "-nullrhi"]}]
     },
     {
+      "name": "cloth-art",
+      "what": "Loose cloth hangs, folds and blows by one rule: flags, banners, awnings, tarps, washing; clothes move, wrinkle and tear; only what changed (docs/design/cloth.md)",
+      "inputs": ["data/defs/Rules/ClothRules.json", "assets/cloth_pieces.json", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothShader.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothVertex.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothPixel.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWorn.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWrinkle.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothFolds.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothDamage.hlsl"],
+      "after": ["placeholder-art", "codex-art", "gun-art", "district-art", "imperial-art", "foliage-materials", "makehuman-garments", "suit-art"],
+      "makes": ["game/Content/Rim3D/Generated/Cloth"],
+      "run": [{"commandlet": "ClothArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "solid-shapes",
+      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
+      "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art", "imperial-art", "starship-art", "temple-kit-art"],
+      "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
+    },
+    {
+      "name": "breakables",
+      "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
+      "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes", "imperial-art", "starship-art", "temple-kit-art"],
+      "needs": ["blender"],
+      "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
+      "run": [{"python": ["tools/breakage/list_models.py"]},
+              {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
+              {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
+              {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
+    },
+    {
       "name": "building-detail",
       "what": "Building models whose detail thins out smoothly with distance (Nanite), so big bases stay cheap; only models not done yet (docs/design/big-bases.md)",
       "inputs": ["data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "codex-art", "power-art", "solid-shapes"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art", "solid-shapes", "cloth-art"],
       "run": [{"commandlet": "BuildingDetail", "args": ["-nullrhi"]}]
     },
     {
       "name": "wet-look",
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
-                "water-art", "wire-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
-                "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
+                "water-art", "wire-art", "belt-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
+                "makehuman-garments", "harpy-art", "harpy-nest-art", "eggs-art", "kin-art", "race-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces", "cloth-art"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],

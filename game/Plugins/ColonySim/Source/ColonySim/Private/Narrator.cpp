@@ -578,6 +578,17 @@ bool NarratorSystem::fire(const std::string& name, float points, std::string& er
     return happen(*inc, points, true, error);
 }
 
+// Some peoples keep to their own country (Factions `biomes`: the feral harpies to the tropics); the rest go everywhere.
+bool NarratorSystem::livesHere(const Def& faction) const {
+    const size_t n = faction.count("biomes");
+    for (size_t i = 0; i < n; ++i) {
+        if (biome_ != nullptr && faction.textAt("biomes", i) == biome_->defName()) {
+            return true;
+        }
+    }
+    return n == 0;
+}
+
 // The very first raid is one ragged soul with a club, within the def's `days` (docs/design/difficulty.md): sooner or later in
 // them by chance, and never in a game that has seen a raid already.
 bool NarratorSystem::checkFirstRaid() {
@@ -611,7 +622,7 @@ bool NarratorSystem::firstDaysQuiet() {
     if (day() >= static_cast<float>(def.number("quietDays", 0.0))) {
         return false;
     }
-    if (lastFired("TravellerArrives") < 0) {
+    if (lastFired("TravellerArrives") < 0 && !(hold_ && hold_())) {  // nobody comes while the main character is away
         const float hour = day() * 24.0f;
         const float left = static_cast<float>(def.numberAt("hours", 1, 15.0)) - hour;
         const float checkHours = static_cast<float>(rules_.checkSeconds) / static_cast<float>(kSecondsPerHour);
@@ -675,8 +686,23 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
     for (const DefId id : defs_.idsOfKind("Factions")) {
         const Def& def = defs_.get(id);
         if ((def.flag("permanentEnemy") || (hostile_ && hostile_(def.defName()))) && def.flag("canRaid") && def.count("pawnKinds") > 0 &&
-            !def.flag("neverHostile") && factionEmerged(def, day, strong)) {
+            !def.flag("neverHostile") && livesHere(def) && factionEmerged(def, day, strong)) {
             factions.push_back(&def);
+        }
+    }
+    if (raidDays_ && !f.forced) {
+        // A day some of them keep: they stay home, or are more likely to come than anybody else.
+        std::vector<const Def*> weighed;
+        bool any = false;
+        for (const Def* def : factions) {
+            const float days = raidDays_(def->defName());
+            any = any || days != 1.0f;
+            for (int i = 0; i < static_cast<int>(std::lround(days * 2.0f)); ++i) {
+                weighed.push_back(def);
+            }
+        }
+        if (any && !weighed.empty()) {
+            factions = std::move(weighed);
         }
     }
     if (asked != nullptr && !asked->faction.empty()) {

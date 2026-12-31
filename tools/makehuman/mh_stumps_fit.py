@@ -17,6 +17,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
+import mh_kin  # noqa: E402
 from mh_creator import merge  # noqa: E402
 from mh_garments import BODY_ONLY, SKIP_PREFIXES, fit_settings, keep_or_fit, read_by, run, run_many  # noqa: E402
 
@@ -54,9 +55,19 @@ def main():
             todo.append((variant, work, morph))
             morphs[morph] = variant["dump_vertices"]
         garments_dir = cfg["garments_out"]
+        cfg["kin_files"] = mh_kin.files(name)
+        if not cfg["kin_files"]:
+            cfg.pop("kin_files")
 
         def fit(cfg=cfg, todo=todo, morphs=morphs, work=work, name=name):
-            run_many([it + (STUMPS_BLENDER, garments_dir) for it in todo])
+            runs = list(todo)
+            if cfg.get("kin_files"):      # as mh_garments.py: the ends take the animal kin's necks and chests too (docs/design/kin.md)
+                plain = dict(cfg, dump_vertices=os.path.join(work, "_plain.npz"), out=os.path.join(work, "_plain", "_plain.fbx"),
+                             garments_out=os.path.join(work, "_plain", "Garments"))
+                runs.append((plain, work, "_plain"))
+            run_many([it + (STUMPS_BLENDER, garments_dir) for it in runs])
+            if cfg.get("kin_files"):
+                morphs = mh_kin.add_worn(os.path.join(work, "_plain.npz"), morphs, name, os.path.join(work, "_kin"))
             cfg["morphs"] = morphs
             run(cfg, work, name, STUMPS_BLENDER, garments_dir)
             print("stump ends of", name, "in", cfg["garments_out"], flush=True)

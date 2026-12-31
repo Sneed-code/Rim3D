@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/GearChoice.h"
+#include "ColonySim/OutfitLook.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Designations.h"
@@ -11,6 +12,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/QuestTuning.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
@@ -509,7 +511,9 @@ struct SetBreedingCommand {
 // swings have no spread (the player aims). Block: `pawn` raises its melee weapon for a moment.
 // Fails if the pawn can't swing or block now (downed, mid-shot, still swinging, out of reach, no
 // melee weapon to block with).
-enum class MeleeMode : uint8_t { Attack, Block, Release };
+// Parry (sneed 2026-12-29, docs/design/parry.md): one press; a blow landing in the next moment is met with the weapon. A press
+// that can't be made does nothing and says nothing.
+enum class MeleeMode : uint8_t { Attack, Block, Release, Parry };
 
 // Elden Ring style melee (SoulsRules, docs/design/souls-combat.md): an Attack press says whether it is the heavy one,
 // made sprinting or in the air, and whether the button is held (a heavy charges until a Release).
@@ -522,6 +526,10 @@ struct MeleeCommand {
     bool jumping = false;
     bool hold = false;
     bool thrust = false;  // the thrust (sneed 2026-11-29, the mouse wheel click)
+    // The way the player clicked (sneed 2026-12-27, the setting "Swing where you click"), world x and y, any length: the
+    // body turns to it as the swing starts, whatever way it runs. Both 0: the way it faces. Not used while locked on.
+    float aimX = 0.0f;
+    float aimY = 0.0f;
 };
 
 // Clothes (task C15, docs/design/apparel.md). A pawn follows an outfit (an id from the snapshot's outfits):
@@ -572,6 +580,23 @@ struct InteractCommand {
     Entity recipient = kNoEntity;
     std::string interaction;
     int outcome = -1;
+};
+
+// The player's word on concubines (docs/design/concubines.md): suggests that `asker` asks `other` to be concubine and
+// partner, or, with `end`, that the two part. A suggestion only: the asker must want to and the other answers for
+// itself. Fails, saying why, if either is not a free adult of a clear mind, or the asker doesn't want to.
+struct SuggestConcubineCommand {
+    Entity asker = kNoEntity;
+    Entity other = kNoEntity;
+    bool end = false;
+};
+
+// Offers a woman the concubine role (docs/design/concubines.md "The role"), or takes it that she gives it up (`on` false).
+// She takes or turns down the offer by her own mind; giving it up always works. Fails, saying why, if she isn't a free
+// adult woman in a state to answer, or said no not long ago.
+struct ConcubineRoleCommand {
+    Entity pawn = kNoEntity;
+    bool on = true;
 };
 
 // The protagonist's dodge roll (P2, docs/design/shooter-feel.md): a start-up, a roll of a few metres
@@ -1036,8 +1061,10 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// chapter `kind`, "advanceStory" does every step of the one under way and "advanceStep" only the current one (dev commands); "scene" takes
+// the call the quest `quest` waits with (QuestView::scene). "start" is the "Start now" of an
 // accepted quest: it is under way from now on and no event comes on top of it.
+// The ship's persona (docs/design/persona.md): "ask" the topic `kind`, "heard" its page has been looked at, "givePersona" `kind` (dev).
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;
@@ -1165,6 +1192,14 @@ struct GearChoiceCommand {
     uint32_t flags = 0;
 };
 
+// How the clothes of an outfit's women (or men) are drawn (OutfitLook.h, docs/design/casual-clothes.md "Looks"). Fails on an
+// unknown outfit, look or colour, and on a look not cut for them.
+struct SetOutfitLookCommand {
+    uint32_t outfit = 0;
+    bool female = true;
+    OutfitLook look;
+};
+
 // The look-only switch: `hide` true stops a pawn's clothes and armour being drawn; they still count.
 struct HideGearCommand {
     Entity pawn = kNoEntity;
@@ -1287,11 +1322,33 @@ struct JetJumpCommand {
     float y = 0.0f;
 };
 
+// Gliders and parachutes (sneed 2026-12-23, docs/design/gliders.md). Open: the player's colonist, falling, pulls out the best
+// glider in its bag. Fold: puts it away in the air. Steer: until the next one, the way to go (x, y; nought for straight on) and
+// the lean (`value`, 1 forward to -1 back). Jump: off (x, y) metres away over an edge, for tests and scenes: `value` metres up;
+// with a `key`, a new glider of that def goes into its bag first.
+// Tune: a number of the developer settings (`key`, `value`); an empty key puts them all back.
+enum class GliderAction : uint8_t { Open, Fold, Steer, Jump, Tune };
+struct GliderCommand {
+    GliderAction action = GliderAction::Open;
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float value = 0.0f;
+    std::string key;
+};
+
+// The order a selected colonist gets on a slave (sneed 2026-12-24, right-click on the slave): go and hold a session with it now
+// (docs/design/overseeing.md). Fails with the reason.
+struct SlaveCommand {
+    Entity pawn = kNoEntity;
+    Entity slave = kNoEntity;
+};
+
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
 // gets off (it sets down first). Guard: robot `id` keeps to the post (x, y), facing `yaw` (robots.md). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard };
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard, WorkUse };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1342,6 +1399,22 @@ struct RideCommand {
     bool on = true;
 };
 
+// The player's own mount (docs/design/mount-calls.md), sent to the colony's sim whichever map the player is on. Call: the one of
+// `mount` (CallView::id), or a body that isn't one of theirs yet (`animal` or `craft` on `tile`: it becomes one), or neither: the last
+// one. Call: it comes to the pawn the player controls, out of sight of the way they look (viewX, viewY on the map); with neither, one
+// that stands right beside them is sent away instead, and one they sit on becomes theirs. Pick: the key calls that one from now on.
+// Forget: it is no longer one of theirs. Fails with the reason in words.
+enum class MountCallAction : uint8_t { Call, SendAway, Pick, Forget };
+struct MountCallCommand {
+    MountCallAction action = MountCallAction::Call;
+    uint32_t mount = 0;
+    int tile = -1;              // of `animal` or `craft` (CallView::tile)
+    Entity animal = kNoEntity;
+    uint32_t craft = 0;
+    float viewX = 0.0f;
+    float viewY = 0.0f;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1358,6 +1431,28 @@ struct CarryPawnCommand {
     Entity pawn = kNoEntity;
     Entity target = kNoEntity;
     bool putDown = false;
+};
+
+// X beside a downed enemy (sneed 2026-12-24, docs/design/executions.md): the player's colonist executes `target`, or the nearest
+// that can be when none. There is one way for each weapon, a long one: Quick (a tap, in old recordings) is the same as Long. Stop breaks it off, or once the victim is dead cuts the
+// rest short. Fails when nobody there can be executed, there is no room, or the weapon in hand has no execution.
+enum class ExecuteMode : uint8_t { Quick, Long, Stop };
+struct ExecuteCommand {
+    Entity pawn = kNoEntity;
+    Entity target = kNoEntity;
+    ExecuteMode mode = ExecuteMode::Long;
+};
+
+// Unreal tells how a downed person's body really lies (they fall by its physics, or crawl): which way the head points, whether it
+// lies on its back, and the middle of its neck from where the sim has it (metres ahead, right, up). Only executions read it.
+struct BodyLiesCommand {
+    Entity pawn = kNoEntity;
+    float headX = 1.0f;
+    float headY = 0.0f;
+    bool onBack = false;
+    float ahead = 0.55f;
+    float right = 0.0f;
+    float height = 0.15f;
 };
 
 struct CoverCommand {
@@ -1441,7 +1536,7 @@ struct PrioritizeWorkCommand {
 // GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
 // fails for anything that isn't part of a glass house. DoorAuto/DoorStayOpen/DoorStayShut tell a door, with every door
 // beside it in the same row (docs/design/doors.md), what to do; fails for anything that isn't the colony's own door.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DoorAuto, DoorStayOpen, DoorStayShut };
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DoorAuto, DoorStayOpen, DoorStayShut, DestroyNest };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;
@@ -1502,7 +1597,10 @@ struct MapCommand {
 // (the main pawn can't be hurt), PeaceOn / PeaceOff (nobody turns hostile), Travel (the main pawn is on world tile `recipe`,
 // the number as text, at once; the colony's own tile is home). The tile goes in `recipe` so that saved commands keep their
 // form.
-enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel };
+// Arm (god mode on or not): the weapon `recipe` (a Things defName) is in the hands of `pawn` (none: whoever is controlled, else
+// the main pawn), loaded, a launcher with a crate of its ammo in the bag; grenades go on the belt. The weapon held before goes
+// in the bag, or is gone when a developer gave that one too.
+enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel, Arm };
 struct GodModeCommand {
     GodModeAction action = GodModeAction::On;
     Entity pawn = kNoEntity;
@@ -1523,10 +1621,55 @@ struct DevEventCommand {
     uint32_t record = 0;
 };
 
+// Twisters and cyclones from the developer panel (docs/design/cyclone.md). Make: a storm of `kind` (CycloneKind) with its
+// middle at (x, y), or coming in over the map's edge when it `crosses`, travelling along (dirX, dirY); Change: another
+// size, wind, pace or course for storm `id` while it is on; End: it dies down (id 0: all of them). A number under 0 is the
+// kind's own (Make) or stays as it is (Change); a course of (0, 0) likewise.
+enum class CycloneAction : uint8_t { Make, Change, End };
+struct CycloneCommand {
+    CycloneAction action = CycloneAction::Make;
+    uint32_t id = 0;
+    int kind = 0;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 0.0f, dirY = 0.0f;
+    float core = -1.0f;     // metres from the middle to the hardest wind
+    float peak = -1.0f;     // metres a second
+    float travel = -1.0f;   // metres a second
+    float seconds = -1.0f;  // real seconds it lasts, when it doesn't cross the map
+    bool crosses = false;
+};
+
+// The volcano and lava from the developer panel (docs/design/volcano.md). Erupt: after `warn` real seconds of rumbling, for `seconds`;
+// Change: its strength, lava, bombs and ash while it is awake; End: it dies down; Fissure: the ground cracks open at (x, y) along
+// (dirX, dirY), `length` metres, giving `lava` cubic metres a second for `seconds`; Freeze: every crack shuts and all lava is rock at
+// once. A number under 0 is the rules' own, or stays as it is.
+enum class VolcanoAction : uint8_t { Erupt, Change, End, Fissure, Freeze };
+struct VolcanoCommand {
+    VolcanoAction action = VolcanoAction::Erupt;
+    float power = -1.0f;    // 0.2 to 3; 1 is a proper eruption
+    float lava = -1.0f;     // cubic metres a second
+    float bombs = -1.0f;    // thrown a minute
+    float ash = -1.0f;      // 0 to 1
+    float warn = -1.0f;
+    float seconds = -1.0f;
+    float x = 0.0f, y = 0.0f;
+    float dirX = 1.0f, dirY = 0.0f;
+    float length = -1.0f;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
+// `swingMove`: walking through the player's own weapon attacks (sneed 2026-12-27, docs/design/lock-on.md "Moving while
+// attacking"; CombatSystem::swingMove).
+enum class SwingMove : uint8_t {
+    Off,   // the attack's own steps carry the body, the keys wait
+    Slow,  // Elden Ring's shape: slow steps in the wind-up, planted from the commit to the hit, slowly out of the recovery
+    Free,  // the full pace all the way through
+};
 struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
+    SwingMove swingMove = SwingMove::Off;
+    bool parry = true;  // the timed parry, for everybody (sneed 2026-12-29; CombatSystem::parryAllowed)
 };
 
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,
@@ -1544,6 +1687,48 @@ struct WireCommand {
     CellPos a;
     CellPos b;
     uint32_t wire = 0;
+};
+
+// Fishing and boats (docs/design/fishing.md, boats.md), one command for them all. `action`: "ground" marks `rect` for fishing;
+// "removeGround" and "setGround" (x: 1 on, 0 off; y: the share of the fish to leave) for the ground with id `boat`; "cast" (to
+// x, y), "strike" and "reel" for the player's own line; for the boat `boat`: "sail" to x, y, "stop", "work" (value 1: the
+// colony's fishers may take it out), "load" (`value` of `item`, 0 no more), "unload".
+struct WaterOrderCommand {
+    std::string action;
+    Entity pawn = kNoEntity;
+    uint32_t boat = 0;
+    CellRect rect;
+    float x = 0.0f;
+    float y = 0.0f;
+    int value = 0;
+    std::string item;
+};
+
+// Abilities of the mind (docs/design/abilities.md). Grant and Take are the developer's: `key` "ability:X", "talent:X" or
+// "power:X" given at once and taken back; Options: x 1 for no mana cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
+// with the ability `key`; Aim says where it is wanted (x, y, z) and what the throw is aimed at (aimX, aimY, aimZ: a point, or
+// a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go;
+// Drag (`open`) takes it slowly the way (x, y, z), at most 1 long, and without `open` leaves it hanging where it is.
+// Spells (Spells.h): Cast starts the one `key` aimed there (the thunderbolt's spot is fixed by it), Aim moves a fireball's aim,
+// Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing. Mark, after Cast, gives the next of its
+// pulses to `target` (the knell: one after the other, the last one marked gets what is left). EndMove ends the talent move `key`
+// that works until it is switched off (focus); it was started with UseTalentMoveCommand. Flight (Levitate.h): Fly, sent every step, is
+// the way to go (x, y, z each -1 to 1 of the speed that way; `open` fast), Land comes down gently now.
+// Spare: whether the player's spells and moves leave alone from now on (`open`) what `key` says: "friends", "buildings", "" both (Spares.h).
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land, Spare };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Spare); }
+struct AbilityCommand {
+    AbilityAction action = AbilityAction::Grab;
+    Entity pawn = kNoEntity;
+    std::string key;
+    Entity target = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float aimX = 0.0f;
+    float aimY = 0.0f;
+    float aimZ = 0.0f;
+    bool open = false;
 };
 
 struct RoadCommand {
@@ -1611,6 +1796,10 @@ struct ClaimPlaceCommand {
 struct QuestTuningCommand {
     std::vector<QuestTune> set;
 };
+// The same for the master menu of spells, moves and talents (docs/design/ability-tuning.md).
+struct AbilityTuningCommand {
+    std::vector<AbilityTune> set;
+};
 // The RTS command layer (sneed 2026-12-21, docs/design/squads.md, Squads.h). Enable / Disable turn it on or off (off lets
 // every squad go). Order: `pawns` become one squad with `goal` (Move, AttackMove and Hold need `cell`; Hold faces toward
 // `facing` when `hasFacing`, its area is `radius` metres, 0 for the rules'; Guard needs `guard`); the player's pawns are
@@ -1643,6 +1832,17 @@ struct AllyCommand {
     int size = 1;
 };
 
+// Goods on the road (docs/design/convoys.md, Convoys.h). `visit` is the convoy, `pawn` one of the colony's near it. "hail": it
+// stops to talk, again: it goes on. "guard": the colony takes the job. "demand": hand it over. "attack". "unload": the goods come
+// off its `carrier`, once nobody defends it. `map` as in AllyCommand.
+struct ConvoyCommand {
+    int map = -1;
+    std::string action;
+    uint32_t visit = 0;
+    Entity pawn = kNoEntity;
+    int carrier = 0;
+};
+
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
@@ -1654,6 +1854,20 @@ struct CommanderCommand {
     CellPos cell;
     std::string style;
     uint32_t side = 0;
+};
+
+// Feasts, weddings and holidays (docs/design/gatherings.md). `id` is the gathering's. Plan: `text` a Gatherings kind, `other` the
+// faction to ask along. CallOff, PutOff (a day). Invite: `other` a faction, empty for nobody. Place: `thing` a table or campfire.
+// Toast: `thing` the one the player walks raises a cup. Option: `text` holidays, weddings, harvest or guests, `on`. Now: `text`
+// is held at once with a full table (the developer menu).
+enum class GatheringAction : uint8_t { Plan, CallOff, PutOff, Invite, Place, Toast, Option, Now };
+struct GatheringCommand {
+    GatheringAction action = GatheringAction::Plan;
+    uint32_t id = 0;
+    std::string text;
+    std::string other;
+    Entity thing = kNoEntity;
+    bool on = false;
 };
 
 // New commands go at the end: a save names a command by its place in this list.
@@ -1677,7 +1891,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpendTalentPointCommand, UseTalentMoveCommand, AddTalentXpCommand, RearmTrapCommand,
                              CarryWeaponCommand, SwitchWeaponCommand, CreateGrowingZoneCommand,
                              RemoveGrowingZoneCellsCommand, SetGrowingZoneCropCommand, IgniteCommand,
-                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SetPrisonerModeCommand,
+                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SuggestConcubineCommand, ConcubineRoleCommand, SetPrisonerModeCommand,
                              SetPrisonBedCommand, PlaceUpperFloorCommand, SetRefuelCommand, SetBillOptionsCommand,
                              MoveBillCommand, StartMentalBreakCommand, EndMentalBreakCommand,
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,
@@ -1693,7 +1907,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
-                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
+                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand, ExecuteCommand, BodyLiesCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, RideCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
@@ -1702,7 +1916,10 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
-                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand>;
+                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
+                             SlaveCommand,
+                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand,
+                             AbilityTuningCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

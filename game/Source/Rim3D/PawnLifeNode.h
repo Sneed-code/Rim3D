@@ -23,8 +23,20 @@ struct FSimPawnLifeNode : public FAnimNode_Base
 	virtual void Evaluate_AnyThread(FPoseContext& Output) override;
 
 private:
+	/** Lifts the left hand to the mouth, its back to the tongue (an animal's kin licking it), by Share of the way. */
+	void RaiseHand(FCompactPose& Pose, float Share) const;
+
 	FCompactPoseBoneIndex Spine[3] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 	FCompactPoseBoneIndex Clavicle[2] = {FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE)};
 	FCompactPoseBoneIndex Neck = FCompactPoseBoneIndex(INDEX_NONE);
 	FCompactPoseBoneIndex Head = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex UpperArm = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex LowerArm = FCompactPoseBoneIndex(INDEX_NONE);
+	FCompactPoseBoneIndex Hand = FCompactPoseBoneIndex(INDEX_NONE);
+	/** The place before the lips in the head bone's frame, and in the hand's: the middle of its back, the way the fingers and
+	 *  the back point. From the reference pose. */
+	FVector LipsAt = FVector::ZeroVector;
+	FVector BackAt = FVector::ZeroVector;
+	FVector FingersWay = FVector::ForwardVector;
+	FVector BackWay = FVector::UpVector;
 };

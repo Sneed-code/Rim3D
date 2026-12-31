@@ -258,6 +258,11 @@ def commandlet_sources(name, source_dirs=SOURCE_DIRS, root=ROOT):
     """The commandlet's own .cpp/.h and the project headers it includes (followed inside the editor module; a header
     of the game module is counted but not followed, so a commandlet does not depend on half the game)."""
     editor = source_dirs[0]
+    if not (editor / f"{name}Commandlet.cpp").exists():
+        # A plugin's own: its editor module, and the public headers beside it.
+        for path in sorted((root / "game" / "Plugins").glob(f"*/Source/*/Private/{name}Commandlet.cpp")):
+            editor = path.parent
+            source_dirs = [editor, *sorted(editor.parents[1].glob("*/Public"))]
     found = []
     todo = [editor / f"{name}Commandlet.cpp", editor / f"{name}Commandlet.h"]
     while todo:
@@ -319,9 +324,12 @@ def raw_named(step, folder, root=ROOT):
     return set(re.findall(re.escape(folder) + r'/([^/"]+)', text)) or None
 
 
-def raw_listing(folders, root=ROOT, only=None):
+def raw_listing(folders, root=ROOT, only=None, skip=()):
     """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git).
-    only: the set of top-level subfolders to list (files right in the folder are always listed); None = all."""
+    only: the set of top-level subfolders to list (files right in the folder are always listed); None = all.
+    skip: a step's "rawSkip", patterns of paths under the folder that it need not run again for, because another step brings
+    them in (makehuman-bodies ran again, and all skins, hair and kin after it, whenever only a garment was fitted anew though
+    makehuman-garments had just imported it: over two hours, PC 2026-12-30)."""
     rows = []
     for folder in folders:
         base = root / expand(folder)
@@ -334,6 +342,8 @@ def raw_listing(folders, root=ROOT, only=None):
             dirnames.sort()
             for f in sorted(filenames):
                 p = Path(dirpath) / f
+                if skip and any(fnmatch.fnmatch(p.relative_to(base).as_posix(), pattern) for pattern in skip):
+                    continue
                 try:
                     st = p.stat()
                 except OSError:
@@ -363,7 +373,7 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
     only = raw_subdirs(step, root)
     for folder in step.get("raw", []):
         named = raw_named(step, folder, root)
-        for row in raw_listing([folder], root, only if named is None else named | (only or set())):
+        for row in raw_listing([folder], root, only if named is None else named | (only or set()), step.get("rawSkip", ())):
             h.update((row + "\n").encode())
     return h.hexdigest()
 
@@ -398,6 +408,8 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
         triggers = [a for a in step.get("after", []) if a in running]
         if not why and triggers:
             why = "after " + ", ".join(triggers)
+        if not why and stamp.get("owed"):
+            why = "after " + ", ".join(stamp["owed"]) + ", which ran in an update that stopped before this step"
         if not why:
             missing = [m for m in step.get("makes", []) if not (root / m).exists()]
             if missing:
@@ -414,7 +426,7 @@ def plan(steps, stamps, prints, forced=(), have=lambda need: True, root=ROOT):
             out.append((step, "wait", "needs " + ", ".join(lacking)))
             continue
         # A newer update.py may be the very fix (2026-12-26: five steps failed on the old one's fault and were never tried again).
-        if name not in forced and stamp.get("failed") == prints[name] and stamp.get("failedBy") == OWN_TAG and not triggers:
+        if name not in forced and stamp.get("failed") == prints[name] and stamp.get("failedBy") == OWN_TAG and not triggers and not stamp.get("owed"):
             out.append((step, "failed", f"failed last time on these inputs (see its log; --force {name} to retry)"))
             continue
         running.add(name)
@@ -955,10 +967,17 @@ def update(args):
 INTERRUPTED_CODES = {130, -2, 0xC000013A, -1073741510}  # Ctrl+C / console closed (POSIX, Windows STATUS_CONTROL_C_EXIT)
 
 
-def stamp_done(stamps, step):
+def stamp_done(stamps, step, steps=()):
     """Done, with the step's fingerprint taken now: its raw folders may hold what earlier steps in this update just
     wrote (Blender bodies, grown hair), and a fingerprint from before them would make it run again next time."""
     stamps[step["name"]] = {"done": fingerprint(step), "when": time.strftime("%Y-%m-%d %H:%M")}
+    # What comes after it is owed a run until it had one: plan() only sees the steps of its own update, and one stopped for the night
+    # after gun-art called concord-art up to date the next time (PC, 2026-12-29).
+    for later in steps:
+        if step["name"] in later.get("after", []) and later["name"] in stamps:
+            owed = stamps[later["name"]].setdefault("owed", [])
+            if step["name"] not in owed:
+                owed.append(step["name"])
 
 
 def missing_makes(step, root=None):
@@ -1317,7 +1336,10 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             if not deps[name] <= finished:
                 continue
             # A step that comes after one that failed waits for next time, unless it has reasons of its own.
-            if decision == "run" and why.startswith("after ") and not any(a in ran for a in step.get("after", [])):
+            # A step that is owed a run from an update that was paused has them, unless one before it failed today (PC, 2026-12-31:
+            # blood-art and cloth-art would have waited for ever).
+            owed = stamps.get(name, {}).get("owed") and not any(a in failed for a in step.get("after", []))
+            if decision == "run" and why.startswith("after ") and not owed and not any(a in ran for a in step.get("after", [])):
                 say(f"- {name}: waits (the step before it failed)")
                 pending.remove(entry)
                 finished.add(name)
@@ -1334,7 +1356,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     pending.remove(entry)
                     finished.add(name)
                     ran.add(name)
-                    stamp_done(stamps, step)
+                    stamp_done(stamps, step, steps)
                     save_stamps(stamps)
                     say(f"+ {name}: copied from the art cache ({why}; same inputs ran before)")
                     continue
@@ -1367,7 +1389,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
         if outcome == "ok":
             piece_done(name)
             ran.add(name)
-            stamp_done(stamps, step)
+            stamp_done(stamps, step, steps)
             if name in before:
                 try:
                     count = cache_store(step, cache_key(step, steps, keys), before.pop(name))
@@ -1376,10 +1398,11 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     say(f"  {name}: art cache not written ({e})")
             for s in steps:  # steps this one covers count as done too
                 if name in s.get("coveredBy", []) and any(d[0] is s and d[1] == "covered" for d in decisions):
-                    stamp_done(stamps, s)
+                    stamp_done(stamps, s, steps)
         else:
             failed.append(name)
             stamps.setdefault(name, {}).update(failed=fingerprint(step), failedBy=OWN_TAG)
+            stamps[name].pop("owed", None)  # it had its run
         save_stamps(stamps)
 
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))

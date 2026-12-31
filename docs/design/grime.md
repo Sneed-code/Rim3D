@@ -74,6 +74,9 @@ is now 0.012 (a 12-point bullet 0.14, about seven to fill) and the material's ga
 half covered); the blood layer also fades 3% every 10 s like the stains. The pre-skinned position reaches the pixel
 shader through a vertex interpolator.
 
+**Grown parts** (fur, scales, wings, tails) keep their own material and get dirty through it (`GrimeWearsOwn`, `GrimeGiveOwn`). A new race gets this
+with the one `GrownMaterials::AddGore` call that also gives it blood.
+
 ## Later
 
 - Animals (`AAnimalActor`) drawn the same way; muddy paws.

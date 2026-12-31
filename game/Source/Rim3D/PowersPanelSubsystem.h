@@ -39,7 +39,7 @@ struct FPowersPanelStats
 };
 
 /**
- * Resonance and machines on screen (docs/design/resonance.md, binders.md), ImGui: one window, Caps Lock.
+ * Resonance and machines on screen (docs/design/resonance.md, binders.md), ImGui: one window, Insert.
  *
  * - Whose: the colonist the player walks, else the one selected in the overseer view.
  * - Powers: level, strain and focus, a button for each power they know; Meditate; the seeds, primers and binder links in

@@ -12,6 +12,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "TownChildrenSubsystem.h"
 
 #include "GameFramework/PlayerController.h"
 
@@ -285,6 +286,34 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 		PhaseNumbers.Add(TEXT("nearFans"), S.NearFans);
 		Notes.Add(FString::Printf(TEXT("devtravel_arena: bout %d, round %d, %d to %d points; %d sheets (%.2f ms), %d pit pictures, %d cuts, %d faces, %d real spectators"), Arena.bout + 1,
 			Arena.round, Arena.fighters[0].points, Arena.fighters[1].points, S.Sheets, S.SheetMs, S.PitShots, S.Cuts, S.Portraits, S.NearFans));
+		if (APlayerController* const Player = GetWorld()->GetFirstPlayerController(); Player && Before->IsValid())
+		{
+			Player->SetViewTarget(Before->Get());
+		}
+	});
+
+	// The town's few children (docs/design/town-children.md), if any is out of doors now: each has its model and is drawn.
+	AddPhase(TEXT("devtravel_children"), [=, this]()
+	{
+		if (const APlayerController* const Player = GetWorld()->GetFirstPlayerController())
+		{
+			*Before = Player->GetViewTarget();
+		}
+		if (const std::vector<colony::TownChildView>& Children = Bridge()->GetCurrentSnapshot().children; !Children.empty())
+		{
+			const FVector At = Bridge()->GetWorldOrigin() + FVector(Children[0].x, Children[0].y, Children[0].z) * 100.0;
+			const FVector Eye = At + FVector(520.0, 260.0, 190.0);
+			ViewFrom(Eye, (At + FVector(0.0, 0.0, 70.0) - Eye).Rotation());
+		}
+	}, 3.0f, 2.0f, [=, this]()
+	{
+		const UTownChildrenSubsystem* const Drawer = GetWorld()->GetSubsystem<UTownChildrenSubsystem>();
+		const int32 Out = static_cast<int32>(Bridge()->GetCurrentSnapshot().children.size());
+		if (Out > 0 && (!Drawer || !Drawer->HasAllArt() || Drawer->GetDrawn() == 0))
+		{
+			Fail(TEXT("devtravel_children: a child of the town has no model or clip"));
+		}
+		Notes.Add(FString::Printf(TEXT("devtravel_children: %d out of doors, %d drawn"), Out, Drawer ? Drawer->GetDrawn() : 0));
 		if (APlayerController* const Player = GetWorld()->GetFirstPlayerController(); Player && Before->IsValid())
 		{
 			Player->SetViewTarget(Before->Get());

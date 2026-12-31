@@ -10,11 +10,13 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 
@@ -95,6 +97,7 @@ ThrowSpot throwJawsAt(const Position& at, const Posture& facing, const GrabSpec:
 }
 
 // The body parts a held person can be bitten in: the middle, which the grip is on, and what the shaking tears at.
+constexpr float kThrowOnRock = 25.0f;  // metres over the land: what it lies on is a floating rock
 constexpr const char* kThrowBiteParts[] = {"torso", "torso", "torso", "left arm", "right arm", "left leg", "right leg"};
 constexpr float kThrowSink = 1.0f;       // metres a second a body sinks at...
 constexpr float kThrowWaterKeep = 0.8f;  // ...and of its way ahead it keeps each step in the water
@@ -159,6 +162,7 @@ ThrowSystem::ThrowSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         s.flingSpeed = throwNumber(def, "grab.flingSpeed", s.flingSpeed);
         s.flingUp = throwNumber(def, "grab.flingUp", s.flingUp);
         s.flingLeft = throwNumber(def, "grab.flingLeft", s.flingLeft);
+        s.keep = def.flag("grab.keep");
         const std::vector<float> flat = throwNumbers(def, "grab.track");  // step, ahead, left, up, again and again
         for (size_t i = 0; i + 3 < flat.size(); i += 4) {
             s.track.push_back(GrabSpec::Key{flat[i], flat[i + 1], flat[i + 2], flat[i + 3]});
@@ -247,7 +251,7 @@ void ThrowSystem::keepDown(Entity pawn) {
 bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, ThrowCause cause, Entity by) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Position, Thing, Posture>(pawn) || !things_.spawned(pawn) || reg.any_of<Rider, Mount, Held>(pawn) ||
-        reg.get<Position>(pawn).level != 0 || !std::isfinite(vx + vy + vz)) {
+        Map::footLevel(reg.get<Position>(pawn).level) != reg.get<Position>(pawn).level || !std::isfinite(vx + vy + vz)) {
         return false;
     }
     keepDown(pawn);
@@ -256,7 +260,7 @@ bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, Thr
     t.vx = vx / kThrowSteps;
     t.vy = vy / kThrowSteps;
     t.vz = vz / kThrowSteps;
-    t.z = map_.heightAt(at.x, at.y) + std::max(0.05f, up);
+    t.z = map_.heightAt(at.x, at.y, at.level) + std::max(0.05f, up);
     t.cause = cause;
     t.by = by;
     t.last = by;
@@ -273,10 +277,33 @@ bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, Thr
         e.y = at.y;
         e.z = t.z;
         e.cell = cellOf(at);
-        e.message = cause == ThrowCause::Beast ? "beast" : (cause == ThrowCause::Vehicle ? "vehicle" : "rider");
+        e.message = cause == ThrowCause::Beast ? "beast" : (cause == ThrowCause::Vehicle ? "vehicle" : (cause == ThrowCause::Rider ? "rider" : (cause == ThrowCause::Mind ? "mind" : (cause == ThrowCause::Blow ? "blow" : (cause == ThrowCause::Wind ? "wind" : "flight")))));
         events_->push_back(std::move(e));
     }
     return true;
+}
+
+bool ThrowSystem::seize(Entity prey, Entity by, float z) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(prey) || !reg.all_of<Position, Thing, Posture>(prey) || !things_.spawned(prey) || reg.any_of<Rider, Mount, Held, Thrown>(prey)) {
+        return false;
+    }
+    keepDown(prey);
+    reg.emplace<Held>(prey, Held{by, z, true});
+    tell(prey, by, "talons", 0.0f, map_.heightAt(reg.get<Position>(prey).x, reg.get<Position>(prey).y) + z);
+    return true;
+}
+
+void ThrowSystem::release(Entity prey, float vx, float vy, float vz, Entity by, ThrowCause cause) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(prey) || !reg.all_of<Held>(prey)) {
+        return;
+    }
+    const float up = reg.get<Held>(prey).z;
+    letGoOf(prey);
+    if (things_.spawned(prey) && !health_.gibbed(prey)) {
+        fling(prey, vx, vy, vz, up, cause, by);
+    }
 }
 
 // ---- In the air -----------------------------------------------------------------------------------------------------
@@ -290,6 +317,13 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     Thrown t = reg.get<Thrown>(body);  // a copy: hurting someone may move components about
     Position pos = reg.get<Position>(body);
     ++t.steps;
+    // Over the top of a floating rock that top is its ground (sky-rocks.md); off the edge it is the land far below.
+    if (map_.hasSkyLevel()) {
+        pos.level = map_.levelNear(pos.x, pos.y, t.z, pos.level);
+        if (pos.level != 0 && map_.heightAt(pos.x, pos.y, pos.level) < map_.heightAt(pos.x, pos.y) + kThrowOnRock) {
+            pos.level = 0;
+        }
+    }
     const CellPos far{-1, -1, 0};
     BounceRules skin;
     skin.restitution = rules_.groundBounce;
@@ -297,6 +331,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     const float level = throwLen(t.vx, t.vy);
     bool walled = false;
     Entity met = kNoEntity;
+    int metPart = -1;
     float hurtBy = 0.0f;
     bool killed = false;
     if (level > 1.0e-4f) {
@@ -304,7 +339,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
         const float reach = level + rules_.bodyRadius;
         float px = pos.x;
         float py = pos.y;
-        float pz = std::max(t.z, map_.heightAt(pos.x, pos.y) + 0.3f);
+        float pz = std::max(t.z, map_.heightAt(pos.x, pos.y, pos.level) + 0.3f);
         float dx = t.vx / level * reach;
         float dy = t.vy / level * reach;
         float dz = 0.0f;
@@ -315,13 +350,14 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
         const BounceResult r = combat_.flyBouncing(px, py, pz, dx, dy, dz, pos.level, body, far, 0.0f, skin, hit, into);
         if (r == BounceResult::Pawn) {
             met = hit.thing;
+            metPart = hit.part;
         } else if (r == BounceResult::Gone) {
             t.vx = t.vy = 0.0f;  // the map's edge
         }
         bool sideX = r == BounceResult::Bounced && hit.kind != ProjectileHitKind::Ground && dx * wasX < 0.0f;
         bool sideY = r == BounceResult::Bounced && hit.kind != ProjectileHitKind::Ground && dy * wasY < 0.0f;
         Entity struck = r == BounceResult::Bounced ? hit.thing : kNoEntity;
-        if (!sideX && !sideY && t.z - map_.heightAt(pos.x, pos.y) < 1.0f) {
+        if (!sideX && !sideY && t.z - map_.heightAt(pos.x, pos.y, pos.level) < 1.0f) {
             // Low down it meets the real shape of things, as walkers do (solids.md).
             const Entity solid = map_.solids().firstHitFrom(pos.x, pos.y, pos.x + t.vx, pos.y + t.vy, rules_.bodyRadius * kSolidBodyShare, pos.level);
             if (solid != kNoEntity) {
@@ -356,12 +392,26 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
         ++impacts_;
         tell(body, met, "pawn", speed, t.z);
         hurtBy = std::max(hurtBy, impactDamage(speed * share));
-        if (speed * (1.0f - share) > rules_.knockSpeed && !reg.all_of<Rider>(met) && !combat_.rollLocked(met)) {
-            combat_.knockDown(met, HitFrom{true, pos.x, pos.y, true}, impactDamage(speed));
+        if (blow_) {
+            const float keep = blow_(body, met, metPart, t, mine, rng);
+            t.vx *= keep;
+            t.vy *= keep;
+        } else {
+            if (speed * (1.0f - share) > rules_.knockSpeed && !reg.all_of<Rider>(met) && !combat_.rollLocked(met)) {
+                combat_.knockDown(met, HitFrom{true, pos.x, pos.y, true}, impactDamage(speed));
+            }
+            hurt(met, impactDamage(speed * (1.0f - share)), t.by, rng);
+            t.vx *= 1.0f - 0.6f * share;
+            t.vy *= 1.0f - 0.6f * share;
         }
-        hurt(met, impactDamage(speed * (1.0f - share)), t.by, rng);
-        t.vx *= 1.0f - 0.6f * share;
-        t.vy *= 1.0f - 0.6f * share;
+        if (!reg.valid(body) || !reg.all_of<Thrown>(body)) {
+            return;
+        }
+    }
+    if (shove_ && throwLen(t.vx, t.vy) * kThrowSteps > 2.0f && t.z - map_.heightAt(pos.x, pos.y, pos.level) < 0.9f) {
+        const float keep = shove_(body, pos, t, massKg(body));  // what lies loose in its way goes flying too
+        t.vx *= keep;
+        t.vy *= keep;
     }
     // The move itself, and the ground or whatever top is under it.
     {
@@ -383,7 +433,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
             y = ny;
             z = t.z + t.vz - 0.5f * g;
             vz = t.vz - g;
-            const float ground = map_.heightAt(x, y) + 0.02f;
+            const float ground = map_.heightAt(x, y, pos.level) + 0.02f;
             if (z < ground) {
                 z = ground;
                 into = std::fabs(vz);
@@ -429,6 +479,23 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     }
     const float moving = std::sqrt(t.vx * t.vx + t.vy * t.vy + t.vz * t.vz) * kThrowSteps;
     t.still = moving < 0.35f ? t.still + 1 : 0;
+    if (t.still > 0 && pos.level == 0 && map_.hasSkyLevel() && t.z > map_.heightAt(pos.x, pos.y) + kThrowOnRock) {
+        // On a ledge of bare rock nobody can stand on: it slides off, away from the rock's middle.
+        const SkyRock* on = nullptr;
+        for (const SkyRock& rock : map_.skyRocks().rocks()) {
+            if (throwLen(pos.x - rock.x, pos.y - rock.y) <= rock.radiusM && t.z <= rock.topM + 3.0f && t.z >= rock.bottomM - 1.0f) {
+                on = &rock;
+                break;
+            }
+        }
+        if (on != nullptr) {
+            const float out = std::max(0.1f, throwLen(pos.x - on->x, pos.y - on->y));
+            t.vx = (pos.x - on->x) / out * 1.6f / kThrowSteps;
+            t.vy = (pos.y - on->y) / out * 1.6f / kThrowSteps;
+            t.vz = 1.2f / kThrowSteps;
+            t.still = 0;
+        }
+    }
     if (t.still > 0 && t.still <= kThrowSlideOff && !combat_.motion().fits(body, pos.x, pos.y, pos.level)) {
         // Lying on a table, a wall's top or against something: it slides off to the nearest open ground.
         float best = 1.0e9f;
@@ -451,7 +518,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
             const float go = std::min(d, 0.07f);
             pos.x += (bx - pos.x) / d * go;
             pos.y += (by - pos.y) / d * go;
-            t.z = std::max(map_.heightAt(pos.x, pos.y) + 0.02f, t.z - 0.08f);
+            t.z = std::max(map_.heightAt(pos.x, pos.y, pos.level) + 0.02f, t.z - 0.08f);
         }
     } else if (t.still > 0) {
         t.still = std::max(t.still, kThrowSlideOff);
@@ -477,7 +544,11 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
 
 void ThrowSystem::land(Entity body) {
     entt::registry& reg = things_.registry();
+    const float z = reg.all_of<Thrown>(body) ? reg.get<Thrown>(body).z : 0.0f;
     reg.remove<Thrown>(body);
+    if (settle_ && things_.spawned(body)) {
+        settle_(body, z);
+    }
     if (reg.all_of<Health>(body) && reg.get<Health>(body).dead) {
         return;
     }
@@ -506,6 +577,12 @@ bool ThrowSystem::grabbing(Entity beast) const {
     const entt::registry& reg = things_.registry();
     const Grab* g = reg.valid(beast) ? reg.try_get<Grab>(beast) : nullptr;
     return g != nullptr && g->step > 0;
+}
+
+Entity ThrowSystem::aboard(Entity beast) const {
+    const GrabSpec* s = grabSpec(beast);
+    const Grab* g = s != nullptr && s->keep ? things_.registry().try_get<Grab>(beast) : nullptr;
+    return g != nullptr && g->caught && g->step > s->endStep ? g->prey : Entity{kNoEntity};
 }
 
 float ThrowSystem::hitPointsOf(Entity pawn) const {
@@ -565,6 +642,9 @@ void ThrowSystem::dropPrey(Entity beast, const GrabSpec& s, const Grab& g) {
     }
     const float up = reg.get<Held>(g.prey).z;
     letGoOf(g.prey);
+    if (freed_) {
+        freed_(g.prey);
+    }
     if (!things_.spawned(g.prey) || !reg.all_of<Position, Posture, Thing>(g.prey) || health_.gibbed(g.prey)) {
         return;  // nothing left to fall
     }
@@ -587,7 +667,7 @@ void ThrowSystem::dropPrey(Entity beast, const GrabSpec& s, const Grab& g) {
         vy *= keep;
         vz *= keep;
     }
-    tell(g.prey, beast, "dropped", 0.0f, map_.heightAt(reg.get<Position>(g.prey).x, reg.get<Position>(g.prey).y) + up);
+    tell(g.prey, beast, "dropped", 0.0f, map_.heightAt(reg.get<Position>(g.prey).x, reg.get<Position>(g.prey).y, Map::footLevel(reg.get<Position>(g.prey).level)) + up);
     fling(g.prey, vx, vy, vz, up, ThrowCause::Beast, beast);
 }
 
@@ -669,19 +749,23 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
     };
     const bool gone = !reg.valid(g.prey) || !reg.all_of<Position, Posture, Thing>(g.prey) || !things_.spawned(g.prey);
     const bool stopped = !things_.spawned(beast) || !reg.all_of<Position, Posture>(beast) || health_.incapacitated(beast) || reg.any_of<Stunned, KnockedDown, Mount>(beast);
-    if (stopped || (gone && g.step < s.flingStep)) {
+    const bool has = g.caught && (s.keep || g.step < s.flingStep);  // (flung, they are caught no longer)
+    if (stopped || (gone && (has || g.step < s.flingStep))) {
         dropPrey(beast, s, g);
         over(s.cooldown);
         return;
     }
-    throwStop(reg, beast);
-    if (g.caught && g.step < s.flingStep && g.health - hitPointsOf(beast) >= s.letGo) {
+    const bool aboard = s.keep && g.caught && g.step > s.endStep;
+    if (!aboard) {
+        throwStop(reg, beast);
+    }
+    if (has && g.health - hitPointsOf(beast) >= s.letGo) {
         dropPrey(beast, s, g);  // hurt enough to open its mouth
         over(s.cooldown);
         return;
     }
     const auto finished = [&] { return !reg.valid(g.prey) || !reg.all_of<Health>(g.prey) || reg.get<Health>(g.prey).dead || health_.gibbed(g.prey); };
-    if (g.caught && g.step < s.flingStep && finished()) {
+    if (has && finished()) {
         dropPrey(beast, s, g);  // killed as it hung there (a stray shot, blood loss)
         over(s.cooldown);
         return;
@@ -713,7 +797,7 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         const bool there = b.level == at.level && throwLen(b.x - jx, b.y - jy) <= s.catchRadius && !reg.any_of<Rider, Held, Thrown>(g.prey) &&
                            !combat_.rollLocked(g.prey);
         if (!there) {
-            tell(beast, g.prey, "snap", 0.0f, map_.heightAt(jx, jy) + jaws.up);  // the jaws close on air
+            tell(beast, g.prey, "snap", 0.0f, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up);  // the jaws close on air
             g.readyAt = time_.steps + s.missCooldown;
             g.prey = kNoEntity;
             g.step = 0;
@@ -725,10 +809,10 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         keepDown(g.prey);
         reg.emplace_or_replace<Held>(g.prey, Held{beast, jaws.up});
         reg.get<Grab>(beast) = g;
-        tell(g.prey, beast, "jaws", s.bite, map_.heightAt(jx, jy) + jaws.up);
-        bite(beast, g.prey, s, s.bite, 0, map_.heightAt(jx, jy) + jaws.up, rng);
+        tell(g.prey, beast, "jaws", s.bite, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up);
+        bite(beast, g.prey, s, s.bite, 0, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up, rng);
     }
-    if (g.caught && g.step < s.flingStep && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
+    if (has && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
         // Carried with the head; a wall beside it pulls the body in toward the beast, never through.
         float x = jx;
         float y = jy;
@@ -742,8 +826,8 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         reg.get<Held>(g.prey).z = std::max(0.3f, jaws.up);
         throwStop(reg, g.prey);
         if (std::find(s.shakes.begin(), s.shakes.end(), g.step) != s.shakes.end()) {
-            tell(g.prey, beast, "shake", s.shakeDamage, map_.heightAt(x, y) + jaws.up);
-            bite(beast, g.prey, s, s.shakeDamage, g.step, map_.heightAt(x, y) + jaws.up, rng);
+            tell(g.prey, beast, "shake", s.shakeDamage, map_.heightAt(x, y, Map::footLevel(at.level)) + jaws.up);
+            bite(beast, g.prey, s, s.shakeDamage, g.step, map_.heightAt(x, y, Map::footLevel(at.level)) + jaws.up, rng);
         }
         // Killed or torn apart by the teeth: there is nobody left to fling. What is left falls, and the beast goes on to
         // whatever it does next.
@@ -753,7 +837,7 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
             return;
         }
     }
-    if (g.step == s.flingStep && g.caught && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
+    if (g.step == s.flingStep && g.caught && reg.valid(g.prey) && reg.all_of<Held>(g.prey) && !(s.keep && kept_ && kept_(beast, g.prey))) {
         const float turn = -s.flingLeft * 3.14159265f / 180.0f;  // its own left, as in throwJawsAt
         const float c = std::cos(turn);
         const float sn = std::sin(turn);
@@ -765,7 +849,11 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         fling(g.prey, dirX * s.flingSpeed * easy, dirY * s.flingSpeed * easy, s.flingUp * easy, up, ThrowCause::Beast, beast);
         g.caught = false;
     }
-    if (++g.step > s.endStep) {
+    if (aboard) {
+        reg.get<Grab>(beast) = g;
+        return;
+    }
+    if (++g.step > s.endStep && !(s.keep && g.caught)) {
         over(s.cooldown);
         return;
     }
@@ -894,6 +982,7 @@ void ThrowSystem::vehicleStep(Rng& rng) {
             ram.dirX = std::cos(a.yaw);
             ram.dirY = std::sin(a.yaw);
             ram.driver = a.rider;
+            ram.alone = a.alone;
             ram.kg = std::max(50.0f, throwNumber(defs_.get(a.def), "stats.mass", 500.0f)) + (a.rider != kNoEntity ? rules_.catchKg : 0.0f);
         };
         read(*now);
@@ -994,7 +1083,9 @@ float ThrowSystem::strike(const Ram& a, Entity pawn, Rng& rng) {
     const float body = massKg(pawn);
     // Slow, or a driver of the computer's among its own: they are shoved out of the way, a step to the side.
     const Entity driver = a.driver;
-    const bool minds = driver != kNoEntity && reg.valid(driver) && !reg.all_of<PlayerControl>(driver) && friends(driver, pawn);
+    const bool enemies = driver != kNoEntity && reg.valid(driver) && fighters_.sideOf(driver) != fighters_.sideOf(pawn) && !reg.any_of<Visitor, Prisoner>(pawn);
+    const bool minds = a.alone || (driver != kNoEntity && reg.valid(driver) && !reg.all_of<PlayerControl>(driver) &&
+                                   (friends(driver, pawn) || (reg.all_of<Rider>(driver) && !reg.all_of<Animal>(pawn) && !(enemies && ridesDown(reg, driver)))));
     if (a.beast && (minds || down || a.kg < 2.0f * body)) {
         return 0.0f;  // on its feet it steps over and round, as ever
     }
@@ -1011,7 +1102,7 @@ float ThrowSystem::strike(const Ram& a, Entity pawn, Rng& rng) {
     const float lost = push * body / (a.kg + body);    // ...and what struck it loses
     reg.emplace_or_replace<RunDown>(pawn, RunDown{time_.steps + rules_.runDownSteps});
     ++runDowns_;
-    tell(pawn, driver, a.beast ? "beast" : "vehicle", closing, map_.heightAt(at.x, at.y) + 0.8f);
+    tell(pawn, driver, a.beast ? "beast" : "vehicle", closing, map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + 0.8f);
     if (down) {
         hurt(pawn, 0.6f * impactDamage(closing), driver, rng);  // over them: crushed, not thrown
         return 0.3f * lost;
@@ -1040,6 +1131,26 @@ void ThrowSystem::step(Rng& rng) {
             }
         }
     };
+    if (things_.stopped()) {
+        // Only whom the one time runs for has thrown, until they strike something (abilities.md "Time stop").
+        order_.clear();
+        for (const Entity e : reg.view<Thrown>()) {
+            if (!things_.hangs(e)) {
+                order_.push_back(e);
+            }
+        }
+        each([&](Entity e) {
+            if (!reg.all_of<Thrown>(e)) {
+                return;
+            }
+            flyStep(e, rng);
+            const Thrown* t = reg.valid(e) ? reg.try_get<Thrown>(e) : nullptr;
+            if (t == nullptr || t->bounces > 0 || t->last != kNoEntity) {
+                things_.hang(e);
+            }
+        });
+        return;
+    }
     order_.clear();
     for (const Entity e : reg.view<Grab>()) {
         if (reg.get<Grab>(e).step > 0) {
@@ -1050,6 +1161,9 @@ void ThrowSystem::step(Rng& rng) {
     // Held by a beast that is no longer there: let go.
     order_.clear();
     for (const auto [e, h] : reg.view<const Held>().each()) {
+        if (h.flown) {
+            continue;  // FlightSystem's
+        }
         if (!grabbing(h.by) || reg.get<Grab>(h.by).prey != e) {
             order_.push_back(e);
         }
@@ -1103,6 +1217,8 @@ void ThrowSystem::hashThing(Entity e, StateHasher& h) const {
     if (const Held* held = reg.try_get<Held>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(held->by)));
         h.add(held->z);
+        h.add(held->flown);
+        h.add(held->mind);
     }
     if (const Grab* g = reg.try_get<Grab>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(g->prey)));

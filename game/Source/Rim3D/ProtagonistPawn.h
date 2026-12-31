@@ -54,11 +54,21 @@ public:
 	void Look(float YawDegrees, float PitchDegrees);
 	/** Zooms the third person camera by wheel notches (positive: closer). */
 	void Zoom(float Notches);
-	/** Third person only (sneed 2026-11-22: "lets disable it its a 3rd person game"): first person is gone, so this
-	 *  always leaves the camera behind the body. Kept so older callers still build. The one view from the eyes is a
-	 *  scoped gun fully aimed (IsScopeView), which shows only the scope. */
+	/** First person (Caps Lock, docs/design/first-person.md): the player's wish, for whichever body they play. This one
+	 *  isn't saved; ToggleFirstPerson is the key's, and is. */
 	void SetFirstPerson(bool bFirst);
-	bool IsFirstPerson() const { return false; }
+	void ToggleFirstPerson();
+	static bool IsFirstPersonWanted();
+	/** Whether the view is from the eyes now: wanted, and the body is on its feet and its own master (else, riding,
+	 *  swimming, gliding, down or in a finisher, it is third person until that is over). */
+	bool IsFirstPerson() const { return bFirstPerson; }
+	/** First person's own field of view, degrees across (Settings; saved). */
+	static float GetFirstPersonFov();
+	static void SetFirstPersonFov(float Degrees);
+	static constexpr float kDefaultFirstPersonFov = 85.0f;
+	/** How much the gun and the view move with the body in first person: 0 still, 1 as made (Settings; saved). */
+	static float GetFirstPersonMotion();
+	static void SetFirstPersonMotion(float Share);
 	/** Holding aim with a scoped gun (the bolt-action rifle), fully aimed: the camera is at the eyes, the body hidden and
 	 *  the view the scope's (UGunRangeSubsystem::GetScopeFov). */
 	bool IsScopeView() const { return bScopeView; }
@@ -68,6 +78,9 @@ public:
 	void SetScopeAllowed(bool bAllowed) { bScopeAllowed = bAllowed; }
 	/** Puts the camera where it is heading right now (after switching bodies or views), with no soft follow. */
 	void SnapCamera();
+	/** Over the line onto a joined tile (FSimCrossing): the same body under another number, its place in the new map's metres.
+	 *  The speed, the view and the camera go on untouched. */
+	void CarryOver(colony::Entity NewThing, const FVector2D& ShiftM);
 	/** The death screen: no walking, jumping, aiming or mode keys; the mouse still turns the camera and the wheel zooms. */
 	void SetFrozen(bool bFreeze) { bFrozen = bFreeze; }
 	bool IsFrozen() const { return bFrozen; }
@@ -86,7 +99,7 @@ public:
 	double GetCameraTrail() const { return CameraTrail; }
 	/** The third person distance now, cm: the zoomed one, closer while aiming. Shots start this far along the view. */
 	float GetEffectiveArmLength() const { return EffectiveArm; }
-	/** Whether the body is hidden because the view is at its eyes: only while looking through a scope. */
+	/** Whether the body is hidden because the view is at its eyes: looking through a scope, or rolling in first person. */
 	bool IsBodyHiddenInView() const;
 	/** The field of view now (80 degrees, narrowing while aimed). */
 	float GetFieldOfView() const;
@@ -104,6 +117,8 @@ public:
 	bool Reconcile(const FVector2D& SimPosition);
 	/** Sets the local position without checks (a new body, a loaded game). */
 	void SetSimPosition(const FVector2D& SimPosition);
+	/** Blinked (docs/design/abilities.md): at once there, eyes and all, and running on as before. */
+	void BlinkTo(const FVector2D& SimPosition, int32 InLevel);
 	/** The level the body is on. */
 	int32 GetSimLevel() const { return Level; }
 	/** Follows the sim's colonist while it climbs (the body stands still) and takes its place and level when it gets
@@ -116,6 +131,8 @@ public:
 	 *  an upper floor's edge), sim metres from its position; taken once by the subsystem, which sends the sim the place
 	 *  pushed for so the sim sees the push and starts a climb, a mantle or a drop. Zero if it walked freely. */
 	FVector2D TakePushIntent();
+	/** The walk the keys ask for in one sim step (metres), whoever moves the body. */
+	FVector2D GetWantedStep() const { return WantedStep; }
 	/** True once after Space was pressed and the jump played: the subsystem sends the sim's JumpCommand (its stamina). */
 	bool TakeJumpRequest();
 	/** True once after the jump key was held and let go with the high jump talent: how full the charge was (0 to 1), the way
@@ -164,6 +181,14 @@ public:
 	static void SetWalkToggle(bool bOn);
 	/** The speed the keys ask for now (walk, run or sprint, slowed by the ground), metres per second; 0 with none held. */
 	float GetTargetSpeed() const { return TargetSpeed; }
+	/** Its own gun or bow went off: with "Shooting slows you down" on, the pace drops until a moment after the last shot
+	 *  (docs/design/gait.md). */
+	void NoteOwnShot();
+	/** The trigger is still held on a gun that goes on by itself: the pause between two bursts isn't the end of shooting. */
+	void KeepShotSlow();
+	bool IsShotSlowed() const { return ShotSlowLeft > 0.0f; }
+	/** Tests: the setting on with its usual numbers, whatever is saved. */
+	void ScriptShotSlow(bool bOn) { bScriptedShotSlow = bOn; }
 	/** Space: the body jumps (an arc and the jump animations on the pawn actor; the sim keeps it on the ground). */
 	bool Jump();
 
@@ -176,6 +201,12 @@ private:
 	USimSubsystem* GetBridge() const;
 	APlayerController* GetPlayerController() const;
 	void UpdateCamera();
+	/** Goes in and out of first person as the body allows (bFirstPerson). */
+	void UpdateFirstPerson(float DeltaTime);
+	bool CanFirstPerson() const;
+	/** The eyes of the body as it is animated, a little smoothed (first person). */
+	FVector FirstPersonEye(const FVector& Feet, double BodyScale);
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	UPROPERTY(VisibleAnywhere, Category = "Protagonist")
 	TObjectPtr<UCameraComponent> Camera;
@@ -188,6 +219,12 @@ private:
 	/** The sprint key was held with a swing (a heavy attack): its release doesn't switch sprint. */
 	bool bSprintKeyChorded = false;
 	float TargetSpeed = 0.0f;
+	/** Seconds of the slowing after a shot still to go; runs on below 0 (how long ago it ended). */
+	float ShotSlowLeft = -10.0f;
+	float ShotSlowSeconds = 0.4f;
+	/** The most the feet do meanwhile, as a share of the running pace. */
+	float ShotSlowPace = 1.0f;
+	bool bScriptedShotSlow = false;
 	FVector2D Position = FVector2D::ZeroVector;  // sim metres
 	int32 Level = 0;
 	bool bClimbing = false;
@@ -216,6 +253,7 @@ private:
 	void StopJetAim();
 	bool bJetAiming = false;
 	FVector2D PushIntent = FVector2D::ZeroVector;
+	FVector2D WantedStep = FVector2D::ZeroVector;
 	FVector2D ClimbDirection = FVector2D::ZeroVector;
 	/** Real seconds before another climb may be asked for (the sim has one on its way). */
 	float ClimbWait = 0.0f;
@@ -227,7 +265,12 @@ private:
 	float Yaw = 0.0f;
 	float Pitch = -10.0f;
 	float ArmLength = 350.0f;
-	bool bFirstPerson = false;  // always false now (third person only); the old first-person branches stay unused
+	bool bFirstPerson = false;        // the view is from the eyes now (IsFirstPerson)
+	bool bFirstPersonBefore = false;  // it has gone in or out once: from then on it waits a moment before it goes back in
+	float FirstPersonOutFor = 0.0f;   // seconds it could have been back in
+	/** The eyes over the feet, x along the look (cm), as smoothed. */
+	FVector EyeOffset = FVector::ZeroVector;
+	bool bEyeValid = false;
 	bool bScopeView = false;
 	bool bFreeHandView = false;
 	FVector FreeHandEyeNow = FVector::ZeroVector;  // the first-person camera, eased after the head
@@ -235,6 +278,7 @@ private:
 	/** The aim camera's shoulder (right) and lift offsets now, easing to the held gun's (cm; X < 0 before the first frame). */
 	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);
 	float ExecutionCam = 0.0f;     // 0..1: the execution's camera swing (sneed 2026-12-01)
+	float RockOverDrop = 0.0f;     // cm the camera is held down under a tunnel's rock ceiling
 	float LockShoulderNow = 0.0f;  // cm to the right: locked on with a blade, the view sits off the shoulder
 	bool bAimHeld = false;
 	bool bFocusLocked = false;

@@ -1,0 +1,9 @@
+[
+  {
+    "defName": "AbilityRules",
+    "source": "sneed 2026-12-24. Mana is a pool of its own, not RimWorld's psyfocus, which takes days to fill: these are used in a fight. docs/design/abilities.md. Waits: sneed 2026-12-28, \"just make em 10 for lower and 20 for higher mana cost ones we can refine that later - unless i specified a cooldown earlier\"; an ability whose def has no `cooldown` waits by its mana. Where dear begins is ours.",
+    "manaMost": 100, "manaPerSecond": 1.0,
+    "dearFrom": 25, "waitCheap": 10, "waitDear": 20,
+    "ours": ["manaMost", "manaPerSecond", "dearFrom"]
+  }
+]

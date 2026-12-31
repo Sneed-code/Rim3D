@@ -269,7 +269,7 @@ void USmokeTestSubsystem::BuildProtagonistPhases()
 			Fail(TEXT("Tab did not take control of the selected protagonist"));
 			return;
 		}
-		P->GetBody()->SetFirstPerson(true);  // ignored: third person only
+		P->GetBody()->SetFirstPerson(false);
 	}, 2.0f, 1.0f, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
@@ -514,8 +514,9 @@ void USmokeTestSubsystem::BuildProtagonistPhases()
 		Notes.Add(FString::Printf(TEXT("stopped at x %.2f by a wall at %d, then slid %.1f m along it"), End.X, State->WallX, FMath::Abs(End.Y - State->SlideStart.Y)));
 	});
 
-	// 5. Third person only (sneed 2026-11-22): asking for first person leaves the camera behind the body, which stays drawn.
-	AddPhase(TEXT("direct_third_person_only"), [=, this]()
+	// 5. First person (sneed 2026-12-27, docs/design/first-person.md; the guns in it: SmokeTestFirstPerson.cpp): the camera
+	// is at the body's own eyes and the body stays drawn; then back behind it.
+	AddPhase(TEXT("direct_first_person"), [=, this]()
 	{
 		UProtagonistSubsystem* P = Prot();
 		if (!P->IsDirectMode())
@@ -524,7 +525,7 @@ void USmokeTestSubsystem::BuildProtagonistPhases()
 			return;
 		}
 		P->GetBody()->ClearScriptedInput();
-		P->GetBody()->SetFirstPerson(true);  // ignored: third person only
+		P->GetBody()->SetFirstPerson(true);
 		P->GetBody()->Look(120.0f, 5.0f);  // turn away from the wall
 		State->ResetCounters();
 	}, 1.0f, 1.5f, nullptr, [=, this]()
@@ -540,13 +541,17 @@ void USmokeTestSubsystem::BuildProtagonistPhases()
 		const ASimPawnActor* Actor = Pawns->FindPawn(State->Protagonist);
 		const FVector Camera = P->GetBody()->GetViewLocation();
 		const FVector Feet = Actor->GetActorLocation();
-		if (P->GetBody()->IsFirstPerson() || FVector::Dist2D(Camera, Feet) < 100.0)
+		if (!P->GetBody()->IsFirstPerson())
 		{
-			Fail(FString::Printf(TEXT("First person came on: the camera is %.0f cm sideways from the feet (third person only)"), FVector::Dist2D(Camera, Feet)));
+			Fail(TEXT("First person did not come on"));
+		}
+		else if (FVector::Dist2D(Camera, Feet) > 60.0)
+		{
+			Fail(FString::Printf(TEXT("First person: the camera is %.0f cm sideways from the feet"), FVector::Dist2D(Camera, Feet)));
 		}
 		if (Actor->IsBodyHidden())
 		{
-			Fail(TEXT("The player's own body is hidden (third person only)"));
+			Fail(TEXT("First person: the player's own body is hidden (only its head may be)"));
 		}
 		// Back to third person; the next phase checks that the body shows again.
 		P->GetBody()->SetFirstPerson(false);
@@ -590,7 +595,7 @@ void USmokeTestSubsystem::BuildProtagonistPhases()
 		{
 			Fail(FString::Printf(TEXT("Pressing 3 in direct mode gave speed %d, not 1"), B->GetSpeed()));
 		}
-		// Still third person: the player's own body shows.
+		// Third person again: the player's own body shows.
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		if (const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(State->Protagonist) : nullptr; !Actor || Actor->IsBodyHidden())
 		{

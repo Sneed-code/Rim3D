@@ -182,14 +182,27 @@ def cutOne(ffmpeg, src, out, channels, pick, music):
         cutOne(ffmpeg, src, out, channels, dict(pick, trimSilence=False), music)
 
 
+def piece(ffmpeg, src, out, start, seconds):
+    """A moment of a recording as its own file."""
+    args = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", str(start), "-i", src]
+    if seconds:
+        args += ["-t", str(seconds)]
+    subprocess.run(args + ["-ar", "44100", "-c:a", "pcm_s16le", out], check=True)
+    return out
+
+
 def cutVariant(ffmpeg, v, out, channels, pick):
     """One made variety: `file` with `layer` mixed under it (both trimmed to start at once), then cut. 0 if missing."""
     main = expand([v["file"]])
     if not main:
         return 0
     src = main[0]
+    if v.get("start") or v.get("seconds"):  # only this moment of a long recording
+        src = piece(ffmpeg, src, out + ".main.wav", v.get("start", 0), v.get("seconds"))
     if v.get("layer"):
         layer = expand([v["layer"]])
+        if layer and (v.get("layerStart") or v.get("layerSeconds")):
+            layer = [piece(ffmpeg, layer[0], out + ".layer.wav", v.get("layerStart", 0), v.get("layerSeconds"))]
         if layer:
             mixed = out + ".mix.wav"
             trim = "silenceremove=start_periods=1:start_threshold=-45dB"
@@ -200,8 +213,8 @@ def cutVariant(ffmpeg, v, out, channels, pick):
             src = mixed
     own = dict(pick, filter=list(pick.get("filter", [])) + list(v.get("filter", [])))
     cutOne(ffmpeg, src, out, channels, own, False)
-    if src.endswith(".mix.wav"):
-        Path(src).unlink(missing_ok=True)
+    for made in (".mix.wav", ".main.wav", ".layer.wav"):
+        Path(out + made).unlink(missing_ok=True)
     return 1
 
 

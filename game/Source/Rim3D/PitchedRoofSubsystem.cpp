@@ -1,5 +1,6 @@
 #include "PitchedRoofSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -67,7 +68,7 @@ void UPitchedRoofSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	Roofs.Reset();
@@ -89,7 +90,7 @@ bool UPitchedRoofSubsystem::WantRoofs() const
 	return !(Overseer && Overseer->IsOverseerCamera()) || Overseer->AreRoofsShown();
 }
 
-UMaterialInterface* UPitchedRoofSubsystem::SideOf(const colony::PitchedRoof& Roof) const
+UMaterialInterface* UPitchedRoofSubsystem::SideOf(const colony::PitchedRoof& Roof, FString& OutSheet, double& OutMetres) const
 {
 	UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
 	const colony::Map& Map = BuiltSim->map();
@@ -113,6 +114,15 @@ UMaterialInterface* UPitchedRoofSubsystem::SideOf(const colony::PitchedRoof& Roo
 			const colony::BuiltOf* const Made = Reg.try_get<colony::BuiltOf>(WallThing);
 			if (UMaterialInterface* Surface = Buildings->GetWallSurface(Wall.def, Made ? Made->stuff : colony::DefId{}))
 			{
+				const colony::Def& Look = BuiltSim->defs().get(Wall.def);
+				OutSheet = UTF8_TO_TCHAR(Look.text("visual.roofSheet").c_str());
+				// A wall in another finish: its gable is the same brick or board, whose picture spans 4 m (tools/presets/finishes.py).
+				const std::string Finish = Look.text("visual.finish.FT_Render");
+				if (UMaterialInterface* Own = Finish.empty() ? nullptr : LoadObject<UMaterialInterface>(nullptr, UTF8_TO_TCHAR(Finish.c_str()), nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					OutMetres = 4.0;
+					return Own;
+				}
 				return Surface;
 			}
 		}
@@ -175,8 +185,11 @@ void UPitchedRoofSubsystem::Rebuild()
 		{
 			continue;  // only planned so far
 		}
-		UMaterialInterface* const Side = SideOf(Roof);
+		FString Sheet;
+		double SideMetres = 0.0;
+		UMaterialInterface* const Side = SideOf(Roof, Sheet, SideMetres);
 		Signature = PrMix(Signature, static_cast<uint64>(reinterpret_cast<UPTRINT>(Side)));
+		Signature = PrMix(Signature, static_cast<uint64>(GetTypeHash(Sheet)));
 		FRoof& Drawn = Roofs.FindOrAdd(Roof.id);
 		Drawn.bSeen = true;
 		if (Drawn.Body && Drawn.Signature == Signature)
@@ -200,8 +213,8 @@ void UPitchedRoofSubsystem::Rebuild()
 		colony::RoofMesh Shape;
 		const int32 Level = Roof.rect.level;
 		colony::buildPitchedRoof(In, [&Map, Level](float X, float Y) { return Map.heightAt(X, Y, Level) + PrLiftM; }, Shape);
-		Look->Apply(Drawn.Body, Shape.body, Side);
-		Look->Apply(Drawn.Trim, Shape.trim, Side);
+		Look->Apply(Drawn.Body, Shape.body, Side, Sheet, SideMetres);
+		Look->Apply(Drawn.Trim, Shape.trim, Side, Sheet, SideMetres);
 	}
 	TilesDrawn = 0;
 	for (auto It = Roofs.CreateIterator(); It; ++It)

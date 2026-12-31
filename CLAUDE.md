@@ -29,8 +29,9 @@ expansions. The owner, sneed, does not program: Claude does all the work, sneed 
    the same game.
 7. **No plain materials (sneed's rule).** Everything drawn, down to bolts, has real grain, bumps and slight variation. Clean
    and dirty are separate: clean things stay clean but rich in detail, dirt needs a cause. Run
-   `python3 tools/check_surfaces.py <model>` on every new model (`docs/design/micro-surfaces.md`).
-8. **Keep this file under 150 lines.** Put detail in `docs/`.
+   `python3 tools/check_surfaces.py <model>`, `check_edges.py` and `check_doubles.py` on every new model (`docs/design/micro-surfaces.md`).
+8. **No clipping, by rule, never by hand** (`docs/design/no-clipping.md`): new clips must pass `tools/clipping/check.py`.
+9. **Keep this file under 150 lines.** Put detail in `docs/`.
 
 ## Layout
 
@@ -73,6 +74,8 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
   (prefix them, e.g. `mapGen...`). Don't name anything `check`, `verify`, `ensure` or `TEXT`.
 - Every sim change comes with doctest tests in `Tests/`. Behaviour across many steps gets a
   scenario test or a `simrun` check.
+- **No-pop rule** (sneed 2026-12-14): bodies never reset or pop. Every smoke test fails if the controlled colonist's body
+  jumps in a frame; any new move or transition gets a smoke phase (docs/design/body-motion.md "The no-pop rule").
 - Unreal-side code follows Unreal style (`F`/`U`/`A` prefixes, `PascalCase`).
 
 ## Workflow
@@ -92,8 +95,8 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
   (plus your status note): that PR takes the fast lane (short CI check, no PC build, game updated in minutes,
   `docs/setup/fastlane.md`). Never mix a tweak into a code PR.
 - Write your status note in `docs/status/<branch-suffix>.md` in the same PR (never `STATUS.md`). New ideas from sneed go in `BACKLOG.md`.
-- One game: sneed plays only `C:\Dev\Rim3D` via `tools\update-and-play.bat` (test scenes under Debug on the
-  title). Any new one-off art step (commandlet, Blender or download script) goes in `tools/art_steps.json` in the same
+- One game: sneed plays only `C:\Dev\Rim3D` via `tools\update-and-play.bat` (no test scenes on the
+  title: they are for the checks only). Any new one-off art step (commandlet, Blender or download script) goes in `tools/art_steps.json` in the same
   PR (`docs/setup/update.md`); never ask sneed to run one by hand.
 - Routine work: Sonnet, medium effort. Architecture, combat AI, hard bugs: Opus, high effort.
 

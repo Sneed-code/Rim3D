@@ -1,0 +1,22 @@
+{
+ "both-sides": {
+  "digest": "4cb9865198",
+  "answer": "Read 12-26 by thread 90pglz against both parents: every merged function on the Unreal side, and every added or taken line of the simulation's merged functions. No line of either side is lost and no pair works against each other; the faults found were in the smokes themselves (docs/setup/record-only-checks.md).",
+  "proof": "commit:bb89c7f55"
+ },
+ "lost-lines": {
+  "digest": "c19e80093d",
+  "answer": "Looked at 12-26 by thread 90pglz: older forms of lines that now carry both sides' change (think list, stasis, story and site clues, romance rule, terrain corners and skin). Values in data compared with jsonmerge.py: the Hollow Choir became the Party Line on purpose, SmithAnvil is used by nothing, gun grips and rake keep the values of 12-22 and 12-23 over those of 12-14, plant lists are written by the plant tools.",
+  "proof": "commit:bb89c7f55"
+ },
+ "ragdoll": {
+  "digest": "7b446fefba",
+  "answer": "Looked at 12-26 by thread 90pglz: ThawCarcass wakes a body that already lay limp and was frozen by FreezeCarcass, so the guard for meshes in other units (bMeshInOtherUnits falls by its death clip) has already chosen before it; it is put to sleep again in the next lines.",
+  "proof": "commit:bb89c7f55"
+ },
+ "same-frame": {
+  "digest": "5fccceb2e6",
+  "answer": "Looked at 12-26 by thread 90pglz: flight_arms and flight_front take both people's bones in the same call; gunrange puts elbow and mesh in the mesh's own frame and only notes it; jump, rest and spells follow one body over time, and their limits now use the longer of this frame and the one before (this patch).",
+  "proof": "commit:bb89c7f55"
+ }
+}

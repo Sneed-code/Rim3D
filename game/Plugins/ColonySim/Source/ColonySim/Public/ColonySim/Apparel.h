@@ -1,9 +1,12 @@
 #pragma once
 
+#include "ColonySim/ClothMarks.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/OutfitLook.h"
+#include "ColonySim/ShieldBelt.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -155,6 +158,9 @@ struct OutfitPolicy {
     // Change clothes for a better quality / a better material of the same kind (sneed 2026-12-07).
     bool upgradeQuality = true;
     bool upgradeMaterial = true;
+    // How the clothes of whoever follows it are drawn (OutfitLook.h): women's and men's.
+    OutfitLook women;
+    OutfitLook men;
 };
 
 // On a fighting pawn putting on gear from its bag (docs/design/armour.md): `item` goes on when `stepsLeft` runs out;
@@ -258,6 +264,8 @@ public:
     Entity shieldWorn(const entt::registry& reg, Entity pawn) const;
     Entity activeShield(const entt::registry& reg, Entity pawn) const;
     const ShieldRules& shieldRules() const { return shieldRules_; }
+    // Shield belts' numbers (docs/design/shield-belts.md).
+    const BeltModel& belts() const { return belts_; }
     // Degrees Celsius the comfortable range widens: cold lowers its minimum, heat raises its maximum.
     float insulationCold(const entt::registry& reg, Entity item) const;
     float insulationHeat(const entt::registry& reg, Entity item) const;
@@ -329,6 +337,7 @@ private:
     std::vector<float> weaponKg_;  // by Things DefId value: stats.mass of anything else (the weapon in hand)
     std::vector<bool> twoHanded_;  // by Things DefId value: a weapon held in both hands
     ShieldRules shieldRules_;
+    BeltModel belts_;
     std::vector<std::string> none_;
     std::string noName_;
 };
@@ -372,6 +381,10 @@ public:
     // Sets an outfit's fight gear: armour and/or clothes kept in the bag and put on for fights.
     bool setFightGear(uint32_t outfit, bool armourInBag, bool clothesInBag, std::string& error);
     bool setUpgrades(uint32_t outfit, bool quality, bool material, std::string& error);
+    // How an outfit's women or men look (OutfitLook.h). Fails on a look that doesn't exist or isn't cut for them.
+    bool setLook(uint32_t outfit, bool female, const OutfitLook& look, std::string& error);
+    // How this pawn's clothes are drawn: its outfit's look, for one of the colony's own; nothing for anyone else.
+    OutfitLookView lookOf(Entity pawn) const;
     // Whether the pawn's outfit keeps pieces of this def in the bag outside fights.
     bool bagged(Entity pawn, DefId def) const;
     // Whether the pawn is in a fight (drafted, called up, or an enemy), so it wears its fight gear.

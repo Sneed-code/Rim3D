@@ -2,6 +2,7 @@
 
 #include "FrameCost.h"
 #include "GameClock.h"
+#include "SlowTime.h"
 #include "WindSubsystem.h"
 
 #include "GoreOrgans.h"
@@ -24,13 +25,16 @@
 #include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
 #include "LiveFireSubsystem.h"
+#include "LooseSubsystem.h"
 
 #include "BlastFxData.h"
 #include "FxArtData.h"
+#include "InsectLairSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
+#include "SpellGasSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -39,7 +43,10 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Sound.h"
 #include "ColonySim/Weather.h"
+
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogBlastFx, Log, All);
 
@@ -212,6 +219,7 @@ bool UBlastFxSubsystem::EnsureScene()
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Holder = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("BlastRoot"));
 	Holder->SetRootComponent(Root);
 	Root->RegisterComponent();
@@ -382,8 +390,8 @@ bool UBlastFxSubsystem::ThrowNewRagdoll(ASimPawnActor& Actor, double Seconds)
 
 void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	if (Event.type == colony::EventType::DomeBlocked || Event.type == colony::EventType::DomeBroken ||
-		Event.type == colony::EventType::EmpBlast || Event.type == colony::EventType::MechHacked)
+	if (Event.type == colony::EventType::DomeBroken || Event.type == colony::EventType::EmpBlast ||
+		Event.type == colony::EventType::MechHacked)
 	{
 		MechWarfareFx(Event);
 		return;
@@ -405,7 +413,8 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const float RadiusM = FMath::Max(Event.amount, 0.5f);
 	const FVector Centre = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
 	const colony::DefId Type = Event.def;
-	const bool bFire = Type.valid() && Source->GetDefs() && Source->GetDefs()->get(Type).text("mix.sub") == "Fire";
+	const std::string Element = Type.valid() && Source->GetDefs() ? Source->GetDefs()->get(Type).text("mix.sub") : std::string();
+	const bool bFire = Element == "Fire";
 	// A smoke or tox shell: a pop and a cloud, nothing thrown, no fireball, no scorch (docs/design/gas.md). The cloud that
 	// stays is the sim's gas, drawn each frame by UpdateGas.
 	if (const int32 BurstGas = GasBurstKind(*Source, Event); BurstGas != 0)
@@ -423,9 +432,16 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	// Ragdolls (corpses, the knocked out) are thrown by it (sneed 2026-11-20: "punt and ragdoll corpses, not cartoonishly
 	// but a decent amount"): a frag grenade throws a body at about 5 m/s, a rocket about 7, a doomsday rocket 9, nothing at
 	// the edge. The sim moves the corpse's place the same way (CombatSystem::explode).
-	if (!bFire)
+	// Its wind: hair, clothes, flags and curtains; the plants have it from UGroundTouchSubsystem.
+	if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
 	{
-		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f);
+		Wind->Blow(Centre, RadiusM, bFire);
+	}
+	// A splash of burning fuel shoves nothing; a fireball has a shock of its own, a weak one.
+	const bool bFireball = bFire && Source->GetDefs()->get(Type).text("visual.burst") == "gas";
+	if (!bFire || bFireball)
+	{
+		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f) * (bFireball ? 0.55f : 1.0f);
 		const double Reach = RadiusM * 120.0;
 		// Remembered a moment for the bodies it kills: they go limp only when the next snapshot says so.
 		const double WallNow = GameClock::Seconds();
@@ -461,13 +477,18 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 				}
 			}
 		}
-		// Severed limbs and heads fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
+		// Everything loose by the one rule, each by its weight and how much of the wave it catches (docs/design/loose-things.md).
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			PiecesThrown += Loose->Blast(Centre, bFireball ? 0.55f * RadiusM : RadiusM);
+		}
+		// Severed limbs and heads that rule has not taken up yet fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
 		for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
 		{
 			ASeveredPieceActor* Piece = *It;
 			const FVector Offset = Piece->GetActorLocation() - (Centre - FVector(0.0, 0.0, 40.0));
 			const double Away = Offset.Size();
-			if (Away >= Reach + 100.0)
+			if (Away >= Reach + 100.0 || Piece->IsLoose())
 			{
 				continue;
 			}
@@ -482,8 +503,9 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		PushPhysicsBodies(Centre, Reach + 250.0, Speed);
 	}
 
-	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above.
-	if (!EnsureScene())
+	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above. Lightning is no ball of fire: its
+	// light, its sparks and its burn are ULightningBoltSubsystem's.
+	if (Element == "Electric" || !EnsureScene())
 	{
 		return;
 	}
@@ -509,7 +531,16 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const double Above = Centre.Z - Ground.Z;
 	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
 	TintForGround(Event.x, Event.y);
-	SpawnBlast(Centre, Floor, RadiusM, bFire);
+	// A blow whose def says so bursts as one fireball of simulated gas (docs/design/abilities.md "The gas") in place of the molotov's.
+	USpellGasSubsystem* Gas = bFireball ? GetWorld()->GetSubsystem<USpellGasSubsystem>() : nullptr;
+	if (Gas && Gas->IsReady())
+	{
+		Gas->Burst(Floor, RadiusM, Centre, Event.cell.level);
+	}
+	else
+	{
+		SpawnBlast(Centre, Floor, RadiusM, bFire);
+	}
 	{
 		// The ground leans with the map there (as the debris floor). A molotov leaves a dark stain of burnt fuel, fainter.
 		// The slope is the plane that best fits the drawn ground under the whole mark (a 5 x 5 grid of the ground's height
@@ -830,6 +861,42 @@ void UBlastFxSubsystem::SpawnBurrowBurst(const FVector& Ground, float Strength)
 		Stone.StartCm = Stone.EndCm = Random.FRandRange(3.0f, 6.0f);
 		Stone.FireGain = 0.0f;
 		Stone.Tint = BlastSoil;
+	}
+}
+
+void UBlastFxSubsystem::SpawnGripDust(const FVector& At, const FVector& Way)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 14)
+	{
+		return;
+	}
+	for (int32 I = 0; I < 5; ++I)
+	{
+		FSprite& Dust = Add(EKind::Smoke);
+		const FVector Out = (Way * Random.FRandRange(0.3f, 1.0f) + FVector(Random.FRandRange(-0.8f, 0.8f), Random.FRandRange(-0.8f, 0.8f), 0.25)).GetSafeNormal();
+		Dust.Position = At + Out * 10.0f + FVector(0.0, 0.0, 4.0);
+		Dust.Velocity = Out * Random.FRandRange(90.0f, 240.0f);
+		Dust.Drag = 3.5f;
+		Dust.Gravity = -6.0f;
+		Dust.Wind = 0.6f;
+		Dust.StartCm = 14.0f;
+		Dust.EndCm = Random.FRandRange(55.0f, 95.0f);
+		Dust.Life = Random.FRandRange(0.8f, 1.5f);
+		Dust.FadeIn = 0.03f;
+		Dust.Opacity = 0.5f;
+		Dust.Tint = FLinearColor::LerpUsingHSV(BlastDust, BlastSoil, Random.FRandRange(0.2f, 0.7f));
+	}
+	for (int32 I = 0; I < 7; ++I)
+	{
+		FSprite& Clod = Add(EKind::Spark);
+		Clod.Position = At + FVector(0.0, 0.0, 5.0);
+		Clod.Velocity = (Way * Random.FRandRange(-0.6f, 1.0f) + FVector(Random.FRandRange(-0.7f, 0.7f), Random.FRandRange(-0.7f, 0.7f), Random.FRandRange(0.5f, 1.3f))) * Random.FRandRange(120.0f, 260.0f);
+		Clod.Gravity = 980.0f;
+		Clod.Drag = 0.4f;
+		Clod.Life = Random.FRandRange(0.4f, 0.8f);
+		Clod.StartCm = Clod.EndCm = Random.FRandRange(1.5f, 4.0f);
+		Clod.FireGain = 0.0f;
+		Clod.Tint = BlastSoil;
 	}
 }
 
@@ -1885,6 +1952,7 @@ namespace
 			case EImpactDust::Wood: return {FLinearColor(0.45f, 0.34f, 0.2f), FLinearColor(0.5f, 0.38f, 0.22f), 0.5f, 1.4f, 0.5f, 0.7f, 1.0f};
 			case EImpactDust::Metal: return {FLinearColor(0.3f, 0.3f, 0.31f), FLinearColor(0.2f, 0.2f, 0.21f), 0.35f, 0.3f, 0.6f, 0.5f, 0.9f};
 			case EImpactDust::Water: return {FLinearColor(0.7f, 0.74f, 0.78f), FLinearColor(0.62f, 0.68f, 0.74f), 1.2f, 2.0f, 0.3f, 0.6f, 1.3f};
+			case EImpactDust::Slime: return {FLinearColor(0.34f, 0.4f, 0.16f), FLinearColor(0.2f, 0.17f, 0.07f), 0.6f, 2.2f, 0.25f, 0.85f, 0.9f};
 			case EImpactDust::Snow: return {FLinearColor(0.85f, 0.87f, 0.9f), FLinearColor(0.8f, 0.83f, 0.88f), 1.2f, 1.2f, 1.2f, 0.85f, 1.0f};
 			default: return {FLinearColor(0.38f, 0.27f, 0.17f), FLinearColor(0.18f, 0.13f, 0.085f), 1.0f, 1.0f, 1.0f, 0.85f, 1.0f};
 		}
@@ -2307,20 +2375,95 @@ bool UBlastFxSubsystem::SpawnFx(EFx Kind, const FVector& At, float SizeCm, float
 	return true;
 }
 
-void UBlastFxSubsystem::AddFieldRipple(const FVector& At, const FVector& Dir)
+EImpactDust UBlastFxSubsystem::DustOf(const USimSubsystem& Source, float X, float Y, int32 Level)
 {
-	SpawnFx(EFx::MagneticField, At, 90.0f, 0.35f, FLinearColor(0.55f, 0.8f, 1.0f), 1.6f);
-	SpawnFx(EFx::ElectricArc, At, 70.0f, 0.25f, FLinearColor(0.7f, 0.85f, 1.0f), 1.4f, FVector::CrossProduct(Dir, FVector::UpVector), 1.6f);
+	const colony::Sim* Sim = Source.GetSim();
+	if (!Sim)
+	{
+		return EImpactDust::Soil;
+	}
+	const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), Level};
+	if (!Sim->map().inBounds(Cell))
+	{
+		return EImpactDust::Soil;
+	}
+	if (const colony::DefId Floor = Sim->floors().at(Cell); Floor.valid())
+	{
+		const std::string Step = colony::soundStepCue(Sim->defs(), Floor);
+		if (Step == "Step_Wood")
+		{
+			return EImpactDust::Wood;
+		}
+		if (Step == "Step_Metal")
+		{
+			return EImpactDust::Metal;
+		}
+		return EImpactDust::Stone;
+	}
+	switch (Sim->map().terrain(Cell))
+	{
+		case colony::Terrain::Sand: return EImpactDust::Sand;
+		case colony::Terrain::Rock:
+		case colony::Terrain::RoughStone: return EImpactDust::Stone;
+		case colony::Terrain::Water:
+		case colony::Terrain::ShallowWater: return EImpactDust::Water;
+		case colony::Terrain::Marsh:
+		case colony::Terrain::Mud: return EImpactDust::Mud;
+		case colony::Terrain::UpperFloor: return EImpactDust::Wood;
+		default: return EImpactDust::Soil;
+	}
 }
 
-void UBlastFxSubsystem::AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt)
+void UBlastFxSubsystem::AddHazeRing(const FVector& At, float FromCm, float ToCm, float Seconds, float Strong)
 {
-	// Overlapping plays of the field's loop, each about a second, so the shimmer never visibly restarts.
-	Debt += DeltaTime * 3.0f;
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 60)
+	{
+		return;
+	}
+	FSprite& Ring = Add(EKind::Haze);
+	Ring.Position = At;
+	Ring.StartCm = FromCm * 2.0f;
+	Ring.EndCm = ToCm * 2.0f;
+	Ring.Life = Seconds;
+	Ring.FadeIn = 0.0f;
+	Ring.Opacity = Strong;
+}
+
+void UBlastFxSubsystem::AddLiftDust(const FVector& Ground, float RadiusCm, float Strength, float DeltaTime, float& Debt)
+{
+	if (Strength <= 0.01f || DeltaTime <= 0.0f || !EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() / 2)
+	{
+		return;
+	}
+	const USimSubsystem* Source = Bridge.Get();
+	const FVector Metres = Source ? (Ground - Source->GetWorldOrigin()) / 100.0 : FVector::ZeroVector;
+	const FImpactDustLook Look = BlastImpactLook(Source ? DustOf(*Source, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 0) : EImpactDust::Soil);
+	Debt = FMath::Min(Debt + DeltaTime * 26.0f * Strength, 8.0f);
 	while (Debt >= 1.0f)
 	{
 		Debt -= 1.0f;
-		SpawnFx(EFx::MagneticField, Centre, RadiusCm * 2.2f, 1.0f, FLinearColor(0.5f, 0.75f, 1.0f), 0.45f);
+		const float Angle = Random.FRand() * 2.0f * PI;
+		const float Out = RadiusCm * FMath::Sqrt(Random.FRand());
+		const FVector Flat(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		const bool bPuff = Random.FRand() < 0.35f;
+		FSprite& Bit = Add(EKind::Smoke);
+		Bit.Position = Ground + Flat * Out + FVector(0.0, 0.0, 3.0);
+		// Up, and drawn in toward the middle as it goes.
+		Bit.Velocity = FVector(0.0, 0.0, Random.FRandRange(18.0f, 60.0f)) - Flat * (Out * Random.FRandRange(0.15f, 0.45f)) + Random.VRand() * 6.0f;
+		Bit.Drag = 0.5f;
+		Bit.Gravity = bPuff ? -4.0f : -22.0f;
+		Bit.Wind = bPuff ? 0.5f : 0.1f;
+		Bit.StartCm = bPuff ? Random.FRandRange(10.0f, 20.0f) : Random.FRandRange(0.8f, 2.4f);
+		Bit.EndCm = bPuff ? Random.FRandRange(45.0f, 80.0f) : Bit.StartCm * 1.2f;
+		Bit.Life = Random.FRandRange(0.9f, 1.7f);
+		Bit.FadeIn = 0.15f;
+		Bit.Opacity = bPuff ? 0.16f * Look.Opacity * FMath::Min(1.0f, Strength) : 0.85f;
+		Bit.FrameFrom = bPuff ? 10.0f : 3.0f;
+		Bit.FrameTo = bPuff ? 55.0f : 12.0f;
+		Bit.Roll = Random.FRandRange(0.0f, 360.0f);
+		Bit.Spin = Random.FRandRange(-20.0f, 20.0f);
+		Bit.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Bit.Tint = (bPuff ? Look.Dust : Look.Grit) * Random.FRandRange(0.85f, 1.1f);
 	}
 }
 
@@ -2508,15 +2651,16 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 	for (int32 Index = Drops.Num() - 1; Index >= 0; --Index)
 	{
 		FFuelDrop& Drop = Drops[Index];
-		Drop.Age += DeltaTime;
-		Drop.Velocity.Z -= 980.0f * DeltaTime;
-		Drop.Velocity *= FMath::Max(0.0f, 1.0f - (Drop.bDebris ? 0.6f : 0.35f) * DeltaTime);
-		Drop.Position += Drop.Velocity * DeltaTime;
+		const float DropDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Drop.Age, DeltaTime);
+		Drop.Age += DropDelta;
+		Drop.Velocity.Z -= 980.0f * DropDelta;
+		Drop.Velocity *= FMath::Max(0.0f, 1.0f - (Drop.bDebris ? 0.6f : 0.35f) * DropDelta);
+		Drop.Position += Drop.Velocity * DropDelta;
 		const double Floor = GroundZAt(Drop.Position);
-		const int32 Puffs = BlastTake(Drop.bDebris ? 30.0f : 45.0f, DeltaTime, Drop.Debt);
+		const int32 Puffs = BlastTake(Drop.bDebris ? 30.0f : 45.0f, DropDelta, Drop.Debt);
 		for (int32 I = 0; bRoom && I < Puffs; ++I)
 		{
-			const FVector Back = Drop.Position - Drop.Velocity * DeltaTime * Random.FRand();
+			const FVector Back = Drop.Position - Drop.Velocity * DropDelta * Random.FRand();
 			if (Drop.bDebris && Random.FRand() < 0.6f)
 			{
 				FSprite& Smoke = Add(EKind::Smoke);
@@ -2598,7 +2742,8 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 	for (int32 Index = Pools.Num() - 1; Index >= 0; --Index)
 	{
 		FFuelPool& Pool = Pools[Index];
-		Pool.Age += DeltaTime;
+		const float PoolDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Pool.Age, DeltaTime);
+		Pool.Age += PoolDelta;
 		if (Pool.Age >= Pool.Life)
 		{
 			Pools.RemoveAt(Index);
@@ -2613,7 +2758,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		const bool bLivePool = LiveFire && LiveFire->AddGroundFire(Pool.Centre, Radius, FMath::Clamp(Burn * 1.4f, 0.2f, 1.75f));
 		// Flames over the patch: more on a bigger one, packed so the whole patch burns as one sheet of fire.
 		const float FlameRate = FMath::Clamp(AreaM2 * 30.0f, 6.0f, 80.0f) * FMath::Max(Left, 0.15f) * (Pool.bSmoulder ? 0.6f : 1.0f);
-		const int32 Flames = BlastTake(FlameRate, DeltaTime, Pool.FlameDebt);
+		const int32 Flames = BlastTake(FlameRate, PoolDelta, Pool.FlameDebt);
 		for (int32 I = 0; bRoom && !bLivePool && I < Flames; ++I)
 		{
 			const float Angle = Random.FRand() * 2.0f * PI;
@@ -2628,7 +2773,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		}
 		// The column of black smoke burning fuel gives (a smoulder's is greyer and thinner).
 		const float SmokeRate = FMath::Clamp(AreaM2 * 2.5f, 0.6f, 5.0f) * Left;
-		const int32 Puffs = BlastTake(SmokeRate, DeltaTime, Pool.SmokeDebt);
+		const int32 Puffs = BlastTake(SmokeRate, PoolDelta, Pool.SmokeDebt);
 		for (int32 I = 0; bRoom && !bLivePool && I < Puffs; ++I)
 		{
 			const FVector At = Pool.Centre + FVector(Random.FRandRange(-0.6f, 0.6f) * Radius, Random.FRandRange(-0.6f, 0.6f) * Radius, Random.FRandRange(90.0f, 150.0f));
@@ -2639,7 +2784,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 			}
 		}
 		// Embers lifting off now and then.
-		if (bRoom && Random.FRand() < 3.0f * DeltaTime * Left)
+		if (bRoom && Random.FRand() < 3.0f * PoolDelta * Left)
 		{
 			FSprite& Ember = Add(EKind::Spark);
 			Ember.Position = Pool.Centre + FVector(Random.FRandRange(-1.0f, 1.0f) * Radius, Random.FRandRange(-1.0f, 1.0f) * Radius, 30.0);
@@ -3076,15 +3221,16 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 	for (int32 Index = Sprites.Num() - 1; Index >= 0; --Index)
 	{
 		FSprite& Sprite = Sprites[Index];
-		if (Sprite.Hold > 0 && DeltaTime > 0.0f)
+		const float SpriteDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Sprite.Age, DeltaTime);
+		if (Sprite.Hold > 0 && SpriteDelta > 0.0f)
 		{
 			// A flash shorter than a slow frame would never be seen.
 			--Sprite.Hold;
-			Sprite.Age = FMath::Min(Sprite.Age + DeltaTime, Sprite.Life * 0.4f);
+			Sprite.Age = FMath::Min(Sprite.Age + SpriteDelta, Sprite.Life * 0.4f);
 		}
 		else
 		{
-			Sprite.Age += DeltaTime;
+			Sprite.Age += SpriteDelta;
 		}
 		if (Sprite.Age >= Sprite.Life)
 		{
@@ -3095,16 +3241,16 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 		{
 			continue;
 		}
-		Sprite.Velocity.Z -= Sprite.Gravity * DeltaTime;
-		Sprite.Velocity *= FMath::Max(0.0f, 1.0f - Sprite.Drag * DeltaTime);
+		Sprite.Velocity.Z -= Sprite.Gravity * SpriteDelta;
+		Sprite.Velocity *= FMath::Max(0.0f, 1.0f - Sprite.Drag * SpriteDelta);
 		// The wind carries it downwind (as the fire's smoke), easing in.
 		{
-			const float Ease = FMath::Min(1.0f, Sprite.Wind * 0.4f * DeltaTime);
+			const float Ease = FMath::Min(1.0f, Sprite.Wind * 0.4f * SpriteDelta);
 			Sprite.Velocity.X += (WindDir.X * Wind * 60.0f - Sprite.Velocity.X) * Ease;
 			Sprite.Velocity.Y += (WindDir.Y * Wind * 60.0f - Sprite.Velocity.Y) * Ease;
 		}
-		Sprite.Position += Sprite.Velocity * DeltaTime;
-		Sprite.Roll += Sprite.Spin * DeltaTime;
+		Sprite.Position += Sprite.Velocity * SpriteDelta;
+		Sprite.Roll += Sprite.Spin * SpriteDelta;
 	}
 	FlameTongues = 0;
 	FireSmoke = 0;
@@ -3232,7 +3378,7 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 
 void UBlastFxSubsystem::UpdateLight(float DeltaTime)
 {
-	FlashAge += DeltaTime;
+	FlashAge += Rim3DSlowTime::EffectSeconds(GetWorld(), FlashAge, DeltaTime);
 	MotorAge += DeltaTime;
 	if (MotorLight)
 	{
@@ -3338,17 +3484,9 @@ void UBlastFxSubsystem::MechWarfareFx(const colony::Event& Event)
 	const FVector At = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
 	switch (Event.type)
 	{
-		case colony::EventType::DomeBlocked:
-		{
-			// The shot meets the dome: a ripple of the field where it struck, facing back the way it came.
-			FVector Centre = At;
-			Source->GetBlendedLocation(Event.thing, Centre);
-			AddFieldRipple(At, (At - Centre).GetSafeNormal());
-			break;
-		}
 		case colony::EventType::DomeBroken:
 		{
-			// The dome collapses: arcs and a shower of sparks off the projector.
+			// The dome collapses (UFieldBubbleSubsystem draws that): arcs and a shower of sparks off the projector.
 			SpawnFx(EFx::ElectricArc, At + FVector(0.0, 0.0, 150.0), 420.0f, 0.6f, FLinearColor(0.5f, 0.8f, 1.0f), 2.0f);
 			SpawnFx(EFx::SparkShower, At + FVector(0.0, 0.0, 200.0), 260.0f, 0.8f);
 			break;

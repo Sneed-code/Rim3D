@@ -4,7 +4,11 @@
 // Blast.FluidMax run at once, only within Blast.FluidRange of the camera, and each is stopped after Blast.FluidSeconds; the
 // rest use the baked simulation flipbooks (FireSim.h). An incendiary's burst is one too (NS_LiveFire_Burst).
 #include "BlastFxSubsystem.h"
+#include "GameFireSubsystem.h"
 #include "LiveFireSubsystem.h"
+#include "SimSubsystem.h"
+#include "SlowTime.h"
+#include "SpellGasSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -13,6 +17,9 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBlastFluid, Log, All);
 
@@ -44,16 +51,43 @@ bool UBlastFxSubsystem::SpawnFluidBlast(const FVector& Centre, float RadiusM, bo
 			FluidSims.RemoveAtSwap(I);
 		}
 	}
-	if (FluidSims.Num() >= FMath::Max(0, GBlastFluidMax.GetValueOnGameThread()))
-	{
-		return false;
-	}
 	if (const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(World, 0))
 	{
 		if (FVector::Dist(Camera->GetCameraLocation(), Centre) > GBlastFluidRange.GetValueOnGameThread() * 100.0f)
 		{
 			return false;
 		}
+	}
+	// The new fire (docs/design/wild-fire.md): the live gas of the fireball spell, which goes round walls, things and people.
+	if (const UGameFireSubsystem* Wild = World->GetSubsystem<UGameFireSubsystem>(); Wild && Wild->IsOn())
+	{
+		USpellGasSubsystem* Gas = World->GetSubsystem<USpellGasSubsystem>();
+		const USimSubsystem* Source = World->GetSubsystem<USimSubsystem>();
+		if (Gas && Source && Source->GetSim())
+		{
+			const colony::Map& Map = Source->GetSim()->map();
+			const FVector Local = (Centre - Source->GetWorldOrigin()) * 0.01;
+			const float X = static_cast<float>(Local.X);
+			const float Y = static_cast<float>(Local.Y);
+			// The highest floor under it.
+			int32 Level = 0;
+			for (int32 L = 1; L < colony::Map::kLevels; ++L)
+			{
+				const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), L};
+				Level = Map.inBounds(Cell) && Map.hasUpperChunk(Cell) && Source->SimToWorld(X, Y, L).Z < Centre.Z + 30.0 ? L : Level;
+			}
+			const FVector Floor = Source->SimToWorld(X, Y, Level);
+			const FVector Heart(Centre.X, Centre.Y, FMath::Max(Centre.Z, Floor.Z + (bFireBurst ? 25.0 : 60.0)));
+			if (Gas->BurstBare(Floor, bFireBurst ? 1.3f * RadiusM : RadiusM, Heart, Level))
+			{
+				++FluidBlasts;
+				return true;
+			}
+		}
+	}
+	if (FluidSims.Num() >= FMath::Max(0, GBlastFluidMax.GetValueOnGameThread()))
+	{
+		return false;
 	}
 	if (!bFluidTried)
 	{
@@ -125,8 +159,11 @@ void UBlastFxSubsystem::UpdateFluid(float DeltaTime)
 			FluidSims.RemoveAtSwap(I);
 			continue;
 		}
-		One.Age += DeltaTime;
+		// In stopped time a fresh blast swells for a moment and then hangs there.
+		const float FluidDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), One.Age, DeltaTime);
+		One.Age += FluidDelta;
 		Sim->SetPaused(DeltaTime <= 0.0f);
+		Sim->SetCustomTimeDilation(DeltaTime > 0.0f ? FluidDelta / DeltaTime : 1.0f);
 		if (One.Age > (One.Seconds > 0.0f ? One.Seconds : Seconds))
 		{
 			Sim->DestroyComponent();

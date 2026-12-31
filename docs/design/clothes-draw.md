@@ -60,6 +60,8 @@ body by MPFB.
   body's skeleton with one `M_MH_Garment` instance per slot.
 - **Women's and men's cuts**: a garment with `bases` is made for that base only (blouse for women; polo and untucked
   shirt for men), and a few have a per-base `.mhclo` (tees, tank, trousers, jeans, uniform jacket, tactical vest).
+- **Tearing**: how a piece tears comes from its stuff; `visual.tear` (`Woven`, `Knit`, `Leather`, `Plate`) says it for a
+  def itself ([body-health.md](body-health.md), Torn clothes)
 - **Cuts**: a def's `visual.cuts` lists the looks a piece can have; `+` joins garments drawn together
   (`"VikingTunic+VikingPants"`). Each item picks one by its id among the cuts its wearer's base has, so the same
   T-shirt always looks the same and a colony in one fabric still looks varied. `check_defs.py` checks the names.
@@ -208,6 +210,10 @@ over a shirt keeps its 0.6 cm a layer everywhere. The title stage dresses its pa
 The waist push goes straight out from the body's upright centre line (rest pose), not along the vertex normals: garments
 are sewn panels with split normals at the seams, and pushed along those the seams opened into thin lines of bare skin
 (seen on the tank top under the bust and down the sides in the first PC check).
+
+### Drawn as something else (sneed, 2026-12-26)
+
+An outfit can have its clothes drawn as other garments; the thirteen casual ones are made by rules. [casual-clothes.md](casual-clothes.md).
 
 ### Tucked in (sneed, 2026-12-06)
 

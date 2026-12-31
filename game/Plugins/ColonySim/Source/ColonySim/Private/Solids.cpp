@@ -134,7 +134,8 @@ SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
         !def.flag("building.solid", def.text("visual.drawnBy").empty())) {
         return shape;
     }
-    const Def* measured = defs.find("Solids", def.defName());
+    // A finish of another building (the same model, other materials) has that one's shape.
+    const Def* measured = defs.find("Solids", def.has("building.sameShapeAs") ? def.text("building.sameShapeAs") : def.defName());
     if (measured != nullptr && measured->text("source", "mesh") == "none") {
         return shape;  // said to be no obstacle (decoration flat on the ground, a hanging thing)
     }

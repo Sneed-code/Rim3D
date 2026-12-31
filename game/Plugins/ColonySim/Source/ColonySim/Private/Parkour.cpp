@@ -13,17 +13,22 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/InsectLair.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <entt/entity/registry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_set>
 
 namespace colony {
 
@@ -349,6 +354,15 @@ float ParkourSystem::topSurface(CellPos c) const {
 
 ParkourColumn ParkourSystem::column(int x, int y, int level) const {
     ParkourColumn out;
+    if (level >= Map::kSkyLevel) {
+        // A floating top: walk on it, and no hopping off its edge.
+        const CellPos c{x, y, level};
+        out.kind = map_.walkable(c) ? ParkourColumn::Kind::Surface : ParkourColumn::Kind::Blocked;
+        out.level = level;
+        out.z = map_.heightAt(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, level);
+        out.floor = true;
+        return out;
+    }
     for (int lv = level; lv < Map::kLevels; ++lv) {
         const CellPos c{x, y, lv};
         if (!map_.inBounds(c)) {
@@ -399,6 +413,27 @@ ParkourColumn ParkourSystem::column(int x, int y, int level) const {
 bool ParkourSystem::surfaceBelow(float x, float y, float fromZ, int& level, float& z, bool& floor) const {
     const int cx = static_cast<int>(std::floor(x));
     const int cy = static_cast<int>(std::floor(y));
+    if (map_.hasDeepLevel() && map_.lair().pastSeam(x, y) >= 0.0f && map_.lair().in(x, y) > 0.0f && fromZ < map_.lair().ceilingAt(x, y) + 0.3f) {
+        // Down in the insect lair, under its ceiling.
+        level = Map::kDeepLevel;
+        z = map_.heightAt(x, y, level);
+        floor = true;
+        return z <= fromZ + 0.2f && map_.inBounds(CellPos{cx, cy, level}) && map_.walkable(CellPos{cx, cy, level});
+    }
+    if (map_.hasSkyLevel()) {
+        const CellPos c{cx, cy, Map::kSkyLevel};
+        const float rock = map_.skyRocks().topAt(x, y, fromZ + 0.2f);
+        if (rock == rock) {
+            if (rock > fromZ + 0.2f) {
+                return false;  // inside it
+            }
+            const float walk = map_.inBounds(c) && map_.walkable(c) ? map_.heightAt(x, y, Map::kSkyLevel) : rock;
+            level = Map::kSkyLevel;
+            floor = map_.inBounds(c) && map_.walkable(c) && std::fabs(walk - rock) < 2.0f;
+            z = floor ? walk : rock;
+            return true;
+        }
+    }
     for (int lv = Map::kLevels - 1; lv >= 0; --lv) {
         const CellPos c{cx, cy, lv};
         if (!map_.inBounds(c)) {
@@ -800,6 +835,53 @@ void ParkourSystem::dropTo(Entity pawn, float x, float y, float z, float x1, flo
     ++drops_;
 }
 
+// Off the edge of a floating rock's top (sky-rocks.md). Straight down past it when nothing is in the way, on its feet for
+// what that is worth; off its own flank or a ledge it tumbles, a thrown body like any other.
+bool ParkourSystem::stepOffRock(Entity pawn, const Position& pos, float z, float ux, float uy, float speed) {
+    const float mps = std::min(speed * kParkourStepsPerSecond, rules_.dropMaxSpeed);
+    constexpr int kLongest = 600;
+    for (int i = 1; i < kLongest; ++i) {
+        const float seconds = static_cast<float>(i) / kParkourStepsPerSecond;
+        const float x = pos.x + ux * mps * seconds;
+        const float y = pos.y + uy * mps * seconds;
+        const float feet = z - 0.5f * rules_.gravity * seconds * seconds;
+        int level = 0;
+        float landZ = 0.0f;
+        bool floor = true;
+        if (map_.skyRocks().solidAt(x, y, feet)) {
+            break;
+        }
+        const float before = seconds - 1.0f / kParkourStepsPerSecond;
+        if (!surfaceBelow(x, y, z - 0.5f * rules_.gravity * before * before, level, landZ, floor)) {
+            break;
+        }
+        if (feet <= landZ) {
+            if (!floor) {
+                break;
+            }
+            dropTo(pawn, pos.x, pos.y, z, x, y, landZ, level, true, speed, now_, false);
+            return true;
+        }
+    }
+    return tumble_ && tumble_(pawn, ux * mps, uy * mps);
+}
+
+void ParkourSystem::alight(Entity pawn, float x, float y, float z, int level, bool floor, float vx, float vy, LandingKind kind, int64_t now) {
+    const float mps = std::sqrt(vx * vx + vy * vy);
+    Traverse t;
+    t.kind = TraverseKind::Drop;
+    t.landing = kind;
+    t.x0 = x - (mps > 1.0e-3f ? vx / mps : 0.0f);
+    t.y0 = y - (mps > 1.0e-3f ? vy / mps : 0.0f);
+    t.x1 = x;
+    t.y1 = y;
+    t.z0 = t.z1 = t.zNow = z;
+    t.level1 = level;
+    t.perchAtEnd = !floor;
+    t.speed = mps / kParkourStepsPerSecond;
+    startLand(pawn, t, now);
+}
+
 void ParkourSystem::startLand(Entity pawn, Traverse& t, int64_t now) {
     entt::registry& reg = things_.registry();
     const float dx = t.x1 - t.x0;
@@ -904,11 +986,27 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
             return false;
         }
         const CellPos to{static_cast<int>(std::floor(pos.x + dx)), static_cast<int>(std::floor(pos.y + dy)), pos.level};
+        if (to == here && pos.level == Map::kSkyLevel && !walking) {
+            // The last half stride to a rock's edge: past where a body stops, so the run carries over it.
+            const float ahead = kPawnRadius + 0.05f;
+            const CellPos edge{static_cast<int>(std::floor(pos.x + dx + ux * ahead)), static_cast<int>(std::floor(pos.y + dy + uy * ahead)), pos.level};
+            if (map_.inBounds(edge) && map_.terrain(edge) == Terrain::Air) {
+                pos.x += dx;
+                pos.y += dy;
+                mover.vx = dx;
+                mover.vy = dy;
+                return true;
+            }
+        }
         if (to == here || map_.walkable(to)) {
             return false;
         }
-        const ParkourColumn col = column(to.x, to.y, pos.level);
         const float standZ = map_.heightAt(pos.x, pos.y, pos.level);
+        if (pos.level == Map::kSkyLevel) {
+            // A floating rock: a walk stops at the edge, a run goes over it.
+            return !walking && map_.inBounds(to) && map_.terrain(to) == Terrain::Air && stepOffRock(pawn, pos, standZ, ux, uy, len);
+        }
+        const ParkourColumn col = column(to.x, to.y, pos.level);
         if (col.kind == ParkourColumn::Kind::Drop) {
             if (walking && startHangDown(pawn, pos, standZ, ux, uy, now_)) {
                 return true;
@@ -1397,9 +1495,21 @@ bool ParkourSystem::busy(Entity pawn) const {
     return reg.valid(pawn) && reg.any_of<Traverse, Hang>(pawn);
 }
 
+namespace {
+
+// How a body nobody steers gets off a wide top (ours): its walk, its crawl when it is down, and how high a step up it takes.
+constexpr float kReleaseWalkMps = 2.0f;
+constexpr float kReleaseCrawlMps = 0.4f;
+constexpr float kReleaseRiseM = 4.0f;
+
+}  // namespace
+
 void ParkourSystem::release(Entity pawn) {
     entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Perch, Position>(pawn) || reg.all_of<Traverse>(pawn)) {
+    if (!reg.valid(pawn) || !reg.all_of<Perch, Position>(pawn) || reg.any_of<Traverse, KnockedDown, Thrown>(pawn)) {
+        return;
+    }
+    if (const Health* health = reg.try_get<Health>(pawn); health != nullptr && health->dead) {
         return;
     }
     const Position pos = reg.get<Position>(pawn);
@@ -1418,6 +1528,142 @@ void ParkourSystem::release(Entity pawn) {
             reg.remove<Perch>(pawn);
             startDrop(pawn, pos.x, pos.y, z, pos.level, ux, uy, 0.0f, now_, true);
             return;
+        }
+    }
+    // The middle of a wide roof or a mountain's top: it walks (or crawls) to the nearest edge first, straight over the top.
+    float bestAt = std::numeric_limits<float>::max();
+    float bestX = 0.0f;
+    float bestY = 0.0f;
+    bool level = false;  // the way down is no drop: a floor at the top's own height
+    for (int d = 0; d < 16; ++d) {
+        const float turn = static_cast<float>(d) * 0.39269908f;
+        const float ux = std::cos(turn);
+        const float uy = std::sin(turn);
+        float from = z;
+        for (float r = 0.5f; r < bestAt; r += 0.5f) {
+            int lv = 0;
+            float landZ = 0.0f;
+            bool floor = true;
+            if (!surfaceBelow(pos.x + ux * r, pos.y + uy * r, from + kReleaseRiseM, lv, landZ, floor)) {
+                break;  // the map's edge, or a face too high to scramble up
+            }
+            if (floor) {
+                bestAt = r;
+                bestX = ux;
+                bestY = uy;
+                level = landZ >= from - rules_.stepDownM;
+                break;
+            }
+            from = landZ;
+        }
+    }
+    if (bestX == 0.0f && bestY == 0.0f) {
+        return;
+    }
+    const float step = std::min(bestAt, (health_.incapacitated(pawn) ? kReleaseCrawlMps : kReleaseWalkMps) / kParkourStepsPerSecond);
+    Position& at = reg.get<Position>(pawn);
+    int lv = 0;
+    float landZ = 0.0f;
+    bool floor = true;
+    if (!surfaceBelow(pos.x + bestX * step, pos.y + bestY * step, z + kReleaseRiseM, lv, landZ, floor)) {
+        return;
+    }
+    if (floor && !level) {
+        reg.remove<Perch>(pawn);
+        startDrop(pawn, pos.x, pos.y, z, pos.level, bestX, bestY, 0.0f, now_, true);
+        return;
+    }
+    at.x += bestX * step;
+    at.y += bestY * step;
+    at.level = lv;
+    if (floor) {
+        reg.remove<Perch>(pawn);
+    } else {
+        reg.get<Perch>(pawn).z = landZ;
+    }
+    if (Mover* mover = reg.try_get<Mover>(pawn)) {
+        mover->path.clear();
+        mover->next = 0;
+        mover->vx = bestX * step;
+        mover->vy = bestY * step;
+    }
+}
+
+void ParkourSystem::settleOnTop(Entity body, float z) {
+    entt::registry& reg = things_.registry();
+    Position& pos = reg.get<Position>(body);
+    const CellPos here = cellOf(pos);
+    if (pos.level != 0 || !map_.inBounds(here) || map_.walkable(here) || map_.terrain(here) == Terrain::Water || !tallBlocker(here)) {
+        return;
+    }
+    if (map_.terrain(here) != Terrain::Rock && z < map_.heightAt(pos.x, pos.y) + 2.0f) {
+        return;  // against the foot of a wall, not on it
+    }
+    const float tall = map_.heightAt(pos.x, pos.y) + std::max(static_cast<float>(Map::kLevels) * Map::kLevelHeightM, map_.rockHeight(here)) + 1.0f;
+    int level = 0;
+    float top = 0.0f;
+    bool floor = true;
+    if (!surfaceBelow(pos.x, pos.y, std::max(z, tall), level, top, floor)) {
+        return;
+    }
+    pos.level = level;
+    if (floor) {
+        reg.remove<Perch>(body);
+    } else {
+        reg.emplace_or_replace<Perch>(body, Perch{top});
+    }
+}
+
+void ParkourSystem::comeDown(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    const Position pos = reg.get<Position>(pawn);
+    const CellPos here = cellOf(pos);
+    const auto edgeAt = [&](CellPos c, int& dx, int& dy) {
+        const float z = map_.heightAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level);
+        for (int d = 0; d < 4; ++d) {
+            dx = d == 0 ? 1 : d == 1 ? -1 : 0;
+            dy = d == 2 ? 1 : d == 3 ? -1 : 0;
+            int lv = 0;
+            float landZ = 0.0f;
+            bool floor = false;
+            if (!map_.walkable(CellPos{c.x + dx, c.y + dy, c.level}) &&
+                surfaceBelow(static_cast<float>(c.x + dx) + 0.5f, static_cast<float>(c.y + dy) + 0.5f, z, lv, landZ, floor) &&
+                landZ < z - rules_.stepDownM) {
+                return true;
+            }
+        }
+        return false;
+    };
+    int dx = 0;
+    int dy = 0;
+    if (edgeAt(here, dx, dy)) {
+        startDrop(pawn, pos.x, pos.y, map_.heightAt(pos.x, pos.y, pos.level), pos.level, static_cast<float>(dx), static_cast<float>(dy), 0.0f, now_, true);
+        return;
+    }
+    // Over the floor, the nearest first.
+    constexpr size_t kMostCells = 4000;
+    std::vector<CellPos> open{here};
+    std::vector<size_t> from{0};
+    std::unordered_set<int> seen{map_.index(here)};
+    for (size_t head = 0; head < open.size() && open.size() < kMostCells; ++head) {
+        const CellPos c = open[head];
+        if (head > 0 && edgeAt(c, dx, dy)) {
+            Mover& mover = reg.get<Mover>(pawn);
+            mover.path.clear();
+            for (size_t i = head; i > 0; i = from[i]) {
+                mover.path.push_back(open[i]);
+            }
+            std::reverse(mover.path.begin(), mover.path.end());
+            mover.next = 0;
+            mover.fromX = pos.x;
+            mover.fromY = pos.y;
+            return;
+        }
+        for (const CellPos& n : {CellPos{c.x + 1, c.y, c.level}, CellPos{c.x - 1, c.y, c.level}, CellPos{c.x, c.y + 1, c.level}, CellPos{c.x, c.y - 1, c.level}}) {
+            if (map_.inBounds(n) && map_.walkable(n) && map_.obstacleDm(n) == 0 && seen.insert(map_.index(n)).second) {
+                open.push_back(n);
+                from.push_back(head);
+            }
         }
     }
 }
@@ -1597,6 +1843,7 @@ void ParkourSystem::step(int64_t now) {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (Traverse* t = reg.try_get<Traverse>(pawn)) {
             if (t->started < now) {  // a move started this step (by a command) waits for the next
@@ -1610,6 +1857,7 @@ void ParkourSystem::step(int64_t now) {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (Hang* hang = reg.try_get<Hang>(pawn)) {
             hangStep(pawn, *hang, now);
@@ -1626,6 +1874,7 @@ void ParkourSystem::step(int64_t now) {
             }
         }
         std::sort(order_.begin(), order_.end());
+        things_.dropStill(order_);
         for (const Entity pawn : order_) {
             Mover& mover = reg.get<Mover>(pawn);
             const Position pos = reg.get<Position>(pawn);
@@ -1659,11 +1908,12 @@ void ParkourSystem::step(int64_t now) {
     order_.clear();
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
         const float v2 = mover.vx * mover.vx + mover.vy * mover.vy;
-        if (v2 >= (rules_.vaultMinSpeed / kParkourStepsPerSecond) * (rules_.vaultMinSpeed / kParkourStepsPerSecond)) {
+        if (v2 >= (rules_.vaultMinSpeed / kParkourStepsPerSecond) * (rules_.vaultMinSpeed / kParkourStepsPerSecond) && !aloftNow(reg, pawn)) {
             order_.push_back(pawn);
         }
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (reg.any_of<Traverse, Perch, Hang, KnockedDown, Stunned, BodyMotion>(pawn) || health_.incapacitated(pawn)) {
             continue;
@@ -1693,11 +1943,26 @@ void ParkourSystem::step(int64_t now) {
         }
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         if (reg.all_of<Hang>(pawn)) {
             letGoOfHang(pawn, now);
         } else {
             release(pawn);
+        }
+    }
+    if (cutOff_ && now % 60 == 0 && !things_.stopped()) {
+        order_.clear();
+        for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
+            if (pos.level >= 1 && pos.level < Map::kLevels && mover.arrived() && !reg.any_of<PlayerControl, Traverse, Perch, Hang, KnockedDown, Thrown>(pawn) &&
+                !aloftNow(reg, pawn) && !health_.incapacitated(pawn) && cutOff_(pawn)) {
+                order_.push_back(pawn);
+            }
+        }
+        std::sort(order_.begin(), order_.end());
+        things_.dropStill(order_);
+        for (const Entity pawn : order_) {
+            comeDown(pawn);
         }
     }
 }

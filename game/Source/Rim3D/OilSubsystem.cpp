@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
+#include "JoinedPictures.h"
 #include "ProceduralMeshComponent.h"
 
 #include "SimSubsystem.h"
@@ -78,6 +79,10 @@ namespace
 	/** The ground's height at a cell corner, cm. */
 	double OilCorner(const colony::Map& Map, int32 X, int32 Y, int32 Level)
 	{
+		if (Level == 0)
+		{
+			return 100.0 * Map.landHeight(static_cast<float>(X), static_cast<float>(Y));  // as the ground is drawn
+		}
 		return 100.0 * Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level});
 	}
 
@@ -159,7 +164,7 @@ void UOilSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	Pieces.Reset();

@@ -1,10 +1,27 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GoreStump.h"
 
+#include "ColonySim/Loose.h"
+
+#include "BodyShards.h"
+
+class AGoreGibActor;
 class UPoseableMeshComponent;
 class USkinnedMeshComponent;
 class UWorld;
+
+/** Where a creature of flesh is open: a limb torn off, or a hole in its trunk (FSimMachineWreck::MeasureCut, MeasureWound). World space, for GoreMakeStump. */
+struct FSimWreckCut
+{
+	FVector At = FVector::ZeroVector;
+	/** Out of the body (or out of the torn-off piece). */
+	FVector Outward = FVector::UpVector;
+	FVector Front = FVector::ForwardVector;
+	float RadiusCm = 0.0f;
+	FGoreOutline Outline;
+};
 
 /**
  * A war machine coming apart (sneed 2026-12-03, docs/design/monsters.md "Wrecks"): "when they are destroyed random limbs,
@@ -37,6 +54,17 @@ public:
 	/** The same for a part named by its bone (and everything on it): a plate, a tank or a shield unit knocked off while it
 	 *  still fights (MachineRig `shed`), or a limb the sim says was shot off (`sever`). */
 	bool BreakOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName Bone, const FVector& Velocity, FVector& OutAt);
+	/** The same for a creature of flesh (the Guess): the piece is meat, slaps down and smears. It comes back so its raw end can be put on; null if nothing came off. */
+	AGoreGibActor* TearOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName Bone, const FVector& Velocity);
+	/**
+	 * A body of stone, ice or staves comes apart (BodyShards.h): what hangs on these bones is cut into solid lumps of its own skin, thrown as `Fall` says
+	 * from `Middle` (the body's, world) and moved by the rule for loose things. Returns how many; OutAt: the middle of them.
+	 */
+	int32 Shatter(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const bodyshards::FFall& Fall, colony::loose::Kind Kind, const FVector& Middle, FVector& OutAt);
+	/** The open edge where `Bone` (and everything on it) comes off, as posed now: the body's side of it, or the piece's. Call it before the bone is hidden. */
+	bool MeasureCut(UPoseableMeshComponent& Posed, FName Bone, bool bOnPiece, FSimWreckCut& Out) const;
+	/** A hole of `RadiusCm` in the skin on `Bone`, on the side of it that faces `Toward` (world), following the body's curve. */
+	bool MeasureWound(UPoseableMeshComponent& Posed, FName Bone, const FVector& Toward, float RadiusCm, FSimWreckCut& Out) const;
 
 	/**
 	 * Marks the part that is hauled (MachineRig `core`): every bone under one of `Keep`, minus everything under one of
@@ -59,6 +87,9 @@ public:
 	bool IsBoneGone(int32 Bone) const { return BoneGone.IsValidIndex(Bone) && BoneGone[Bone]; }
 	/** Marks a bone (and what hangs on it) gone without throwing it: a part shed earlier while it still fought. */
 	void MarkGone(const USkinnedMeshComponent& Mesh, FName Bone);
+	int32 CountGone() const;
+	/** The skin that follows each bone most, as the mesh was made (its own space), without what is gone; no more than about `Most` points a bone. */
+	void SkinByBone(int32 Most, TArray<TArray<FVector>>& Out) const;
 
 private:
 	struct FLimb
@@ -88,7 +119,9 @@ private:
 	/** Bones already thrown off (their vertices are no longer part of the wreck). */
 	TArray<bool> BoneGone;
 	/** Throws the vertices on `Bones` (not gone yet) off as one piece and hides those bones. */
-	bool ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale = 1.0f);
+	bool ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale = 1.0f, AGoreGibActor** OutFlesh = nullptr);
+	/** `Top` and every bone under it. */
+	static TArray<int32> BonesUnder(const FReferenceSkeleton& Ref, int32 Top);
 	TArray<uint32> Indices;
 	TArray<FSection> Sections;
 	TArray<FMatrix44f> InvRef;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "BeyondBodies.h"
 #include "ColonySim/Entity.h"
 
 #include "AircraftSubsystem.generated.h"
@@ -47,6 +48,8 @@ public:
 
 	/** The player rides, or a rideable machine is within reach: F is ours (get on or off), not the HandsOn hold's. */
 	bool WantsInteract() const;
+	/** A train stands within reach of the player's colonist, or it rides one (docs/design/railway.md "Riding"). */
+	bool IsByTrain() const { return bByTrain; }
 
 	// --- For the smoke test ---
 	int32 GetDrawn() const { return Machines.Num(); }
@@ -76,8 +79,16 @@ public:
 	/** The ridden machine's own gun line, for whoever works it (false where the rider shoots its own gun): this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
 
+	/** Where a trailer hangs on it, in its frame (cm): the rearmost thing low down in its middle, found on the model itself. Leaves
+	 *  `Out` as it is, and says false, for a machine that isn't drawn or whose model can't be read. */
+	bool GetTowHook(uint32 Id, FVector& Out) const;
+
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
+
+	/** Where a ground machine's wheels turn, cm in its frame (+X nose, +Y right, Z the wheel's radius: it stands on the ground).
+	 *  False: not drawn yet, or no model with wheels. */
+	bool GetWheels(uint32 Craft, TArray<FVector>& Out) const;
 
 private:
 	struct FPartConfig
@@ -129,6 +140,7 @@ private:
 		float Rpm = 0.0f;
 		float Lean = 0.0f;
 		float Angle = 0.0f;  // degrees now
+		FVector HubCm = FVector::ZeroVector;  // a wheel's place in the machine's frame, at rest
 	};
 	struct FMachine
 	{
@@ -165,9 +177,19 @@ private:
 	void ClearAll();
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
+	mutable TMap<FString, FVector> TowHooks;  // by model, zero for one without
 	TMap<FString, FMachineConfig> Configs;  // by def name
 	bool bConfigRead = false;
 	TMap<uint32, FMachine> Machines;
+	/** The same for the maps over the line (BeyondBodies.h); in Machines while they are drawn. */
+	TBeyondBodies<FMachine> BeyondMachines;
+	void OnCrossed(const FSimCrossing& Crossing);
+	/** Every machine of the map the bridge shows. */
+	void DrawShown(USimSubsystem& Source, float Delta);
+	/** A machine of the map the bridge shows. */
+	const FMachine* FindMachine(uint32 Id) const;
+	bool bMachinesSwapped = false;
+	FDelegateHandle CrossedHandle;
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;
 	UPROPERTY()
@@ -181,4 +203,5 @@ private:
 	float DebugClock = 0.0f;
 	int32 MountsSent = 0;
 	bool bWantsInteract = false;
+	bool bByTrain = false;
 };

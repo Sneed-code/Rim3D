@@ -2,7 +2,7 @@
 """Packs the district's models and scans for the trip to the PC, and unpacks and checks them there.
 
     python3 pack.py --kit KIT --borrowed BORROWED --scans SCANS --out PACK      in the cloud: PACK/part-000.bin ... and the list
-    python3 pack.py --kit KIT --scans SCANS --add PACK                          in the cloud: only what is new since the list was made
+    python3 pack.py --kit KIT --scans SCANS [--textures DIR] --add PACK         in the cloud: only what is new since the list was made
     python3 pack.py --check  --into Rim3D_Codex/CityDistrict                    is everything there, byte for byte?
     python3 pack.py --unpack PACK [ADDED ...] --into Rim3D_Codex/CityDistrict   on the PC; keeps files that are right already
 
@@ -93,6 +93,12 @@ def pack(a):
     print("%d files, %.0f MB, packed into %d parts of %.0f MB together" % (len(rows), sum(v[0] for v in listed.values()) / 1e6, len(parts), total / 1e6))
 
 
+def table():
+    """The pictures the kit's own slots name."""
+    rows = json.load(open(os.path.join(HERE, "../../../data/city/district_materials.json"))).values()
+    return {row[k] for row in rows if isinstance(row, dict) and row.get("kind") == "picture_mat" for k in ("diff", "orm", "nor", "emissive") if row.get(k)}
+
+
 def add(a):
     """One more pack beside the ones there are: the kit's pieces in KIT and the scans the list has not got."""
     import get_scans
@@ -100,6 +106,8 @@ def add(a):
     rows = [("kit/" + f, os.path.join(a.kit, f)) for f in sorted(os.listdir(a.kit)) if f.endswith(".glb")]
     rows += [("scans/%s/%s.jpg" % (name, m), os.path.join(a.scans, name, m + ".jpg")) for name in get_scans.wanted() for m in ("diff", "nor", "rough")
              if "scans/%s/%s.jpg" % (name, m) not in listed["files"]]
+    if a.textures:  # the pictures a new set of pieces brings with it
+        rows += [("borrowed/textures/" + f, os.path.join(a.textures, f)) for f in sorted(os.listdir(a.textures)) if "borrowed/textures/" + f not in listed["files"] and f in table()]
     pieces = json.load(open(os.path.join(HERE, "../../../data/city/district_pieces.json")))["pieces"]
     gone = [p for _, p in rows if not os.path.exists(p)] + [n for n, _ in rows if n.startswith("kit/") and n[4:].rsplit("_LOD", 1)[0] not in pieces]
     if gone:
@@ -132,13 +140,15 @@ def wrong(into, files):
 def unpack(a, listed):
     if not wrong(a.into, listed["files"]):
         return
-    chunks = {}
+    chunks, away = {}, set()
     for name, size, sha in listed["parts"]:
         path = next((p for p in (os.path.join(folder, name) for folder in a.unpack) if os.path.exists(p)), None)
-        if path is None or digest(path) != sha:
-            sys.exit("part missing or damaged: " + name)
+        if path is None:  # an older pack, unpacked long ago: the check at the end names what is really missing
+            away.add(name.split("-")[1])
+        elif digest(path) != sha:
+            sys.exit("part damaged, or of another pack: " + name)
         chunks.setdefault(name.split("-")[1], []).append(path)
-    for paths in chunks.values():
+    for paths in (v for k, v in chunks.items() if k not in away):
         data = b"".join(open(p, "rb").read() for p in paths)
         with tarfile.open(fileobj=io.BytesIO(lzma.decompress(data))) as tar:
             for info in tar:
@@ -155,6 +165,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for k in ("kit", "borrowed", "scans", "out", "add", "into"):
         ap.add_argument("--" + k)
+    ap.add_argument("--textures", help="with --add: the folder of pictures; those the kit names and no pack has go in too")
     ap.add_argument("--unpack", nargs="+")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--jobs", type=int, default=3)

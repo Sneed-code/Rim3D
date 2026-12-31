@@ -25,6 +25,8 @@ Kinds ("kind" in the prep entry):
 "from": <Model> with "only": <prefix> makes this model out of the objects of another model's GLB whose names start with
 the prefix, and "originAt": <object> puts that object's own origin at 0 (the toolkit's tools, two Codex files of 8 each).
 "placeGroup" moves a suffix group of objects to a point (the left magnet gauntlet). "keepOrigin": true keeps a building or item's own origin (no centring). "drop" lists objects to leave out (a second copy, a stack).
+"cutAbove": <z> leaves out what stands wholly over that height, for a second, lower model of the same piece.
+"foot": <z> splits what lies wholly under that height off as the part <Name>_Foot (visual.footMesh, drawn on the ground only).
 "dropIslands": [{"object": <prefix>, "belowY": m}] deletes the connected pieces of an object that reach below that Y (the jump pack's harness). Empties are recorded as sockets and not exported.
 
 Moving parts (Neon models, docs/design/neon-assets.md): a building or item with "parts" keeps each named part as its own
@@ -99,6 +101,39 @@ def drop_islands(name, meshes, cut):
         bm.free()
         o.data.update()
         print(f"CODEXPREP {name}: {o.name}: {int((low < cut['belowY']).sum())} of {count} pieces below Y {cut['belowY']} dropped ({len(gone)} faces)")
+
+
+def split_foot(body, name, below):
+    """"foot": <z>: the faces wholly under that height leave the model as <Name>_Foot, a part of its own: a wall's band under
+    the floor, which only the ground storey shows (upstairs it would stand in the wall below, face on face, and flicker)."""
+    import bmesh
+    foot = body.copy()
+    foot.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(foot)
+    counts = []
+    for o, keep_low in ((body, False), (foot, True)):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        gone = [f for f in bm.faces if all(v.co.z <= below for v in f.verts) != keep_low]
+        counts.append(len(bm.faces) - len(gone))
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+    foot.name = foot.data.name = f"{name}_Foot"
+    print(f"CODEXPREP {name}: foot below {below} split off, {counts[1]} faces, {counts[0]} stay")
+    return foot
+
+
+def cut_above(body, height):
+    """"cutAbove": <z>: without what stands wholly over that height (a rail without its post), and without parts of its own."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z >= height for v in f.verts)], context="FACES")
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
 
 
 def world_points(objs, m=None):
@@ -455,6 +490,39 @@ def see_through(glb):
     return out
 
 
+def base_alphas(glb):
+    """The opacity each material of a GLB is given (its base colour factor's fourth number), by its name."""
+    with open(glb, "rb") as f:
+        head = f.read(20)
+        doc = json.loads(f.read(struct.unpack("<I", head[12:16])[0]))
+    return {m.get("name", ""): m.get("pbrMetallicRoughness", {}).get("baseColorFactor", [1, 1, 1, 1])[3] for m in doc.get("materials", [])}
+
+
+def fill_tint(meshes):
+    """Every mesh gets one vertex colour layer named "Tint", white where the model had none: Blender's join would
+    otherwise fill the missing ones with black."""
+    import numpy as np
+    for o in meshes:
+        layers = o.data.color_attributes
+        old = layers.active_color or (layers[0] if len(layers) else None)
+        corners = len(o.data.loops)
+        col = np.ones(corners * 4, dtype=np.float32)
+        if old is not None:
+            raw = np.empty(len(old.data) * 4, dtype=np.float32)
+            old.data.foreach_get("color", raw)
+            if old.domain == "POINT":
+                at = np.empty(corners, dtype=np.int32)
+                o.data.loops.foreach_get("vertex_index", at)
+                raw = raw.reshape(-1, 4)[at].ravel()
+            col = raw
+        for layer in list(layers):
+            layers.remove(layer)
+        new = layers.new(name="Tint", type="FLOAT_COLOR", domain="CORNER")
+        new.data.foreach_set("color", col)
+        layers.active_color = new
+        layers.render_color_index = 0
+
+
 def with_lamps(name, glb):
     """The model with its glowing patches swapped for lamps from the kit, or the file as it came if it has none."""
     import tempfile
@@ -474,9 +542,10 @@ def with_lamps(name, glb):
     return glb
 
 
-def write_textures(mat, slot, folder, look=None):
+def write_textures(mat, slot, folder, look=None, alpha=None):
     """T_<slot>_BaseColor / _Normal / _ORM / _Emissive from a glTF-imported material. Returns the files written.
-    With a look (see_through) the opacity goes into BaseColor's alpha and the look into T_<slot>_Look.txt for GunArt."""
+    With a look (see_through) the opacity goes into BaseColor's alpha and the look into T_<slot>_Look.txt for GunArt.
+    "alpha" is the opacity to use when vertex colours feed the same input (tinted models)."""
     import numpy as np
     bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if mat and mat.use_nodes else None
     files = {}
@@ -500,7 +569,10 @@ def write_textures(mat, slot, folder, look=None):
         os.remove(stem + "Look.txt")
     if look:
         opacity = bsdf.inputs["Alpha"]
-        if not opacity.is_linked:
+        if alpha is not None:
+            arr = arr.copy()
+            arr[..., 3] = alpha
+        elif not opacity.is_linked:
             arr[..., 3] = opacity.default_value
         with open(stem + "Look.txt", "w") as f:
             f.write(look)
@@ -617,6 +689,8 @@ def prep(src_root, name, entry):
     for o in list(bpy.context.scene.objects):
         if o not in meshes:
             bpy.data.objects.remove(o, do_unlink=True)
+    # "tinted": the model's vertex colours count (GunArt "vertexTint"), and each see-through material becomes this piece's own.
+    tinted = bool(entry.get("tinted"))
     pivots = {o.name: o.matrix_world.translation.copy() for o in meshes}  # each object's own origin, before baking
     # "placeGroup": {"suffix": "_L", "anchor": "Gauntlet_L", "at": [x, y, z]} moves every object and empty whose name
     # (without Blender's .001) ends with the suffix so the anchor object's origin lands on `at` (Blender metres). The
@@ -640,6 +714,8 @@ def prep(src_root, name, entry):
     for cut in entry.get("dropIslands", []):
         drop_islands(name, meshes, cut)
     apply_all(meshes)
+    if tinted:
+        fill_tint(meshes)
     if origin_at is not None:
         transform_all(meshes, empties, mathutils.Matrix.Translation(-origin_at))
     # "align": parts posed open in the model (a break-open barrel) are turned about their own origin, in the gun's
@@ -727,7 +803,17 @@ def prep(src_root, name, entry):
             body.data = frame.data.copy()
             bpy.context.scene.collection.objects.link(body)
             meshes = [body]
+        # "centreParts": turning parts (visual.rotor) are saved about their own origin; the def says where that is.
+        for o in kept:
+            if o.name in entry.get("centreParts", []):
+                for at in pivots_by_part(pivots, o.name).values():
+                    o.data.transform(mathutils.Matrix.Translation(-(FRAME[0] @ at)))
         kept.insert(0, join(meshes, name))
+        if "foot" in entry:
+            kept.append(split_foot(kept[0], name, float(entry["foot"])))
+        if "cutAbove" in entry:
+            cut_above(kept[0], float(entry["cutAbove"]))
+            kept = kept[:1]
     else:
         kept = []
         for part in parts:
@@ -744,6 +830,13 @@ def prep(src_root, name, entry):
     # One material slot name per material: <Name> or <Name>_<n>, so the GunArt slotTextureDir finds T_<slot>_*.png.
     folder = os.path.join(OUT, name)
     os.makedirs(folder, exist_ok=True)
+    if tinted:
+        # The importer splits a material into "X" and "X.001" where only some of its faces have vertex colours: one again.
+        first = {}
+        for o in kept:
+            for s in o.material_slots:
+                if s.material:
+                    s.material = first.setdefault(re.sub(r"\.\d+$", "", s.material.name), s.material)
     mats = []
     for o in kept:
         for s in o.material_slots:
@@ -761,16 +854,19 @@ def prep(src_root, name, entry):
     shared = entry.get("sharedSlots")
     # Glass, mesh doors and liquids (docs/design/prop-surfaces.md). The big kits' shared glass stays as it is: only a
     # shared folder whose entry says "seeThrough" (the SX_ litter) has looks.
-    looks = see_through(glb) if kind in ("building", "item") and (not shared or entry.get("seeThrough")) else {}
+    looks = see_through(glb) if kind in ("building", "item") and (not shared or tinted or entry.get("seeThrough")) else {}
+    alphas = base_alphas(glb) if tinted else {}
     for i, m in enumerate(mats):
         look = looks.get(m.name) or looks.get(re.sub(r"\.\d+$", "", m.name))
         if shared:
-            slot = re.sub(r"\.\d+$", "", m.name)
+            made = re.sub(r"\.\d+$", "", m.name)
+            # The same glass is clear in one piece and smoked in another, so a tinted piece's see-through ones are its own.
+            slot = f"{name}_{made}" if tinted and look else made
             shared_dir = os.path.join(OUT, shared)
             os.makedirs(shared_dir, exist_ok=True)
             # Written by the first piece of this run that uses the material (not "the file exists": a redone kit,
             # tools/astra_polish, keeps its material names, so files from an earlier run would hide its new maps).
-            done = (shared, slot) in SHARED_WRITTEN
+            done = slot == made and (shared, slot) in SHARED_WRITTEN
             # A kit whose GLBs carry only material names (the robotics facility) has its maps in <src>/<folder>/ beside them.
             given = [f for f in sorted(os.listdir(os.path.join(src_root, shared))) if re.fullmatch(rf"T_{re.escape(slot)}_(BaseColor|Normal|ORM|Emissive)\.png", f)] \
                 if os.path.isdir(os.path.join(src_root, shared)) else []
@@ -780,8 +876,11 @@ def prep(src_root, name, entry):
                     if not os.path.exists(b) or os.path.getsize(a) != os.path.getsize(b) or os.path.getmtime(a) > os.path.getmtime(b):
                         shutil.copyfile(a, b)
                 files = [f[len(f"T_{slot}_"):-4] for f in given]
+                if look:        # its opacity is the given picture's alpha
+                    with open(os.path.join(shared_dir, f"T_{slot}_Look.txt"), "w") as f:
+                        f.write(look)
             else:
-                files = [] if done else write_textures(m, slot, shared_dir, look)
+                files = [] if done else write_textures(m, slot, shared_dir, look, alphas.get(made))
             SHARED_WRITTEN.add((shared, slot))
             slots[slot] = {"from": m.name, "maps": sorted(files), "shared": shared}
             m.name = slot
@@ -822,12 +921,14 @@ def prep(src_root, name, entry):
                 print(f"CODEXPREP {name}: action {a} ({v['seconds']} s) {p}: {describe_track(tr)}")
     with open(os.path.join(folder, f"{name}_info.json"), "w") as f:
         json.dump(info, f, indent=1)
+    colours = {"colors_type": "LINEAR"} if tinted else {}  # the shader multiplies by the numbers as they are
+
     def export(objs, path):
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs:
             o.select_set(True)
         bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE",
-                                 add_leaf_bones=False, bake_anim=False, path_mode="STRIP", use_tspace=True)
+                                 add_leaf_bones=False, bake_anim=False, path_mode="STRIP", use_tspace=True, **colours)
     out = os.path.join(folder, f"{name}_Game.fbx")
     if kind in ("building", "item") and len(kept) > 1:
         export(kept[:1], out)  # the body; each moving part to its own file, in the same frame

@@ -1,7 +1,7 @@
 # Shields
 
 sneed's spec (2026-11-15, thread "Add shields with active blocking"). Not in RimWorld (its shield belt is a
-different thing and still does nothing, BACKLOG). Builds on [armour.md](armour.md).
+different thing: [shield-belts.md](shield-belts.md)). Builds on [armour.md](armour.md).
 
 Code: `ShieldRules`, `Blocking`, `ApparelStats::isShield`, `catchChance`, `shieldBlock`, `twoHanded`, `activeShield` in
 `ColonySim/Apparel.h`; `CombatSystem::armorPass`, `setBlocking`, `stepBlocking` in `Private/Combat.cpp`;

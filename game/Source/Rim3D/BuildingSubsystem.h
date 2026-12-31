@@ -20,7 +20,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { class Sim; }
+namespace colony { class SeatShape; class Sim; }
 
 /** What the building subsystem draws and what it cost (smoke test `buildings`, docs/design/building-draw.md). */
 struct FBuildingStats
@@ -130,6 +130,20 @@ public:
 	 *  to shake; their places are in the draw actor's frame. Empty for what must not be moved by hand: joined and wall-mounted
 	 *  things, doors, bridges, floors, cables, what has moving parts, what is knocked over or not finished. */
 	void FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out);
+	/** What stands here and keeps its place, for whoever bends it for a while (FGravityFlex); doors and moving parts are left out. */
+	void GatherHeld(TArray<FIsmDiff::FHeld>& Out) const
+	{
+		for (const FChunk& Chunk : Chunks)
+		{
+			for (const TPair<int32, FIsmDiff>& Pair : Chunk.Diffs)
+			{
+				if (UInstancedStaticMeshComponent* Component = Chunk.Components.FindRef(Pair.Key))
+				{
+					Out.Add({Component, &Pair.Value});
+				}
+			}
+		}
+	}
 	/** Knocked-over buildings still falling (solids.md); 0 once they all lie still. */
 	int32 GetFalling() const { return FallSlots.Num(); }
 
@@ -147,12 +161,22 @@ public:
 	/** The mesh a lying item of this def is drawn with (its model, or the stand-in made from its parts); null for none or before
 	 *  the subsystem is built. The inventory window's item pictures. */
 	UStaticMesh* GetItemMesh(colony::DefId Def);
+	/** How each piece of an item lying on the ground or a floor is drawn now (the space of GetDrawActor), and its model; null
+	 *  when it isn't drawn so. On a slope it lies along it; what was knocked about lies as it came to rest. */
+	UStaticMesh* LayItem(const colony::ThingView& View, TArray<FTransform>& Out);
+	/** The instances that item is drawn among; null when it isn't drawn. */
+	UInstancedStaticMeshComponent* GetItemComponent(const colony::ThingView& View);
 	/** Where a building of this def is drawn when its footprint starts at `Cell` and faces `Rot`: where a built one stands (on the lowest
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */
 	FTransform GetArtOffset(colony::DefId Def) const;
 	/** How much bigger than its file the def's own model is drawn (visual.scale; 1 without a model). */
 	float GetArtScale(colony::DefId Def) const;
+	/** A building's model from above, in the frame it is placed in (metres). Read once a model; empty without one. */
+	const colony::SeatShape& GetShapeFromAbove(colony::DefId Def, colony::DefId Stuff);
+	/** The bedding of a bed at a place on the map (sim metres), as its model has it: how high over the floor, and what hangs over it
+	 *  (0: nothing). False: that isn't a bed that stands. */
+	bool GetBedding(colony::Entity Building, float X, float Y, float RadiusM, float& OutTopM, float& OutRoofM);
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */
@@ -302,6 +326,8 @@ private:
 		/** Only its plan and frame are drawn here; once built a subsystem of its own draws it (visual.builtBy: the pipes, whose
 		 *  look hangs on what joins them, UOilSubsystem). */
 		bool bBuiltElsewhere = false;
+		bool bRoofFitting = false;  // building.pitchedRoofOf: it stands on a pitched roof's slope
+		bool bRoofUpright = false;  // visual.roofUpright: straight up there, not leaning with the sheet
 		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
 		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
 		bool bNoOutline = false;
@@ -311,6 +337,10 @@ private:
 		float LinkThicknessCm = 50.0f;
 		/** Walls join it as they join a door (visual.joinsWalls: the cooler and the vent, which stand in a wall line). */
 		bool bJoinsWalls = false;
+		/** A pre-made building's wall drawn with its own model (visual.ownMesh, docs/design/preset-buildings.md), and whether it
+		 *  is taken down to a stub in the low-wall view. */
+		bool bOwnWall = false;
+		bool bOwnWallLow = false;
 		/** Sits in the top third of a wall like a window (visual.wallFitting: the cooler and the vent, sneed 2026-12-15): the wall
 		 *  beside it is drawn through its cell with an opening (GetLook window 3) and its own model fills the opening. */
 		bool bWallFitting = false;
@@ -341,12 +371,21 @@ private:
 		 *  same frame, which lifts SlideCm straight up (a roller door, motion "lift"), slides or swings on HingeCm. */
 		UStaticMesh* LeafMesh = nullptr;
 		bool bLiftDoor = false;
+		/** The upper storey of a tall door (building.doorHead, docs/design/doors.md): a wall whose leaf moves with the door under it. */
+		bool bDoorHead = false;
+		/** Where a tall door's leaves draw together as it opens (visual.doorLeaf.gatherZ, cm over this piece's floor). */
+		float GatherCm = 0.0f;
 		/** A kit piece's half-built look (visual.frameMesh, docs/design/star-port.md): its bare frame, drawn whole while it is a
 		 *  frame, with the finished model rising round it as the work goes on. */
 		UStaticMesh* FrameMesh = nullptr;
 		/** A kit piece's glass, a part of its own (visual.glassMesh: the star port's control room windows), drawn with the
 		 *  windows' see-through glass and no shadow. */
 		UStaticMesh* GlassPartMesh = nullptr;
+		/** A wall's band under the floor (visual.footMesh), a part of its own: drawn on the ground storey only, because
+		 *  upstairs it would stand in the wall below, face on face. */
+		UStaticMesh* FootMesh = nullptr;
+		/** The glass part keeps the material it came with (visual.glassOwn), not the windows' glass. */
+		bool bOwnGlass = false;
 		/** Turned half round more when facing East or West (visual.turnEastWest: the workshop stairs, made facing Blender
 		 *  -Y, climb the way the sim's East or West stairs climb). */
 		bool bTurnEastWest = false;
@@ -467,6 +506,8 @@ private:
 		bool bLift = false;
 		bool bRolls = false;
 		float TopCm = 0.0f;
+		/** A tall door's cloth or sections, on every storey: the height over the piece's own floor they gather at (0: none). */
+		float GatherCm = 0.0f;
 		colony::CellPos Cell;
 	};
 
@@ -484,7 +525,10 @@ private:
 		float AngleDeg = 0.0f;
 	};
 
+protected:
 	void Teardown();
+
+private:
 	void RebuildAll();
 	/** The second half of Refresh: sorts the things into their chunks and rebuilds the ones that changed. */
 	void ScanThings(const colony::Snapshot& Snapshot, double RefreshStart);

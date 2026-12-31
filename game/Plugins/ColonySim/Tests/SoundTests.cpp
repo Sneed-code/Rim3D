@@ -4,6 +4,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -35,7 +36,7 @@ TEST_CASE("sound: every cue a def names is a SoundCues def, with a placeholder t
         for (DefId id : db.idsOfKind(kind)) {
             const Def& def = db.get(id);
             for (const std::string& slot : def.keys("visual.sound")) {
-                if (slot == "material" || slot == "impactSet") continue;  // what it is made of, a family: not cues
+                if (slot == "material" || slot == "impactSet" || slot == "feet") continue;  // what it is made of, a family, its feet: not cues
                 const std::string cue = soundSlot(def, slot.c_str());
                 if (cue.empty()) continue;  // an empty slot clears the parent's (a bow throws no spent case)
                 const Def* c = db.find("SoundCues", cue);
@@ -521,7 +522,7 @@ TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
     }
     CHECK(db.find("SoundCues", "Shot_Rifle")->number("range") > db.find("SoundCues", "Shot_Pistol")->number("range"));
     // Astra's gun sounds (sneed 2026-12-15, data/defs/SoundCues/GunsAstra.json): each shot turns into its own distant
-    // version far off and starts its own outdoor tail.
+    // version far off. Its files hold their own outdoor tail: `alsoPlays` would mix bare tails into the gun's shots.
     for (const DefId id : db.idsOfKind("SoundCues")) {
         const Def* c = &db.get(id);
         const std::string name = c->defName();
@@ -530,8 +531,7 @@ TEST_CASE("sound: shots and blasts have a far layer and carry like real ones") {
         }
         const std::string gun = name.substr(8);
         CHECK_MESSAGE(c->text("far") == "AG_ShotDistant_" + gun, name);
-        CHECK_MESSAGE(c->text("alsoPlays") == "AG_ShotTailOut_" + gun, name);
-        CHECK_MESSAGE(db.find("SoundCues", "AG_ShotTailOut_" + gun) != nullptr, name);
+        CHECK_MESSAGE(c->text("alsoPlays").empty(), name);
     }
     CHECK(db.find("SoundCues", "Explosion_Blast")->number("range") > db.find("SoundCues", "Shot_Rifle")->number("range"));
 }
@@ -571,6 +571,16 @@ TEST_CASE("sound: every gun sounds like itself") {
         CHECK_MESSAGE(std::find(seen.begin(), seen.end(), cue) == seen.end(), g << " shares " << cue);
         seen.push_back(cue);
     }
+
+    // The tech shotgun: a tap has its own smaller shot, a charged one the full blast; both vent after.
+    Event coil;
+    coil.type = EventType::ShotFired;
+    coil.thing = static_cast<Entity>(3);
+    coil.def = db.idOf("Things", "Gun_TechShotgun");
+    CHECK(soundTestPlay(db, coil).at(0).cue == "AG_ShotTap_TechShotgun");
+    coil.amount = 1.0f;
+    CHECK(soundTestPlay(db, coil).at(0).cue == "AG_Shot_TechShotgun");
+    CHECK(soundTestPlay(db, coil).back().cue == "AG_TechShotgun_Vent");
 
     // A firearm's spent case tinkles half a second later; a bow throws none.
     Event shot;
@@ -818,6 +828,50 @@ TEST_CASE("sound: people lying downed beg and groan; mechanoids and chitinids ha
     CHECK(soundDownedVoice(*scyther, SoundGender::Unknown).empty());
 }
 
+TEST_CASE("sound: the Guess uses its own voice once it is there, the hive insects' until then") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* guess = db.find("Things", "PartyGuess");
+    if (guess == nullptr) { CHECK(false); return; }
+    const bool own = db.find("SoundCues", "Guess_Idle") != nullptr;
+    CHECK(soundSlot(*guess, "idle") == (own ? "Guess_Idle" : "Animal_Chitinid_Idle"));
+    CHECK(soundSlot(*guess, "hurt") == (own ? "Guess_Hurt" : "Animal_Chitinid_Hurt"));
+    CHECK(soundSlot(*guess, "downed") == (own ? "Guess_Pain" : "Animal_Chitinid_Hurt"));
+    CHECK(soundSlot(*guess, "death") == (own ? "Guess_Death" : "Animal_Chitinid_Death"));
+    const DefId guessId = guess->id();
+    const SoundDefOf defOf = [guessId](Entity) { return guessId; };
+    Event swing;
+    swing.type = EventType::MeleeSwing;
+    swing.thing = static_cast<Entity>(5);
+    std::vector<SoundPlay> out;
+    soundForEvent(db, swing, defOf, out);
+    CHECK(std::any_of(out.begin(), out.end(), [](const SoundPlay& p) { return p.cue == "Guess_Effort"; }) == own);
+}
+
+TEST_CASE("sound: the hive queen has a voice of her own, and her call is heard") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* queen = db.find("Things", "Chitinid_Queen");
+    const Def* hive = db.find("Things", "Hive");
+    if (queen == nullptr || hive == nullptr) { CHECK(false); return; }
+    CHECK(soundSlot(*queen, "idle") == "Queen_Idle");
+    CHECK(soundSlot(*queen, "hurt") == "Queen_Hurt");
+    CHECK(soundSlot(*queen, "death") == "Queen_Death");
+    CHECK(soundSlot(*hive, "life") == "Hive_Hum");
+    Event e;
+    e.type = EventType::MoundNews;
+    e.message = "queencall";
+    e.def = queen->id();
+    std::vector<SoundPlay> out;
+    soundForEvent(db, e, {}, out);
+    CHECK(out.size() == 1);
+    if (!out.empty()) CHECK(out.front().cue == "Queen_Call");
+    out.clear();
+    e.message = "grown";
+    soundForEvent(db, e, {}, out);
+    CHECK(out.empty());
+}
+
 TEST_CASE("sound: a corpse makes no vocals when shot or hit, but the blow itself still sounds (sneed 2026-11-22)") {
     DefDatabase db;
     if (!soundTestLoad(db)) { CHECK(false); return; }
@@ -975,4 +1029,382 @@ TEST_CASE("sound: steel walls ring, tear and crash with their own sounds") {
     CHECK(plays[1].cue == "SteelWall_Collapse");
     wreck.message = "BlocksGranite";
     CHECK(soundTestPlay(db, wreck).empty());
+}
+
+// The voices of the races (docs/design/voices.md).
+TEST_CASE("voices: every lineage has a voice, every voice its cues") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    for (DefId id : db.idsOfKind("Lineages")) {
+        const Def& race = db.get(id);
+        for (const SoundGender gender : {SoundGender::Female, SoundGender::Male}) {
+            if (gender == SoundGender::Male && race.flag("womenOnly")) continue;
+            for (const char* kind : {"Hurt", "Pain", "Death", "Downed", "Anger", "Fear", "Attack", "Strong", "Vicious", "Block", "Plead", "Last"}) {
+                CHECK_MESSAGE(!soundRaceCue(db, race.defName(), gender, kind).empty(), race.defName() << " " << kind);
+                for (uint64_t who = 1; who <= 40; ++who) {
+                    if (soundRaceCue(db, race.defName(), gender, kind, who).empty()) CHECK_MESSAGE(false, race.defName() << " " << kind << " of " << who);
+                }
+            }
+        }
+    }
+    // A race nobody has given a voice sounds human; a thing with no gender has none.
+    CHECK(soundRaceCue(db, "NoSuchRace", SoundGender::Male, "Pain") == "Voice_Baseline_M_Pain");
+    CHECK(soundRaceCue(db, "", SoundGender::Female, "Pain") == "Voice_Baseline_F_Pain");
+    CHECK(soundRaceCue(db, "Orcoid", SoundGender::Unknown, "Pain").empty());
+}
+
+TEST_CASE("voices: a race with several voices shares them out evenly, one each for life") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    std::map<std::string, int> heard;
+    for (uint64_t id = 1; id <= 4000; ++id) {
+        const std::string cue = soundRaceCue(db, "Harpy", SoundGender::Female, "Pain", id);
+        ++heard[cue];
+        CHECK(soundRaceCue(db, "Harpy", SoundGender::Female, "Pain", id) == cue);
+        // The same woman in every kind of cry.
+        CHECK(soundRaceCue(db, "Harpy", SoundGender::Female, "Anger", id) == cue.substr(0, cue.size() - 4) + "Anger");
+    }
+    CHECK(heard.size() == 4);  // sneed, 2026-12-24: A, B, D and E, an even chance
+    for (const auto& [cue, times] : heard) CHECK_MESSAGE((times > 850 && times < 1150), cue << " " << times);
+    CHECK(soundRaceCue(db, "Orcoid", SoundGender::Male, "Pain", 7) == "Voice_Orcoid_M_Pain");
+}
+
+TEST_CASE("voices: a race cries out in its own voice, a child never") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Entity pawn = static_cast<Entity>(21);
+    const DefId human = db.idOf("Things", "Human");
+    const SoundDefOf defOf = [&](Entity e) { return e == pawn ? human : DefId{}; };
+    SoundPerson who;
+    SoundGender gender = SoundGender::Male;
+    const SoundGenderOf genderOf = [&](Entity) { return gender; };
+    const SoundPersonOf personOf = [&](Entity) { return who; };
+    const auto play = [&](const Event& e) {
+        std::vector<SoundPlay> out;
+        soundForEvent(db, e, defOf, out, genderOf, {}, {}, personOf);
+        return out;
+    };
+    const auto voices = [&](const Event& e) {
+        std::vector<SoundPlay> v;
+        for (const SoundPlay& p : play(e)) if (p.voice != SoundVoice::None) v.push_back(p);
+        return v;
+    };
+    const auto has = [](const std::vector<SoundPlay>& plays, const char* cue) {
+        for (const SoundPlay& p : plays) if (p.cue == cue) return true;
+        return false;
+    };
+    // The cue a hit of this size brings out, over many hits.
+    const auto hit = [&](float amount) {
+        Event wound;
+        wound.type = EventType::PawnInjured;
+        wound.thing = pawn;
+        wound.amount = amount;
+        std::string cue;
+        for (int i = 0; i < 60; ++i) {
+            wound.cell.x = i;
+            for (const SoundPlay& p : voices(wound)) cue = p.cue;
+        }
+        return cue;
+    };
+    Event down;
+    down.type = EventType::PawnDowned;
+    down.thing = pawn;
+    Event died;
+    died.type = EventType::PawnDied;
+    died.thing = pawn;
+    died.message = "blood loss";
+    Event hurt;
+    hurt.type = EventType::PawnInjured;
+    hurt.thing = pawn;
+    hurt.amount = 8.0f;
+    Event swing;
+    swing.type = EventType::MeleeSwing;
+    swing.thing = pawn;
+    swing.def = db.idOf("Things", "Melee_Club");
+    Event cornered;
+    cornered.type = EventType::PawnAction;
+    cornered.action = PawnAction::Cornered;
+    cornered.thing = pawn;
+    Event dive = cornered;
+    dive.action = PawnAction::Dive;
+
+    who.lineage = "Orcoid";
+    CHECK(hit(8.0f) == "Voice_Orcoid_M_Hurt");
+    CHECK(hit(20.0f) == "Voice_Orcoid_M_Pain");
+    CHECK(has(voices(down), "Voice_Orcoid_M_Pain"));
+    CHECK(has(voices(died), "Voice_Orcoid_M_Death"));
+    CHECK(has(voices(cornered), "Voice_Orcoid_M_Anger"));
+    CHECK(has(voices(dive), "Voice_Orcoid_M_Fear"));
+    CHECK(!has(play(hurt), "Pawn_Hurt"));  // the general cry is a human's
+    CHECK(!has(play(died), "Pawn_Death"));
+    died.message = "hypothermia";
+    CHECK(voices(died).empty());
+    died.message = "blood loss";
+    // A grunt at one blow in three (Unreal rolls), by how hard it is.
+    const auto light = voices(swing);
+    if (light.size() != 1) { CHECK(light.size() == 1); return; }
+    CHECK(light[0].cue == "Voice_Orcoid_M_Attack");
+    CHECK(light[0].voice == SoundVoice::Effort);
+    CHECK(light[0].chance == doctest::Approx(1.0 / 3.0).epsilon(0.01));
+    swing.count = 1;
+    CHECK(voices(swing).at(0).cue == "Voice_Orcoid_M_Strong");
+    CHECK(voices(swing).at(0).chance == light[0].chance);
+    swing.count = 2;
+    CHECK(voices(swing).at(0).cue == "Voice_Orcoid_M_Vicious");
+    // A blow that fells somebody is roared at by the one who struck; one on a guard is grunted at by the one behind it.
+    Event blow;
+    blow.type = EventType::MeleeHit;
+    blow.def = swing.def;
+    blow.thing = pawn;
+    blow.hit = ProjectileHitKind::Pawn;
+    blow.message = "hit";
+    CHECK(voices(blow).empty());
+    blow.count = 4;
+    CHECK(voices(blow).size() == 1);
+    CHECK(has(voices(blow), "Voice_Orcoid_M_Vicious"));
+    blow.count = 0;
+    blow.thing = kNoEntity;
+    blow.target = pawn;
+    blow.message = "blocked";
+    CHECK(has(voices(blow), "Voice_Orcoid_M_Block"));
+    CHECK(voices(blow).at(0).voice == SoundVoice::Guard);
+    Event shove;
+    shove.type = EventType::ShieldShoved;
+    shove.thing = pawn;
+    CHECK(has(voices(shove), "Voice_Orcoid_M_Block"));
+    // The waits: one for all three blows, the same length whichever was heard, and one for the guard.
+    for (const char* kind : {"Attack", "Strong", "Vicious", "Block"}) {
+        CHECK(db.find("SoundCues", std::string("Voice_Orcoid_M_") + kind)->number("cooldown", 0.0) == 10.0);
+    }
+
+    // Humans have a voice made from sneed's own recordings, and scream as they go down.
+    who.lineage = "Baseline";
+    gender = SoundGender::Female;
+    CHECK(hit(8.0f) == "Voice_Baseline_F_Hurt");
+    CHECK(hit(20.0f) == "Voice_Baseline_F_Pain");
+    CHECK(has(voices(down), "Voice_Baseline_F_Death"));
+    CHECK(has(voices(died), "Voice_Baseline_F_Death"));
+    CHECK(!has(play(hurt), "Pawn_Hurt"));
+    gender = SoundGender::Male;
+    CHECK(has(voices(down), "Voice_Baseline_M_Death"));
+    CHECK(has(voices(died), "Voice_Baseline_M_Death"));
+
+    // A child is silent through all of it.
+    who.child = true;
+    const Def& body = db.get(human);
+    for (const char* race : {"Baseline", "Orcoid"}) {
+        who.lineage = race;
+        CHECK(hit(8.0f).empty());
+        CHECK(hit(20.0f).empty());
+        for (const Event* e : {&down, &died, &hurt, &swing, &cornered, &dive, &blow, &shove}) CHECK(voices(*e).empty());
+        CHECK(!has(play(hurt), "Pawn_Hurt"));
+        CHECK(!has(play(died), "Pawn_Death"));
+        CHECK(soundDownedVoice(db, body, SoundGender::Female, who).empty());
+    }
+    who.child = false;
+    CHECK(soundDownedVoice(db, body, SoundGender::Female, who) == "Voice_Orcoid_F_Downed");
+    CHECK(soundDownedVoice(db, body, SoundGender::Female, SoundPerson{}) == "Voice_Baseline_F_Downed");
+}
+
+TEST_CASE("voices: a bigger body speaks deeper, and nobody quite like the next") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const SoundGender man = SoundGender::Male;
+    for (uint64_t id = 1; id < 40; ++id) {
+        const float small = soundVoicePitch(db, "Orcoid", man, 0.9f, id);
+        const float usual = soundVoicePitch(db, "Orcoid", man, 1.0f, id);
+        const float big = soundVoicePitch(db, "Orcoid", man, 1.15f, id);
+        CHECK(small > usual);
+        CHECK(usual > big);
+        CHECK(usual == doctest::Approx(1.0f).epsilon(0.051));
+        CHECK(usual == soundVoicePitch(db, "Orcoid", man, 1.0f, id));
+        CHECK(soundVoicePitch(db, "Orcoid", man, 3.0f, id) > 0.7f);  // however big, still a voice
+    }
+    CHECK(soundVoicePitch(db, "Orcoid", man, 1.0f, 1) != soundVoicePitch(db, "Orcoid", man, 1.0f, 2));
+    CHECK(soundVoicePitch(db, "Orcoid", SoundGender::Unknown, 1.0f, 1) == 1.0f);
+}
+
+// The whole world sounds (docs/design/sound.md, sneed 2026-12-27: "sounds we're missing too").
+TEST_CASE("sound: every animal walks on its own kind of feet") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const auto step = [&](const char* who, const char* ground) {
+        const Def* d = db.find("Things", who);
+        if (d == nullptr) { CHECK_MESSAGE(false, who); return std::string("?"); }
+        return soundFeetCue(db, *d, ground);
+    };
+    CHECK(step("Human", "Step_Wood") == "Step_Wood");  // boots: the ground's own step
+    CHECK(step("Horse", "Step_Asphalt") == "Step_Hoof_Hard");
+    CHECK(step("Horse", "Step_Grass") == "Step_Hoof_Soft");
+    CHECK(step("Horse", "Step_Mud") == "Step_Mud");
+    CHECK(step("Husky", "Step_Tile") == "Step_Paw");
+    CHECK(step("Raptor", "Step_Stone") == "Step_Claw_Hard");
+    CHECK(step("Elephant", "Step_Grass") == "Step_Heavy");
+    CHECK(step("TRex", "Step_Dirt") == "Step_Giant");
+    CHECK(step("Megaspider", "Step_Stone") == "Step_Chitin");
+    CHECK(step("Cobra", "Step_Dirt").empty());
+    CHECK(soundHardGround("Step_Concrete"));
+    CHECK(!soundHardGround("Step_Carpet"));
+    // Whatever feet a def names have their cues.
+    for (DefId id : db.idsOfKind("Things")) {
+        const std::string feet = soundSlot(db.get(id), "feet");
+        if (feet.empty() || feet == "None") continue;
+        CHECK_MESSAGE(soundFeetCue(db, db.get(id), "Step_Stone") != "Step_Stone", db.get(id).defName());
+        CHECK_MESSAGE(soundFeetCue(db, db.get(id), "Step_Grass") != "Step_Grass", db.get(id).defName());
+    }
+}
+
+TEST_CASE("sound: bodies fall by their weight and the ground, whoever lay already does not") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Entity body = static_cast<Entity>(31);
+    const auto fall = [&](const char* who, EventType type, float amount, const char* ground) {
+        const DefId def = db.idOf("Things", who);
+        Event e;
+        e.type = type;
+        e.thing = body;
+        e.amount = amount;
+        std::vector<SoundPlay> out;
+        soundForEvent(db, e, [&](Entity t) { return t == body ? def : DefId{}; }, out, {}, [&](CellPos) { return std::string(ground); });
+        for (const SoundPlay& p : out) {
+            if (p.cue.rfind("Body_Fall", 0) == 0) {
+                CHECK(p.delay > 0.0f);
+                return p.cue;
+            }
+        }
+        return std::string();
+    };
+    CHECK(fall("Human", EventType::PawnDowned, 0.0f, "Step_Grass") == "Body_Fall_Soft");
+    CHECK(fall("Human", EventType::PawnKnockedDown, 0.0f, "Step_Concrete") == "Body_Fall_Hard");
+    CHECK(fall("Human", EventType::PawnDied, 0.0f, "Step_Wood") == "Body_Fall_Hard");
+    CHECK(fall("Human", EventType::PawnDied, 1.0f, "Step_Wood").empty());
+    CHECK(fall("Elephant", EventType::PawnDied, 0.0f, "Step_Grass") == "Body_Fall_Giant");
+    CHECK(fall("Squirrel", EventType::PawnDied, 0.0f, "Step_Grass").empty());
+    CHECK(fall("Mech_Scyther", EventType::PawnDied, 0.0f, "Step_Tile").empty());  // machines have falls of their own
+}
+
+TEST_CASE("sound: letters and quests sound by what they bring, talents only once") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const auto letter = [&](const char* def, int kind) {
+        Event e;
+        e.type = EventType::Letter;
+        e.def = db.idOf("Letters", def);
+        e.count = kind;
+        const auto plays = soundTestPlay(db, e);
+        if (plays.empty()) return std::string();
+        CHECK(!plays[0].hasPos);  // no place: the player's own news
+        return plays[0].cue;
+    };
+    const std::string threat = letter("", 0);
+    CHECK((threat == "Letter_Threat" || threat == "Letter_Bad" || threat == "Letter_Good" || threat == "Letter_Plain"));
+    std::map<std::string, int> kinds;
+    for (int kind = 0; kind < 4; ++kind) ++kinds[letter("Break_Berserk", kind)];
+    CHECK(kinds.size() >= 3);
+    CHECK(kinds.count("Letter_Threat") == 1);
+    CHECK(letter("TalentPoint", 0).empty());  // the point has its own sound
+    CHECK(letter("CaravanDeath", 0) == "Letter_Death");
+    Event quest;
+    quest.type = EventType::QuestCompleted;
+    CHECK(soundTestPlay(db, quest).at(0).cue == "Quest_Done");
+}
+
+TEST_CASE("sound: power, traps, drugs, clothes and caskets") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Entity thing = static_cast<Entity>(41);
+    const auto power = [&](const char* who, const char* state) {
+        const DefId def = db.idOf("Things", who);
+        CHECK_MESSAGE(def.valid(), who);
+        Event e;
+        e.type = EventType::PowerChanged;
+        e.thing = thing;
+        e.message = state;
+        return soundTestPlay(db, e, [&](Entity t) { return t == thing ? def : DefId{}; }).at(0).cue;
+    };
+    CHECK(power("Turret_Mini", "on") == "Turret_Wake");
+    CHECK(power("Turret_Mini", "off") == "Power_Off");
+    CHECK(power("StandingLamp", "on") == "Power_On");
+    CHECK(power("Cooler", "on") == "Mach_StartUp");
+    CHECK(power("Cooler", "off") == "Mach_WindDown");
+
+    Event trap;
+    trap.type = EventType::TrapSprung;
+    trap.def = db.idOf("Things", "TrapIEDExplosive");
+    CHECK(soundTestPlay(db, trap).at(0).cue == "Ied_Arm");
+    trap.def = db.idOf("Things", "TrapSpike");
+    CHECK(soundTestPlay(db, trap).at(0).cue == "Trap_Spring");
+
+    Event drug;
+    drug.type = EventType::PawnTookDrug;
+    drug.thing = thing;
+    drug.def = db.idOf("Things", "GoJuice");
+    CHECK(soundTestPlay(db, drug).at(0).cue == "Drug_Inject");
+    drug.def = db.idOf("Things", "Beer");
+    CHECK(soundTestPlay(db, drug).at(0).cue == "Drink_Swallow");
+
+    // Somebody lays a body down: a soft weight, not a dying cry.
+    Event act;
+    act.type = EventType::PawnAction;
+    act.action = PawnAction::DropCorpse;
+    CHECK(soundTestPlay(db, act).at(0).cue == "Body_Fall_Soft");
+
+    const Entity piece = static_cast<Entity>(42);
+    const auto wear = [&](const char* what, const char* how) {
+        const DefId def = db.idOf("Things", what);
+        CHECK_MESSAGE(def.valid(), what);
+        Event e;
+        e.type = EventType::JobEnded;
+        e.job = JobType::WearApparel;
+        e.thing = thing;
+        e.target = piece;
+        e.message = how;
+        const auto plays = soundTestPlay(db, e, [&](Entity t) { return t == piece ? def : DefId{}; });
+        return plays.empty() ? std::string() : plays[0].cue;
+    };
+    CHECK(wear("Apparel_FlakVest", "done") == "Gear_On");
+    CHECK(wear("Apparel_TShirt", "done") == "Cloth_On");
+    CHECK(wear("Apparel_TShirt", "cancelled").empty());
+
+    Event pod;
+    pod.type = EventType::FacilityNote;
+    pod.thing = thing;
+    const auto lid = soundTestPlay(db, pod, [&](Entity) { return db.idOf("Things", "CryptosleepCasket"); });
+    if (lid.size() != 2) { CHECK(lid.size() == 2); return; }
+    CHECK(lid[0].cue == "Cryo_Open");
+    CHECK(lid[1].cue == "Cryo_Close");
+    CHECK(lid[1].delay > lid[0].delay);
+}
+
+// sneed 2026-12-28: older recordings stay as another voice, "eating for louder eaters".
+TEST_CASE("sound: about a third keep the older voice, and each keeps to their own") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* eat = db.find("SoundCues", "Work_Eat");
+    if (eat == nullptr) { CHECK(false); return; }
+    CHECK(eat->number("older", 0.0) == doctest::Approx(0.33));
+    int loud = 0, booted = 0, both = 0;
+    for (uint64_t who = 1; who <= 3000; ++who) {
+        const bool eats = soundOlderTake("Work_Eat", who, 0.33);
+        const bool steps = soundOlderTake("Step_Wood", who, 0.33);
+        loud += eats ? 1 : 0;
+        booted += steps ? 1 : 0;
+        both += eats && steps ? 1 : 0;
+        CHECK(soundOlderTake("Work_Eat", who, 0.33) == eats);
+        CHECK(soundOlderTake("Step_Stone", who, 0.33) == steps);  // the same boots on every floor
+        CHECK(soundOlderTake("Door_Open", who, 0.33) == soundOlderTake("Door_Close", who, 0.33));
+        CHECK(!soundOlderTake("Work_Eat", who, 0.0));
+    }
+    CHECK(loud > 850);
+    CHECK(loud < 1130);
+    CHECK(booted > 850);
+    CHECK(booted < 1130);
+    CHECK(both < 450);  // a loud eater's boots are no louder for it
+    // Shell feet are the hive's alone.
+    for (DefId id : db.idsOfKind("Things")) {
+        const Def& d = db.get(id);
+        if (soundSlot(d, "feet") != "Chitin") continue;
+        const std::string idle = soundSlot(d, "idle");
+        CHECK_MESSAGE((idle == "Animal_Chitinid_Idle" || idle == "Queen_Idle"), d.defName());
+    }
 }

@@ -198,7 +198,17 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 	{
 		OpenDevEvents();
 	}
-	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again"));
+	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again. Also still targets to shoot at, and two sides that fight each other"));
+	if (DevRow(TEXT("Any weapon, with ammo"), Width))
+	{
+		OpenDevWeapons();
+	}
+	ColonyHud::Tip(TEXT("Every gun, launcher, blade and grenade there is, loaded and in your hands at a click"));
+	if (DevRow(TEXT("Abilities, talents and powers"), Width))
+	{
+		GameMenuPage = 6;
+	}
+	ColonyHud::Tip(TEXT("Tick boxes that give the person you control any ability, talent or power at once, to try it"));
 }
 
 void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc)
@@ -249,6 +259,13 @@ void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, 
 		if (ShipTile >= 0 && ShipTile != Now && DevRow(TEXT("Go aboard the Concord cruiser"), Width))
 		{
 			GoTo = ShipTile;
+			bGo = true;
+		}
+		// The great temple of chapter six, whatever the story has reached (docs/design/great-temple.md).
+		const int32 TempleTile = colony::templeDeckTile(*World, Colony->defs());
+		if (TempleTile >= 0 && TempleTile != Now && DevRow(TEXT("Go into the great temple"), Width))
+		{
+			GoTo = TempleTile;
 			bGo = true;
 		}
 		if (!DevTravelWhyNot.IsEmpty())

@@ -1,5 +1,6 @@
 """Tests for tools/update.py: the art step list is valid and the planner runs only what changed."""
 
+import json
 import os
 import subprocess
 import sys
@@ -61,7 +62,7 @@ class ArtStepsFile(unittest.TestCase):
             for command in step["run"]:
                 if "commandlet" in command:
                     sources = update.commandlet_sources(command["commandlet"])
-                    self.assertIn(f"game/Source/Rim3DEditor/{command['commandlet']}Commandlet.cpp", sources, step["name"])
+                    self.assertTrue(any(source.endswith(f"/{command['commandlet']}Commandlet.cpp") for source in sources), step["name"])
 
     def test_check_steps_catches_mistakes(self):
         self.assertTrue(update.check_steps([{"name": "a", "after": ["b"], "run": [{"python": []}]}, {"name": "b", "run": [{"python": []}]}]))
@@ -88,6 +89,19 @@ class Planner(unittest.TestCase):
         self.assertEqual(d["bodies"], "run")
         self.assertEqual(d["blood"], "run")  # after bodies, which runs after fit
         self.assertEqual(d["hair"], "skip")
+
+    def test_what_a_stopped_update_left_is_still_due(self):
+        """An update stopped for the night after "bodies"; the next one called "blood" up to date (PC, 2026-12-29)."""
+        stamps = done(PRINTS)
+        old = update.fingerprint
+        self.addCleanup(setattr, update, "fingerprint", old)
+        update.fingerprint = lambda step: PRINTS[step["name"]]
+        step = {s["name"]: s for s in STEPS}
+        update.stamp_done(stamps, step["bodies"], STEPS)
+        d = decisions(stamps)
+        self.assertEqual((d["bodies"], d["blood"], d["hair"]), ("skip", "run", "skip"))
+        update.stamp_done(stamps, step["blood"], STEPS)
+        self.assertEqual(decisions(stamps)["blood"], "skip")
 
     def test_garments_alone(self):
         prints = dict(PRINTS, garments="garments-v2")
@@ -218,6 +232,21 @@ class Fingerprints(unittest.TestCase):
         before = update.fingerprint(step, repo)
         (codex / "Kit_Textures" / "T_Steel_ORM.png").write_bytes(b"x")
         self.assertNotEqual(before, update.fingerprint(step, repo))
+
+    def test_raw_skip_leaves_out_what_another_step_brings_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "game/Saved/MakeHuman"
+            for rel in ("Ann/Ann.fbx", "Ann/Garments/Hat/Hat.fbx", "Ann/Garments/cover.png"):
+                (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                (base / rel).write_text("1")
+            step = {"name": "bodies", "raw": ["game/Saved/MakeHuman"], "rawSkip": ["*/Garments/*"], "run": []}
+            before = update.fingerprint(step, root, [], {})
+            (base / "Ann/Garments/Hat/Hat.fbx").write_text("a new cut")
+            (base / "Ann/Garments/cover.png").write_text("a new cover")
+            self.assertEqual(update.fingerprint(step, root, [], {}), before)
+            (base / "Ann/Ann.fbx").write_text("a new body")
+            self.assertNotEqual(update.fingerprint(step, root, [], {}), before)
 
     def test_raw_named_in_sees_only_the_folders_its_list_names(self):
         repo, _, _ = self._codex()
@@ -357,6 +386,17 @@ class Running(unittest.TestCase):
         step = next(s for s in update.load_steps() if s["name"] == "makehuman-bodies")
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", step["makes"])
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
+
+    def test_a_run_for_every_body(self):
+        """One Unreal run for all bodies took 104 GB and died (PC, 2026-12-29): one each, nobody left out, only the first starts clean."""
+        characters = json.loads((Path(update.__file__).resolve().parent.parent / "assets" / "makehuman.json").read_text(encoding="utf-8"))["characters"]
+        steps = {s["name"]: s for s in update.load_steps()}
+        for name, wanted in (("makehuman-bodies", [c["name"] for c in characters]), ("makehuman-garments", [c["name"] for c in characters if "variantOf" not in c])):
+            runs = [r["args"] for r in steps[name]["run"] if r.get("commandlet") == "MakeHumanArt"]
+            named = [b for args in runs for a in args if a.startswith("-Body=") for b in a[6:].split(",")]
+            self.assertEqual(sorted(named), sorted(wanted), name)
+            self.assertEqual(["-StartClean" in args for args in runs], [True] + [False] * (len(runs) - 1), name)
+            self.assertTrue(all(sum("Creator" in b for b in a[6:].split(",")) <= 1 for args in runs for a in args if a.startswith("-Body=")), name)
 
 
 class MadeNothing(unittest.TestCase):
@@ -525,6 +565,19 @@ class SideBySide(unittest.TestCase):
         code = update.run_steps(steps, stamps, {}, decisions, "", "", failed, ran, jobs)
         return code, stamps, ran
 
+    def test_owed_step_runs_by_itself(self):
+        """A step owed a run from a paused update waited for ever: no step before it ran today (PC, 2026-12-31)."""
+        steps = [{"name": "a", "run": [{"python": ["a.py"]}]}, {"name": "b", "after": ["a"], "run": [{"python": ["b.py"]}]}]
+        old = update.run_logged
+        update.run_logged = self.fake_run
+        self.addCleanup(setattr, update, "run_logged", old)
+        why = "after a, which ran in an update that stopped before this step"
+        for first, fails, expect in (("skip", set(), {"b"}), ("run", {"a"}, set())):
+            self.fail = fails
+            ran, stamps = set(), {"b": {"done": "b-fp", "owed": ["a"]}}
+            update.run_steps(steps, stamps, {}, [(steps[0], first, "x"), (steps[1], "run", why)], "", "", [], ran, 1)
+            self.assertEqual(ran, expect)
+
     def peak(self, names=None):
         live, top = set(), 0
         for kind, name in self.events:
@@ -601,8 +654,8 @@ class SideBySide(unittest.TestCase):
         deps = update.step_deps(steps)
         self.assertIn("creator-bodies", deps["hair-grow"])
         self.assertIn("title-art", deps["title-planet"])
-        # only the quick installs first (machines, workers, guns, polished redos)
-        self.assertEqual(deps["codex-models"], {"astra-mechs", "worker-mechs", "astra-guns", "astra-polish"})
+        # only the quick installs first (machines, workers, guns, polished redos, pre-made buildings)
+        self.assertEqual(deps["codex-models"], {"preset-pieces", "astra-mechs", "worker-mechs", "astra-guns", "astra-polish"})
         self.assertEqual(deps["cobra-bake"], set())
         unreal = [s["name"] for s in steps if update.uses_unreal(s)]
         for before, after in zip(unreal, unreal[1:]):

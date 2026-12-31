@@ -1,5 +1,6 @@
 #include "WreckSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"
 #include "GeometryCollection/GeometryCollection.h"
@@ -19,6 +20,7 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicsEngine/BodySetup.h"
 
+#include "ColonySim/Defs.h"
 #include "PhysicsClock.h"
 
 #include "ColonySim/Events.h"
@@ -28,6 +30,8 @@
 
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "FinishShared.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "VisualMesh.h"
@@ -151,7 +155,7 @@ void UWreckSubsystem::Teardown()
 	Wrecks.Reset();
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 }
@@ -286,7 +290,7 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 
 	const FVector Origin = Source->GetWorldOrigin();
 	// Upstairs, on its level's floor (3 m a level).
-	const FVector Centre = Origin + FVector(MapX * 100.0, MapY * 100.0, (GroundM + static_cast<float>(FMath::Max(0, Level)) * colony::Map::kLevelHeightM) * 100.0);
+	const FVector Centre = Origin + FVector(MapX * 100.0, MapY * 100.0, (Level == colony::Map::kSkyLevel ? Sim->map().heightAt(MapX, MapY, Level) : GroundM + static_cast<float>(FMath::Max(0, Level)) * colony::Map::kLevelHeightM) * 100.0);
 
 	FWreck Ruin;
 	Ruin.Level = Level;
@@ -402,6 +406,11 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 		}
 		Piece->SetPhysicsLinearVelocity(Out * Random.FRandRange(30.0f, 180.0f) + FVector(0.0, 0.0, Random.FRandRange(-40.0f, 60.0f)));
 		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(30.0f, 240.0f));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			// From here on it is one more loose thing: it lands, and can be shot, kicked and driven through for good.
+			Loose->TakePart(Piece, Stuff.valid() ? colony::loose::kindOf(Sim->defs().get(Stuff)) : colony::loose::Kind::Stone);
+		}
 		Ruin.Pieces.Add(Piece);
 	}
 	// Dust bursts out of the falling building and rolls over the rubble (the blast art's smoke sprites).
@@ -469,6 +478,7 @@ bool UWreckSubsystem::WreckChunks(const colony::Def& Def, const FVector& Centre,
 		const FVector Start = Centre + Turn.RotateVector(Local);
 		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Holder);
 		Piece->SetStaticMesh(Meshes[I]);
+		FinishShared::Lay(*Piece, Def);
 		Piece->SetMobility(EComponentMobility::Movable);
 		Piece->SetCollisionProfileName(TEXT("PhysicsActor"));
 		Piece->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
@@ -491,6 +501,10 @@ bool UWreckSubsystem::WreckChunks(const colony::Def& Def, const FVector& Centre,
 		}
 		Piece->SetPhysicsLinearVelocity(Out * Random.FRandRange(20.0f, 120.0f) + FVector(0.0, 0.0, Random.FRandRange(-30.0f, 40.0f)));
 		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(10.0f, 90.0f));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			Loose->TakePart(Piece, colony::loose::kindOf(Def));
+		}
 		Ruin.Pieces.Add(Piece);
 		++Made;
 	}

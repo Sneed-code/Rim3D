@@ -7,6 +7,8 @@ there on the next visit, and it keeps running while the colony runs. Sim only: U
 Unreal tasks for later. Code in `OtherMaps.cpp` (with `moveOffMapThings` in `Save.cpp`), numbers in
 `data/defs/Rules/OtherMapRules.json`, tests `Tests/OtherMapTests.cpp`, CTest `simrun_visit`.
 
+In a game with `world.joined` the other maps lie edge to edge and are walked between: `joined-world.md`.
+
 ## Each map is a sim of its own
 
 Another map is a whole `Sim` owned by the colony's (`Sim::otherMaps()`, `Sim::otherMap(tile)`). It
@@ -29,6 +31,9 @@ it, and each map has its own biome, weather, plants, animals and things.
 
 Transport pods can land on a map that exists already (not a settlement's), and pods sent to a tile with
 `Caravan` arrival make a caravan there that can visit it ([transport-pods.md](transport-pods.md)).
+
+A settlement's map with nobody of the colony on it stops after an hour and is brought up to date when somebody comes
+([town-ai.md](town-ai.md) "While you are away").
 
 ## Moving pawns between sims
 

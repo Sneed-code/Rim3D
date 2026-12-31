@@ -1,6 +1,8 @@
 #include "RailwaySubsystem.h"
 
+#include "ConvoySubsystem.h"
 #include "DistrictSubsystem.h"
+#include "JoinedPictures.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 
@@ -73,11 +75,23 @@ void URailwaySubsystem::Hide()
 {
 	if (Stage)
 	{
-		Stage->Destroy();
+		for (const TArray<TObjectPtr<UStaticMeshComponent>>* const Cars : {&MiddleCars, &HeadCars})
+		{
+			for (UStaticMeshComponent* const Body : *Cars)
+			{
+				Body->SetVisibility(false);  // a train doesn't stand still in the picture of the map left behind
+			}
+		}
+		for (UStaticMeshComponent* const Body : GoodsCars)
+		{
+			Body->SetVisibility(false, true);  // nor do the towns' goods on it
+		}
+		JoinedPictures::Leave(Stage, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	Stage = nullptr;
 	MiddleCars.Reset();
 	HeadCars.Reset();
+	GoodsCars.Reset();
 	Lights.Reset();
 	OnGround.Reset();
 	LampSpots.Reset();
@@ -119,6 +133,7 @@ void URailwaySubsystem::Show()
 	const double Start = FPlatformTime::Seconds();
 	Hide();
 	Stage = GetWorld()->SpawnActor<AActor>();
+	BuiltGeneration = Bridge->GetSimGeneration();
 	USceneComponent* const Root = NewObject<USceneComponent>(Stage);
 	Root->SetMobility(EComponentMobility::Movable);
 	Stage->SetRootComponent(Root);
@@ -205,36 +220,39 @@ void URailwaySubsystem::Show()
 		*FString::Join(Stats.Missing, TEXT(" ")));
 }
 
+UStaticMeshComponent* URailwaySubsystem::PoolCar(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32 Index, UStaticMesh* Model)
+{
+	if (Index < Pool.Num())
+	{
+		return Pool[Index];
+	}
+	if (!Model)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(Stage);
+	Made->SetStaticMesh(Model);
+	Made->SetMobility(EComponentMobility::Movable);
+	Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Made->SetCanEverAffectNavigation(false);
+	Made->SetCustomPrimitiveDataFloat(0, 0.37f);
+	Made->SetCustomPrimitiveDataFloat(2, 1.0f);
+	Made->SetupAttachment(Stage->GetRootComponent());
+	Made->RegisterComponent();
+	Pool.Add(Made);
+	return Made;
+}
+
 void URailwaySubsystem::MoveTrains()
 {
 	const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	const colony::TrainSystem* const Trains = Bridge->GetSim()->trains();
 	int32 Middles = 0;
 	int32 Heads = 0;
+	int32 Goods = 0;
+	UConvoySubsystem* const Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
+	UStaticMesh* const GoodsCar = Convoys ? Convoys->GoodsCar() : nullptr;
 	Stats.Trains = 0;
-	const auto Car = [&](TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32 Index, const TCHAR* Mesh) -> UStaticMeshComponent*
-	{
-		if (Index < Pool.Num())
-		{
-			return Pool[Index];
-		}
-		UStaticMesh* const Model = Piece(Mesh);
-		if (!Model)
-		{
-			return nullptr;
-		}
-		UStaticMeshComponent* const Made = NewObject<UStaticMeshComponent>(Stage);
-		Made->SetStaticMesh(Model);
-		Made->SetMobility(EComponentMobility::Movable);
-		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Made->SetCanEverAffectNavigation(false);
-		Made->SetCustomPrimitiveDataFloat(0, 0.37f);
-		Made->SetCustomPrimitiveDataFloat(2, 1.0f);
-		Made->SetupAttachment(Stage->GetRootComponent());
-		Made->RegisterComponent();
-		Pool.Add(Made);
-		return Made;
-	};
 	if (Trains)
 	{
 		// The sim's newest step is where the trains will be when the frame's blend is full: until then they lie that much further back.
@@ -243,14 +261,22 @@ void URailwaySubsystem::MoveTrains()
 		{
 			++Stats.Trains;
 			const float Back = Train.speed * Behind * (Train.outward ? -1.0f : 1.0f);
-			for (const colony::TrainCar& C : Train.cars)
+			const size_t Middle = Train.cars.size() / 2;
+			for (size_t Index = 0; Index < Train.cars.size(); ++Index)
 			{
-				UStaticMeshComponent* const Body = C.head ? Car(HeadCars, Heads, TEXT("VN_RW_CarEnd")) : Car(MiddleCars, Middles, TEXT("VN_RW_Car"));
+				const colony::TrainCar& C = Train.cars[Index];
+				const bool bGoods = GoodsCar && !C.head && (Index == Middle || Index == Middle + 1);  // as ConvoySystem has them
+				UStaticMeshComponent* const Body = bGoods ? PoolCar(GoodsCars, Goods, GoodsCar)
+					: C.head ? PoolCar(HeadCars, Heads, Piece(TEXT("VN_RW_CarEnd"))) : PoolCar(MiddleCars, Middles, Piece(TEXT("VN_RW_Car")));
 				if (!Body)
 				{
 					continue;
 				}
-				++(C.head ? Heads : Middles);
+				++(bGoods ? Goods : C.head ? Heads : Middles);
+				if (bGoods)
+				{
+					Convoys->DressCar(*Body, Train.line, Train.number, static_cast<int32>(Index));
+				}
 				const FVector Along(C.pose.dirX, C.pose.dirY, C.pose.slope);
 				const FVector At = FVector(C.pose.x, C.pose.y, C.pose.z) + Along * Back;
 				const FRotator Turn = (C.flipped ? -Along : Along).Rotation();
@@ -260,7 +286,7 @@ void URailwaySubsystem::MoveTrains()
 				Body->SetRelativeLocationAndRotation(Place, Turn, false, nullptr, bJump ? ETeleportType::TeleportPhysics : ETeleportType::None);
 				if (!Body->IsVisible())
 				{
-					Body->SetVisibility(true);
+					Body->SetVisibility(true, true);
 				}
 			}
 		}
@@ -273,7 +299,11 @@ void URailwaySubsystem::MoveTrains()
 	{
 		HeadCars[I]->SetVisibility(false);
 	}
-	Stats.Cars = Middles + Heads;
+	for (int32 I = Goods; I < GoodsCars.Num(); ++I)
+	{
+		GoodsCars[I]->SetVisibility(false, true);
+	}
+	Stats.Cars = Middles + Heads + Goods;
 }
 
 void URailwaySubsystem::TurnLights()

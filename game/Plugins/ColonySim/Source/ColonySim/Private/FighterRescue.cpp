@@ -6,6 +6,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Things.h"
@@ -46,7 +47,8 @@ bool FighterSystem::startRescue(Entity pawn, Entity patient, CellPos to) {
     entt::registry& reg = things_.registry();
     Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr;
     if (f == nullptr || f->drafted || f->mode != FightMode::Fight || !things_.spawned(pawn) || !things_.spawned(patient) ||
-        health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn) || rescuerOf(reg, patient) != kNoEntity) {
+        health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn) || rescuerOf(reg, patient) != kNoEntity ||
+        reg.all_of<ExecutionVictim>(patient)) {
         return false;
     }
     stop(pawn, *f);

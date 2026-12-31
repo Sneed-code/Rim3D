@@ -22,12 +22,13 @@ class Rng;
 class StateHasher;
 class Things;
 struct GameTime;
+struct Position;
 
 // Thrown bodies (sneed 2026-12-23, docs/design/thrown-bodies.md): one rule for everyone who is flung through the air. A big
 // beast's grab, a vehicle that runs someone down and a rider thrown off all give a body a speed; from there it flies, strikes
 // walls, furniture, people and the ground, bounces, slides, is hurt by how hard it struck each, lies there and gets up.
 
-enum class ThrowCause : uint8_t { Beast, Vehicle, Rider };
+enum class ThrowCause : uint8_t { Beast, Vehicle, Rider, Flight, Mind, Blow, Wind };  // Blow: struck by something that flew
 
 // On a body in the air or still tumbling. Its Position moves with it. Every field is saved.
 struct Thrown {
@@ -43,16 +44,18 @@ struct Thrown {
     int bounces = 0;
 };
 
-// On a pawn in a beast's jaws: carried about with the head. Saved.
+// On a pawn in a beast's jaws, carried about with the head, or in a flyer's feet (`flown`: FlightSystem moves it). Saved.
 struct Held {
     Entity by = kNoEntity;
     float z = 0.0f;  // the middle of the body, metres above the ground under it
+    bool flown = false;
+    bool mind = false;  // held up by an ability (abilities.md), which moves it; flown is set too
 };
 
 // On a beast whose def has a `grab` block. Every field is saved.
 struct Grab {
     Entity prey = kNoEntity;
-    int step = 0;             // steps into the grab, 0 between grabs
+    int step = 0;             // steps into the grab, 0 between grabs; past its last step: it walks about with them (GrabSpec::keep)
     int64_t readyAt = 0;      // the step it may grab again
     bool caught = false;      // it has them
     float health = 0.0f;      // its hit points when it caught them
@@ -120,6 +123,7 @@ struct GrabSpec {
     float flingSpeed = 9.0f;
     float flingUp = 5.0f;
     float flingLeft = 50.0f;  // degrees to its left
+    bool keep = false;        // it doesn't fling them: from flingStep on it has them aboard and goes its way with them
     struct Key {
         float step = 0.0f, ahead = 0.0f, left = 0.0f, up = 0.0f;  // left: the beast's own, as the clip has it
     };
@@ -133,6 +137,8 @@ public:
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // A flying body struck a building (Topple): the body, the building, the way it went, metres a second.
+    // A body that came to rest at height z where nobody can stand: up onto the top of the rock or wall there.
+    void setSettle(std::function<void(Entity body, float z)> settle) { settle_ = std::move(settle); }
     void setBump(std::function<void(Entity body, Entity building, float dx, float dy, float speed)> bump) { bump_ = std::move(bump); }
     const ThrowRules& rules() const { return rules_; }
 
@@ -140,11 +146,26 @@ public:
     // metres a second. False for one that can't be thrown (off the map, riding, not on the ground level).
     bool fling(Entity pawn, float vx, float vy, float vz, float up, ThrowCause cause, Entity by);
     bool flying(Entity pawn) const;
+    // A flyer takes hold of a body, and lets it go again with the speed it has (metres a second). `z` as Held's.
+    bool seize(Entity prey, Entity by, float z);
+    void release(Entity prey, float vx, float vy, float vz, Entity by, ThrowCause cause = ThrowCause::Flight);
+    // A flying body meets a person: FlungSystem's one rule for blows. Returns the share of its speed it keeps.
+    void setBlow(std::function<float(Entity body, Entity met, int part, const Thrown& t, float kg, Rng& rng)> blow) { blow_ = std::move(blow); }
+    // Loose things on the ground in a flying body's way.
+    void setShove(std::function<float(Entity body, const Position& at, const Thrown& t, float kg)> shove) { shove_ = std::move(shove); }
     bool held(Entity pawn) const;
 
     // A beast tries to grab `prey` (AnimalFights' chase). True when the grab has begun.
     bool startGrab(Entity beast, Entity prey);
     bool grabbing(Entity beast) const;
+    // Whom a beast that keeps its prey is walking about with; kNoEntity for none.
+    Entity aboard(Entity beast) const;
+    // Asked when a beast that keeps its prey has them: false, and it flings them as any other would (RaidSystem says who
+    // may be taken). `freed`: someone who was aboard is out of its hold again.
+    void setKeeper(std::function<bool(Entity beast, Entity prey)> kept, std::function<void(Entity prey)> freed) {
+        kept_ = std::move(kept);
+        freed_ = std::move(freed);
+    }
     const GrabSpec* grabSpec(Entity beast) const;
 
     // Heights that kill, and water that saves (Falls.h). Unset: neither.
@@ -186,6 +207,7 @@ private:
         float kg = 0.0f;
         Entity driver = kNoEntity;
         bool beast = false;
+        bool alone = false;  // nobody at the wheel: on its way to somebody by itself
     };
     float strike(const Ram& a, Entity pawn, Rng& rng);
     void near(const Ram& ram, float reach, Entity skip);
@@ -211,6 +233,11 @@ private:
     std::unordered_map<uint32_t, GrabSpec> grabSpecs_;  // by DefId value
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, Entity, float, float, float)> bump_;
+    std::function<void(Entity, float)> settle_;
+    std::function<bool(Entity, Entity)> kept_;
+    std::function<void(Entity)> freed_;
+    std::function<float(Entity, Entity, int, const Thrown&, float, Rng&)> blow_;
+    std::function<float(Entity, const Position&, const Thrown&, float)> shove_;
     std::vector<Entity> order_;
     std::vector<Entity> bodies_;
     std::vector<Entity> near_;

@@ -25,6 +25,15 @@ namespace TerrainDraw
 	/** Cells along one side of a terrain chunk (one mesh, one set of plant instances). */
 	constexpr int32 ChunkCells = 32;
 
+	/** The land's slope at a point (metres) as a normal, as the ground is drawn there. */
+	inline FVector LandNormal(const colony::Map& Map, double XMetres, double YMetres)
+	{
+		constexpr float Reach = 0.25f;
+		const float X = static_cast<float>(XMetres);
+		const float Y = static_cast<float>(YMetres);
+		return FVector(Map.landHeight(X - Reach, Y) - Map.landHeight(X + Reach, Y), Map.landHeight(X, Y - Reach) - Map.landHeight(X, Y + Reach), 2.0f * Reach).GetSafeNormal();
+	}
+
 	/** Centimetres the drawn surface at a point (metres) stands above the sim's ground height there: the rock. */
 	inline double SurfaceBonusCm(const colony::Map& Map, double XMetres, double YMetres)
 	{

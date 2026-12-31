@@ -114,7 +114,8 @@ void ULettersSubsystem::Deinitialize()
 
 void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	const bool bAllies = Event.type == colony::EventType::AllyNews;  // those who came to help (docs/design/allies.md)
+	const bool bRoad = Event.type == colony::EventType::ConvoyNews;  // goods on the road (docs/design/convoys.md)
+	const bool bAllies = Event.type == colony::EventType::AllyNews || bRoad;  // those who came to help (docs/design/allies.md)
 	if (Event.type != colony::EventType::Letter && !bAllies)
 	{
 		return;
@@ -137,7 +138,7 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 	}
 	FLetter Letter;
-	Letter.Title = bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
+	Letter.Title = bRoad ? FString(TEXT("On the road")) : bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
 	Letter.Text = UTF8_TO_TCHAR(Event.message.c_str());
 	Letter.Kind = bAllies ? static_cast<uint8>(Event.amount < 0.0f ? 0 : 2) : static_cast<uint8>(FMath::Clamp(Event.count, 0, 3));
 	Letter.Points = bAllies ? 0.0f : Event.amount;
@@ -660,6 +661,26 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 		if (ImGui::Button("Traders land##landers", ImVec2(170.0f * Scale, 0.0f)))
 		{
 			SendConcord("incident:TraderCaravanArrival", "Shuttle");
+		}
+		ImGui::Separator();
+		ImGui::TextColored(ColonyHud::Accent(), "From the air, under parachutes and gliders");
+		int32 DropColumn = 0;
+		for (const colony::DefId Id : Defs.idsOfKind("Factions"))
+		{
+			const colony::Def& Side = Defs.get(Id);
+			if (Side.text("paradrop.craft", "").empty())
+			{
+				continue;
+			}
+			if (DropColumn++ % 3 != 0)
+			{
+				ImGui::SameLine();
+			}
+			const FString Label = LettersCapital(Side.label()) + TEXT("##drop") + FString(UTF8_TO_TCHAR(Side.defName().c_str()));
+			if (ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(170.0f * Scale, 0.0f)))
+			{
+				Bridge.Submit(colony::StartRaidCommand{Side.defName(), 0.0f, colony::kRaidByDrop});
+			}
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::TextFaint(), "%s or Esc closes this", TCHAR_TO_UTF8(*Rim3DKeys::GetKeyLabel(ERim3DAction::EventsWindow)));

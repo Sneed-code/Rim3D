@@ -1,7 +1,9 @@
 #include "ColonySim/BodyMotion.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Riding.h"
@@ -116,6 +118,7 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
         rules_.blastSteps = std::max(1, static_cast<int>(r->integer("blastSteps", rules_.blastSteps)));
     }
     byDef_.assign(defs.size(), -1);
+    const Def* blows = defs.find("Rules", "BlowReach");
     for (const DefId id : defs.idsOfKind("MotionClips")) {
         const Def& def = defs.get(id);
         MotionClip c;
@@ -125,6 +128,9 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
         c.anim = def.text("anim");
         c.from = std::max(0.0f, static_cast<float>(def.number("from", 0.0)));
         c.hitSeconds = static_cast<float>(def.number("hitSeconds", -1.0));
+        c.loop = def.number("loop", 0.0) != 0.0;
+        c.handsAhead = blows != nullptr ? static_cast<float>(blows->number(("clips." + c.name).c_str(), 0.0)) : 0.0f;
+        c.weaponAfter = blows != nullptr ? static_cast<float>(blows->number(("after." + c.name).c_str(), 0.0)) : 0.0f;
         c.keepWhenDown = def.flag("keepWhenDown", false);
         const size_t n = def.count("root");
         for (size_t i = 0; i < n; ++i) {
@@ -416,7 +422,7 @@ bool BodyMotionSystem::bodiesClear(Entity pawn, float fromX, float fromY, float 
     const float mine = bodyRadius(pawn);
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
-        if (e == pawn || reg.all_of<Mount>(e) || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
+        if (e == pawn || reg.all_of<Mount>(e) || aloftNow(reg, e) || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
             continue;
         }
         const float wreck = wreckRadius(e);
@@ -480,7 +486,8 @@ void BodyMotionSystem::gatherBodies(Entity pawn, float x, float y, int level, fl
             continue;
         }
         const float r = range + bodyRadius(e);
-        if (dx * dx + dy * dy <= r * r) {
+        // (A killer kneels on its victim, and stands over it: the two don't push each other away.)
+        if (dx * dx + dy * dy <= r * r && !executionPair(reg, pawn, e)) {
             near_.push_back(e);
         }
     }
@@ -598,6 +605,7 @@ void BodyMotionSystem::step() {
         return;
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         BodyMotion& m = reg.get<BodyMotion>(pawn);
         const MotionClip* c = clip(m.clip);
@@ -635,6 +643,10 @@ void BodyMotionSystem::step() {
             wantF = m.pushMetres * motionEase(static_cast<float>(now - m.pushFrom) / static_cast<float>(span));
             done = now >= m.pushSteps;
         }
+        const float walkX = m.walkX;
+        const float walkY = m.walkY;
+        m.walkX = 0.0f;
+        m.walkY = 0.0f;
         if (m.freeFeet) {
             // The player's own feet: the clip plays on the upper body and the walking keys move the body.
             m.doneF = wantF;
@@ -659,6 +671,17 @@ void BodyMotionSystem::step() {
             const float got = sweep(pawn, wx, wy);
             m.lost += std::max(0.0f, want - got);
         }
+        // Walked under it: with the clip's own step that way, never faster than the pace asked for.
+        float ownX = walkX;
+        float ownY = walkY;
+        if (const float along = want > 1e-6f ? (walkX * wx + walkY * wy) / want : 0.0f; along > 0.0f) {
+            const float less = std::clamp(along + want - m.walkMost, 0.0f, along) / want;
+            ownX -= wx * less;
+            ownY -= wy * less;
+        }
+        if (ownX != 0.0f || ownY != 0.0f) {
+            sweep(pawn, ownX, ownY);
+        }
         if (m.turnBody && c != nullptr && wantYaw != m.doneYaw) {
             if (Posture* posture = reg.try_get<Posture>(pawn)) {
                 float s = 0.0f;
@@ -671,8 +694,8 @@ void BodyMotionSystem::step() {
         }
         m.doneYaw = wantYaw;
         if (Mover* mover = reg.try_get<Mover>(pawn)) {
-            mover->vx = wx;
-            mover->vy = wy;
+            mover->vx = wx + ownX;
+            mover->vy = wy + ownY;
         }
         if (done) {
             if (Mover* mover = reg.try_get<Mover>(pawn)) {

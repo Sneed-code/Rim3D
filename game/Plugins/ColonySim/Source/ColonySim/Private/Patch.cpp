@@ -3,6 +3,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -205,7 +206,7 @@ void PatchSystem::crawl() {
             continue;
         }
         Mover& mover = reg.get<Mover>(pawn);
-        if (std::find(carried.begin(), carried.end(), pawn) != carried.end() || reg.any_of<BlastPunted, Held, Thrown>(pawn)) {
+        if (std::find(carried.begin(), carried.end(), pawn) != carried.end() || reg.any_of<BlastPunted, Held, Thrown>(pawn) || executionHolds(reg, pawn)) {
             mover.path.clear();
             mover.next = 0;
             continue;

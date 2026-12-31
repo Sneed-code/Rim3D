@@ -1,11 +1,14 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/ShieldBelt.h"
 #include "ColonySim/WeaponSlot.h"
 
 #include <cstdint>
@@ -17,6 +20,8 @@
 
 namespace colony {
 
+enum class SwingMove : uint8_t;  // Commands.h
+
 class ApparelStats;
 class BodyMotionSystem;
 class HealthSystem;
@@ -24,6 +29,7 @@ class InspirationSystem;
 class TalentSystem;
 class TraitBook;
 class Map;
+class Mineables;
 class Plants;
 class StateHasher;
 class Things;
@@ -69,6 +75,16 @@ struct Gear {
 struct WeaponSwitch {
     Entity to = kNoEntity;
     int stepsLeft = 0;  // 0: not switching
+};
+
+// On a pawn that needs its hands for something no weapon is part of: casting (docs/design/abilities.md "Free hands"). The
+// weapon in its hands goes to where it is carried, and once nobody asks for the hands any more the same one is drawn again.
+// Whoever needs them asks every step (needHands); until the weapon is back it can't shoot, reload, swing or switch.
+struct HandsFree {
+    Entity weapon = kNoEntity;  // what comes back into the hands, none if they were empty
+    int putLeft = 0;            // steps until it is away
+    int putFrom = 0;
+    int keep = 0;               // steps this still holds without being asked again
 };
 
 struct EquippedBy {
@@ -146,6 +162,12 @@ struct Shooter {
 // is full. It stays with the gun when the gun is dropped and picked up again.
 struct Magazine {
     int rounds = 0;
+};
+
+// On a launcher (a gun with an `ammo` block) once it has been fired: the rounds left with it, the loaded ones
+// included. Without one it is full, as it was made. It stays with the weapon whoever holds it (docs/design/launcher-ammo.md).
+struct WeaponAmmo {
+    int left = 0;
 };
 
 // On a gun item with upgrade parts fitted (P4, docs/design/repair.md): the factors the parts together put on the
@@ -262,6 +284,7 @@ struct Explosion {
     Entity instigator = kNoEntity;  // who threw or planted it
     uint64_t seed = 0;          // where its random choices come from
     DefId sourceDef;            // the projectile, grenade or shell def that burst (for its sound), invalid if none
+    bool ability = false;       // a spell's or a move's: it leaves alone what its caster's spells do (Spares.h)
 };
 
 struct ExplosionResult {
@@ -384,6 +407,19 @@ struct GunStats {
 };
 
 struct CombatModel;
+struct ThrowPath;  // Abilities.h
+
+// Something that falls as it flies and bursts, about to leave the hand or the barrel (metres, metres a step).
+struct LobFlight {
+    DefId projectile;
+    Entity owner = kNoEntity;  // it never strikes the one it comes from
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;
+    int level = 0;
+    CellPos startCell;
+    float gravityFactor = 1.0f;
+    int most = 600;  // steps in the air, for one that doesn't bounce
+};
 
 class COLONY_API CombatSystem {
 public:
@@ -393,10 +429,16 @@ public:
     CombatSystem& operator=(const CombatSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // for blasts of abilities (Spares.h)
     // Weather and snow cut a shooter's hit chance under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // The plant layer: traces meet tree trunks, and blows, shots and blasts hurt plants (docs/design/structure-damage.md).
     void setPlants(Plants* plants) { plants_ = plants; }
+    // Rock, and what stands in caves and in the insect lair: blasts and shots wear it down (docs/design/insect-lair.md).
+    void setRock(Mineables* rock, Map* map) {
+        rock_ = rock;
+        rockMap_ = map;
+    }
     const Plants* plants() const { return plants_; }
     // The protagonist's talents make the spread of its shots smaller (docs/design/talents.md).
     void setTalents(const TalentSystem* talents) { talents_ = talents; }
@@ -461,6 +503,12 @@ public:
     // The item may be on the map (it is picked up) or not. False, changing nothing, if the pawn
     // has no body, is dead, or the item is neither a gun nor apparel, or is someone else's.
     bool equip(Entity pawn, Entity item, std::string* why = nullptr);
+    // Who has wings (Sim sets it): nothing that sits on the back goes on them, whoever dresses them (flight.md "Nothing on
+    // the back"). `shedFromWings` drops what one wears there who has just grown them.
+    void setWinged(std::function<bool(Entity)> winged) { winged_ = std::move(winged); }
+    bool winged(Entity pawn) const { return winged_ && winged_(pawn); }
+    bool onBack(DefId item) const;
+    void shedFromWings(Entity pawn);
     // Whether the pawn may hold the weapon: anyone, unless it is locked to someone else (docs/design/biocode.md).
     bool biocodeAllows(Entity pawn, Entity item) const;
     // Takes one worn piece (or a carried weapon) off and puts it on the ground where the pawn stands.
@@ -477,8 +525,12 @@ public:
     // in which the pawn can't shoot, reload or swing. False, changing nothing, if the pawn carries nothing in
     // that slot, has it in the hands already, is downed, rolling or knocked down, is mid-shot or reloading, or is
     // switching already.
-    bool switchWeapon(Entity pawn, WeaponSlot slot, std::string* why = nullptr);
-    bool switching(Entity pawn) const;
+    bool switchWeapon(Entity pawn, WeaponSlot slot, std::string* why = nullptr, float share = 1.0f);  // `share` of the usual time
+    bool switching(Entity pawn) const;  // also while its hands are wanted free
+    // One rule for everything done with bare hands (casting, telekinesis): the weapon is put away for it and drawn again
+    // after. Ask every step it is needed; handsFree says when they are.
+    void needHands(Entity pawn);
+    bool handsFree(Entity pawn) const;
     int switchStepsLeft(Entity pawn) const;
     // The weapon in a slot, in the hands or on the body (kNoEntity if none), and which slot the hands hold.
     Entity weaponIn(Entity pawn, WeaponSlot slot) const;
@@ -546,6 +598,28 @@ public:
     int roundsLeft(Entity pawn) const;
     int magazineSize(Entity pawn) const;
     bool reloading(Entity pawn) const;
+    // The rounds a reload of the gun in its hands would end with: its magazine, or what is left of a launcher's ammo.
+    int reloadTarget(Entity pawn) const;
+
+    // Launchers' ammo (docs/design/launcher-ammo.md). What a weapon def holds in all (0: its spare magazines never run
+    // out) and the item that fills it; what is left with a weapon item (-1: never runs out). A machine feeds any gun
+    // from its own body, so for one `outOfAmmo` is never true.
+    int ammoHolds(DefId weapon) const;
+    DefId ammoOf(DefId weapon) const;
+    int ammoLeft(Entity weapon) const;
+    bool outOfAmmo(Entity pawn, Entity weapon) const;
+    bool outOfAmmo(Entity pawn) const;  // the weapon in its hands
+    // The weapons on the pawn (hands, body, bag) that lack rounds `ammo` fills, and how many rounds they lack.
+    int ammoMissing(Entity pawn, DefId ammo) const;
+    // The kinds of ammo the weapons in its hands and on its body lack.
+    std::vector<DefId> ammoWanted(Entity pawn) const;
+    // Fills the pawn's launchers from a crate (`item`, a stack of rounds), the one in its hands first. What doesn't fit
+    // stays in the crate; an empty crate is gone. False, with the reason, if nothing went in.
+    bool loadAmmo(Entity pawn, Entity item, std::string* why = nullptr);
+    // The same from a crate in its own bag. False if there is none to use.
+    bool loadAmmoFromBag(Entity pawn);
+    // Every launcher on the pawn full again (the gun range, god mode).
+    void fillAmmo(Entity pawn);
     // Ends an aimed shot still in its warm-up (a fighter that has to dodge). Nothing mid-burst.
     void cancelAim(Entity pawn);
 
@@ -570,6 +644,20 @@ public:
     BounceResult flyBouncing(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
                              CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
                              float& impactSpeed);
+
+    // The path of a grenade before it goes (docs/design/abilities.md "Grenades"), one rule for all of them: `lobs` says whether a
+    // gun shoots something that falls and bursts (read from its def, so a new launcher is in by itself; rockets, bows and
+    // pellets are not); `lobPath` where the shell would go now, aimed at a point, by the same launch and the same steps as
+    // the shell itself, on past every bounce to where it bursts; `flyLob` the flight alone, for a grenade from the belt too.
+    // Nothing changes: windows on the way stay whole. The player's own lobs have no scatter, so this is where they go.
+    bool lobs(DefId weaponDef) const;
+    float lobRadius(DefId weaponDef) const;
+    bool lobPath(Entity pawn, float x, float y, float z, ThrowPath& out) const;
+    void flyLob(LobFlight flight, ThrowPath& out) const;
+    // One step of flyBouncing without breaking the windows.
+    BounceResult bounceStep(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
+                            CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
+                            float& impactSpeed) const;
 
     // One step: pawns face where they walk or aim, triggers count down and fire, then every
     // projectile flies one step. Runs after movement, so it sees where pawns are now.
@@ -597,6 +685,10 @@ public:
 
     // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
     // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
+    // A shot flying off the map's edge, as it is just past it (one connected world). Unset: it is gone there.
+    void setOverEdge(std::function<void(const Projectile&)> over) { overEdge_ = std::move(over); }
+    // A shot that came in over the edge from another map; its shooter isn't on this one.
+    void receive(Projectile shot);
     // A magnetic field round a pawn (the remnant seraph, docs/design/monsters.md "Seraph"): asked for every bullet about
     // to hit `target`, fired from (fromX, fromY); true turns it aside (no damage, a Field hit). Unset: never.
     void setFieldDeflect(std::function<bool(Entity target, float fromX, float fromY, uint64_t seed)> deflect) {
@@ -610,12 +702,24 @@ public:
     uint64_t airHits() const { return airHits_; }
     // Told of every projectile's step stretch, up to `maxT` of it, and its damage: hanging wires (Wires.h).
     void setWireHook(std::function<void(float, float, float, float, float, float, float, float)> hook) { wireHook_ = std::move(hook); }
-    // Energy shield domes (MechWarfare.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
+    // Energy shield domes (MechWarfare.h) and belts' bubbles (ShieldBelt.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
     // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
-    // shot's `damage` itself. Unset: none.
-    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> test) {
+    // shot's `damage` itself; the bool: it bursts there. Unset: none.
+    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> test) {
         shieldTest_ = std::move(test);
     }
+    // Shield belts (ShieldBelt.h): asked for everything that flies at a pawn and every blast that reaches it; anything but
+    // None and it does no harm. Whoever adds a new thing that flies at people calls beltStops first. Unset: never.
+    void setBeltTest(std::function<BeltResult(const BeltHit&)> test) { beltTest_ = std::move(test); }
+    // Something hurled (Flung.h) that meets a belt's bubble on this stretch: who wears it, and where on the way.
+    void setBubbleTest(std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> test) { bubbleTest_ = std::move(test); }
+    Entity bubbleAhead(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const {
+        return bubbleTest_ ? bubbleTest_(x0, y0, z0, x1, y1, z1, by, maxT, t) : kNoEntity;
+    }
+    // How high the top of a pawn's head is over the ground under it, standing upright, and how high it is carried (a horse, a leap).
+    float standsTall(Entity pawn) const;
+    float carriedHigh(Entity pawn) const { return liftOf(pawn); }
+    BeltResult beltStops(const BeltHit& hit) const { return beltTest_ ? beltTest_(hit) : BeltResult::None; }
     // Every explosion before it does anything, harmless ones too (MechWarfare.h: an EMP blast stuns machines and turrets).
     // Drums lying about (Oil.h): the first one a shot's way this step meets, and what it does to it.
     void setBarrels(std::function<bool(float, float, float, float, float, float, float&, Entity&)> test, std::function<void(Entity, float)> hit) {
@@ -661,6 +765,12 @@ public:
     // with melee stops turning at its swing's hit and stays as it struck through the recovery. On by default.
     bool recoveryTurnLock() const { return recoveryTurnLock_; }
     void setRecoveryTurnLock(bool on) { recoveryTurnLock_ = on; }
+    // Moving while attacking (sneed 2026-12-27, SetCombatOptionsCommand): the player's grounded attacks only. Off by default.
+    SwingMove swingMove() const { return swingMove_; }
+    void setSwingMove(SwingMove mode) { swingMove_ = mode; }
+    // The timed parry (sneed 2026-12-29, SetCombatOptionsCommand; docs/design/parry.md), for everybody. On by default.
+    bool parryAllowed() const { return parryAllowed_; }
+    void setParryAllowed(bool on) { parryAllowed_ = on; }
     int rollStepsLeft(Entity pawn) const;
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
@@ -710,6 +820,9 @@ public:
     // `amount` times StructureDamageRules' factor off it (sneed 2026-11-20: melee whole, shots half; docs/design/
     // structure-damage.md). Destroys what reaches 0. Returns the hit points taken (0 for something that can't be hurt).
     int damageStruck(const TraceHit& hit, float amount, bool melee);
+    // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
+    // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
+    bool hurtPlant(CellPos c, int damage, float fromX, float fromY);
     // Breaks the glass of a window wall at (x, y, z), `by` who or what did it (docs/design/windows.md). Event
     // WindowBroken. False if it has no window or the glass is already gone.
     bool breakWindow(Entity wall, float x, float y, float z, Entity by = kNoEntity);
@@ -773,6 +886,8 @@ public:
     bool hurtPawn(Entity pawn, DefId damageType, float amount, Rng& rng);
     // Takes the hit points off the pieces `result.wear` names; a piece at none is destroyed.
     void wearApparel(Entity pawn, const PawnHitResult& result);
+    // Leaves the hit's hole, slash or burn in every worn piece it went through (ClothMarks.h).
+    void tearClothes(Entity pawn, const PawnHitResult& result);
     // A raised shield took `amount` of a blow by its holder's guard (Elden Ring style melee, souls-combat.md): it wears
     // as for a blow it caught (1 hit point per absorbDivisor points) and ShieldBlocked goes out ("stopped" when `all`).
     void shieldTakes(Entity pawn, Entity shield, float amount, bool all, uint64_t seed);
@@ -818,12 +933,14 @@ public:
     bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    // trace() on one level only, never through the lair's mouth.
+    TraceHit traceOn(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn, CellPos skipCell, bool pawns,
+                     const DrawnAim* drawn, bool trees, const std::vector<Entity>* only, bool world) const;
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
+    SwingMove swingMove_{};         // the same (Off)
+    bool parryAllowed_ = true;     // the same
     bool dualWieldAllowed_ = false;
-    // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
-    // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.
-    bool hurtPlant(CellPos c, int damage, float fromX, float fromY);
     Things& things_;
     Map& map_;
     HealthSystem& health_;
@@ -832,23 +949,34 @@ private:
     std::unique_ptr<ApparelStats> apparelStats_;
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
-    std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
+    std::function<void(const Projectile&)> overEdge_;
+    std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
     std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
+    std::function<BeltResult(const BeltHit&)> beltTest_;
+    std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> bubbleTest_;
     std::function<void(const AirHit&)> airHit_;
     std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;
+    std::function<bool(Entity)> winged_;
     std::function<bool(Entity, std::string*)> rollGate_;
     std::function<bool(Entity, float&, float&)> rollFacing_;
     std::function<bool(Entity, std::string*)> guardGate_;
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
+    void hurtRock(CellPos c, int damage);
+    void shootRock(const TraceHit& hit, const Projectile& p, float amount);
+    void blastRock(const Explosion& ex, float rockFactor, const std::function<float(float)>& falloff);
+    Mineables* rock_ = nullptr;
+    Map* rockMap_ = nullptr;
     const TraitBook* traits_ = nullptr;
+    PhysiqueRules physique_;
     const TalentSystem* talents_ = nullptr;
     const InspirationSystem* inspirations_ = nullptr;
     std::function<void(Entity)> beforeDestroy_;
@@ -893,6 +1021,7 @@ private:
     void dropTwoHandersOfOneArmed();
     void stepKicks();
     void stepSwitches();
+    void stepHands();
     void stepOffhands();  // lets go of an off-hand weapon that can no longer be dual wielded
 };
 
