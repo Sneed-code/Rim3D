@@ -113,6 +113,7 @@ class Lessons:
             self.droppedResult(path)
             self.weakInHeader(path)
             self.deafLook(path)
+            self.viewReset(path)
         self.worldSubsystem()
         self.unknownType()
         self.newInclude()
@@ -173,6 +174,13 @@ class Lessons:
             return
         for m in re.finditer(r"->SetControlRotation\(", self.code[path]):
             self.report(path, lineOf(self.code[path], m.start()), "deaf-look", "the player's body ignores the controller's rotation: turn it with GetBody()->Look(yaw by, pitch by)")
+
+    def viewReset(self, path):
+        """r.ResetViewState with the renderer still drawing from what it frees: an engine assertion (insectlair, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r'ConsoleCommand\(\s*TEXT\("r\.ResetViewState', self.files[path]):
+            if "FlushRenderingCommands();" not in code[max(0, m.start() - 200):m.start()]:
+                self.report(path, lineOf(code, m.start()), "view-reset", "FlushRenderingCommands() right before it, or the game can crash")
 
     def weakInHeader(self, path):
         """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
