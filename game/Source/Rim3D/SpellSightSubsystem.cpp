@@ -14,6 +14,7 @@
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "InsectLairSubsystem.h"
 #include "MindArtData.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -119,6 +120,7 @@ bool USpellSightSubsystem::EnsureScene()
 	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("SpellSightRoot"));
 	Holder->SetRootComponent(Root);
 	Root->RegisterComponent();
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	Picture = NewObject<UPostProcessComponent>(Holder);
 	Picture->bUnbound = true;
 	Picture->bEnabled = false;
