@@ -24,10 +24,9 @@
   "trans": 0.0
  },
  "AV_PAINT": {
-  "base": false,
-  "grime": 0.22,
-  "kind": "scan_mat",
-  "metal": 0.25,
+  "coat": 1.0,
+  "film": 1.0,
+  "kind": "lacquer",
   "name": "AV_PAINT",
   "palette": [
    [
@@ -64,19 +63,23 @@
     0.12,
     0.2,
     0.16
+   ],
+   [
+    0.02,
+    0.19,
+    0.22
+   ],
+   [
+    0.42,
+    0.13,
+    0.03
+   ],
+   [
+    0.17,
+    0.05,
+    0.16
    ]
-  ],
-  "rough": 0.34,
-  "sid": "painted_concrete_02",
-  "spec": 0.4,
-  "strength": 0.12,
-  "tile": 1.7,
-  "tint": [
-   1.15,
-   1.13,
-   1.1
-  ],
-  "worn": 0.74
+  ]
  },
  "AV_TYRE": {
   "base": false,
@@ -1048,6 +1051,19 @@
   "name": "KD_Aluminium",
   "nor": "T_KD_Aluminium_Normal.jpg",
   "orm": "T_KDC_Aluminium_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "KD_Basalt": {
+  "diff": "T_KD_Basalt_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "KD_Basalt",
+  "nor": "T_KD_Basalt_Normal.jpg",
+  "orm": "T_KD_Basalt_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5

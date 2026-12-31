@@ -1151,8 +1151,43 @@ def shack():
 
 def pavement():
     m = Mesh()
-    m.box(-.5, .5, 0, .16, 0, .125, "KERB")
-    m.box(-.5, .5, .16, 2.52, 0, .115, "PAVING")
+    b = .022
+    for (ya, za), (yb, zb) in zip(((0, 0), (0, .125 - b), (b, .125), (.16, .125)), ((0, .125 - b), (b, .125), (.16, .125), (.16, .115))):  # its edge is worn round
+        m.face([(-.5, ya, za), (.5, ya, za), (.5, yb, zb), (-.5, yb, zb)], "KERB")
+    for x, turn in ((-.5, -1), (.5, 1)):
+        m.face([(x, *q) for q in ((0, 0), (.16, 0), (.16, .125), (b, .125), (0, .125 - b))][::turn], "KERB")
+    m.box(-.5, .5, .16, 2.52, 0, .115, "PAVING", skip="-y")
+    return m
+
+
+def pavement_end(way):
+    """Where a pavement stops at another street: the kerb swings in a quarter circle and drops to a finger's height, with studs for the feet of
+    those who cannot see. Two that meet at a corner make one round corner. way 1: it ends at +x."""
+    m = Mesh()
+    n = max(2, 10 >> detail.LOD)
+    top = lambda t: .02 + .105 * (1 - min(1, max(0, (t - .08) / .84)) ** 2 * (3 - 2 * min(1, max(0, (t - .08) / .84))))
+    ring = lambda r, a: (r * math.sin(a), 1 - r * math.cos(a))
+    put = lambda pts, mat, smooth=False: m.face([(way * (x - .5), y, z) for x, y, z in (pts if way > 0 else pts[::-1])], mat, smooth=smooth)
+    arcs = [math.pi / 2 * i / n for i in range(n + 1)]
+    lines = [[(*ring(1, a), -.03), (*ring(1, a), top(math.sin(a)) - .016), (*ring(.98, a), top(math.sin(a))), (*ring(.84, a), top(.84 * math.sin(a))), (*ring(.84, a), top(.84 * math.sin(a)) - .008)] for a in arcs]
+    lines.append([(1, 2.52, -.03), (1, 2.52, .004), (.98, 2.52, .02), (.84, 2.52, top(.84)), (.84, 2.52, top(.84) - .008)])
+    for p, q in zip(lines, lines[1:]):
+        for k in range(4):
+            put([p[k], q[k], q[k + 1], p[k + 1]], "KERB")
+    flat = lambda x, y: (x, y, top(x) - .008)
+    xs = [.84 * math.sin(a) for a in arcs]
+    for a, c, x0, x1 in zip(arcs, arcs[1:], xs, xs[1:]):
+        put([flat(*ring(.84, a)), flat(*ring(.84, c)), flat(x1, 2.52), flat(x0, 2.52)], "PAVING")
+    put([(0, 2.52, 0), (0, 2.52, top(0) - .008), (.84, 2.52, top(.84) - .008), (.84, 2.52, 0)], "PAVING")
+    if detail.LOD < 2:
+        k = 8 if detail.LOD == 0 else 4
+        for i in range(6):
+            for j in range(18):
+                x, y = .42 + .066 * i, 1.12 + .072 * j
+                rim = [[(x + r * math.cos(math.tau * w / k), y + r * math.sin(math.tau * w / k), flat(x, y)[2] + h) for w in range(k)] for r, h in ((.017, -.002), (.0105, .006))]
+                for w in range(k):
+                    put([rim[0][w], rim[0][(w + 1) % k], rim[1][(w + 1) % k], rim[1][w]], "KERB")
+                put(rim[1], "KERB")
     return m
 
 
@@ -1348,7 +1383,7 @@ def all_pieces():
         "DX_PipeV": lambda: pipe(.055, .014), "DX_PipeBig": lambda: pipe(.13, .025), "DX_PipeH": lambda: pipe(.09, .02, True),
         "DX_StallFrame": stall_frame, "DX_PlankTable": lambda: table("plank"), "DX_MetalTable": lambda: table("metal"), "DX_Bar": lambda: table("bar"),
         "DX_ProduceBox": produce_box, "DX_FoldedCloth": folded_cloth, "DX_Bulb": bulb, "DX_BasketLamp": basket_lamp, "DX_PaperLantern": paper_lantern,
-        "DX_BladeSign": blade_sign, "DX_Steam": steam, "DX_Shack": shack, "DX_Pavement": pavement, "DX_Drain": drain, "DX_StreetLamp": lamp,
+        "DX_BladeSign": blade_sign, "DX_Steam": steam, "DX_Shack": shack, "DX_Pavement": pavement, "DX_PavementEnd_A": lambda: pavement_end(1), "DX_PavementEnd_B": lambda: pavement_end(-1), "DX_Drain": drain, "DX_StreetLamp": lamp,
         "DX_UtilityPole": pole, "DX_Barrier": barrier, "TR_Car": car, "DX_CageLamp": cage_lamp, "DX_Planter": planter, "DX_MarketHall": landmarks.market_hall, "DX_Shell": lambda: unit("FINISH"), "HW_NoiseWallPanel": noise_panel,
     }
 

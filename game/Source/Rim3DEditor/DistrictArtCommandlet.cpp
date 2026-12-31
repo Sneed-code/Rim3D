@@ -715,6 +715,64 @@ namespace
 		return Material;
 	}
 
+	// Paint of cars and scooters under a clear coat (materials.py, lacquer, has the same sums). Dirt has its causes: spray from the wheels low down,
+	// dust on what faces up, spotted by rain, chips on rubbed edges.
+	const TCHAR* const DistrictArtLacquerCode = TEXT(
+		DISTRICT_ART_NOISE
+		"float3 p = Position / 100.0; float3 n = normalize(Normal); float years = saturate(lerp(0.12, 1.25, Wear)) * Film;\n"
+		"float fw = max(length(ddx(p)), length(ddy(p)));\n"
+		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
+		"float3 c = paints[(int)fmod(round(Style), max(Colours, 1.0))] * Vertex.rgb * (0.9 + 0.2 * Noise.Rough(p * 0.6));\n"
+		"float mist = (1.0 - smoothstep(0.18, 0.8, p.z - GroundZ + 0.35 * (Noise.Rough(p * 2.6) - 0.5))) * (0.35 + 0.65 * Noise.Rough(p * 9.0)) * years;\n"
+		"float dust = smoothstep(0.45, 0.95, n.z) * (0.3 + 0.7 * smoothstep(0.35, 0.7, Noise.Rough(p * 5.0))) * years;\n"
+		"float spots = smoothstep(0.62, 0.7, Noise.Value(p * 38.0)) * dust * saturate(1.5 - fw / 0.012);\n"
+		"float chip = step(0.74, Age) * step(Age, 0.86) * smoothstep(0.6, 0.66, Noise.Rough(p * 17.0)) * years;\n"
+		"c = lerp(c, float3(0.13, 0.115, 0.095), mist * 0.55); c = lerp(c, float3(0.3, 0.28, 0.25), dust * 0.12); c = lerp(c, float3(0.2, 0.19, 0.18), chip * 0.85);\n"
+		"float peel = saturate(1.5 - fw / 0.012) * 0.012;\n"
+		"OutNormal = normalize(n + (float3(Noise.Value(p * 30.0), Noise.Value(p * 30.0 + 7.0), Noise.Value(p * 30.0 + 13.0)) - 0.5) * peel);\n"
+		"OutRough = saturate(0.36 + 0.3 * mist); OutMetal = 0.35 * (1.0 - mist) * (1.0 - chip);\n"
+		"OutCoat = 1.0 - chip; OutCoatRough = saturate(0.05 + 0.42 * mist + 0.13 * dust + 0.15 * spots);\n"
+		"return saturate(c);\n");
+
+	UMaterial* DistrictArtLacquerMaster()
+	{
+		UMaterial* Material = DistrictArtMaster(TEXT("M_DistrictLacquer"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->bTangentSpaceNormal = false;
+		Material->SetShadingModel(MSM_ClearCoat);
+		FDistrictArtCode Code(Material, TEXT("District lacquer"), DistrictArtLacquerCode, -1500);
+		Code.Add(TEXT("Position"), DistrictArtNode<UMaterialExpressionWorldPosition>(Material, -1000, Code.Row));
+		Code.Add(TEXT("Normal"), DistrictArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
+		Code.Add(TEXT("Vertex"), DistrictArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row));
+		Code.Add(TEXT("Age"), DistrictArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row), 4);  // its alpha
+		for (int32 I = 0; I < DistrictArtColours; ++I)
+		{
+			Code.Vector(*FString::Printf(TEXT("Paint%d"), I), FLinearColor::White);
+		}
+		Code.Scalar(TEXT("Colours"), 1.0f);
+		Code.Scalar(TEXT("Film"), 1.0f);
+		Code.Scalar(TEXT("GroundZ"), 0.0f);
+		Code.Data(TEXT("Style"), 1, 0.0f);
+		Code.Data(TEXT("Wear"), 4, 0.6f);
+		Code.Output(TEXT("OutRough"), CMOT_Float1);
+		Code.Output(TEXT("OutMetal"), CMOT_Float1);
+		Code.Output(TEXT("OutCoat"), CMOT_Float1);
+		Code.Output(TEXT("OutCoatRough"), CMOT_Float1);
+		Code.Output(TEXT("OutNormal"), CMOT_Float3);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutMetal"), MP_Metallic);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutCoat"), MP_CustomData0);  // clear coat
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutCoatRough"), MP_CustomData1);  // its roughness
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutNormal"), MP_Normal);
+		UMaterialEditingLibrary::ConnectMaterialProperty(DistrictArtBites(Material), TEXT(""), MP_OpacityMask);
+		return Material;
+	}
+
 	// The roadway (materials.py, road, has the same sums). Bitumen is never one sheet: coarse chippings, older cracked stretches, squares cut out and
 	// filled again, trenches of pipe layers, cracks and the black seams they were sealed with, ruts polished by wheels, oil between them, wet gutters.
 	// All of it by the place in the world, so strips, crossings and the paint on them agree. Wide (instance number 1) is the strip's own width, 0 where
@@ -876,24 +934,57 @@ namespace
 		"  bool part = ts < t && (rim || Noise.Hash(float3(post, storey, 4.0)) < 0.25); if (part) { t = ts; }\n"
 		"  float3 hit = float3(at.x, y0, 0.0) + d * t; float zone = floor(field * 0.5);\n"
 		"  float hz = Noise.Hash(float3(zone, storey, house)); float burn = h1 < 0.26 ? 0.75 + 0.35 * hz : (hz < 0.24 ? 0.55 + 0.5 * h3 : 0.0);\n"
+		// What the room is for: 0 desks, 1 a long table under a line of light, 2 racks of machines in the dark, 3 a lounge.
+		"  float hk = Noise.Hash(float3(zone, storey, house + 3.0)); int use = hk < 0.46 ? 0 : (hk < 0.64 ? 1 : (hk < 0.76 ? 2 : 3)); float led = 0.0;\n"
 		"  float fine = saturate(1.6 - 6.0 * max(fwidth(at.x), fwidth(at.y))); float glow = 0.0; float skin = 0.5; float3 stain = 1.0;\n"
 		"  float3 tenant[6] = {float3(0.9, 0.88, 0.84), float3(0.35, 0.5, 0.62), float3(0.72, 0.3, 0.2), float3(0.86, 0.68, 0.4), float3(0.4, 0.52, 0.42), float3(0.8, 0.8, 0.86)}; float3 own = tenant[(int)(h3 * 5.99)];\n"
-		"  if (part) { skin = hit.y < 1.0 ? 0.42 : 0.6; stain = lerp(1.0, own, 0.5); if (frac(hit.z / 1.2) < 0.05) { skin = 0.2; } }\n"
+		"  if (part) { skin = hit.y < 1.0 ? 0.26 : 0.4; stain = lerp(1.0, own, 0.6); if (frac(hit.z / 1.2) < 0.05) { skin = 0.2; } }\n"
 		"  else if (tz < tw && d.y > 0.0) {\n"
 		"    float2 cell = h2 < 0.5 ? float2(1.5, 2.4) : float2(3.0, 1.5); float2 q = frac(float2(hit.x + 0.75, hit.z + 0.3) / cell); float2 lamp = h2 < 0.5 ? float2(0.16, 0.74) : float2(0.62, 0.1);\n"
 		"    float in_ = step(abs(q.x - 0.5), lamp.x * 0.5) * step(abs(q.y - 0.5), lamp.y * 0.5) * step(0.09, Noise.Hash(float3(floor(float2(hit.x + 0.75, hit.z + 0.3) / cell), storey)));\n"
-		"    glow = lerp(lamp.x * lamp.y, in_, fine) * 3.0; skin = 0.4 - 0.1 * fine * step(min(frac(hit.x / 0.6), frac(hit.z / 0.6)), 0.04);\n"
-		"  } else if (tz < tw) { skin = 0.13 + 0.05 * step(0.5, frac((floor(hit.x / 0.6) + floor(hit.z / 0.6)) * 0.5)); }\n"
+		"    glow = lerp(lamp.x * lamp.y, in_, fine) * (use == 0 ? 3.4 : (use == 1 ? 1.2 : (use == 2 ? 0.25 : 0.5))); skin = 0.24 - 0.08 * fine * step(min(frac(hit.x / 0.6), frac(hit.z / 0.6)), 0.04);\n"
+		"  } else if (tz < tw) {\n"
+		"    float2 pool_ = cos(float2(hit.x / 1.5, hit.z / 2.4) * 6.2832) * 0.5 + 0.5; skin = (0.1 + 0.04 * step(0.5, frac((floor(hit.x / 0.6) + floor(hit.z / 0.6)) * 0.5))) * (0.5 + 1.1 * pool_.x * pool_.y);\n"
+		"  }\n"
 		"  else {\n"
-		"    float bay = floor((hit.x + slip) / 3.0); float hb = Noise.Hash(float3(bay, storey, 7.0)); float bx = frac((hit.x + slip) / 3.0) * 3.0; skin = 0.55; stain = own;\n"
-		"    if (hb < 0.3 && abs(bx - 1.5) < 0.55 && hit.y < 2.2) { skin = abs(bx - 1.5) > 0.49 ? 0.8 : 0.16; }\n"
+		"    float bay = floor((hit.x + slip) / 3.0); float hb = Noise.Hash(float3(bay, storey, 7.0)); float bx = frac((hit.x + slip) / 3.0) * 3.0; skin = 0.38; stain = own;\n"
+		"    if (use == 2) { skin = 0.05 + 0.05 * step(0.12, frac(hit.y / 0.3)); }\n"
+		"    else if (hb < 0.3 && abs(bx - 1.5) < 0.55 && hit.y < 2.2) { skin = abs(bx - 1.5) > 0.49 ? 0.8 : 0.16; }\n"
 		"    else if (hb < 0.52 && bx > 0.4 && bx < 2.6 && hit.y < 2.1) { skin = 0.12 + 0.5 * Noise.Hash(float3(floor(bx / 0.13), floor(hit.y / 0.35), hb * 50.0)); if (frac(hit.y / 0.35) < 0.1) { skin = 0.1; } }\n"
 		"    else if (hb > 0.86 && abs(bx - 1.5) < 1.0 && abs(hit.y - 1.6) < 0.55) { glow = 0.9 * fine; stain = float3(0.35, 0.75, 1.0); }\n"
 		"  }\n"
 		// What stands in the room, nearest last: desks and screens, people, the columns behind the glass.
-		"  float dim = 1.0 / (1.0 + 0.012 * hit.z * hit.z);\n"
+		"  float dim = 1.0 / (1.0 + 0.02 * hit.z * hit.z);\n"
+		// Light falls from the ceiling: brightest at head height below each lamp, dark under the ceiling, along the floor and in the corners.
+		"  if (part || (tw <= tz && glow == 0.0)) {\n"
+		"    float run = part ? hit.z / 2.4 : (hit.x + slip) / 1.5; float corner = part ? min(hit.z, deep - hit.z) : 1.5;\n"
+		"    skin *= lerp(0.45, 1.25, smoothstep(0.0, 2.1, hit.y)) * (1.0 - 0.6 * smoothstep(2.3, 3.15, hit.y)) * (0.72 + 0.4 * cos(run * 6.2832)) * lerp(0.6, 1.0, smoothstep(0.0, 0.7, corner));\n"
+		"  }\n"
 		"  for (int k = 1; k >= 0; k--) {\n"
 		"    float w = 1.7 + 2.3 * k; if (w / d.z > t) { continue; } float2 q = float2(at.x, y0) + d.xy * w / d.z; float cell = floor((q.x + slip) / 1.7); float hd = Noise.Hash(float3(cell, storey, 9.0 + k)); float2 f = float2(frac((q.x + slip) / 1.7) * 1.7 - 0.85, q.y);\n"
+		"    \n"
+		"    if (use == 1) {\n"
+		"      float mx_ = frac((q.x + 3.0) / 6.0) * 6.0 - 3.0; float seat = frac(q.x / 0.75) * 0.75 - 0.375;\n"
+		"      if (k == 1 && abs(mx_) < 2.1 && abs(q.y - 2.28) < 0.035) { skin = 0.3; glow = 3.2; stain = float3(1.0, 0.86, 0.66); }\n"
+		"      if (abs(mx_) < 2.2 && (abs(q.y - 0.73) < 0.035 || (q.y < 0.7 && abs(abs(mx_) - 1.5) < 0.08))) { skin = q.y > 0.7 ? 0.45 : 0.08; glow = 0.0; stain = float3(1.0, 0.72, 0.48); }\n"
+		"      if (abs(mx_) < 2.0 && hd < 0.75 && length(float2(seat / 0.23, (q.y - 0.72) / 0.36)) < 1.0) { skin = 0.06; glow = 0.0; stain = 1.0; }\n"
+		"      continue;\n"
+		"    }\n"
+		"    if (use == 2) {\n"
+		"      float rx_ = frac((q.x + slip) / 1.5) * 1.5; if (rx_ < 1.25 && q.y < 2.15 && q.y > 0.05) {\n"
+		"        float2 unit = float2(rx_ / 0.05, q.y / 0.09); float lamp2 = Noise.Hash(float3(floor(unit), cell + 31.0)); skin = 0.05 + 0.07 * step(0.2, frac(unit.y)); glow = 0.0; stain = float3(0.7, 0.85, 1.0);\n"
+		"        led = lamp2 < 0.09 && rx_ > 0.1 && rx_ < 1.1 ? 1.6 * fine * step(0.35, frac(unit.x)) * step(0.45, frac(unit.y)) : 0.0; if (led > 0.0) { glow = led; stain = lamp2 < 0.055 ? float3(0.25, 1.0, 0.6) : (lamp2 < 0.08 ? float3(0.3, 0.6, 1.0) : float3(1.0, 0.45, 0.12)); }\n"
+		"      }\n"
+		"      continue;\n"
+		"    }\n"
+		"    if (use == 3) {\n"
+		"      float lx = frac((q.x + slip) / 3.0) * 3.0 - 1.5; float hl = Noise.Hash(float3(floor((q.x + slip) / 3.0), storey, 41.0 + k));\n"
+		"      if (hl < 0.55 && q.y < 0.82 && abs(lx) < 1.0 && (q.y < 0.44 || abs(lx) > 0.8 || q.y > 0.5)) { skin = q.y < 0.1 ? 0.03 : (q.y < 0.44 ? 0.2 : 0.3); glow = 0.0; stain = own; }\n"
+		"      float leaf_ = length(float2((lx - 0.2) / 0.55, (q.y - 1.35) / 0.8)) + 0.9 * (Noise.Value(float3(q.x * 9.0, q.y * 7.0, storey)) - 0.5);\n"
+		"      if (hl > 0.62 && (leaf_ < 0.85 || (abs(lx - 0.2) < 0.2 && q.y < 0.5))) { skin = q.y < 0.5 ? 0.12 : 0.1 + 0.12 * Noise.Value(float3(q.x * 14.0, q.y * 14.0, 3.0)); glow = 0.0; stain = q.y < 0.5 ? float3(1, 0.9, 0.8) : float3(0.45, 0.8, 0.35); }\n"
+		"      if (hl < 0.4 && length(float2(lx + 1.2, q.y - 1.75)) < 0.17) { skin = 0.4; glow = 2.6; stain = float3(1.0, 0.7, 0.4); }\n"
+		"      continue;\n"
+		"    }\n"
 		"    if (h2 > 0.82 || hd > 0.8) { continue; }\n"
 		"    if (f.y < 0.76 && (f.y > 0.7 || abs(f.x) > 0.78 || f.y < 0.62 && abs(f.x - 0.4) < 0.24)) { skin = f.y > 0.7 ? 0.55 : 0.2; glow = 0.0; stain = 1.0; }\n"
 		"    if (abs(f.x + 0.12) < 0.32 && abs(f.y - 1.06) < 0.19) { bool edge = abs(f.x + 0.12) > 0.3 || abs(f.y - 1.06) > 0.17; skin = 0.05; glow = edge || hd > 0.45 ? 0.0 : 0.7; stain = hd < 0.2 ? float3(0.5, 0.75, 1.0) : float3(0.8, 0.9, 1.0); }\n"
@@ -902,12 +993,14 @@ namespace
 		"  { float w = 1.05; float2 q = float2(at.x, y0) + d.xy * w / d.z; float hp = Noise.Hash(float3(floor((q.x + slip) / 5.0), storey, 12.0)); float fx = frac((q.x + slip) / 5.0) * 5.0 - 1.0 - 3.0 * frac(hp * 37.0);\n"
 		"    if (hp < 0.2 && w / d.z < t && (length(float2(fx / 0.24, (q.y - 1.12) / 0.42)) < 1.0 || length(float2(fx, q.y - 1.66)) < 0.115 || (abs(abs(fx) - 0.09) < 0.075 && q.y < 0.95 && q.y > 0.0))) { skin = 0.09 + 0.2 * step(1.5, q.y); glow = 0.0; stain = lerp(float3(1.0, 0.8, 0.65), own, step(q.y, 1.5)); }\n"
 		"    float2 c = float2(at.x, y0) + d.xy * 0.75 / d.z; float col = abs(abs(frac((c.x + 3.0) / 6.0) - 0.5) - 0.5) * 6.0; if (col < 0.28 && 0.75 / d.z < t) { skin = 0.5 * sqrt(saturate(1.0 - col * col / 0.09)) + 0.08; glow = 0.0; stain = 1.0; } }\n"
-		"  float hs = Noise.Hash(float3(floor((x0 + 60.0) / 1.5), storey, 14.0)); float shut = step(hs, 0.3) * step(3.15 - 2.6 * frac(hs * 31.0), y0);\n"
-		"  float3 lampHue = h3 < 0.55 ? float3(0.86, 0.94, 1.0) : (h3 < 0.86 ? float3(1.0, 0.86, 0.66) : (h3 < 0.95 ? float3(1.0, 0.66, 0.36) : float3(0.55, 1.0, 0.86)));\n"
+		"  float hs = Noise.Hash(float3(floor((x0 + 60.0) / 1.5), storey, 14.0)); float shut = step(hs, use == 2 ? 0.0 : 0.2) * step(3.15 - 2.3 * frac(hs * 31.0), y0);\n"
+		// Slats, a finger apart, let the room through; far off they fade to their mean.
+		"  float slat = frac(y0 / 0.055); shut *= lerp(0.72, step(0.26, slat), fine); float shutTone = lerp(0.62, 0.3 + 0.7 * slat, fine) * (0.4 + 0.6 * y0 / 3.15);\n"
+		"  float3 lampHue = use == 3 ? float3(1.0, 0.74, 0.46) : use == 2 ? float3(0.6, 0.8, 1.0) : h3 < 0.55 ? float3(0.86, 0.94, 1.0) : (h3 < 0.86 ? float3(1.0, 0.86, 0.66) : (h3 < 0.95 ? float3(1.0, 0.66, 0.36) : float3(0.55, 1.0, 0.86)));\n"
 		// Coated glass: every tower its own tint, so a dark floor is blue, bronze or grey and never black paper.
 		"  float3 coat = Tone < 0.3 ? float3(0.72, 0.88, 1.0) : (Tone < 0.5 ? float3(0.7, 1.0, 0.93) : (Tone < 0.72 ? float3(0.92, 0.94, 0.96) : float3(1.0, 0.82, 0.62)));\n"
-		"  float3 seen = stain * (skin * dim * 0.36 + glow); seen = lerp(seen, float3(0.5, 0.48, 0.44) * (0.5 + 0.3 * y0 / 3.15), shut * 0.85);\n"
-		"  hue = seen * lampHue * coat; shade = 1.0; bright = burn * step(-0.5, Lit); base = lerp(stain * skin, float3(0.6, 0.58, 0.54), shut) * coat * 0.34 / (1.0 + 0.16 * hit.z * hit.z * (1.0 - shut));\n"
+		"  float3 seen = stain * (skin * dim * 0.36 + glow); seen = lerp(seen, float3(0.3, 0.27, 0.22) * shutTone, shut * 0.92);\n"
+		"  hue = seen * lampHue * coat; shade = 1.0; bright = burn * step(-0.5, Lit); base = lerp(stain * skin, float3(0.4, 0.38, 0.34) * shutTone, shut) * coat * 0.34 / (1.0 + 0.16 * hit.z * hit.z * (1.0 - shut));\n"
 		"  base = max(base, coat * float3(0.012, 0.014, 0.018)); film = 0.35 * smoothstep(0.5, 0.8, Noise.Rough(p * float3(1.7, 1.7, 0.25)));\n"
 		"}\n"
 		// Panes of a shed or a works, from the place in the world: through dust into a dim hall with posts, stacked goods and the
@@ -1472,6 +1565,7 @@ namespace
 		UMaterial* Screen = nullptr;
 		UMaterial* Advert = nullptr;
 		UMaterial* Road = nullptr;
+		UMaterial* Lacquer = nullptr;
 		int32 Failures = 0;
 
 		UTexture2D* Texture(const FString& Scan, const TCHAR* Map)
@@ -1560,7 +1654,8 @@ namespace
 		const bool bGlow = bLamp || Kind == TEXT("lit_window") || Kind == TEXT("tower_glass") || Kind == TEXT("hall_window") || Kind == TEXT("office_window") || Kind == TEXT("dial_glass") || Kind == TEXT("glow") || Kind == TEXT("flame") || Kind == TEXT("light_panel");
 		const bool bMist = Kind == TEXT("steam") || Kind == TEXT("mist_bank");
 		const bool bGlass = Kind == TEXT("clear_glass");
-		UMaterial* const Master = bGlass ? Look.Glass : bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : Look.Surface));
+		const bool bLacquer = Kind == TEXT("lacquer");
+		UMaterial* const Master = bLacquer ? Look.Lacquer : bGlass ? Look.Glass : bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : Look.Surface));
 		UMaterialInstanceConstant* const Out = Look.Instance(Slot, Master);
 		if (!Out)
 		{
@@ -1604,6 +1699,10 @@ namespace
 		else if (bGlass)
 		{
 			Set(TEXT("Roughness"), DistrictArtNumberField(Row, TEXT("rough"), 0.06f));
+		}
+		else if (bLacquer)
+		{
+			Set(TEXT("Film"), DistrictArtNumberField(Row, TEXT("film"), 1.0f));
 		}
 		else if (Kind == TEXT("leaf"))
 		{
@@ -1968,7 +2067,8 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	Look.Screen = DistrictArtScreenMaster(Diff, Rough, Normal);
 	Look.Advert = DistrictArtAdvertMaster(Diff);
 	Look.Road = DistrictArtRoadMaster(Diff, Rough, Normal);
-	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen, Look.Advert, Look.Road})
+	Look.Lacquer = DistrictArtLacquerMaster();
+	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen, Look.Advert, Look.Road, Look.Lacquer})
 	{
 		if (!Master)
 		{

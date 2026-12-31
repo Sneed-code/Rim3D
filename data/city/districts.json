@@ -255,7 +255,8 @@
   {"old": ["CC_TreeGrate"], "by": "CC_TreeGrate", "with": "RD_Tree_Guard", "withShare": 0.4, "withZ": 0.05},
   {"old": ["SR_AC_A"], "by": "RD_AC_Unit_Wall", "y": -0.2},
   {"old": ["trashbag", "UR_Bags", "SR_BagPile"], "by": "RD_Trash_Bags"},
-  {"old": ["power_box_01", "utility_box_01"], "by": "RD_Cabinet_Utility"}
+  {"old": ["power_box_01", "utility_box_01"], "by": "RD_Cabinet_Utility"},
+  {"old": ["SR_Scooter"], "any": {"NC_Scooter_A": 3, "NC_Scooter_B": 1.6, "NC_Scooter_C": 1.8, "NC_Scooter_D": 1.4}}
  ],
  "furniture": [
   {"what": ["RD_BusShelter"], "every": [110, 190], "at": 1.4, "room": 2.4, "lit": true, "light": "tube", "lightZ": 2.3, "kelvin": 3400, "watts": 30, "narrowest": 11, "people": ["stand", "chat"], "notIn": ["crown_centre", "highgarden"]},
@@ -311,14 +312,15 @@
     {"what": {"SM_FlameTree_grown_0": 1, "SM_CoconutPalm_grown_1": 1}, "every": [20, 40], "at": 0.9, "room": 0.8, "spin": true, "size": [0.6, 0.9], "narrowest": 8}
    ],
    "raised": {
-    "slabs": {"NC_DeckSlab_A": 5, "NC_DeckSlab_B": 3, "NC_DeckSlab_Light": 1.5, "NC_DeckSlab_Tree": 1},
+    "slabs": {"NC_DeckSlab_A": 5, "NC_DeckSlab_B": 3, "NC_DeckSlab_Light": 1.5, "NC_DeckSlab_Tree": 1, "NC_DeckSlab_Hatch": 0.25},
     "rails": {"NC_DeckEdge": 3, "NC_DeckEdge_Planter": 1},
     "corner": "NC_DeckEdge_Corner",
     "columns": ["NC_DeckColumn", "NC_DeckColumn_Y"], "hung": ["NC_SignSoft_00", "NC_SignSoft_01", "NC_SignSoft_02", "NC_SignSoft_03"], "hungShare": 0.12,
     "folk": 2.4,
     "rim": [
      {"what": ["NC_StreetPillar"], "at": 0.9, "room": 0.6, "share": 0.35, "lit": true, "light": "tube", "lightZ": 3.0, "watts": 60},
-     {"what": ["CC_Bench"], "at": 0.8, "room": 1.0, "share": 0.3, "people": ["sit"]}
+     {"what": ["CC_Bench"], "at": 0.8, "room": 1.0, "share": 0.3, "people": ["sit"]},
+     {"what": ["NC_DeckDrain"], "at": 1.95, "room": 0.24, "along": 2.9, "flat": true}
     ],
     "fill": [
      {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": 14, "room": 1.8, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"]},
@@ -327,7 +329,17 @@
      {"what": {"NC_DeckGrove": 1}, "every": 24, "room": 2.1, "share": 0.7, "lit": true, "tree": 0.74},
      {"what": {"NC_DeckArt": 0.6, "NC_DeckBasin": 1.2, "NC_DeckShrine": 0.8}, "every": 23, "room": 2.6, "share": 0.75, "lit": true},
      {"what": {"NC_DeckPavilion": 1, "NC_Screen_Pillar": 1.5, "NC_Screen_Projector": 0.35}, "every": 26, "room": 3.1, "share": 0.6, "lit": true},
-     {"what": {"NC_StreetSeats": 3, "NC_StreetArcade": 1, "NC_Screen_Street": 2}, "every": 12, "room": 1.6, "share": 0.6, "people": ["sit"]}
+     {"what": {"NC_StreetSeats": 3, "NC_StreetArcade": 1, "NC_Screen_Street": 2}, "every": 12, "room": 1.6, "share": 0.6, "people": ["sit"]},
+     {"what": {"NC_DeckBench_A": 1.4, "NC_DeckBench_B": 1}, "by": ["NC_DeckSlab_Tree", "NC_DeckGrove", "NC_DeckBasin", "NC_DeckArt"], "at": 4.1, "room": 2.1, "turn": 180, "share": 0.7, "lit": true, "people": ["sit"]},
+     {"what": {"NC_DeckMend_A": 1}, "by": ["NC_DeckSlab_Tree", "NC_DeckGrove"], "at": 3.7, "room": 1.5, "share": 0.5, "flat": true},
+     {"what": {"NC_DeckMend_C": 1}, "by": ["NC_StreetStall", "NC_DeckKiosk", "NC_DeckMarket"], "at": 4.0, "room": 1.5, "share": 0.3, "flat": true},
+     {"what": {"NC_DeckStack": 1}, "by": ["NC_StreetStall", "NC_DeckMarket"], "at": 3.9, "room": 1.35, "share": 0.4},
+     {"what": {"NC_DeckVents": 1}, "every": 25, "room": 1.25, "share": 0.7},
+     {"what": {"NC_DeckMend_B": 1}, "by": ["NC_DeckVents", "NC_DeckBasin", "NC_DeckSlab_Hatch"], "at": 3.0, "room": 1.5, "share": 0.7, "flat": true},
+     {"what": {"NC_DeckTrough": 1}, "every": 13, "room": 1.9, "share": 0.7, "planted": "HG_Hedge", "soil": 0.5, "plantedSize": [0.5, 0.66, 0.5]},
+     {"what": {"NC_DeckGames": 1}, "every": 24, "room": 1.6, "share": 0.7, "light": "bulb", "lightZ": 2.6, "watts": 30, "people": ["sit"]},
+     {"what": {"NC_DeckWorks": 1}, "every": 60, "room": 1.7, "share": 0.8, "lit": true, "people": ["stand"]},
+     {"what": {"NC_DeckTraces_A": 1.2, "NC_DeckTraces_B": 1}, "by": ["NC_DeckTrough", "NC_DeckGrove"], "at": 3.2, "room": 1.2, "share": 0.35}
     ]
    }
   },

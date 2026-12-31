@@ -27,7 +27,7 @@ LYING = ("NC_Screen_Wide", "NC_Screen_Giant", "NC_Screen_Corner")
 
 
 # Good pieces that no rule places yet: kept with the originals (project files vfermz/kit), left out of the game until one does.
-SPARE = {"NC_BridgePort", "NC_DeckLift", "NC_EdgeGlass_Round", "NC_EdgeTerrace", "NC_RoofSignFrame", "NC_Screen_Corner", "NC_StreetCables", "NC_StreetGate"}
+SPARE = {"NC_BridgePort", "NC_DeckHatch", "NC_DeckLift", "NC_EdgeGlass_Round", "NC_EdgeTerrace", "NC_RoofSignFrame", "NC_Screen_Corner", "NC_StreetCables", "NC_StreetGate"}
 
 
 LATER = re.compile(r"NC_(SignBlade_(0[89]|1\d)|SignRoofline|WallClutter|StreetPile)")   # the second lot's lettering has a sheet of its own under the third's name
@@ -119,6 +119,10 @@ def solids(name, points):
         return [post(0.92, -9, -1.5)]
     if name == "NC_DeckSlab_Tree":
         return [post(1.62, 0, 0.9)]
+    if name == "NC_DeckSlab_Hatch":  # the guard round it
+        return [box(-0.9, -0.7, 0, 0.9, 0.7, 1.1)]
+    if re.match("NC_Deck(Mend|Drain|Traces)", name):  # one walks over it
+        return []
     if name == "NC_DeckEdge":
         return [box(-3, -0.35, 0, 3, -0.12, 1.1)]
     if name == "NC_DeckEdge_Planter":

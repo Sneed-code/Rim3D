@@ -248,6 +248,11 @@ def model(name):
         bpy.ops.import_scene.gltf(filepath=path)
         for o in [o for o in bpy.data.objects if o not in before]:
             if o.type == "MESH":
+                if o.data.color_attributes and "Col" not in o.data.color_attributes:  # by this name materials.py asks for it; without it a surface is black
+                    o.data.color_attributes[0].name = "Col"
+                elif not o.data.color_attributes:
+                    white = o.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+                    white.data.foreach_set("color", [1.0] * (4 * len(white.data)))
                 for i, s in enumerate(o.material_slots):
                     o.data.materials[i] = material(slot_of(name, s.material.name.split(".")[0]) if "PRINT" in s.material.name else s.material.name)
                 out.append((o.data, o.matrix_world.copy()))

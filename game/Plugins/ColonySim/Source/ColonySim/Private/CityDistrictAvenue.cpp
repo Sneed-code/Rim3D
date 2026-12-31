@@ -132,15 +132,9 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
             }
             const double turn = side > 0 ? 0.0 : 180.0;
             const double band = side * (kerb + kKerbBand);
-            for (double s = 0.0; s < len && !track;) {  // whole flags of up to 6 m, down to 1 m at a corner
-                double run = 0.0;
-                while (run < 6.0 && s + run < len && near(s + run, rules.detailRadius * 2.2) && open(s + run + 0.5, side * (kerb + 1.2))) {
-                    run += 1.0;
-                }
-                if (run > 0.0) {
-                    e.piece("DX_Pavement", s + run * 0.5, side * kerb, 0.0, rng, turn, run, rules.pavement / 2.5);
-                }
-                s += std::max(run, 1.0);
+            if (!track) {
+                layPavement(e, rng, len, side, kerb, rules.pavement / 2.5, k == 1, k + 1 == street.points.size(),
+                            [&](double s) { return near(s, rules.detailRadius * 2.2); }, [&](double s) { return open(s, side * (kerb + 1.2)); });
             }
             // The band along the kerb repeats every 9 m: a tree, then something to use. A lamp takes every third gap.
             int beat = pick(rng, 3);

@@ -197,12 +197,16 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
         const Vec2 m = middle(k);
         out.raised.push_back(m);
         std::string slab = choose(how.slabs, rng);
+        const bool open = slab.find("Tree") != std::string::npos || slab.find("Hatch") != std::string::npos;  // something comes up through it
         const bool edge = std::any_of(std::begin(kLayerSides), std::end(kLayerSides), [&](const LayerSide& s) { return !isDeck(k.first + s.dx, k.second + s.dy); });
-        if (slab.find("Tree") != std::string::npos && (edge || keep.hits(Box::fromCentre(m.x, m.y, 0.0, 2.0, 2.0), -1, 0.0))) {
+        if (open && (edge || keep.hits(Box::fromCentre(m.x, m.y, 0.0, 2.0, 2.0), -1, 0.0))) {
             slab = how.slabs.front().name;  // the middle of a square is no place for a tree where people come up, or beside a wall
         }
         Instance& laid = e.piece(slab, m.x, m.y, kRaisedZ, rng, 90.0 * pick(rng, 2));
         laid.lit = 1.0f;
+        if (slab.find("Hatch") != std::string::npos) {
+            keep.add(Box::fromCentre(m.x, m.y, 0.0, 1.1, 1.1), 0);
+        }
         if (slab.find("Tree") != std::string::npos) {
             keep.add(Box::fromCentre(m.x, m.y, 0.0, 1.9, 1.9), 0);
             if (!rules.character.trees.empty()) {
@@ -338,19 +342,65 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
         }
         return !keep.hits(Box::fromCentre(p.x, p.y, 0.0, room, room), -1, 0.0);
     };
+    // What lies in the floor is in nobody's way, but nothing else is set down on it.
+    BoxField lain;
+    const auto settle = [&](const Dressing& t, const Vec2& p, double turn) {
+        const Box ground = Box::fromCentre(p.x, p.y, turn, std::max(t.along, t.room), t.room);
+        if (lain.hits(ground, -1, 0.0)) {
+            return false;
+        }
+        dressPut(e, t, p.x, p.y, kRaisedZ, turn, rng);
+        if (t.tree > 0.0 && !rules.character.trees.empty()) {
+            e.piece(rules.character.trees[static_cast<std::size_t>(pick(rng, static_cast<int>(rules.character.trees.size())))], p.x, p.y, kRaisedZ + t.tree, rng, 360.0 * rng.unit(), 0.8, 0.8, 0.8);
+        }
+        if (!t.planted.empty()) {
+            e.piece(t.planted, p.x, p.y, kRaisedZ + t.soil, rng, turn + t.turn, t.plantedSize[0], t.plantedSize[1], t.plantedSize[2]);
+        }
+        (t.flat ? lain : keep).add(ground, 0);
+        return true;
+    };
+    // Beside what it belongs to: a mended place at the roots of a tree, a cable under its cover to a stall, a trader's things behind it.
+    const auto beside = [&](const Dressing& t) {
+        std::vector<Vec2> causes;
+        for (const auto& [name, list] : out.pieces) {
+            if (std::any_of(t.by.begin(), t.by.end(), [&](const std::string& b) { return name.rfind(b, 0) == 0; })) {
+                for (const Instance& i : list) {
+                    if (std::fabs(i.z - kRaisedZ) < 0.5) {
+                        causes.push_back({i.x, i.y});
+                    }
+                }
+            }
+        }
+        for (const Vec2& c : causes) {
+            if (!chance(rng, t.share)) {
+                continue;
+            }
+            const int first = pick(rng, 4);
+            for (int again = 0; again < 4; ++again) {
+                const double way = 90.0 * ((first + again) % 4);  // its back to what it stands beside
+                const Vec2 p{c.x + std::sin(way / kDeg) * t.at, c.y - std::cos(way / kDeg) * t.at};
+                if (stands(p, t.room) && settle(t, p, way)) {
+                    break;
+                }
+            }
+        }
+    };
     for (const Dressing& t : how.rim) {
         for (const std::array<double, 3>& r : rims) {
             if (!chance(rng, t.share)) {
                 continue;
             }
-            const Vec2 p = Frame(r[0], r[1], r[2]).at((rng.unit() - 0.5) * 2.0, kLayerEdge * 0.5 + t.at);
+            const Vec2 p = Frame(r[0], r[1], r[2]).at(t.flat ? 0.0 : (rng.unit() - 0.5) * 2.0, kLayerEdge * 0.5 + t.at);
             if (stands(p, t.room)) {
-                dressPut(e, t, p.x, p.y, kRaisedZ, r[2] + 180.0, rng);
-                keep.add(Box::fromCentre(p.x, p.y, 0.0, t.room, t.room), 0);
+                settle(t, p, r[2] + 180.0);
             }
         }
     }
     for (const Dressing& t : how.fill) {
+        if (!t.by.empty()) {
+            beside(t);
+            continue;
+        }
         // One place in every square of `least` metres, somewhere in it; whatever it is leaves a way of two metres round itself.
         std::set<Key> done;
         for (const Vec2& m : out.raised) {
@@ -360,15 +410,9 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
             }
             for (int again = 0; again < 6; ++again) {
                 const Vec2 p{(big.first + rng.unit()) * t.least, (big.second + rng.unit()) * t.least};
-                if (!stands(p, t.room + 1.0)) {
-                    continue;
+                if (stands(p, t.room + (t.flat ? 0.0 : 1.0)) && settle(t, p, 90.0 * pick(rng, 4))) {
+                    break;
                 }
-                dressPut(e, t, p.x, p.y, kRaisedZ, 90.0 * pick(rng, 4), rng);
-                if (t.tree > 0.0 && !rules.character.trees.empty()) {
-                    e.piece(rules.character.trees[static_cast<std::size_t>(pick(rng, static_cast<int>(rules.character.trees.size())))], p.x, p.y, kRaisedZ + t.tree, rng, 360.0 * rng.unit(), 0.8, 0.8, 0.8);
-                }
-                keep.add(Box::fromCentre(p.x, p.y, 0.0, t.room, t.room), 0);
-                break;
             }
         }
     }
