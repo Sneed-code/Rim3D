@@ -131,7 +131,7 @@ TEST_CASE("the districts of the city know each other, from both sides") {
             }
         }
     }
-    CHECK(known.size() == 9);  // one walks from any of them to any other
+    CHECK(known.size() == 10);  // one walks from any of them to any other
 }
 
 TEST_CASE("a boulevard runs along the line between two districts, and nobody builds on it") {
