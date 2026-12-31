@@ -33,6 +33,14 @@ class PackFilesTest(unittest.TestCase):
         given = "9\tassets/raw/codex/Gone/Gone_Game.fbx\ttools\n"  # its finished files are handed over instead
         self.assertEqual([n for n, _ in pack_files.models(prep, self.codex, given)], ["Boom", "Old"])
 
+    def test_presets(self):
+        words = {pack_files.PRESETS: {"pieces"}}
+        self.assertEqual(pack_files.presets("FT_Bed/FT_Bed.glb", self.codex, words), [])  # no such folder at all
+        self.put("Codex/_presets/FT_Base/pieces/FT_Bed.glb")
+        self.assertEqual(pack_files.presets("FT_Bed/FT_Bed.glb", self.codex, words), [pack_files.PRESETS])
+        self.assertEqual(pack_files.presets("FT_Bed/FT_Bed.glb", self.codex, {}), [])  # an older branch without that step
+        self.assertEqual(pack_files.presets("FT_Gone/FT_Gone.glb", self.codex, words), [])
+
     def test_bare_sheets(self):
         def glb(name, doc):
             head = json.dumps(doc).encode()
