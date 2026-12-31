@@ -201,6 +201,7 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 | Thunderbolt | One hand strains slowly up from the hip in three heaves as if the sky hung on it, then tears it down like a chain as it strikes |
 | Cone of cold | The whole body shoves it out (sneed 2026-12-25): coiled back over the rear leg with both hands at the chest, then the left foot steps out, the rear leg drives up onto its toes, hips, back, shoulders and both arms go forward behind the blast, and it kicks back into them. Running, there is no step: hips, back, shoulders and arms go into it over the stride |
 | Blizzard | Both arms come up from low at the sides and stir the sky round over the head, wider and harder, the body turning under them; then they tear it open like a heavy curtain, down and apart |
+| Crushing wave | Down into the knees, both hands low as if under a great weight; they haul it up out of the ground to over the head, then the whole body goes forward behind both palms and shoves it off |
 | Braced (not a caster's) | Whoever stands in a storm leans into the wind, chin down, one forearm before the face. It grows and goes with the wind on them |
 | Telekinesis | The hand is on what it holds, the shoulder goes after it, the body leans against the weight and goes with its swing; both hands over 110 kg |
 
@@ -474,6 +475,26 @@ Slot 31, bar place 33 (Num -). 8 m round the caster, a ring that runs at 18 m/s,
 
 Whoever knows shadowbolt or frost nova and isn't led by the player uses them (`FighterSpells.cpp`), by the player's rules: mana, waits, a weapon put away for it, a blow that breaks it. A nova when somebody stands within 3.5 m or it gets two and more, a bolt from 4 m to 80% of its range with a clear way.
 Enemies know them only with the developer tick "Enemies cast spells too" (in normal play nobody has spells yet). A bolt that comes at people is a charge they try to get clear of (below).
+
+## Crushing wave
+
+sneed, 2026-12-31: "spawn a large wave of water like a powerful ocean surf wave in front of the caster and launch it with some speed. its real water with water physics ... the damage it does is small but it
+knocks stuff over and has alot of force ... it also douse flames ... the water disappears slowly after 15 sec but wetness lasts normally like rain" and "it can also knock down buildings etc too but it depends on strength force etc".
+Slot 34, bar place 36 (Scroll Lock). 25 mana. Its size (3 m high, 9 m wide), speed (11 m/s), way (24 m) and force are ours. It waits by the one rule.
+
+- **The water** (`WaveWater.h`): how deep it stands and how fast it runs, half a metre to a cell in a square of 36 m that goes with the spell, twice a step (the shallow water equations). Magic only lifts it out of the ground and
+  drives the crest for its 24 m; the rest is water: it runs downhill, piles up at what holds, goes round it, pours through any gap, falls off an edge. In 15 s the ground has drunk it. No water stays in the map. The same on every machine, and saved.
+- **Rules**, `WaveSystem` (`Waves.h`). It stands still in stopped time. Three may run at once.
+  - *People, beasts and vehicles* go by weight (`Push.h`): the share of them that stands in water, times its speed. A man flies about 5 m from the full wave, an elephant gives ground. 6 damage at the most, once. Never its caster; friends by `Spares`.
+  - *Loose things* are swept along by the rule for loose things.
+  - *What is built*: the water presses on it with its depth and with its speed (`depth + v²/2g`), and that is held against what the piece bears, the same measure as for a storm (`CycloneSystem::bears`): material, thickness, roof, neighbours. So there is
+    no "times ten against buildings": thin boards and glass go at once, granite is scratched. `spell.wave.press` is the one number for it. What gives lets the water through in the same step.
+  - *Fire* goes out where it is deeper than a hand. *Wetness*: the ground dries in 4 hours of the game's time, people in 40 minutes, as after rain (`wetAt`, `wetOf`).
+- **People see it coming** and run clear to the side, as from a grenade (`warn`). No AI casts it: none casts any spell of this list yet.
+- **On screen**, `UWaveSubsystem`. One flat mesh whose dots `WaveLook.ush` lifts to the water, crest leaning over and all; the engine's own water shading (`M_WaveWater`); foam that rides on it and thins out into lace; one box of mist (`M_WaveSpray`);
+  drops that fly (`WaveDress.h`); wet ground as a decal per 40 m of map (`M_WaveWet`). Planks and bricks of what broke float and roll in it (`CycloneDebris::wash`). Hair and cloth stream with it (`UWindSubsystem`).
+- **What it costs** is the same whatever it hits: two pictures of 72 by 72 dots sent each frame, one mesh, one box of mist, a few hundred drops. Console: `Wave.Steps`, `Wave.Drops`.
+- Art step `wave-art`. Films without the game: `tools/wave` (`film_sim.cpp`, `motion.py`, `film.py`, `look.cpp`).
 
 ## Psychic scream
 

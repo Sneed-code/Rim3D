@@ -92,6 +92,7 @@ void AbilitySystem::readNumbers(const TunedDefs& defs) {
                  : kind == "Blizzard"  ? AbilityKind::Blizzard
                  : kind == "Shadowbolt" ? AbilityKind::Shadowbolt
                  : kind == "FrostNova" ? AbilityKind::FrostNova
+                 : kind == "Wave"      ? AbilityKind::Wave
                  : kind == "Dash"      ? AbilityKind::Dash
                  : kind == "Leap"      ? AbilityKind::Leap
                  : kind == "Whirlwind" ? AbilityKind::Whirlwind

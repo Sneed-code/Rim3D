@@ -317,6 +317,8 @@ EVENT_CUES = {
     "Spell_BlizzardCall", "Spell_BlizzardBreak", "Spell_BlizzardHowl", "Spell_BlizzardHail", "Spell_BlizzardFreeze", "Spell_BlizzardThaw",
     # shadowbolt and frost nova (USpellSubsystem, UArcaneFxSubsystem, UFrostSubsystem); the nova's ice forms, cracks and breaks as any ice does
     "Spell_ShadowCall", "Spell_ShadowHold", "Spell_ShadowThrow", "Spell_ShadowFly", "Spell_ShadowBurst", "Spell_NovaCall", "Spell_NovaBurst",
+    # a crushing wave (USpellSubsystem, UWaveSubsystem)
+    "Spell_WaveCall", "Spell_WaveRise", "Spell_WaveRoar", "Spell_WaveSlam", "Spell_WaveStrike", "Spell_WaveRun",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)

@@ -6,6 +6,7 @@
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Weather.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -243,6 +244,21 @@ FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
 				colony::blizzard::windAt(static_cast<float>(Metres.X) - Storm.x, static_cast<float>(Metres.Y) - Storm.y, Up, Storm.radius, Storm.high, static_cast<float>(Storm.age) / colony::blizzard::kSteps,
 					colony::blizzard::strength(static_cast<float>(Storm.age) / colony::blizzard::kSteps, static_cast<float>(Storm.life) / colony::blizzard::kSteps), Storm.seed, Wind);
 				Air += FVector(Wind[0], Wind[1], Wind[2]) * 100.0;
+			}
+		}
+	}
+	if (Sim)
+	{
+		// In a crushing wave hair and cloth stream with the water; just over it the air is dragged along.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		for (const colony::Wave& Wave : Sim->waves().all())
+		{
+			float Depth = 0.0f, FlowX = 0.0f, FlowY = 0.0f;
+			int32 AtX = 0, AtY = 0;
+			if (Wave.water.sample(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), Depth, FlowX, FlowY) && Wave.water.cellAt(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), AtX, AtY))
+			{
+				const float Over = static_cast<float>(Metres.Z) - Wave.water.bed[colony::wave::Field::at(AtX, AtY)] - Depth;
+				Air += FVector(FlowX, FlowY, 0.0) * 100.0 * static_cast<double>(Over < 0.0f ? 1.6f : FMath::Max(0.0f, 1.0f - Over));
 			}
 		}
 	}

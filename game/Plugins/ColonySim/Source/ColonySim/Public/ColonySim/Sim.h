@@ -167,6 +167,7 @@ class VolcanoSystem;
 class GravitySystem;
 class PortalSystem;
 class SurgeSystem;
+class WaveSystem;
 class MeteorSystem;
 class AbilityTuning;
 class MartialSystem;
@@ -923,6 +924,8 @@ public:
     const GravitySystem& gravity() const { return *gravity_; }
     SurgeSystem& surge() { return *surge_; }
     const SurgeSystem& surge() const { return *surge_; }
+    WaveSystem& waves() { return *waves_; }
+    const WaveSystem& waves() const { return *waves_; }
     MeteorSystem& meteors() { return *meteors_; }
     const MeteorSystem& meteors() const { return *meteors_; }
     MartialSystem& martial() { return *martial_; }
@@ -1730,6 +1733,7 @@ private:
     std::unique_ptr<PortalSystem> portals_;      // after spells_, levitate_, flood_ (abilities.md "Dimensional door")
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
     std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
+    std::unique_ptr<WaveSystem> waves_;          // after cyclones_ (abilities.md "Crushing wave")
     std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
     std::unique_ptr<DreadSystem> dread_;         // after spells_ (abilities.md "Psychic scream")

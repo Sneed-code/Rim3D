@@ -16,6 +16,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Waves.h"
 
 #include "FrameCost.h"
 #include "PawnActor.h"
@@ -284,6 +285,7 @@ void UWetnessSubsystem::UpdatePawns(const colony::Map& Map, float Elapsed)
 	const float Override = GWetOverride.GetValueOnGameThread();
 	const bool bEnabled = GWetEnabled.GetValueOnGameThread() != 0;
 	const FVector Origin = Bridge->GetWorldOrigin();
+	const colony::Sim* Sim = Bridge->GetSim();
 	WetPawns = 0;
 	WettestPawn = 0.0f;
 	TSet<uint32> Seen;
@@ -313,6 +315,8 @@ void UWetnessSubsystem::UpdatePawns(const colony::Map& Map, float Elapsed)
 		{
 			const float Target = bOutdoors ? (Override >= 0.0f ? FMath::Clamp(Override, 0.0f, 1.0f) : (bRaining ? RainTarget : 0.0f)) : 0.0f;
 			Wet = WetStepToward(Wet, Target, Override >= 0.0f ? 1.0e6f : Elapsed, WetPawnSoakSeconds, WetPawnDrySeconds);
+			// A crushing wave drenched them; it dries as rain does.
+			Wet = FMath::Max(Wet, Sim ? Sim->waves().wetOf(Actor->GetThing()) : 0.0f);
 		}
 		const float Shown = bEnabled ? Wet : 0.0f;
 		WetPawns += Shown > 0.1f ? 1 : 0;

@@ -68,7 +68,7 @@ namespace
 	constexpr float SpellBlinkSeconds = 0.3f;      // the body shows that it blinked
 	/** The places of the bar that are spells, from the first to the last: a new spell needs no line here. */
 	constexpr int32 SpellSlotFirst = 6;
-	constexpr int32 SpellSlotLast = 31;
+	constexpr int32 SpellSlotLast = 34;
 	bool SpellIsSlot(int32 Slot) { return Slot >= SpellSlotFirst && Slot <= SpellSlotLast && !(Slot >= 24 && Slot <= 27) && Slot != 32 && Slot != 33; }  // 24 to 27, 32 and 33 are martial arts (UMartialSubsystem)
 	constexpr float SpellDoorNear = 4.0f;          // metres: the least a door in the air is sent off
 	constexpr float SpellDoorNotch = 1.09f;        // the wheel's step, times the distance
@@ -102,6 +102,7 @@ namespace
 		case 29: return FLinearColor(0.58f, 0.80f, 0.96f);
 		case 30: return FLinearColor(0.56f, 0.30f, 1.0f);
 		case 31: return FLinearColor(0.60f, 0.88f, 1.0f);
+		case 34: return FLinearColor(0.20f, 0.70f, 0.72f);
 		default: return FLinearColor(0.40f, 0.44f, 0.72f);
 		}
 	}
@@ -117,8 +118,9 @@ namespace
 	/** A tap casts it at what the crosshair is on; held, it shows first what it would do, and goes when the key is let go. */
 	bool SpellIsTapped(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Blink || Kind == colony::AbilityKind::Roots; }
 	bool SpellIs(uint8 Kind, colony::AbilityKind Which) { return Kind == static_cast<uint8>(Which); }
-	/** Goes from the caster the moment it is ready: a shockwave, a blast wave, a dragon's breath (USurgeSubsystem draws them). */
-	bool SpellRushes(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Shockwave || Kind == colony::AbilityKind::BlastWave || Kind == colony::AbilityKind::DragonBreath; }
+	/** Goes from the caster the moment it is ready: a shockwave, a blast wave, a dragon's breath (USurgeSubsystem draws them), a crushing wave
+	    (UWaveSubsystem). */
+	bool SpellRushes(colony::AbilityKind Kind) { return Kind == colony::AbilityKind::Shockwave || Kind == colony::AbilityKind::BlastWave || Kind == colony::AbilityKind::DragonBreath || Kind == colony::AbilityKind::Wave; }
 
 	const colony::SpellCastView* SpellCastOf(const colony::Snapshot& Snapshot, colony::Entity Caster)
 	{
@@ -799,7 +801,7 @@ void USpellSubsystem::Tick(float DeltaTime)
 		if (bKnell || (bTill && Drawing->phase != static_cast<uint8>(colony::SpellPhase::Throw)))
 		{
 			AimedStep = Source->GetSteps();
-			const int32 Slot = SpellIs(Drawing->kind, colony::AbilityKind::Shockwave) ? 20 : SpellIs(Drawing->kind, colony::AbilityKind::BlastWave) ? 18 : bRush ? 19 : bKnell ? 10 : bChain ? 14 : bScream ? 17 : SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) ? 7 : SpellIs(Drawing->kind, colony::AbilityKind::Shadowbolt) ? 30 : 11;
+			const int32 Slot = SpellIs(Drawing->kind, colony::AbilityKind::Shockwave) ? 20 : SpellIs(Drawing->kind, colony::AbilityKind::BlastWave) ? 18 : SpellIs(Drawing->kind, colony::AbilityKind::Wave) ? 34 : bRush ? 19 : bKnell ? 10 : bChain ? 14 : bScream ? 17 : SpellIs(Drawing->kind, colony::AbilityKind::ColdCone) ? 7 : SpellIs(Drawing->kind, colony::AbilityKind::Shadowbolt) ? 30 : 11;
 			Aim(Slot);
 			Send(colony::AbilityAction::Aim, Slot, false);
 		}
@@ -1650,6 +1652,14 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 					Sounds->HoldLoop(TEXT("Spell_DoorGather"), It.Key(), Look.Palm, 0.2f + 0.8f * Look.Power);
 				}
 			}
+			else if (SpellIs(Look.Kind, colony::AbilityKind::Wave))
+			{
+				// Spray leaps up to the hands out of the ground they haul the water from, thicker the nearer it is.
+				if (Blast && Random.FRand() < HandDelta * (12.0f + 40.0f * Look.Power))
+				{
+					Blast->AddEntrySmoke(Look.Palm + Random.VRand() * 9.0 - FVector(0.0, 0.0, 14.0), Look.PalmSpeed * 0.6 + Random.VRand() * 30.0 + FVector(0.0, 0.0, 40.0 + 120.0 * static_cast<double>(Look.Power)), 1.5f, 7.0f + 8.0f * Look.Power, 0.45f, 0.34f, FLinearColor(0.66f, 0.76f, 0.78f), 0.0f);
+				}
+			}
 			else if (SpellRushes(static_cast<colony::AbilityKind>(Look.Kind)))
 			{
 				if (USurgeSubsystem* Surges = GetWorld()->GetSubsystem<USurgeSubsystem>(); Surges && Look.Phase != static_cast<uint8>(colony::SpellPhase::Throw))
@@ -1857,6 +1867,7 @@ void USpellSubsystem::PlaceHand(FHandLook& Look, colony::Entity Caster, float De
 	case colony::AbilityKind::Shockwave: In.kind = colony::cast::Kind::Shock; break;
 	case colony::AbilityKind::BlastWave: In.kind = colony::cast::Kind::Ring; break;
 	case colony::AbilityKind::DragonBreath: In.kind = colony::cast::Kind::Breath; break;
+	case colony::AbilityKind::Wave: In.kind = colony::cast::Kind::Tide; break;
 	case colony::AbilityKind::Roots: In.kind = colony::cast::Kind::Roots; break;
 	case colony::AbilityKind::PsychicScream: In.kind = colony::cast::Kind::Scream; break;
 	default: In.kind = colony::cast::Kind::Storm; break;
@@ -2014,6 +2025,10 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;  // the ice at their feet: UFrostSubsystem
 	}
+	if (Kind == "Wave" && What != TEXT("charge") && What != TEXT("broken") && What != TEXT("out"))
+	{
+		return;  // the water: UWaveSubsystem
+	}
 	if (Kind == "Levitation" && What != TEXT("charge") && What != TEXT("broken") && What != TEXT("out"))
 	{
 		return;  // in the air: ULevitateSubsystem
@@ -2025,7 +2040,7 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 	const TCHAR* Cue = nullptr;
 	if (What == TEXT("charge"))
 	{
-		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "DimensionalDoor" ? TEXT("Spell_DoorCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : Kind == "Blizzard" ? TEXT("Spell_BlizzardCall") : bShadow ? TEXT("Spell_ShadowCall") : bNova ? TEXT("Spell_NovaCall") : TEXT("Spell_BoltCall");
+		Cue = bFire ? TEXT("Spell_FireCharge") : bCold ? TEXT("Spell_ColdBreath") : bKnell ? TEXT("Spell_KnellDraw") : bIce ? TEXT("Spell_FrostGrow") : bMaw ? TEXT("Spell_MawCall") : bTwister ? TEXT("Spell_TwisterCall") : bChain ? TEXT("Spell_ChainCall") : Kind == "PsychicScream" ? TEXT("Spell_ScreamDraw") : Kind == "Levitation" ? TEXT("Spell_FlightCall") : Kind == "Singularity" ? TEXT("Spell_WellCall") : Kind == "TimeStop" ? TEXT("Spell_StopCall") : Kind == "Shockwave" ? TEXT("Spell_ShockRaise") : Kind == "BlastWave" ? TEXT("Spell_RingGather") : Kind == "DragonBreath" ? TEXT("Spell_BreathIn") : Kind == "Roots" ? TEXT("Spell_RootsCall") : Kind == "DimensionalDoor" ? TEXT("Spell_DoorCall") : Kind == "Meteor" ? TEXT("Spell_MeteorCall") : Kind == "Blizzard" ? TEXT("Spell_BlizzardCall") : bShadow ? TEXT("Spell_ShadowCall") : bNova ? TEXT("Spell_NovaCall") : Kind == "Wave" ? TEXT("Spell_WaveCall") : TEXT("Spell_BoltCall");
 	}
 	else if (What == TEXT("full"))
 	{

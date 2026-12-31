@@ -224,13 +224,16 @@ void FrostNovaSystem::run(NovaRing& r, const NovaNumbers& n, Rng& rng) {
             continue;
         }
         fire_.putOutPawn(pawn);
+        const bool guarded = combat_.guards(pawn, r.x, r.y);  // the cold stops at a guard held up against it (Martial.h)
         if (n.damage > 0.0f && n.damageType.valid()) {
             if (r.caster != kNoEntity && reg.valid(r.caster)) {
                 combat_.noteHurt(pawn, r.caster);
             }
             combat_.strikePawn(pawn, n.damageType, n.damage, n.penetration, rng, HitFrom{true, r.x, r.y, true});
         }
-        hold(r, n, pawn);
+        if (!guarded) {
+            hold(r, n, pawn);
+        }
     }
 }
 

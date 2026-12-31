@@ -1,5 +1,6 @@
 #include "ColonySim/Blizzard.h"
 #include "ColonySim/FrostNova.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/MountCalls.h"
 #include "ColonySim/Attendants.h"
@@ -971,6 +972,7 @@ struct SaveData {
     SurgeSystem::Saved surge;         // section "surges" (docs/design/abilities.md)
     BlizzardSystem::Saved blizzards;  // section "blizzards" (the same)
     FrostNovaSystem::Saved nova;      // section "frostnova" (the same)
+    WaveSystem::Saved waves;          // section "waves" (the same)
     MeteorSystem::Saved meteors;      // section "meteors" (the same)
     // Section "martial" (docs/design/martial-arts.md): focus and charges, moves under way, and what the master menu changed.
     struct Focus {
@@ -7366,6 +7368,60 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.blizzards.next);
     });
+    ar.section("waves", 1, [&] {  // docs/design/abilities.md "Crushing wave"
+        ar.list("waves", d.waves.waves, [&](Wave& w) {
+            ar.value("id", w.id);
+            ar.value("caster", w.caster);
+            ar.text("ability", w.ability);
+            ar.value("level", w.level);
+            ar.value("x", w.x);
+            ar.value("y", w.y);
+            ar.value("dx", w.dx);
+            ar.value("dy", w.dy);
+            ar.value("age", w.age);
+            ar.value("flung", w.flung);
+            ar.list("struck", w.struck, [&](Wave::Struck& s) {
+                ar.value("thing", s.thing);
+                ar.value("next", s.next);
+                ar.value("hurt", s.hurt);
+            });
+            ar.list("loads", w.loads, [&](Wave::Load& l) {
+                ar.value("thing", l.thing);
+                ar.value("peak", l.peak);
+                ar.value("dealt", l.dealt);
+            });
+            ar.value("cornerX", w.water.x0);
+            ar.value("cornerY", w.water.y0);
+            const size_t cells = static_cast<size_t>(wave::kCells);
+            const auto floats = [&](const char* name, std::vector<float>& all) {
+                ar.list(name, all, [&](float& v) {
+                    ar.value(nullptr, v);
+                    ar.require(std::isfinite(v), "the save file has a bad wave");
+                });
+                ar.require(all.size() == cells, "the save file has a bad wave");
+            };
+            floats("depth", w.water.h);
+            floats("flowX", w.water.mx);
+            floats("flowY", w.water.my);
+            floats("bed", w.water.bed);
+            floats("foam", w.water.foam);
+            ar.list("ground", w.water.ground, [&](uint8_t& v) { ar.value(nullptr, v); });
+            ar.list("source", w.water.source, [&](uint8_t& v) { ar.value(nullptr, v); });
+            ar.require(w.water.ground.size() == cells && w.water.source.size() == cells && w.age >= 0 && w.level >= 0 && w.level < Map::kAllLevels &&
+                           std::isfinite(w.x + w.y + w.dx + w.dy + w.water.x0 + w.water.y0),
+                       "the save file has a bad wave");
+        });
+        ar.list("soaked", d.waves.soaked, [&](WaveSystem::Soaked& s) {
+            ar.value("level", s.level);
+            ar.value("cell", s.cell);
+            ar.value("until", s.until);
+        });
+        ar.list("drenched", d.waves.drenched, [&](WaveSystem::Drenched& s) {
+            ar.value("thing", s.thing);
+            ar.value("until", s.until);
+        });
+        ar.value("next", d.waves.next);
+    });
     ar.section("meteors", 1, [&] {  // docs/design/abilities.md "Meteor"
         ar.list("falls", d.meteors.falls, [&](MeteorFall& m) {
             ar.value("id", m.id);
@@ -10738,6 +10794,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.roots_->forget(e);
         from.blizzards_->forget(e);
         from.nova_->forget(e);
+        from.waves_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -11001,6 +11058,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.surge = sim.surge_->save();
     d.roots = sim.roots_->save();
     d.meteors = sim.meteors_->save();
+    d.waves = sim.waves_->save();
     d.blizzards = sim.blizzards_->save();
     d.nova = sim.nova_->save();
     d.focus.clear();
@@ -11906,6 +11964,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.surge_->restore(d.surge);
     sim.roots_->restore(d.roots);
     sim.meteors_->restore(d.meteors);
+    sim.waves_->restore(d.waves);
     sim.blizzards_->restore(d.blizzards);
     sim.nova_->restore(d.nova);
     sim.tuneAbilities(d.abilityTuning);

@@ -1,0 +1,21 @@
+# The pack after the small one (branch mks6fz-next)
+
+Sits on the small pack (mks6fz-small). Joined 12-31. Not compiled in Unreal yet, no online run yet.
+
+| Branch | What it brings |
+|---|---|
+| fw4a14 | shadowbolt, frost nova; feet frozen to the ground; one rule for how long anything holds a body by its weight |
+| y1j3te | flurry of blows with bare hands; the guard, and when the AI puts it up |
+| ofs4t2 | crushing wave: water that flows for real |
+
+**Slots and bar places:** shadowbolt 30/32, frost nova 31/33, flurry 32/34, guard 33/35 (Pause), crushing wave 34/36 (Scroll Lock). 36 places in all.
+**Casting moves:** nova 21, shadow 22, ward 23, cover 24, tide 25 (`CastMotion.h`, `tools/spellfx/casting.py`, `tools/melee/arts.py`).
+**Settled in the join:** both of two branches had taken the developer command's `z` for themselves: enemies who cast keep `z`, "everybody guards" is `aimX`.
+A guard held up in front stops a frost nova's ice, a crushing wave and a shadowbolt's shove as it stops a shockwave (unit test in HandArtsTests).
+Nobody starts a move in the middle of an execution. Frozen feet: no flurry, dash or leap, but a guard. In the master menu "least", "heavy", "high", "wide"
+and "breaks" mean different things for these spells, so they have names of their own there (`Guard/least` and so on).
+The wave's and the flurry's sounds were not in `assets/pc_files.txt` and not watched by their art step: both added, and a test says so from now on.
+
+**PC files:** `ofs4t2/Spell_Sounds_Wave.tar.gz` and `y1j3te/sounds/Martial_Sounds_1.tar.gz` into Rim3D_Codex\_backlog; `Mocap/clean/Flurry`.
+**Art steps:** spell-art, mind-art, blizzard-art, wave-art, astra-gun-sounds, and the one that takes in `assets/animations.json`.
+**Smokes to add by hand:** `spells melee gore hud executions`

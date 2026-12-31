@@ -29,6 +29,7 @@
 #include "Materials/MaterialExpressionSceneTexture.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionSingleLayerWaterMaterialOutput.h"
 #include "Materials/MaterialExpressionTransform.h"
 #include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionTwoSidedSign.h"
@@ -1648,6 +1649,250 @@ namespace
 		return SpellArtBlizzardGround(Noise) && bStorm;
 	}
 
+	// A crushing wave (WaveLook.ush). Its places are metres from the corner of the sim's square, z above the sea.
+	#define SPELL_ART_WAVE "WvWater, WvWaterSampler, WvAir, WvAirSampler, "
+	#define SPELL_ART_WAVE_SHAPE "float4(Shape.xyz, 1.0 / 72.0)"  // wave::kSide
+
+	/** The two pictures it is made of, blank till UWaveSubsystem gives its own, and what the wave is like. */
+	void SpellArtWaveInputs(UMaterial* Material, UMaterialExpressionCustom* Custom, UTexture* Blank)
+	{
+		SpellArtTexture(Material, Custom, TEXT("WvWater"), Blank);
+		SpellArtTexture(Material, Custom, TEXT("WvAir"), Blank);
+		SpellArtVector(Material, Custom, TEXT("Shape"), FLinearColor(3.0f, 11.0f, 36.0f));
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
+	}
+
+	/** Nothing anywhere: four dots of zero, linear. */
+	UTexture2D* SpellArtWaveBlank()
+	{
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_WaveBlank"), SpellFxData::WaveFolder));
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, TEXT("T_WaveBlank"), RF_Public | RF_Standalone);
+		TArray<uint8> None;
+		None.Init(0, 4 * 4 * 4);
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(4, 4, 1, 1, TSF_BGRA8, None.GetData());
+		Texture->SRGB = false;
+		Texture->CompressionSettings = TC_VectorDisplacementmap;
+		Texture->MipGenSettings = TMGS_NoMipmaps;
+		Texture->NeverStream = true;
+		Texture->AddressX = TA_Clamp;
+		Texture->AddressY = TA_Clamp;
+		Texture->PostEditChange();
+		Package->MarkPackageDirty();
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		return UPackage::SavePackage(Package, Texture, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args) ? Texture : nullptr;
+	}
+
+	/** The water: the engine's own water shading on a mesh whose dots stand where WvPoint says. What takes many looks at the pictures is
+	 *  worked out for the mesh's dots, an eighth of a metre apart, and only the bumps and the foam for each dot of the screen. */
+	bool SpellArtWaveWater(UVolumeTexture* Noise, UTexture* Blank)
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_WaveWater"), BLEND_Masked, SpellFxData::WaveFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_SingleLayerWater);
+		Material->TwoSided = true;  // the lip is seen from below
+		Material->bTangentSpaceNormal = false;
+		Material->OpacityMaskClipValue = 0.5f;
+		Material->NumCustomizedUVs = 4;
+		auto* Place = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -1200, 0);
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+		{
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/WaveLook.ush"), Code, Type, Y);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtGrain(Material, Custom, Noise);
+			SpellArtWaveInputs(Material, Custom, Blank);
+			return Custom;
+		};
+		UMaterialExpressionCustom* Stands = Node(TEXT("WaveStands"), TEXT(
+			"float2 at = Place * Shape.z; float2 up;\n"
+			"float3 p = WvPoint(" SPELL_ART_WAVE "Grain, GrainSampler, at, " SPELL_ART_WAVE_SHAPE ", Clock, Seed, up);\n"
+			"return (p - float3(at, Base)) * 100.0;\n"), CMOT_Float3, 0);
+		SpellArtScalar(Material, Stands, TEXT("Base"), 0.0f);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Stands, TEXT(""), MP_WorldPositionOffset);
+		// From dot to dot of the mesh: which way it looks, how far the crest leans, how high up the wave it is.
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("WaveLooks"), TEXT(
+			"return WvNormal(" SPELL_ART_WAVE "Grain, GrainSampler, Place * Shape.z, " SPELL_ART_WAVE_SHAPE ", Clock, Seed).xy;\n"), CMOT_Float2, 300), TEXT(""), MP_CustomizedUVs1);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("WaveLooksUp"), TEXT(
+			"float2 up; WvPoint(" SPELL_ART_WAVE "Grain, GrainSampler, Place * Shape.z, " SPELL_ART_WAVE_SHAPE ", Clock, Seed, up);\n"
+			"return float2(WvNormal(" SPELL_ART_WAVE "Grain, GrainSampler, Place * Shape.z, " SPELL_ART_WAVE_SHAPE ", Clock, Seed).z, up.x);\n"), CMOT_Float2, 400), TEXT(""), MP_CustomizedUVs2);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("WaveUp"), TEXT(
+			"float2 up; WvPoint(" SPELL_ART_WAVE "Grain, GrainSampler, Place * Shape.z, " SPELL_ART_WAVE_SHAPE ", Clock, Seed, up);\n"
+			"return float2(up.y, 0.0);\n"), CMOT_Float2, 500), TEXT(""), MP_CustomizedUVs3);
+		UMaterialExpressionTextureCoordinate* Given[3] = {};
+		for (int32 I = 0; I < 3; ++I)
+		{
+			Given[I] = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -1200, 500 + 80 * I);
+			Given[I]->CoordinateIndex = I + 1;
+		}
+		auto* Side = SpellArtNode<UMaterialExpressionTwoSidedSign>(Material, -1200, 800);
+		const auto Seen = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y)
+		{
+			const FString Code = FString(TEXT(
+				"float2 at = Place * Shape.z;\n"
+				"#if PIXELSHADER\n"
+				"float fine = clamp(length(fwidth(at)) * 0.7, 0.0005, 0.5);\n"
+				"#else\n"
+				"float fine = 0.01;\n"
+				"#endif\n"
+				"float4 skin;\n"
+				"float3 n = WvSkin(" SPELL_ART_WAVE "Grain, GrainSampler, at, normalize(float3(GivenA.xy, GivenB.x + 0.0001)), float2(GivenB.y, GivenC.x), " SPELL_ART_WAVE_SHAPE ", Clock, Seed, fine, skin);\n")) + Give;
+			UMaterialExpressionCustom* Custom = Node(Title, *Code, Type, Y);
+			SpellArtInput(Custom, TEXT("GivenA"), Given[0]);
+			SpellArtInput(Custom, TEXT("GivenB"), Given[1]);
+			SpellArtInput(Custom, TEXT("GivenC"), Given[2]);
+			SpellArtInput(Custom, TEXT("Side"), Side);
+			return Custom;
+		};
+		UMaterialEditingLibrary::ConnectMaterialProperty(Seen(TEXT("WaveBumps"), TEXT("return n * (Side < 0.0 ? -1.0 : 1.0);\n"), CMOT_Float3, 700), TEXT(""), MP_Normal);
+		UMaterialExpressionCustom* Skin = Seen(TEXT("WaveSkin"), TEXT("return skin;\n"), CMOT_Float4, 900);  // foam, roughness, light through it, depth
+		const auto Of = [&](UMaterialExpression* From, const TCHAR* Title, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+		{
+			auto* Custom = SpellArtNode<UMaterialExpressionCustom>(Material, -100, Y);
+			Custom->Description = Title;
+			Custom->OutputType = Type;
+			Custom->Code = Code;
+			Custom->Inputs.Reset();
+			SpellArtInput(Custom, TEXT("Skin"), From);
+			return Custom;
+		};
+		UMaterialEditingLibrary::ConnectMaterialProperty(Of(Skin, TEXT("WaveFoamHue"), TEXT("return float3(0.80, 0.83, 0.84) * (0.82 + 0.18 * Skin.x);\n"), CMOT_Float3, 900), TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Of(Skin, TEXT("WaveFoam"), TEXT("return Skin.x * 0.96;\n"), CMOT_Float1, 960), TEXT(""), MP_Opacity);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Of(Skin, TEXT("WaveRough"), TEXT("return Skin.y;\n"), CMOT_Float1, 1020), TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Of(Skin, TEXT("WaveIsThere"), TEXT("return Skin.w > 0.006 ? 1.0 : 0.0;\n"), CMOT_Float1, 1080), TEXT(""), MP_OpacityMask);
+		// How it takes and scatters light, a metre (tools/wave/look.cpp has the same); Unreal counts in centimetres. High up in the wave, where
+		// it is thin, more comes back out of it.
+		auto* Water = SpellArtNode<UMaterialExpressionSingleLayerWaterMaterialOutput>(Material, 300, 1200);
+		Water->ScatteringCoefficients.Connect(0, Of(Skin, TEXT("WaveScatters"), TEXT("return float3(0.085, 0.165, 0.155) * (1.0 + 2.2 * Skin.z) * 0.01;\n"), CMOT_Float3, 1200));
+		Water->AbsorptionCoefficients.Connect(0, Of(Skin, TEXT("WaveTakes"), TEXT("return float3(0.95, 0.30, 0.34) * (1.0 - 0.35 * Skin.z) * 0.01;\n"), CMOT_Float3, 1300));
+		auto* Ahead = SpellArtNode<UMaterialExpressionConstant>(Material, 100, 1400);
+		Ahead->R = 0.35f;
+		Water->PhaseG.Connect(0, Ahead);
+		auto* Behind = SpellArtNode<UMaterialExpressionConstant>(Material, 100, 1460);
+		Behind->R = 1.0f;
+		Water->ColorScaleBehindWater.Connect(0, Behind);
+		return SpellArtFinish(Material);
+	}
+
+	/** The mist off its crest and where it strikes something: the cube is BoxSize metres, its middle at BoxAt from the square's corner. */
+	bool SpellArtWaveSpray(UVolumeTexture* Noise, UTexture* Blank)
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_WaveSpray"), BLEND_AlphaComposite, SpellFxData::WaveFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("WaveSpray"), TEXT("/Plugin/LiveGas/Private/WaveLook.ush"), TEXT(
+			"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+			"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+			"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+			"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+			"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715))));\n"
+			"return WvSpray(" SPELL_ART_WAVE "Grain, GrainSampler, eye, way / far1, stop, BoxAt - BoxSize * 0.5, BoxAt + BoxSize * 0.5, " SPELL_ART_WAVE_SHAPE ", Clock, Seed, Steps, jitter, normalize(Sun), SunLight, SkyLight);\n"),
+			CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtGrain(Material, Custom, Noise);
+		SpellArtWaveInputs(Material, Custom, Blank);
+		SpellArtVector(Material, Custom, TEXT("BoxAt"), FLinearColor(18.0f, 18.0f, 3.0f));
+		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(35.0f, 35.0f, 8.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 40.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/** Drops torn off it: white with the air in them, wet, each a little lumpy. */
+	bool SpellArtWaveDrop(UVolumeTexture* Noise)
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_WaveDrop"), BLEND_Opaque, SpellFxData::WaveFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->bUsedWithInstancedStaticMeshes = true;
+		Material->bTangentSpaceNormal = false;
+		auto* Place = SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, 0);
+		auto* Out = SpellArtNode<UMaterialExpressionVertexNormalWS>(Material, -1200, 100);
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+		{
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/CycloneLook.ush"), Code, Type, Y);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtInput(Custom, TEXT("Out"), Out);
+			SpellArtGrain(Material, Custom, Noise);
+			return Custom;
+		};
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("DropHue"), TEXT(
+			"float2 g = Grain.SampleLevel(GrainSampler, Place * 0.03, 0.0).xy; return lerp(float3(0.30, 0.42, 0.44), float3(0.80, 0.86, 0.87), smoothstep(0.35, 0.75, g.x));\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("DropBumps"), TEXT(
+			"float2 g = Grain.SampleLevel(GrainSampler, Place * 0.05, 0.0).xy - 0.5; float2 h = Grain.SampleLevel(GrainSampler, Place * 0.05 + 0.31, 0.0).xy - 0.5;\n"
+			"return normalize(normalize(Out) + float3(g, h.x) * 0.9);\n"), CMOT_Float3, 200), TEXT(""), MP_Normal);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("DropRough"), TEXT(
+			"return lerp(0.08, 0.35, Grain.SampleLevel(GrainSampler, Place * 0.04, 0.0).y);\n"), CMOT_Float1, 400), TEXT(""), MP_Roughness);
+		return SpellArtFinish(Material);
+	}
+
+	/** The ground it leaves wet: a decal over the sim's square, dark and shining, dry again in patches as after rain. */
+	bool SpellArtWaveWet(UVolumeTexture* Noise, UTexture* Blank)
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_WaveWet"), BLEND_Translucent, SpellFxData::WaveFolder);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->MaterialDomain = MD_DeferredDecal;
+		Material->DecalBlendMode = DBM_Translucent;
+		Material->SetShadingModel(MSM_DefaultLit);
+		auto* Place = SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, 0);
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y)
+		{
+			// The picture: how wet, and how high the ground is, a dot to a cell of the map.
+			const FString Code = FString(TEXT(
+				"float3 p = (Place - Corner) / 100.0;\n"
+				"float2 wet = Wets.SampleLevel(WetsSampler, p.xy / Wide, 0.0).xy;\n"
+				"float2 a = Grain.SampleLevel(GrainSampler, float3(p.xy * 0.11, 0.3), 0.0).xy;\n"
+				"float2 b = Grain.SampleLevel(GrainSampler, float3(p.xy * 0.43, 0.7), 0.0).xy;\n"
+				"float2 c = Grain.SampleLevel(GrainSampler, float3(p.xy * 1.9, 0.1), 0.0).xy;\n"
+				"float lumps = a.x * 0.5 + b.x * 0.32 + c.x * 0.18;\n"
+				// As it dries the wet draws back into patches; up walls it went a little unevenly.
+				"float much = smoothstep(0.0, 0.22, wet.x - (1.0 - lumps) * 0.62) * (1.0 - smoothstep(1.2 + 1.6 * b.y, 1.7 + 1.6 * b.y, p.z - wet.y));\n"
+				"float pool = much * smoothstep(0.50, 0.68, a.x * 0.6 + b.y * 0.4) * smoothstep(0.55, 0.95, wet.x);\n")) + Give;
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/CycloneLook.ush"), *Code, Type, Y);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtGrain(Material, Custom, Noise);
+			SpellArtTexture(Material, Custom, TEXT("Wets"), Blank);
+			SpellArtVector(Material, Custom, TEXT("Corner"), FLinearColor(0.0f, 0.0f, 0.0f));
+			SpellArtScalar(Material, Custom, TEXT("Wide"), 36.0f);
+			return Custom;
+		};
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("WetHue"), TEXT("return lerp(float3(0.026, 0.022, 0.017), float3(0.012, 0.013, 0.013), pool);\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("WetMuch"), TEXT("return much * (0.40 + 0.10 * c.y) + pool * 0.18;\n"), CMOT_Float1, 300), TEXT(""), MP_Opacity);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("WetRough"), TEXT("return lerp(0.16, 0.03, pool);\n"), CMOT_Float1, 600), TEXT(""), MP_Roughness);
+		return SpellArtFinish(Material);
+	}
+
+	/** A crushing wave (docs/design/abilities.md "Crushing wave"). */
+	bool SpellArtWave()
+	{
+		UVolumeTexture* Noise = SpellArtCycloneNoise(SpellFxData::WaveFolder);
+		UTexture2D* Blank = SpellArtWaveBlank();
+		if (!Noise || !Blank)
+		{
+			return false;
+		}
+		const bool bWater = SpellArtWaveWater(Noise, Blank);
+		const bool bSpray = SpellArtWaveSpray(Noise, Blank);
+		const bool bDrop = SpellArtWaveDrop(Noise);
+		return SpellArtWaveWet(Noise, Blank) && bWater && bSpray && bDrop;
+	}
+
 	/** Lava, the smoke over a volcano and what flies out of it (docs/design/volcano.md "The look"). */
 	bool SpellArtLava()
 	{
@@ -2122,6 +2367,14 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::BlizzardFolder), false, true);
 		const bool bMade = SpellArtBlizzard();
 		UE_LOG(LogSpellArt, Display, TEXT("Blizzard art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-Wave")))
+	{
+		// The art step wave-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::WaveFolder), false, true);
+		const bool bMade = SpellArtWave();
+		UE_LOG(LogSpellArt, Display, TEXT("Wave art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-Lava")))

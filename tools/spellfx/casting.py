@@ -32,7 +32,7 @@ ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9,crush=10,halt=11,shock=12,ring=13,breath=14,roots=15,bound=16,haul=17,scream=18,blizzard=19,braced=20,shadow=22,nova=21,ward=23,cover=24).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9,crush=10,halt=11,shock=12,ring=13,breath=14,roots=15,bound=16,haul=17,scream=18,blizzard=19,braced=20,shadow=22,nova=21,ward=23,cover=24,tide=25).get(name,2))
     if name=='knell':  # a fifth of a second, then three pulses a sixth apart
         if q<.2: return dict(kind=4,on=1,power=q/.2)
         k=min(2,int((q-.2)/.17)); return dict(kind=4,on=1,power=1,swing=min(1,(q-.2)/.17-k),left=k==1,more=k<2) if q<.77 else dict(off,kind=4)
@@ -62,9 +62,12 @@ def spell(name,t,begin=.6,stop=None):
         if q<1.: return dict(kind=k,on=1,power=q)
         return dict(kind=k,on=1,power=1,swing=(q-1.)/.467) if q<1.467 else dict(off,kind=k)
     if name=='ward':  # a guard: two seconds, struck at .6, 1.0 and 1.5
-        return dict(kind=21,on=1,power=min(1,.5*q),swing=max([0]+[1-(q-h)/.35 for h in (.6,1.,1.5) if h<=q])) if q<2.15 else dict(off,kind=21)
+        return dict(kind=23,on=1,power=min(1,.5*q),swing=max([0]+[1-(q-h)/.35 for h in (.6,1.,1.5) if h<=q])) if q<2.15 else dict(off,kind=23)
     if name=='cover':  # arms up under a flurry, beaten down for its last kick
-        return dict(kind=22,on=1,power=float(q<.75),swing=max([0]+[1-(q-h)/.25 for h in (.17,.33,.6,.73,1.03) if h<=q])) if q<1.2 else dict(off,kind=22)
+        return dict(kind=24,on=1,power=float(q<.75),swing=max([0]+[1-(q-h)/.25 for h in (.17,.33,.6,.73,1.03) if h<=q])) if q<1.2 else dict(off,kind=24)
+    if name=='tide':
+        if q<.7: return dict(kind=25,on=1,power=q/.7)
+        return dict(kind=25,on=1,power=1,swing=(q-.7)/.933) if q<1.633 else dict(off,kind=25)
     if name=='braced': return dict(kind=20,on=1,power=ease(q/4.),way=(math.cos(.4*q),math.sin(.4*q),0),armed=ARMED) if q<5. else dict(off,kind=20)
     if name=='chain':
         if q<.4: return dict(kind=8,on=1,power=q/.4)
@@ -94,7 +97,7 @@ def spell(name,t,begin=.6,stop=None):
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
 ARMED=int(os.environ.get('ARMED','0'))  # halt: something in the right hand
-LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3,crush=4.9,halt=5.2,shock=4.3,ring=4.2,breath=4.8,roots=4.4,bound=9.2,haul=5.2,scream=4.3,blizzard=5.4,braced=8.2,shadow=4.4,nova=4.4,ward=5.4,cover=4.4)
+LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3,crush=4.9,halt=5.2,shock=4.3,ring=4.2,breath=4.8,roots=4.4,bound=9.2,haul=5.2,scream=4.3,blizzard=5.4,braced=8.2,shadow=4.4,nova=4.4,ward=5.4,cover=4.4,tide=4.8)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None

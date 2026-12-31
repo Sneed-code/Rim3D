@@ -222,7 +222,7 @@
       "name": "astra-gun-sounds",
       "what": "Put the gun sounds Astra made (shots, distant shots, actions, casings, blasts, fire) into the game",
       "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
-      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/Spell_Sounds_Roots", "{codex}/_backlog/Spell_Sounds_Blizzard", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop", "{codex}/_backlog/Spell_Sounds_Surge", "{codex}/_backlog/Meteor_Sounds_1", "{codex}/_backlog/Psychic_Sounds_1", "{codex}/_backlog/Melee_Sounds_Parry"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared", "{codex}/_backlog/Weapon_Sounds_2", "{codex}/_backlog/Spell_Sounds_3", "{codex}/_backlog/Spell_Sounds_4", "{codex}/_backlog/Spell_Sounds_Roots", "{codex}/_backlog/Spell_Sounds_Blizzard", "{codex}/_backlog/World_Sounds_4", "{codex}/_backlog/Spell_Sounds_TimeStop", "{codex}/_backlog/Spell_Sounds_Surge", "{codex}/_backlog/Meteor_Sounds_1", "{codex}/_backlog/Psychic_Sounds_1", "{codex}/_backlog/Melee_Sounds_Parry", "{codex}/_backlog/Martial_Sounds_1", "{codex}/_backlog/Spell_Sounds_Wave"],
       "needs": ["codex"],
       "makes": ["game/Content/ThirdParty/Sounds/astra"],
       "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
@@ -449,6 +449,13 @@
       "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush", "game/Plugins/LiveGas/Shaders/Private/BlizzardLook.ush", "assets/textures/snow_crust.png"],
       "makes": ["game/Content/Rim3D/Generated/Blizzard"],
       "run": [{"commandlet": "SpellArt", "args": ["-Blizzard", "-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "wave-art",
+      "what": "The crushing wave spell: its water, the mist and drops off its crest, and the ground it leaves wet (docs/design/abilities.md)",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Plugins/LiveGas/Source/LiveGas/Public/CycloneNoise.h", "game/Plugins/LiveGas/Shaders/Private/CycloneLook.ush", "game/Plugins/LiveGas/Shaders/Private/WaveLook.ush"],
+      "makes": ["game/Content/Rim3D/Generated/Wave"],
+      "run": [{"commandlet": "SpellArt", "args": ["-Wave", "-AllowCommandletRendering"]}]
     },
     {
       "name": "meteor-art",

@@ -299,7 +299,16 @@
       "limit": {"label": "Heaviest it can hold", "help": "Nothing heavier is held at all.", "unit": "kg"},
       "mist": {"label": "Thickness of its mist", "help": "", "unit": "m"},
       "FrostNova/breaks": {"label": "Damage that breaks the ice", "help": "", "unit": ""},
-      "melt": {"label": "Melts in a fire, times as fast", "help": "", "unit": ""}
+      "melt": {"label": "Melts in a fire, times as fast", "help": "", "unit": ""},
+      "front": {"label": "Steepness ahead", "help": "From the crest down to the ground in front of it: the shorter, the steeper it stands.", "unit": "m"},
+      "back": {"label": "Length behind", "help": "More water behind the crest pushes for longer.", "unit": "m"},
+      "ahead": {"label": "How far off it rises", "help": "In front of whoever casts it.", "unit": "m"},
+      "rears": {"label": "Time to rise", "help": "", "unit": "s"},
+      "press": {"label": "Force on what is built", "help": "The water's pressure, times this, against what a wall can bear. 0.02: unroofed board walls go, granite holds.", "unit": ""},
+      "dryGround": {"whole": 1, "label": "Time till the ground is dry", "help": "30 are one second.", "unit": ""},
+      "dryPeople": {"whole": 1, "label": "Time till people are dry", "help": "30 are one second.", "unit": ""},
+      "CrushingWave/high": {"label": "Height of the wave", "help": "At its crest.", "unit": "m", "high": 8},
+      "CrushingWave/wide": {"label": "Width of the wave", "help": "From end to end.", "unit": "m", "high": 16}
     },
     "notRules": {"FlurryRules": "where the blows sit in the recorded clips; other numbers would no longer meet the picture"}
   }

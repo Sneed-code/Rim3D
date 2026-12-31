@@ -66,6 +66,46 @@ public:
         pieces_.erase(std::remove_if(pieces_.begin(), pieces_.end(), [&](const DebrisPiece& p) { return p.still > keep || p.ground >= 1.0f || !std::isfinite(p.x + p.y + p.z + p.qw); }), pieces_.end());
     }
 
+    // Running water takes them along (Waves.h), before `step`: `water(x, y, depth, vx, vy)` says whether there is any, metres and m/s.
+    // What is lighter than water floats on it, what is heavier is rolled along the ground, slower.
+    template <typename Ground, typename Water>
+    void wash(float seconds, Ground ground, Water water) {
+        for (DebrisPiece& p : pieces_) {
+            float depth = 0.0f, vx = 0.0f, vy = 0.0f;
+            if (!water(p.x, p.y, depth, vx, vy) || depth < 0.02f) {
+                continue;
+            }
+            const float half[3] = {p.hx, p.hy, p.hz};
+            float reach = 0.0f;
+            for (int i = 0; i < 3; ++i) {
+                float a[3] = {i == 0 ? 1.0f : 0.0f, i == 1 ? 1.0f : 0.0f, i == 2 ? 1.0f : 0.0f};
+                turn(p, a[0], a[1], a[2]);
+                reach += std::fabs(a[2]) * half[i];
+            }
+            const float sunk = std::clamp((ground(p.x, p.y) + depth - p.z + reach) / std::max(0.02f, 2.0f * reach), 0.0f, 1.0f);
+            if (sunk <= 0.0f) {
+                continue;
+            }
+            const float heavy = std::max(0.05f, p.kg / std::max(1.0e-5f, 8.0f * p.hx * p.hy * p.hz) / 1000.0f);  // against water
+            const float thin = std::max(0.02f, std::min({p.hx, p.hy, p.hz}));
+            const float speed = std::sqrt((vx - p.vx) * (vx - p.vx) + (vy - p.vy) * (vy - p.vy));
+            const float grip = 1.0f - std::exp(-seconds * sunk * (0.6f + 0.35f * speed / (heavy * std::max(0.1f, 4.0f * thin))));
+            p.vx += (vx - p.vx) * grip;
+            p.vy += (vy - p.vy) * grip;
+            p.vz += 9.81f * std::min(2.5f, sunk / heavy) * seconds;
+            p.vz *= std::exp(-3.0f * sunk * seconds);
+            // It rolls over the way the water runs.
+            const float roll = 0.4f * grip * std::min(speed, 8.0f);
+            p.wx += -vy / std::max(1.0f, std::fabs(vx) + std::fabs(vy)) * roll;
+            p.wy += vx / std::max(1.0f, std::fabs(vx) + std::fabs(vy)) * roll;
+            const float calm = std::exp(-1.5f * sunk * seconds);
+            p.wx *= calm;
+            p.wy *= calm;
+            p.wz *= calm;
+            p.still = 0.0f;
+        }
+    }
+
     static void turn(const DebrisPiece& p, float& x, float& y, float& z) {
         const float tx = 2.0f * (p.qy * z - p.qz * y), ty = 2.0f * (p.qz * x - p.qx * z), tz = 2.0f * (p.qx * y - p.qy * x);
         const float ax = x + p.qw * tx + p.qy * tz - p.qz * ty, ay = y + p.qw * ty + p.qz * tx - p.qx * tz, az = z + p.qw * tz + p.qx * ty - p.qy * tx;

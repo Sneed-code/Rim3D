@@ -3,6 +3,7 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Dread.h"
@@ -136,6 +137,7 @@ void Sim::setUpSpells() {
         gaze_->warn(out);
         gravity_->warn(out);
         meteors_->warn(out);
+        waves_->warn(out);
         // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
         for (const CycloneStorm& c : cyclones_->storms()) {
             if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {
@@ -387,6 +389,7 @@ void Sim::writeSpells(Snapshot& out) const {
     out.chilled = blizzards_->chilled();
     out.novas = nova_->rings();
     out.frozenFeet = nova_->feet();
+    out.waves = waves_->all();
     out.screams.clear();
     for (const DreadWave& w : dread_->waves()) {
         const AbilityDef* a = abilities_->find(w.ability);

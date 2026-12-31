@@ -31,7 +31,7 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream, DimensionalDoor, Blizzard, Shadowbolt, FrostNova,
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream, DimensionalDoor, Blizzard, Shadowbolt, FrostNova, Wave,
                                    Dash, Leap, Whirlwind, SteelWind, Flurry, Guard };  // the first here, the last six in Martial.h, the rest in Spells.h
 // Martial arts: they cost focus instead of mana. The first four need a melee weapon in the hands, a flurry and a guard empty ones.
 inline constexpr bool abilityMartial(AbilityKind kind) { return kind >= AbilityKind::Dash; }

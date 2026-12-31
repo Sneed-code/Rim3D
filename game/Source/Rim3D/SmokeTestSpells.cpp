@@ -24,6 +24,7 @@
 #include "MartialSubsystem.h"
 #include "PawnActor.h"
 #include "BlizzardSubsystem.h"
+#include "WaveSubsystem.h"
 #include "RootsSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "RiftFxSubsystem.h"
@@ -134,6 +135,7 @@ namespace
 		FFrostStats FrostFeetBefore;
 		FArcaneStats GloomBefore;
 		FVector2D FeetAt = FVector2D::ZeroVector;
+		FWaveStats WaveBefore;
 		colony::Entity Held = colony::kNoEntity;
 		FVector2D HeldAt = FVector2D::ZeroVector;
 		float HeldMoved = 0.0f;  // metres it was drawn away from where they caught it, at worst
@@ -229,7 +231,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		}
 		State->Fire = FVector(Me->x + 15.0, Me->y, Me->z);
 		State->Bolt = FVector(Me->x + 14.0, Me->y + 5.0, Me->z);
-		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream", "ability:DimensionalDoor", "ability:Blizzard", "ability:Shadowbolt", "ability:FrostNova"})
+		for (const char* Key : {"ability:Fireball", "ability:Thunderbolt", "ability:ConeOfCold", "ability:Knell", "ability:Frostbolt", "ability:StarlessMaw", "ability:Twister", "ability:Blink", "ability:ChainLightning", "ability:Flight", "ability:Singularity", "ability:TimeStop", "ability:Shockwave", "ability:BlastWave", "ability:DragonsBreath", "ability:EntanglingRoots", "ability:Meteor", "ability:PsychicScream", "ability:DimensionalDoor", "ability:Blizzard", "ability:Shadowbolt", "ability:FrostNova", "ability:CrushingWave"})
 		{
 			colony::AbilityCommand Tick;
 			Tick.action = colony::AbilityAction::Grant;
@@ -1455,6 +1457,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 					State->Held = View.id;
 				}
 			}
+			SpellSmokeHold(Bridge(), State->Held, 60);
 			Spells()->CastForTest(bNova ? 31 : 30, FVector(State->FeetAt.X, State->FeetAt.Y, Me->z + 1.2));
 			if (!bNova)
 			{
@@ -1490,6 +1493,68 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			}
 		};
 		Phases.Add(MoveTemp(Dark));
+	}
+
+	// A crushing wave at a raider, then the ground it left wet (docs/design/abilities.md "Crushing wave").
+	const auto Waves = [this]() { return GetWorld()->GetSubsystem<UWaveSubsystem>(); };
+	for (const bool bAfter : {false, true})
+	{
+		FPhase Flood;
+		Flood.Name = bAfter ? TEXT("spells_wave_drains") : TEXT("spells_wave");
+		Flood.WarmupSeconds = bAfter ? 0.1f : 0.5f;
+		Flood.MeasureSeconds = bAfter ? 6.0f : 3.0f;
+		Flood.ScreenshotAt = bAfter ? 5.0f : 1.2f;
+		if (!bAfter)
+		{
+			Flood.Setup = [=, this]()
+			{
+				const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Me);
+				if (!Me || !Waves())
+				{
+					Fail(TEXT("spells_wave: the protagonist is gone, or UWaveSubsystem did not start"));
+					return;
+				}
+				State->WaveBefore = Waves()->GetStats();
+				Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{FMath::FloorToInt32(Me->x) + 10, FMath::FloorToInt32(Me->y), Me->level}, 1});
+				Bridge()->StepOnce();
+				for (const colony::ThingView& View : Bridge()->GetCurrentSnapshot().things)
+				{
+					if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(FVector2D(FMath::FloorToInt32(Me->x) + 10.5, FMath::FloorToInt32(Me->y) + 0.5), FVector2D(View.x, View.y)) < 1.0)
+					{
+						SpellSmokeHold(Bridge(), View.id, 90);  // or they run clear of it
+					}
+				}
+				Spells()->CastForTest(34, FVector(Me->x + 14.0, Me->y, Me->z));
+			};
+			Flood.Ready = [=]() { return Waves() && Waves()->GetStats().Risen > State->WaveBefore.Risen; };
+		}
+		Flood.Verify = [=, this]()
+		{
+			if (!Waves())
+			{
+				return;
+			}
+			const FWaveStats& Seen = Waves()->GetStats();
+			PhaseNumbers.Add(TEXT("waveFrames"), Seen.WaterFrames - State->WaveBefore.WaterFrames);
+			PhaseNumbers.Add(TEXT("waveDrops"), Seen.MostDrops);
+			PhaseNumbers.Add(TEXT("waveHighest"), Seen.Highest);
+			PhaseNumbers.Add(TEXT("waveWetGrounds"), Seen.WetGrounds);
+			PhaseNumbers.Add(TEXT("waveWorstMs"), Seen.WorstMs);
+			// New, never run on the PC: these only write it down (docs/setup/record-only-checks.md).
+			if (Seen.Risen == State->WaveBefore.Risen)
+			{
+				Notes.Add(TEXT("WAVE CHECK (record only): it never rose"));
+			}
+			else if (Seen.WaterFrames == State->WaveBefore.WaterFrames)
+			{
+				Notes.Add(TEXT("WAVE CHECK (record only): it rose but was not drawn (M_WaveWater, art step wave-art)"));
+			}
+			else if (Seen.MostDrops == 0 || (bAfter && Seen.WetGrounds == 0))
+			{
+				Notes.Add(TEXT("WAVE CHECK (record only): no drop flew, or the ground was not wet after it"));
+			}
+		};
+		Phases.Add(MoveTemp(Flood));
 	}
 
 	// Martial arts (docs/design/martial-arts.md), with a longsword at a raider who stands four metres off. New: they only write down.

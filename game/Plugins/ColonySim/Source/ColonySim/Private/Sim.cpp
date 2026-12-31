@@ -1,5 +1,6 @@
 #include "ColonySim/Blizzard.h"
 #include "ColonySim/FrostNova.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Attendants.h"
 #include "ColonySim/MechClusters.h"
@@ -8569,6 +8570,7 @@ uint64_t Sim::stateHash() const {
     gravity_->hashState(h);
     portals_->hashState(h);
     surge_->hashState(h);
+    waves_->hashState(h);
     meteors_->hashState(h);
     martial_->hashState(h);
     h.add(static_cast<int>(spares_->friends) + 2 * static_cast<int>(spares_->built));

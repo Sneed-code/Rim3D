@@ -86,6 +86,12 @@ class SoundsTest(unittest.TestCase):
         watched = {raw.split("/")[-1] for step in steps if step["name"] == "astra-gun-sounds" for raw in step["raw"]}
         self.assertEqual(set(sounds.SETS) - watched, set())
 
+    def test_every_sound_set_is_in_the_list_of_files_the_pc_needs(self):
+        """The wave's and the flurry's sounds weren't (12-31): the PC would have gone without them and nothing had said so."""
+        listed = open(os.path.join(ROOT, "assets", "pc_files.txt"), encoding="utf-8").read()
+        old = {"Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared"}  # on the PC since before there was a list
+        self.assertEqual({one for one in sounds.SETS if f"_backlog/{one}/" not in listed} - old, set())
+
 
 class SharedByEveryBody(unittest.TestCase):
     def test_a_later_body_finds_what_the_first_one_made(self):

@@ -409,5 +409,27 @@
     "move": {"windUp": 0.15, "seconds": 2, "recover": 0.3, "holds": 100, "arc": 60, "turn": 300},
     "ai": {"stuck": 0.35, "least": 10, "heavy": 30, "hurt": 0.4, "soon": 0.7, "many": 2, "behind": 0.7, "dodge": 0.45, "think": 0.13},
     "ours": ["range", "windUp", "recover", "arc", "turn", "ai"]
+  },
+  {
+    "defName": "CrushingWave",
+    "label": "crushing wave",
+    "description": "Heave a wall of real water out of the ground and throw it forward like the sea in a storm. It hurts little and pushes hard: people, beasts and cars go by their weight, whatever lies loose is swept along, thin walls and windows give and stone turns it aside. The water piles up at what holds, runs round it and pours through every hole. It puts out fires. In a quarter of a minute the ground has drunk it, and everything it touched is wet as after rain.",
+    "source": "sneed 2026-12-31: \"Crushing wave 25 mana - spawn a large wave of waer like a powerful ocean surf wave infront of the caster and launch it with some speed. its real water with water physics ... the damage it does is small but it knocks stuff over and has alot of force (phyics based damage matters) it also douse flames etc ... the water disaepears slowly after 15 sec but ud want wetness etc to last onorally like rain\" and \"it can also knock down buildings etc too but it dpeends on strenght force etc\". Size, speed, reach, force and damage are ours; it waits by the one rule for all.",
+    "kind": "Wave",
+    "slot": 34,
+    "bar": 36,
+    "icon": "ability_crushing_wave",
+    "mana": 25,
+    "range": 27,
+    "breakBlow": 12,
+    "spell": {
+      "charge": 0.7,
+      "throwSteps": 28,
+      "life": 15,
+      "damage": [6, 6],
+      "damageDef": "Blunt",
+      "wave": { "high": 3.0, "wide": 9.0, "front": 1.6, "back": 4.5, "speed": 11.0, "ahead": 3.5, "reach": 24.0, "rears": 0.55, "force": 1.0, "press": 0.02, "dryGround": 14400, "dryPeople": 2400 }
+    },
+    "ours": ["range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.damage", "spell.wave"]
   }
 ]
