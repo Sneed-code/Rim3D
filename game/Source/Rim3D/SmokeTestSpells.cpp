@@ -160,12 +160,12 @@ namespace
 	}
 
 	/** Whoever a spell is cast at stands still until it reaches them: a raider steps out of the way of one they see coming. */
-	void SpellSmokeHold(const USimSubsystem* Source, colony::Entity Whom)
+	void SpellSmokeHold(const USimSubsystem* Source, colony::Entity Whom, int32 Steps = 36)
 	{
 		colony::Sim* Sim = Source ? const_cast<colony::Sim*>(Source->GetSim()) : nullptr;
 		if (Sim && Whom != colony::kNoEntity && Sim->things().exists(Whom))
 		{
-			Sim->things().registry().emplace_or_replace<colony::Stunned>(Whom, colony::Stunned{36});
+			Sim->things().registry().emplace_or_replace<colony::Stunned>(Whom, colony::Stunned{Steps});
 		}
 	}
 }
@@ -1384,6 +1384,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 						State->Held = View.id;
 					}
 				}
+				SpellSmokeHold(Bridge(), State->Held, 170);  // or they are out of it before they are white
 				Spells()->CastForTest(29, FVector(State->HeldAt.X, State->HeldAt.Y, Me->z));
 			};
 			Freeze.Ready = [=]() { return Blizzards() && Blizzards()->GetStats().StormFrames > State->BlizzardBefore.StormFrames + 20; };

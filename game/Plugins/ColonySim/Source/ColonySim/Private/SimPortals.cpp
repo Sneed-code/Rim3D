@@ -1,6 +1,7 @@
 // Dimensional doors, the Sim's side (docs/design/abilities.md "Dimensional door"): what they ask of the rest of the game.
 #include "ColonySim/Animals.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Flung.h"
@@ -39,6 +40,7 @@ void Sim::setUpPortals() {
         const entt::registry& reg = things_->registry();
         const MartialMove* move = martial_->moveOf(pawn);
         return parkour_->busy(pawn) || pawnCarrier_->busy(pawn) || melee_->finisherOf(pawn) != nullptr ||
+               reg.any_of<Executioner, ExecutionVictim>(pawn) ||  // the two of an execution stay on one side
                (move != nullptr && move->phase == MartialPhase::Go && martial_->carries(pawn) && move->ability != "Dash") ||
                (reg.all_of<Mover, Position>(pawn) && reg.get<Mover>(pawn).climbing(reg.get<Position>(pawn).level));
     });

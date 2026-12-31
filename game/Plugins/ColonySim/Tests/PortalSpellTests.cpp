@@ -7,6 +7,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Flung.h"
@@ -251,6 +252,24 @@ TEST_CASE("dimensional door: the player walks in at one end and out of the other
         s.sim->step();
     }
     CHECK(s.at(s.caster).x < 44.0f);
+}
+
+TEST_CASE("dimensional door: the two of an execution stay on one side") {
+    for (const bool busy : {false, true}) {
+        DoorScene s;
+        s.open(44.5f, 80.5f, 130.5f, 60.5f);
+        s.steps(14);
+        s.put(s.caster, 43.0f, 80.5f);
+        s.sim->step();
+        for (int i = 0; i < 30 && s.at(s.caster).x < 100.0f; ++i) {
+            if (busy) {
+                s.reg().emplace_or_replace<ExecutionVictim>(s.caster);
+            }
+            s.put(s.caster, s.at(s.caster).x + 0.1f, 80.5f);
+            s.sim->step();
+        }
+        CHECK((s.at(s.caster).x > 100.0f) == !busy);
+    }
 }
 
 TEST_CASE("dimensional door: out of one in the sky they fall") {
