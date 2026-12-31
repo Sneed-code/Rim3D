@@ -221,7 +221,7 @@ def advert(name, parts, turn):
         for data, own in parts:
             data = data.copy()
             for i, m in enumerate(data.materials):
-                if m and m.name.split(".")[0] in ("NC_SCREEN", "NC_HOLO"):
+                if m and m.name.split(".")[0].lstrip("@") in ("NC_SCREEN", "NC_HOLO"):
                     m = m.copy()
                     n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(os.path.join(a.screens, pic), check_existing=True)
                     m.node_tree.links.new(n.outputs[0], m.node_tree.nodes["Principled BSDF"].inputs["Emission Color"])
@@ -244,7 +244,7 @@ for key, rows in place["pieces"].items():
         if not parts:
             missing[name] = missing.get(name, 0) + 1
             break
-        if name.startswith("NC_Screen") and a.screens:
+        if name.startswith(("NC_Screen", "NC_GlassMedia")) and a.screens:
             parts = advert(name, parts, int(abs(r[0] * 7 + r[1] * 3 + r[2])))
         for data, own in parts:
             o = bpy.data.objects.new(name, data)

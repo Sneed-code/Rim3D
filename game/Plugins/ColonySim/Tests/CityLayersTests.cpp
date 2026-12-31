@@ -103,7 +103,8 @@ TEST_CASE("the raised floor lies between the towers, with a railing or a wall wh
     }
     const auto housed = [&](double x, double y) {
         return std::any_of(p.out.blocks.begin(), p.out.blocks.end(), [&](const district::Block& b) {
-            return b.high > district::kRaisedZ + 0.1 && std::fabs(x - b.x) < b.w * 0.5 && std::fabs(y - b.y) < b.d * 0.5;  // the towers all stand square to the axes
+            const bool turned = std::fabs(std::sin(b.yaw * 3.14159265358979 / 180.0)) > 0.5;  // they all stand square to the axes
+            return b.high > district::kRaisedZ + 0.1 && std::fabs(x - b.x) < (turned ? b.d : b.w) * 0.5 && std::fabs(y - b.y) < (turned ? b.w : b.d) * 0.5;
         });
     };
     for (const district::Vec2& m : p.out.raised) {
@@ -118,7 +119,10 @@ TEST_CASE("the raised floor lies between the towers, with a railing or a wall wh
             }
             const bool railed = std::any_of(rails.begin(), rails.end(), [&](const district::Instance* r) { return std::hypot(static_cast<double>(r->x) - ex, static_cast<double>(r->y) - ey) < 2.0; });
             const bool stair = std::any_of(p.out.stairs.begin(), p.out.stairs.end(), [&](const district::RaisedStair& s) { return std::hypot(s.x - ex, s.y - ey) < 9.0; });
-            bare += railed || stair ? 0 : 1;
+            if (!railed && !stair) {
+                ++bare;
+                MESSAGE("no railing at " << ex << ", " << ey);
+            }
         }
     }
     CHECK(inside == 0);
@@ -194,6 +198,7 @@ TEST_CASE("somebody sent to the raised floor walks up the stair without a jump, 
     s.mapSize = 64;
     s.scenario = "Crashlanded";
     s.world.enabled = true;
+    s.world.generator = World::kHomeGenerator;
     Sim colony(s, layersDefs());
     LAYERS_NEED(colony.world() != nullptr);
     const CityRules rules = CityRules::read(*layersDefs());
@@ -205,10 +210,7 @@ TEST_CASE("somebody sent to the raised floor walks up the stair without a jump, 
         }
     }
     LAYERS_NEED(tile >= 0);
-    if (!cityDistrictAt(*colony.world(), *layersDefs(), tile).any()) {
-        MESSAGE("this world has the sea or a town there");
-        return;
-    }
+    LAYERS_NEED(cityDistrictAt(*colony.world(), *layersDefs(), tile).any());  // land, no town, and nobody else's
     for (const auto& [action, text] : std::vector<std::pair<GodModeAction, std::string>>{{GodModeAction::SafeOn, ""}, {GodModeAction::PeaceOn, ""}, {GodModeAction::Travel, std::to_string(tile)}}) {
         GodModeCommand c;
         c.action = action;
