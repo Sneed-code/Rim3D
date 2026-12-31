@@ -118,6 +118,8 @@ class Source:
         self.dst = Path(out) / "src"
         self.files, self.used, self.made, self.includes = [], set(), set(), set()
         self.macros, self.spaces, self.classes, self.local = set(), {"colony"}, {}, {}
+        self.simTypes = {n for h in (Path(tree) / SIM).glob("Source/ColonySim/Public/**/*.h") for n in re.findall(
+            r"\b(?:class|struct|enum(?:\s+class)?)\s+(?:\w+_API\s+)?([A-Z]\w*)", h.read_text(encoding="utf-8", errors="replace"))}
         for path in sorted(self.src.rglob("*")):
             if path.suffix not in (".h", ".cpp"):
                 continue
@@ -174,10 +176,27 @@ def prelude(source):
     return "\n".join(lines + made)
 
 
+# Words of C++'s own types, as clang spells them.
+PLAIN = set("const std string basic_string string_view char int float double bool unsigned long short signed vector pair array optional map "
+            "unordered_map size_t uint8_t uint16_t uint32_t uint64_t int32_t int64_t colony".split())
+MISFIT = re.compile(r"no viable conversion|no matching |cannot initialize |invalid operands|no viable overloaded|has incompatible initializer")
+
+
+def misfit(message, source):
+    """A type of the sim's put where another is wanted, with no stand-in on either side (a DefId given to a search by name, the last
+    pack, 2026-12-31: clang said so and it was thrown away with the rest)."""
+    if not MISFIT.search(message):
+        return False
+    words = {w for t in re.findall(r"'([^']*)'", message) for w in re.findall(r"[A-Za-z_]\w*", t)}
+    return bool(words & source.simTypes) and words <= source.simTypes | PLAIN
+
+
 def sure(path, message, source):
     """Whether a message is about a name that isn't there, and not about a stand-in. path is from game/Source."""
     message = message.split("; did you mean")[0]  # clang's guess may name the sim where only a stand-in is missing
     if "'colony::" in message or "namespace 'colony" in message:
+        return True
+    if misfit(message, source):
         return True
     m = re.search(r"(?:undeclared identifier|unknown type name|unknown class name|no type named|no template named) '(\w+)'", message)
     if m:
