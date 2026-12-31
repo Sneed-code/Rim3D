@@ -616,7 +616,7 @@ void USmokeTestSubsystem::BuildGorePhases()
 			}
 			TArray<FVector> Skin;
 			HeadPiece->GetSkinPoints(Skin, 1);
-			double Gap = TNumericLimits<double>::Max();
+			double Gap = static_cast<double>(TNumericLimits<float>::Max());
 			for (const FVector& P : Skin)
 			{
 				const FVector Here = (P - Bridge()->GetWorldOrigin()) / 100.0;
