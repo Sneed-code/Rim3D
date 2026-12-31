@@ -18,6 +18,8 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    that for a loaded game and answers for the keys too (nobody presses any). Take control a phase later.
   menu-at-start    a PC test that starts a game and picks something from the build menu in the same Setup: the menu reads a new
                    game's list in its own tick, so the pick is refused (wires_line, 2026-12-28). Pick it a phase later.
+  hidden-eye       a post process on a plain actor without KeepWithLair: looking into the insect lair hides plain actors, and
+                   the camera's exposure or picture goes with them (the lair stood black, 2026-12-31).
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
   bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
@@ -114,6 +116,7 @@ class Lessons:
             self.weakInHeader(path)
             self.deafLook(path)
             self.viewReset(path)
+            self.hiddenEye(path)
         self.worldSubsystem()
         self.unknownType()
         self.newInclude()
@@ -181,6 +184,14 @@ class Lessons:
         for m in re.finditer(r'ConsoleCommand\(\s*TEXT\("r\.ResetViewState', self.files[path]):
             if "FlushRenderingCommands();" not in code[max(0, m.start() - 200):m.start()]:
                 self.report(path, lineOf(code, m.start()), "view-reset", "FlushRenderingCommands() right before it, or the game can crash")
+
+    def hiddenEye(self, path):
+        """A post process on a plain actor: the insect lair hides those, and a hidden actor's post process is switched off (a black lair, 2026-12-31)."""
+        code = self.code[path]
+        if "KeepWithLair(" in code or "AActor::StaticClass()" not in code:
+            return
+        for m in re.finditer(r"NewObject<UPostProcessComponent>\(\s*(?!this\b)", code):
+            self.report(path, lineOf(code, m.start()), "hidden-eye", "UInsectLairSubsystem::KeepWithLair(its actor), or it stops while the overseer looks into the lair")
 
     def weakInHeader(self, path):
         """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
