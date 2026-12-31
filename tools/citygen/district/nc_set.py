@@ -22,6 +22,10 @@ SHARES = (1.0, 0.5, 0.2, 0.06)          # of its triangles, near to far
 LYING = ("NC_Screen_Wide", "NC_Screen_Giant", "NC_Screen_Corner")
 
 
+# Good pieces that no rule places yet: kept with the originals (project files vfermz/kit), left out of the game until one does.
+SPARE = {"NC_BridgePort", "NC_DeckLift", "NC_EdgeGlass_Round", "NC_EdgeTerrace", "NC_RoofSignFrame", "NC_Screen_Corner", "NC_StreetCables", "NC_StreetGate"}
+
+
 def slot_of(name, slot):
     if slot in ("NC_SCREEN", "NC_HOLO"):
         return "NC_SCREENW" if name in LYING else "NC_SCREENK" if name == "NC_Screen_Ticker" else "NC_SCREENT"
@@ -140,13 +144,22 @@ def main():
     a = ask.parse_args()
     book = json.load(open(BOOK, encoding="utf-8"))
     rows = book["pieces"]
+    for name in SPARE & set(rows):
+        del rows[name]
     for path in sorted(glob.glob(os.path.join(a.kit, "pieces", "NC_*.glb"))):
         name = os.path.basename(path)[:-4]
+        if name in SPARE:
+            continue
         points, tris, slots = read(path)
         if a.out:
             write(path, name, a.out)
         rows[name] = {"box": [round(f(p[k] for p in points), 2) for f in (min, max) for k in range(3)], "tris": [max(12, int(tris * s)) for s in SHARES], "slots": slots, "nanite": True,
                       "solid": solids(name, points)}
+        if name.startswith(("NC_DeckColumn", "NC_WallBase", "NC_GlassBase", "NC_WallCore", "NC_WallLobby", "NC_GlassLobby", "NC_StreetLamp")):
+            # What stands about keeps clear of the part it could touch, not of the arms and canopies over it.
+            low = rows[name]["box"][2]
+            part = [p for p in points if p[2] < low + 2.4]
+            rows[name]["foot"] = [round(f(p[k] for p in part), 2) for f in (min, max) for k in range(3)]
     with open(BOOK, "w", encoding="utf-8", newline="\n") as f:
         f.write(dump(book))
     if a.pictures:

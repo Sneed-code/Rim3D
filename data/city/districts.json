@@ -283,7 +283,7 @@
  "mainSigns": {"about": "Signs of the tower centre's kit on the main streets of the older districts whose scene has `mainSigns` (city-layers.md).", "streets": ["Boulevard"], "fade": 90, "side": 0.35, "signs": [{"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07"], "share": 0.28, "low": 4.0, "high": 5.6, "out": 0.05, "edge": true}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_04"], "share": 0.12, "low": 8.2, "high": 11.5, "out": 0.05, "edge": true}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.12, "low": 3.9, "high": 4.2, "out": 0.05}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 6.6, "high": 7.2, "out": 0.05, "light": "sign", "watts": 25}]},
  "characters": {
   "lanterns": {
-   "plots": {"GlassTower": "nc_glass", "PadTower": "nc_pad", "BlockTower": "nc_block", "SignTower": "nc_sign", "Podium": "nc_podium", "GlassMid": "nc_mid_glass", "BlockMid": "nc_mid_block", "Court": "ground:nc_court", "Garden": "ground:plaza", "Office": "guild_office", "HighRise": "home_tower", "Megablock": "megablock", "Tenement": "tenement"},
+   "plots": {"GlassTower": "nc_glass", "PadTower": "nc_pad", "BlockTower": "nc_block", "SignTower": "nc_sign", "Podium": "nc_podium", "GlassMid": "nc_mid_glass", "BlockMid": "nc_mid_block", "Court": "ground:nc_court", "Yard": "ground:nc_yard", "Garden": "ground:plaza", "Office": "guild_office", "HighRise": "home_tower", "Megablock": "megablock", "Tenement": "tenement"},
    "rows": {"stack_row_homes": 2, "stack_row_decks": 2, "core_row_homes": 2},
    "rowLeast": 5,
    "rowMost": 9,
@@ -309,7 +309,7 @@
     "slabs": {"NC_DeckSlab_A": 5, "NC_DeckSlab_B": 3, "NC_DeckSlab_Light": 1.5, "NC_DeckSlab_Tree": 1},
     "rails": {"NC_DeckEdge": 3, "NC_DeckEdge_Planter": 1},
     "corner": "NC_DeckEdge_Corner",
-    "columns": ["NC_DeckColumn"], "hung": ["NC_SignSoft_00", "NC_SignSoft_01", "NC_SignSoft_02", "NC_SignSoft_03"], "hungShare": 0.12,
+    "columns": ["NC_DeckColumn", "NC_DeckColumn_Y"], "hung": ["NC_SignSoft_00", "NC_SignSoft_01", "NC_SignSoft_02", "NC_SignSoft_03"], "hungShare": 0.12,
     "folk": 2.4,
     "rim": [
      {"what": ["NC_StreetPillar"], "at": 0.9, "room": 0.6, "share": 0.35, "lit": true, "light": "tube", "lightZ": 3.0, "watts": 60},
@@ -1174,6 +1174,16 @@
   }
  },
  "grounds": {
+  "nc_yard": {
+   "floor": "commons",
+   "inset": 1.0,
+   "gate": 4,
+   "edge": [
+    {"what": ["NC_StreetVend_A", "NC_StreetVend_B", "NC_StreetVend_C", "NC_StreetBins", "NC_StreetArcade"], "every": [5, 13], "room": 1.2, "turn": 180, "lit": true, "share": 0.8}
+   ],
+   "fill": [],
+   "folk": 1.0
+  },
   "nc_court": {
    "floor": "commons",
    "inset": 2.4,

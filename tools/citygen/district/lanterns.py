@@ -79,6 +79,11 @@ def plan(seed):
                     kind = hand.pop()
                     tall = rng.randrange(44, 74) if ring == 0 else rng.randrange(26, 60)
                     plot(key, kind, x, y, side, deep, out, tall)
+                    # The strips left behind and beside it are the tower's yards: no old house squeezes in against its wall.
+                    if deep < QUARTER:
+                        plot(key + ".yard", "Yard", qx, qy - (1 if name[0] == "n" else -1) * deep / 2, QUARTER, QUARTER - deep, (out + 180) % 360, 0)
+                    if side < QUARTER:
+                        plot(key + ".side", "Yard", qx - (1 if name[1] == "e" else -1) * side / 2, y, QUARTER - side, deep, out, 0)
                 elif use == "podium":
                     plot(key, "Podium", qx, qy, QUARTER, QUARTER, out, 2)
                 elif use == "court":
@@ -126,7 +131,7 @@ def picture(scene, path):
     for r in scene["raised"]["holes"]:
         d.rectangle([at(r[0], r[1]), at(r[2], r[3])], fill="#cfcab8")
     for q in scene["plots"].values():
-        c = {"Court": None, "Garden": "#7a9a58", "Podium": "#a7c4c8"}.get(q["type"], "#3a3f63" if q["storeys"] > 25 else "#80759a" if q["type"].endswith("Mid") else "#a58c78")
+        c = {"Court": None, "Garden": "#7a9a58", "Yard": "#b9b4a6", "Podium": "#a7c4c8"}.get(q["type"], "#3a3f63" if q["storeys"] > 25 else "#80759a" if q["type"].endswith("Mid") else "#a58c78")
         if c:
             d.rectangle([at(q["x"] - q["w"] / 2, q["y"] - q["d"] / 2), at(q["x"] + q["w"] / 2, q["y"] + q["d"] / 2)], fill=c, outline="#222222")
     for q in scene["raised"]["stairs"]:

@@ -70,9 +70,18 @@ struct TidyKind {
 const TidyKind kTidyWall[] = {
     {"DX_PipeBig", 0, 0.0}, {"DX_PipeV", 0, 0.0}, {"SR_Downpipe", 0, 0.0}, {"DX_WindowS", 1, 0.0}, {"SR_MeterBank", 1, 0.0}, {"DX_BladeSign", 2, 0.4},
     {"NC_SignBlade", 2, 0.4}, {"NC_SignNeon", 2, 0.4}, {"NC_SignBox", 2, 0.4},
+    {"NC_SignGiant", 1, 0.0}, {"NC_Screen_Giant", 1, 0.0}, {"NC_Screen_Wide", 1, 0.5}, {"NC_Screen_Tall", 1, 0.5}, {"NC_Screen_Blade", 1, 0.5}, {"NC_Screen_Ticker", 1, 0.5}, {"NC_StreetDuct", 5, 0.0},
     {"RD_Payphone", 2, 0.4}, {"DX_Hood3", 3, 0.0}, {"RD_AC_Unit", 4, 0.35}, {"SR_AC_", 4, 0.35}, {"exterior_aircon", 4, 0.35}, {"DX_Conduit3", 5, 0.0},
     {"DX_WallVent", 6, 0.3}, {"DX_TiePlate", 6, 0.3}, {"DX_BrickPatch", 7, 0.3},
 };
+
+// A raised floor over the streets (city-layers.md) and the bridges between towers: they stay, and everything keeps clear of them.
+bool tidyLayer(const std::string& name) {
+    return tidyStarts(name, "NC_DeckSlab") || tidyStarts(name, "NC_DeckEdge") || tidyStarts(name, "NC_DeckColumn") || tidyStarts(name, "NC_DeckStair") || tidyStarts(name, "NC_DeckEscalator") ||
+           tidyStarts(name, "NC_Bridge");
+}
+// And the feet of the towers beside it, for what stands on the ground.
+bool tidyFoot(const std::string& name) { return tidyStarts(name, "NC_WallBase") || tidyStarts(name, "NC_GlassBase") || tidyStarts(name, "NC_WallCore") || tidyStarts(name, "NC_WallLobby") || tidyStarts(name, "NC_GlassLobby"); }
 
 // On the ground. What is in neither list is part of a street, a building or a set piece, and is left alone.
 const TidyKind kTidyGround[] = {
@@ -86,6 +95,8 @@ const TidyKind kTidyGround[] = {
     {"PA_Parterre", 3, 0.8}, {"HG_Hedge", 3, 0.0}, {"ST_Cabinets", 3, 0.6}, {"FU_Heap", 3, 0.8}, {"SR_Scooter", 3, 0.5}, {"RD_BikeRack", 3, 0.6}, {"RD_Vending", 4, 0.6},
     {"RD_Mailbox", 4, 0.6}, {"RD_Cabinet", 4, 0.6}, {"RD_ParkingMeter", 4, 0.5}, {"RD_Hydrant", 4, 0.5}, {"RD_Bin", 4, 0.5}, {"CC_Totem", 4, 0.6}, {"CC_Bollard", 4, 0.0},
     {"RD_Bollard", 4, 0.0}, {"RD_CCTV", 4, 0.6}, {"RD_Trash_Bags", 5, 0.6}, {"RD_", 5, 0.5}, {"UR_Crates", 5, 0.5}, {"SR_Crates", 5, 0.5}, {"SR_GasCage", 5, 0.5},
+    {"NC_StreetLamp", 0, 0.0}, {"NC_DeckPavilion", 1, 0.8}, {"NC_Screen_Projector", 1, 0.8}, {"NC_Screen_Pillar", 2, 0.6}, {"NC_StreetPillar", 2, 0.6}, {"NC_StreetStall", 3, 0.6}, {"NC_StreetSeats", 3, 0.6},
+    {"NC_StreetArcade", 3, 0.6}, {"NC_StreetBooth", 3, 0.6}, {"NC_Screen_Street", 4, 0.6}, {"NC_Street", 4, 0.6},
     // What people put down before their houses: it may stand on or beside anything, but not in the way in.
     {"plastic_monobloc", 7, 0.6}, {"potted_plant", 7, 0.5}, {"pachira", 7, 0.5}, {"anthurium", 7, 0.5}, {"calathea", 7, 0.5}, {"fern_", 7, 0.5}, {"UR_P", 7, 0.6}, {"UR_Weed", 7, 0.5},
     {"SR_PotGroup", 7, 0.5}, {"wooden_", 7, 0.5}, {"plastic_", 7, 0.5}, {"cardboard_box", 7, 0.5}, {"industrial_pastic", 7, 0.5}, {"propane", 7, 0.5}, {"small_lpg", 7, 0.5},
@@ -125,18 +136,18 @@ TidySolid tidySolid(const float* box, const Instance& i, double along = 0.0) {
 void tidyFollow(Output& out, const Instance& i, double dx, double dy, bool gone) {
     const auto with = [&](double x, double y, double reach) { return std::hypot(x - i.x, y - i.y) < reach; };
     if (gone) {
-        std::erase_if(out.lights, [&](const Light& l) { return l.z < 4.0f && with(l.x, l.y, 0.9); });
-        std::erase_if(out.people, [&](const Person& p) { return p.z < 0.5f && (p.action == "vendor" || p.action == "sit") && with(p.x, p.y, 1.4); });
+        std::erase_if(out.lights, [&](const Light& l) { return l.z > i.z - 0.5f && l.z < i.z + 4.0f && with(l.x, l.y, 0.9); });
+        std::erase_if(out.people, [&](const Person& p) { return std::fabs(p.z - i.z) < 0.7f && (p.action == "vendor" || p.action == "sit") && with(p.x, p.y, 1.4); });
         return;
     }
     for (Light& l : out.lights) {
-        if (l.z < 4.0f && with(l.x, l.y, 0.9)) {
+        if (l.z > i.z - 0.5f && l.z < i.z + 4.0f && with(l.x, l.y, 0.9)) {
             l.x += static_cast<float>(dx);
             l.y += static_cast<float>(dy);
         }
     }
     for (Person& p : out.people) {
-        if (p.z < 0.5f && (p.action == "vendor" || p.action == "sit") && with(p.x, p.y, 1.4)) {
+        if (std::fabs(p.z - i.z) < 0.7f && (p.action == "vendor" || p.action == "sit") && with(p.x, p.y, 1.4)) {
             p.x += static_cast<float>(dx);
             p.y += static_cast<float>(dy);
         }
@@ -191,6 +202,8 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
     std::vector<TidyDoor> doorOf;                 // one for each of them
     std::vector<TidyThing> walls;
     std::vector<TidyThing> ground;
+    TidyField hung;
+    TidyField standing;
     for (auto& [mesh, list] : out.pieces) {
         const std::string base = mesh.substr(0, mesh.find('@'));
         if (const auto clear = rules.sense.glass.find(base); clear != rules.sense.glass.end()) {
@@ -220,16 +233,29 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
                 }
             }
         }
-        const TidyKind* const hung = tidyKind(base, std::begin(kTidyWall), std::end(kTidyWall));
-        const TidyKind* const stands = hung != nullptr ? nullptr : tidyKind(base, std::begin(kTidyGround), std::end(kTidyGround));
+        if (tidyLayer(base) || tidyFoot(base)) {
+            const float* const whole = boxOf(base, false);
+            const float* const foot = boxOf(base, true);
+            for (const Instance& i : list) {
+                if (whole != nullptr && tidyLayer(base)) {
+                    hung.add(tidySolid(whole, i));
+                }
+                if (foot != nullptr) {
+                    standing.add(tidySolid(foot, i));
+                }
+            }
+            continue;
+        }
+        const TidyKind* const hangs = tidyKind(base, std::begin(kTidyWall), std::end(kTidyWall));
+        const TidyKind* const stands = hangs != nullptr ? nullptr : tidyKind(base, std::begin(kTidyGround), std::end(kTidyGround));
         const float* const box = boxOf(base, stands != nullptr);
-        if ((hung == nullptr && stands == nullptr) || box == nullptr) {
+        if ((hangs == nullptr && stands == nullptr) || box == nullptr) {
             continue;
         }
         for (std::size_t k = 0; k < list.size(); ++k) {
-            if (hung != nullptr) {
-                walls.push_back({&list, k, box, hung, false});
-            } else if (list[k].z < 0.7f && list[k].z > -0.5f && near(list[k])) {
+            if (hangs != nullptr) {
+                walls.push_back({&list, k, box, hangs, false});
+            } else if (((list[k].z < 0.7f && list[k].z > -0.5f) || std::fabs(list[k].z - kRaisedZ) < 0.5) && near(list[k])) {
                 ground.push_back({&list, k, box, stands, false});
             }
         }
@@ -239,7 +265,6 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
     std::stable_sort(ground.begin(), ground.end(), byRank);
 
     // ---- on the walls
-    TidyField hung;
     for (TidyThing& t : walls) {
         Instance& i = (*t.list)[t.at];
         const Vec2 before = Frame(i.x, i.y, i.yaw).at(0.0, -0.3);
@@ -278,7 +303,6 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
     }
 
     // ---- on the ground
-    TidyField standing;
     TidyField small;
     for (TidyThing& t : ground) {
         Instance& i = (*t.list)[t.at];
