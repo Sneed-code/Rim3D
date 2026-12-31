@@ -12,6 +12,8 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
+#include <algorithm>
+
 namespace
 {
 	const FVector ConvoysSmokeOrigin(-2900000.0, 1800000.0, 0.0);
@@ -80,7 +82,22 @@ void USmokeTestSubsystem::BuildConvoysPhases()
 			Fail(TEXT("convoys_start: no goods wagons came"));
 			return;
 		}
-		Steps(40);  // onto the map
+		// Onto the map: its animals walk behind the leader and come after him.
+		const auto Carried = [=]()
+		{
+			const colony::ConvoyView* Seen = First();
+			return Seen && std::any_of(Seen->carriers.begin(), Seen->carriers.end(), [](const colony::ConvoyCarrierView& Each) { return Each.kind != 255; });
+		};
+		for (int32 I = 0; I < 1200 && First() && !Carried(); ++I)
+		{
+			Steps(1);
+		}
+		if (!Carried())
+		{
+			Fail(TEXT("convoys_start: its leader came, but no animal, wagon or truck"));
+			return;
+		}
+		Steps(100);  // a little further in
 		if (!Overseer->EnterOverseerMode())
 		{
 			Fail(TEXT("convoys_start: the overseer camera did not start"));
