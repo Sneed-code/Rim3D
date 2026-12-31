@@ -54033,6 +54033,33 @@
    }
   },
   {
+   "def": "FT_W_RailLow",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_W_RailLow",
+    "fbx": "assets/raw/codex/FT_W_RailLow/FT_W_RailLow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_X_Board",
+   "credit": "our own; scans by Poly Haven (CC0)",
+   "art": {
+    "name": "FT_X_Board",
+    "fbx": "assets/raw/codex/FT_X_Board/FT_X_Board_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "FT_A_BigDoor",
    "credit": "Codex Astra 6.3 (our own model)",
    "art": {
@@ -54116,7 +54143,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Door/FT_A_Door_Leaf_Game.fbx",
@@ -54171,7 +54204,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_FloorLamp/FT_A_FloorLamp__Frame_Game.fbx"
@@ -54189,7 +54228,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_FuelCart/FT_A_FuelCart__Frame_Game.fbx"
@@ -54279,7 +54324,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PadCorner/FT_A_PadCorner__Frame_Game.fbx"
@@ -54315,7 +54366,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PadSide/FT_A_PadSide__Frame_Game.fbx"
@@ -54333,7 +54390,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PadSideB/FT_A_PadSideB__Frame_Game.fbx"
@@ -54369,7 +54432,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PartitionGlass/FT_A_PartitionGlass_Glass_Game.fbx",
@@ -54460,7 +54529,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_RoofLamp/FT_A_RoofLamp__Frame_Game.fbx"
@@ -54478,7 +54553,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_RoofSky/FT_A_RoofSky__Frame_Game.fbx"
@@ -54586,7 +54667,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_TopLight/FT_A_TopLight_Glass_Game.fbx",
@@ -54659,7 +54746,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Tug/FT_A_Tug__Frame_Game.fbx"
@@ -54731,7 +54824,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Windsock/FT_A_Windsock__Frame_Game.fbx"
@@ -54749,7 +54848,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Anaesthesia/FT_H_Anaesthesia__Frame_Game.fbx"
@@ -54839,7 +54944,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Canopy/FT_H_Canopy__Frame_Game.fbx"
@@ -54911,7 +55022,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_DoorBay/FT_H_DoorBay_Leaf_Game.fbx",
@@ -54930,7 +55047,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_DoorGlass/FT_H_DoorGlass_Leaf_Game.fbx",
@@ -54949,7 +55072,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_DoorIn/FT_H_DoorIn_Leaf_Game.fbx",
@@ -54986,7 +55115,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_FloorLamp/FT_H_FloorLamp__Frame_Game.fbx"
@@ -55022,7 +55157,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_ImplantTable/FT_H_ImplantTable__Frame_Game.fbx"
@@ -55058,7 +55199,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_InnerGlass/FT_H_InnerGlass_Glass_Game.fbx",
@@ -55095,7 +55242,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_InstrumentCart/FT_H_InstrumentCart__Frame_Game.fbx"
@@ -55113,7 +55266,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_LimbPrinter/FT_H_LimbPrinter_Glass_Game.fbx",
@@ -55132,7 +55291,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_LimbRack/FT_H_LimbRack_Glass_Game.fbx",
@@ -55169,7 +55334,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_NurseDesk/FT_H_NurseDesk__Frame_Game.fbx"
@@ -55241,7 +55412,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_RoofLamp/FT_H_RoofLamp__Frame_Game.fbx"
@@ -55277,7 +55454,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_ScanDesk/FT_H_ScanDesk__Frame_Game.fbx"
@@ -55295,7 +55478,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Scanner/FT_H_Scanner__Frame_Game.fbx"
@@ -55367,7 +55556,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_SurgeryTable/FT_H_SurgeryTable__Frame_Game.fbx"
@@ -55493,7 +55688,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Window/FT_H_Window_Glass_Game.fbx",
@@ -55512,7 +55713,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_WindowBase/FT_H_WindowBase_Glass_Game.fbx",
@@ -55531,7 +55738,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin_Glass_Game.fbx",
@@ -55550,7 +55763,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_WindowFin_C/FT_H_WindowFin_C_Glass_Game.fbx",

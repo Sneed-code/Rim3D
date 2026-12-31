@@ -58,6 +58,24 @@ class ModelsNamedTest(unittest.TestCase):
         self.assertGreater(len(doors), 10)
         self.assertEqual([n for n in doors if f'"{(self.things[n].get("building") or {}).get("sameShapeAs", n)}"' not in lists], [], "doors without a model on an art list")
 
+    def test_glass_is_never_nanite(self):
+        """Nanite draws no glass: a kit piece with see-through parts must be off it. A merge had put the hospital's and hangar's 32 on it (12-31)."""
+        art = {b.get("def"): b["art"] for b in json.loads((ROOT / "assets/codex_art.json").read_text(encoding="utf-8"))["buildings"]}
+        glass = set()
+        for f in sorted((ROOT / "tools/presets/pieces").glob("*.json")):
+            stack = [json.loads(f.read_text(encoding="utf-8"))]
+            while stack:
+                o = stack.pop()
+                if isinstance(o, dict):
+                    glass |= {k for k, v in o.items() if isinstance(v, dict) and (v.get("seeThrough") or "FT_Glass" in (v.get("materials") or []))}
+                    if o.get("name") and o.get("seeThrough"):
+                        glass.add(o["name"])
+                    stack += o.values()
+                elif isinstance(o, list):
+                    stack += o
+        self.assertGreater(len(glass & set(art)), 40)
+        self.assertEqual(sorted(n for n in glass & set(art) if art[n].get("nanite")), [], "see-through pieces that Nanite would draw solid")
+
 
 if __name__ == "__main__":
     unittest.main()
