@@ -7355,7 +7355,27 @@ void ASimPawnActor::UpdateRagdollRest(float DeltaTime)
 	const float CreepLimit = 20.0f * FMath::Clamp(DeltaTime * 60.0f, 1.0f, 3.0f);
 	RagdollCreepSeconds = Fastest < CreepLimit ? RagdollCreepSeconds + DeltaTime : 0.0f;
 	RagdollFastest = Fastest;
-	if (((RagdollSeconds > 2.0f && RagdollStillSeconds > 0.5f) || (RagdollSeconds > 5.0f && RagdollCreepSeconds > 0.5f)) &&
+	// And one that jitters faster than that (24 to 40 cm/s, now and then, at 26 to 67 fps alike) but goes nowhere: 4 s after
+	// the fall, no part more than 3 cm from where it was a second ago. Speed can't tell a twitch from a slide, the way gone can.
+	bool bStays = RagdollSeconds > 4.0f && RagdollStaySpots.Num() == Body->Bodies.Num();
+	for (int32 i = 0; bStays && i < Body->Bodies.Num(); ++i)
+	{
+		const FBodyInstance* Instance = Body->Bodies[i];
+		bStays = !Instance || !Instance->IsInstanceSimulatingPhysics() || FVector::DistSquared(Instance->GetUnrealWorldTransform().GetLocation(), RagdollStaySpots[i]) < 9.0;
+	}
+	RagdollStaySeconds = bStays ? RagdollStaySeconds + RimPhysics::FrameSeconds(DeltaTime) : 0.0f;
+	if (!bStays)
+	{
+		RagdollStaySpots.Reset();
+		if (RagdollSeconds > 3.9f)
+		{
+			for (const FBodyInstance* Instance : Body->Bodies)
+			{
+				RagdollStaySpots.Add(Instance && Instance->IsInstanceSimulatingPhysics() ? Instance->GetUnrealWorldTransform().GetLocation() : FVector::ZeroVector);
+			}
+		}
+	}
+	if (((RagdollSeconds > 2.0f && RagdollStillSeconds > 0.5f) || (RagdollSeconds > 5.0f && RagdollCreepSeconds > 0.5f) || RagdollStaySeconds > 1.0f) &&
 		Body->RigidBodyIsAwake())
 	{
 		Body->PutAllRigidBodiesToSleep();
