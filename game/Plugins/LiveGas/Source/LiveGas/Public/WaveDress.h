@@ -200,7 +200,7 @@ namespace WaveDress
 	class FDrops
 	{
 	public:
-		explicit FDrops(int InMost = 2600) : Most(static_cast<size_t>(InMost)) {}
+		explicit FDrops(int InMost = 4200) : Most(static_cast<size_t>(InMost)) {}
 		const std::vector<FDrop>& All() const { return Drops; }
 		void Clear() { Drops.clear(); }
 
@@ -241,7 +241,7 @@ namespace WaveDress
 					const size_t I = static_cast<size_t>(Y) * static_cast<size_t>(N) + static_cast<size_t>(X);
 					const FTexel& W = P.Water[I];
 					const FTexel& A = P.Air[I];
-					float Due = A.Y * Dt * 95.0f;
+					float Due = A.Y * Dt * 330.0f;
 					while (Due > 0.0f && Drops.size() < Most && Unit() < Due)
 					{
 						Due -= 1.0f;
@@ -259,8 +259,27 @@ namespace WaveDress
 						D.VY = W.Z * Goes + 2.2f * (Unit() - 0.5f);
 						D.VZ = Up;
 						const float S = Unit();
-						D.Size = 0.008f + 0.045f * S * S * S * S;
+						// Mostly fine rain, some drops, now and then a torn rag of water that breaks up into drops of its own.
+						D.Size = 0.005f + 0.026f * S * S * S * S;
 						D.Life = 0.5f + 1.6f * Unit();
+						if (Unit() < 0.05f)
+						{
+							D.Size = 0.035f + 0.075f * Unit() * Unit();
+							D.Life = 0.35f + 0.45f * Unit();
+							for (int K = 0; K < 5 && Drops.size() + 1 < Most; ++K)
+							{
+								FDrop E = D;
+								E.X += 0.35f * (Unit() - 0.5f);
+								E.Y += 0.35f * (Unit() - 0.5f);
+								E.Z += 0.30f * (Unit() - 0.5f);
+								E.VX += 0.9f * (Unit() - 0.5f);
+								E.VY += 0.9f * (Unit() - 0.5f);
+								E.VZ += 0.9f * (Unit() - 0.5f);
+								E.Size = D.Size * (0.12f + 0.35f * Unit());
+								E.Life = D.Life + 0.9f * Unit();
+								Drops.push_back(E);
+							}
+						}
 						Drops.push_back(D);
 					}
 				}

@@ -1755,7 +1755,7 @@ namespace
 			return Custom;
 		};
 		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("DropHue"), TEXT(
-			"float2 g = Grain.SampleLevel(GrainSampler, Place * 0.03, 0.0).xy; return lerp(float3(0.42, 0.52, 0.53), float3(0.86, 0.89, 0.90), smoothstep(0.3, 0.7, g.x));\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
+			"float2 g = Grain.SampleLevel(GrainSampler, Place * 0.03, 0.0).xy; return lerp(float3(0.30, 0.42, 0.44), float3(0.80, 0.86, 0.87), smoothstep(0.35, 0.75, g.x));\n"), CMOT_Float3, 0), TEXT(""), MP_BaseColor);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("DropBumps"), TEXT(
 			"float2 g = Grain.SampleLevel(GrainSampler, Place * 0.05, 0.0).xy - 0.5; float2 h = Grain.SampleLevel(GrainSampler, Place * 0.05 + 0.31, 0.0).xy - 0.5;\n"
 			"return normalize(normalize(Out) + float3(g, h.x) * 0.9);\n"), CMOT_Float3, 200), TEXT(""), MP_Normal);

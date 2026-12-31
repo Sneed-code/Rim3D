@@ -709,7 +709,7 @@ void UWaveSubsystem::Hear(const FLook& Look, const FVector& Eye, float DeltaTime
 	}
 	if (Look.Runs > 0.03f && Look.Age > 0.8f)
 	{
-		Sounds->HoldLoop(TEXT("Spell_WaveRun"), WaveRunKey + Look.Id, Look.Crest, 0.8f * FMath::Sqrt(Look.Runs));
+		Sounds->HoldLoop(TEXT("Spell_WaveRun"), WaveRunKey + Look.Id, Look.Crest, 1.8f * FMath::Sqrt(Look.Runs));  // recorded quietly
 	}
 	ShakeIn -= DeltaTime;
 	const float Far = static_cast<float>(FVector::Dist(Eye, Look.Crest) * 0.01);

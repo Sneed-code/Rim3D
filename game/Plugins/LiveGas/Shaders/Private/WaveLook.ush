@@ -119,25 +119,33 @@ float3 WvSkin(WV_ARGS CY_ARGS float2 At, float3 Normal, float2 Up, float4 Shape,
 	float much = 0.35 + 0.65 * saturate(v / 5.0);
 	float calm = saturate(w.x / 0.10);
 	float small = 1.0 - smoothstep(0.02, 0.09, Fine);
-	float gx = ((b.x - a.x) + (b.y - a.y) * 0.5) * 1.5 + ((e.x - d.x) + (e.y - d.y) * 0.5) * 0.75 * small;
-	float gy = ((c.x - a.x) + (c.y - a.y) * 0.5) * 1.5 + ((f.x - d.x) + (f.y - d.y) * 0.5) * 0.75 * small;
+	float gx = ((b.x - a.x) + (b.y - a.y) * 0.5) * 1.5 + ((e.x - d.x) + (e.y - d.y) * 0.5) * 1.05 * small;
+	float gy = ((c.x - a.x) + (c.y - a.y) * 0.5) * 1.5 + ((f.x - d.x) + (f.y - d.y) * 0.5) * 1.05 * small;
 	float2 rib = CY_NOISE(float3(across * 0.62, Up.y * 0.55 - Clock * 0.55, Seed + 0.7));
 	float2 rib2 = CY_NOISE(float3(across * 0.62 + 0.02, Up.y * 0.55 - Clock * 0.55, Seed + 0.7));
 	float ribs = (rib2.x - rib.x) * 5.0 * front;
 	float3 n = normalize(Normal + float3(-gx * much * calm * 5.0 - way.y * -ribs, -gy * much * calm * 5.0 - way.x * ribs, 0.0));
 
 	// Foam. The sim says how much; the noise says where: lace with holes, torn along its way, drawn up the face in strings.
-	float2 lace = WvCarried(CY_PASS At, flow, Clock, 1.5, 0.8, Seed + 0.33);
-	float2 net = WvCarried(CY_PASS At, flow, Clock, 0.55, 0.6, Seed + 0.91);
+	// Looked at in a few places along the way it runs, so that it is drawn out into streaks, the faster the longer.
+	float2 drag = way * (0.10 + 0.07 * min(v, 9.0));
+	float2 lace = (WvCarried(CY_PASS At, flow, Clock, 1.5, 0.8, Seed + 0.33) + WvCarried(CY_PASS At + drag, flow, Clock, 1.5, 0.8, Seed + 0.33) + WvCarried(CY_PASS At - drag, flow, Clock, 1.5, 0.8, Seed + 0.33)) * (1.0 / 3.0);
+	float2 net = (WvCarried(CY_PASS At + drag * 0.3, flow, Clock, 0.55, 0.6, Seed + 0.91) + WvCarried(CY_PASS At - drag * 0.3, flow, Clock, 0.55, 0.6, Seed + 0.91)) * 0.5;
+	lace = (lace - float2(0.5, 0.5)) * 1.45 + float2(0.5, 0.5);
+	net = (net - float2(0.5, 0.5)) * 1.3 + float2(0.5, 0.5);
 	float web = abs(lace.x - 0.5) * 2.0;             // thin where two lumps meet
 	float web2 = abs(net.x - 0.5) * 2.0;
 	float lines = 1.0 - min(web * 1.5, 1.0) * 0.62 - min(web2 * 1.5, 1.0) * 0.38 * small - 0.19 * (1.0 - small);
+	// Where it lies at all: torn rafts with open water between them, not a net over everything.
+	float raft = a.x * 0.42 + lace.y * 0.38 + net.x * 0.20;
 	float strings = smoothstep(0.47, 0.70, rib.x * 0.75 + rib.y * 0.35 + (net.y - 0.5) * 0.25);
 	float crest = smoothstep(0.52, 0.98, Up.y + (lace.y - 0.5) * 0.30 + (net.x - 0.5) * 0.14) * smoothstep(0.3, 0.8, v / Shape.y);
 	float has = saturate(w.w * 1.05);
 	float thin = (1.0 - smoothstep(0.03, 0.22, w.x)) * smoothstep(1.0, 4.0, v);
 	float f0 = max(has * 0.74, thin * 0.52);
-	float foam = smoothstep(1.10 - f0, 1.62 - f0, lines + (net.y - 0.45) * 0.45 + (lace.y - 0.45) * 0.35);
+	float torn = smoothstep(0.80 - 0.52 * f0, 0.93 - 0.42 * f0, raft + (net.y - 0.5) * 0.16);
+	float left = smoothstep(1.16 - f0, 1.62 - f0, lines + (net.y - 0.45) * 0.45 + (lace.y - 0.45) * 0.35);
+	float foam = max(torn * (0.62 + 0.38 * smoothstep(0.34, 0.62, net.x)), left * 0.55 * smoothstep(0.40, 0.62, raft + 0.10 * f0));
 	foam = lerp(foam, max(foam * 0.55, strings * (0.30 + 0.45 * has)), front * (1.0 - crest));
 	foam = max(foam, crest * (0.55 + 0.45 * smoothstep(0.30, 0.62, net.x * 0.6 + lace.x * 0.5)));
 	foam = saturate(foam * smoothstep(0.004, 0.05, w.x) * (0.62 + 0.38 * smoothstep(0.08, 0.55, w.x)));  // a thin sheet's is thin
@@ -175,9 +183,11 @@ float WvMist(WV_ARGS CY_ARGS float3 P, float4 Shape, float Clock, float Seed)
 	// What two layers take from each other's contrast.
 	n = (n - float2(0.5, 0.5)) * 1.25 + float2(0.5, 0.5);
 	m = (m - float2(0.5, 0.5)) * 1.25 + float2(0.5, 0.5);
-	float wisp = smoothstep(0.44, 0.86, n.x * 0.62 + m.x * 0.38 + (m.y - 0.5) * 0.25 + 0.16 * s);
+	// Fine rags in it, that hang down as it falls back.
+	float2 rag = CY_NOISE(float3(g.x * 2.7, g.y * 2.7, P.z * 1.3 + Clock * 1.5 + Seed));
+	float wisp = smoothstep(0.46, 0.80, n.x * 0.50 + m.x * 0.32 + rag.x * 0.18 + (m.y - 0.5) * 0.25 + (rag.y - 0.5) * 0.22 + 0.14 * s);
 	float high = 0.34 + 1.15 * a.z + 0.4 * n.y;
-	return 5.2 * s * wisp * exp(-max(up, 0.0) / high) * smoothstep(-1.0, -0.1, up);
+	return 4.6 * s * wisp * exp(-max(up, 0.0) / high) * smoothstep(-1.0, -0.1, up);
 }
 
 // The mist along a line of sight: premultiplied colour and how much it covers. Low, High: the box it can be in (metres).
