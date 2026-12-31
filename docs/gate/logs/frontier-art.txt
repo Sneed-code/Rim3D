@@ -1,0 +1,26 @@
+commit 7794fb78446841f75fa4f52f1fc6902340a892a1
+Frontier's new and changed art steps, looked at and run in the cloud, 12-31.
+
+--- temple-kit-models: the whole step with the real raw files (fkwbfi/temple_raw.zip), exit 0
+CODEXPREP done: 92 of 92
+32 materials, each with BaseColor, Normal and ORM; every file assets/temple_kit.json (temple-kit-art) names was made.
+
+--- preset-pieces: with 9 real models and small pictures, so most models were missing on purpose. It put them in place, made 18 finishes and ended with
+exit 1, naming what was missing. On the PC all 198 models of its FT_ batches and a sound for each of 97 cues were seen on 12-31 (names and sizes).
+PRESETPIECES 11 model(s), 261 picture(s) (27 repainted), 0 sound(s) put in place, MISSING: FT_Base/pieces/FT_F_Concrete.glb, FT_Base/pieces/FT_F_Tile.glb, FT_Base/pieces/FT_F_Epoxy.glb, FT_Base/pieces/FT_F_Timber.glb, FT_Base/pieces/FT_F_Barn.glb, FT_Base/piec...
+
+--- codex-models: the new "foot", "cutAbove" and "centreParts" on ten real models, exit 0
+CODEXPREP FT_W_Rail: building, turned none, [1.0, 0.25, 3.0] m, parts ['FT_W_Rail', 'FT_W_Rail__C01', 'FT_W_Rail__C02', 'FT_W_Rail__C03', 'FT_W_Rail__C04', 'FT_W_Rail__C0CODEXPREP FT_W_RailLow: building, turned none, [1.0, 0.25, 1.102] m, parts ['FT_W_RailLow'], slots ['FT_SteelSage', 'FT_SteelGalv', 'FT_Shell_Portal', 'FT_Stencils'] -> /CODEXPREP FT_D_Timber: 1 lamp(s) from the kit
+CODEXPREP FT_D_Timber: foot below -0.005 split off, 952 faces, 18084 stay
+CODEXPREP FT_D_Timber: building, turned none, [1.0, 0.601, 3.5] m, parts ['FT_D_Timber', 'FT_D_Timber__C01', 'FT_D_Timber__C02', 'FT_D_Timber__C03', 'FT_D_Timber__C04', 'CODEXPREP FT_W_Block_A: foot below -0.005 split off, 1016 faces, 7984 stay
+CODEXPREP FT_W_Block_A: building, turned none, [1.0, 0.318, 3.5] m, parts ['FT_W_Block_A', 'FT_W_Block_A__C01', 'FT_W_Block_A__C02', 'FT_W_Block_A__C03', 'FT_W_Block_A__CCODEXPREP FT_W_Glass: foot below -0.005 split off, 1016 faces, 14504 stay
+CODEXPREP FT_W_Glass: building, turned none, [1.0, 0.342, 3.5] m, parts ['FT_W_Glass', 'FT_W_Glass__C01', 'FT_W_Glass__C02', 'FT_W_Glass__C03', 'FT_W_Glass__C04', 'FT_W_GCODEXPREP FT_P_CeilingFan: mounted ({'topZ': 2.75})
+CODEXPREP FT_P_CeilingFan: building, turned none, [1.029, 1.029, 2.769] m, parts ['FT_P_CeilingFan', 'FT_P_CeilingFan__C01', 'FT_P_CeilingFan__C02', 'FT_P_CeilingFan__C03CODEXPREP FT_P_Generator: 728 lamp(s) from the kit
+CODEXPREP FT_P_Generator: building, turned none, [1.028, 1.87, 4.558] m, parts ['FT_P_Generator', 'FT_P_Generator__C01', 'FT_P_Generator__C02', 'FT_P_Generator__C03', 'FTCODEXPREP FT_W_Cooler: building, turned none, [1.0, 1.176, 5.109] m, parts ['FT_W_Cooler', 'FT_W_Cooler__C01', 'FT_W_Cooler__C02', 'FT_W_Cooler__C03', 'FT_W_Cooler__C04',CODEXPREP FT_RF_Turbine: building, turned none, [0.546, 0.546, 0.566] m, parts ['FT_RF_Turbine', 'FT_RF_Turbine__C01', 'FT_RF_Turbine__C02', 'FT_RF_Turbine__C03', 'FT_RF_CODEXPREP FT_W_Vent: foot below -0.005 split off, 1016 faces, 17068 stay
+CODEXPREP FT_W_Vent: building, turned none, [1.0, 0.342, 3.5] m, parts ['FT_W_Vent', 'FT_W_Vent__C01', 'FT_W_Vent__C02', 'FT_W_Vent__C03', 'FT_W_Vent__C04', 'FT_W_Vent__CCODEXPREP FT_X_Board: building, turned none, [17.9, 0.0, 0.9] m, parts ['FT_X_Board'], slots ['FT_X_Brick', 'FT_X_Stone', 'FT_X_Boards', 'FT_X_Painted', 'FT_X_Sheet', 'FTCODEXPREP done: 11 of 11
+
+--- stuff-textures: all sheets it copies out of Git are there: True. Not run.
+--- read only
+astra-gun-sounds: two more folders, both in assets/pc_files.txt file by file. building-detail, build-look: add meshes two new def fields name.
+district-art: three shader lines (a light over 1.5 counts as always on). solid-shapes, breakables: only stand behind temple-kit-art now.
+lair-kit-models, lair-kit-art: only an input more. The other steps are named because tools/codex_prep.py changed.
