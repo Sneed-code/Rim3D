@@ -76,6 +76,11 @@ class CheckLessons(unittest.TestCase):
         self.assertEqual(sorted(found), [("Drop.cpp", 3, "dropped-result"), ("Gui.cpp", 3, "imgui-order"), ("Gui.cpp", 4, "imgui-order"),
                                          ("Name.cpp", 5, "unknown-type"), ("Weak.h", 4, "weak-in-header")])
 
+    def test_deaf_look(self):  # boats, 2026-12-31: the player looked into the forest, no water to cast in
+        self.write("game/Source/Rim3D/SmokeTestA.cpp", "void F()\n{\n\tPC->SetControlRotation(R);\n\tBody->Look(1.0f, 2.0f);\n}\n")
+        self.write("game/Source/Rim3D/Pawn.cpp", "void F()\n{\n\tPC->SetControlRotation(R);\n}\n")
+        self.assertEqual(self.codes(), [("SmokeTestA.cpp", 3, "deaf-look")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"
@@ -167,6 +172,8 @@ class CheckLessons(unittest.TestCase):
         self.assertNotIn("menu-at-start", [c for _p, _l, c in self.codes()])
         self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early + "}\n")
         self.assertIn(("SmokeTestRiding.cpp", 7, "menu-at-start"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early.replace('Orders()->SelectBuilding(TEXT("Wall"))', "Hud()->OpenTab(EHudTab::Colony)") + "}\n")
+        self.assertIn(("SmokeTestRiding.cpp", 7, "menu-at-start"), self.codes())  # feasts, 2026-12-31
 
     def test_stale_sim(self):
         body = "bool UFenceSubsystem::Look() const\n{\n\tif (%s) { return false; }\n\treturn BuiltSim->map().width() > 0;\n}\n"
