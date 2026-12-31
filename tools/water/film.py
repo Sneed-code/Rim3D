@@ -71,8 +71,9 @@ def light(t):
     return np.maximum(rgb, 0)
 
 
-def lay(img):
+def lay():
     """Multiplies the tiles' own colour by the picture, looked up where the bent view through the water meets the floor."""
+    slots = []
     for name in ("PL_Tile", "PL_Mosaic"):
         nt = rflib.material(name).node_tree
         b = nt.nodes["Principled BSDF"]
@@ -100,7 +101,8 @@ def lay(img):
         uv = nt.nodes.new("ShaderNodeCombineXYZ")
         lk(m("DIVIDE", m("ADD", x, OFF), LONG + 2 * OFF), uv.inputs[0]), lk(m("DIVIDE", m("ADD", m("MULTIPLY", y, -1.), OFF), WIDE + 2 * OFF), uv.inputs[1])
         tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image, tex.extension = img, "EXTEND"
+        tex.extension = "EXTEND"
+        slots.append(tex)
         lk(uv.outputs[0], tex.inputs[0])
         mul = nt.nodes.new("ShaderNodeVectorMath")
         mul.operation = "MULTIPLY"
@@ -110,6 +112,7 @@ def lay(img):
         wet.inputs[4].default_value = (1, 1, 1)
         lk(tex.outputs[0], wet.inputs[5]), lk(m("LESS_THAN", p.outputs[2], WATER), wet.inputs[0])
         lk(wet.outputs[1], mul.inputs[1]), lk(mul.outputs[0], b.inputs["Base Color"])
+    return slots
 
 
 def main():
@@ -123,11 +126,7 @@ def main():
     for x0, x1, y0, y1 in ((-12, -.3, -20, 15), (LONG + .3, 30, -20, 15), (-.3, LONG + .3, .3, 15), (-.3, LONG + .3, -20, -WIDE - .3)):
         ground.box(((x0 + x1) / 2, (y0 + y1) / 2, -.06), (x1 - x0, y1 - y0, .1), "RF_Concrete", 0)
     ground.build()
-    img = None
-    if not a.off:
-        img = bpy.data.images.new("Light", W, H, float_buffer=True)
-        img.colorspace_settings.name = "Non-Color"
-        lay(img)
+    slots = [] if a.off else lay()
     # The surface moves too: its small waves drift.
     wave = next(n for n in bpy.data.materials["Water"].node_tree.nodes if n.type == "TEX_NOISE")
     wave.noise_dimensions = "4D"
@@ -136,11 +135,17 @@ def main():
     for f in range(first, last):
         t = f / a.fps
         wave.inputs["W"].default_value = t * .9
-        if img:
+        if slots:
+            # A new picture each time: Cycles keeps the first one it was given.
+            old, img = slots[0].image, bpy.data.images.new(f"Light{f}", W, H, float_buffer=True)
+            img.colorspace_settings.name = "Non-Color"
             px = np.ones((H, W, 4), np.float32)
             px[..., :3] = light(t)
             img.pixels.foreach_set(px.ravel())
-            img.update()
+            for s in slots:
+                s.image = img
+            if old:
+                bpy.data.images.remove(old)
         sc.render.filepath = f"{a.out}/{f:04d}.jpg"
         bpy.ops.render.render(write_still=True)
     print("DONE", first, last, flush=True)

@@ -14,10 +14,11 @@
 namespace CausticBake
 {
 	inline constexpr int Cells = 128;         // each way
-	inline constexpr int Frames = 64;         // of the loop
+	inline constexpr int Frames = 128;        // of the loop: enough that a line moves less than its own width from one to the next, or they would fade over instead of moving
 	inline constexpr int Depths = 3;          // each its own channel
 	inline constexpr double TileM = 1.7;      // metres it repeats over
 	inline constexpr double LoopSeconds = 6.4;
+	inline constexpr double Pace = 0.26;      // of real waves of that length: a calm pool, not a hectic one
 	inline constexpr double DepthM[Depths] = {0.25, 0.8, 2.0};  // water over the bed
 	inline constexpr float Most = 5.0f;       // times the even light that a byte of 255 is
 	inline constexpr int Photons = 384;       // rows of light
@@ -59,7 +60,7 @@ namespace CausticBake
 				// Water's own pace for that length (gravity and the skin's pull), to the nearest whole turn of the loop.
 				const double PerM = 2.0 * Pi * K / TileM;
 				const double Omega = std::sqrt(9.81 * PerM + 7.3e-5 * PerM * PerM * PerM);
-				W.Turns = static_cast<int>(std::lround(0.55 * Omega * LoopSeconds / (2.0 * Pi)));
+				W.Turns = static_cast<int>(std::lround(Pace * Omega * LoopSeconds / (2.0 * Pi)));
 				W.Slope = Vary * std::exp(-0.5 * (K - 3.0) * (K - 3.0) / 5.0);
 				W.Phase = Phase;
 				Out.push_back(W);

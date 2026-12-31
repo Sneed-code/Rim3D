@@ -160,7 +160,7 @@ sneed: "caustics should be its own setting to test it on its own though not low"
 how strong (`Look.Caustics`, `Look.CausticStrength` in percent). No quality preset touches them.
 
 - **The light is real**: `CausticBake.h` lights a small sea of water waves (1.7 m, repeats after 6.4 s) from above and counts where the light comes down, .25, .8 and
-  2 m deep. The commandlet `WaterArt` stores it as `T_Caustics` (128 x 128 x 64, red, green, blue = the three depths, 4 MB). Deeper water has the sharper net.
+  2 m deep. The commandlet `WaterArt` stores it as `T_Caustics` (128 x 128 x 128, red, green, blue = the three depths, 8 MB). Deeper water has the sharper net.
 - **On the floor, not on the surface**: M_Water multiplies what lies under it (`ColorScaleBehindWater`) by the light at the spot where the bent view meets the bed, so
   it falls on people and steps in the water too, and shade stays shade. Two layers take turns in patches, so the repeating isn't seen. One lookup of each per pixel,
   only within 45 m (`CausticNear`); nothing at all when off.

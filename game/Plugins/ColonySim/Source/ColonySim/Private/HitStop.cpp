@@ -42,7 +42,7 @@ void hitStopEach(Rules& r, Flag flag, Whole whole, Number number) {
     number("stringLast", r.stringLast);
     number("blocked", r.blocked);
     number("armour", r.armour);
-    number("most", r.most);
+    number("longest", r.most);
     whole("restSteps", r.restSteps);
     number("range", r.range);
     flag("others", r.others);

@@ -185,7 +185,7 @@ namespace
 		"float side = clamp(v - 1.0, -1.0, 2.0);\n"
 		"return max(0.0, 1.0 + amount * (v - 1.0) * (1.0 + 0.05 * side * float3(1.0, 0.0, -1.0)));\n");
 
-	/** The block of light itself: red, green and blue are the three depths, brightness over CausticBake::Most. 4 MB. */
+	/** The block of light itself: red, green and blue are the three depths, brightness over CausticBake::Most. 8 MB. */
 	UVolumeTexture* WaterArtMakeCaustics()
 	{
 		const std::vector<float> Bed = CausticBake::Light();

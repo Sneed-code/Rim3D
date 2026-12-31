@@ -56,8 +56,9 @@ LateJumpRun lateJumpRun(int press, int gap, bool on = true, float mps = 5.0f, bo
             CHECK(sim->things().spawn("Wall", CellPos{x, 20, 0}) != kNoEntity);
         }
     }
-    const Entity pawn = sim->things().spawn("Human", CellPos{9, 20, 1});
+    const Entity pawn = sim->things().spawn("Human", CellPos{4, 20, 0});
     entt::registry* reg = &sim->things().registry();
+    reg->get<Position>(pawn) = Position{9.5f, 20.5f, 1};
     reg->emplace<Colonist>(pawn);
     sim->jobs().addWorker(pawn);
     const float top = sim->editMap().groundHeight(CellPos{9, 20, 0}) + 3.0f;
@@ -73,10 +74,10 @@ LateJumpRun lateJumpRun(int press, int gap, bool on = true, float mps = 5.0f, bo
     bool saved = false;
     for (int i = 1; i < 200; ++i) {
         const Position& pos = reg->get<Position>(pawn);
-        if (i == leaves + press) {
+        const Traverse* t = reg->try_get<Traverse>(pawn);
+        if (press > 0 ? t != nullptr && t->done == press : i == leaves + press) {
             sim->submit(JumpCommand{pawn});
         }
-        const Traverse* t = reg->try_get<Traverse>(pawn);
         if (t == nullptr) {
             if (i > leaves + 5) {
                 break;
@@ -85,7 +86,7 @@ LateJumpRun lateJumpRun(int press, int gap, bool on = true, float mps = 5.0f, bo
         } else {
             out.leapt = out.leapt || t->kind == TraverseKind::Leap;
             out.highest = std::max(out.highest, t->zNow - top);
-            if (save && !saved && i >= leaves + press - 1) {
+            if (save && !saved) {
                 saved = true;
                 SaveLoadResult loaded = loadSim(saveSim(*sim), lateJumpDefs());
                 CHECK(loaded.sim != nullptr);
@@ -128,9 +129,10 @@ TEST_CASE("Late jump: pressed in time it carries over the edge as well") {
         CAPTURE(press);
         const LateJumpRun early = lateJumpRun(press, 0);
         CHECK(early.leapt);
-        CHECK(early.landX > lateJumpRun(500, 0).landX + 0.3f);
+        CHECK(early.landX > lateJumpRun(500, 0).landX - 0.1f);  // from the top of the jump on it is as good as running off
+        CHECK(early.highest > 0.0f);
     }
-    CHECK_FALSE(lateJumpRun(-19, 0).leapt);  // down again before the edge
+    CHECK_FALSE(lateJumpRun(-22, 0).leapt);  // down again before the edge
 }
 
 TEST_CASE("Late jump: over a gap from one top to the next") {

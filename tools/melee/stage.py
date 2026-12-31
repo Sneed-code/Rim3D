@@ -254,7 +254,7 @@ def run(path, who=("man", "tallman", "giant", "bigman", "man", "tallman"), feet=
     for i in range(1, len(rows)):
         for a in range(per):
             for k, f in enumerate(F):
-                if len(rows[i][k]) > 18 and rows[i][k][18] and f.out: f.out.append(f.out[-1])  # stood still for a blow (docs/design/hitstop.md): the picture before
+                if len(rows[i - 1][k]) > 18 and rows[i - 1][k][18] and f.out: f.out.append(f.out[-1])  # stands still for a blow (docs/design/hitstop.md)
                 else: f.frame(rows[i][k], rows[i - 1][k], (a + 1) / per, 1 / FPS)
     return j, F
 

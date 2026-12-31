@@ -1069,6 +1069,9 @@ bool ParkourSystem::directMove(Entity pawn, float dx, float dy) {
             return 0;
         }
         if (col.kind == ParkourColumn::Kind::Drop && mx == dx && my == dy) {
+            if (hopOver(pawn, pos, perch->z, ux, uy, len)) {
+                return 2;
+            }
             if (walking && startHangDown(pawn, pos, perch->z, ux, uy, now_)) {
                 return 2;
             }

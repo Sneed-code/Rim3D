@@ -1,5 +1,6 @@
 // Hitstop (docs/design/hitstop.md): whom a blow stops, for how long, and that it costs neither of them any of their own time.
 #include "ColonySim/Colonist.h"
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -84,6 +85,7 @@ HitStopBout hitStopBout(const HitStopAsk& ask) {
     sim->submit(SetFactionCommand{o.b, 2});
     sim->things().registry().get_or_emplace<Melee>(o.b).noDefendUntil = 1'000'000'000;
     sim->things().registry().get<Posture>(o.a).facingX = 1.0f;
+    sim->things().registry().get<Posture>(o.b).facingX = -1.0f;  // or it is a backstab
     MeleeCommand press;
     press.pawn = o.a;
     press.target = o.b;
@@ -97,7 +99,12 @@ HitStopBout hitStopBout(const HitStopAsk& ask) {
         const auto place = [&](Entity e) { return sim->things().registry().get<Position>(e); };
         const Position pa = place(o.a);
         const Position pb = place(o.b);
-        const float ta = sim->snapshot().find(o.a) != nullptr ? sim->snapshot().find(o.a)->motionTime : 0.0f;
+        const auto clipAt = [&](Entity e) {
+            const BodyMotion* bm = sim->things().registry().try_get<BodyMotion>(e);
+            return bm != nullptr ? bm->time : 0.0f;
+        };
+        const float ta = clipAt(o.a);
+        sim->melee().holdAttacks(o.b, 10);  // one blow, none back
         sim->step();
         for (const Event& e : sim->events()) {
             if (e.type == EventType::MeleeHit && e.thing == o.a && o.hitAt < 0) {
@@ -109,8 +116,7 @@ HitStopBout hitStopBout(const HitStopAsk& ask) {
         o.stillB += sb ? 1 : 0;
         if (sa) {
             const Position now = place(o.a);
-            const ThingView* view = sim->snapshot().find(o.a);
-            o.moved = o.moved || now.x != pa.x || now.y != pa.y || (view != nullptr && view->motionTime != ta);
+            o.moved = o.moved || now.x != pa.x || now.y != pa.y || clipAt(o.a) != ta;
         }
         if (sb) {
             const Position now = place(o.b);
@@ -203,6 +209,7 @@ TEST_CASE("Hitstop: a parry pressed while held still counts from the press, and 
     HitStopBout o = hitStopBout({});
     Sim& sim = *o.sim;
     for (int i = 0; i < 60; ++i) {
+        sim.melee().holdAttacks(o.b, 200);
         sim.step();
     }
     sim.things().holdStill(o.a, 3, 1);
