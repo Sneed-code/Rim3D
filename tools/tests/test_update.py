@@ -436,9 +436,9 @@ class Running(unittest.TestCase):
         for name in ("kin-art", "race-art"):
             self.assertIn("makehuman-garments", waits[name])  # the order stays as it was
 
-    def test_what_follows_only_a_shared_material_or_garment(self):
-        """plant-art (12 to 14 minutes) hangs its materials under foliage-materials' master by name and copies nothing from it;
-        harpy-art measures the bodies, not the garments. Both still wait their turn, and still follow what they do read."""
+    def test_plants_do_not_follow_their_shared_material(self):
+        """plant-art (12 to 14 minutes) hangs its materials under foliage-materials' master by name and copies nothing from it.
+        It still waits its turn."""
         steps = update.load_steps()
         prints = {s["name"]: s["name"] for s in steps}
         waits = update.step_deps(steps)
@@ -446,10 +446,10 @@ class Running(unittest.TestCase):
             root = Path(folder)
             for made in {m for s in steps for m in s.get("makes", [])}:
                 (root / made).mkdir(parents=True, exist_ok=True)
-            for changed, name, again in (("foliage-materials", "plant-art", False), ("makehuman-garments", "harpy-art", False), ("makehuman-bodies", "harpy-art", True)):
-                ran = {s["name"] for s, d, _ in update.plan(steps, dict(done(prints), **{changed: {"done": "old"}}), prints, (), lambda n: True, root) if d == "run"}
-                self.assertEqual(name in ran, again, changed)
-                self.assertIn(changed, waits[name])
+            ran = {s["name"] for s, d, _ in update.plan(steps, dict(done(prints), **{"foliage-materials": {"done": "old"}}), prints, (), lambda n: True, root) if d == "run"}
+        self.assertNotIn("plant-art", ran)
+        self.assertIn("wire-art", ran)  # reads the wind's settings by id
+        self.assertIn("foliage-materials", waits["plant-art"])
         # plant-art only sets named values on instances: a fixed switch would have to be made again with the master.
         plants = (Path(update.__file__).resolve().parent.parent / "game/Source/Rim3DEditor/PlantArtCommandlet.cpp").read_text(encoding="utf-8")
         self.assertNotIn("StaticSwitch", plants)

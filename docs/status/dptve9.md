@@ -30,11 +30,10 @@ Fixed, only where the code shows the step never reads it (minutes from the PC lo
 |---|---|---|---|
 | `codex-models`, and behind it `gun-art`, `concord-art`, `codex-fx`, `insect-shells` | anything changed in `codex_art.json`, though `codex_prep.py` reads only its `prep` table | sky: 51 for nothing (`prep` was word for word the same); 31 more with the insects, which were new then | `inputsPart`: only `prep` counts |
 | `plant-art` | `foliage-materials` ran | 12 to 14 | `waitsFor` |
-| `harpy-art` | `makehuman-garments` ran | 1 | `waitsFor` |
 
 - `codex-models` saves only when a pack changes no `prep` entry (sky, world). A pack that brings one new model still makes all of them.
 - Joining: `inputsPart` changes the fingerprint of `codex-models`, so it and what follows run ONCE more. Free in a pack that changes
-  `prep` anyway (the small pack does: town stairs); don't join it in one that doesn't. The other two make nothing run again.
+  `prep` anyway (the small pack does: town stairs); don't join it in one that doesn't. `plant-art` makes nothing run again.
 - Tests (`test_update.py`): each on the real step list, plus a look at the scripts: they fail when `codex_prep.py` reads another part
   of the file or `PlantArt` uses the master in another way. Nothing run on the PC or in Unreal.
 
@@ -48,5 +47,6 @@ Left alone, doubtful or needing new machinery (minutes per pack):
 - `codex-art` (27 to 28): imports all buildings when one changes; its shared masters are made anew in the same run.
 - `animal-art` (10 to 22), `animal-tack` and `animal-coat` (12 to 15): run for any animal, need a few; same planner limit.
 - `breakables` (19 to 33), `solid-shapes` (13 to 15), `building-detail` (2): list all buildings' defs; which fields matter isn't proven.
+- `harpy-art` (1): needs no garment in main, but the waiting packs rewrote it; not worth a clash.
 - `suit-art` (17), hair, `pawn-faces`, `blood-art`, `wire-art`, `cloth-art`: read something the step before writes, or can't be ruled out.
 - `terrain-props-models` and `-art`, `rock-kit-models` and `-art` (13 together in town): file times on the PC changed, cause not visible from here.

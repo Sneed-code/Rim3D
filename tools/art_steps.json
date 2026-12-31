@@ -703,8 +703,7 @@
       "name": "harpy-art",
       "what": "The harpy's wings, their fold, and the scale, talon and feather materials (docs/design/harpies.md)",
       "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
-      "after": ["makehuman-bodies"],
-      "waitsFor": ["makehuman-garments"],
+      "after": ["makehuman-bodies", "makehuman-garments"],
       "raw": ["assets/raw/harpy"],
       "makes": ["game/Content/Rim3D/Generated/Harpy"],
       "run": [{"commandlet": "HarpyArt", "args": ["-nullrhi"]}]
