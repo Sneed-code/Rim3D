@@ -547,7 +547,15 @@ void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_
             const double yaw = side == 0 ? -90.0 : 90.0;
             int row = side;
             for (double y = 3.2; y < lot.d - 1.5; y += 3.4, ++row) {
-                if (row % 2 == lot.story.rhythm % 2) {  // the stairs and the kitchens look out here, floor over floor
+                if (side == 0 ? lot.streetLeft : lot.streetRight) {  // a second front: a window in every bay, some with a hood
+                    e.piece(plainWindow(s, static_cast<int>(y) + side), wall, y, z, rng, yaw).lit = house.lamp(rng);
+                    if (house.hoods) {
+                        e.piece("DX_Hood3", wall, y, z + 2.45, rng, yaw, 0.5, 0.6).style = static_cast<float>(house.story.paint);
+                    }
+                    if (chance(rng, 0.5 * house.cools)) {
+                        e.piece("SR_AC_A", wall, y + 1.35, z + 0.1, rng, yaw);
+                    }
+                } else if (row % 2 == lot.story.rhythm % 2) {  // the stairs and the kitchens look out here, floor over floor
                     if (chance(rng, 0.88)) {
                         e.piece(plainWindow(s, static_cast<int>(y) + side), wall, y, z, rng, yaw).lit = house.lamp(rng);
                     }
@@ -561,9 +569,14 @@ void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_
             }
         }
     }
+    for (int side = 0; side < 2; ++side) {  // and the lines of its floors
+        for (int s = 1; (side == 0 ? lot.streetLeft : lot.streetRight) && s < lot.storeys; ++s) {
+            e.piece("DX_Beam", side == 0 ? 0.0 : lot.w, lot.d * 0.5, kGroundStorey + kStorey * (s - 1), rng, side == 0 ? -90 : 90, lot.d, 1.0, 1.0);
+        }
+    }
     for (int side = 0; side < 2; ++side) {  // soil pipes down the free sides
         if (!(side == 0 ? lot.joinLeft : lot.joinRight)) {
-            for (int k = 0; k < 2; ++k) {
+            for (int k = 0; k < ((side == 0 ? lot.streetLeft : lot.streetRight) ? 1 : 2); ++k) {
                 const double y = 4.8 + 3.4 * k + 0.2 * rng.unit();  // between two rows of windows
                 for (double z = 0.0; z < h - 0.1; z += 3.0) {
                     e.piece(k == 0 ? "DX_PipeBig" : "DX_PipeV", side == 0 ? -0.16 : lot.w + 0.16, y, z, rng, side == 0 ? -90 : 90, 1, 1, std::min(1.0, (h - z) / 3.0));

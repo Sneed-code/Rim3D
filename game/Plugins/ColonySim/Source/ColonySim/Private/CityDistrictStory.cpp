@@ -318,6 +318,20 @@ void planStories(std::vector<Site>& sites, std::vector<Lot>& lots, const Input& 
     storyCondition(houses, rules, seed);
     storyLooks(houses, rules, packer, seed);
 
+    // A corner house: its side looks on the street that crosses, and is a front as well.
+    for (Lot& l : lots) {
+        if (l.kind == LotKind::Estate || l.kind == LotKind::Far) {
+            continue;
+        }
+        const Frame f(l.x, l.y, l.yaw);
+        const auto street = [&](double x) {
+            const Vec2 p = f.at(x, l.d * 0.5);
+            return packer.streets().hits(Box::fromCentre(p.x, p.y, l.yaw, 3.0, l.d * 0.35), -1, 0.0);
+        };
+        l.streetLeft = !l.joinLeft && street(-3.2);
+        l.streetRight = !l.joinRight && street(l.w + 3.2);
+    }
+
     // Side walls: what the house next door hides needs no windows, and whatever stands higher does.
     for (std::size_t i = 1; i < lots.size(); ++i) {
         Lot& a = lots[i - 1];

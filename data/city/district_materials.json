@@ -3501,75 +3501,75 @@
  },
  "finishes": [
   [
-   "concrete_wall_005",
-   "concrete_wall_007",
+   "grey_plaster_03",
+   "worn_plaster_wall",
    [
-    1.05,
-    1.0,
-    0.9
-   ]
-  ],
-  [
-   "worn_mossy_plasterwall",
-   "concrete_layers_02",
-   [
-    0.95,
-    0.95,
-    0.85
+    0.94,
+    1.1,
+    1.36
    ]
   ],
   [
    "concrete_wall_008",
-   "concrete_layers_02",
+   "worn_mossy_plasterwall",
    [
-    1.0,
-    0.97,
-    0.9
+    1.02,
+    1.27,
+    1.37
    ]
   ],
   [
-   "yellow_plaster_02",
+   "concrete_wall_007",
+   "cracked_concrete_wall",
+   [
+    1.17,
+    1.27,
+    1.54
+   ]
+  ],
+  [
+   "grey_plaster_03",
    "worn_plaster_wall",
    [
-    0.95,
-    0.85,
-    0.68
+    1.12,
+    1.08,
+    0.86
    ]
   ],
   [
    "blue_plaster_weathered",
    "concrete_wall_005",
    [
-    0.85,
-    0.95,
-    0.95
+    0.82,
+    0.8,
+    0.86
    ]
   ],
   [
+   "concrete_wall_008",
    "worn_plaster_wall",
-   "concrete_wall_005",
    [
-    1.0,
-    0.9,
-    0.8
+    1.4,
+    1.23,
+    1.24
    ]
   ],
   [
    "concrete_layers_02",
    "cracked_concrete_wall",
    [
-    1.0,
-    0.95,
-    0.88
+    1.12,
+    1.13,
+    1.14
    ]
   ],
   [
+   "concrete_wall_007",
    "peeling_painted_wall",
-   "concrete_wall_005",
    [
-    0.9,
-    0.97,
-    0.88
+    1.21,
+    0.8,
+    0.83
    ]
   ],
   [

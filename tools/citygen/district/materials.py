@@ -3,6 +3,7 @@
 Per-instance numbers come from the placement: `seed` 0..1, `style` a palette index, `lit` 0..1, `yaw` in radians.
 """
 import glob
+import json
 import math
 import os
 
@@ -14,10 +15,17 @@ import street_set
 EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's pictures: project files bhmdtz/emblem
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
-FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
-            ("concrete_wall_008", "concrete_layers_02", (1.0, .97, .9)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
-            ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("worn_plaster_wall", "concrete_wall_005", (1.0, .9, .8)),
-            ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88)),
+# A wall's own scan is whole: no holes, no stripes, no moss in it, or the same hole shows on every house. What the years do to it is
+# the second scan's, and shows only where a wall is damaged. Warm grey, sage, light concrete, straw, faded sea blue, buff, board-marked
+# concrete, brick rose: the tint takes the scan's own colour to that.
+FINISHES = [("grey_plaster_03", "worn_plaster_wall", (.94, 1.1, 1.36)),
+            ("concrete_wall_008", "worn_mossy_plasterwall", (1.02, 1.27, 1.37)),
+            ("concrete_wall_007", "cracked_concrete_wall", (1.17, 1.27, 1.54)),
+            ("grey_plaster_03", "worn_plaster_wall", (1.12, 1.08, .86)),
+            ("blue_plaster_weathered", "concrete_wall_005", (.82, .8, .86)),
+            ("concrete_wall_008", "worn_plaster_wall", (1.4, 1.23, 1.24)),
+            ("concrete_layers_02", "cracked_concrete_wall", (1.12, 1.13, 1.14)),
+            ("concrete_wall_007", "peeling_painted_wall", (1.21, .8, .83)),
             # The Concord's own building stone, dealt out by data/city/districts.json: ivory, white, ash grey, sand, sea green. The last
             # number is how much of the years' dirt it still shows: somebody washes these.
             ("concrete_wall_007", "concrete_wall_008", (2.45, 2.36, 2.16), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),
@@ -308,6 +316,8 @@ def plaster(name, i):
     ca = n.calm(ca, a, 2.6, p)
     hurt = n.worn()[0].step(.45, .9)  # bare patches and cracks: only where something happened
     cb, _ = n.scan(b, 3.4, p, rough=False)
+    ca = n.mix(1.0, ca, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
+    cb = n.mix(1.0, cb, tuple(1.35 * t for t in (tint if dirt < 1 else (.8, .72, .6))), "MULTIPLY")
     mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
     mask = (X(n, mask) * hurt).s
     col = n.mix(mask, ca, cb)
@@ -319,7 +329,6 @@ def plaster(name, i):
     col = n.mix((near_rim * hurt * .3 * dirt).s, col, (.75, .7, .6))
     crack = crack * hurt
     col = n.mix((crack * .8 * dirt).s, col, (.05, .042, .035))
-    col = n.mix(1.0, col, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
     col = n.hue(col, .02, .22)
     col = n.grime(col, (1.0 + .15 * (i % 3)) * dirt)
     relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8 * dirt, .02)
@@ -393,6 +402,29 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
         return
     n.bsdf(n.mix(1.0, col, s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0], spec,
            **({"emit": picture(emissive, False), "strength": power} if emissive else {}), **({"alpha": clear[diff]} if cut else {}))
+
+
+OURS = set()  # the names build_all() made
+
+
+def lent(slot, folder):
+    """The material of a borrowed piece's slot: one of ours by that name, or its own pictures as borrowed.json lists them."""
+    if slot in OURS:
+        return bpy.data.materials[slot]
+    row = json.load(open(os.path.join(folder, "borrowed.json")))["materials"].get(slot)
+    name = "LENT_" + slot
+    if row is None or name in bpy.data.materials:
+        return bpy.data.materials.get(name) or bpy.data.materials["CONC"]
+    at = lambda key: os.path.join(folder, "textures", row[key]) if row.get(key) else ""
+    if row["glass"]:
+        return bpy.data.materials["LITPANE"]
+    if not at("diff") or not at("orm") or not at("nor"):
+        n = Nodes(name)
+        col, r = n.scan("concrete_wall_008", .4)
+        n.bsdf(n.hue(n.mix(1.0, col, tuple(2.2 * c for c in row["colour"][:3]), "MULTIPLY"), .015, .2), row["rough"], float(row["metal"]), n.bump(lum(n, col), .4, .01))
+        return n.mat
+    picture_mat(name, at("diff"), at("orm"), at("nor"), row["metal"], at("emissive") or None, row["glow"], cut=row["alpha"])
+    return bpy.data.materials[name]
 
 
 def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
@@ -1073,6 +1105,10 @@ def plant(name, folder):
         tex, _, look = tex.rpartition("_")
         tint = {"dead": (1.35, .92, .55), "dying": (2.0, 1.4, .5), "young": (1.3, 1.6, .7), "orange": (1.5, .62, .3)}.get(look, tint)
         path = os.path.join(folder, tex + "_diff.png")
+        path = path if os.path.exists(path) or not leafy else os.path.join(folder, "s_broad_diff.png")
+    if not os.path.exists(path) and not leafy:  # its own bark isn't in this copy of the library
+        scan_mat("PL_" + name, "moss_wood", .9, (.75, .7, .62), rough=1.0, grime=0)
+        return bpy.data.materials["PL_" + name]
     n = Nodes("PL_" + name)
     uv = n.new("ShaderNodeUVMap")
     t = n.new("ShaderNodeTexImage")
@@ -1200,6 +1236,11 @@ def flame(name, strength):
 
 
 def build_all(night=1.0, wet=.6):
+    build_ours(night, wet)
+    OURS.update(m.name for m in bpy.data.materials)
+
+
+def build_ours(night=1.0, wet=.6):
     """night 0..1: how much the lamps matter against the sky."""
     e = .15 + .85 * night
     for i in range(len(FINISHES)):

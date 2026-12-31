@@ -413,6 +413,8 @@ struct Lot {
     double walk = 0.0;             // Estate: the covered walk round its foot is this deep; the ground inside it is solid
     int coverLeft = 0;             // storeys the house next door hides of each side wall
     int coverRight = 0;
+    bool streetLeft = false;       // that side looks on a street: a corner house has two fronts
+    bool streetRight = false;
     Story story;
     double height() const;
 };

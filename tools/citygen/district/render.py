@@ -101,6 +101,33 @@ def plant(name):
     return ob
 
 
+BORROWED = os.environ.get("RIM3D_BORROWED", "")   # the game's own files of the pieces lent to the city (export_borrowed.py), when there is no blend library
+LENT = (BORROWED, os.path.join(os.path.dirname(BORROWED.rstrip("/")), "kit"))  # and the exported kit beside them, for what can't be built here (RD_)
+
+
+def borrowed(name):
+    """A lent piece as the game loads it: slots with a material of ours get that, the others keep their pictures."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=next(p for p in (os.path.join(f, name + "_LOD0.glb") for f in LENT) if os.path.exists(p)))
+    new = [o for o in bpy.data.objects if o not in before]
+    ob = next(o for o in new if o.type == "MESH")
+    ob.data.transform(ob.matrix_world)
+    ob.parent = None
+    ob.matrix_basis.identity()
+    for i, m in enumerate(ob.data.materials):
+        ob.data.materials[i] = materials.lent(m.name.split(".")[0], BORROWED) if m else m
+    if ob.data.color_attributes:
+        ob.data.color_attributes[0].name = "Col"
+    else:
+        ob.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER").data.foreach_set("color", [1.0] * 4 * len(ob.data.loops))
+    for c in list(ob.users_collection):
+        c.objects.unlink(ob)
+    for o in new:
+        if o is not ob:
+            bpy.data.objects.remove(o)
+    return ob
+
+
 def index_library():
     where = {}
     for d in ("blend", "ph", "people", "signs"):
@@ -141,13 +168,15 @@ class Library:
             if base.startswith("P_"):
                 for i, m in enumerate(ob.data.materials):
                     ob.data.materials[i] = bpy.data.materials.get(m.name.split(".")[0], m)
+        elif BORROWED and any(os.path.exists(os.path.join(f, base + "_LOD0.glb")) for f in LENT):
+            ob = borrowed(base)
         else:
             self.missing.add(base)
         if ob and finish:
             for i, m in enumerate(ob.data.materials):
                 if m and m.name.split(".")[0] == "FINISH":
                     ob.data.materials[i] = bpy.data.materials["FINISH@" + finish]
-                elif m and m.name.startswith("SR_Render"):
+                elif m and m.name.startswith(("SR_Render", "LENT_SR_Render")):
                     ob.data.materials[i] = bpy.data.materials["FINISH@" + finish]
                 elif m and m.name.startswith("SR_Glass"):
                     ob.data.materials[i] = bpy.data.materials["LITPANE"]
