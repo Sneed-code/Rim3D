@@ -295,7 +295,7 @@
    "traffic": 0.8,
    "folk": 1.7,
    "bridge": {"NC_BridgeTube": 3, "NC_BridgeTruss": 2, "NC_BridgeOpen": 1},
-   "cars": {"NC_Car_Cab": 3, "NC_Car_Wedge": 2, "NC_Car_Kei": 3, "NC_Car_Old": 3, "NC_Car_Patrol": 1, "NC_Car_Lorry": 2, "AV_CarA": 1, "AV_CarB": 1, "AV_Van": 1},
+   "cars": {"NC_Car_Cab": 3, "NC_Car_Wedge": 2, "NC_Car_Kei": 3, "NC_Car_Old": 3, "NC_Car_Patrol": 1, "NC_Car_Lorry": 2},
    "trees": ["SM_FlameTree_grown_0", "SM_SeaHibiscus_grown_0"],
    "things": [
     {"what": ["NC_StreetLamp"], "every": 24, "at": 0.6, "room": 0.5, "narrowest": 8, "lit": true, "light": "lamp", "lightZ": 7.6, "lightOut": 1.4, "watts": 150},
