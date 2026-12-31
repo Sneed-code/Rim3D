@@ -20,3 +20,8 @@ Sits on the frontier pack. Joined 12-30 and 12-31, every branch whole. Not one l
 devevents, colonyview, devtravel, clusters. Each branch's own note in this folder says what to look at.
 
 **Cloud:** full online run green on beafe8a5b (12-31).
+
+**12-31 evening:** joined code read, new scenes played (docs/gate/logs/last-scenes.txt). Mended: no execution in stopped time; the second body's shared eye
+material; two sound sets their step didn't watch; spell targets in the test that stepped aside.
+
+**Smokes to add by hand:** `executions melee gore spells newgame clothes hud load devevents colonyview devtravel clusters firstperson fights`.

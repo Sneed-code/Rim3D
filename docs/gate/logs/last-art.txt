@@ -1,0 +1,24 @@
+commit f1630251bfe0fc668fc490bc3bfc5e3725695204
+The last pack's new and changed art steps, looked at and run in the cloud, 12-31 evening.
+
+--- hair-grow: hair_own.unpack with the pack's own seven orc styles and both heads, then the written files read back
+hair_own.json keys: ['comment', 'defaults', 'styles']
+f 7 styles written and read back, counts and places right
+m 7 styles written and read back, counts and places right
+
+--- astra-gun-sounds: install_sounds.py with all 13 sets faked, and once more with one set missing (allowed)
+ASTRAGUNSOUNDS Guns_Sounds_A: 1 cues, Guns_Sounds_B: 1 cues, Guns_Sounds_Shared: 1 cues, Weapon_Sounds_2: 1 cues, Spell_Sounds_3: 1 cues, Spell_Sounds_4: 1 cues, World_Sounds_4: 1 cues, Spell_Sounds_TimeStop: 1 cues, Spell_Sounds_Surge: 1 cues, Spell_Sounds_Roots: 1 cues, Meteor_Sounds_1: 1 cues, Psychic_Sounds_1: 1 cues, Melee_Sounds_Parry: 1 cues; 26 file(s) copied
+exit 0
+ASTRAGUNSOUNDS Melee_Sounds_Parry: not finished, skipped
+ASTRAGUNSOUNDS Guns_Sounds_A: 1 cues, Guns_Sounds_B: 1 cues, Guns_Sounds_Shared: 1 cues, Weapon_Sounds_2: 1 cues, Spell_Sounds_3: 1 cues, Spell_Sounds_4: 1 cues, World_Sounds_4: 1 cues, Spell_Sounds_TimeStop: 1 cues, Spell_Sounds_Surge: 1 cues, Spell_Sounds_Roots: 1 cues, Meteor_Sounds_1: 1 cues, Psychic_Sounds_1: 1 cues; 0 file(s) copied
+exit 0
+
+--- scan-skin-bake: toned_body on a made-up grey body
+right tone -> A, linear, times then plus | neck off 0.0 | finite True | mean error 0.0
+no tones (file missing) -> the face's own neck | neck off inf | finite True | mean error 0.0
+only a wrong tone -> the face's own neck | neck off 2.402 | finite True | mean error 0.0
+
+--- unit tests of the tools (tools/tests): uneven, races, scan_skin, skin_rules (4 of its checks skipped here), astra_install, update, mh_builds, fit_keys, hair_keys, scalp_pin, pack_files: OK
+--- every file the new steps name is there (eye_life 3 pictures, eye_lashes, eye_pieces, mh_uneven 7 ways, hair_own 7 styles and 2 heads, people_skin micro and relief)
+--- read only, first run on the PC: every commandlet (SpellArt with its five new ones, EyeLife, MonsterMarks, SkinRules, MakeHumanArt, RaceArt, ScanSkin, FoliageMaterials, AnimalArt),
+and the Blender parts of creator-bodies, garments-fit, race-parts (MakeHuman's own data isn't in the cloud).
