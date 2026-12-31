@@ -70,6 +70,7 @@ struct BreakRules {
     int overhang = 2;            // storeys that hang on by one side
     int crush = 3;               // falling storeys that take the ones under them along
     double creak = 1.4;          // seconds of warning
+    std::vector<std::string> keep;  // "standing": lots ("808") and ready-made buildings (by name) that lose pieces and cells but never come down whole
     double pileShare = 0.24;
     double pileMost = 4.5;
     double glassReach = 2.6;     // a blast breaks windows this many times further out than walls
@@ -187,6 +188,7 @@ public:
         double storey = 3.0;
         int nx = 1, ny = 1, ns = 1;
         bool wide = false;                 // raised by a rule: cells of six metres, storeys of four
+        bool kept = false;                 // never comes down by its own weight (BreakRules::keep)
         int whole = -1;                    // the piece it is, when it is one model
         std::string finish;
         double top() const { return first + storey * (ns - 1); }

@@ -619,7 +619,7 @@ void Breaking::clear(int house, const double lo[3], const double hi[3], int grou
             share *= std::max(0.0, std::min(ahi[a], out[a]) - std::max(alo[a], in[a])) / std::max(0.01, ahi[a] - alo[a]);
         }
         const bool heaped = name.rfind("BR_Pile", 0) == 0 || name.rfind("BR_Spill", 0) == 0 || name.rfind("BR_Scatter", 0) == 0;
-        if (share < 0.02 || heaped) {
+        if (share < (k.stretch.empty() ? 0.02 : 1.0e-7) || heaped) {  // one cell is little of a core that fills the whole house
             continue;
         }
         if (inside && share > 0.7) {
@@ -801,6 +801,9 @@ void Breaking::loseCells(int house, const std::vector<int>& cells, const Vec3& d
 
 void Breaking::settle(int house, const Vec3& dir) {
     const House h = houses_[static_cast<std::size_t>(house)];
+    if (h.kept) {
+        return;
+    }
     for (int turn = 0; turn < 6; ++turn) {
         const Ruin& r = ruin(house);
         std::vector<int> hang(r.state.size(), -1);  // storeys it hangs over nothing; -1: nothing holds it

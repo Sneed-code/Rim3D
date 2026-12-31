@@ -46,6 +46,9 @@ void Breaking::set(const Output& city, const PieceBook& book, const Rules& rules
         h.wide = !l.building.empty();
         h.ns = std::max(1, l.storeys);
         h.finish = "@" + std::to_string(l.finish);
+        for (const std::string& name : how_.keep) {
+            h.kept = h.kept || name == l.id || name == l.building;
+        }
         houses_.push_back(h);
     }
     for (const Block& b : city.blocks) {

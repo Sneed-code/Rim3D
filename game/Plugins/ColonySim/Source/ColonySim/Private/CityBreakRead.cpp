@@ -46,6 +46,14 @@ bool readBreaking(const std::string& text, BreakRules& rules, std::string& error
     numI("overhangStoreys", rules.overhang);
     numI("crushStoreys", rules.crush);
     num("creakSeconds", rules.creak);
+    rules.keep.clear();
+    if (const auto keep = n.find("standing"); keep != n.end() && keep->is_array()) {
+        for (const auto& name : *keep) {
+            if (name.is_string()) {
+                rules.keep.push_back(name.get<std::string>());
+            }
+        }
+    }
     num("pileShare", rules.pileShare);
     num("pileMostM", rules.pileMost);
     num("glassBlastReach", rules.glassReach);
