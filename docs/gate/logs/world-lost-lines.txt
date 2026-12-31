@@ -1,0 +1,159 @@
+0.76 Mineables.cpp
+   - const CellPos c = map_.cellAt(static_cast<int>(cell));
+   + const CellPos c = map_.cellAt(i);
+0.93 Mineables.cpp
+   - if (k < 0 || r.cell < 0 || static_cast<size_t>(r.cell) >= kind_.size() || r.hitPoints == 0 ||
+   + if (r.cell < 0 || static_cast<size_t>(r.cell) >= kind_.size() || r.hitPoints == 0) {
+0.97 Mineables.cpp
+   - if (map_.terrain(c) == Terrain::Rock) {
+   + if (map_.terrain(c) != Terrain::Rock) {
+0.79 Mineables.cpp
+   - map_.setTerrain(map_.cellAt(r.cell), Terrain::Rock);
+   + map_.setTerrain(c, Terrain::Rock);
+0.67 OtherMaps.cpp
+   - if (m.sim->stepAsleep(time_.tick)) {
+   + if (!m.sim->settings().world.joined && m.sim->stepAsleep(time_.tick)) {
+0.95 OtherMaps.cpp
+   - map->sim->wakeTowns();  // somebody is about to come: it is acted out again
+   + there->sim->wakeTowns();  // somebody is about to come: it is acted out again
+0.39 OtherMaps.cpp
+   - map.talents_->setStoryGate([quests = quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
+   + const auto at = std::find_if(otherMaps_.begin(), otherMaps_.end(), [&](const OtherMap& m) { return m.tile == tile; });
+0.91 OtherMaps.cpp
+   - sim->caller_->setOwner(caller_.get());
+   + map.caller_->setOwner(caller_.get());
+0.90 OtherMaps.cpp
+   - sim->convoys_->setEconomy(economy_.get(), sim->world_.get(), tile, false);
+   + map.convoys_->setEconomy(economy_.get(), map.world_.get(), tile, false);
+0.92 OtherMaps.cpp
+   - sim->trade_->setEconomy(economy_.get(), tile);
+   + map.trade_->setEconomy(economy_.get(), tile);
+0.73 OtherMaps.cpp
+   - sim->wildlife_->setOwner(wildlife_.get());  // the country's animals: fewer herds where the colony has hunted
+   + map.wildlife_->setOwner(wildlife_.get());  // the country's animals
+0.87 OtherMaps.cpp
+   - void Sim::linkOtherMap(Sim& map) {
+   + void Sim::linkOtherMap(Sim& map, int tile) {
+0.80 OuterLand.cpp
+   - const double keep = 1.0 - outerSmooth(700.0, 1100.0, ahead);
+   + const double t = 1.0 - outerSmooth(0.0, flat.rim, d);
+0.80 OuterLand.cpp
+   - if (ahead < -1.0 || ahead > 1100.0 || side > 60.0) {
+   + if (ahead < -1.0 || ahead > settings_.railGoneM || side > 60.0) {
+0.96 OuterLand.cpp
+   - void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y) {
+   + void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y, float z) {
+0.90 Outland.cpp
+   - CellPos OutlandSystem::edgeCellToward(float x, float y, CellPos reach) {
+   + CellPos OutlandSystem::edgeCellToward(float x, float y, CellPos inside) const {
+0.92 Outland.cpp
+   - bool OutlandSystem::guide(Entity pawn, Outing& o, float tx, float ty, float speed) {
+   + bool OutlandSystem::guide(Entity pawn, Outing& o, float tx, float ty, float speed, CellPos home) {
+0.98 Outland.cpp
+   - clear = free(pos.x + dx / d * at, pos.y + dy / d * at);
+   + clear = freeAt(pos.x + dx / d * at, pos.y + dy / d * at);
+0.96 Outland.cpp
+   - const bool on = guide(pawn, o, ex, ey, speed);
+   + const bool on = guide(pawn, o, tx, ty, speed);
+0.89 Outland.cpp
+   - for (int off = 0; off < length; ++off) {
+   + for (int off = 0; off < length && !found; ++off) {
+0.70 Outland.cpp
+   - for (int off = 0; off <= kOutlandEdgeSearch * (k == 0 ? 1 : 8) && !found; ++off) {
+   + for (int off = 0; off < length && !found; ++off) {
+0.99 Outland.cpp
+   - free(pos.x + std::cos(angle) * probe, pos.y + std::sin(angle) * probe);
+   + freeAt(pos.x + std::cos(angle) * probe, pos.y + std::sin(angle) * probe);
+0.68 Outland.cpp
+   - if (guide(pawn, o, ex, ey, speed)) {
+   + const bool on = guide(pawn, o, tx, ty, speed);
+0.70 Outland.cpp
+   - if (guide(pawn, o, o.tx, o.ty, speed)) {
+   + const bool on = guide(pawn, o, tx, ty, speed);
+0.87 Outland.cpp
+   - if (map_.walkable(c) && (reach.x < 0 || map_.regions().canReach(reach, c))) {
+   + if (map_.walkable(c) && (inside.x < 0 || map_.regions().canReach(c, inside))) {
+0.72 Outland.cpp
+   - if (steer(pawn, ex, ey, speed, o.edge)) {
+   + return steer(pawn, tx, ty, speed, home);
+0.81 Outland.cpp
+   - if (steer(pawn, tx, ty, speed)) {
+   + return steer(pawn, tx, ty, speed);
+0.90 Outland.cpp
+   - o.edge = edgeCellToward(cell.x >= 0 ? static_cast<float>(cell.x) + 0.5f : pos.x, cell.x >= 0 ? static_cast<float>(cell.y) + 0.5f : pos.y, cell);
+   + o.edge = homeEdge(pawn, o, cell.x >= 0 ? static_cast<float>(cell.x) + 0.5f : pos.x, cell.x >= 0 ? static_cast<float>(cell.y) + 0.5f : pos.y);
+0.87 Outland.cpp
+   - outlandRoundCorner(map_, pos, (o.edge.x == 0 ? 1 : 0) | (o.edge.x == map_.width() - 1 ? 2 : 0) | (o.edge.y == 0 ? 4 : 0) | (o.edge.y == map_.height() - 1 ? 8 : 0), ex, ey);
+   + const int sides = (o.edge.x == 0 ? 1 : 0) | (o.edge.x == map_.width() - 1 ? 2 : 0) | (o.edge.y == 0 ? 4 : 0) | (o.edge.y == map_.height() - 1 ? 8 : 0);
+0.99 Outland.cpp
+   - return free(pos.x + std::cos(angle) * stepLen, pos.y + std::sin(angle) * stepLen) &&
+   + return freeAt(pos.x + std::cos(angle) * stepLen, pos.y + std::sin(angle) * stepLen) &&
+0.82 Save.cpp
+   - if (!(d.mineables.onlyChanges ? sim.mineables_->restoreChanges(records, d.mineables.dug) : sim.mineables_->restore(records))) {
+   + if (!(d.mineables.onlyChanges ? sim.mineables_->restoreChanges(records, d.mineables.dug)
+0.95 Save.cpp
+   - if (!sim.mineables_->restore(records, d.mineables.cavesKept)) {
+   + : sim.mineables_->restore(records, d.mineables.cavesKept))) {
+0.84 Sim.cpp
+   - outerLandSettingsFor(world_.get(), site_ ? site_->tile : -1, *defs_));
+   + OuterLandSettings land = outerLandSettingsFor(world_.get(), site_ ? site_->tile : -1, *defs_);
+0.92 Sim.cpp
+   - outerLand_->setupWithin(map_, plants_.get(), *settings_.land, settings_.landX, settings_.landY);
+   + outerLand_->setupWithin(map_, plants_.get(), *settings_.land, settings_.landX, settings_.landY, settings_.landZ);
+0.78 Trains.cpp
+   - return (route.stopAt >= 0.0f ? route.stopAt : route.length() * 0.5f) + pass.s;
+   + const float middle = route.stopAt >= 0.0f ? route.stopAt : route.length() * 0.5f;
+0.89 Trains.cpp
+   - show(p.line, p.number, p.outward, p.standing, along(p), std::fabs(p.speed));
+   + show(p.line, p.number, p.outward, p.standing, s, std::fabs(p.speed) * pace);
+0.78 Trains.cpp
+   - v.s = along(route, p.s, pace);
+   + return along(route, pass.s, pace);
+0.66 Trains.cpp
+   - v.speed = std::fabs(p.speed) * pace;
+   + h.speed = std::min(h.speed, most);
+0.89 OuterLand.h
+   - static constexpr int kWorldReach = 10;  // tiles each way, at most (OuterLandSettings::worldReach)
+   + static constexpr int kWorldReach = 60;  // tiles each way, at most: right round our world (OuterLandSettings::worldReach)
+0.92 OuterLand.h
+   - void setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y);
+   + void setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y, float z = 0.0f);
+0.77 Outland.h
+   - CellPos edgeCellToward(float x, float y, CellPos reach = CellPos{-1, -1, 0});
+   + CellPos edgeCellToward(float x, float y, CellPos inside) const;
+0.80 Outland.h
+   - bool guide(Entity pawn, Outing& o, float tx, float ty, float speed);
+   + bool guide(Entity pawn, Outing& o, float tx, float ty, float speed, CellPos home = CellPos{-1, -1, 0});
+0.85 Sim.h
+   - void linkOtherMap(Sim& map);
+   + void linkOtherMap(Sim& map, int tile);
+0.93 AircraftSubsystem.cpp
+   - const FMachine* const M = Machines.Find(Id);
+   + const FMachine* M = Machines.Find(Id);
+0.88 HorizonSubsystem.cpp
+   - PendingBlocks.Add(Key, Async(EAsyncExecution::ThreadPool, [L, S, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+   + PendingBlocks.Add(Key, RimWork::Run([L, S, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+0.98 HorizonSubsystem.cpp
+   - PendingBlocks.Add(Key, RimWork::Run([L, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+   + PendingBlocks.Add(Key, RimWork::Run([L, S, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+0.86 HorizonSubsystem.cpp
+   - PendingTiles.Add(Key, Async(EAsyncExecution::ThreadPool, [L, S, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, *S, Level, I, J, bTex, bWater); }));
+   + PendingTiles.Add(Key, RimWork::Run([L, S, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, *S, Level, I, J, bTex, bWater); }));
+0.97 HorizonSubsystem.cpp
+   - PendingTiles.Add(Key, RimWork::Run([L, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, Level, I, J, bTex, bWater); }));
+   + PendingTiles.Add(Key, RimWork::Run([L, S, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, *S, Level, I, J, bTex, bWater); }));
+0.48 PawnSubsystem.cpp
+   - LastSim = nullptr;  // not built any more (pr-lessons 25)
+   + LastSim = nullptr;
+0.65 TerrainSubsystem.cpp
+   - Swap(LastRoofHideSignature, Other.LastRoofHideSignature);
+   + Swap(LastRoofChanges, Other.LastRoofChanges);
+0.99 TerrainSubsystem.cpp
+   - TerrBuildChunkMeshes(Map, Sim.plants(), Roads, NoRoof, Ahead.bTextured, K % Wide, K / Wide, Out->Ground[K], Out->Roof[K], &Sim.terrainDress());
+   + TerrBuildChunkMeshes(Map, Sim.plants(), Roads, NoRoof, Ahead.bTextured, K % Wide, K / Wide, Out->Ground[K], Out->Roof[K], &Sim.terrainDress(), 1);
+0.74 WeaponDrawSubsystem.cpp
+   - UStaticMeshComponent* const Gun = Found ? Found->FinalGun.Get() : nullptr;
+   + UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
+0.72 WeaponDrawSubsystem.cpp
+   - return Held && Held->GetAttachParent() == Mesh.Get() ? One : nullptr;
+   + return (Held && Held->GetAttachParent() == Mesh.Get()) || (Worn && Worn->GetAttachParent() == Mesh.Get()) ? One : nullptr;
