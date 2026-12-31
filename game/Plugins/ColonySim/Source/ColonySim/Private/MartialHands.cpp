@@ -20,6 +20,7 @@ namespace colony {
 namespace {
 
 constexpr float kHandsApproach = 18.0f;  // steps at the most that a flurry's first fist is held back for
+constexpr float kHandsLastPush = 2.2f;  // the last kick drives them out of reach, so nobody ends up nose to nose
 constexpr float kHandsSwish = 0.09f;  // seconds before a blow lands that it is heard coming
 constexpr float kHandsSteps = 30.0f;
 constexpr float kHandsRadians = 3.14159265f / 180.0f;
@@ -287,10 +288,10 @@ void MartialSystem::flurryBlow(MartialMove& m, const MartialNumbers& n, const Fl
         blow.damage = n.damage * (b.kick ? n.kick : 1.0f);
         blow.poise = n.poise * (b.kick ? n.kick : 1.0f);
         blow.guard = n.guard;
-        blow.push = n.push;
+        blow.push = n.push * (b.head ? kHandsLastPush : 1.0f);
         blow.noAnswer = true;  // nothing takes them out of it
         blow.fists = b.kick || !melee_.fistWeapon(m.pawn);
-        blow.part = b.head ? "head" : nullptr;
+        blow.part = b.head ? "head" : "torso";
         blow.swing = b.swing;
         blow.reels = b.reels;
         melee_.moveBlow(m.pawn, blow);

@@ -899,8 +899,8 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
         return true;
     }
     if (m.phase == MartialPhase::End) {
-        if (a.kind == AbilityKind::Flurry && m.step < m.steps / 2) {
-            handsAway(m, a, n);  // the weapon comes back as they come to a stand
+        if (a.kind == AbilityKind::Flurry && m.step < m.steps - 1) {
+            handsAway(m, a, n);  // the weapon comes back once they stand
         }
         if (a.kind == AbilityKind::Flurry && m.goes != 0.0f) {
             m.goes = std::fabs(m.goes) < 0.012f ? 0.0f : m.goes * 0.6f;

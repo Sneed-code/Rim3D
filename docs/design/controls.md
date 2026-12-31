@@ -66,7 +66,7 @@ Thirty-six slots, each with a key of its own. **Settings > Controls**, "Action b
 
 | Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] | / | ' | Backspace | Delete | End | Num 4 | Num 5 | Num 6 | Num 7 | Num 8 | Num 9 | Num 1 | Num 2 | Num 3 | Num 0 | Num . | Num / | Num * | Num - | Num + | Scroll Lock | Pause |
+| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] | / | ' | Backspace | Delete | End | Num 4 | Num 5 | Num 6 | Num 7 | Num 8 | Num 9 | Num 1 | Num 2 | Num 3 | Num 0 | Num . | Num / | Num * | Num - | Num + | Pause | Scroll Lock |
 | Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | steady hand | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision | twister | chain lightning | flight | singularity | psychic scream | time stop | shockwave | blastwave | dragon's breath | entangling roots | meteor | dash | heroic leap | whirlwind | steel wind strike | dimensional door | blizzard | shadowbolt | frost nova | flurry of blows | guard | crushing wave |
 
 - **One key, one job on foot.** A slot never shares a key with another slot or with anything else you do while walking about: give it a

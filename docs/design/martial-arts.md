@@ -50,7 +50,7 @@ which `tools/melee/flurry.py` measures on the clip and writes (never by hand).
 ## Guard
 
 sneed 2026-12-31: 10 focus, 12 s; a light green wall that takes up to 100 damage for 2 s, only from the side they face; they turn but can't walk.
-Slot 33, bar place 35 (Scroll Lock). Numbers: `Guard` in Abilities.json (`holds`, `arc` 75 degrees to each side, `turn` 300 degrees a second: ours).
+Slot 33, bar place 35 (Pause). Numbers: `Guard` in Abilities.json (`holds`, `arc` 75 degrees to each side, `turn` 300 degrees a second: ours).
 
 - Shots, blades, blasts, fire breath and thrown bodies are asked for at the wall (`guardAcross`, `pastGuard`). More than is left: the rest goes through and the wall is gone.
 - Drawn by the one force field kit ([field-bubble.md](field-bubble.md) "A wall"), the arms by `cast::Kind::Ward`; each hit goes through the arms into the back.

@@ -2188,7 +2188,21 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
 
-    // A move's blow that is aimed at a part of them (a kick at the head).
+    // A move's blow that is aimed at a part of them (a kick at the head). The move has seen that they are in reach before it,
+    // so it lands though a thin line past a bent or reeling body finds nothing; one who dodged it in time is not met.
+    if (moveBlow_ != nullptr && moveBlow_->part != nullptr && hit.kind == ProjectileHitKind::None && m.target == moveBlow_->target && reg.valid(m.target) &&
+        things_.spawned(m.target) && reg.all_of<Position>(m.target) && reg.get<Position>(m.target).level == pos.level) {
+        const Melee* dodger = reg.try_get<Melee>(m.target);
+        if (dodger == nullptr || !dodger->dodged || dodger->threat != pawn) {
+            const Position& t = reg.get<Position>(m.target);
+            hit.kind = ProjectileHitKind::Pawn;
+            hit.thing = m.target;
+            hit.part = combat_.hitboxPart(m.target, moveBlow_->part);
+            hit.x = t.x;
+            hit.y = t.y;
+            hit.z = oz;
+        }
+    }
     if (moveBlow_ != nullptr && moveBlow_->part != nullptr && hit.kind == ProjectileHitKind::Pawn && hit.thing == moveBlow_->target &&
         reg.get<Posture>(hit.thing).stance == Stance::Standing) {
         if (const int aimed = combat_.hitboxPart(hit.thing, moveBlow_->part); aimed >= 0) {

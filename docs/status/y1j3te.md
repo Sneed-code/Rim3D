@@ -7,7 +7,7 @@ On the small pack (mks6fz-small), for the pack after it. No PR of its own. sneed
 - **Never compiled or seen in Unreal.** uecheck and simcheck are clean.
 - sneed's numbers: flurry 20 focus, 20 s, 1.1 s, two punches, kick, punch, high kick, kicks 1.5 times a punch; guard 10 focus, 12 s, 2 s, 100 damage, front only. Ours: how far the wall reaches round (75 degrees each way), how far off the flurry still closes in, how hard each blow shoves.
 - No enemy knows the guard by itself yet: give `Guard` to a kind of fighter and the AI uses it.
-- Slots 32 and 33, bar places 34 and 35 (keys Num +, Scroll Lock); the other new spells have 34 to 36. Joining: no two may share one. Save section "martial" is 2.
+- Slots 32 and 33, bar places 34 and 35 (keys Num +, Pause); shadowbolt and frost nova have places 32 and 33, crushing wave slot 34 and place 36 (Scroll Lock). Joining: no two may share one. Save section "martial" is 2.
 - `AbilitySystem::find(DefId)` was missing in the small pack and is added here; if the pack adds it too, keep one.
 - On the PC: one new clip, `Mocap/clean/Flurry` (`assets/pc_files.txt`), taken in by the art step that reads `assets/animations.json`; sounds `y1j3te/sounds/Martial_Sounds_1.tar.gz` for `astra-gun-sounds`. Smoke `spells`, phases spells_flurry and spells_guard (they only record).
 - Look at first on the PC: feet in the flurry on a small and a huge body, the high kick at a giant, the wall close up at night, the put-away weapon coming back.
