@@ -18,5 +18,15 @@
   "digest": "5e91a58610",
   "answer": "468 lines, 12-31. For each the ordinary commit that took it out was looked for (git log -S): 337 were taken out by their own branch's later commits (mount calls a35xyd, aircraft 1vqpra, hospital 8xpyfd, first presets hc9jzp). 131 went in merges: 104 of the city, railway and trains are gone at the owners' own tips too (esyscu 76b3e924a, h2nkh6 4c93f833b), but for one constant that esyscu dropped; 13 data entries hold all they held and more; the others are 14 lines of the preset scripts, compared one by one. ONE WAS A REAL LOSS: see-through pieces of the hospital and hangar were put on Nanite by merge 31c9ca4bc; mended in ee5671b29, with a check in test_models_named.py.",
   "proof": "commit:ee5671b29"
+ },
+ "art-run": {
+  "digest": "a6baf721e1",
+  "answer": "The temple's step was run whole in the cloud 12-31 (92 of 92 pieces, every sheet), the preset pieces' step and the changed model step on real models, also with models missing: it stops and names them. This showed that the 47 models of buildings 19 to 21 and the hospital's second outside were on no PC list; they are on it now. The commandlets (temple-kit-art and the others in Unreal) were only read and are first run on the PC.",
+  "proof": "log:docs/gate/logs/frontier-art.txt"
+ },
+ "scene": {
+  "digest": "ea17ebaacf",
+  "answer": "Played in the cloud 12-31. First person: the play showed that the test waited for refillLeft, which no magazine gun ever has; it asks for `reloading` now, and all seven guns shoot and reload. Spells: the chain hurts 3 of 3, the flight goes 19 to 24 m at 6 m and lands on the feet. Temple: in, noticed, home again, in two worlds. Train: the person walks to it, sits and rides over the edge. Read only: melee's swing_click and swing_walk (numbers only written down), protagonist's direct_first_person and gunrange (camera and drawing).",
+  "proof": "log:docs/gate/logs/frontier-scenes.txt"
  }
 }
