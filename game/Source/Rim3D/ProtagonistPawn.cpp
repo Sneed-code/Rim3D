@@ -1010,7 +1010,12 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 		// Whirling, at the share of a run that the move allows (docs/design/martial-arts.md).
 		if (const colony::MartialView* Whirl = UMartialSubsystem::Find(Bridge->GetCurrentSnapshot(), Thing); Whirl && Whirl->pace > 0.0f)
 		{
-			Speed = CruiseSpeed * Gaits.factor(colony::Gait::Run) * Whirl->pace;
+			// (Under a flurry in full: the sim lets its share of it through.)
+			Speed = CruiseSpeed * Gaits.factor(colony::Gait::Run) * (UMartialSubsystem::IsBareHanded(Whirl->kind) ? 1.0f : Whirl->pace);
+		}
+		else if (Whirl && UMartialSubsystem::IsBareHanded(Whirl->kind))
+		{
+			Speed = 0.0f;  // behind a guard
 		}
 		Target = Wanted * Speed * Factor * SimFactor;
 	}

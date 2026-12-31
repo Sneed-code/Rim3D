@@ -511,7 +511,7 @@ void GravitySystem::people() {
             from.known = true;
             from.x = at.x - p.x / size;
             from.y = at.y - p.y / size;
-            combat_.stagger(e, from);
+            combat_.stagger(e, HitFrom{true, from.x, from.y, from.blow, true});
         }
     }
 }

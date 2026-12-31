@@ -16,3 +16,9 @@ war machines' and clusters' domes ([mech-warfare.md](mech-warfare.md)), the sera
 - **Film it without Unreal**: `python3 tools/fieldbubble/film.py <scene.npz> <out.mp4|png> <script.json>` compiles the same shader for the
   processor. The scene (picture, depth, camera) comes from `tools/shieldbelt/look.py` with `SCENE=<file>` set.
 - **Smoke** `belts` (Debug, "Shield belts").
+
+## A wall
+
+`UFieldBubbleSubsystem::HoldWall` draws only the part of a ball that lies within `arc` degrees of a way: the guard's wall ([martial-arts.md](martial-arts.md)).
+Same mesh, material and hits as the bubble (shader input `Front`: the way and the arc's cosine, w = -2 for a whole ball). It opens from its middle, frays at the
+edge and thins as it wears down. Look at it in the cloud: `tools/melee/arts.py` scene `guard`, then `tools/melee/wall.py`.

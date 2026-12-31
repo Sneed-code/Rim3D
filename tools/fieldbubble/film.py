@@ -54,7 +54,7 @@ def main():
         life = np.array([min(9, T - ups[-1]) if ups else 9, gone, fill, 3.7], np.float32)
         for see, d, facing, px in sheets:
             c = np.zeros((len(d), 3), np.float32)
-            f(g(d), g(facing), g(px), len(d), ctypes.c_float(R), ctypes.c_float(T), g(h), g(life), ctypes.c_float(on), g(tint), ctypes.c_float(J.get("gain", 1)), g(c))
+            f(g(d), g(facing), g(px), len(d), ctypes.c_float(R), ctypes.c_float(T), g(h), g(life), ctypes.c_float(on), g(tint), ctypes.c_float(J.get("gain", 1)), g(c), g(np.array(J.get("front", [1, 0, 0, -2]), np.float32)))
             out[see] += c
         for t, _, p in marks:  # the shot's own streak, its last two frames
             if 0 <= t - T < 2.2 / J["fps"]:

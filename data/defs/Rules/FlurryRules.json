@@ -1,0 +1,17 @@
+[
+  {
+    "defName": "FlurryRules",
+    "label": "flurry of blows",
+    "source": "ours: measured on the clip by tools/melee/flurry.py, which writes this file. docs/design/martial-arts.md \"Flurry\".",
+    "clip": "Motion_Flurry",
+    "seconds": 1.1,
+    "nearest": 0.04, "back": 1.2, "gains": 0.055, "late": 0.4,
+    "blows": [
+      {"at": 0.1333, "limb": "LeftHand", "ahead": 0.601, "into": 0.8, "high": 1.2},
+      {"at": 0.3, "limb": "RightHand", "ahead": 0.552, "into": 0.8, "high": 1.15},
+      {"at": 0.5667, "limb": "RightFoot", "ahead": 0.734, "into": 0.9, "high": 0.96, "kick": 1},
+      {"at": 0.8, "limb": "RightHand", "ahead": 0.597, "into": 0.8, "high": 1.0},
+      {"at": 1.1, "limb": "LeftFoot", "ahead": 0.614, "into": 0.45, "high": 1.47, "kick": 1, "head": 1}
+    ]
+  }
+]

@@ -37,6 +37,8 @@ class Rig:
         chain = {"Spine": "Hips", "Spine1": "Spine", "Spine2": "Spine1", "Neck": "Spine2", "Head": "Neck"}
         if n in chain: return chain[n]
         if b == "Shoulder": return "Spine2"
+        if n == "Head_end" or b == "ToeBase_end": return n[:-4]
+        if b in ("UpLeg", "Leg", "Foot", "ToeBase"): return {"UpLeg": "Hips", "Leg": side + "UpLeg", "Foot": side + "Leg", "ToeBase": side + "Foot"}[b]
         if b in ("Arm", "ForeArm", "Hand"): return side + {"Arm": "Shoulder", "ForeArm": "Arm", "Hand": "ForeArm"}[b]
         return side + ("Hand" if b[-1:] == "1" else b[:-1] + str(int(b[-1]) - 1))
 

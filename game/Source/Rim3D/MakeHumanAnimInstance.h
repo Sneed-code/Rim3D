@@ -792,6 +792,14 @@ public:
 	/** How the body casts right now (USpellSubsystem, for every ability); an empty pose lets it go. */
 	void SetCastPose(const colony::cast::Pose& InPose) { CastPose = InPose; }
 	colony::cast::Pose CastPose;
+	/** A flurry's last kick (UMartialSubsystem): how high over the ground the left ankle goes, cm of this mesh, and its share, 0 to 1. */
+	void SetKick(float High, float Share)
+	{
+		KickHigh = High;
+		KickShare = Share;
+	}
+	float KickHigh = 0.0f;
+	float KickShare = 0.0f;
 	/** How it hangs in the air while the flight spell holds it up (ULevitateSubsystem), under the casting; an empty pose lets it go. */
 	void SetFloatPose(const colony::cast::FloatPose& InPose) { FloatPose = InPose; }
 	colony::cast::FloatPose FloatPose;

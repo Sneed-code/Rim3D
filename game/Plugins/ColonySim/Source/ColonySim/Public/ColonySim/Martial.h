@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/GuardSense.h"
 #include "ColonySim/Spares.h"
 
 #include <cstdint>
@@ -40,6 +41,10 @@ struct PushMover;
 // a blow all round where it lands. Whirlwind: round and round for three seconds while walking, two-handed weapons only. SteelWind: from
 // one enemy to the next too fast to follow, five at most. Every blow is an ordinary one of the weapon (MeleeSystem::moveBlow): it can
 // be blocked, parried and dodged.
+//
+// Two are done with empty hands (sneed 2026-12-31). Flurry: punch, punch, kick, punch and a kick at the head in 1.1 seconds, set on one
+// enemy: it follows them, drives them before it, and nothing but what throws the body itself gets them out of it. Guard: a wall of light
+// before them for two seconds that takes 100 damage from the side they face; they stand, and may turn.
 enum class MartialPhase : uint8_t {
     Wind,    // gathering
     Go,      // dashing, in the air, whirling, on the way to the next
@@ -70,6 +75,30 @@ struct MartialNumbers {
     float pace = 0.8f;      // Whirlwind: share of their walk
     float strike = 0.2f;    // SteelWind: seconds at each
     int strikes = 5;        // SteelWind: enemies at most
+    float kick = 1.5f;      // Flurry: a kick, times a punch
+    float turn = 420.0f;    // Flurry, Guard: degrees a second they turn after whom it is for
+    float holds = 100.0f;   // Guard: damage it takes
+    float arc = 75.0f;      // Guard: degrees to each side of the way they face
+    GuardMind mind;         // Guard: when an AI does it (the `ai` block)
+};
+
+// The blows of a flurry (Rules/FlurryRules.json, measured on the clip by tools/melee/flurry.py).
+struct FlurryBlow {
+    float at = 0.1f;     // seconds into the clip that it lands
+    float ahead = 0.5f;  // metres the fist or the sole is ahead of the hips of somebody 1.80 m tall
+    float into = 0.8f;   // how much of the width of whoever it meets is before the point it stops at
+    float high = 1.2f;   // metres over the ground, for that body
+    bool kick = false;
+    bool head = false;   // it goes for the head, wherever that is
+};
+struct FlurryRules {
+    std::string clip = "Motion_Flurry";
+    float seconds = 1.1f;   // of the clip, up to the last blow
+    float nearest = 0.04f;  // metres of air between the bodies at the least
+    float back = 1.2f;      // metres a second they give way when they are too near
+    float gains = 0.055f;   // metres a step it gets faster or slower by in one step
+    float late = 0.4f;      // metres further off than it should be and the blow meets air
+    std::vector<FlurryBlow> blows;
 };
 
 // One under way. Every field is saved.
@@ -90,6 +119,18 @@ struct MartialMove {
     int at = 0;              // SteelWind: which of them
     std::vector<Entity> targets;
     std::vector<Entity> met;  // whom it has met (this time round), sorted
+    float goes = 0.0f;       // Flurry: metres a step it takes them forward now
+    float kick = 0.0f;       // Flurry: how high over their own ground the last kick goes, metres
+    float walkX = 0.0f, walkY = 0.0f;  // Flurry: the player's own steps in this step; used up in it, not saved
+};
+
+// The wall of a guard that is up: part of a ball round their middle.
+struct GuardBall {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float radius = 0.0f;  // 0: none
+    float dx = 1.0f, dy = 0.0f;
+    float arc = 0.0f;     // radians to each side
+    float left = 0.0f;    // damage it still takes
 };
 
 class COLONY_API MartialSystem {
@@ -112,7 +153,29 @@ public:
 
     // Begins it, aimed at that point (with `open` that way), at `lock` if there is one.
     bool start(Entity pawn, const std::string& ability, float ax, float ay, float az, bool open, Entity lock, std::string& why);
-    // Thinks better of it: a whirl ends, the others are too fast.
+    // Whether roots hold their legs and nothing else: they may still guard (the Sim knows).
+    void setLegsHeld(std::function<bool(Entity)> hook) { legsHeld_ = std::move(hook); }
+    // The player's own feet under a flurry, metres they would go: it lets them go `pace` of it. Used in the next step.
+    void walk(Entity pawn, float dx, float dy);
+    // Where a guard is to face: a place, or with `open` a way.
+    void aim(Entity pawn, float ax, float ay, bool open);
+    // Over at once, for a roll out of it: a flurry or a guard. True if there was one.
+    bool leave(Entity pawn);
+    bool flurries(Entity pawn) const { return mine(pawn, AbilityKind::Flurry) != nullptr; }
+    bool steady(Entity pawn) const;    // in a flurry: only what throws the body gets them out of it
+    bool guarding(Entity pawn) const;  // the wall is up
+    bool standsGuard(Entity pawn) const { return mine(pawn, AbilityKind::Guard) != nullptr; }  // also raising it and letting it go
+    bool turnsItself(Entity pawn) const;
+    GuardBall guardBall(Entity pawn) const;
+    // What of a blow from there gets past their guard; with no amount only the question: -1 if one is up toward it, else 0.
+    float pastGuard(Entity pawn, float amount, float fromX, float fromY);
+    // The first guard across that way: whose, and at what share of it.
+    Entity guardAcross(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float maxT, float& t) const;
+    bool anyGuard() const;
+    // A shot stops on it there and takes that much of it. False, nothing taken: it is more than the guard can take.
+    bool guardTakes(Entity pawn, float amount, float x, float y, float z);
+
+    // Thinks better of it: a whirl, a flurry or a guard ends, the others are too fast.
     void stop(Entity pawn);
     // Whom a steel wind strike would go to from here, in order (the aim display).
     std::vector<Entity> marks(Entity pawn, const AbilityDef& ability, Entity lock) const;
@@ -137,6 +200,15 @@ private:
     void gust(MartialMove& m, const MartialNumbers& n, float went);  // what lies beside a dash is blown away
     void slam(MartialMove& m, const MartialNumbers& n, Rng& rng);
     void whirl(MartialMove& m, const MartialNumbers& n, Rng& rng);
+    void flurry(MartialMove& m, const MartialNumbers& n, Rng& rng);
+    void flurryBlow(MartialMove& m, const MartialNumbers& n, const FlurryBlow& b, Rng& rng);
+    Entity flurryTarget(Entity pawn, float dx, float dy, float range, float half, bool anybody) const;
+    float flurryRoom(const MartialMove& m, const FlurryBlow& b, Entity target) const;  // how far off the two middles are to be
+    void turnTo(MartialMove& m, float dx, float dy, float perStep) const;
+    void handsAway(const MartialMove& m, const AbilityDef& a, const MartialNumbers& n);
+    bool handsReady(Entity pawn, const AbilityDef& a) const;
+    const MartialMove* mine(Entity pawn, AbilityKind kind) const;
+    MartialMove* mine(Entity pawn, AbilityKind kind) { return const_cast<MartialMove*>(static_cast<const MartialSystem*>(this)->mine(pawn, kind)); }
     bool nextMark(MartialMove& m, const MartialNumbers& n);  // on to the next of them; false: there is none
     bool clearWay(Entity pawn, float x0, float y0, float x1, float y1, int level) const;
     bool placeBy(Entity pawn, Entity target, float fromX, float fromY, float& x, float& y) const;
@@ -160,10 +232,13 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     std::vector<std::pair<std::string, MartialNumbers>> numbers_;
+    FlurryRules flurry_;
+    float flurryKicks(const MartialMove& m, const MartialNumbers& n) const;  // how much of the last kick's height the leg has, 0 to 1
     std::vector<MartialMove> moves_;  // by pawn
     std::vector<Event>* events_ = nullptr;
     std::function<bool(Entity, Entity)> foes_;
     std::function<bool(Entity)> held_;
+    std::function<bool(Entity)> legsHeld_;
     const Spares* spares_ = nullptr;
     SurgeSystem* surge_ = nullptr;
 };

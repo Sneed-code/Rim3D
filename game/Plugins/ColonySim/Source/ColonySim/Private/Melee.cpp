@@ -626,6 +626,29 @@ bool MeleeSystem::passingBlow(Entity pawn, DefId& type, float& power, float& pen
     return true;
 }
 
+bool MeleeSystem::fistBlow(Entity pawn, DefId& type, float& power, float& penetration) const {
+    bool weapon = false;
+    const ToolSet* set = toolsOf(pawn, weapon, true);
+    if (set == nullptr || set->tools.empty()) {
+        return false;
+    }
+    const Tool* best = &set->tools.front();
+    for (const Tool& tool : set->tools) {
+        best = tool.power > best->power ? &tool : best;
+    }
+    const float blow = swingDamage(pawn) * combat_.traitMeleeDamage(pawn);
+    type = best->damageType;
+    power = best->power * blow;
+    penetration = best->penetration * blow;
+    return true;
+}
+
+bool MeleeSystem::fistWeapon(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
+    return gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && things_.defs().get(reg.get<Thing>(gear->weapon).def).flag("fistWeapon");
+}
+
 float MeleeSystem::reach(Entity pawn, bool fists) const {
     bool weapon = false;
     const ToolSet* set = toolsOf(pawn, weapon, fists);
@@ -2165,6 +2188,14 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
 
+    // A move's blow that is aimed at a part of them (a kick at the head).
+    if (moveBlow_ != nullptr && moveBlow_->part != nullptr && hit.kind == ProjectileHitKind::Pawn && hit.thing == moveBlow_->target &&
+        reg.get<Posture>(hit.thing).stance == Stance::Standing) {
+        if (const int aimed = combat_.hitboxPart(hit.thing, moveBlow_->part); aimed >= 0) {
+            hit.part = aimed;
+        }
+    }
+
     // A blow at a corpse always lands on it when it lies within the swing's reach (sneed 2026-12-03: "when I use zeus
     // hammer on a corpse often it doesn't seem to break it up, the corpse just seems immune"). The lines above are struck
     // at the aim height over a body lying flat and passed over it, or a heavy's leap carried the swing past it. Each blow
@@ -2258,6 +2289,18 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         const Position& vp = reg.get<Position>(victim);
         const Posture& vpost = reg.get<Posture>(victim);
         const bool facing = vpost.facingX * (pos.x - vp.x) + vpost.facingY * (pos.y - vp.y) > 0.0f;
+        // Held off by a guard of light (Martial.h) before it gets to anything they could do about it themselves.
+        if (!execution && sureBlow == nullptr) {
+            power = combat_.pastGuard(victim, power, HitFrom{true, pos.x, pos.y, true});
+            if (power <= 0.0f) {
+                e.message = "guarded";
+                e.hit = ProjectileHitKind::Field;
+                if (events_ != nullptr) {
+                    events_->push_back(std::move(e));
+                }
+                return;
+            }
+        }
         // The timed parry (sneed 2026-12-29, docs/design/parry.md): every blow that lands on somebody comes through here.
         float poiseShare = 1.0f;
         if (!execution && sureBlow == nullptr) {
@@ -2447,6 +2490,12 @@ bool MeleeSystem::twoHander(Entity pawn) const {
     return gear != nullptr && armed(pawn) && reg.valid(gear->weapon) && combat_.apparelStats().twoHanded(reg.get<Thing>(gear->weapon).def);
 }
 
+void MeleeSystem::freeAttacks(Entity pawn) {
+    if (Melee* m = things_.registry().valid(pawn) ? things_.registry().try_get<Melee>(pawn) : nullptr; m != nullptr) {
+        m->attackAfter = std::min(m->attackAfter, now() + 1);
+    }
+}
+
 void MeleeSystem::holdAttacks(Entity pawn, int steps) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !things_.spawned(pawn)) {
@@ -2493,7 +2542,7 @@ const MotionClip* MeleeSystem::moveClip(Entity pawn, SoulsAttack kind, int n) co
 bool MeleeSystem::moveBlow(Entity pawn, const MoveBlow& blow) {
     entt::registry& reg = things_.registry();
     bool weapon = false;
-    const ToolSet* set = things_.spawned(pawn) ? toolsOf(pawn, weapon) : nullptr;
+    const ToolSet* set = things_.spawned(pawn) ? toolsOf(pawn, weapon, blow.fists) : nullptr;
     if (set == nullptr || set->tools.empty() || !things_.spawned(blow.target) || !reg.all_of<Position, Posture>(pawn)) {
         return false;
     }
@@ -3078,6 +3127,9 @@ void MeleeSystem::faceFocus() {
     entt::registry& reg = things_.registry();
     for (const auto [pawn, m] : reg.view<Melee>().each()) {
         if (things_.still(pawn)) {
+            continue;
+        }
+        if (ownFacing_ && ownFacing_(pawn)) {
             continue;
         }
         if (m.focus == kNoEntity) {

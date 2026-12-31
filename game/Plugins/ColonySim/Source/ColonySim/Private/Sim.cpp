@@ -4303,7 +4303,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (reg.all_of<Levitating>(move->pawn)) {
             // Held up by a spell: AbilityAction::Fly steers it; the same, no failure.
         } else if (martial_->carries(move->pawn)) {
-            // Dashing, leaping, striking all round: the move carries them; the same, no failure.
+            // Dashing, leaping, striking all round: the move carries them; the same, no failure. A flurry lets the feet add to it.
+            martial_->walk(move->pawn, move->x - reg.get<Position>(move->pawn).x, move->y - reg.get<Position>(move->pawn).y);
         } else if (combat_->rollLocked(move->pawn) || reg.any_of<Stunned, Casting>(move->pawn) ||
                    (combat_->motion().holdsBody(move->pawn) &&
                     !melee_->freeFeetToWalk(move->pawn, std::hypot(move->x - reg.get<Position>(move->pawn).x,
@@ -4474,7 +4475,11 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 kept = things_->registry().get<InCover>(roll->pawn);
                 coverTaker_->leave(roll->pawn);
             }
-            if (!combat_->dodgeRoll(roll->pawn, roll->dx, roll->dy, &error)) {
+            const bool rolls = combat_->dodgeRoll(roll->pawn, roll->dx, roll->dy, &error);
+            if (rolls) {
+                martial_->leave(roll->pawn);  // a flurry or a guard is broken off for it
+            }
+            if (!rolls) {
                 commandFailed(id, error);
                 if (wasInCover) {
                     things_->registry().emplace_or_replace<InCover>(roll->pawn, kept);  // it didn't roll: still in cover
@@ -5495,6 +5500,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
     { SimLap lap(profile_, "autoPickUp"); autoPickUp(); }  // the player's colonist picks up resources it walks past
     travel_->noteVisits();
+    { SimLap lap(profile_, "guard"); guardStep(); }  // who had better put a guard up (martial-arts.md)
     { SimLap lap(profile_, "martial"); martial_->step(rng_); }  // dashes, leaps, whirls (martial-arts.md)
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
@@ -9280,6 +9286,9 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     // and goes at its everyday pace (RimWorld's) otherwise. The player's body is moved by Unreal at its own gait's share.
     const entt::registry& reg = things_->registry();
     float gait = 1.0f;
+    if (martial_ != nullptr && martial_->turnsItself(pawn)) {
+        return 0.0f;  // the move has their legs
+    }
     if (reg.valid(pawn) && !reg.any_of<PlayerControl, Animal, Visitor>(pawn)) {
         if (pawnSprinting(pawn)) {
             gait = gaitRules_.sprintFactor;

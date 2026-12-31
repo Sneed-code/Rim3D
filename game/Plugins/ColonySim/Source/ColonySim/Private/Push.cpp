@@ -174,7 +174,7 @@ PushResult PushSystem::pawn(Entity by, const PushMover& mover, Entity met, float
         from.known = true;
         from.x = at.x - dx;
         from.y = at.y - dy;
-        combat_.stagger(met, from);
+        combat_.stagger(met, HitFrom{true, from.x, from.y, from.blow, true});
     }
     return out;
 }

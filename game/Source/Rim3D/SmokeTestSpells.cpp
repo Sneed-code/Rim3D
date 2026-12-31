@@ -44,6 +44,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/DevEvents.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Martial.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/PortalWay.h"
 #include "ColonySim/Sim.h"
@@ -1412,7 +1413,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	};
 	const auto Martial = [this]() { return GetWorld()->GetSubsystem<UMartialSubsystem>(); };
 	for (const FMartialPart& Part : {FMartialPart{TEXT("spells_dash"), 24, 1.4f, 0.3f}, FMartialPart{TEXT("spells_leap"), 25, 2.2f, 0.8f}, FMartialPart{TEXT("spells_whirl"), 26, 4.2f, 1.6f},
-			 FMartialPart{TEXT("spells_steelwind"), 27, 2.4f, 0.6f}})
+			 FMartialPart{TEXT("spells_steelwind"), 27, 2.4f, 0.6f}, FMartialPart{TEXT("spells_flurry"), 32, 2.4f, 1.15f}, FMartialPart{TEXT("spells_guard"), 33, 3.0f, 0.9f}})
 	{
 		FPhase Move;
 		Move.Name = Part.Name;
@@ -1433,7 +1434,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			if (Part.Slot == 24)
 			{
 				Sim.combat().equip(State->Me, Sim.things().make(Sim.defs().idOf("Things", "Melee_Longsword")));
-				for (const char* Key : {"Dash", "HeroicLeap", "Whirlwind", "SteelWindStrike"})
+				for (const char* Key : {"Dash", "HeroicLeap", "Whirlwind", "SteelWindStrike", "Flurry", "Guard"})
 				{
 					colony::AbilityCommand Tick;
 					Tick.action = colony::AbilityAction::Grant;
@@ -1442,7 +1443,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 					Bridge()->Submit(Tick);
 				}
 			}
-			const int32 X = FMath::FloorToInt32(Me->x) + (Part.Slot == 26 ? 2 : 4);
+			const int32 X = FMath::FloorToInt32(Me->x) + (Part.Slot == 26 || Part.Slot == 32 ? 2 : 4);
 			const int32 Y = FMath::FloorToInt32(Me->y);
 			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X, Y, Me->level}, 1});
 			Bridge()->StepOnce();
@@ -1459,7 +1460,27 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		Move.OnFrame = [=, this]()
 		{
 			const colony::Snapshot& Now = Bridge()->GetCurrentSnapshot();
-			State->MartialSeen += UMartialSubsystem::Find(Now, State->Me) ? 1 : 0;
+			const colony::MartialView* Doing = UMartialSubsystem::Find(Now, State->Me);
+			State->MartialSeen += Doing ? 1 : 0;
+			if (Part.Slot == 33 && Doing && Doing->left >= 0.999f && Doing->phase == static_cast<uint8>(colony::MartialPhase::Go))
+			{
+				// Something for it to stop: a rifle bullet from eight metres before them, one a frame till the first has struck.
+				colony::Sim& Sim = *const_cast<colony::Sim*>(Bridge()->GetSim());
+				const colony::ThingView* Me = Now.find(State->Me);
+				if (Me)
+				{
+					colony::Projectile Shot;
+					Shot.def = Sim.defs().idOf("Projectiles", "Bullet_AssaultRifle");
+					Shot.x = Me->x + 8.0f * Doing->dx;
+					Shot.y = Me->y + 8.0f * Doing->dy;
+					Shot.z = Me->z + 1.2f;
+					Shot.vx = -1.5f * Doing->dx;
+					Shot.vy = -1.5f * Doing->dy;
+					Shot.startCell = colony::CellPos{FMath::FloorToInt32(Shot.x), FMath::FloorToInt32(Shot.y), Me->level};
+					entt::registry& Reg = Sim.things().registry();
+					Reg.emplace<colony::Projectile>(Reg.create(), Shot);
+				}
+			}
 		};
 		Move.Ready = [=]() { return State->MartialSeen > 0; };
 		Move.Verify = [=, this]()
@@ -1468,6 +1489,8 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			PhaseNumbers.Add(TEXT("moveFrames"), State->MartialSeen);
 			PhaseNumbers.Add(TEXT("moveHits"), Seen.Hits - State->MartialBefore.Hits);
 			PhaseNumbers.Add(TEXT("moveBlur"), Seen.MostBlur);
+			PhaseNumbers.Add(TEXT("moveKickFrames"), Seen.KickFrames - State->MartialBefore.KickFrames);
+			PhaseNumbers.Add(TEXT("moveWallFrames"), Seen.GuardFrames - State->MartialBefore.GuardFrames);
 			if (State->MartialSeen == 0)
 			{
 				Notes.Add(FString::Printf(TEXT("MARTIAL CHECK (record only): %s never began"), Part.Name));

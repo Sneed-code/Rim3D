@@ -70,6 +70,27 @@ MartialSystem::MartialSystem(Things& things, Map& map, CombatSystem& combat, Hea
 
 void MartialSystem::readNumbers(const TunedDefs& defs) {
     numbers_.clear();
+    flurry_ = FlurryRules{};
+    if (const Def* rules = defs.find("Rules", "FlurryRules")) {
+        const auto num = [&](const std::string& key, float& value) { value = static_cast<float>(rules->number(key.c_str(), static_cast<double>(value))); };
+        flurry_.clip = rules->text("clip");
+        num("seconds", flurry_.seconds);
+        num("nearest", flurry_.nearest);
+        num("back", flurry_.back);
+        num("gains", flurry_.gains);
+        num("late", flurry_.late);
+        for (size_t i = 0; i < rules->count("blows"); ++i) {
+            const std::string base = "blows." + std::to_string(i) + ".";
+            FlurryBlow b;
+            num(base + "at", b.at);
+            num(base + "ahead", b.ahead);
+            num(base + "into", b.into);
+            num(base + "high", b.high);
+            b.kick = rules->flag((base + "kick").c_str());
+            b.head = rules->flag((base + "head").c_str());
+            flurry_.blows.push_back(b);
+        }
+    }
     for (const AbilityDef& a : abilities_.abilities()) {
         if (!abilityMartial(a.kind)) {
             continue;
@@ -100,6 +121,23 @@ void MartialSystem::readNumbers(const TunedDefs& defs) {
         num("pace", n.pace);
         num("strike", n.strike);
         n.strikes = std::clamp(static_cast<int>(std::lround(def.number("move.strikes", 5.0))), 1, 30);
+        num("kick", n.kick);
+        num("turn", n.turn);
+        num("holds", n.holds);
+        num("arc", n.arc);
+        const auto mind = [&](const char* key, float& value) {
+            value = std::max(0.0f, static_cast<float>(def.number((std::string("ai.") + key).c_str(), static_cast<double>(value))));
+        };
+        mind("stuck", n.mind.stuck);
+        mind("least", n.mind.least);
+        mind("heavy", n.mind.heavy);
+        mind("hurt", n.mind.hurt);
+        mind("soon", n.mind.soon);
+        mind("many", n.mind.many);
+        mind("behind", n.mind.behind);
+        mind("dodge", n.mind.dodge);
+        mind("think", n.mind.think);
+        n.arc = std::clamp(n.arc, 5.0f, 180.0f);
         n.wake = std::min(6.0f, n.wake);
         n.speed = std::max(1.0f, n.speed);
         n.far = std::min(1.0f, n.far);
@@ -326,16 +364,22 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
     m.pawn = pawn;
     m.ability = ability;
     m.health = abilities_.hitPoints(pawn);
-    if (!abilities_.composed(pawn, 0.0f, m.health) || !reg.all_of<Posture>(pawn)) {
+    const bool guard = a->kind == AbilityKind::Guard;
+    const bool bare = abilityBareHands(a->kind);
+    if (!abilities_.composed(pawn, 0.0f, m.health, guard && legsHeld_ && legsHeld_(pawn)) || !reg.all_of<Posture>(pawn)) {
         why = "they can't do that now";
         return false;
     }
-    if (reg.any_of<Rider, Gliding, Casting, Levitating, Traverse, Hang>(pawn) || combat_.rollLocked(pawn) || combat_.switching(pawn) || (held_ && held_(pawn)) ||
+    if (reg.any_of<Rider, Gliding, Casting, Levitating, Traverse, Hang>(pawn) || combat_.rollLocked(pawn) || (!bare && combat_.switching(pawn)) || moveOf(pawn) != nullptr || (held_ && held_(pawn)) ||
         melee_.soulsStunned(pawn)) {
         why = "not now";
         return false;
     }
-    if (!melee_.armed(pawn)) {
+    if (bare && reg.get<Posture>(pawn).stance == Stance::Prone) {
+        why = "get up first";
+        return false;
+    }
+    if (!bare && !melee_.armed(pawn)) {
         why = "it takes a melee weapon in the hands";
         return false;
     }
@@ -365,6 +409,22 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
     m.dy /= far;
     m.x = at.x;
     m.y = at.y;
+    if (a->kind == AbilityKind::Flurry) {
+        // Set on whoever they are locked on to, if near enough to get to, else on an enemy that way; with nobody there it goes that way.
+        const Entity on = lock != kNoEntity && far <= n->range + combat_.motion().bodyRadius(lock) ? lock : flurryTarget(pawn, m.dx, m.dy, n->range, 0.4f, false);
+        if (on != kNoEntity) {
+            m.targets.push_back(on);
+            m.dx = reg.get<Position>(on).x - at.x;
+            m.dy = reg.get<Position>(on).y - at.y;
+            const float l = std::max(1.0e-3f, std::hypot(m.dx, m.dy));
+            m.dx /= l;
+            m.dy /= l;
+        }
+    } else if (guard) {
+        m.left = n->holds;
+        m.x = m.dx;
+        m.y = m.dy;
+    }
     int whole = martialSteps(n->windUp) + martialSteps(n->recover);
     if (a->kind == AbilityKind::SteelWind) {
         m.targets = marks(pawn, *a, lock);
@@ -398,7 +458,16 @@ bool MartialSystem::start(Entity pawn, const std::string& ability, float ax, flo
         mover->vx = 0.0f;
         mover->vy = 0.0f;
     }
-    face(pawn, m.dx, m.dy);
+    if (bare) {
+        const float wx = m.dx, wy = m.dy;  // they turn to it, they don't jump round
+        const float len = std::max(1.0e-3f, std::hypot(posture.facingX, posture.facingY));
+        m.dx = posture.facingX / len;
+        m.dy = posture.facingY / len;
+        turnTo(m, wx, wy, n->turn * kMartialTurn / 360.0f / kMartialSteps);
+        handsAway(m, *a, *n);
+    } else {
+        face(pawn, m.dx, m.dy);
+    }
     begin(m, MartialPhase::Wind, n->windUp);
     switch (a->kind) {
         case AbilityKind::Dash:
@@ -432,8 +501,13 @@ void MartialSystem::stop(Entity pawn) {
     for (MartialMove& m : moves_) {
         const AbilityDef* a = m.pawn == pawn ? abilities_.find(m.ability) : nullptr;
         const MartialNumbers* n = a != nullptr ? numbers(m.ability) : nullptr;
-        if (n != nullptr && a->kind == AbilityKind::Whirlwind && m.phase != MartialPhase::End) {
+        if (n != nullptr && (a->kind == AbilityKind::Whirlwind || abilityBareHands(a->kind)) && m.phase != MartialPhase::End) {
             finish(m, *n);
+            if (abilityBareHands(a->kind)) {
+                melee_.freeAttacks(pawn);
+                const Position& at = things_.registry().get<Position>(pawn);
+                tell(m, "end", at.x, at.y, map_.heightAt(at.x, at.y, at.level) + 1.0f, 0.0f);
+            }
         }
     }
 }
@@ -787,6 +861,18 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
     entt::registry& reg = things_.registry();
     ++m.step;
     if (m.phase == MartialPhase::Wind) {
+        if (abilityBareHands(a.kind)) {
+            handsAway(m, a, n);
+            if (a.kind == AbilityKind::Guard) {
+                turnTo(m, m.x, m.y, n.turn * kMartialTurn / 360.0f / kMartialSteps);
+            } else if (!m.targets.empty() && things_.exists(m.targets.front()) && reg.all_of<Position>(m.targets.front())) {
+                const Position& to = reg.get<Position>(m.targets.front());
+                turnTo(m, to.x - reg.get<Position>(m.pawn).x, to.y - reg.get<Position>(m.pawn).y, n.turn * kMartialTurn / 360.0f / kMartialSteps);
+            }
+            if (m.step < m.steps + 45 && !handsReady(m.pawn, a)) {
+                return true;  // a big gun takes longer to put away
+            }
+        }
         if (m.step < m.steps) {
             return true;
         }
@@ -798,10 +884,26 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
             return true;
         }
         begin(m, MartialPhase::Go, n.seconds);
+        if (a.kind == AbilityKind::Flurry) {
+            if (const MotionClip* clip = combat_.motion().clip(flurry_.clip); clip != nullptr && combat_.motion().hasClips(m.pawn)) {
+                combat_.motion().stop(m.pawn);
+                if (combat_.motion().play(m.pawn, clip->def, m.dx, m.dy, 0, false)) {
+                    combat_.motion().setLayers(m.pawn, false, false);
+                    reg.get<BodyMotion>(m.pawn).scale = 0.0f;
+                }
+            }
+        }
         tell(m, "go", reg.get<Position>(m.pawn).x, reg.get<Position>(m.pawn).y, map_.heightAt(reg.get<Position>(m.pawn).x, reg.get<Position>(m.pawn).y, reg.get<Position>(m.pawn).level) + 1.0f, n.range);
         return true;
     }
     if (m.phase == MartialPhase::End) {
+        if (a.kind == AbilityKind::Flurry && m.step < m.steps / 2) {
+            handsAway(m, a, n);  // the weapon comes back as they come to a stand
+        }
+        if (a.kind == AbilityKind::Flurry && m.goes != 0.0f) {
+            m.goes = std::fabs(m.goes) < 0.012f ? 0.0f : m.goes * 0.6f;
+            combat_.motion().sweep(m.pawn, m.dx * m.goes, m.dy * m.goes);
+        }
         if (m.stopped && m.step <= kMartialBackSteps) {
             const float back = push_.rules().back / static_cast<float>(kMartialBackSteps);
             combat_.motion().sweep(m.pawn, -m.dx * back, -m.dy * back);
@@ -847,6 +949,24 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
             whirl(m, n, rng);
             if (m.step >= m.steps) {
                 finish(m, n);
+            }
+            break;
+        case AbilityKind::Flurry:
+            handsAway(m, a, n);
+            flurry(m, n, rng);
+            if (m.step >= m.steps) {
+                finish(m, n);
+            }
+            break;
+        case AbilityKind::Guard:
+            handsAway(m, a, n);
+            turnTo(m, m.x, m.y, n.turn * kMartialTurn / 360.0f / kMartialSteps);
+            if (m.step >= m.steps || m.left <= 0.0f) {
+                if (m.left > 0.0f) {
+                    tell(m, "end", reg.get<Position>(m.pawn).x, reg.get<Position>(m.pawn).y, map_.heightAt(reg.get<Position>(m.pawn).x, reg.get<Position>(m.pawn).y, reg.get<Position>(m.pawn).level) + 1.0f, m.left);
+                }
+                finish(m, n);
+                melee_.freeAttacks(m.pawn);
             }
             break;
         case AbilityKind::SteelWind: {
@@ -916,8 +1036,9 @@ void MartialSystem::step(Rng& rng) {
         }
         const AbilityDef* a = abilities_.find(m.ability);
         const MartialNumbers* n = numbers(m.ability);
-        const bool whole = a != nullptr && n != nullptr && abilities_.composed(m.pawn, a->breakBlow, m.health) && !melee_.soulsStunned(m.pawn) &&
-                           !reg.any_of<Rider>(m.pawn) && (m.phase == MartialPhase::End || melee_.armed(m.pawn));
+        const bool whole = a != nullptr && n != nullptr && abilities_.composed(m.pawn, a->breakBlow, m.health, a->kind == AbilityKind::Guard && legsHeld_ && legsHeld_(m.pawn)) &&
+                           (!melee_.soulsStunned(m.pawn) || a->kind == AbilityKind::Flurry) &&
+                           !reg.any_of<Rider>(m.pawn) && (m.phase == MartialPhase::End || abilityBareHands(a->kind) || melee_.armed(m.pawn));
         if (!whole) {
             if (reg.valid(m.pawn) && reg.all_of<Position>(m.pawn)) {
                 const Position& at = reg.get<Position>(m.pawn);
@@ -976,6 +1097,20 @@ void MartialSystem::write(std::vector<MartialView>& out) const {
         } else if (m.phase == MartialPhase::Strike) {
             v.fast = 0.4f;
         }
+        if (a->kind == AbilityKind::Flurry) {
+            v.pace = m.phase == MartialPhase::End ? 0.0f : n->pace;
+            v.fast = goes ? 0.25f : 0.0f;
+            v.kick = m.kick;
+            v.kicks = m.kick > 0.0f ? flurryKicks(m, *n) : 0.0f;
+        } else if (a->kind == AbilityKind::Guard) {
+            const GuardBall ball = guardBall(m.pawn);
+            v.fast = 0.0f;
+            v.arc = n->arc;
+            v.left = std::clamp(m.left / std::max(1.0f, n->holds), 0.0f, 1.0f);
+            v.radius = ball.radius;
+            const Position* at = things_.registry().try_get<Position>(m.pawn);
+            v.middle = at != nullptr ? ball.z - map_.heightAt(at->x, at->y, at->level) : 0.9f;
+        }
         v.at = m.at;
         v.targets = m.targets;
         out.push_back(std::move(v));
@@ -999,6 +1134,8 @@ void MartialSystem::hashState(StateHasher& h) const {
         h.add(m.stopped);
         h.add(m.landed);
         h.add(m.at);
+        h.add(m.goes);
+        h.add(m.kick);
         for (const Entity e : m.targets) {
             h.add(static_cast<uint64_t>(entt::to_integral(e)));
         }

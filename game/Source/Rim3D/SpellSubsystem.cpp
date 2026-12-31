@@ -69,7 +69,7 @@ namespace
 	/** The places of the bar that are spells, from the first to the last: a new spell needs no line here. */
 	constexpr int32 SpellSlotFirst = 6;
 	constexpr int32 SpellSlotLast = 29;
-	bool SpellIsSlot(int32 Slot) { return Slot >= SpellSlotFirst && Slot <= SpellSlotLast && !(Slot >= 24 && Slot <= 27); }  // 24 to 27 are martial arts (UMartialSubsystem)
+	bool SpellIsSlot(int32 Slot) { return Slot >= SpellSlotFirst && Slot <= SpellSlotLast && !(Slot >= 24 && Slot <= 27) && Slot != 32 && Slot != 33; }  // 24 to 27, 32 and 33 are martial arts (UMartialSubsystem)
 	constexpr float SpellDoorNear = 4.0f;          // metres: the least a door in the air is sent off
 	constexpr float SpellDoorNotch = 1.09f;        // the wheel's step, times the distance
 

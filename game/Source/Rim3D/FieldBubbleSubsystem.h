@@ -37,6 +37,9 @@ public:
 
 	/** Where the bubble of this thing (of the map the bridge shows) is this frame. Not told any more, it is gone. */
 	void Hold(colony::Entity Owner, const FVector& Centre, float RadiusM, bool bUp, float Fill, const FLinearColor& Tint);
+	/** A wall before somebody instead (a guard): the part of the ball so many degrees to each side of Way. It may stand beside their
+	 *  belt's ball. The sim's Martial events raise it, light it up and break it. */
+	void HoldWall(colony::Entity Owner, const FVector& Centre, float RadiusM, bool bUp, float Fill, const FLinearColor& Tint, const FVector& Way, float ArcDegrees);
 	/** Something was turned aside here without an event of its own (a seraph's field): lights up the bubble it is on, if any. */
 	void StrikeAt(const FVector& World);
 
@@ -50,7 +53,7 @@ public:
 		int32 Breaks = 0;
 		int32 Raises = 0;
 	};
-	bool GetStats(colony::Entity Owner, FStats& Out) const;
+	bool GetStats(colony::Entity Owner, FStats& Out, bool bWall = false) const;
 	int32 CountShown() const;
 
 private:
@@ -61,6 +64,7 @@ private:
 		FVector Centre = FVector::ZeroVector;
 		float RadiusM = 1.0f;
 		FLinearColor Tint = FLinearColor::White;
+		FLinearColor Front = FLinearColor(1.0f, 0.0f, 0.0f, -2.0f);
 		/** The newest first. */
 		FVector4f Struck[4] = {FVector4f(0.0f, 0.0f, 1.0f, 9.0f), FVector4f(0.0f, 0.0f, 1.0f, 9.0f), FVector4f(0.0f, 0.0f, 1.0f, 9.0f), FVector4f(0.0f, 0.0f, 1.0f, 9.0f)};
 		float UpAge = 9.0f;
@@ -75,7 +79,7 @@ private:
 	};
 
 	void OnSimEvent(const colony::Event& Event);
-	uint64 KeyOf(colony::Entity Owner) const;
+	uint64 KeyOf(colony::Entity Owner, bool bWall = false) const;
 	static void Strike(FBubble& Bubble, const FVector& World);
 	void Draw(FBubble& Bubble, uint64 Key, const FVector& Eye);
 	void LetGo(FBubble& Bubble);

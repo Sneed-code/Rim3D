@@ -31,6 +31,10 @@ struct FMartialStats
 	int32 MarkerFrames = 0;   // frames the place of a leap or the marks of a steel wind strike were shown
 	int32 MoveFrames = 0;     // frames the player was at a move
 	int32 Landings = 0;
+	int32 Punches = 0;        // of a flurry, kicks too
+	int32 KickFrames = 0;     // frames a last kick was up at a head
+	int32 GuardFrames = 0;    // frames a guard's wall was drawn
+	int32 Guarded = 0;        // what struck one
 	int32 Hits = 0;           // blows, breaks and shoves that were heard and felt
 	float MostBlur = 0.0f;    // the strongest speed blur asked for
 };
@@ -43,6 +47,7 @@ struct FMartialStats
  * - Heroic leap (Num 2) and steel wind strike (Num 0): hold the key and it shows where you land, or whom you will strike and in
  *   which order; let go and you do it. The right mouse button thinks better of it. A tap goes at once.
  * - Whirlwind (Num 3): the key, and the key again to end it early.
+ * - Flurry of blows and guard: at once, the same way as a dash; the key again breaks it off. A guard turns after the crosshair.
  *
  * The body itself is ASimPawnActor's (the clip, the turning), the blur UShooterFeelSubsystem's, with a switch of its own.
  */
@@ -65,8 +70,11 @@ public:
 	/** Somebody's move in this snapshot, or none. */
 	static const colony::MartialView* Find(const colony::Snapshot& Snapshot, colony::Entity Pawn);
 	/** The move takes the body along, not their own feet (a whirlwind leaves the feet to them). */
+	static bool IsBareHanded(uint8 Kind) { return colony::abilityBareHands(static_cast<colony::AbilityKind>(Kind)); }
 	static bool Carries(const colony::Snapshot& Snapshot, colony::Entity Pawn);
-	/** Which way somebody who whirls faces now, degrees, between the last two steps. False: they don't. */
+	/** In a flurry or a guard. */
+	static bool Moves(const colony::Snapshot& Snapshot, colony::Entity Pawn);
+	/** Which way somebody who whirls, or whose move turns them, faces now, degrees, between the last two steps. False: they don't. */
 	static bool GetWhirlYaw(const USimSubsystem& Source, colony::Entity Pawn, float& OutYaw);
 
 	/** For the smoke test: that slot's move at a point (metres), as the key would. */
@@ -88,6 +96,8 @@ private:
 	void DrawAim(int32 Slot);
 	void OnSimEvent(const colony::Event& Event);
 	void DrawMoves(float DeltaTime);
+	void DrawKicks(float DeltaTime);
+	void DrawGuard(const colony::MartialView& View, float DeltaTime);
 	void Shake(const FVector& At, float Degrees, float Seconds) const;
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
@@ -100,4 +110,10 @@ private:
 	bool bMouseTaken = false;
 	colony::Entity Lock = colony::kNoEntity;
 	float SprayIn = 0.0f;
+	/** Where the player's guard was last told to face. */
+	FVector2D GuardWay = FVector2D::ZeroVector;
+	/** Seconds since a guard was struck, by whose it is. */
+	TMap<uint32, float> Struck;
+	/** Whose leg is on its way to somebody's head, how high (metres over their ground) and how far it is. */
+	TMap<uint32, FVector2f> Kicks;
 };

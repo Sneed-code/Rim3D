@@ -197,6 +197,9 @@ bool SurgeSystem::reaches(const Surge& s, float x, float y, float z, Entity what
 void SurgeSystem::shove(const Surge& s, const SurgeNumbers& n, Entity pawn, float force, float wx, float wy) {
     entt::registry& reg = things_.registry();
     const float kg = std::max(1.0f, bodyMassKg(defs_.get(reg.get<Thing>(pawn).def)));
+    if (combat_.guards(pawn, s.x, s.y)) {
+        return;  // it breaks on the guard they hold up
+    }
     const Posture* posture = reg.try_get<Posture>(pawn);
     const bool lies = posture != nullptr && posture->stance == Stance::Prone;
     const float v = std::min(kSurgeTop, n.push * force * std::pow(kSurgeKg / kg, 0.55f) * (lies ? 0.6f : 1.0f));
@@ -225,7 +228,7 @@ void SurgeSystem::shove(const Surge& s, const SurgeNumbers& n, Entity pawn, floa
         from.known = true;
         from.x = s.x;
         from.y = s.y;
-        combat_.stagger(pawn, from);
+        combat_.stagger(pawn, HitFrom{true, from.x, from.y, from.blow, true});
     }
 }
 

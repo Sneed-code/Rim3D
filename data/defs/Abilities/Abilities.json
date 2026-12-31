@@ -318,5 +318,38 @@
       "blizzard": { "slowPerSecond": 0.05, "slowMost": 0.75, "thaw": 10, "celsius": -50 }
     },
     "ours": ["mana", "range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.every", "spell.damage", "spell.penetration", "spell.machineShare", "spell.blizzard.slowMost"]
+  },
+  {
+    "defName": "Flurry",
+    "label": "flurry of blows",
+    "description": "Five blows in a breath: two punches, a kick, a punch and a high kick at the head. You are set on one enemy, follow them and drive them back, and only what throws you off your feet stops you. Dodge or press again to break it off.",
+    "source": "sneed 2026-12-31: \"flurry of blows ... 2 punch 1 kick punch kick over 1.1 seconds. it fixates ... movement speed is still slowed by 50% ... stagger so they keep glued. 20 focus. the kicks are 1.5x a punch ... immune to stagger ... 20 second cooldown\".",
+    "kind": "Flurry",
+    "slot": 32,
+    "bar": 34,
+    "icon": "ability_flurry",
+    "focus": 20,
+    "cooldown": 20,
+    "range": 4.5,
+    "breakBlow": 0,
+    "move": {"windUp": 0.1, "seconds": 1.1, "recover": 0.45, "damage": 1, "kick": 1.5, "poise": 2.2, "guard": 1, "push": 1, "pace": 0.5, "speed": 7, "turn": 420},
+    "ours": ["range", "windUp", "recover", "poise", "guard", "push", "speed", "turn"]
+  },
+  {
+    "defName": "Guard",
+    "label": "guard",
+    "description": "Gather your ki into a shield of pale green light before you. For two seconds it takes up to 100 damage from the side you face. You stand still behind it, but you can turn.",
+    "source": "sneed 2026-12-31: \"guard: use 10 focus 12 second cooldown. focus ki and create a light greenish shield that blocks up to 100 damage for 2 seconds ... only blocks the direction they face (they can turn as they do it) ... while guarding they cant move\".",
+    "kind": "Guard",
+    "slot": 33,
+    "bar": 35,
+    "icon": "ability_guard",
+    "focus": 10,
+    "cooldown": 12,
+    "range": 1,
+    "breakBlow": 0,
+    "move": {"windUp": 0.15, "seconds": 2, "recover": 0.3, "holds": 100, "arc": 75, "turn": 300},
+    "ai": {"stuck": 0.35, "least": 10, "heavy": 30, "hurt": 0.4, "soon": 0.7, "many": 2, "behind": 0.7, "dodge": 0.45, "think": 0.13},
+    "ours": ["range", "windUp", "recover", "arc", "turn", "ai"]
   }
 ]

@@ -22,7 +22,7 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound, Haul, Scream, Blizzard, Braced };  // Bound and Braced: not cast but suffered, roots round the body and a freezing wind
+enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound, Haul, Scream, Blizzard, Braced, Ward };  // Ward: a wall of light held up before them (martial-arts.md "Guard"). Bound and Braced: not cast but suffered, roots round the body and a freezing wind
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
@@ -118,6 +118,7 @@ private:
     void scream(const Input& in);
     void blizzard(const Input& in);
     void braced(const Input& in);
+    void ward(const Input& in);
     V3 noise(double pace, int which) const;
 
     // A step of the left foot: it leaves, travels and is set down at a set time, so that it never glides over the ground.
@@ -157,12 +158,17 @@ public:
     // Hung in the air by the flight spell (FloatMotion.cpp): before `apply`, so that they can cast up there.
     void hang(const FloatPose& pose, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const;
     double armLength(const std::vector<Frame>& bones, int side) const;
+    // A kick that finds its height: the leg of that side goes up or down from the hip till its ankle is `high` along `up` from the bones'
+    // zero, as far as `share`; the hips and the back tip after it, and the other foot stays where it stands. Before `apply`.
+    void kick(int side, double high, double share, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const;
 
 private:
     void turn(std::vector<Frame>& bones, int bone, const V3& axis, double degrees) const;
     void between(std::vector<Frame>& bones, int bone, const V3& from, const V3& to) const;
     void move(std::vector<Frame>& bones, int bone, const V3& by) const;
     bool under(int bone, int top) const;
+    // The foot at `foot` with its sole as it was, the knee on the side it is.
+    void stands(std::vector<Frame>& bones, int side, const V3& foot, const Frame& sole, const V3& ahead) const;
     // The face looks that way (degrees right of `ahead` and down from level) as far as it heeds it, and the head is held level.
     void look(std::vector<Frame>& bones, double yaw, double pitch, double heed, const V3& ahead, const V3& right, const V3& up) const;
     void arms(std::vector<Frame>& bones, const ArmPose (&arm)[2], const V3& ahead, const V3& right, const V3& up) const;

@@ -1891,8 +1891,14 @@ struct MartialView {
     float pace = 0.0f;    // of their walk, while they whirl; 0: the move carries them
     float fast = 0.0f;    // 0 to 1: how much of it is a blur
     bool stopped = false;
-    int at = 0;           // which of `targets`
+    int at = 0;           // which of `targets`; Flurry: the next blow
     std::vector<Entity> targets;
+    float kick = 0.0f;    // Flurry: how high over their ground the last kick goes, metres,
+    float kicks = 0.0f;   // and how far the leg is on its way there, 0 to 1 (cast::Rig::kick)
+    // Guard: the wall, a part of a ball. `left` of what it takes, 0 to 1.
+    float radius = 0.0f, middle = 0.0f;  // `middle`: over the ground they stand on
+    float arc = 0.0f;     // degrees to each side
+    float left = 0.0f;
 };
 
 struct TalentView {
@@ -2121,6 +2127,7 @@ struct Snapshot {
     std::vector<MindGripView> grips;       // held by a mind
     bool freeMana = false;                  // developer: abilities cost nothing...
     bool noAbilityWait = false;            // ...and need no waiting
+    bool everyoneGuards = false;
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
     uint64_t floorChanges = ~0ULL;

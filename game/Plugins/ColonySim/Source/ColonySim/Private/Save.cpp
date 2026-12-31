@@ -7164,7 +7164,7 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         ar.value("next", d.portals.next);
     });
-    ar.section("martial", 1, [&] {  // docs/design/martial-arts.md, ability-tuning.md
+    ar.section("martial", 2, [&] {  // docs/design/martial-arts.md, ability-tuning.md
         ar.list("focus", d.focus, [&](decltype(d.focus)::value_type& f) {
             ar.value("pawn", f.pawn);
             ar.value("focus", f.focus);
@@ -7193,13 +7193,20 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("at", m.at);
             ar.list("targets", m.targets, [&](Entity& aimed) { ar.value("thing", aimed); });
             ar.list("met", m.met, [&](Entity& hit) { ar.value("thing", hit); });
+            if (ar.sectionVersion() >= 2) {  // flurry and guard (sneed 2026-12-31)
+                ar.value("goes", m.goes);
+                ar.value("kick", m.kick);
+            }
             ar.require(m.phase <= MartialPhase::End && m.steps > 0 && m.step >= 0 && m.at >= 0 &&
-                           std::isfinite(m.dx + m.dy + m.left + m.pace + m.angle + m.x + m.y + m.health),
+                           std::isfinite(m.dx + m.dy + m.left + m.pace + m.angle + m.x + m.y + m.health + m.goes + m.kick),
                        "the save file has a bad martial art");
         });
         saveTuning(ar, d.abilityTuning);
         ar.value("spareFriends", d.spareFriends);
         ar.value("spareBuilt", d.spareBuilt);
+        if (ar.sectionVersion() >= 2) {
+            ar.value("allGuard", d.abilities.allGuard);  // every person who fights guards
+        }
         d.martialSaved = true;
     });
     ar.section("surges", 1, [&] {  // shockwaves, blast waves, dragon's breath (docs/design/abilities.md)
@@ -10644,6 +10651,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
             to.abilities_->states()[there] = abilities->second;
             to.abilities_->freeMana = from.abilities_->freeMana;
             to.abilities_->noWait = from.abilities_->noWait;
+            to.abilities_->allGuard = from.abilities_->allGuard;
         }
     }
     for (const auto& [here, there] : idOf) {

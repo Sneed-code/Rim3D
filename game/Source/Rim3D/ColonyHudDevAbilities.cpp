@@ -81,22 +81,27 @@ void UColonyHudSubsystem::DrawDevAbilitiesPage(USimSubsystem& Bridge, float Widt
 			Command.key = Key;
 			Submit(std::move(Command));
 		};
-		const auto Options = [this](bool bFree, bool bNoWait)
+		const auto Options = [this](bool bFree, bool bNoWait, bool bGuards)
 		{
 			colony::AbilityCommand Command;
 			Command.action = colony::AbilityAction::Options;
 			Command.x = bFree ? 1.0f : 0.0f;
 			Command.y = bNoWait ? 1.0f : 0.0f;
+			Command.z = bGuards ? 1.0f : 0.0f;
 			Submit(std::move(Command));
 		};
 		ColonyHud::TextColored(ColonyHud::TextDim(), *FString::Printf(TEXT("For %s. A tick works at once."), *UProtagonistSubsystem::ColonistLabel(*Colony, Who)));
 		if (DevAbilitiesBox("free", TEXT("Abilities cost no mana"), TEXT("Everybody's abilities are free"), Abilities.freeMana))
 		{
-			Options(!Abilities.freeMana, Abilities.noWait);
+			Options(!Abilities.freeMana, Abilities.noWait, Abilities.allGuard);
 		}
 		if (DevAbilitiesBox("nowait", TEXT("Abilities are ready again at once"), TEXT("No waiting between two uses"), Abilities.noWait))
 		{
-			Options(Abilities.freeMana, !Abilities.noWait);
+			Options(Abilities.freeMana, !Abilities.noWait, Abilities.allGuard);
+		}
+		if (DevAbilitiesBox("guards", TEXT("Every fighter knows the guard"), TEXT("Colonists and enemies raise a shield of light when they can't get out of the way"), Abilities.allGuard))
+		{
+			Options(Abilities.freeMana, Abilities.noWait, !Abilities.allGuard);
 		}
 		const float Height = FMath::Min(ImGui::GetMainViewport()->Size.y * 0.55f, ImGui::GetFrameHeightWithSpacing() * 20.0f);
 		if (ImGui::BeginChild("##DevAbilities", ImVec2(Width, Height)))

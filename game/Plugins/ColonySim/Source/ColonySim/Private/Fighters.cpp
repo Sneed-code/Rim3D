@@ -801,7 +801,7 @@ void FighterSystem::step() {
             continue;
         }
         // Thrown to the ground by a blast, stunned, or winding up a power (X2): nothing until it is over.
-        if (reg.any_of<KnockedDown, Stunned, Casting, Patching, InPod, GotOff>(pawn)) {  // or patching a wound, still in its landing pod, or climbing down from a horse
+        if (reg.any_of<KnockedDown, Stunned, Casting, Patching, InPod, GotOff>(pawn) || (busy_ && busy_(pawn))) {  // or patching a wound, still in its landing pod, or climbing down from a horse
             if (f.walk != 0) {
                 stop(pawn, f);
             }

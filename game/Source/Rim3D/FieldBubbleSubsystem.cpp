@@ -62,11 +62,11 @@ bool UFieldBubbleSubsystem::LoadArt()
 	return Material && Mesh;
 }
 
-uint64 UFieldBubbleSubsystem::KeyOf(colony::Entity Owner) const
+uint64 UFieldBubbleSubsystem::KeyOf(colony::Entity Owner, bool bWall) const
 {
 	const USimSubsystem* const Bridge = BridgeSource.Get();
 	const uint64 Tile = Bridge ? static_cast<uint32>(Bridge->GetViewedTile()) : 0;
-	return (Tile << 32) | static_cast<uint32>(Owner);
+	return (bWall ? 1ull << 63 : 0ull) | (Tile << 32) | static_cast<uint32>(Owner);
 }
 
 void UFieldBubbleSubsystem::Hold(colony::Entity Owner, const FVector& Centre, float RadiusM, bool bUp, float Fill, const FLinearColor& Tint)
@@ -81,6 +81,31 @@ void UFieldBubbleSubsystem::Hold(colony::Entity Owner, const FVector& Centre, fl
 	Bubble.bUp = bUp;
 	Bubble.Fill = Fill;
 	Bubble.Tint = Tint;
+	Bubble.HeldFrame = GFrameCounter;
+}
+
+void UFieldBubbleSubsystem::HoldWall(colony::Entity Owner, const FVector& Centre, float RadiusM, bool bUp, float Fill, const FLinearColor& Tint, const FVector& Way,
+	float ArcDegrees)
+{
+	if (RadiusM <= 0.0f)
+	{
+		return;
+	}
+	FBubble& Bubble = Bubbles.FindOrAdd(KeyOf(Owner, true));
+	if (bUp && !Bubble.bUp)
+	{
+		++Bubble.Raises;
+		Bubble.UpAge = 0.0f;
+		Bubble.BrokeAge = FieldBubbleShared::Never;
+		Bubble.On = 1.0f;
+	}
+	Bubble.Centre = Centre;
+	Bubble.RadiusM = RadiusM;
+	Bubble.bUp = bUp;
+	Bubble.Fill = Fill;
+	Bubble.Tint = Tint;
+	const FVector Ahead = Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	Bubble.Front = FLinearColor(static_cast<float>(Ahead.X), static_cast<float>(Ahead.Y), static_cast<float>(Ahead.Z), FMath::Cos(FMath::DegreesToRadians(ArcDegrees)));
 	Bubble.HeldFrame = GFrameCounter;
 }
 
@@ -123,15 +148,17 @@ void UFieldBubbleSubsystem::StrikeAt(const FVector& World)
 
 void UFieldBubbleSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	const bool bHit = Event.type == colony::EventType::BeltBlocked || Event.type == colony::EventType::DomeBlocked;
-	const bool bBroke = Event.type == colony::EventType::BeltBroken || Event.type == colony::EventType::DomeBroken;
+	const bool bWall = Event.type == colony::EventType::Martial;
+	const bool bBurst = bWall && Event.message == "burst";
+	const bool bHit = Event.type == colony::EventType::BeltBlocked || Event.type == colony::EventType::DomeBlocked || bBurst || (bWall && Event.message == "guarded");
+	const bool bBroke = Event.type == colony::EventType::BeltBroken || Event.type == colony::EventType::DomeBroken || bBurst;
 	const bool bRaised = Event.type == colony::EventType::BeltRaised || Event.type == colony::EventType::DomeRestored;
 	const USimSubsystem* const Bridge = BridgeSource.Get();
 	if ((!bHit && !bBroke && !bRaised) || !Bridge || !Bridge->IsEventOfViewedMap())
 	{
 		return;
 	}
-	FBubble* const Bubble = Bubbles.Find(KeyOf(Event.thing));
+	FBubble* const Bubble = Bubbles.Find(KeyOf(Event.thing, bWall));
 	if (!Bubble)
 	{
 		return;
@@ -140,14 +167,14 @@ void UFieldBubbleSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		Strike(*Bubble, Bridge->GetWorldOrigin() + FVector(Event.x * 100.0, Event.y * 100.0, Event.z * 100.0));
 	}
-	else if (bBroke)
+	if (bBroke)
 	{
 		++Bubble->Breaks;
 		Bubble->BrokeAge = 0.0f;
 		Bubble->UpAge = FieldBubbleShared::Never;
 		Bubble->On = 0.0f;
 	}
-	else
+	else if (bRaised)
 	{
 		++Bubble->Raises;
 		Bubble->UpAge = 0.0f;
@@ -268,6 +295,7 @@ void UFieldBubbleSubsystem::Draw(FBubble& Bubble, uint64 Key, const FVector& Eye
 	}
 	Glow->SetVectorParameterValue(FieldBubbleShared::Life, FLinearColor(Bubble.UpAge, Bubble.BrokeAge, Bubble.Fill, static_cast<float>(Key % 97)));
 	Glow->SetVectorParameterValue(FieldBubbleShared::Tint, Bubble.Tint);
+	Glow->SetVectorParameterValue(FieldBubbleShared::Front, Bubble.Front);
 	Glow->SetScalarParameterValue(FieldBubbleShared::Radius, Bubble.RadiusM);
 	Glow->SetScalarParameterValue(FieldBubbleShared::On, Bubble.On);
 	Glow->SetScalarParameterValue(FieldBubbleShared::Gain, GFieldBubbleGain.GetValueOnGameThread());
@@ -277,9 +305,9 @@ void UFieldBubbleSubsystem::Draw(FBubble& Bubble, uint64 Key, const FVector& Eye
 	}
 }
 
-bool UFieldBubbleSubsystem::GetStats(colony::Entity Owner, FStats& Out) const
+bool UFieldBubbleSubsystem::GetStats(colony::Entity Owner, FStats& Out, bool bWall) const
 {
-	const FBubble* const Bubble = Bubbles.Find(KeyOf(Owner));
+	const FBubble* const Bubble = Bubbles.Find(KeyOf(Owner, bWall));
 	if (!Bubble)
 	{
 		return false;

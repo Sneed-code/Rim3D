@@ -756,7 +756,7 @@ void CycloneSystem::people() {
             from.known = true;
             from.x = at.x - w.x / v;
             from.y = at.y - w.y / v;
-            combat_.stagger(e, from);
+            combat_.stagger(e, HitFrom{true, from.x, from.y, from.blow, true});
         }
     }
 }
