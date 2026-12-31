@@ -40,19 +40,27 @@ class SourceTests(unittest.TestCase):
 
     def test_a_lost_ingredient_takes_what_is_made_of_it_along(self):
         missing = self.named(self.without_stock("Neutroamine"))
-        self.assertLessEqual({"Neutroamine", "GoJuice", "MakeMedicine"}, missing)
+        self.assertLessEqual({"MakeGoJuice", "MakeMedicine"}, missing)
+        self.assertNotIn("Neutroamine", missing)  # some lies in ruins, which is no supply
         self.assertNotIn("MedicineIndustrial", missing)  # still sold
 
     def test_a_bench_that_needs_its_own_product_is_a_dead_end(self):
         # Before 2026-12-22: the fabrication bench costs advanced components, which only it makes.
         missing = self.named(self.without_stock("ComponentSpacer"))
-        self.assertLessEqual({"ComponentSpacer", "FabricationBench"}, missing)
+        self.assertLessEqual({"MakeComponentSpacer", "FabricationBench"}, missing)
 
     def test_the_shard_has_two_sources(self):
         kinds = self.without_stock("SleeperShard")
         self.assertEqual(self.named(kinds), set())
         kinds["Quests"] = {name: quest for name, quest in kinds["Quests"].items() if name != "SleeperShardCourier"}
-        self.assertLessEqual({"SleeperShard", "Starship_Computer"}, self.named(kinds))
+        self.assertLessEqual({"Starship_Computer"}, self.named(kinds))
+
+    def test_shelved_things_need_no_source_but_the_rest_do(self):
+        kinds = dict(self.real)
+        kinds["Things"] = copy.deepcopy(kinds["Things"])
+        self.assertNotIn("LiftEngine", self.named(kinds))
+        del kinds["Things"]["LiftEngine"][1]["shelved"]
+        self.assertIn("LiftEngine", self.named(kinds))
 
     def test_exceptions_must_be_needed(self):
         exceptions = {**check_sources.EXCEPTIONS, "Steel": "no", "Nonsense": "no"}

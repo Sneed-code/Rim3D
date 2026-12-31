@@ -4,6 +4,7 @@
 
 #include "ColonySim/Binders.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Facilities.h"
@@ -11,12 +12,16 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Recreation.h"
 #include "ColonySim/Resonance.h"
+#include "ColonySim/Skills.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <utility>
+#include <vector>
 
 namespace colony {
 
@@ -25,6 +30,9 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr float kSpecialReachM = 2.6f;        // from the middle of an item, or the edge of a wreck
 constexpr float kSpecialMeditateFar = 40.0f;  // metres it walks to a place to meditate
+constexpr float kSpecialBloodWorth = 0.15f;   // less blood lost than this is no matter for a healer serum
+constexpr float kSpecialContent = 0.95f;      // nobody reads with more recreation than this
+constexpr float kSpecialToleranceShare = 0.6667f;  // JoyRules' toleranceGainFraction
 constexpr float kSpecialMendEnergy = 0.2f;    // nobody mends a machine by itself with less energy than this
 
 float specialMetres(const Position& a, const Position& b) {
@@ -122,8 +130,190 @@ bool SpecialWork::can(SpecialKind kind, Entity pawn, Entity target, std::string&
         }
         return true;
     }
+    return canUsePlain(use, def, pawn, why);
+}
+
+SpecialWork::Ill SpecialWork::worstOf(Entity pawn, size_t& index) const {
+    const Health* h = things_.registry().try_get<Health>(pawn);
+    if (h == nullptr || h->dead) {
+        return Ill::None;
+    }
+    const auto lost = [&](bool limb) {
+        for (size_t i = 0; i < h->missing.size(); ++i) {
+            const int part = h->missing[i].part;
+            if (health_.partIsLimb(pawn, part) == limb && !health_.addedAt(pawn, part).valid()) {
+                index = i;
+                return true;
+            }
+        }
+        return false;
+    };
+    if (lost(true)) {
+        return Ill::Limb;
+    }
+    size_t sick = h->diseases.size();
+    for (size_t i = 0; i < h->diseases.size(); ++i) {
+        sick = sick == h->diseases.size() || h->diseases[i].severity > h->diseases[sick].severity ? i : sick;
+    }
+    if (sick < h->diseases.size() && h->diseases[sick].severity >= h->bloodLoss) {
+        index = sick;
+        return Ill::Sickness;
+    }
+    if (h->bloodLoss >= kSpecialBloodWorth) {
+        return Ill::Blood;
+    }
+    if (lost(false)) {
+        return Ill::Part;
+    }
+    size_t scar = h->injuries.size();
+    size_t wound = h->injuries.size();
+    for (size_t i = 0; i < h->injuries.size(); ++i) {
+        const std::string& name = defs_.get(h->injuries[i].hediff).defName();
+        size_t& worst = name == "Scar" || name == "OldWound" ? scar : wound;
+        worst = worst == h->injuries.size() || h->injuries[i].severity > h->injuries[worst].severity ? i : worst;
+    }
+    index = scar < h->injuries.size() ? scar : wound;
+    return scar < h->injuries.size() ? Ill::Scar : wound < h->injuries.size() ? Ill::Wound : Ill::None;
+}
+
+std::string SpecialWork::skillToTrain(Entity pawn) const {
+    const Colonist* c = things_.registry().try_get<Colonist>(pawn);
+    const SkillRecord* best = nullptr;
+    if (c != nullptr) {
+        for (const SkillRecord& s : c->skills) {
+            if (s.disabled || s.level >= jobs_.skillRules().maxLevel()) {
+                continue;
+            }
+            if (best == nullptr || s.passion > best->passion || (s.passion == best->passion && s.level > best->level)) {
+                best = &s;
+            }
+        }
+    }
+    return best != nullptr ? best->def : std::string();
+}
+
+bool SpecialWork::canUsePlain(const std::string& use, const Def& def, Entity pawn, std::string& why) const {
+    if (use == "heal") {
+        size_t index = 0;
+        if (worstOf(pawn, index) == Ill::None) {
+            why = "there is nothing wrong with them";
+            return false;
+        }
+        return true;
+    }
+    if (use == "trainSkill") {
+        if (skillToTrain(pawn).empty()) {
+            why = "there is no skill it could teach them";
+            return false;
+        }
+        return true;
+    }
+    if (use == "finishResearch") {
+        if (!links_.researching || links_.researching().empty()) {
+            why = "nothing is being researched: pick a project first";
+            return false;
+        }
+        return true;
+    }
+    if (use == "read") {
+        const Joy* joy = things_.registry().try_get<Joy>(pawn);
+        if (joy == nullptr || joy->level >= kSpecialContent) {
+            why = joy == nullptr ? "they don't read for fun" : "they have had all the fun they want for now";
+            return false;
+        }
+        return true;
+    }
+    if (use == "shock" || use == "insanity") {
+        if (!links_.foeInSight || links_.foeInSight(pawn, static_cast<float>(def.number("use.range", 41.9))) == kNoEntity) {
+            why = "there is no enemy in sight it would work on";
+            return false;
+        }
+        return true;
+    }
+    if (use == "rageAnimals") {
+        if (!links_.rageAnimals || links_.rageAnimals(false) == 0) {
+            why = "there is no wild animal about";
+            return false;
+        }
+        return true;
+    }
     why = "that can't be used";
     return false;
+}
+
+bool SpecialWork::usePlain(const std::string& use, const Def& def, Entity pawn, std::string& said, std::string& why) {
+    if (!canUsePlain(use, def, pawn, why)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
+    const std::string who = facilities_.nameOf(pawn);
+    if (use == "heal") {
+        Health& h = reg.get<Health>(pawn);
+        size_t index = 0;
+        const Ill ill = worstOf(pawn, index);
+        if (ill == Ill::Limb || ill == Ill::Part) {
+            const int part = h.missing[index].part;
+            const std::vector<std::string> parts = health_.partLabels(reg.get<Thing>(pawn).def);
+            said = who + " has a new " + (static_cast<size_t>(part) < parts.size() ? parts[static_cast<size_t>(part)] : std::string("limb"));
+            std::erase_if(h.missing, [&](const MissingPart& m) { return m.part == part || health_.partIsUnder(pawn, m.part, part); });
+        } else if (ill == Ill::Sickness) {
+            said = who + " is over the " + defs_.get(h.diseases[index].def).label();
+            health_.cure(pawn, h.diseases[index].def);
+        } else if (ill == Ill::Blood) {
+            said = who + " has all their blood back";
+            h.bloodLoss = 0.0f;
+        } else {
+            said = who + (ill == Ill::Scar ? " lost an old scar" : "'s worst wound is gone");
+            h.injuries.erase(h.injuries.begin() + static_cast<std::ptrdiff_t>(index));
+        }
+        h.dirty = true;
+        health_.refresh(pawn);
+        return true;
+    }
+    if (use == "trainSkill") {
+        const std::string skill = skillToTrain(pawn);
+        for (SkillRecord& s : reg.get<Colonist>(pawn).skills) {
+            if (s.def == skill) {
+                learnSkillXp(jobs_.skillRules(), s, def.number("use.xp", 50000.0), true);
+                const Def* named = defs_.find("Skills", skill);
+                said = who + " knows far more about " + (named != nullptr ? named->label() : skill) + " now: level " + std::to_string(s.level);
+            }
+        }
+        return true;
+    }
+    if (use == "finishResearch") {
+        said = who + " read the answer out of the core: " + links_.researching() + " is finished";
+        links_.finishResearch(pawn);
+        return true;
+    }
+    if (use == "read") {
+        Joy& joy = reg.get<Joy>(pawn);
+        const std::string kind = def.text("use.joyKind", "Meditative");
+        const float gain = std::min(1.0f - joy.level, static_cast<float>(def.number("use.joy", 0.18)) * std::max(0.1f, 1.0f - joy.toleranceOf(kind)));
+        joy.level += gain;
+        joy.addTolerance(kind, gain * kSpecialToleranceShare, 1.0f);
+        said = who + " read a while";
+        return true;
+    }
+    if (use == "shock" || use == "insanity") {
+        const Entity foe = links_.foeInSight(pawn, static_cast<float>(def.number("use.range", 41.9)));
+        const double hours = def.number("use.hours", 3.0);
+        if (use == "insanity") {
+            resonance_.frenzy(foe, static_cast<int>(hours * kSecondsPerHour));
+            said = who + " broke the mind of " + facilities_.nameOf(foe) + ", who turns on whoever is nearest";
+            return true;
+        }
+        const DefId shock = defs_.idOf("Hediffs", def.text("use.hediff", "PsychicShock"));
+        if (!shock.valid() || !health_.setEnvironmentSeverity(foe, shock, 1.0f)) {
+            why = "it does nothing to them";
+            return false;
+        }
+        said = who + " shut down the mind of " + facilities_.nameOf(foe);
+        return true;
+    }
+    const int turned = links_.rageAnimals(true);
+    said = who + " sent out the pulse: " + std::to_string(turned) + (turned == 1 ? " wild animal turns" : " wild animals turn") + " on everybody it sees";
+    return true;
 }
 
 float SpecialWork::needed(SpecialKind kind, Entity target) const {
@@ -326,12 +516,22 @@ bool SpecialWork::useItem(Entity pawn, Entity item, std::string& why) {
         ok = binders_.link(pawn, why);
         said = who + " is a binder now, and can command " + std::to_string(binders_.rules().linkBandwidth) + " more bandwidth of machines";
     } else {
-        why = "that can't be used";
+        ok = usePlain(use, def, pawn, said, why);
     }
     if (!ok) {
         return false;
     }
     facilities_.note(pawn, pawn, said + ".");
+    if (def.flag("use.keep")) {
+        return true;  // a book can be read again
+    }
+    // One with charges wears by its share (a lance by half) and is gone at nothing.
+    if (HitPoints* hp = reg.try_get<HitPoints>(item); hp != nullptr && def.number("use.charges", 1.0) > 1.0) {
+        hp->current -= static_cast<int>(std::ceil(static_cast<double>(hp->max) / def.number("use.charges")));
+        if (hp->current > 0) {
+            return true;
+        }
+    }
     // One of the stack is used up.
     StackCount* stack = reg.try_get<StackCount>(item);
     if (stack != nullptr && stack->count > 1) {

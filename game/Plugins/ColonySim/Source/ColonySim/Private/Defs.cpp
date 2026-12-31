@@ -318,10 +318,22 @@ void DefDatabase::defsAddPlastic(DefDatabase& out) {
             continue;
         }
         const double fixed = rules->number(("fixed." + def.defName_).c_str(), 0.0);
-        const std::string needs = def.text("researchPrerequisite");
-        const Def* project = needs.empty() ? nullptr : out.find("Research", needs);
-        const std::string level = project != nullptr ? project->text("techLevel") : def.text("techLevel");
-        if (fixed <= 0.0 && (!in(levels, level) || in(early, needs))) {
+        // One project or a list of them: any of them that is late enough brings the plastic in.
+        std::vector<std::string> needs;
+        for (size_t i = 0, n = def.count("researchPrerequisite"); i < n; ++i) {
+            needs.push_back(def.textAt("researchPrerequisite", i));
+        }
+        if (needs.empty() && !def.text("researchPrerequisite").empty()) {
+            needs.push_back(def.text("researchPrerequisite"));
+        }
+        bool late = false;
+        bool known = false;
+        for (const std::string& need : needs) {
+            const Def* project = out.find("Research", need);
+            known = known || project != nullptr;
+            late = late || (project != nullptr && in(levels, project->text("techLevel")) && !in(early, need));
+        }
+        if (fixed <= 0.0 && !(known ? late : in(levels, def.text("techLevel")))) {
             continue;
         }
         Json& json = def.data_->json;

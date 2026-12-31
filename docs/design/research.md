@@ -29,6 +29,10 @@ the scenario starts) and `neolithicStart` (true: projects cost the tech level's 
 Not gated yet: terrain (floors) and plants, because nothing places them by command; whoever adds that calls
 `research().unlocked(def, error)` the same way.
 
+A def names **every** project it needs, those of its bench and of the parts only a recipe makes too, unless one already
+named leads to it (`tools/check_recipes.py`). `missing(def, assumeDone)` gives what it still waits for; the research
+screen uses it to split "opens at once" from "these also need". A `shelved` project isn't in the tree at all.
+
 ## The job
 
 `JobType::Research` (steps: go to the cell beside the bench, then work). The work giver (`Research` task of the

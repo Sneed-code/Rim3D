@@ -27,6 +27,7 @@
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Medicine.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Wildlife.h"
@@ -781,7 +782,10 @@ void UColonyHudSubsystem::DrawResearchTab(USimSubsystem& Bridge, float Scale)
 				}
 			}
 			ColonyHud::Heading(TEXT("Unlocks"));
+			// What it opens at once, then what still waits for another project (docs/design/research.md).
+			TArray<FString> Waiting;
 			bool bAny = false;
+			bool bPlastic = false;
 			for (const char* Kind : {"Things", "Recipes", "Terrain"})
 			{
 				const std::string Path = std::string("unlocks.") + Kind;
@@ -789,14 +793,45 @@ void UColonyHudSubsystem::DrawResearchTab(USimSubsystem& Bridge, float Scale)
 				{
 					const std::string Name = Def.textAt(Path.c_str(), Index);
 					const colony::Def* Unlocked = Defs.find(Kind, Name);
-					ColonyHud::Text(Unlocked ? HudTabCapital(Unlocked->label()) : FString(UTF8_TO_TCHAR(Name.c_str())));
+					if (!Unlocked)
+					{
+						continue;
+					}
 					bAny = true;
+					bPlastic = bPlastic || colony::ResearchSystem::takes(*Unlocked, "Plastic");
+					FString Others;
+					for (const colony::DefId Other : Sim.research().missing(*Unlocked, Def.defName()))
+					{
+						Others += (Others.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(UTF8_TO_TCHAR(Defs.get(Other).label().c_str()));
+					}
+					if (Others.IsEmpty())
+					{
+						ColonyHud::Text(HudTabCapital(Unlocked->label()));
+					}
+					else
+					{
+						Waiting.Add(FString::Printf(TEXT("%s: %s"), *HudTabCapital(Unlocked->label()), *Others));
+					}
 				}
 			}
 			if (!bAny)
 			{
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Nothing on its own; it leads to other projects."));
 			}
+			ImGui::PushTextWrapPos(0.0f);
+			if (Waiting.Num() > 0)
+			{
+				ColonyHud::Heading(TEXT("These also need"));
+				for (const FString& Line : Waiting)
+				{
+					ColonyHud::TextColored(ColonyHud::Warn(), Line);
+				}
+			}
+			if (bPlastic && !Sim.research().isDone("OilRefining") && !Sim.research().leadsTo("OilRefining", Def.defName()))
+			{
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Some of it takes plastic: refine oil, or buy it from traders."));
+			}
+			ImGui::PopTextWrapPos();
 			ImGui::Spacing();
 			if (Project.done)
 			{

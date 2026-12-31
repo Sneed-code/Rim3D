@@ -457,7 +457,6 @@ public:
 
     // Skill learning (docs/design/skills.md). Every job that uses a skill calls `learnSkill` each
     // second it works; `skillsNewDay` is Sim's midnight (daily XP total starts over, high skills decay).
-    const SkillRules& skillRules() const { return skillRules_; }
     void skillsNewDay();
     // The skill the pawn's current job uses (a Skills `defName`), or empty for a job that uses none
     // (hauling, eating, sleeping...). The whole job counts, the walk to the work too.
@@ -856,6 +855,7 @@ public:
     int skillLevel(Entity pawn, const char* skill) const;
     // Experience in a skill, scaled by the pawn's passion for it (the social system's, C20).
     void addSkillXp(Entity pawn, const char* skill, double xp) { learnSkill(pawn, skill, xp); }
+    const SkillRules& skillRules() const { return skillRules_; }
 
     // How well an item is stored where it lies: its stockpile's priority if that stockpile takes
     // it, else Unstored. Unstored for an item off the map.

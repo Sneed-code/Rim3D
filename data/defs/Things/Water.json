@@ -61,7 +61,8 @@
     "ours": ["everything: RimWorld has no pools (sneed 2026-12-24, docs/design/pools.md); 5 blocks a cell: a 4 x 8 pool is 160 blocks"]
   },
   {
-    "defName": "SumpPump", "parent": "PowerBase", "label": "sump pump", "source": "ours",
+    "defName": "SumpPump",
+    "researchPrerequisite": "Pumping", "parent": "PowerBase", "label": "sump pump", "source": "ours",
     "description": "Pumps floodwater out of the ground round it, five litres a second, and pipes it away. Needs power.",
     "size": [1, 1], "passability": "PassThroughOnly", "fillPercent": 0.3, "designationCategory": "Misc",
     "costs": { "Steel": 40, "ComponentIndustrial": 1 },

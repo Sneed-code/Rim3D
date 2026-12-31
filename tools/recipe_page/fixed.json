@@ -1,0 +1,156 @@
+[
+ {
+  "title": "Fixed on 31 December: research",
+  "words": "A check now runs on every change and stops these faults from coming back.",
+  "rows": [
+   [
+    "T:Fabrication",
+    "Fabrication",
+    "12 things (powered armour, charge weapons, advanced components, cruise missiles) now say they need it"
+   ],
+   [
+    "T:Machining",
+    "Machining",
+    "11 things (EMP weapons, shield belts, plasteel shields, breach axe) now say they need it"
+   ],
+   [
+    "",
+    "Nine more",
+    "Go-juice, delta glider, the Kestrel gunship, cryo fluid, two starship parts and stone furniture name every project they need"
+   ],
+   [
+    "",
+    "Research screen",
+    "It shows what a project opens at once, and below that what still waits for another project"
+   ],
+   [
+    "B:Irrigator",
+    "Irrigator and sump pump",
+    "Now need pumps and pipes; before, you could build them on day one"
+   ],
+   [
+    "",
+    "Street furniture with electrics",
+    "Signs, barriers, payphones and meters now need electricity; the wall air conditioner needs air conditioning"
+   ]
+  ]
+ },
+ {
+  "title": "Fixed on 31 December: things you couldn't get",
+  "words": "",
+  "rows": [
+   [
+    "B:InfiniteChemreactor",
+    "Infinite chemreactor",
+    "Can be built very late (after vanometric power) and makes 75 chemfuel every 10 days"
+   ],
+   [
+    "B:PsychicEmanator",
+    "Resonance emanator",
+    "Can be built late; everybody within 15 m gets +5 mood"
+   ],
+   [
+    "B:MegascreenTelevision",
+    "Megascreen television",
+    "Can be built after flatscreens and fabrication"
+   ],
+   [
+    "I:PsychicShockLance",
+    "Shock lance, insanity lance, animal pulser",
+    "Exotic traders sell them, and all three work"
+   ],
+   [
+    "I:Apparel_PsychicFoilHelmet",
+    "Psychic foil helmet",
+    "Exotic traders sell it; it takes away 90% of resonance sensitivity"
+   ],
+   [
+    "I:PlantFibre",
+    "Plant fibre",
+    "Stripped from wood at a crafting spot"
+   ],
+   [
+    "",
+    "Muskox and lion",
+    "Muskoxen live in tundra and cold bog, lions in dry shrubland and desert, both rare"
+   ],
+   [
+    "I:Gun_ConcordPistol",
+    "Concord sidearm and saber",
+    "The Concord's envoy carries the pistol, the cataphract captain the saber"
+   ],
+   [
+    "B:VacBarrier",
+    "Vac barrier",
+    "Takes plasteel instead of a part for the lift ship; orbital tech follows fabrication"
+   ]
+  ]
+ },
+ {
+  "title": "Fixed on 31 December: things that did nothing",
+  "words": "",
+  "rows": [
+   [
+    "I:MechSerumHealer",
+    "Healer mech serum",
+    "Heals the worst thing wrong, even a lost limb"
+   ],
+   [
+    "I:Neurotrainer",
+    "Neurotrainer",
+    "50,000 experience in the skill its user cares for most"
+   ],
+   [
+    "I:TechprofSubpersonaCore",
+    "Techprof subpersona core",
+    "Finishes the research under way"
+   ],
+   [
+    "I:Book",
+    "Book",
+    "An hour of quiet recreation, again and again"
+   ],
+   [
+    "B:ToolCabinet",
+    "Tool cabinet and tool wall",
+    "Benches within 8 m work 6% faster, two cabinets at most"
+   ],
+   [
+    "I:Apparel_Gunlink",
+    "Gunlink, cyberscope, bandolier",
+    "Better aim, quicker aim, and a shorter wait between shots"
+   ],
+   [
+    "I:Apparel_Crown",
+    "Crown",
+    "Worn and sold; it has no titles behind it"
+   ]
+  ]
+ },
+ {
+  "title": "Fixed on 31 December: values and times",
+  "words": "",
+  "rows": [
+   [
+    "I:MedicineHerbal",
+    "Herbal medicine",
+    "Worth 10 silver as in RimWorld (was 18), so making medicine pays again"
+   ],
+   [
+    "I:BroodIchor",
+    "Brood ichor",
+    "Worth 2 silver (was 5), so mind-numb serum pays"
+   ],
+   [
+    "I:Shell_HighExplosive",
+    "High-explosive shell and mineaxes",
+    "Worth at least what their materials cost"
+   ],
+   [
+    "",
+    "Building times",
+    "35 buildings take RimWorld's full time now, from grave to gene assembler; they went a third or more too quick"
+   ]
+  ]
+ }
+]

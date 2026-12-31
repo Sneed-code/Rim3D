@@ -608,7 +608,7 @@
   "stats": {
    "maxHitPoints": 250,
    "flammability": 0.5,
-   "workToBuild": 1600,
+   "workToBuild": 4608.0,
    "marketValue": 710
   },
   "designationCategory": "Misc",
@@ -638,6 +638,11 @@
  },
  {
   "defName": "InfiniteChemreactor",
+  "facility": {"kind": "WasteMaker", "effect": "Makes 75 chemfuel out of nothing every 10 days while it has power.", "makes": "Chemfuel", "makesCount": 75, "wasteDays": 10},
+  "constructionSkillPrerequisite": 8,
+  "researchPrerequisite": "VanometricPower",
+  "costs": {"Steel": 100, "ComponentSpacer": 3},
+  "designationCategory": "Power",
   "visual": {"sound": {"loop": "Mach_Refinery"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor/SM_InfiniteChemreactor.SM_InfiniteChemreactor", "moving": {"anims": "InfiniteChemreactor", "parts": [{"part": "Fluid", "mesh": "/Game/Rim3D/Generated/Buildings/InfiniteChemreactor_Fluid/SM_InfiniteChemreactor_Fluid.SM_InfiniteChemreactor_Fluid"}], "play": [{"clip": "Chemfuel Rotation", "when": "always", "loop": true}]}
   },
@@ -656,7 +661,7 @@
    "mass": 35,
    "beauty": -10,
    "marketValue": 1500,
-   "workToBuild": 1
+   "workToBuild": 17280.0
   },
   "power": {
    "consumption": 300
@@ -669,7 +674,8 @@
   },
   "explodeWhenDestroyed": true,
   "unverified": [],
-  "note": "Wiki-checked 2026-12-04: 2x2, 200 hp, 100% flammable, 35 kg, beauty -10, 300 W, 75 chemfuel every 10 days, 1500 silver; flame burst radius 8. Quest reward only; making chemfuel is not simulated yet (Codex model)."
+  "note": "Wiki-checked 2026-12-04: 2x2, 200 hp, 100% flammable, 35 kg, beauty -10, 300 W, 75 chemfuel every 10 days, 1500 silver; flame burst radius 8. The cost is its deconstruct yield (Codex model).",
+  "ours": ["buildable, its research, costs, work and builder skill: RimWorld only gives it as a quest reward; sneed 2026-12-06 wanted the vanometric power cell buildable very late; this follows it"]
  },
  {
   "defName": "Lightball",
@@ -689,7 +695,7 @@
    "maxHitPoints": 100,
    "flammability": 0.0,
    "mass": 5,
-   "workToBuild": 500,
+   "workToBuild": 1440.0,
    "marketValue": 93
   },
   "designationCategory": "Joy",
@@ -756,7 +762,7 @@
    "maxHitPoints": 100,
    "flammability": 0.0,
    "mass": 15,
-   "workToBuild": 500,
+   "workToBuild": 1440.0,
    "marketValue": 220
   },
   "designationCategory": "Joy",
@@ -797,7 +803,7 @@
    "maxHitPoints": 50,
    "flammability": 1.0,
    "mass": 25,
-   "workToBuild": 5000,
+   "workToBuild": 14400.0,
    "marketValue": 310
   },
   "designationCategory": "Joy",
@@ -844,7 +850,7 @@
   "stats": {
    "maxHitPoints": 80,
    "flammability": 0.0,
-   "workToBuild": 400
+   "workToBuild": 1152.0
   },
   "designationCategory": "Joy",
   "costs": {
@@ -903,14 +909,14 @@
   "stats": {
    "maxHitPoints": 350,
    "flammability": 1.0,
-   "workToBuild": 20000
+   "workToBuild": 57600.0
   },
   "designationCategory": "Misc",
   "costs": {
    "BlocksGranite": 300,
    "Gold": 75
   },
-  "researchPrerequisite": "ComplexFurniture",
+  "researchPrerequisite": ["ComplexFurniture", "Stonecutting"],
   "unverified": [
    "costs: 300 of any metal or stone; granite blocks here"
   ],
@@ -952,14 +958,14 @@
    "maxHitPoints": 140,
    "flammability": 1.0,
    "mass": 30,
-   "workToBuild": 200,
+   "workToBuild": 576.0,
    "comfort": 0.0
   },
   "designationCategory": "Furniture",
   "costs": {
    "BlocksGranite": 30
   },
-  "researchPrerequisite": "ComplexFurniture",
+  "researchPrerequisite": ["ComplexFurniture", "Stonecutting"],
   "bed": {
    "slots": 1
   },
@@ -978,6 +984,11 @@
  },
  {
   "defName": "PsychicEmanator",
+  "facility": {"kind": "Soother", "effect": "Everybody within 15 m feels calmer (+5 mood) while it has power, except those deaf to resonance.", "radius": 14.9},
+  "constructionSkillPrerequisite": 8,
+  "researchPrerequisite": ["NeuralSupercharger", "AdvancedFabrication"],
+  "costs": {"Steel": 50, "ComponentSpacer": 3},
+  "designationCategory": "Misc",
   "visual": {"sound": {"loop": "Mach_MindMachine"}, 
    "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator/SM_PsychicEmanator.SM_PsychicEmanator", "moving": {"anims": "PsychicEmanator", "parts": [{"part": "Orb", "mesh": "/Game/Rim3D/Generated/Buildings/PsychicEmanator_Orb/SM_PsychicEmanator_Orb.SM_PsychicEmanator_Orb"}], "play": [{"clip": "Orb_SlowSpin", "when": "always", "loop": true}]}
   },
@@ -995,7 +1006,7 @@
    "flammability": 0.0,
    "mass": 15,
    "marketValue": 1300,
-   "workToBuild": 1
+   "workToBuild": 17280.0
   },
   "power": {
    "consumption": 200
@@ -1010,10 +1021,8 @@
    ]
   },
   "unverified": [],
-  "ours": [
-   "glower: its orb's soft blue light"
-  ],
-  "note": "Wiki-checked 2026-12-04: 1x1, 100 hp, 15 kg, 200 W, mood +5 within 14.9 m, 1300 silver. Quest reward only; the calm is not simulated yet (Codex model)."
+  "ours": ["glower: its orb's soft blue light", "buildable, its research, costs, work and builder skill: RimWorld only gives it as a quest reward; sneed 2026-12-06 wanted the vanometric power cell buildable very late; this follows it"],
+  "note": "Wiki-checked 2026-12-04: 1x1, 100 hp, 15 kg, 200 W, mood +5 within 14.9 m, 1300 silver (Codex model)."
  },
  {
   "defName": "SerumCentrifuge",
@@ -1032,7 +1041,7 @@
   "stats": {
    "maxHitPoints": 180,
    "flammability": 0.75,
-   "workToBuild": 3000,
+   "workToBuild": 4320.0,
    "mass": 20
   },
   "designationCategory": "Production",
@@ -1060,6 +1069,9 @@
  },
  {
   "defName": "PsychicAnimalPulser",
+  "stackLimit": 1,
+  "use": {"kind": "rageAnimals", "seconds": 2.2},
+  "description": "Used once. Its pulse drives every wild animal on the map into a rage: they attack any person they find, yours too.",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/PsychicAnimalPulser/SM_PsychicAnimalPulser.SM_PsychicAnimalPulser"
   },
@@ -1073,6 +1085,6 @@
    "flammability": 0.0
   },
   "unverified": [],
-  "note": "Wiki-checked 2026-12-04: single use, 80 hp, 0.5 kg, 700 silver, drives wild animals into a manhunting rage (Codex model). Using it is not simulated yet."
+  "note": "Wiki-checked 2026-12-04: single use, 80 hp, 0.5 kg, 700 silver, drives wild animals into a manhunting rage (Codex model)."
  }
 ]
