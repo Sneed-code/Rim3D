@@ -13,6 +13,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 
+#include "InsectLairSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
@@ -117,6 +118,7 @@ bool UTimeStopSubsystem::EnsureScene()
 		return false;
 	}
 	Look = UMaterialInstanceDynamic::Create(Material, Holder);
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	Picture = NewObject<UPostProcessComponent>(Holder);
 	Picture->bUnbound = true;
 	Picture->bEnabled = false;
