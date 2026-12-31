@@ -158,8 +158,9 @@ def glaze():          # potter's glaze, near white so that kd.tone gives it any 
     k=np.maximum(crackle(34,5)*ss(.2,.6,p),crackle(95,6,.07)*.6*ss(.75,.35,p)); run=blur(rng.random((N,N)).astype('f'),3); run=np.fft.irfft2(np.fft.rfft2(run)*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*60**2)),(N,N)); run=nz(run)      # glaze runs down as it melts
     c=c*(1-.055*k[...,None]*np.array([.8,1,1.2]))      # crackle hardly shows on clean ware; surface.py stains it with wear
     c=c*(1-.55*sp[...,None])*(.96+.07*run)[...,None]*(1+.045*np.clip(G_,-2.5,2.5))[...,None]; out('Glaze',np.clip(c,.02,1),fromh(k*-.22+run*.12+l*1.5+G_*.04,.8),np.clip(.16+.12*noise(40)+.10*k+.08*run,.08,.7),0,None,.9)
-def verdigris():       # old copper sheet: sea-green bloom with brown metal showing through and pale runs
-    A,B,D=scan('Metal058A'),scan('Metal018'),scan('rusty_metal_04'); m=ss(.02,.34,noise(55)*.5+nz(D['h'])*.25+nz(B['h'])*.25); g=grade(B['c'],(.36,.47,.42),.05,.8)*(.82+.36*noise(22))[...,None]
+def verdigris():       # old copper sheet: sea-green bloom with pale runs
+    A,B,D=scan('Metal058A'),scan('Metal018'),scan('rusty_metal_04'); m=ss(.02,.34,noise(55)*.5+nz(D['h'])*.25+nz(B['h'])*.25); m=.95+.05*m      # bare brown metal is wear: surface.py lays it, or a big roof repeats it every two metres
+    g=grade(B['c'],(.36,.47,.42),.05,.8)*(.82+.36*noise(22))[...,None]
     r=ss(.55,.9,blur(rng.random((N,N)).astype('f'),1)*0+noise(12)*nz(A['c'].mean(2))); g=mix(g,g*np.array([1.25,1.2,1.18]),r*.6); c=mix(grade(A['c'],(.33,.215,.14),.2,.9),g,m); out('Verdigris',c,mix(A['n']*[.4,.4,1],B['n']*[.3,.3,1],m),np.clip(.38+.35*m+.12*noise(8),.2,.95),1-m*.85,None,1.)
 def timber2(name,a,t):
     A=turned(scan(a)); out(name,grade(A['c'],t,.2,1.5)*(.86+.28*noise(110))[...,None],A['n'],np.clip(.24+.25*noise(40)+.2*nz(A['r']),.15,.8),0,None,1.)

@@ -50,9 +50,9 @@ OF=dict(Liquid='liquid',Roast='roast',PalStone='stone',PalGrey='stone',StoneCrea
  Cotton='weave',Linen='weave',SailCloth='weave',Wool='pile',Felt='pile',Knit='weave',Fleece='pile',Velvet='velvet',Silk='satin',Denim='weave',Twill='weave',Ballistic='weave',Quilt='weave',Cord='weave',Hide='hide',HideDark='hide',HideRed='hide',HideWorn='hide',Suede='hide',ScaleHide='hide',Rubber='soft',Plastic='soft',Cardboard='soft',Paper='soft',Wax='soft',Bone='bone',Horn='bone',Terracotta='pot',Pottery='pot',PotteryPale='pot',BrickRed='clay',RoofTile='clay',Thatch='thatch',Soil='rock',Mail='patina',Brass='cast',BrassDull='cast',Bronze='cast',Verdigris='patina',Steel='sheet',CastIron='cast',SteelBrushed='sheet',Plate='sheet',Galvanised='sheet',Aluminium='sheet',Titanium='sheet',Plasteel='sheet',Copper='sheet',Gold='sheet',Silver='sheet',Gilt='sheet',Lead='cast',Rust='patina',
  Timber='wood',TimberPale='wood',Cherry='polish',OakFine='oak',Lacquer='polish',GreenPaint='paint',RedPaint='paint',Cloth='cloth',Canvas='canvas',Hessian='canvas',Leather='leather')
 RUSTS=dict(Iron=.35,IronWorn=1.,CastIron=.5,Steel=.15,PlateDark=.6)      # how readily it rusts
-UNDER=dict(PaintedSteel='metal',RedPaint='metal',PowderCoat='metal',Enamel='metal',PaintedWood='wood',GreenPaint='wood',Lacquer='wood',Porcelain='clay',Glaze='clay',Plaster='render')      # what shows where the coat is off; everything else shows itself, freshly broken and paler
+UNDER=dict(PaintedSteel='metal',RedPaint='metal',PowderCoat='metal',Enamel='metal',PaintedWood='wood',GreenPaint='wood',Lacquer='wood',Porcelain='clay',Glaze='clay',Plaster='render',Verdigris='copper')      # what shows where the coat is off; everything else shows itself, freshly broken and paler
 #       chips: share, depth m; cracks: how many a metre (0 none)
-CHIP=dict(paint=(.62,.0006,0),glazed=(.62,.0008,7.),plaster=(.55,.007,1.3),stone=(.50,.007,1.),stone1=(.50,.007,1.),paving=(.45,.006,1.2),marble=(.45,.004,1.5),basalt=(.45,.005,1.),polstone=(.45,.005,1.2),concrete=(.60,.008,.9),clay=(.60,.006,1.3),pot=(.80,.002,7.),rock=(.3,.01,.6),wood=(.45,.003,0),oak=(.45,.0015,0),polish=(.50,.0010,0),bone=(.3,.001,6.),soft=(.35,.0005,0))
+CHIP=dict(patina=(.45,.0002,0),paint=(.62,.0006,0),glazed=(.62,.0008,7.),plaster=(.55,.007,1.3),stone=(.50,.007,1.),stone1=(.50,.007,1.),paving=(.45,.006,1.2),marble=(.45,.004,1.5),basalt=(.45,.005,1.),polstone=(.45,.005,1.2),concrete=(.60,.008,.9),clay=(.60,.006,1.3),pot=(.80,.002,7.),rock=(.3,.01,.6),wood=(.45,.003,0),oak=(.45,.0015,0),polish=(.50,.0010,0),bone=(.3,.001,6.),soft=(.35,.0005,0))
 PALE={'PalStone','PalGrey','StoneCream','StoneGrey','RuinStone','Mortar','Plaster','Marble','DeckStone','DeckStoneB','PaveWarm','CeilRock'}      # pale quarry stone may differ in hue from block to block, strong colours hardly
 CONT={'stone1','concrete','polstone','thatch','stone','paving','rock','plaster','basalt','marble','clay'}; shifted=[]
 undo=[]; FINE=False; MC={}; world=[]
@@ -78,6 +78,7 @@ def mean_col(im):
     if im.name not in MC:
         c=im.copy(); c.scale(32,32); a=np.array(c.pixels[:]).reshape(-1,im.channels)[:,:3]; bpy.data.images.remove(c); a=np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4); MC[im.name]=(*a.mean(0),1.)
     return MC[im.name]
+def u_copper(k): return UNDER.get(k)=='copper'
 def u_metal(k): return UNDER.get(k)=='metal'
 def N_z(N,L,v): q=N('ShaderNodeSeparateXYZ'); L(v,q.inputs[0]); return q.outputs[2]
 def _rot(N,L,v,r): m=N('ShaderNodeMapping'); m.inputs['Rotation'].default_value=r; L(v,m.inputs[0]); return m.outputs[0]
@@ -208,7 +209,7 @@ def lay(m):
             lm_=math('MULTIPLY',ramp(noise(3.2,5.,wp),.50,.63),math('MULTIPLY',W(),.50)); col=tint(lm_,hsv(.55,1.38)); dr=math('ADD',dr,math('MULTIPLY',lm_,.10))
         if fam=='glazed':      # the hairlines of the glaze: clean they hardly show, years of use stain them dark
             vg=N('ShaderNodeTexVoronoi',feature='DISTANCE_TO_EDGE'); vg.inputs['Scale'].default_value=62.; L(wp,vg.inputs['Vector']); col=tint(math('MULTIPLY',ramp(vg.outputs[0],.05,.012),math('MULTIPLY',ramp(wear,.35,.95),.45)),(.42,.33,.25),'MULTIPLY')
-        if fam in CHIP:
+        if fam in CHIP and (fam!='patina' or u_copper(k)):
             sh,dp,cr=CHIP[fam]; fs=2.2 if fam in('pot','glazed','bone') else 1.; u=UNDER.get(k)
             if fs>1.: f=math('ADD',math('MULTIPLY',noise(8.5*fs,7.,wp),.66),math('MULTIPLY',noise(1.5*fs,3.,wp),.34)); f=math('ADD',math('ADD',f,math('MULTIPLY',ed,.20)),math('MULTIPLY',low,.05)); thr=math('SUBTRACT',.71,math('MULTIPLY',wear,.17))
             else:      # loss follows its cause and leaves the rest whole: blobs of one size spread evenly read as camouflage (12-31)
@@ -227,7 +228,7 @@ def lay(m):
             if cr:      # cracks: only where something really broke
                 vo=N('ShaderNodeTexVoronoi',feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value=cr; nv=N('ShaderNodeTexNoise'); nv.inputs['Scale'].default_value=cr*3; nv.inputs['Detail'].default_value=5.; L(wp,nv.inputs['Vector']); va=N('ShaderNodeVectorMath',operation='MULTIPLY_ADD'); L(nv.outputs['Color'],va.inputs[0]); va.inputs[1].default_value=(.55/cr,)*3; L(wp,va.inputs[2]); L(va.outputs[0],vo.inputs['Vector']); ck=math('MULTIPLY',ramp(math('DIVIDE',vo.outputs[0],cr),.0045 if fs==1. else .0014,.0008 if fs==1. else .0003),math('MULTIPLY',ramp(noise(.7*fs,3.,wp),.50,.60),ramp(wear,.76,.90)))
             if u:
-                deep=ramp(d_,.012,.05); uc={'metal':(.20,.195,.19),'wood':(.21,.155,.105),'clay':(.42,.27,.17),'render':(.30,.245,.19)}[u]; b2=N('ShaderNodeVectorMath',operation='SCALE'); b2.inputs[0].default_value=uc; gw=tex(.45,0.,True) if u=='wood' else A; L(math('ADD',.62 if u!='wood' else .1,math('MULTIPLY',gw[2],.8 if u!='wood' else 1.9)),b2.inputs['Scale']); height=math('ADD',height,math('MULTIPLY',math('MULTIPLY',chip,h(gw[0],.0012)),1. if u=='wood' else 0.)); und=b2.outputs[0]
+                deep=ramp(d_,.012,.05); uc={'metal':(.20,.195,.19),'wood':(.21,.155,.105),'clay':(.42,.27,.17),'render':(.30,.245,.19),'copper':(.115,.055,.03)}[u]; b2=N('ShaderNodeVectorMath',operation='SCALE'); b2.inputs[0].default_value=uc; gw=tex(.45,0.,True) if u=='wood' else A; L(math('ADD',.62 if u!='wood' else .1,math('MULTIPLY',gw[2],.8 if u!='wood' else 1.9)),b2.inputs['Scale']); height=math('ADD',height,math('MULTIPLY',math('MULTIPLY',chip,h(gw[0],.0012)),1. if u=='wood' else 0.)); und=b2.outputs[0]
                 if u=='metal': q=N('ShaderNodeMix',data_type='RGBA'); L(math('MULTIPLY',deep,ramp(noise(26.,4.,wp),.36,.52)),q.inputs[0]); L(und,q.inputs[6]); rq=N('ShaderNodeMix',data_type='RGBA'); L(noise(70.,3.,wp),rq.inputs[0]); rq.inputs[6].default_value=(.060,.020,.008,1); rq.inputs[7].default_value=(.22,.070,.020,1); L(rq.outputs[2],q.inputs[7]); und=q.outputs[2]
                 rimc=math('MULTIPLY',ramp(d_,-.014,0.),math('MULTIPLY',ramp(wear,.3,.6),.30)); col=tint(rimc,(.62,.52,.42),'MULTIPLY'); col=tint(chip,und)
                 if fam=='paint':      # a thin line of primer round every loss, and the paint stands up along it
