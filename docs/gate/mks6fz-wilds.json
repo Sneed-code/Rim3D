@@ -1,0 +1,22 @@
+{
+ "old-rule": {
+  "digest": "f4ddf38855",
+  "answer": "Looked at 12-31: three craft gained a measured size (for landing beside one another), the motorcycle can be called, the hospital bed unlocks one more thing. No speed, hit point or price changed; the named PC tests read none of it.",
+  "proof": "commit:51834a94e"
+ },
+ "both-sides": {
+  "digest": "52fc2b0ae3",
+  "answer": "Every change of the 19 functions read on 12-31. Commands, replay, save and hash: mount calls and volcano each have their own branch beside storm and rift; riding goes to version 3 and aircraft to 7 with old saves still read, and what is hashed is hashed only when used. Sim: pads and hangars are asked by landing, shuttles and the starship's docks alike; lava is set up before the storms and frightens animals like fire. Buildings: tall doors, posed racks and own glass each keep the older way when their flag is off. The shoulder rule stays off with a gun in hand and in flight. The hud's page count knows the Mounts page.",
+  "proof": "commit:51834a94e"
+ },
+ "lost-lines": {
+  "digest": "f6c52b3417",
+  "answer": "Four older forms of the mount calls: a ride is known by its own number now, not by its kind (hash and run), and a mount nobody owns waits as long as a riding trip allows. Nothing is missing.",
+  "proof": "commit:51834a94e"
+ },
+ "art-run": {
+  "digest": "9b1d9255d5",
+  "answer": "Looked at 12-31: what the two new steps read is in Git or made by the step before them, the tinting of shared materials is off unless asked for; the other steps are only named because a shared file changed.",
+  "proof": "log:docs/gate/logs/wilds-art.txt"
+ }
+}
