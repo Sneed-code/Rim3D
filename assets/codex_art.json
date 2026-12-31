@@ -19200,6 +19200,66 @@
     "FT_H_WindowFin_C__Frame"
    ],
    "tinted": true
+  },
+  "TP_Rail_Iron": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Rail_Log": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Rail_White": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Rail_Wood": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairIron": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairLog": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepIron": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepLog": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepWhite": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepWood": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairWhite": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairWood": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
   }
  },
  "buildings": [
@@ -55522,6 +55582,162 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_Iron",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_Iron",
+    "fbx": "assets/raw/codex/TP_Rail_Iron/TP_Rail_Iron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_Log",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_Log",
+    "fbx": "assets/raw/codex/TP_Rail_Log/TP_Rail_Log_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_White",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_White",
+    "fbx": "assets/raw/codex/TP_Rail_White/TP_Rail_White_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_Wood",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_Wood",
+    "fbx": "assets/raw/codex/TP_Rail_Wood/TP_Rail_Wood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairIron",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairIron",
+    "fbx": "assets/raw/codex/TW_StairIron/TW_StairIron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairLog",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairLog",
+    "fbx": "assets/raw/codex/TW_StairLog/TW_StairLog_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepIron",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepIron",
+    "fbx": "assets/raw/codex/TW_StairSteepIron/TW_StairSteepIron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepLog",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepLog",
+    "fbx": "assets/raw/codex/TW_StairSteepLog/TW_StairSteepLog_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepWhite",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepWhite",
+    "fbx": "assets/raw/codex/TW_StairSteepWhite/TW_StairSteepWhite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepWood",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepWood",
+    "fbx": "assets/raw/codex/TW_StairSteepWood/TW_StairSteepWood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairWhite",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairWhite",
+    "fbx": "assets/raw/codex/TW_StairWhite/TW_StairWhite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairWood",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairWood",
+    "fbx": "assets/raw/codex/TW_StairWood/TW_StairWood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

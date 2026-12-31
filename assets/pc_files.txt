@@ -3385,6 +3385,18 @@
 61832	{codex}/TW_WoodPile/TW_WoodPile.glb	5vezlm/town-kit.tar.gz
 347088	{codex}/TW_Workbench/TW_Workbench.glb	5vezlm/town-kit.tar.gz
 129428	{codex}/TW_Wreck/TW_Wreck.glb	5vezlm/town-kit.tar.gz
+48308	{codex}/TP_Rail_Iron/TP_Rail_Iron.glb	mi759v/town-stairs.tar.gz
+61484	{codex}/TP_Rail_Log/TP_Rail_Log.glb	mi759v/town-stairs.tar.gz
+26044	{codex}/TP_Rail_White/TP_Rail_White.glb	mi759v/town-stairs.tar.gz
+346176	{codex}/TP_Rail_Wood/TP_Rail_Wood.glb	mi759v/town-stairs.tar.gz
+367168	{codex}/TW_StairIron/TW_StairIron.glb	mi759v/town-stairs.tar.gz
+385860	{codex}/TW_StairLog/TW_StairLog.glb	mi759v/town-stairs.tar.gz
+322364	{codex}/TW_StairSteepIron/TW_StairSteepIron.glb	mi759v/town-stairs.tar.gz
+386576	{codex}/TW_StairSteepLog/TW_StairSteepLog.glb	mi759v/town-stairs.tar.gz
+144936	{codex}/TW_StairSteepWhite/TW_StairSteepWhite.glb	mi759v/town-stairs.tar.gz
+408792	{codex}/TW_StairSteepWood/TW_StairSteepWood.glb	mi759v/town-stairs.tar.gz
+144944	{codex}/TW_StairWhite/TW_StairWhite.glb	mi759v/town-stairs.tar.gz
+417248	{codex}/TW_StairWood/TW_StairWood.glb	mi759v/town-stairs.tar.gz
 6641759	{codex}/TN_Textures/T_TN_Bark_BaseColor.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
 9459333	{codex}/TN_Textures/T_TN_Bark_Normal.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)
 5067893	{codex}/TN_Textures/T_TN_Bark_ORM.png	mks6fz-later/town-sheets (made with tools/towns/sheets.py)

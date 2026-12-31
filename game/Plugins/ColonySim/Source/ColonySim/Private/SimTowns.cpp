@@ -119,7 +119,7 @@ void simTownGiveBed(entt::registry& reg, JobSystem& jobs, const Town& t, const T
     const CellRect hr = simTownRect(t, *home);
     Entity free = kNoEntity;
     for (const auto [b, bed, owned, pos] : reg.view<const Bed, const TownOwned, const Position>().each()) {
-        if (owned.town != t.id || !hr.contains(cellOf(pos))) continue;
+        if (owned.town != t.id || !townOver(hr, cellOf(pos))) continue;
         if (std::find(bed.owners.begin(), bed.owners.end(), e) != bed.owners.end()) return;
         if (free == kNoEntity && bed.owners.empty()) free = b;
     }
@@ -211,7 +211,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                                                  std::max(1, static_cast<int>(own.numberAt("size", 1, 1.0))), rot);
             for (int y = 0; y < under.sizeY; ++y) {
                 for (int x = 0; x < under.sizeX; ++x) {
-                    const CellPos c{cell.x + x, cell.y + y, origin.level};
+                    const CellPos c{cell.x + x, cell.y + y, cell.level};
                     if (!map_.inBounds(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity) return kNoEntity;
                 }
             }
@@ -452,6 +452,31 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         }
         return true;
     };
+    // The next storey of a house whose ground floor stands: a floor from wall to wall but for the hole over the stairs, the
+    // floor's covering, and walls on the walls and the door.
+    const auto raiseStorey = [&](const CellRect& r, int level, const std::string& wall, const std::string& covering) {
+        rooms_->update();  // what stands now holds the floor
+        const std::string of = simTownText(look, "floorStuff");
+        const DefId def = defs_->idOf("Things", wall);
+        const DefId stuff = def.valid() && construction_->stuffFits(def, wallStuff) ? wallStuff : def.valid() && construction_->stuffFits(def, DefId{}) ? DefId{} : defs_->idOf("Things", "WoodLog");
+        for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+            for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                const CellPos c{x, y, level};
+                if (x > r.minX && y > r.minY && x < r.minX + r.sizeX - 1 && y < r.minY + r.sizeY - 1) {
+                    if (upperFloors_->lay(c) && !covering.empty()) lay(c, covering, of);
+                    continue;
+                }
+                if (!def.valid() || map_.buildingAt(c) != kNoEntity) continue;
+                const Entity made = things_->spawn(def, c);
+                if (made == kNoEntity) continue;
+                const DefId own = construction_->buildable(def) ? stuff : DefId{};
+                if (own.valid()) reg.emplace_or_replace<BuiltOf>(made, BuiltOf{own});
+                if (const int hp = construction_->maxHitPoints(def, own); hp > 0) reg.emplace_or_replace<HitPoints>(made, HitPoints{hp, hp});
+                built.push_back(made);
+            }
+        }
+        rooms_->update();
+    };
     std::vector<CellPos> shedRoofs;
     for (const TownSite& s : spec.sites) {
         const CellRect r{origin.x + s.x, origin.y + s.y, s.w, s.h, origin.level};
@@ -545,8 +570,14 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             bedsLeft = p->second.beds;
         }
         if (styled) {
-            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft, purpose})) {
-                build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, CellPos{p.cell.x, p.cell.y, origin.level}, p.rot);
+            const int floors = origin.level < Map::kLevels ? std::min(townStoreysOf(styleText, purpose), Map::kLevels - origin.level) : 1;
+            const std::vector<TownRoomPiece> pieces = furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft, purpose, floors});
+            const std::string boards = simTownText(look, "floorUp");
+            for (int f = 0; f < floors; ++f) {
+                if (f > 0) raiseStorey(r, origin.level + f, plotWall, boards);
+                for (const TownRoomPiece& p : pieces) {
+                    if (p.cell.level == f) build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, CellPos{p.cell.x, p.cell.y, origin.level + f}, p.rot);
+                }
             }
             continue;
         }
@@ -1033,8 +1064,8 @@ void Sim::stepTowns() {
                     const CellRect hr = simTownRect(t, *home);
                     Entity free = kNoEntity;
                     for (const auto [b, bed, pos] : reg.view<Bed, const Position>().each()) {
-                        const CellPos bc{static_cast<int>(pos.x), static_cast<int>(pos.y), Map::footLevel(pos.level)};
-                        if (!hr.contains(bc) || !reg.all_of<TownOwned>(b)) continue;
+                        const CellPos bc = cellOf(pos);  // upstairs, perhaps
+                        if (!townOver(hr, bc) || !reg.all_of<TownOwned>(b)) continue;
                         if (std::find(bed.owners.begin(), bed.owners.end(), e) != bed.owners.end()) {
                             goal = bc;
                             free = kNoEntity;
@@ -1258,7 +1289,7 @@ void Sim::townBills(uint32_t townId) {
             if (s.kind != order.at || s.destroyed || (!order.preset.empty() && s.preset != order.preset)) continue;
             const CellRect sr = simTownRect(*t, s);
             for (const auto [b, thing, owned, pos] : reg.view<const Thing, const TownOwned, const Position>().each()) {
-                if (bench == kNoEntity && owned.town == t->id && sr.contains(cellOf(pos)) && bills.canMake(thing.def, *recipe)) {
+                if (bench == kNoEntity && owned.town == t->id && townOver(sr, cellOf(pos)) && bills.canMake(thing.def, *recipe)) {
                     bench = b;
                 }
             }

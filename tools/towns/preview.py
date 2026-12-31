@@ -36,6 +36,8 @@ P.add_argument("--glow", type=float, default=3.0)
 P.add_argument("--plants", type=float, default=1.0)
 P.add_argument("--person", nargs=4, action="append", default=[], metavar=("BLEND", "X", "Y", "YAW"), help="somebody for size, from a .blend with a figure standing at 0")
 P.add_argument("--near", type=float, default=1e9, help="leaves out what is further from the eye than this (a room needs no town)")
+P.add_argument("--storey", type=int, default=9, help="the highest storey shown, as when the game hides roofs and floors: 0 the ground floors")
+P.add_argument("--cut", type=float, default=-1e9, help="leaves out everything south of this Y, to look into a house as into a doll's house")
 P.add_argument("--fill", type=float, default=0, help="watts of soft light above the eye's room, for the light that comes in at its windows and door")
 P.add_argument("--island", help="the mountain under a town in the air: townplan's --island file")
 A = P.parse_args()
@@ -229,14 +231,14 @@ def put(me, x, y, z=0.0, yaw=0.0, scale=1.0, tall=1.0):
 
 
 def far(x, y):
-    return math.hypot(x - A.eye[0], y - A.eye[1]) > A.near
+    return math.hypot(x - A.eye[0], y - A.eye[1]) > A.near or y < A.cut
 
 
 # Every model before the first is stood anywhere: Blender goes over the whole scene at each import.
 for mesh in sorted({m for m, x, y, *_ in D["dress"] if not far(x, y)} | {t["thing"] for t in D["things"] + D.get("inside", []) if not far(*t["at"][:2])} | {d[0] for d in D.get("doors", [])}):
     model(mesh)
-for mesh, x, y, z, yaw, scale, tall in D["dress"]:
-    if far(x, y):
+for mesh, x, y, z, yaw, scale, tall, storey, overhead in D["dress"]:
+    if far(x, y) or storey > A.storey or (overhead and storey == A.storey):
         continue
     me = model(mesh)
     if me is not None:
@@ -278,6 +280,8 @@ for leaf, x, y, along in D.get("doors", []):
 for y in range(N):
     for x in range(N):
         w = D["walls"][y * N + x]
+        if y + 0.5 < A.cut:
+            continue
         if w:
             s = WALLS[w]
             if s not in WORLD:
@@ -294,6 +298,28 @@ for y in range(N):
             along = cell(x - 1, y) in "#+"
             d = (0.42, 0.05) if along else (0.05, 0.42)
             cube((x + 0.5 - d[0], y + 0.5 - d[1], 0), (x + 0.5 + d[0], y + 0.5 + d[1], 2.2), sheet({"C": "TN_Wood", "P": "TN_Rust", "O": "TN_Grey"}["C" if CLAN else "P" if D["style"] == "Pirate" else "O"]))
+
+# The storeys above: a slab of 0.2 m, its boards laid on it, and walls on the walls.
+UP = {(x, y, f): w for w, x, y, f in D.get("upstairs", [])}
+for (x, y, f), w in UP.items():
+    if far(x + 0.5, y + 0.5) or f > A.storey:
+        continue
+    z = 3.0 * f
+    if not w:
+        cube((x, y, z - 0.2), (x + 1, y + 1, z - 0.02), sheet("TN_Beam", True))
+        for i in range(5):
+            cube((x + i * 0.2 + 0.001, y, z - 0.02), (x + i * 0.2 + 0.199, y + 1, z), sheet("TN_White" if STYLE.get("floorUp") == "SterileTile" else "TN_Wood", True))
+        continue
+    s = WALLS[w]
+    if s not in WORLD:
+        n = os.path.join(A.sheets, f"T_{s}_")
+        WORLD[s] = pictures("wall" + s, n + "BaseColor.png", n + "Normal.png", n + "ORM.png", 2.0, worn=True)
+    h = 0.1
+    cube((x + 0.5 - h, y + 0.5 - h, z - 0.02), (x + 0.5 + h, y + 0.5 + h, z + 2.98), WORLD[s])
+    for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+        if UP.get((x + dx, y + dy, f)):
+            a, b = (x + 0.5 + dx * h, y + 0.5 + dy * h), (x + 0.5 + dx * 0.5, y + 0.5 + dy * 0.5)
+            cube((min(a[0], b[0]) - abs(dy) * h, min(a[1], b[1]) - abs(dx) * h, z - 0.02), (max(a[0], b[0]) + abs(dy) * h, max(a[1], b[1]) + abs(dx) * h, z + 2.98), WORLD[s])
 
 # The ground: one sheet of land whose colour is painted by what lies in each cell, its borders ragged.
 RES = 6
@@ -540,7 +566,7 @@ if A.fill:
     COL.objects.link(o)
 
 
-def stand_in(name, x, y, w, h, yaw):
+def stand_in(name, x, y, w, h, yaw, up=0.0):
     """Furniture the game has its own model for and we have not here: its bulk in the right stuff."""
     had = set(bpy.data.objects)
     metal = sheet("TN_Grey" if hard or D["style"] == "Pirate" else "TN_Wood")
@@ -582,12 +608,13 @@ def stand_in(name, x, y, w, h, yaw):
         cube((-w / 2 + 0.03, -h / 2 + 0.03, tall - 0.04), (w / 2 - 0.03, h / 2 - 0.03, tall), sheet("TN_Dark" if hard else "TN_Wood"))
     for o in bpy.data.objects:
         if o not in had:
-            o.location, o.rotation_euler = (-x, y, 0), (0, 0, math.radians(-yaw))
+            o.location, o.rotation_euler = (-x, y, up), (0, 0, math.radians(-yaw))
 
 
 for t in D["things"] + D.get("inside", []):
     name, (x, y) = t["thing"], t["at"]
-    if far(x, y):
+    up = 3.0 * t.get("storey", 0)
+    if far(x, y) or t.get("storey", 0) > A.storey:
         continue
     w, h = SIZE.get(name, (1, 1))
     full = w, h
@@ -598,7 +625,7 @@ for t in D["things"] + D.get("inside", []):
     if name == "Barricade":
         continue  # the game's own model, not one of ours
     if me is not None:
-        put(me, cx, cy, 0, 90 * t.get("rot", 0))
+        put(me, cx, cy, up, 90 * t.get("rot", 0) + 180)  # a thing's front is the game's north (codex_prep.py)
         if name == "TW_BurnBarrel":
             lampx(cx, cy, 1.3, 14 * A.glow, (1, 0.4, 0.1))
         elif name == "TW_DrumGrill":
@@ -616,9 +643,9 @@ for t in D["things"] + D.get("inside", []):
             lump(cx + rnd.gauss(0, 0.13), cy + rnd.gauss(0, 0.13), 0.05, (0.05, 0.05, 0.03), "TN_Fire_Glow" if i % 3 == 0 else "TN_Burnt", i)
         lampx(cx, cy, 0.6, 25 * A.glow, (1, 0.42, 0.12))
     elif name == "TorchLamp":
-        stick((cx, cy, 0), (cx + 0.02, cy, 1.6), 0.03, "TN_Bark")
-        lump(cx + 0.02, cy, 1.66, (0.07, 0.07, 0.13), "TN_Burnt", 1)
-        lampx(cx, cy, 1.95, 6 * A.glow, warm)
+        stick((cx, cy, up), (cx + 0.02, cy, up + 1.6), 0.03, "TN_Bark")
+        lump(cx + 0.02, cy, up + 1.66, (0.07, 0.07, 0.13), "TN_Burnt", 1)
+        lampx(cx, cy, up + 1.95, 6 * A.glow, warm)
     elif name.startswith("Turret"):
         cube((cx - 0.35, cy - 0.35, 0), (cx + 0.35, cy + 0.35, 0.5), sheet("TN_Grey"))
         cube((cx - 0.22, cy - 0.3, 0.5), (cx + 0.22, cy + 0.3, 0.95), sheet("TN_White" if hard else "TN_Rust"))
@@ -664,9 +691,9 @@ for t in D["things"] + D.get("inside", []):
         stick((cx, cy, 0), (cx, cy, 1.5), w * 0.45, "TN_Iron")
         stick((cx, cy, 1.5), (cx, cy, 1.58), w * 0.47, "TN_Rust")
     elif "house" in t:
-        stand_in(name, cx, cy, *full, 90 * t.get("rot", 0))
+        stand_in(name, cx, cy, *full, 90 * t.get("rot", 0) + 180, up)
         if name == "StandingLamp":
-            lampx(cx, cy, 1.95, 7 * A.glow, (1, 0.8, 0.55))
+            lampx(cx, cy, up + 1.95, 7 * A.glow, (1, 0.8, 0.55))
 
 for blend, x, y, yaw in A.person:
     with bpy.data.libraries.load(blend) as (src, dst):

@@ -31,6 +31,7 @@ struct SiteDressPiece {
     float scale = 1.0f;
     float tall = 1.0f;      // its height times this: a gable's boards reach up to the slope over them
     bool overhead = false;  // ceiling, beam or outer roof: gone from view whenever the roofs are
+    int storey = 0;         // of a house: 0 the ground floor; gone from view with that storey (z is over the ground all the same)
 };
 
 enum class SiteDressCell : uint8_t {

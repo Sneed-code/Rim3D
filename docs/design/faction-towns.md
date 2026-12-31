@@ -106,9 +106,26 @@ A town's square is filled the same way: `things` with `where: "Square"` (stalls,
 On the world, a settlement of a faction with a style gets its planned town when a caravan walks in; the tier comes from the
 settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the plan without a map.
 
+### Upper floors
+
+A purpose with `storeys` above one is that tall inside as well, for every style, by the same rule. Nothing is placed by hand for a house.
+
+- **Stairs** (`TownRooms`): a flight for each floor, along a wall, low end open to the room. The style names two of its own (`stairs`: an
+  easy one of 1x4 cells and a steep one of 1x2 for small houses), tried in that order in every place until furniture, way and beds all
+  fit. They are ordinary buildings with `building.climb`.
+- **Floors and walls** (`Sim::stampTown`, `raiseStorey`): the colony's own upper floors with the style's covering (`floorUp`), the same
+  walls stacked on the ring below, a roof only over the top. The colony's own rules decide what holds what.
+- **Rooms**: `upstairs` in the purpose lists the furniture floor by floor (the last list serves the floors above it). People sleep on the highest floor with room for
+  a bed (`above` names the kind of room when it isn't the shop's own: a trader lives over the shop). `beds` in a purpose is how many live there.
+- **The look** (`TownDress`): walls, windows, linings and hung things for each storey, a rail (`rail`) round the hole. A piece carries its `storey`,
+  so `USiteDressSubsystem` hides the upper ones when the player looks into a lower floor.
+- **Life**: beds, seats and chores upstairs are used like any other; asking whether somebody is at home counts all floors (`townOver`).
+- **Repairs**: `TownLost.level`. Floors, stairs and walls come back from the ground up. A wall may stand on a wall or over a door.
+- **In the air** (Pantiles, the Weather Office) houses stay one floor high, inside and out: the map has no floor over a floating island.
+
 ## Pieces
 
-About 400 models, made by `tools/towns/` (`line.py` for the Party Line, `wear.py` for its headset and back rig, `clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
+About 400 models, made by `tools/towns/` (`line.py` for the Party Line, `wear.py` for its headset and back rig, `clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `stairs.py` for stairs and rails, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
 carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
 roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `LR_` Party Line, `RT_<Race>_` the races' towns ([race-towns.md](race-towns.md)), `TW_` things with a def. All are one metre wide.
 
@@ -121,15 +138,16 @@ roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` C
 
 ```
 python3 tools/towns/sheets.py <sheets> <scans> <emblem>  # 41 sheets; <emblem>: project files bhmdtz/emblem
-python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about two minutes for all; export all before list_art.py
+python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about two minutes for all; export all before list_art.py; `<name> ... --names` for single pieces
 python3 tools/towns/list_art.py <out>                   # assets/codex_art.json
 python3 tools/towns/solids.py <out>                     # data/defs/Solids/Solids.json for the TW_ things
 ./build/townplan all 1 --count 60                       # soundness of 60 towns of every style and tier
 ./build/townplan Pirate 5 --tier 1 --json > t.json      # one plan with its look
 python3 tools/towns/preview.py t.json t.jpg --kit <out> --sheets <sheets> --scans <polyhaven> --eye 30 -6 1.8 --look 33 30 3
+#   --storey 1 hides what is above that floor, --cut 37.9 leaves out all south of that line (a doll's house)
 ```
 
-Tests: `Tests/TownGenTests.cpp`. In the game: F10, Developer options, Travel anywhere.
+Tests: `Tests/TownGenTests.cpp`, `Tests/TownUpstairsTests.cpp`. In the game: F10, Developer options, Travel anywhere.
 
 A town in the air has a mountain under it: `--island` in both tools ([sky-towns.md](sky-towns.md)).
 
@@ -138,5 +156,5 @@ A town in the air has a mountain under it: `--island` in both tools ([sky-towns.
 - Never compiled or seen in Unreal. Look at first: which way roofs and corners turn, and the frame time with a whole town in view.
 - Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
 - The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
-- Tall houses are tall from outside only: inside they have one floor. The Concord's command tower is a shape on the roof.
+- The Concord's command tower is a shape on the roof. Tall houses in the towns on floating islands don't exist (see Upper floors).
 - The mill, powerhouse and radio hut have people at work in them, but only the town's numbers earn anything by it.

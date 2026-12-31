@@ -52,9 +52,15 @@ struct TownDressSight {
     std::function<bool(int x, int y)> roofed;  // a roof lies over this cell
     // What lies on the ground here where nothing stands; without it no litter, path edges or paving patterns are laid.
     std::function<TownGround(int x, int y)> ground;
+    // The storeys above the first (`storey` from 1). Without `wallUp` they are taken to stand as the plan has them, over what
+    // stands on the ground, and nothing of their insides is laid.
+    std::function<bool(int x, int y, int storey)> wallUp;
+    std::function<bool(int x, int y, int storey)> roofedUp;
+    std::function<bool(int x, int y, int storey)> floorUp;
+    std::function<int(int x, int y, int storey)> stairsUp;  // stairs come up through this cell: 1 + their Rot4, 0 for none
 };
 
-constexpr float kTownWallTop = 3.0f;  // metres: where walls end and roofs start; a storey more for each a purpose's `storeys` has
+constexpr float kTownWallTop = 3.0f;  // metres: where walls end and roofs start (Map::kLevelHeightM); as much more for each storey
 
 COLONY_API std::vector<SiteDressPiece> dressTown(const DefDatabase& defs, const TownDressPlan& plan, const TownDressSight& sight);
 // A town on a map as it stands now.
