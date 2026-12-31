@@ -1843,6 +1843,16 @@ struct ConvoyCommand {
     int carrier = 0;
 };
 
+// People on the roads (docs/design/road-traffic.md, RoadTraffic.h). "cars" and "outings": `on` whether caravans take the colony's cars,
+// and whether colonists drive to a town for the day by themselves. "outing": now, whoever would go next. The developer menu's and
+// tests': "bring" somebody onto `map` (as in AllyCommand), `key` which traveller, 0 any.
+struct TrafficCommand {
+    int map = -1;
+    std::string action;
+    bool on = true;
+    uint32_t key = 0;
+};
+
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
@@ -1919,7 +1929,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
                               WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand,
-                             AbilityTuningCommand>;
+                             AbilityTuningCommand, TrafficCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

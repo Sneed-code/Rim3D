@@ -3358,6 +3358,25 @@
   ],
   "worn": 0.5
  },
+ "VN_VENEER": {
+  "base": false,
+  "grime": 0.06,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "VN_VENEER",
+  "palette": null,
+  "rough": 0.42,
+  "sid": "walnut_veneer",
+  "spec": 0.4,
+  "strength": 0.35,
+  "tile": 1.3,
+  "tint": [
+   0.95,
+   0.74,
+   0.6
+  ],
+  "worn": 0.5
+ },
  "VN_WHITE": {
   "base": false,
   "grime": 0.22,

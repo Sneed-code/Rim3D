@@ -24,6 +24,9 @@ import kit  # noqa: E402
 import materials  # noqa: E402
 import street_set  # noqa: E402
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import check_doubles  # noqa: E402
+
 LEVELS = (1.0, .45, .18, .06)          # share of the triangles
 CAPS = (None, 20000, 5000, 800)         # and never more triangles than this; six times that for what is over 60 m
 SCREEN = (1.0, .45, .18, .06)          # used from this share of the screen's height, as in the plant library
@@ -33,6 +36,9 @@ SEE_THROUGH = {"LEAF", "CANOPY", "STEAM", "MISTBANK", "FLAME", "NOISEGLASS", "RD
 WALK_UNDER = 2.6                        # metres; what hangs higher never gets in anybody's way
 MAX_HULLS, MAX_CORNERS = 12, 24
 DIRECTIONS = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
+
+
+APART = {"VN_RW_CarOpen", "VN_RW_CarEndOpen"}   # seen from half a metre: no face may lie in another
 
 
 def loose_parts(me, skip):
@@ -232,6 +238,12 @@ def main():
         made = pieces[name]
         shape = made() if callable(made) else made
         ob = shape.build(name)
+        if name in APART:
+            bm = bmesh.new()
+            bm.from_mesh(ob.data)
+            check_doubles.apart(bm)
+            bm.to_mesh(ob.data)
+            bm.free()
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.update()
         ob.data.calc_loop_triangles()

@@ -91,6 +91,7 @@
 #include "ColonySim/Weather.h"
 #include "ColonySim/Wildlife.h"
 #include "ColonySim/Convoys.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
@@ -1024,6 +1025,10 @@ struct SaveData {
     GatheringState gatherings;         // section "gatherings" (gatherings.md)
     WildSaved wildlife;                // section "wildlife" (wildlife.md)
     ConvoyState convoys;               // section "convoys" (convoys.md)
+    RoadState traffic;                 // section "roadTraffic" (road-traffic.md)
+    std::vector<std::pair<Entity, TrainFolk>> trainFolk;  // section "trainFolk" (railway.md)
+    std::vector<std::pair<uint32_t, int64_t>> trainPeopled;
+    std::vector<std::pair<uint32_t, int>> trainStood;
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1954,7 +1959,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand
                                             std::is_same_v<Type, SpecialOrderCommand> ||
                                              std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
-                                             std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
+                                             std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> || std::is_same_v<Type, TrafficCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -2047,6 +2052,11 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.text("faction", c.faction);
         ar.text("pay", c.pay);
         ar.value("size", c.size);
+    } else if constexpr (std::is_same_v<Type, TrafficCommand>) {
+        ar.value("map", c.map);
+        ar.text("action", c.action);
+        ar.value("on", c.on);
+        ar.value("key", c.key);
     } else if constexpr (std::is_same_v<Type, ConvoyCommand>) {
         ar.value("map", c.map);
         ar.text("action", c.action);
@@ -4183,6 +4193,181 @@ void saveStarship(Ar& ar, StarshipState& s) {
     ar.list("parts", s.parts, [&](double& health) { ar.value(nullptr, health); });
     ar.value("refit", s.refit);
     ar.require(std::isfinite(s.refit) && s.refit >= 0.0f, "the save file has a bad starship refit");
+}
+
+// A machine, on a map (section "aircraft") or on the road with a caravan (section "roadTraffic"); `version` is section "aircraft"'s.
+template <typename Ar>
+void saveMachine(Ar& ar, Aircraft& a, int version) {
+    ar.value("id", a.id);
+    ar.text("def", a.defName);
+    ar.value("faction", a.faction);
+    ar.value("phase", a.phase);
+    ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Taxiing), "the save file has a bad aircraft phase");
+    ar.value("phaseStep", a.phaseStep);
+    ar.value("x", a.x);
+    ar.value("y", a.y);
+    ar.value("z", a.z);
+    ar.value("vx", a.vx);
+    ar.value("vy", a.vy);
+    ar.value("vz", a.vz);
+    ar.value("yaw", a.yaw);
+    ar.value("pitch", a.pitch);
+    ar.value("roll", a.roll);
+    ar.value("tilt", a.tilt);
+    ar.value("gear", a.gear);
+    ar.value("spin", a.spin);
+    ar.value("turretYaw", a.turretYaw);
+    ar.value("gunPitch", a.gunPitch);
+    ar.value("hp", a.hp);
+    ar.value("rider", a.rider);
+    ar.value("order", a.order);
+    ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Ferry), "the save file has a bad aircraft order");
+    ar.value("cx", a.cx);
+    ar.value("cy", a.cy);
+    ar.value("padX", a.padX);
+    ar.value("padY", a.padY);
+    ar.value("padYaw", a.padYaw);
+    ar.value("target", a.target);
+    ar.value("retargetIn", a.retargetIn);
+    ar.value("run", a.run);
+    ar.value("gunCooldown", a.gunCooldown);
+    ar.value("burstLeft", a.burstLeft);
+    ar.value("rocketsLeft", a.rocketsLeft);
+    ar.value("rocketCooldown", a.rocketCooldown);
+    ar.value("muzzleNext", a.muzzleNext);
+    ar.value("shotsFired", a.shotsFired);
+    ar.value("spinRoll", a.spinRoll);
+    if (version >= 2) {  // the rider's aim and minigun (sneed 2026-12-03)
+        ar.value("aimPitch", a.aimPitch);
+        ar.value("heat", a.heat);
+        ar.value("spinUp", a.spinUp);
+    }
+    if (version >= 3) {  // ground vehicles (the quad bike)
+        ar.value("steer", a.steer);
+        ar.value("wheel", a.wheel);
+        // The rider's last input, still fresh for a few steps after it came (a save mid-ride plays on the same).
+        ar.value("inFx", a.input.fx);
+        ar.value("inFy", a.input.fy);
+        ar.value("inUp", a.input.up);
+        ar.value("inAimX", a.input.aimX);
+        ar.value("inAimY", a.input.aimY);
+        ar.value("inAimZ", a.input.aimZ);
+        ar.value("inHasAim", a.input.hasAim);
+        ar.value("inFire", a.input.fire);
+        ar.value("inBoost", a.input.boost);
+        ar.value("inStep", a.input.step);
+    }
+    if (version >= 4) {  // chemfuel in the tank (oil.md)
+        ar.value("fuel", a.fuel);
+        ar.require(std::isfinite(a.fuel) && a.fuel <= 1.0e6f, "the save file has a bad vehicle tank");
+    }
+    if (version >= 5) {  // taken to work (sky-rocks.md)
+        ar.value("workUse", a.workUse);
+        ar.value("goalZ", a.goalZ);
+        ar.require(std::isfinite(a.goalZ), "the save file has a bad aircraft");
+    }
+    if (version >= 6) {  // the player's own to call (mount-calls.md)
+        ar.value("ownMount", a.own.mount);
+        ar.value("ownFormer", a.own.former);
+        ar.value("ownSerial", a.own.serial);
+        ar.value("alone", a.alone);
+    }
+    if (version >= 7) {  // its place, and rolled in and out of hangars (air-traffic.md)
+        ar.value("cleared", a.cleared);
+        ar.value("padLevel", a.padLevel);
+        ar.value("waitSince", a.waitSince);
+        ar.value("rollX", a.rollX);
+        ar.value("rollY", a.rollY);
+        ar.value("rollYaw", a.rollYaw);
+        ar.value("rollThen", a.rollThen);
+        ar.require(a.padLevel >= 0 && a.padLevel <= Map::kSkyLevel && a.rollThen <= 3 && std::isfinite(a.rollX) && std::isfinite(a.rollY) && std::isfinite(a.rollYaw),
+                   "the save file has a bad aircraft");
+    }
+    ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
+               "the save file has a bad aircraft");
+    if (version >= 8) {  // where it lives, while a caravan has it (road-traffic.md)
+        ar.value("baseTile", a.baseTile);
+        ar.value("baseX", a.baseX);
+        ar.value("baseY", a.baseY);
+        ar.require(std::isfinite(a.baseX) && std::isfinite(a.baseY), "the save file has a bad aircraft");
+    }
+}
+
+// People on the roads, and the colony's cars with its caravans (docs/design/road-traffic.md).
+template <typename Ar>
+void saveTraffic(Ar& ar, SaveData& d) {
+    RoadState& s = d.traffic;
+    ar.value("nextId", s.nextId);
+    ar.value("lookedAt", s.lookedAt);
+    ar.value("carsOn", s.carsOn);
+    ar.value("outingsOn", s.outingsOn);
+    ar.value("outing", s.outing);
+    ar.value("outingTile", s.outingTile);
+    ar.value("outingLeg", s.outingLeg);
+    ar.value("outingUntil", s.outingUntil);
+    ar.value("nextOuting", s.nextOuting);
+    std::vector<std::pair<uint32_t, int64_t>> busy(s.busy.begin(), s.busy.end());
+    ar.list("busy", busy, [&](std::pair<uint32_t, int64_t>& b) {
+        ar.value("key", b.first);
+        ar.value("until", b.second);
+    });
+    s.busy = std::map<uint32_t, int64_t>(busy.begin(), busy.end());
+    ar.list("runs", s.runs, [&](RoadRun& r) {
+        ar.value("id", r.id);
+        ar.value("key", r.key);
+        ar.value("visit", r.visit);
+        ar.value("caravan", r.caravan);
+        ar.value("leaving", r.leaving);
+        ar.text("faction", r.faction);
+        ar.value("phase", r.phase);
+        ar.value("craft", r.craft);
+        ar.list("people", r.people, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.list("way", r.way, [&](std::pair<float, float>& p) {
+            ar.value("x", p.first);
+            ar.value("y", p.second);
+            ar.require(std::isfinite(p.first) && std::isfinite(p.second), "the save file has a bad road");
+        });
+        ar.value("next", r.next);
+        ar.value("callAt", r.callAt);
+        ar.value("homecoming", r.homecoming);
+        ar.value("staying", r.staying);
+        ar.value("nextTile", r.nextTile);
+        ar.value("fromTile", r.fromTile);
+        ar.value("until", r.until);
+        ar.value("quietSince", r.quietSince);
+        ar.value("cameAt", r.cameAt);
+        ar.value("strollAt", r.strollAt);
+        ar.value("stuck", r.stuck);
+        ar.value("backing", r.backing);
+        ar.value("held", r.held);
+        ar.value("tries", r.tries);
+        ar.value("atEdge", r.atEdge);
+    });
+    // The caravans' cars, by caravan.
+    struct Garage {
+        int caravan = 0;
+        std::vector<uint32_t> cars;
+        std::vector<Aircraft> rides;
+    };
+    std::vector<Garage> garages;
+    for (const Caravan& c : d.caravans) {
+        if (!c.cars.empty() || !c.rides.empty()) {
+            garages.push_back({c.id, c.cars, c.rides});
+        }
+    }
+    ar.list("garages", garages, [&](Garage& g) {
+        ar.value("caravan", g.caravan);
+        ar.list("cars", g.cars, [&](uint32_t& id) { ar.value(nullptr, id); });
+        ar.list("rides", g.rides, [&](Aircraft& a) { saveMachine(ar, a, 8); });
+    });
+    for (Garage& g : garages) {
+        for (Caravan& c : d.caravans) {
+            if (c.id == g.caravan) {
+                c.cars = std::move(g.cars);
+                c.rides = std::move(g.rides);
+            }
+        }
+    }
 }
 
 template <typename Ar>
@@ -7832,97 +8017,9 @@ void saveSections(Ar& ar, SaveData& d) {
         pairs("corners", d.topCorners);
         pairs("cells", d.topCells);
     });
-    ar.section("aircraft", 7, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 8, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
-        ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
-            ar.value("id", a.id);
-            ar.text("def", a.defName);
-            ar.value("faction", a.faction);
-            ar.value("phase", a.phase);
-            ar.require(static_cast<int>(a.phase) <= static_cast<int>(AircraftPhase::Taxiing), "the save file has a bad aircraft phase");
-            ar.value("phaseStep", a.phaseStep);
-            ar.value("x", a.x);
-            ar.value("y", a.y);
-            ar.value("z", a.z);
-            ar.value("vx", a.vx);
-            ar.value("vy", a.vy);
-            ar.value("vz", a.vz);
-            ar.value("yaw", a.yaw);
-            ar.value("pitch", a.pitch);
-            ar.value("roll", a.roll);
-            ar.value("tilt", a.tilt);
-            ar.value("gear", a.gear);
-            ar.value("spin", a.spin);
-            ar.value("turretYaw", a.turretYaw);
-            ar.value("gunPitch", a.gunPitch);
-            ar.value("hp", a.hp);
-            ar.value("rider", a.rider);
-            ar.value("order", a.order);
-            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Ferry), "the save file has a bad aircraft order");
-            ar.value("cx", a.cx);
-            ar.value("cy", a.cy);
-            ar.value("padX", a.padX);
-            ar.value("padY", a.padY);
-            ar.value("padYaw", a.padYaw);
-            ar.value("target", a.target);
-            ar.value("retargetIn", a.retargetIn);
-            ar.value("run", a.run);
-            ar.value("gunCooldown", a.gunCooldown);
-            ar.value("burstLeft", a.burstLeft);
-            ar.value("rocketsLeft", a.rocketsLeft);
-            ar.value("rocketCooldown", a.rocketCooldown);
-            ar.value("muzzleNext", a.muzzleNext);
-            ar.value("shotsFired", a.shotsFired);
-            ar.value("spinRoll", a.spinRoll);
-            if (ar.sectionVersion() >= 2) {  // the rider's aim and minigun (sneed 2026-12-03)
-                ar.value("aimPitch", a.aimPitch);
-                ar.value("heat", a.heat);
-                ar.value("spinUp", a.spinUp);
-            }
-            if (ar.sectionVersion() >= 3) {  // ground vehicles (the quad bike)
-                ar.value("steer", a.steer);
-                ar.value("wheel", a.wheel);
-                // The rider's last input, still fresh for a few steps after it came (a save mid-ride plays on the same).
-                ar.value("inFx", a.input.fx);
-                ar.value("inFy", a.input.fy);
-                ar.value("inUp", a.input.up);
-                ar.value("inAimX", a.input.aimX);
-                ar.value("inAimY", a.input.aimY);
-                ar.value("inAimZ", a.input.aimZ);
-                ar.value("inHasAim", a.input.hasAim);
-                ar.value("inFire", a.input.fire);
-                ar.value("inBoost", a.input.boost);
-                ar.value("inStep", a.input.step);
-            }
-            if (ar.sectionVersion() >= 4) {  // chemfuel in the tank (oil.md)
-                ar.value("fuel", a.fuel);
-                ar.require(std::isfinite(a.fuel) && a.fuel <= 1.0e6f, "the save file has a bad vehicle tank");
-            }
-            if (ar.sectionVersion() >= 5) {  // taken to work (sky-rocks.md)
-                ar.value("workUse", a.workUse);
-                ar.value("goalZ", a.goalZ);
-                ar.require(std::isfinite(a.goalZ), "the save file has a bad aircraft");
-            }
-            if (ar.sectionVersion() >= 6) {  // the player's own to call (mount-calls.md)
-                ar.value("ownMount", a.own.mount);
-                ar.value("ownFormer", a.own.former);
-                ar.value("ownSerial", a.own.serial);
-                ar.value("alone", a.alone);
-            }
-            if (ar.sectionVersion() >= 7) {  // its place, and rolled in and out of hangars (air-traffic.md)
-                ar.value("cleared", a.cleared);
-                ar.value("padLevel", a.padLevel);
-                ar.value("waitSince", a.waitSince);
-                ar.value("rollX", a.rollX);
-                ar.value("rollY", a.rollY);
-                ar.value("rollYaw", a.rollYaw);
-                ar.value("rollThen", a.rollThen);
-                ar.require(a.padLevel >= 0 && a.padLevel <= Map::kSkyLevel && a.rollThen <= 3 && std::isfinite(a.rollX) && std::isfinite(a.rollY) && std::isfinite(a.rollYaw),
-                           "the save file has a bad aircraft");
-            }
-            ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
-                       "the save file has a bad aircraft");
-        });
+        ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) { saveMachine(ar, a, ar.sectionVersion()); });
     });
     ar.section("workFlights", 1, [&] {  // craft taken up to the floating tops (docs/design/sky-rocks.md)
         const auto place = [&](CellPos& c, const char* what) { ar.require(c.x >= -1 && c.y >= -1 && c.level >= 0 && c.level <= Map::kSkyLevel, what); };
@@ -8543,6 +8640,23 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("vents", 1, [&] {
         d.ventsSaved = true;
         ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); });
+    });
+    ar.section("roadTraffic", 1, [&] { saveTraffic(ar, d); });  // people on the roads, the caravans' cars (docs/design/road-traffic.md)
+    ar.section("trainFolk", 1, [&] {  // the towns' people on the trains (docs/design/railway.md "Inside a carriage")
+        ar.list("folk", d.trainFolk, [&](std::pair<Entity, TrainFolk>& f) {
+            ar.value("pawn", f.first);
+            ar.value("craft", f.second.craft);
+            ar.value("visit", f.second.visit);
+            ar.value("group", f.second.group);
+        });
+        ar.list("peopled", d.trainPeopled, [&](std::pair<uint32_t, int64_t>& p) {
+            ar.value("craft", p.first);
+            ar.value("until", p.second);
+        });
+        ar.list("stood", d.trainStood, [&](std::pair<uint32_t, int>& p) {
+            ar.value("craft", p.first);
+            ar.value("tile", p.second);
+        });
     });
     // New sections go here, at the end.
 }
@@ -10549,6 +10663,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.mentalBreaks_->forget(e);
         from.trade_->forget(e);
         from.convoys_->forget(e);
+        from.traffic_->forget(e);
         from.caravans_->forget(e);
         from.pods_->forget(e);
         from.drugs_->states().erase(e);
@@ -10946,6 +11061,13 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.assault = sim.assault_;
     d.allies = sim.allies_->state();
     d.convoys = sim.convoys_->saveState();
+    d.traffic = sim.traffic_->state();
+    for (const auto [e, folk] : sim.things_->registry().view<const TrainFolk>().each()) {
+        d.trainFolk.emplace_back(e, folk);
+    }
+    std::sort(d.trainFolk.begin(), d.trainFolk.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    d.trainPeopled.assign(sim.trainPeopled_.begin(), sim.trainPeopled_.end());
+    d.trainStood.assign(sim.trainStood_.begin(), sim.trainStood_.end());
     d.razedTiles = sim.razedTiles_;
     {
         const WeatherState state = sim.weather_->state();
@@ -11448,6 +11570,18 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.caravans_->restore(std::move(d.caravans), d.caravanNextId, error)) {
         return false;
     }
+    if (!sim.traffic_->restore(std::move(d.traffic), error)) {
+        return false;
+    }
+    for (const auto& [e, folk] : d.trainFolk) {
+        if (!sim.things_->registry().valid(e)) {
+            error = "the save file has a bad passenger";
+            return false;
+        }
+        sim.things_->registry().emplace_or_replace<TrainFolk>(e, folk);
+    }
+    sim.trainPeopled_ = std::map<uint32_t, int64_t>(d.trainPeopled.begin(), d.trainPeopled.end());
+    sim.trainStood_ = std::map<uint32_t, int>(d.trainStood.begin(), d.trainStood.end());
     sim.glide_->resetTunes();
     for (const GlideTune& t : d.glideTunes) {
         sim.glide_->tune(t.key, t.value);
@@ -11470,6 +11604,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->trade_->setEconomy(sim.economy_.get(), m.tile);
         loaded.sim->convoys_->setEconomy(sim.economy_.get(), loaded.sim->world_.get(), m.tile, false);
+        loaded.sim->traffic_->setEconomy(sim.economy_.get(), loaded.sim->world_.get(), m.tile, false);
+        loaded.sim->traffic_->setOwner(sim.traffic_.get());
         loaded.sim->caller_->setOwner(sim.caller_.get());
         loaded.sim->shareStarshipDeck(sim);
         loaded.sim->shareThreat(sim);

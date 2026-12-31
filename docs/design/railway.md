@@ -66,12 +66,25 @@ In one connected world (`joined-world.md`) only; `SimTrainRide.cpp`. E beside a 
 (never while it moves). Drafted colonists within 30 m get on with the player's own, walking to it if they must (whoever is still
 on their way when it leaves jumps on), and get off with them. Free, no tickets.
 
-- A passenger is a `Rider` whose `craft` is the train (`kTrainCraft`, line and number), seat 1 up, 12 to a carriage. The timetable is the same on every
+- A passenger is a `Rider` whose `craft` is the train (`kTrainCraft`, line and number), seat 1 up, 20 to a carriage, none on the two open goods cars. The timetable is the same on every
   tile, so the same seat is in the same place on both sides of a line.
 - The next tile is made while the train is within 700 m of its line. Each passenger goes over as their own seat passes it (`crossTrains`).
 - The line is level for 14 m on both sides of a tile's edge (`kRailLevelM`), so no carriage tips over it. It is nowhere steeper than "Slopes" below allows.
 - If the line breaks over there, they get out where they are. Nobody shoots or gets hurt by riding.
-- On screen the camera stands outside, over the carriages: there is no inside to a carriage yet.
+
+### Inside a carriage
+
+- **The model.** `VN_RW_CarOpen` and `VN_RW_CarEndOpen` (`carriage_kit.py`) are the two carriages with clear windows and a room: ten pairs of
+  armchairs face to face with a table between, luggage racks with what people brought, panelled walls, lamps, straps at the doors, benches and a
+  luggage bay at the ends, a crew door in the driving car. `URailwaySubsystem` shows them within 90 m of the camera, the plain ones beyond.
+  The nearest one has three real lamps.
+- **Seats** stand at the same numbers in the kit and in `Trains.cpp` (`tools/tests/test_carriage.py`). `TrainSeat::looks`: half of them face
+  backwards.
+- **The camera** is in the carriage, over the aisle, and never goes through a wall (`IsInCarriage`). The mouse wheel turned out past 4.6 m puts
+  it outside over the train as before. First person (Caps Lock) works from the seat.
+- **Strangers** (`SimTrainFolk.cpp`). When a train comes to a stop with the player within `passengersNearM`, up to `passengers` (18) people of up to three friendly
+  peoples sit in it, real ones with names, faces and clothes. They ride on with the player from tile to tile, up to three get off at each
+  stop and walk away, and the rest are gone with the train once nobody of the colony's is aboard. Trains nobody of ours can get on stay empty.
 
 ## The station in Thalassa
 
@@ -97,4 +110,4 @@ While the line is blocked on a visited map none run, and prices in the railway t
 
 ## Not done
 
-Carriages from the inside, tickets, sounds of the train, strangers getting on and off, colonists taking trains by themselves, driving on the roads across maps.
+Walking about in the carriage while it runs, strangers who get on along the way, fights inside, tickets, colonists taking trains by themselves.

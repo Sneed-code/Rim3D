@@ -270,6 +270,11 @@
 "part-27-0.bin",
 10145116,
 "4a4c5ba503493cf9e555d2540e3a436105a08d37e0ef315263c7ab4c9b9b5ea5"
+],
+[
+"part-28-0.bin",
+11129292,
+"4178082de8ae4050093d9fefe527265a6f7b68a50568826d7ee96e8c4d6c19bb"
 ]
 ],
 "files": {
@@ -15364,6 +15369,50 @@
 "borrowed/textures/RM_Art_orm.jpg": [
 1091184,
 "8d9ad60ba033edd160e0fdb59fbd8b723484196548e20128d7ad6b6927c8cc10"
+],
+"kit/VN_RW_CarEndOpen_LOD0.glb": [
+15952944,
+"ed76d53fb5fea371c89e665bc0ec4c34feadb17b30ed6ce9fececd40cf4a461f"
+],
+"kit/VN_RW_CarEndOpen_LOD1.glb": [
+1514552,
+"9c18d0e3c0e016254f0cb8bf87009481ded3cade75298e11fee86c3cf7d821a4"
+],
+"kit/VN_RW_CarEndOpen_LOD2.glb": [
+447596,
+"0760830e40af07f4bb362afbaa99fbf9a68b75c0409a05396d7752bc0ecb1b85"
+],
+"kit/VN_RW_CarEndOpen_LOD3.glb": [
+162936,
+"cb6baabfb770342985f0e4e39e8e0cbb6fd7aa140e9cb5e4f30f68e88ab47c0c"
+],
+"kit/VN_RW_CarOpen_LOD0.glb": [
+18578940,
+"885f085d3a0b1d427c391df80f0defb31efe3aae2baa8c3b8620c0238b4e3126"
+],
+"kit/VN_RW_CarOpen_LOD1.glb": [
+1505592,
+"c847bf803eb9b7f6e37474020b8650c76dfd7c2973ef343b89c5bc6ab6bd3c67"
+],
+"kit/VN_RW_CarOpen_LOD2.glb": [
+388272,
+"53dfe10ca5cfc7b163758affeff3e4a78ea83056b63ca398e952d527af562ef5"
+],
+"kit/VN_RW_CarOpen_LOD3.glb": [
+169624,
+"58f3b1d21810b6d1d362c59bb0393041ceac343a7342e0e081a1ce2a68fb2968"
+],
+"scans/walnut_veneer/diff.jpg": [
+2060618,
+"66c73defcc62ac090cb838e8455b8c1febbfea29a15c8f40a5e2d398b2ba4733"
+],
+"scans/walnut_veneer/nor.jpg": [
+1891517,
+"544d3feffd325a0f6f7db5dc94ae99820349bb3d53ce3651e4647d5e66336cba"
+],
+"scans/walnut_veneer/rough.jpg": [
+2426374,
+"e3a8a7e035a378ce6ce2252fcd4352f62b16a2a6b2f453baacd4e081c2fedb34"
 ]
 }
 }

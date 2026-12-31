@@ -177,6 +177,8 @@ class BlizzardSystem;
 class RootSystem;
 class Economy;
 class ConvoySystem;
+class RoadTraffic;
+struct RoadRun;
 struct ConvoyView;
 class FlightSystem;
 class GazeSystem;
@@ -811,6 +813,8 @@ public:
     // The goods the towns send each other, met on this map (docs/design/convoys.md).
     ConvoySystem& convoys() { return *convoys_; }
     const ConvoySystem& convoys() const { return *convoys_; }
+    RoadTraffic& roadTraffic() { return *traffic_; }
+    const RoadTraffic& roadTraffic() const { return *traffic_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -1379,6 +1383,11 @@ private:
     SimSettings otherMapSettings(int tile) const;
     void adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh);
     void linkOtherMap(Sim& map, int tile);
+    // SimRoadTraffic.cpp: people on the roads from map to map, and the colony's days in town.
+    void passRoads();
+    bool passRoad(Sim& from, int fromTile, const RoadRun& run, Sim& to, int toTile);
+    void stepOutings(bool atOnce);
+    bool trafficCommand(const TrafficCommand& command, std::string& error);
     void stepJoined();
     // What people leave behind on a map: buildings, things, felled trees, dug rock and earth, floors and roads, zones. Not
     // beasts, grass, blood or footprints.
@@ -1582,6 +1591,11 @@ private:
     bool leaveTrain(Entity pawn, std::string& error, bool moving = false);
     void sitInTrain(Entity pawn, const TrainSeat& seat);
     void crossTrains();    // passengers over the line to the next tile
+    void stepTrainFolk();  // the towns' people on the trains (SimTrainFolk.cpp)
+    void crossTrainFolk();
+    void fillTrain(uint32_t craft, int tile);
+    void trainFolkOff(uint32_t craft, int tile);
+    void hashTrainFolk(StateHasher& h) const;
     bool onTrain(Entity pawn) const;
     // How many metres a side the town on this tile takes up, 0 without one.
     int townSizeHere() const;
@@ -1794,8 +1808,11 @@ private:
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::map<uint32_t, int64_t> trainPeopled_;  // trains (their craft) that have their passengers, and until which step no more come
+    std::map<uint32_t, int> trainStood_;        // the tile it last stood on with them: some get off, once a stop
     std::vector<int> trainAhead_;               // tiles whose maps are made for passengers on their way there
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
+    std::unique_ptr<RoadTraffic> traffic_;        // people on the roads (road-traffic.md); after convoys_ in use, before it here
     std::unique_ptr<ConvoySystem> convoys_;     // after everything it moves: trade, riding, aircraft, trains
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps

@@ -110,7 +110,9 @@ struct TrainView {
 };
 
 struct TrainSeat {
-    RailPose pose;       // the hips of whoever sits there
+    RailPose pose;       // the middle of its cushion's top
+    float looks = 1.0f;  // whoever sits there faces along pose.dir, below 0 against it (the armchairs stand in pairs, face to face)
+    float side = 1.0f;   // which side of the aisle: metres to the left of pose.dir
     float speed = 0.0f;  // metres a real second along pose.dir, below 0 towards the city
     float s = 0.0f;      // metres along the route
     int route = 0;
@@ -129,14 +131,26 @@ struct HeldTrain {
     int8_t going = 0;     // 0 it stops, or stands; 1 it goes on; -1 it goes back the way it came
 };
 
+// Somebody of the towns' on a seat (SimTrainFolk.cpp): real people, made when a train comes to a stop where the player is.
+struct TrainFolk {
+    uint32_t craft = 0;
+    uint32_t visit = 0;  // Trade.h; those of one group are of one people
+    int group = 0;
+};
+
 class COLONY_API TrainSystem {
 public:
-    static constexpr int kSeatsACar = 12;
+    // tools/citygen/district/carriage_kit.py seat_places: the same numbers there and in Trains.cpp (tools/tests/test_carriage.py).
+    static constexpr int kSeatsACar = 20;
     // A train as a rider's `craft` (Riding.h kTrainCraft), the same on every tile.
     static uint32_t craftOf(const TrainView& v) { return 0x40000000u + static_cast<uint32_t>(v.line * 256 + v.number); }
     int seats() const { return std::min(254, rules_.cars * kSeatsACar); }
-    // Where seat 1.. of a train is now; false when that train is not on this map.
+    // Where seat 1.. of a train is now; false when that train is not on this map, or that car is an open one for goods.
     bool seatAt(uint32_t craft, int seat, TrainSeat& out) const;
+    // The two open cars in the middle of every train carry the towns' goods (Convoys.h), nobody sits there.
+    static bool goodsCar(const TrainView& v, size_t car) {
+        return !v.cars[car].head && (car == v.cars.size() / 2 || car == v.cars.size() / 2 + 1);
+    }
     // The standing train whose side is within `reach` metres of a place, and the seat nearest to it; 0 for none.
     uint32_t standingBy(float x, float y, float reach, int& seat) const;
 

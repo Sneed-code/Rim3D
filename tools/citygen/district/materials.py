@@ -905,7 +905,10 @@ def clear_glass(name, tint=(.93, .96, .95), rough=.04):
     shine = n.new("ShaderNodeBsdfGlossy")
     shine.inputs["Roughness"].default_value = rough
     n.set(clear.inputs[0], tint)
-    fres.inputs["IOR"].default_value = 1.5
+    side, ior = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeMapRange")  # a pane is one face: from behind it must not act as the inside of a block
+    ior.inputs["To Min"].default_value, ior.inputs["To Max"].default_value = 1.5, 1 / 1.5
+    n.link(side.outputs["Backfacing"], ior.inputs["Value"])
+    n.link(ior.outputs["Result"], fres.inputs["IOR"])
     n.link(fres.outputs[0], mix.inputs[0])
     n.link(clear.outputs[0], mix.inputs[1])
     n.link(shine.outputs[0], mix.inputs[2])
@@ -1416,6 +1419,7 @@ def build_ours(night=1.0, wet=.6):
     scan_mat("RM_PAINT", "painted_plaster_wall", 1.9, (1.34, 1.42, 1.34), rough=.75, grime=.05, strength=.4)
     scan_mat("RM_PLASTER", "grey_plaster_03", 2.2, (1.9, 1.64, 1.22), rough=.85, grime=.22, strength=.6)
     scan_mat("RM_WOOD", "worn_planks", 1.5, (1.05, .79, .57), rough=.68, grime=.12)
+    scan_mat("VN_VENEER", "walnut_veneer", 1.3, (.95, .74, .60), rough=.42, grime=.06, strength=.35)  # polished wood that is looked after: carriages
     scan_mat("RM_FLOOR", "concrete_wall_007", 1.7, (2.0, 1.88, 1.66), rough=.38, grime=.12, strength=.3)
     scan_mat("RM_STEEL", "concrete_wall_008", .8, (1.45, 1.5, 1.55), rough=.36, metal=.9, grime=.04, strength=.25)
     scan_mat("RM_PARQUET", "worn_planks", 1.1, (1.9, 1.75, 1.5), rough=.4, grime=.03, strength=.3)

@@ -710,6 +710,14 @@ std::vector<TradeLine> ConvoySystem::goodsOf(const EconomyFreight& f, float& wor
 
 // Its way over the map: along the roads where there are some, in from one side and out by the other. `wide`: a wagon has to get
 // through. `road`: most of it is one.
+bool ConvoySystem::wayOver(int in, int out, bool call, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const {
+    ConvoyPassage p;
+    p.in = in;
+    p.out = out;
+    p.call = call;
+    return world_ != nullptr && (in >= 0 || out >= 0) && plan(p, wide, truck, path, callAt, road);
+}
+
 bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const {
     const int nx = map_.width() / kConvoyNode;
     const int ny = map_.height() / kConvoyNode;

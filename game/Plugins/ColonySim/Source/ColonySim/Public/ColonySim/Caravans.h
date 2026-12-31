@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -22,6 +23,7 @@ class NeedsSystem;
 class SpoilageSystem;
 class StateHasher;
 class Things;
+class RoadTraffic;
 class World;
 struct GameTime;
 
@@ -54,7 +56,8 @@ struct CaravanMember {
 // One member walking to the exit cell (while the caravan forms).
 struct CaravanWalker {
     Entity pawn = kNoEntity;
-    uint8_t walk = 0;   // 0 not yet asked, 1 waiting for a path, 2 walking, 3 off the map, 4 walking out past the edge
+    // 0 not yet asked, 1 waiting for a path, 2 walking, 3 off the map, 4 walking out past the edge, 5 in its car
+    uint8_t walk = 0;
     uint8_t repaths = 0;  // walk 2: paths asked again; walk 4: up 2 for a step that got it no closer, down 1 for one that did
     PathTicket path;    // while `walk` is 1
 };
@@ -72,6 +75,9 @@ struct Caravan {
     double cost = 0.0;                   // game seconds the next tile takes (fixed when it set out for it)
     CellPos exit;                        // where the members leave the map while forming
     int64_t formedAt = 0;                // game second the command was given
+    // Cars (RoadTraffic.h): those on the map its members get into while it forms, and then those it has on the road.
+    std::vector<uint32_t> cars;
+    std::vector<Aircraft> rides;
 };
 
 // The numbers (CaravanRules in data/defs/Rules), RimWorld's from the wiki.
@@ -105,6 +111,8 @@ public:
     const Caravan* find(int id) const;
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     void setJobs(JobSystem* jobs) { jobs_ = jobs; }
+    // The colony's cars: whoever drives them out and in. Null: everybody walks.
+    void setRoads(RoadTraffic* roads) { drivers_ = roads; }
     void setSpoilage(SpoilageSystem* spoilage) { spoilage_ = spoilage; }
     // The land past the map's edge (outland.md step 3, part 4), set by the Sim when the map has it: `walk` moves a pawn
     // one step toward a point out there (false: no way on), `open` says whether a pawn can stand at a point out there.
@@ -189,6 +197,8 @@ private:
     bool restHour() const;
     CellPos exitCell(const Caravan& c, const CellPos& from) const;
     void stepForming(Caravan& c);
+    void stepCars(Caravan& c);       // forming with cars: everybody in, then out to the edge
+    void leaveCars(Caravan& c);      // they go on foot after all
     bool outwardTarget(const CellPos& edge, float distance, float& x, float& y, float& nx, float& ny) const;
     void stepWorld(Caravan& c);
     void leaveMap(Caravan& c, CaravanWalker& w);
@@ -210,6 +220,7 @@ private:
     const World* world_;
     JobSystem* jobs_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;
+    RoadTraffic* drivers_ = nullptr;
     std::function<bool(Entity, float, float)> walkOutside_;
     std::function<bool(float, float)> openOutside_;
     CaravanRules rules_;

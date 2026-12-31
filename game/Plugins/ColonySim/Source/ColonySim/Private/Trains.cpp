@@ -21,12 +21,20 @@ namespace {
 constexpr float kTrainSteps = static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kTrainHalfWide = 1.45f;
 constexpr float kTrainTopM = 3.9f;       // its roof over the rails
-constexpr float kTrainSeatM = 1.07f;     // a seat's top over the rails: the floor is at the doors' sills, 0.62
+// The carriage's armchairs (carriage_kit.py): five bays of two facing pairs, from the end where the model's x is lowest.
+constexpr float kTrainSeatM = 1.11f;     // a cushion's top over the rails: the floor is at .66
+constexpr float kTrainBay0 = -5.38f;
+constexpr float kTrainBayM = 2.08f;
+constexpr float kTrainFacingM = 1.14f;   // from a seat to the one across from it
+constexpr float kTrainAisleM = 0.93f;    // from the aisle's middle to a seat's
+constexpr float kTrainHipBackM = 0.05f;  // hips rest a little behind the cushion's middle
 constexpr float kTrainBogieM = 0.35f;    // of a car's length: how far from its middle each bogie runs
 constexpr float kTrainCrossM = 60.0f;    // a crossover between the two tracks is this long
 constexpr float kTrainBrake = 1.1f;      // a driver who sees something on the line, metres a second a second
 constexpr float kTrainShortM = 22.0f;    // and stops so far short of it
 constexpr int64_t kTrainLookEvery = 300; // steps between two looks at whether the line is whole
+
+float trainRowX(int row) { return kTrainBay0 + kTrainBayM * static_cast<float>(row / 2) + (row % 2 != 0 ? kTrainFacingM : 0.0f); }
 
 Entity trainSolid(int i) { return static_cast<Entity>(kTrainSolids - static_cast<uint32_t>(i)); }
 
@@ -281,13 +289,17 @@ float TrainSystem::along(const RailRoute& route, float past, float& pace) const 
 
 bool TrainSystem::seatAt(uint32_t craft, int seat, TrainSeat& out) const {
     for (const TrainView& v : trains_) {
-        if (craftOf(v) != craft || seat < 1 || (seat - 1) / kSeatsACar >= static_cast<int>(v.cars.size())) {
+        if (craftOf(v) != craft || seat < 1 || (seat - 1) / kSeatsACar >= static_cast<int>(v.cars.size()) || goodsCar(v, static_cast<size_t>((seat - 1) / kSeatsACar))) {
             continue;
         }
         const int car = (seat - 1) / kSeatsACar;
         const int row = (seat - 1) % kSeatsACar / 2;
-        const float ahead = -4.5f + 1.8f * static_cast<float>(row);  // between the two doors
-        const float side = (seat - 1) % 2 == 0 ? -1.0f : 1.0f;
+        const float turned = v.cars[static_cast<size_t>(car)].flipped ? -1.0f : 1.0f;
+        const bool back = row % 2 != 0;
+        const float ahead = turned * (trainRowX(row) + (back ? kTrainHipBackM : -kTrainHipBackM));
+        const float side = (seat - 1) % 2 == 0 ? -kTrainAisleM : kTrainAisleM;
+        out.looks = back ? -turned : turned;
+        out.side = side;
         out.pose = v.cars[static_cast<size_t>(car)].pose;
         out.pose.x += out.pose.dirX * ahead - out.pose.dirY * side;
         out.pose.y += out.pose.dirY * ahead + out.pose.dirX * side;
@@ -309,6 +321,9 @@ uint32_t TrainSystem::standingBy(float x, float y, float reach, int& seat) const
     }
     for (const TrainView& v : trains_) {
         for (size_t car = 0; v.standing && car < v.cars.size(); ++car) {
+            if (goodsCar(v, car)) {
+                continue;
+            }
             const RailPose& p = v.cars[car].pose;
             const float ahead = (x - p.x) * p.dirX + (y - p.y) * p.dirY;
             const float side = -(x - p.x) * p.dirY + (y - p.y) * p.dirX;
@@ -318,7 +333,11 @@ uint32_t TrainSystem::standingBy(float x, float y, float reach, int& seat) const
             if (d < nearest) {
                 nearest = d;
                 best = craftOf(v);
-                const int row = std::clamp(static_cast<int>(std::lround((ahead + 4.5f) / 1.8f)), 0, kSeatsACar / 2 - 1);
+                int row = 0;
+                for (int k = 1; k < kSeatsACar / 2; ++k) {
+                    const float at = v.cars[car].flipped ? -ahead : ahead;
+                    row = std::fabs(trainRowX(k) - at) < std::fabs(trainRowX(row) - at) ? k : row;
+                }
                 seat = static_cast<int>(car) * kSeatsACar + row * 2 + (side > 0.0f ? 2 : 1);
             }
         }

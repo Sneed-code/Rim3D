@@ -21,9 +21,11 @@
 #include "ColonySim/Railway.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trade.h"
 #include "ColonySim/Trains.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/World.h"
@@ -849,6 +851,26 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     }
     MESSAGE("friend aboard after ", waited, " steps");
     CHECK(here().riding().of(mate) != nullptr);
+    // They sit among the towns' people, nobody on somebody else's lap and nobody on the open cars.
+    const auto strangers = [&]() {
+        std::vector<int> seats;
+        for (const auto [e, folk, r] : here().things().registry().view<const TrainFolk, const Rider>().each()) {
+            TrainSeat seat;
+            CHECK(folk.craft == r.craft);
+            CHECK(here().trains()->seatAt(r.craft, r.seat, seat));
+            CHECK(here().fighters().factionOf(e) != kPlayerFaction);
+            if (r.craft == craft) {
+                seats.push_back(r.seat);
+            }
+        }
+        seats.push_back(here().riding().of(hero) != nullptr ? here().riding().of(hero)->seat : 0);
+        std::sort(seats.begin(), seats.end());
+        CHECK(std::adjacent_find(seats.begin(), seats.end()) == seats.end());
+        return static_cast<int>(seats.size()) - 1;
+    };
+    const int metAboard = strangers();
+    MESSAGE("strangers aboard ", metAboard);
+    CHECK(metAboard >= 6);
     // Off it goes: nobody ever jumps, and both are aboard on every tile.
     float gx = 0.0f, gy = 0.0f, gz = 0.0f, furthest = 0.0f, highest = 0.0f, climb = 0.0f, jolt = 0.0f;
     bool placed = false, saved = false;
@@ -908,6 +930,12 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     CHECK(aboard);
     CHECK(tile == to);
     CHECK(crossings == static_cast<int>(tiles));
+    for (int i = 0; i < 400; ++i) {
+        sim.step();  // the last car is over the line too
+    }
+    const int stillAboard = strangers();
+    MESSAGE("strangers still aboard over there ", stillAboard);
+    CHECK(stillAboard >= metAboard / 3);
     CHECK(furthest < 2.0f);
     CHECK(highest < 0.5f);  // the line climbs the open land between tiles, up to about 40 % near Thalassa
     CHECK(jolt < 0.2f);
@@ -925,8 +953,7 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
     CHECK(here().riding().of(hero) == nullptr);
     int left = 0;
     for (const auto [e, r] : here().things().registry().view<const Rider>().each()) {
-        (void)e;
-        left += rideOnTrain(r.craft) ? 1 : 0;
+        left += rideOnTrain(r.craft) && !here().things().registry().all_of<TrainFolk>(e) ? 1 : 0;
     }
     CHECK(left == 0);
     const Position& p = here().things().registry().get<Position>(hero);
@@ -937,4 +964,129 @@ TEST_CASE("joined world: a train takes the player and a friend over the lines to
         people += here().fighters().factionOf(e) == kPlayerFaction && std::hypot(pos.x - p.x, pos.y - p.y) < 40.0f ? 1 : 0;
     }
     CHECK(people == 2);
+}
+
+TEST_CASE("joined world: people of a town drive out over the line onto the next tile, and others arrive, park and walk about") {
+    const auto defs = joinedDefs();
+    Sim sim(joinedSettings(), defs);
+    sim.step();
+    const World& world = *sim.world();
+    const RoadTraffic& roads = sim.roadTraffic();
+    std::vector<Entity> people;
+    for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+        (void)pos;
+        people.push_back(e);
+    }
+    std::sort(people.begin(), people.end());
+    JOINED_REQUIRE(people.size() >= 2);
+    const auto travel = [&](Entity who, int tile) {
+        for (const auto [e, c] : sim.things().registry().view<Colonist>().each()) {
+            c.protagonist = e == who;
+        }
+        GodModeCommand go;
+        go.action = GodModeAction::Travel;
+        go.recipe = std::to_string(tile);
+        sim.submit(go);
+        sim.step();
+        return sim.otherMap(tile) != nullptr && sim.otherMap(tile)->settings().world.joined;
+    };
+    const auto on = [&](int tile, uint32_t who) -> const RoadRun* {
+        for (const RoadRun& r : sim.otherMap(tile)->roadTraffic().state().runs) {
+            if (r.key == who) {
+                return &r;
+            }
+        }
+        return nullptr;
+    };
+    // A town somebody drives out of, by a tile one can stand on. Tiles this small are often too steep for a road that fits, so
+    // it is one where the way ends at the line between the two and goes on beyond it.
+    int from = -1;
+    int next = -1;
+    uint32_t key = 0;
+    std::vector<int> tried;
+    for (const RoadTraveller& t : roads.travellers()) {
+        const std::vector<int>& way = roads.routeOf(t);
+        if (t.machine.empty() || way.size() < 3 || !world.canVisit(way[0]) || !world.canVisit(way[1]) || sim.trade().hostile(t.faction) || way[0] == world.startTile() ||
+            way[1] == world.startTile() || std::find(tried.begin(), tried.end(), way[0]) != tried.end() || tried.size() > 12) {
+            continue;
+        }
+        tried.push_back(way[0]);
+        if (!travel(people[0], way[0]) || !travel(people[1], way[1])) {
+            continue;
+        }
+        Sim& town = *sim.otherMap(way[0]);
+        for (const auto [e, c, pos] : town.things().registry().view<const Colonist, Position>().each()) {
+            pos.x = 4.5f;  // out of their way
+            pos.y = 4.5f;
+        }
+        std::string error;
+        if (!town.roadTraffic().bring(t.key, error)) {
+            MESSAGE("tile " << way[0] << ": " << error);
+            continue;
+        }
+        JOINED_REQUIRE(on(way[0], t.key) != nullptr);
+        const RoadRun& run = *on(way[0], t.key);
+        int ax = 0, ay = 0, bx = 0, by = 0, size = 0;
+        JOINED_REQUIRE(sim.tilePlace(way[0], ax, ay, size));
+        JOINED_REQUIRE(sim.tilePlace(way[1], bx, by, size));
+        const float ex = run.way.back().first + static_cast<float>(ax - bx);
+        const float ey = run.way.back().second + static_cast<float>(ay - by);
+        const float side = static_cast<float>(size) + 6.0f;
+        if (ex < -6.0f || ey < -6.0f || ex > side || ey > side || !sim.otherMap(way[1])->roadTraffic().canTakeOver(run, way[0])) {
+            MESSAGE("tile " << way[0] << ": no road through to " << way[1]);
+            sim.otherMap(way[0])->roadTraffic().leave(run.id);
+            continue;
+        }
+        from = way[0];
+        next = way[1];
+        key = t.key;
+        break;
+    }
+    JOINED_REQUIRE(key != 0);
+    const size_t many = on(from, key)->people.size();
+    int steps = 0;
+    for (; steps < 9000 && on(next, key) == nullptr && on(from, key) != nullptr; ++steps) {
+        sim.step();
+    }
+    MESSAGE("over the line after " << steps << " steps, " << many << " aboard");
+    JOINED_REQUIRE(on(next, key) != nullptr);
+    CHECK(on(from, key) == nullptr);
+    CHECK(on(next, key)->people.size() == many);
+    const Aircraft* const car = sim.otherMap(next)->aircraft().find(on(next, key)->craft);
+    JOINED_REQUIRE(car != nullptr);
+    CHECK(car->rider != kNoEntity);
+    CHECK(std::hypot(car->vx, car->vy) > 2.0f);  // it rolls on, it doesn't start again from a stand
+    for (steps = 0; steps < 9000 && on(next, key) != nullptr; ++steps) {
+        sim.step();
+    }
+    MESSAGE("through after " << steps << " steps");
+    CHECK(steps < 9000);
+    // Somebody who comes to that town for the day.
+    uint32_t guest = 0;
+    for (const RoadTraveller& t : roads.travellers()) {
+        std::string error;
+        if (guest == 0 && !t.machine.empty() && roads.routeOf(t).back() == from && !sim.trade().hostile(t.faction) && sim.otherMap(from)->roadTraffic().bring(t.key, error)) {
+            guest = t.key;
+        }
+    }
+    JOINED_REQUIRE(guest != 0);
+    bool parked = false;
+    float walked = 0.0f;
+    for (steps = 0; steps < 9000 && on(from, guest) != nullptr && walked < 6.0f; ++steps) {
+        sim.step();
+        const RoadRun* const r = on(from, guest);
+        if (r == nullptr || r->phase != RoadPhase::Stay) {
+            continue;
+        }
+        const Aircraft* const a = sim.otherMap(from)->aircraft().find(r->craft);
+        JOINED_REQUIRE(a != nullptr);
+        parked = parked || (a->rider == kNoEntity && std::hypot(a->vx, a->vy) < 0.1f);
+        for (const Entity e : r->people) {
+            const Position& p = sim.otherMap(from)->things().registry().get<Position>(e);
+            walked = std::max(walked, std::hypot(p.x - a->x, p.y - a->y));
+        }
+    }
+    MESSAGE("arrived and walking after " << steps << " steps");
+    CHECK(parked);
+    CHECK(walked >= 6.0f);
 }

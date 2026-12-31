@@ -37,6 +37,14 @@ namespace
 	constexpr int32 RailwayDataFloats = 3;
 	constexpr float RailwayBeyondM = 1000.0f;      // the line is laid this far over the neighbouring tiles, as far as a train is seen
 	constexpr float RailwayLookEvery = 3.0f;       // seconds between looks whether a road or a bridge changed the track
+	constexpr double RailwayOpenCm = 9000.0;       // a carriage nearer to the camera than this has its room inside
+	constexpr double RailwayOpenMoreCm = 1500.0;   // and keeps it this much farther
+	constexpr double RailwayCarLightsCm = 4000.0;  // real lamps in the nearest one, this near
+	constexpr double RailwayRoomLong = 1185.0;     // the room of carriage_kit.py over the rails, cm: half its length and width, floor, ceiling
+	constexpr double RailwayRoomWide = 128.0;
+	constexpr double RailwayRoomLow = 66.0;
+	constexpr double RailwayRoomHigh = 330.0;
+	constexpr double RailwayLampAt[] = {-690.0, 0.0, 690.0};
 	constexpr int32 RailwayLights[] = {4, 8, 14, 24};  // real lamps by graphics setting; the others only glow
 
 	FTransform RailwayTransform(const colony::district::Instance& I)
@@ -75,7 +83,7 @@ void URailwaySubsystem::Hide()
 {
 	if (Stage)
 	{
-		for (const TArray<TObjectPtr<UStaticMeshComponent>>* const Cars : {&MiddleCars, &HeadCars})
+		for (const TArray<TObjectPtr<UStaticMeshComponent>>* const Cars : {&MiddleCars, &HeadCars, &OpenMiddleCars, &OpenHeadCars})
 		{
 			for (UStaticMeshComponent* const Body : *Cars)
 			{
@@ -92,6 +100,13 @@ void URailwaySubsystem::Hide()
 	MiddleCars.Reset();
 	HeadCars.Reset();
 	GoodsCars.Reset();
+	OpenMiddleCars.Reset();
+	OpenHeadCars.Reset();
+	for (UPointLightComponent* const Light : CarLights)
+	{
+		Light->SetVisibility(false);
+	}
+	CarLights.Reset();
 	Lights.Reset();
 	OnGround.Reset();
 	LampSpots.Reset();
@@ -243,12 +258,84 @@ UStaticMeshComponent* URailwaySubsystem::PoolCar(TArray<TObjectPtr<UStaticMeshCo
 	return Made;
 }
 
+bool URailwaySubsystem::IsInCarriage(const FVector& Local, double Room)
+{
+	// The ceiling is a vault: lower at the sides.
+	const double High = RailwayRoomHigh - 60.0 * FMath::Square(FMath::Clamp(FMath::Abs(Local.Y) / RailwayRoomWide, 0.0, 1.0));
+	return FMath::Abs(Local.X) <= RailwayRoomLong - Room && FMath::Abs(Local.Y) <= RailwayRoomWide - Room && Local.Z >= RailwayRoomLow + Room && Local.Z <= High - Room;
+}
+
+bool URailwaySubsystem::GetCarriage(const USimSubsystem& Bridge, uint32 Craft, int32 Seat, FTransform& Out)
+{
+	const colony::TrainSystem* const Trains = Bridge.GetSim() ? Bridge.GetSim()->trains() : nullptr;
+	if (!Trains || Seat < 1)
+	{
+		return false;
+	}
+	const float Behind = (1.0f - Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+	const size_t Car = static_cast<size_t>((Seat - 1) / colony::TrainSystem::kSeatsACar);
+	for (const colony::TrainView& Train : Trains->trains())
+	{
+		if (colony::TrainSystem::craftOf(Train) == Craft && Car < Train.cars.size())
+		{
+			const colony::TrainCar& C = Train.cars[Car];
+			const FVector Along(C.pose.dirX, C.pose.dirY, C.pose.slope);
+			const FVector At = FVector(C.pose.x, C.pose.y, C.pose.z) + Along * (Train.speed * Behind * (Train.outward ? -1.0f : 1.0f));
+			Out = FTransform((C.flipped ? -Along : Along).Rotation(), Bridge.GetWorldOrigin() + At * 100.0);
+			return true;
+		}
+	}
+	return false;
+}
+
+void URailwaySubsystem::LightCar(const UStaticMeshComponent* Car)
+{
+	if (!Car)
+	{
+		for (UPointLightComponent* const Light : CarLights)
+		{
+			Light->SetVisibility(false);
+		}
+		return;
+	}
+	while (CarLights.Num() < static_cast<int32>(UE_ARRAY_COUNT(RailwayLampAt)))
+	{
+		UPointLightComponent* const Light = NewObject<UPointLightComponent>(Stage);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetCastShadows(false);
+		Light->SetIntensityUnits(ELightUnits::Lumens);
+		Light->SetUseTemperature(true);
+		Light->SetTemperature(3000.0f);
+		Light->SetAttenuationRadius(520.0f);  // it lights the room, and only a little of the platform through the windows
+		Light->SetSourceRadius(4.0f);
+		Light->SetSourceLength(100.0f);
+		Light->SetupAttachment(Stage->GetRootComponent());
+		Light->RegisterComponent();
+		CarLights.Add(Light);
+	}
+	const UDistrictSubsystem* const District = GetWorld()->GetSubsystem<UDistrictSubsystem>();
+	const float Night = District ? District->GetNight() : 0.0f;
+	for (int32 I = 0; I < CarLights.Num(); ++I)
+	{
+		CarLights[I]->SetWorldLocationAndRotation(Car->GetComponentTransform().TransformPosition(FVector(RailwayLampAt[I], 0.0, 305.0)), Car->GetComponentQuat());
+		CarLights[I]->SetIntensity(FMath::Lerp(350.0f, 900.0f, Night));  // always on, as in any train: by day they only fill the shade
+		CarLights[I]->SetVisibility(true);
+	}
+}
+
 void URailwaySubsystem::MoveTrains()
 {
 	const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	const colony::TrainSystem* const Trains = Bridge->GetSim()->trains();
 	int32 Middles = 0;
 	int32 Heads = 0;
+	int32 OpenMiddles = 0;
+	int32 OpenHeads = 0;
+	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
+	const bool bEye = Player && Player->PlayerCameraManager;
+	const FVector Eye = bEye ? Player->PlayerCameraManager->GetCameraLocation() - Bridge->GetWorldOrigin() : FVector::ZeroVector;
+	const UStaticMeshComponent* Lit = nullptr;
+	double LitFar = FMath::Square(RailwayCarLightsCm);
 	int32 Goods = 0;
 	UConvoySubsystem* const Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
 	UStaticMesh* const GoodsCar = Convoys ? Convoys->GoodsCar() : nullptr;
@@ -266,21 +353,41 @@ void URailwaySubsystem::MoveTrains()
 			{
 				const colony::TrainCar& C = Train.cars[Index];
 				const bool bGoods = GoodsCar && !C.head && (Index == Middle || Index == Middle + 1);  // as ConvoySystem has them
-				UStaticMeshComponent* const Body = bGoods ? PoolCar(GoodsCars, Goods, GoodsCar)
-					: C.head ? PoolCar(HeadCars, Heads, Piece(TEXT("VN_RW_CarEnd"))) : PoolCar(MiddleCars, Middles, Piece(TEXT("VN_RW_Car")));
-				if (!Body)
-				{
-					continue;
-				}
-				++(bGoods ? Goods : C.head ? Heads : Middles);
-				if (bGoods)
-				{
-					Convoys->DressCar(*Body, Train.line, Train.number, static_cast<int32>(Index));
-				}
 				const FVector Along(C.pose.dirX, C.pose.dirY, C.pose.slope);
 				const FVector At = FVector(C.pose.x, C.pose.y, C.pose.z) + Along * Back;
 				const FRotator Turn = (C.flipped ? -Along : Along).Rotation();
 				const FVector Place = At * 100.0;
+				// Near the camera one sees through the windows: the carriage with its room.
+				TArray<TObjectPtr<UStaticMeshComponent>>& OpenPool = C.head ? OpenHeadCars : OpenMiddleCars;
+				int32& OpenCount = C.head ? OpenHeads : OpenMiddles;
+				const bool bWasOpen = OpenPool.IsValidIndex(OpenCount) && OpenPool[OpenCount]->IsVisible();
+				const double Far = FVector::DistSquared(Eye, Place);
+				UStaticMeshComponent* Body = nullptr;
+				bool bOpen = !bGoods && bEye && Far < FMath::Square(RailwayOpenCm + (bWasOpen ? RailwayOpenMoreCm : 0.0));
+				if (bOpen)
+				{
+					Body = PoolCar(OpenPool, OpenCount, Piece(C.head ? TEXT("VN_RW_CarEndOpen") : TEXT("VN_RW_CarOpen")));
+					bOpen = Body != nullptr;
+				}
+				if (!Body)
+				{
+					Body = bGoods ? PoolCar(GoodsCars, Goods, GoodsCar)
+						: C.head ? PoolCar(HeadCars, Heads, Piece(TEXT("VN_RW_CarEnd"))) : PoolCar(MiddleCars, Middles, Piece(TEXT("VN_RW_Car")));
+				}
+				if (!Body)
+				{
+					continue;
+				}
+				++(bOpen ? OpenCount : bGoods ? Goods : C.head ? Heads : Middles);
+				if (bOpen && Far < LitFar)
+				{
+					LitFar = Far;
+					Lit = Body;
+				}
+				if (bGoods)
+				{
+					Convoys->DressCar(*Body, Train.line, Train.number, static_cast<int32>(Index));
+				}
 				// A car taken from another train, or from the depot, must not smear across the picture.
 				const bool bJump = !Body->IsVisible() || FVector::DistSquared(Body->GetRelativeLocation(), Place) > FMath::Square(2000.0);
 				Body->SetRelativeLocationAndRotation(Place, Turn, false, nullptr, bJump ? ETeleportType::TeleportPhysics : ETeleportType::None);
@@ -303,7 +410,17 @@ void URailwaySubsystem::MoveTrains()
 	{
 		GoodsCars[I]->SetVisibility(false, true);
 	}
-	Stats.Cars = Middles + Heads + Goods;
+	for (int32 I = OpenMiddles; I < OpenMiddleCars.Num(); ++I)
+	{
+		OpenMiddleCars[I]->SetVisibility(false);
+	}
+	for (int32 I = OpenHeads; I < OpenHeadCars.Num(); ++I)
+	{
+		OpenHeadCars[I]->SetVisibility(false);
+	}
+	LightCar(Lit);
+	Stats.OpenCars = OpenMiddles + OpenHeads;
+	Stats.Cars = Middles + Heads + Goods + Stats.OpenCars;
 }
 
 void URailwaySubsystem::TurnLights()

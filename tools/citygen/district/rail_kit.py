@@ -5,6 +5,7 @@ Everything else stands with its foot at the origin and looks out along -Y. docs/
 import math
 import random
 
+import carriage_kit
 import venue_lamps
 from kit import Mesh
 from venue_garrison import octagon
@@ -317,9 +318,10 @@ def underframe(m, r, x0, x1):
         m.tube([(x0 - 1, -.2 + .1 * k, .66), (x1 + 1, -.2 + .1 * k, .66)], .022, "PIPE" if k else "CABLE", 5)
 
 
-def car(nose):
+def car(nose, inside=False):
     """A carriage 24 m from coupling to coupling: white plate on a dark frame, a red band between gold lines, a long run of windows, two
-    double doors a side. The driving car has a nose at +x with its lamps, a split screen and the star."""
+    double doors a side. The driving car has a nose at +x with its lamps, a split screen and the star. inside: clear glass and the room behind it
+    (carriage_kit.py), for the carriages near the player."""
     r = random.Random(241 + nose)
     m = Mesh()
     L = 11.75
@@ -372,7 +374,7 @@ def car(nose):
         for a, b in win:  # glass set back in a rubber seal, a hopper light at the top
             room = (win.index((a, b)) // 2) % 7 + 1
             c = (a + b) / 2 - 8 * room
-            put(a + .05, b - .05, z_lo + .05, z_hi - .05, "LITWIN", -.035, uv=[(a - c, .9), (b - c, .9), (b - c, 1.8), (a - c, 1.8)])
+            put(a + .05, b - .05, z_lo + .05, z_hi - .05, "VN_LENS" if inside else "LITWIN", -.035, uv=[(a - c, .9), (b - c, .9), (b - c, 1.8), (a - c, 1.8)])
             for q0, q1, w0, w1 in ((a, b, z_lo, z_lo + .05), (a, b, z_hi - .05, z_hi), (a, a + .05, z_lo, z_hi), (b - .05, b, z_lo, z_hi)):
                 put(q0, q1, w0, w1, "DARK", .004)
             put(a + .05, b - .05, 2.32, 2.345, "VN_STEEL", -.015)
@@ -380,9 +382,10 @@ def car(nose):
         for d in doors:
             for k in (-1, 1):  # two leaves in a recess, a tall pane each
                 a, b = sorted((d + k * .012, d + k * dw))
-                put(a, b, .62, 2.62, "VN_ENAMEL", -.07, (.95, .95, .95))
                 p, q = a + .14, b - .14
-                put(p, q, 1.3, 2.4, "LITWIN", -.055, uv=[(0 + 8, .5), (.4 + 8, .5), (.4 + 8, 1.6), (0 + 8, 1.6)])
+                for q0, q1, w0, w1 in ((a, b, .62, 1.3), (a, b, 2.4, 2.62), (a, p, 1.3, 2.4), (q, b, 1.3, 2.4)) if inside else ((a, b, .62, 2.62),):
+                    put(q0, q1, w0, w1, "VN_ENAMEL", -.07, (.95, .95, .95))
+                put(p, q, 1.3, 2.4, "VN_LENS" if inside else "LITWIN", -.055, uv=[(0 + 8, .5), (.4 + 8, .5), (.4 + 8, 1.6), (0 + 8, 1.6)])
                 for q0, q1, w0, w1 in ((p - .04, q + .04, 1.26, 1.3), (p - .04, q + .04, 2.4, 2.44), (p - .04, p, 1.3, 2.4), (q, q + .04, 1.3, 2.4)):
                     put(q0, q1, w0, w1, "DARK", -.052)
                 put(a + .05, b - .05, .68, .95, "VN_STEEL", -.06)
@@ -497,12 +500,16 @@ def car(nose):
             m.tube([(L - .25, y * .9, .5), (L + .18 - .18 * abs(y), y, .14)], .03, "RUST", 5)
         m.tube([(L - .27, -1.05, .15), (L + .16, -.3, .14), (L + .16, .3, .14), (L - .27, 1.05, .15)], .035, "RUST", 6)
         lathe(m, 6.4, 0, 3.66, [(.03, 0), (.02, .5), (.0, .52)], "VN_STEEL", 6)
+    k0 = len(m.v)
     for y in (-.6, .6):
         block(m, -L + .1, xn, y - .08, y + .08, .56, .72, "IRON", .01)
     m.face([(-L, -1.3, .62), (-L, 1.3, .62), (xn + (2.6 if nose else 0), 1.1, .62), (xn + (2.6 if nose else 0), -1.1, .62)], "VN_DARKM")
     bogie(m, r, -8.3)
     bogie(m, r, 7.6 if nose else 8.3)
     underframe(m, r, -5.9, 5.3 if nose else 5.9)
+    if inside:                      # nothing under the carriage comes up through its floor
+        between(m, k0, lambda a, b, c: (a, b, min(c, .625)))
+        carriage_kit.room(m, nose, L, xn, doors, dw, win, side_y)
     oblong_hull(m, -L - .1, L + .1, -1.46, 1.46, .3, 3.7)
     return m
 
@@ -1331,7 +1338,7 @@ def portal():
 
 
 PIECES = {"VN_RW_TrackA": lambda: track("A"), "VN_RW_TrackB": lambda: track("B"), "VN_RW_Bridge": bridge, "VN_RW_Pier": pier, "VN_RW_PierCap": pier_cap, "VN_RW_Crossing": crossing,
-          "VN_RW_CrossingSign": crossing_sign, "VN_RW_Signal": signal, "VN_RW_Buffer": buffer, "VN_RW_Car": lambda: car(0), "VN_RW_CarEnd": lambda: car(1), "VN_RW_Edge": edge,
+          "VN_RW_CrossingSign": crossing_sign, "VN_RW_Signal": signal, "VN_RW_Buffer": buffer, "VN_RW_Car": lambda: car(0), "VN_RW_CarEnd": lambda: car(1), "VN_RW_CarOpen": lambda: car(0, True), "VN_RW_CarEndOpen": lambda: car(1, True), "VN_RW_Edge": edge,
           "VN_RW_Ramp": ramp, "VN_RW_Shelter": shelter, "VN_RW_NameBoard": name_board, "VN_RW_Lamp": lamp, "VN_PO_Quay": quay, "VN_PO_Crane": port_crane, "VN_PO_BoxesA": lambda: boxes("A"),
           "VN_PO_BoxesB": lambda: boxes("B"), "VN_PO_Ship": ship, "VN_PO_Apron": lambda: apron(0), "VN_PO_ApronRail": lambda: apron(1),
           "VN_RW_Portal": portal, "VN_PO_Shed": shed, "VN_PO_Boat": boat}
