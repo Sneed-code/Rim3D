@@ -1,7 +1,7 @@
 {
   "about": "How the city breaks (docs/design/city-breaking.md). A piece belongs to the kind with the longest name start that fits it, so a new piece gets its damage by what it is; tools/citygen/district/breaking_check.py fails when one fits none. Hit points follow RimWorld's walls (300 a metre, times the stuff): concrete and brick 420. The rest is ours.",
   "numbers": {
-    "pane": 20,
+    "pane": 4,
     "wallHole": 420,
     "wallGone": 1260,
     "frame": 1680,
@@ -48,11 +48,11 @@
     "core": {"act": "core", "made": "concrete", "house": true, "stretch": "xyz", "match": ["DX_Shell"]},
     "wall": {"act": "wall", "made": "masonry", "house": true,
       "match": ["NC_Wall", "DX_Wall3", "DX_DoorWall3", "DX_ShopFront", "DX_ShopOpen", "SR_Wall_", "HG_FaceWall", "HG_FaceVeranda", "HG_FaceLoggia", "HG_VerandaOpen", "CC_Arcade", "FU_FaceBrick", "FU_BrickOpen", "FU_FaceDoor", "FU_FaceOpen", "PA_FaceStone", "PA_FaceCloth", "PA_Under", "ST_Under", "ST_FaceCore", "DC_FaceRuin", "DC_UnderRuin", "VN_GA_GroundBay", "VN_GA_GroundCorner", "VN_GA_GroundDoor", "VN_GA_UpperBay", "VN_GA_UpperCorner", "VN_SN_Side", "VN_SN_End", "VN_SN_Head"]},
-    "glazed": {"act": "wall", "made": "masonry", "house": true, "glass": 20,
+    "glazed": {"act": "wall", "made": "masonry", "house": true, "glass": 4,
       "match": ["NC_Glass", "DX_WindowA3", "DX_WindowB3", "DX_LoggiaA3", "DX_LoggiaB3", "SR_Window_", "CC_FaceFin", "CC_FaceGrid", "CC_FaceTray", "CC_FaceShaft", "PA_FaceHall", "ST_FaceHome", "ST_FaceDeck", "ST_FaceFarm", "HG_FaceBay", "ST_Bridge"]},
-    "skyBridge": {"act": "part", "made": "concrete", "house": true, "hp": 2500, "glass": 20, "match": ["NC_Bridge"]},
+    "skyBridge": {"act": "part", "made": "concrete", "house": true, "hp": 2500, "glass": 4, "match": ["NC_Bridge"]},
     "shedWall": {"act": "wall", "made": "sheet", "house": true, "tough": 0.45, "match": ["FU_FaceShed"]},
-    "window": {"act": "part", "made": "glass", "house": true, "glass": 20, "hp": 160, "match": ["DX_WindowS"]},
+    "window": {"act": "part", "made": "glass", "house": true, "glass": 4, "hp": 160, "match": ["DX_WindowS"]},
     "shutter": {"act": "part", "made": "sheet", "house": true, "hp": 80,
       "match": ["DX_Shutter3", "DX_Louvre3", "DX_Infill", "DX_Cage3", "DX_Grille3", "SR_Grille_", "DX_Hood3", "SR_Sill_"]},
     "door": {"act": "part", "made": "wood", "house": true, "hp": 160, "match": ["DX_Entry3", "DX_EntryOpen", "DX_Conduit3"]},
