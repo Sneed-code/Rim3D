@@ -1,0 +1,4 @@
+commit 51834a94e0f557d17c5da94f4dca5b997038e04b
+lava-art reads assets/textures/lava_skin.png (in Git) and T_VolcanoRock, which terrain-materials makes before it from volcano_rock_0 to 2.png (in Git); it says so and fails if that is missing.
+wild-fire-art runs a commandlet of the plugin WildFire, which Rim3D.uproject switches on; it reads no file but its shader.
+gun-art and its family: the shared material gained vertex colours that are off (VertexTint 0) unless a model asks for them, so every other model looks as before.
