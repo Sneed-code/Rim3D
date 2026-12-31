@@ -249,7 +249,8 @@ void USmokeTestSubsystem::BuildFirstPersonPhases()
 			{
 				Fight()->Reload();
 				const colony::ThingView* Me = ViewOf();
-				State->bReloading = Me && Me->refillLeft > 0;
+				// A magazine shows `reloading`; refillLeft belongs to the guns with a store of bursts (Snapshot.h).
+				State->bReloading = Me && (Me->reloading || Me->refillLeft > 0);
 			}
 		};
 	}
