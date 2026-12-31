@@ -18,6 +18,7 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Aircraft.h"
+#include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -201,6 +202,11 @@ void USmokeTestSubsystem::BuildRidingPhases()
 			return;
 		}
 		State->Horse = Sim->things().spawn("Horse", At);
+		// The colony's own tame horse: a wild one can be sat on here, but never comes when called (riding_call).
+		if (colony::Animal* Beast = Sim->things().registry().try_get<colony::Animal>(State->Horse))
+		{
+			Beast->wild = false;
+		}
 		Sim->combat().equip(State->Rider, Sim->things().make(Sim->defs().idOf("Things", "Gun_AssaultRifle")));
 		B->StepOnce();
 		B->Submit(colony::ControlPawnCommand{State->Rider});
