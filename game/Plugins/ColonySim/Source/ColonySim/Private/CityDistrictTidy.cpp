@@ -69,8 +69,8 @@ struct TidyKind {
 // On walls. Pipes are where they are; everything else keeps clear of them.
 const TidyKind kTidyWall[] = {
     {"DX_PipeBig", 0, 0.0}, {"DX_PipeV", 0, 0.0}, {"SR_Downpipe", 0, 0.0}, {"DX_WindowS", 1, 0.0}, {"SR_MeterBank", 1, 0.0}, {"DX_BladeSign", 2, 0.4},
-    {"NC_SignBlade", 2, 0.4}, {"NC_SignNeon", 2, 0.4}, {"NC_SignBox", 2, 0.4},
-    {"NC_SignGiant", 1, 0.0}, {"NC_Screen_Giant", 1, 0.0}, {"NC_Screen_Wide", 1, 0.5}, {"NC_Screen_Tall", 1, 0.5}, {"NC_Screen_Blade", 1, 0.5}, {"NC_Screen_Ticker", 1, 0.5}, {"NC_StreetDuct", 5, 0.0},
+    {"NC_SignBlade", 2, 0.4}, {"NC_SignRoofline", 2, 0.4}, {"NC_SignNeon", 2, 0.4}, {"NC_SignBox", 2, 0.4},
+    {"NC_SignGiant", 1, 0.0}, {"NC_Screen_Giant", 1, 0.0}, {"NC_Screen_Wide", 1, 0.5}, {"NC_Screen_Tall", 1, 0.5}, {"NC_Screen_Blade", 1, 0.5}, {"NC_Screen_Ticker", 1, 0.5}, {"NC_StreetDuct", 5, 0.0}, {"NC_WallClutter", 5, 0.4},
     {"RD_Payphone", 2, 0.4}, {"DX_Hood3", 3, 0.0}, {"RD_AC_Unit", 4, 0.35}, {"SR_AC_", 4, 0.35}, {"exterior_aircon", 4, 0.35}, {"DX_Conduit3", 5, 0.0},
     {"DX_WallVent", 6, 0.3}, {"DX_TiePlate", 6, 0.3}, {"DX_BrickPatch", 7, 0.3},
 };
@@ -81,7 +81,10 @@ bool tidyLayer(const std::string& name) {
            tidyStarts(name, "NC_Bridge");
 }
 // And the feet of the towers beside it, for what stands on the ground.
-bool tidyFoot(const std::string& name) { return tidyStarts(name, "NC_WallBase") || tidyStarts(name, "NC_GlassBase") || tidyStarts(name, "NC_WallCore") || tidyStarts(name, "NC_WallLobby") || tidyStarts(name, "NC_GlassLobby"); }
+bool tidyFoot(const std::string& name) {
+    return tidyStarts(name, "NC_WallBase") || tidyStarts(name, "NC_GlassBase") || tidyStarts(name, "NC_WallCore") || tidyStarts(name, "NC_WallLobby") || tidyStarts(name, "NC_GlassLobby") ||
+           tidyStarts(name, "NC_CorpBase") || tidyStarts(name, "NC_CorpLobby") || tidyStarts(name, "NC_MegaBase");
+}
 
 // On the ground. What is in neither list is part of a street, a building or a set piece, and is left alone.
 const TidyKind kTidyGround[] = {
@@ -95,7 +98,7 @@ const TidyKind kTidyGround[] = {
     {"PA_Parterre", 3, 0.8}, {"HG_Hedge", 3, 0.0}, {"ST_Cabinets", 3, 0.6}, {"FU_Heap", 3, 0.8}, {"SR_Scooter", 3, 0.5}, {"RD_BikeRack", 3, 0.6}, {"RD_Vending", 4, 0.6},
     {"RD_Mailbox", 4, 0.6}, {"RD_Cabinet", 4, 0.6}, {"RD_ParkingMeter", 4, 0.5}, {"RD_Hydrant", 4, 0.5}, {"RD_Bin", 4, 0.5}, {"CC_Totem", 4, 0.6}, {"CC_Bollard", 4, 0.0},
     {"RD_Bollard", 4, 0.0}, {"RD_CCTV", 4, 0.6}, {"RD_Trash_Bags", 5, 0.6}, {"RD_", 5, 0.5}, {"UR_Crates", 5, 0.5}, {"SR_Crates", 5, 0.5}, {"SR_GasCage", 5, 0.5},
-    {"NC_StreetLamp", 0, 0.0}, {"NC_DeckPavilion", 1, 0.8}, {"NC_Screen_Projector", 1, 0.8}, {"NC_Screen_Pillar", 2, 0.6}, {"NC_StreetPillar", 2, 0.6}, {"NC_StreetStall", 3, 0.6}, {"NC_StreetSeats", 3, 0.6},
+    {"NC_StreetLamp", 0, 0.0}, {"NC_DeckPavilion", 1, 0.8}, {"NC_Screen_Projector", 1, 0.8}, {"NC_Screen_Pillar", 2, 0.6}, {"NC_StreetPillar", 2, 0.6}, {"NC_StreetPile", 4, 0.6}, {"NC_StreetStall", 3, 0.6}, {"NC_StreetSeats", 3, 0.6},
     {"NC_StreetArcade", 3, 0.6}, {"NC_StreetBooth", 3, 0.6}, {"NC_Screen_Street", 4, 0.6}, {"NC_Street", 4, 0.6},
     // What people put down before their houses: it may stand on or beside anything, but not in the way in.
     {"plastic_monobloc", 7, 0.6}, {"potted_plant", 7, 0.5}, {"pachira", 7, 0.5}, {"anthurium", 7, 0.5}, {"calathea", 7, 0.5}, {"fern_", 7, 0.5}, {"UR_P", 7, 0.6}, {"UR_Weed", 7, 0.5},

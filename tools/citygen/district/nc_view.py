@@ -13,6 +13,10 @@ import random
 import bpy
 from mathutils import Vector
 
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from nc_set import slot_of  # noqa: E402
+
 NEON = {"Red": (1, .03, .02), "Pink": (1, .06, .42), "Amber": (1, .34, .03), "Cyan": (.05, .85, 1), "Blue": (.05, .16, 1), "Green": (.08, 1, .3), "Violet": (.42, .08, 1), "White": (1, .93, .85),
         "Warm": (1, .62, .3), "Cool": (.62, .82, 1), "Teal": (.06, .9, .75)}
 
@@ -25,6 +29,7 @@ ask.add_argument("--samples", type=int, default=48)
 ask.add_argument("--reach", type=float, default=260.0)
 ask.add_argument("--fov", type=float, default=68.0)
 ask.add_argument("--threads", type=int, default=2)
+ask.add_argument("--also", default="/home/user/older", help="a folder with more pieces of the city as NAME.glb")
 ask.add_argument("--older", action="store_true", help="the older city's own pieces as well, in rough colours")
 ask.add_argument("--screens", help="folder of pictures for the screens")
 a = ask.parse_args()
@@ -142,6 +147,18 @@ def material(slot):
         nm = nodes.new("ShaderNodeNormalMap")
         links.new(nor.outputs[0], nm.inputs["Color"])
         links.new(nm.outputs[0], b.inputs["Normal"])
+    elif slot == "OFFICE":
+        import sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import materials
+        bpy.data.materials.remove(m)
+        materials.office_window("OFFICE", 0.0 if a.day else 1.5)
+        m = bpy.data.materials["OFFICE"]
+        m.name = "@OFFICE"
+        for q in m.node_tree.nodes:
+            if q.type == "ATTRIBUTE" and q.attribute_type == "INSTANCER":
+                q.attribute_type = "OBJECT"
+        return m
     elif slot == "LITWIN" and not a.day:
         # The city's own room behind the glass, dealt by the copy.
         import sys
@@ -187,7 +204,7 @@ def material(slot):
         links.new(ramp.outputs[0], b.inputs["Emission Color"]); links.new(amt.outputs[0], b.inputs["Emission Strength"])
         b.inputs["Base Color"].default_value = (.015, .025, .035, 1); b.inputs["Roughness"].default_value = 0.06
     elif slot == "NC_CLEAR":
-        b.inputs["Base Color"].default_value = (.85, .93, .93, 1); b.inputs["Roughness"].default_value = 0.03; b.inputs["Alpha"].default_value = 0.16
+        b.inputs["Base Color"].default_value = (.02, .03, .03, 1); b.inputs["Roughness"].default_value = 0.02; b.inputs["Alpha"].default_value = 0.14
     elif slot.startswith("NC_NEON_") or slot.startswith("NC_STRIP_"):
         c = NEON.get(slot.split("_")[2], (1, 1, 1))
         b.inputs["Base Color"].default_value = (*[.35 + .5 * x for x in c], 1); b.inputs["Roughness"].default_value = 0.25
@@ -224,6 +241,7 @@ def model(name):
     if name in meshes:
         return meshes[name]
     path = os.path.join(a.kit, "pieces", name + ".glb")
+    path = path if os.path.exists(path) else os.path.join(a.also, name + ".glb")
     out = []
     if os.path.exists(path):
         before = set(bpy.data.objects)
@@ -231,7 +249,7 @@ def model(name):
         for o in [o for o in bpy.data.objects if o not in before]:
             if o.type == "MESH":
                 for i, s in enumerate(o.material_slots):
-                    o.data.materials[i] = material(s.material.name)
+                    o.data.materials[i] = material(slot_of(name, s.material.name.split(".")[0]) if "PRINT" in s.material.name else s.material.name)
                 out.append((o.data, o.matrix_world.copy()))
             bpy.data.objects.remove(o)
     elif name in ("DX_Shell", "DX_Roof"):
@@ -282,6 +300,9 @@ def advert(name, parts, turn):
 look = (at - eye).normalized()
 count = 0
 missing = {}
+for key, rows in place["pieces"].items():   # models first: bringing one in gets slower with everything that stands already
+    if any((Vector(r[:3]) - eye).length <= a.reach and ((Vector(r[:3]) - eye).length <= 40 or (Vector(r[:3]) - eye).normalized().dot(look) >= .25) for r in rows):
+        model(key.split("@")[0])
 for key, rows in place["pieces"].items():
     name = key.split("@")[0]
     for r in rows:
@@ -349,7 +370,7 @@ c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces, 
 c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
 scene.render.threads_mode, scene.render.threads = "FIXED", a.threads
 scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.size.split("x"))
-scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.0 if a.day else 1.45
+scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = -0.9 if a.day else 1.45
 # Haze that grows with distance, and glow round what is bright.
 scene.view_layers[0].use_pass_mist = True
 scene.world.mist_settings.start, scene.world.mist_settings.depth = 15, 420

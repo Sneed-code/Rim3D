@@ -154,6 +154,7 @@ struct SignRule {              // hangs on a building's walls
     double each = 0.0;             // again every so many metres up the ring; 0: once
     bool edge = false;             // between two bays, not in the middle of one
     bool once = false;             // one for the whole side, in its middle
+    bool top = false;              // stands on the ledge over the ring (`low` counts from there; `out` below 0: back from the edge)
     std::string light;             // what it throws on the street: a kind of lamp (Light::kind)
     double watts = 40.0;
 };
@@ -175,6 +176,8 @@ struct BuildingRing {
     int cutSteps = 1;
     double deep = 0.4;             // how far its pieces reach back; the solid core starts there
     std::vector<Choice> faces;
+    std::vector<Choice> seams;     // what the columns between the main ones are; none: another of the faces
+    bool braid = false;            // the first two faces by turns, along and up (a lattice of two halves)
     std::string corner;            // stands at every corner, 3 m high, stretched
     double cornerHigh = 0.0;       // or this high, one to a course
     std::string turn;              // the covered walk's bay at a free corner: this name with 0 (corner at its left) or 1
@@ -193,6 +196,7 @@ struct BuildingRule {
     double grow = 0.0;             // its plot grows towards the streets by up to this much on each side
     std::vector<int> finishes;
     bool open = false;             // no roof of its own: the raised floor lies on it
+    bool oneFront = false;         // the same front from bottom to top: rings with the same faces share their main one, and nobody built it otherwise
     double vary = 0.0;             // one stands up to this much taller than the next, as a share of its height
     std::vector<BuildingRing> rings;
     std::vector<Choice> roof;      // what stands on top, in the middle

@@ -38,6 +38,24 @@ anybody else. By day it stays Thalassa.
   very code without Unreal: `advert_view.py`. A new advert = a picture on the sheet and its row.
 - Light: a lamp of kind `neon` takes a colour of the signs (`DistrictSubsystem`), the same place always the same colour.
 
+## Towers: offices and great houses (sneed 2026-12-31: a CBD is office glass or corporate mega towers, not flats)
+
+- Each building in `districts.json` has an outline of its own and one front from foot to top (`oneFront`, `seams` = the columns between,
+  `braid` = a lattice of two halves by turns). `nc_corp_` slab, taper, round, chamfer, brace; `nc_mega_` ziggurat, head, ribs; the older
+  `nc_glass`, `nc_pad`, `nc_sign` between them. `lanterns.py` deals them out of a hand of twelve, so all kinds come. A sign's `out` must be
+  more than the front sticks out.
+- `OFFICE` glass: whole floors of offices drawn behind the pane by the material (`Paper` 8 in `DistrictArtGlowCode`, `office_window` in
+  `materials.py`): ceiling lamps, desks, screens, partitions, people, blinds; a third of the floors burn. UVs are metres from the panel's
+  middle and foot, a storey each 4 m. Costs no models.
+- Metals are the shared sheets without clouds (`calm_metals.py`): spread over a tower, dark clouds read as camouflage.
+
+## Roads, in every district
+
+`M_DistrictRoad` (`DistrictArtRoadCode`; `road()` in `materials.py`): three scans of bitumen and, by the place in the world, older cracked
+stretches, mended squares, trenches with a bead of tar, long cracks and nets of cracks, wheel ruts, oil, gritty gutters, damp, few puddles.
+The strip's width comes as instance number 1 (`DistrictSubsystem`). `ROADPAINT` is the same bitumen with worn paint on it: a crossing or a
+dash is flat, its UVs are metres to its rim, the material frays it.
+
 ## What stands beside and beyond it
 
 - Free plots between towers are yards (`ground:nc_yard`: coolers, pipes, stalls), never a small house squeezed in.
@@ -53,4 +71,6 @@ anybody else. By day it stays Thalassa.
 ## The kit
 
 NC_ pieces by Astra, project files `vfermz/kit` (briefs, reports, contact sheets). `nc_set.py --kit FOLDER` measures them into
-`district_pieces.json`; `nc_view.py` draws a picture without Unreal in about four minutes. Names that can break follow `breaking.md`.
+`district_pieces.json`; `nc_view.py` draws a picture without Unreal in a few minutes, with the city's own
+surfaces when `RIM3D_SCANS` names a folder filled by `get_scans.py`. What breaks how: kinds in `data/city/breaking.json` (`breaking_check.py`);
+the towers of the core stay up (`standing`), the middling ones can fall.

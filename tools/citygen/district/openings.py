@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
 
-GLASS = ("LITWIN", "LITPANE", "PANE", "AV_GLASS", "PANELGLASS", "SR_Glass", "TOWERGLASS")
+GLASS = ("LITWIN", "LITPANE", "PANE", "AV_GLASS", "PANELGLASS", "SR_Glass", "TOWERGLASS", "OFFICE")
 FACES = re.compile(r"DX_(Win|DoorWall|Loggia|Infill)|ST_Face|CC_(Face|ArcadeLobby)|PA_(Face|UnderGlass|UnderHall)|HG_Face|FU_Face")
 JOIN = .13    # panes closer than this are one window with a bar in it
 LEAST = .2    # smaller than this is no window

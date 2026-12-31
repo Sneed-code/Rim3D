@@ -133,25 +133,24 @@ def gutter():
 
 
 def crossing():
-    """One white bar of a crossing, 3.8 m long: thermoplastic two or three millimetres thick, laid by hand in two passes, so its rim is not a ruler's.
-    Where wheels have taken it is the material's work (materials.py, road)."""
-    return painted(-1.9, 1.9, .27, 4)
+    """One white bar of a crossing, 3.8 m long: thermoplastic two or three millimetres thick.
+    Its frayed rim and where wheels have taken it are the material's work (materials.py, road)."""
+    return painted(1.93, .29)
 
 
-def painted(x0, x1, half, seed):
-    r = random.Random(seed)
+def painted(half_x, half_y):
+    """A flat patch of paint. Its UVs are metres to the nearest end and to the nearest side: the material frays the rim by them."""
     m = Mesh()
-    n = (18, 6, 2, 1)[detail.LOD]
-    xs = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
-    side = [(-half + r.uniform(-.012, .012), half + r.uniform(-.012, .012)) for _ in xs]
-    for (a, b), (p, q), (u, v) in zip(zip(xs, xs[1:]), side, side[1:]):
-        m.face([(a, p, .0035), (b, u, .0035), (b, v, .0035), (a, q, .0035)], "ROADPAINT")
+    for i in (-1, 1):
+        for j in (-1, 1):
+            pts = [(0, 0), (i * half_x, 0), (i * half_x, j * half_y), (0, j * half_y)][::i * j]
+            m.face([(x, y, .006) for x, y in pts], "ROADPAINT", uv=[(half_x - abs(x), half_y - abs(y)) for x, y in pts])
     return m
 
 
 def lane_mark():
     """A 3 m dash of white paint on the bitumen."""
-    return painted(-1.5, 1.5, .065, 9)
+    return painted(1.5, .075)
 
 
 def median(end):

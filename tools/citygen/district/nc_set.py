@@ -13,6 +13,10 @@ import math
 import os
 import re
 import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from calm_metals import SHEETS  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOOK = os.path.join(HERE, "../../../data/city/district_pieces.json")
@@ -26,7 +30,12 @@ LYING = ("NC_Screen_Wide", "NC_Screen_Giant", "NC_Screen_Corner")
 SPARE = {"NC_BridgePort", "NC_DeckLift", "NC_EdgeGlass_Round", "NC_EdgeTerrace", "NC_RoofSignFrame", "NC_Screen_Corner", "NC_StreetCables", "NC_StreetGate"}
 
 
+LATER = re.compile(r"NC_(SignBlade_(0[89]|1\d)|SignRoofline|WallClutter|StreetPile)")   # the second lot's lettering has a sheet of its own under the third's name
+
+
 def slot_of(name, slot):
+    if slot == "NC_PRINT3" and LATER.match(name):
+        return "NC_PRINT4"
     if slot in ("NC_SCREEN", "NC_HOLO"):
         return "NC_SCREENW" if name in LYING else "NC_SCREENK" if name == "NC_Screen_Ticker" else "NC_SCREENT"
     return slot
@@ -51,8 +60,9 @@ def pictures(kit, out, used):
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None
     import shutil
-    for f in sorted(glob.glob(os.path.join(kit, "textures", "T_KD_*.jpg"))):
-        if os.path.basename(f)[2:].rsplit("_", 1)[0] in used:
+    for f in sorted(glob.glob(os.path.join(kit, "textures", "T_KD*.jpg"))):
+        kind = os.path.basename(f)[2:].rsplit("_", 1)[0].replace("KDC_", "KD_")
+        if kind in used and not (kind[3:] in SHEETS and f.endswith(("KD_%s_BaseColor.jpg" % kind[3:], "KD_%s_ORM.jpg" % kind[3:]))):
             shutil.copy(f, out)
     for f in sorted(glob.glob(os.path.join(kit, "textures", "T_NC_Print*.png"))):
         Image.open(f).convert("RGB").save(os.path.join(out, os.path.basename(f)[:-4] + ".jpg"), quality=92)

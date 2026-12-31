@@ -18,10 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
 
-BAYS = re.compile(r"DX_(Infill|Window[AB]|Door|Loggia|Louvre|Wall|Entry|Shutter|Shop|Sheet)|(ST|CC|PA|HG|FU|DC)_Face|NC_(Wall|Glass)")
-OPEN = ("LITWIN", "PANE", "LOUVRE", "PANELGLASS", "TOWERGLASS", "VN_ROOFGLASS", "NC_CLEAR")
+BAYS = re.compile(r"DX_(Infill|Window[AB]|Door|Loggia|Louvre|Wall|Entry|Shutter|Shop|Sheet)|(ST|CC|PA|HG|FU|DC)_Face|NC_(Wall|Glass|Corp|Mega(Slab|Slots|Rib|Louvre|Glass|Slope$|Base))")
+OPEN = ("LITWIN", "PANE", "LOUVRE", "PANELGLASS", "TOWERGLASS", "VN_ROOFGLASS", "NC_CLEAR", "OFFICE")
 CELL, LARGEST, STEP = .02, 1.4, .01
-SOFT = {"SHEET": .05, "SHUTTER": .05, "LITWIN": 9, "PANE": 9}    # ribs and glass: such steps are the stuff itself
+SOFT = {"SHEET": .05, "SHUTTER": .05, "LITWIN": 9, "PANE": 9, "OFFICE": 9}    # ribs and glass: such steps are the stuff itself
 BLIND = {
     "NC_GlassPlant": "a machine floor behind louvres", "NC_WallBase_Den": "a bar's closed front, its sign and lamp on it",
     "NC_WallBase_Pier": "a pillar between two shops", "NC_WallBase_Plant": "a machine room at the foot", "NC_WallLobby_Bar": "a bar's front",

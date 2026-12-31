@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import materials  # noqa: E402
 import render  # noqa: E402
 
-GLASS = ("LITWIN", "LITPANE", "PANE", "TOWERGLASS", "PANELGLASS", "AV_GLASS")
+GLASS = ("LITWIN", "LITPANE", "PANE", "TOWERGLASS", "PANELGLASS", "AV_GLASS", "OFFICE")
 CHUNKS = {k: json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../data/city/breaking.json")))["made"][k]["chunk"] for k in
           ("glass", "masonry", "concrete", "metal", "sheet", "wood", "plastic", "pottery", "cloth", "leaf", "tree")}
 

@@ -178,10 +178,10 @@ void hangSigns(Emit& e, const BuildingRing& ring, const std::vector<Side>& sides
             const double wide = s.length / bays;
             const Vec2 a = e.frame().at(s.a.x, s.a.y);
             Emit f(e, Frame(a.x, a.y, e.frame().yaw + s.yaw));
-            for (double up = 0.0; up < high - 1.0; up += r.each > 0.0 ? r.each : high) {
+            for (double up = r.top ? high : 0.0; up < (r.top ? high + 0.5 : high - 1.0); up += r.each > 0.0 ? r.each : high) {
                 for (int b = r.edge ? 1 : 0; b < bays; ++b) {
                     const double foot = z + up + r.low + (r.high - r.low) * rng.unit();
-                    if (!chance(rng, r.share) || foot > z + high || (s.of >= 0 && foot < hidden[s.of])) {
+                    if (!chance(rng, r.share) || foot > z + high + (r.top ? 0.5 : 0.0) || (s.of >= 0 && foot < hidden[s.of])) {
                         continue;
                     }
                     const std::string what = choose(r.what, rng);
@@ -271,7 +271,9 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
                 const bool covered = s.of >= 0 && foot + step <= site.hidden[s.of] + 0.1;
                 for (int b = 0; b < bays && !covered; ++b) {
                     std::string kind = column[static_cast<std::size_t>(b)];  // from bottom to top; here and there somebody built it otherwise
-                    if (!ground && courses > 1 && chance(rng, 0.05)) {
+                    if (ring.braid && ring.faces.size() > 1) {
+                        kind = ring.faces[static_cast<std::size_t>((b + c) % 2)].name;
+                    } else if (!ground && courses > 1 && !rule.oneFront && chance(rng, 0.05)) {
                         kind = choose(ring.faces, rng);
                     }
                     if (b == 0 && turnsLeft) {

@@ -68,15 +68,19 @@ def plan(seed):
                 key = "%s.%s" % (block, name)
                 out = 180 if name[0] == "n" else 0  # its front looks at the avenue
                 if use == "tower":
+                    if not hand:  # dealt, not drawn: every round has offices of all outlines and the great houses between them
+                        hand += ["CorpSlab", "CorpTaper", "CorpRound", "CorpChamfer", "CorpBrace", "MegaZiggurat", "MegaHead", "MegaRibs", "CorpSlab", "GlassTower", "PadTower", "SignTower"]
+                        rng.shuffle(hand)
+                    kind = hand.pop()
                     side = rng.choice([30, 36, 36, 42])
                     deep = rng.choice([30, 36, 42]) if side < 42 else 36
+                    if kind.startswith("Mega"):
+                        side, deep = 42, 36
+                    elif kind == "CorpRound":
+                        side = deep = 36
                     # Against the avenue; what is left lies towards the lanes, under the raised floor.
                     x = qx + (1 if name[1] == "e" else -1) * (QUARTER - side) / 2
                     y = qy + (1 if name[0] == "n" else -1) * (QUARTER - deep) / 2
-                    if not hand:  # dealt, not drawn: every six towers have all four kinds among them
-                        hand += ["GlassTower", "GlassTower", "PadTower", "BlockTower", "BlockTower", "SignTower"]
-                        rng.shuffle(hand)
-                    kind = hand.pop()
                     tall = rng.randrange(44, 74) if ring == 0 else rng.randrange(26, 60)
                     plot(key, kind, x, y, side, deep, out, tall)
                     # The strips left behind and beside it are the tower's yards: no old house squeezes in against its wall.
@@ -97,7 +101,7 @@ def plan(seed):
                     plot(key, "Court", qx, qy, QUARTER, QUARTER, out, 0)
                 elif use == "mid":
                     side = rng.choice([30, 36, 42])
-                    plot(key, rng.choice(["GlassMid", "BlockMid", "BlockMid"]), qx, qy, side, QUARTER if side < 42 else 36, out, rng.randrange(10, 26))
+                    plot(key, rng.choice(["CorpMid", "CorpMid", "CorpStep", "GlassMid", "BlockMid"]), qx, qy, side, QUARTER if side < 42 else 36, out, rng.randrange(10, 26))
                 elif use == "low":
                     plot(key, "BlockMid", qx, qy, QUARTER, 30, out, rng.randrange(5, 9))
                 elif use == "garden":

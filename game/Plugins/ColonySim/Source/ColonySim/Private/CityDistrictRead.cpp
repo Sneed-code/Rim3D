@@ -223,6 +223,7 @@ SignRule readSign(const nlohmann::json& q) {
     s.each = q.value("each", s.each);
     s.edge = q.value("edge", s.edge);
     s.once = q.value("once", s.once);
+    s.top = q.value("top", s.top);
     s.light = q.value("light", s.light);
     s.watts = q.value("watts", s.watts);
     return s;
@@ -240,6 +241,7 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
     b.forecourt = j.value("forecourt", b.forecourt);
     b.vary = std::clamp(j.value("vary", b.vary), 0.0, 0.5);
     b.open = j.value("open", b.open);
+    b.oneFront = j.value("oneFront", b.oneFront);
     b.roof = readChoices(j, "roof");
     b.roofMost = std::clamp(j.value("roofMost", b.roofMost), 0, 40);
     b.roofGreen = readNames(j, "roofGreen");
@@ -264,6 +266,8 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
             g.cutSteps = std::clamp(r.value("cutSteps", g.cutSteps), 1, 8);
             g.deep = r.value("deep", g.deep);
             g.faces = readChoices(r, "faces");
+            g.seams = readChoices(r, "seams");
+            g.braid = r.value("braid", g.braid);
             g.corner = r.value("corner", std::string());
             g.cornerHigh = r.value("cornerHigh", g.cornerHigh);
             g.turn = r.value("turn", std::string());

@@ -1,6 +1,7 @@
 // Streets and open plots of a grand district: rows of trees in grates, lamps with cloth on them, stone beds, shelters, squares.
 // Everything stands in a band along the kerb, so a clear walk is left at the houses (docs/design/city-estates.md).
 #include <cmath>
+#include <vector>
 
 #include "CityDistrictEmit.h"
 
@@ -75,7 +76,7 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
             const Vec2 p = e.frame().at(s, y);
             return s > half + 1.0 && s < len - half - 1.0 && open(s - half - 1.5, y) && open(s + half + 1.5, y) && !packer.gates().covers(p.x, p.y, -1);
         };
-        // The middle: a planted bed where the street is wide enough, or else a broken white line. Crossings at both ends.
+        // The middle: a planted bed where the street is wide enough, or else white lines. Crossings at both ends.
         const double from = kCrossing + 5.0;
         const double to = len - kCrossing - 5.0;
         if (grand && street.width >= kMedianStreet && to - from > 14.0) {
@@ -92,9 +93,15 @@ void dressAvenue(const Street& street, const Input& in, const Rules& rules, cons
                 }
             }
         } else if (street.width >= 9.0 && !track) {
-            for (double s = from; s < to; s += 7.5) {
-                if (near(s, rules.detailRadius * 1.3) && open(s, 0.0)) {
-                    e.piece("AV_LaneMark", s, 0.0, 0.004, rng);
+            // Four lanes: a double line that nobody crosses, and dashes between the lanes of either side.
+            const bool four = street.width >= 13.0;
+            const std::vector<double> lines = four ? std::vector<double>{-0.13, 0.13, -street.width * 0.25, street.width * 0.25} : std::vector<double>{0.0};
+            for (const double y : lines) {
+                const bool whole = four && std::fabs(y) < 1.0;
+                for (double s = from; s < to; s += whole ? 6.0 : 7.5) {
+                    if (near(s, rules.detailRadius * 1.3) && open(s, y)) {
+                        e.piece("AV_LaneMark", s, y, 0.004, rng).sx = whole ? 2.0f : 1.0f;
+                    }
                 }
             }
         }

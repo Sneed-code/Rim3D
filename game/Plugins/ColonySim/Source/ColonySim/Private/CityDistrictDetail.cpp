@@ -52,6 +52,7 @@ constexpr Tier kTiers[] = {
     {"SM_", {0.3f, 0.6f, 1.0f, 1.0f}, {40, 70, 140, 240}},
     // The tower centre. Its walls are always there, their small signs and what stands on the raised floor only near.
     {"NC_SignGiant", {1.0f, 1.0f, 1.0f, 1.0f}, {0, 0, 0, 0}},
+    {"NC_SignRoofline", {0.8f, 1.0f, 1.0f, 1.0f}, {200, 320, 500, 900}},
     {"NC_SignSoft", {0.5f, 0.8f, 1.0f, 1.0f}, {60, 110, 180, 300}},
     {"NC_Sign", {0.6f, 0.8f, 1.0f, 1.0f}, {120, 200, 340, 600}},
     {"NC_Screen_Street", {0.6f, 1.0f, 1.0f, 1.0f}, {60, 110, 200, 320}},
@@ -60,6 +61,7 @@ constexpr Tier kTiers[] = {
     {"NC_StreetLamp", {1.0f, 1.0f, 1.0f, 1.0f}, {110, 180, 300, 480}},
     {"NC_StreetDuct", {0.6f, 1.0f, 1.0f, 1.0f}, {60, 110, 190, 320}},
     {"NC_Street", {0.7f, 1.0f, 1.0f, 1.0f}, {50, 80, 150, 240}},
+    {"NC_WallClutter", {0.6f, 1.0f, 1.0f, 1.0f}, {60, 110, 190, 320}},
     {"NC_DeckPavilion", {1.0f, 1.0f, 1.0f, 1.0f}, {150, 240, 400, 0}},
     {"NC_DeckEdge", {1.0f, 1.0f, 1.0f, 1.0f}, {150, 240, 400, 0}},
     {"NC_Edge", {1.0f, 1.0f, 1.0f, 1.0f}, {300, 450, 700, 0}},

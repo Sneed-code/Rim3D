@@ -250,7 +250,25 @@ void storyLooks(std::vector<StoryHouse>& houses, const Rules& rules, const Packe
             }
             std::vector<Choice> left = storyWithout(faces, theirs, false);
             left = left.empty() ? storyWithout(faces, {}, false) : left;
+            std::size_t like = r;  // the ring below this one with the same faces
+            for (std::size_t q = 0; q < r && like == r && h.rule->oneFront; ++q) {
+                const std::vector<Choice>& those = h.rule->rings[q].faces;
+                if (std::equal(faces.begin(), faces.end(), those.begin(), those.end(), [](const Choice& a, const Choice& b) { return a.name == b.name; })) {
+                    like = q;
+                }
+            }
+            if (like < r) {
+                const std::string main = s.mains[like];
+                const std::string accent = s.accents[like];
+                s.mains.push_back(main);
+                s.accents.push_back(accent);
+                continue;
+            }
             s.mains.push_back(choose(left.empty() ? faces : left, rng));
+            if (h.rule != nullptr && !h.rule->rings[r].seams.empty()) {
+                s.accents.push_back(choose(h.rule->rings[r].seams, rng));
+                continue;
+            }
             const std::vector<Choice> rest = storyWithout(faces, {s.mains.back()}, r > 0 || rings == 1);
             s.accents.push_back(rest.empty() ? s.mains.back() : choose(rest, rng));
         }

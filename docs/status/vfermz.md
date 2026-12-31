@@ -1,6 +1,6 @@
 # vfermz: The Lanterns, Thalassa's night centre (2026-12-31)
 
-A tenth district, built in the cloud on uq3bue; **no PR, never compiled or seen in Unreal**. Design and rules: [city-layers.md](../design/city-layers.md).
+A tenth district, built in the cloud on uq3bue, and **iokg7y (the city can be broken) is joined in**, so this branch replaces both; **no PR, never compiled or seen in Unreal**. Design and rules: [city-layers.md](../design/city-layers.md).
 
 - **Where**: tile 76,29 beside Highgarden and the Stacks, on the Coast Highway and the railway. Nothing that was there is gone; the city is one tile bigger.
 - **Two levels**: nine blocks of towers with a raised floor for people on foot at 9 m, nine stairs and nine moving stairs, bridges between towers. The raised floor is the map's
@@ -26,5 +26,13 @@ already (puddles in the material), nothing new was made for it.
 
 Joining: `Rules`, `SignRule`, `Character::bridge` (now a list) in `CityDistrict.h`; `districts.json`, `district_pieces.json`, `district_materials.json`, `district_files.json` have new rows.
 
-With **iokg7y** (the city can be broken) two files clash, both sides are kept: in `DistrictArtCommandlet.cpp` one new function each at the same place, in `district_files.json` the new rows of both.
-Its fallen-piece table has not seen the `NC_` pieces: run its check for new city pieces after joining. Tests that count districts now say ten.
+**Second pass the same night** (sneed: more detail, realistic roads, office towers or corporate mega towers in a CBD, no blocky shapes):
+
+- **Towers**: twelve kinds instead of four. Office towers of glass (slab, stepped, round, chamfered, braced) with rooms behind the panes, and mega structures (ziggurat, one with a head, one of ribs).
+  An office tower keeps one front from foot to top (`oneFront`, `seams`, `braid` in `BuildingRing`/`BuildingRule`); letters stand on ledges (`top` in `SignRule`).
+- **Roads, in the whole city**: `M_DistrictRoad`: coarse bitumen, patches, tar, cracks, ruts, oil, a gritty gutter, worn paint (`materials.py` `road`, the same sums in `DistrictArtRoadCode`). The strip's
+  width goes to the material as instance data 1. Lanes and crossings are flat paint now, not raised plates. Two more free scans (asphalt_pit_lane, asphalt_track).
+- **Metal**: calmer sheets for the large panels (`T_KDC_`, `calm_metals.py`), as the first ones looked like camouflage from afar.
+- **Astra, high effort**: office and mega pieces, more signs, wall clutter, street piles, and a finer rebuild of the older street pieces.
+- **Breaking**: every new piece has its kind in `breaking.json`; the giant towers of the middle stand on as wholes.
+

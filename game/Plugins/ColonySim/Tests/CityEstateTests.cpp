@@ -160,7 +160,7 @@ TEST_CASE("a tall building has no gaps: its bays fill every side of every course
         std::size_t narrow = 0;
         for (const auto& [key, list] : s.out.pieces) {
             const std::string mesh = estateMesh(key);
-            const bool tower = mesh.rfind("NC_Glass", 0) == 0 || mesh.rfind("NC_WallBlock", 0) == 0;  // the bays of the tower centre
+            const bool tower = mesh.rfind("NC_Glass", 0) == 0 || mesh.rfind("NC_WallBlock", 0) == 0 || (mesh.rfind("NC_Corp", 0) == 0 && mesh.rfind("NC_CorpBase", 0) != 0) || mesh.rfind("NC_Mega", 0) == 0;  // the bays of the tower centre
             if (mesh.find("_Face") == std::string::npos && !tower) {
                 continue;
             }
@@ -179,6 +179,35 @@ TEST_CASE("a tall building has no gaps: its bays fill every side of every course
         }
         CHECK(faces > 400);
     }
+}
+
+TEST_CASE("an office tower keeps one front from its foot to its top") {
+    int towers = 0;
+    std::set<std::string> kinds;
+    for (const auto& [name, s] : estateScenes()) {
+        for (const Block& b : s.out.blocks) {
+            const auto plot = std::find_if(s.in.plots.begin(), s.in.plots.end(), [&](const Plot& p) { return p.id == b.id; });
+            const auto named = plot == s.in.plots.end() ? s.rules.character.plots.end() : s.rules.character.plots.find(plot->type);
+            const auto rule = named == s.rules.character.plots.end() ? s.rules.buildings.end() : s.rules.buildings.find(named->second);
+            if (rule == s.rules.buildings.end() || !rule->second.oneFront) {
+                continue;
+            }
+            ++towers;
+            kinds.insert(rule->first);
+            const std::vector<BuildingRing>& rings = rule->second.rings;
+            ESTATE_NEED(b.story.mains.size() == rings.size())
+            for (std::size_t i = 0; i < rings.size(); ++i) {
+                for (std::size_t k = i + 1; k < rings.size(); ++k) {
+                    if (std::equal(rings[i].faces.begin(), rings[i].faces.end(), rings[k].faces.begin(), rings[k].faces.end(), [](const Choice& p, const Choice& q) { return p.name == q.name; })) {
+                        CHECK(b.story.mains[i] == b.story.mains[k]);
+                        CHECK(b.story.accents[i] == b.story.accents[k]);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(towers > 12);
+    CHECK(kinds.size() > 6);  // offices of many outlines, not one again and again
 }
 
 TEST_CASE("every district is ground to walk on, with people in it, and its places can be reached") {

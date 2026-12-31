@@ -1,21 +1,14 @@
 {
  "ASPHALT": {
-  "dark": 0.6,
-  "grime": null,
-  "kind": "ground",
-  "mix": 0.0,
+  "fresh": "asphalt_track",
+  "kind": "road",
+  "mean": 0.05,
   "name": "ASPHALT",
+  "paint": 0.0,
   "second": "asphalt_02",
-  "sid": "worn_asphalt",
-  "slabs": null,
-  "tile": 4.5,
-  "tint": null,
-  "under": [
-   0.8,
-   0.72,
-   0.6
-  ],
-  "wet": 0.6
+  "sid": "asphalt_pit_lane",
+  "tile": 2.0,
+  "wet": 0.5
  },
  "AV_GLASS": {
   "colour": [
@@ -1047,27 +1040,40 @@
   "worn": 0.5
  },
  "KD_Aluminium": {
-  "diff": "T_KD_Aluminium_BaseColor.jpg",
+  "diff": "T_KDC_Aluminium_BaseColor.jpg",
   "emissive": null,
   "kind": "picture_mat",
   "live": false,
   "metal": true,
   "name": "KD_Aluminium",
   "nor": "T_KD_Aluminium_Normal.jpg",
-  "orm": "T_KD_Aluminium_ORM.jpg",
+  "orm": "T_KDC_Aluminium_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "KD_BlackStone": {
+  "diff": "T_KDC_BlackStone_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "KD_BlackStone",
+  "nor": "T_KD_BlackStone_Normal.jpg",
+  "orm": "T_KDC_BlackStone_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
  },
  "KD_Bronze": {
-  "diff": "T_KD_Bronze_BaseColor.jpg",
+  "diff": "T_KDC_Bronze_BaseColor.jpg",
   "emissive": null,
   "kind": "picture_mat",
   "live": false,
   "metal": true,
   "name": "KD_Bronze",
   "nor": "T_KD_Bronze_Normal.jpg",
-  "orm": "T_KD_Bronze_ORM.jpg",
+  "orm": "T_KDC_Bronze_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
@@ -1177,14 +1183,14 @@
   "spec": 0.5
  },
  "KD_Galvanised": {
-  "diff": "T_KD_Galvanised_BaseColor.jpg",
+  "diff": "T_KDC_Galvanised_BaseColor.jpg",
   "emissive": null,
   "kind": "picture_mat",
   "live": false,
   "metal": true,
   "name": "KD_Galvanised",
   "nor": "T_KD_Galvanised_Normal.jpg",
-  "orm": "T_KD_Galvanised_ORM.jpg",
+  "orm": "T_KDC_Galvanised_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
@@ -1198,6 +1204,19 @@
   "name": "KD_Glaze",
   "nor": "T_KD_Glaze_Normal.jpg",
   "orm": "T_KD_Glaze_ORM.jpg",
+  "power": 1.0,
+  "sheet": false,
+  "spec": 0.5
+ },
+ "KD_Granite": {
+  "diff": "T_KD_Granite_BaseColor.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": true,
+  "name": "KD_Granite",
+  "nor": "T_KD_Granite_Normal.jpg",
+  "orm": "T_KD_Granite_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
@@ -1255,14 +1274,14 @@
   "spec": 0.5
  },
  "KD_PlateDark": {
-  "diff": "T_KD_PlateDark_BaseColor.jpg",
+  "diff": "T_KDC_PlateDark_BaseColor.jpg",
   "emissive": null,
   "kind": "picture_mat",
   "live": false,
   "metal": true,
   "name": "KD_PlateDark",
   "nor": "T_KD_PlateDark_Normal.jpg",
-  "orm": "T_KD_PlateDark_ORM.jpg",
+  "orm": "T_KDC_PlateDark_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
@@ -1333,14 +1352,14 @@
   "spec": 0.5
  },
  "KD_SteelBrushed": {
-  "diff": "T_KD_SteelBrushed_BaseColor.jpg",
+  "diff": "T_KDC_SteelBrushed_BaseColor.jpg",
   "emissive": null,
   "kind": "picture_mat",
   "live": false,
   "metal": true,
   "name": "KD_SteelBrushed",
   "nor": "T_KD_SteelBrushed_Normal.jpg",
-  "orm": "T_KD_SteelBrushed_ORM.jpg",
+  "orm": "T_KDC_SteelBrushed_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
@@ -1372,14 +1391,14 @@
   "spec": 0.5
  },
  "KD_Titanium": {
-  "diff": "T_KD_Titanium_BaseColor.jpg",
+  "diff": "T_KDC_Titanium_BaseColor.jpg",
   "emissive": null,
   "kind": "picture_mat",
   "live": false,
   "metal": true,
   "name": "KD_Titanium",
   "nor": "T_KD_Titanium_Normal.jpg",
-  "orm": "T_KD_Titanium_ORM.jpg",
+  "orm": "T_KDC_Titanium_ORM.jpg",
   "power": 1.0,
   "sheet": false,
   "spec": 0.5
@@ -1473,7 +1492,7 @@
    0.72,
    0.6
   ],
-  "wet": 0.8
+  "wet": 0.44999999999999996
  },
  "LANTERN": {
   "colour": [
@@ -1749,6 +1768,19 @@
   "sheet": false,
   "spec": 0.5
  },
+ "NC_PRINT4": {
+  "diff": "T_NC_Print4_BaseColor.jpg",
+  "emissive": "T_NC_Print4_Emissive.jpg",
+  "kind": "picture_mat",
+  "live": false,
+  "metal": false,
+  "name": "NC_PRINT4",
+  "nor": "T_KD_PowderCoat_Normal.jpg",
+  "orm": "T_KD_PowderCoat_ORM.jpg",
+  "power": 3.5,
+  "sheet": false,
+  "spec": 0.5
+ },
  "NC_SCREENK": {
   "calm": 0,
   "cols": 1,
@@ -1857,6 +1889,11 @@
   "spec": 0.5,
   "trans": 0.6
  },
+ "OFFICE": {
+  "kind": "office_window",
+  "name": "OFFICE",
+  "strength": 1.2
+ },
  "PAINTWOOD": {
   "base": false,
   "grime": 0.5,
@@ -1915,7 +1952,7 @@
    0.72,
    0.6
   ],
-  "wet": 0.6
+  "wet": 0.39999999999999997
  },
  "PA_LAWN": {
   "dark": 0.75,
@@ -2557,6 +2594,17 @@
    0.57
   ],
   "worn": 0.5
+ },
+ "ROADPAINT": {
+  "fresh": "asphalt_track",
+  "kind": "road",
+  "mean": 0.05,
+  "name": "ROADPAINT",
+  "paint": 1.0,
+  "second": "asphalt_02",
+  "sid": "asphalt_pit_lane",
+  "tile": 2.0,
+  "wet": 0.5
  },
  "ROOF": {
   "base": false,

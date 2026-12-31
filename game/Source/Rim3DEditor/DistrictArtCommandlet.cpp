@@ -728,7 +728,7 @@ namespace
 		"float2 bumpA = Texture2DSample(Nor, NorSampler, a).rg * 2.0 - 1.0; float2 bumpB = Texture2DSample(Nor, NorSampler, b).rg * 2.0 - 1.0;\n"
 		"bumpB = float2(bumpB.x * 0.829 - bumpB.y * 0.559, bumpB.x * 0.559 + bumpB.y * 0.829); float2 slope = lerp(bumpA, bumpB, take) * 1.5;\n"
 		"float grain = grit / max(Mean, 0.01);\n"
-		"float3 c = float3(0.105, 0.105, 0.108) * lerp(0.35, 1.75, saturate(grain * 0.5));\n"
+		"float3 c = float3(0.078, 0.078, 0.081) * clamp(1.0 + (grain - 1.0) * 1.9, 0.12, 3.2);\n"
 		"c *= 0.78 + 0.44 * Noise.Rough(g * 0.17 + 3.0);\n"
 		// Older stretches, bleached and cracked, end in a straight seam where the paver stopped.
 		"float2 field = float2(p.x / 31.0, p.y / 27.0); float age = Noise.Hash(float3(floor(field), 2.0));\n"
@@ -760,12 +760,12 @@ namespace
 		"float sealed = step(0.56, Noise.Value(g * 0.05 + 2.0));\n"
 		"float long_ = (1.0 - smoothstep(0.003, 0.009 + fw, far + 0.012 * (Noise.Rough(float3(p.xy * 9.0, 3.0)) - 0.35))) * saturate(0.016 / (0.009 + fw)) * where;\n"
 		"bead = max(bead, (1.0 - smoothstep(0.028, 0.045 + fw, far + 0.03 * (Noise.Rough(float3(p.xy * 4.0, 3.0)) - 0.5))) * where * sealed);\n"
-		"float tired = smoothstep(0.55, 0.64, Noise.Rough(g * 0.27 + 15.0) + 0.05 * rut) * (1.0 - cut); float net = 0.0;\n"
+		"float tired = smoothstep(0.55, 0.64, Noise.Rough(g * 0.27 + 15.0) + 0.05 * rut) * (1.0 - cut); float net = 0.0; float spread = Noise.Rough(float3(p.xy * 5.0, 17.0));\n"
 		"if (tired > 0.0 && fw < 0.08) {\n"
 		"  float2 v = (p.xy + wander * 0.16) / 0.21; float2 vi = floor(v); float one = 9.0; float two = 9.0;\n"
 		"  for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) { float2 o = float2(x, y); float2 r = o + float2(Noise.Hash(float3(vi + o, 3.0)), Noise.Hash(float3(vi + o, 4.0))) - (v - vi);\n"
 		"    float l = length(r); if (l < one) { two = one; one = l; } else if (l < two) { two = l; } } }\n"
-		"  net = (1.0 - smoothstep(0.02, 0.07 + fw * 5.0, two - one)) * saturate(0.03 / (0.02 + fw)) * tired;\n"
+		"  net = (1.0 - smoothstep(0.1 * spread - 0.03, 0.02 + 0.12 * spread + fw * 5.0, two - one)) * smoothstep(0.3, 0.42, spread) * saturate(0.03 / (0.02 + fw)) * tired;\n"
 		"}\n"
 		"float crack = max(long_ * (1.0 - bead), net);\n"
 		// The gutter: grit and washed-down dirt, longest wet.
@@ -774,17 +774,17 @@ namespace
 		// The paint: thermoplastic a few millimetres thick, dirty, thinnest where the chippings stand highest.
 		"if (Paint > 0.5) {\n"
 		"  float hold = Noise.Rough(float3(p.xy * 1.1, 12.0)) * 0.62 + Noise.Rough(float3(p.xy * 7.0, 13.0)) * 0.38 + 0.12 * (1.0 - grain);\n"
-		"  float keep = smoothstep(0.41, 0.47, hold) * (1.0 - crack) * (1.0 - 0.7 * smoothstep(0.62, 0.7, Noise.Rough(float3(p.xy * 0.45, 14.0))));\n"
+		"  float rim = min(UV.x, 1.0 - UV.y) - 0.03 * Noise.Rough(float3(p.xy * 14.0, 16.0)); float keep = smoothstep(0.0, 0.006 + fw, rim) * smoothstep(0.41, 0.47, hold - 0.05 * saturate(1.0 - rim / 0.06)) * (1.0 - crack) * (1.0 - 0.7 * smoothstep(0.62, 0.7, Noise.Rough(float3(p.xy * 0.45, 14.0))));\n"
 		"  float3 white = float3(0.5, 0.49, 0.45) * (0.72 + 0.3 * Noise.Rough(float3(p.xy * 2.4, 15.0))) * lerp(0.82, 1.08, saturate(grain * 0.5));\n"
-		"  c = lerp(c, white, keep); rough = lerp(rough, 0.62, keep * 0.7); lift += keep * 0.003; bead *= 1.0 - keep; slope *= 1.0 - 0.35 * keep;\n"
+		"  c = lerp(c, white, keep); rough = lerp(rough, 0.62, keep * 0.7); lift += keep * 0.0015; bead *= 1.0 - keep; slope *= 1.0 - 0.35 * keep;\n"
 		"}\n"
 		"c = lerp(c, float3(0.011, 0.011, 0.012), bead * 0.92); rough = lerp(rough, 0.33, bead * 0.85); slope *= 1.0 - 0.6 * bead;\n"
 		"c *= 1.0 - 0.85 * crack; rough = lerp(rough, 0.95, crack);\n"
 		"lift += bead * 0.004 - crack * 0.008;\n"
 		// Rain: a damp film in broad soft patches, standing water only in ruts, tired spots and along the kerb.
 		"float low = Noise.Rough(g * 0.23 + 40.0) * 0.7 + Noise.Rough(g * 0.9 + 44.0) * 0.3 + 0.05 * rut + 0.10 * edge - 0.05 * (grain - 1.0) - lift * 4.0;\n"
-		"float damp = smoothstep(0.62 - 0.3 * Wet, 0.74 - 0.3 * Wet, low); float pool = smoothstep(0.685 - 0.13 * Wet, 0.7 - 0.13 * Wet, low);\n"
-		"c *= lerp(1.0, 0.5, damp); rough = lerp(rough, rough * 0.55, damp); c *= lerp(1.0, 0.62, pool);\n"
+		"float damp = smoothstep(0.62 - 0.3 * Wet, 0.74 - 0.3 * Wet, low); float pool = smoothstep(0.735 - 0.13 * Wet, 0.75 - 0.13 * Wet, low);\n"
+		"c *= lerp(1.0, 0.5, damp); rough = lerp(rough, rough * 0.68, damp); c *= lerp(1.0, 0.62, pool);\n"
 		"float3 n = float3(slope.x, -slope.y, 0.0) * (1.0 - 0.45 * damp) + float3(0, 0, 1);\n"
 		"#if PIXELSHADER\n"
 		"  float3 px = ddx(p); float3 py = ddy(p); float3 rx = cross(py, float3(0, 0, 1)); float3 ry = cross(float3(0, 0, 1), px); float det = dot(px, rx);\n"
@@ -828,7 +828,7 @@ namespace
 
 	// Everything that glows. Cells above 0: a tower's panes in the UVs, some of them lit. Paper says what else it is:
 	// 1 paper lantern, 2 bellied lamp pane, 3 round lamp glass or bulb, 4 light panel, 5 a window with a room behind it, 6 a clock's dial.
-	// The sums are those of materials.py (tower_glass, lamp_glass, light_panel, lit_window, hall_window, dial_glass). UVs come from glTF: up is 1 - y.
+	// The sums are those of materials.py (tower_glass, lamp_glass, light_panel, lit_window, hall_window, office_window, dial_glass). UVs come from glTF: up is 1 - y.
 	const TCHAR* const DistrictArtGlowCode = TEXT(
 		DISTRICT_ART_NOISE
 		"float on = 1.0;\n"
@@ -859,6 +859,54 @@ namespace
 		"  if (kind > 0.25 && kind < 0.8 && abs(f.x) > 0.13 + 0.2 * part) { day = lerp(float3(0.8, 0.76, 0.68), dyed[(int)(part * 5.99)], 0.5) * (0.18 + 0.08 * sin(f.x * 90.0) * saturate(2.0 - 60.0 * fwidth(at.x))); }\n"
 		"  if (kind < 0.25 && f.y > 0.22 * part - 0.12) { day = float3(0.24, 0.22, 0.19); }\n"
 		"  base = lerp(float3(0.03, 0.035, 0.04), day, hole * step(0.02, abs(f.x)));\n"
+		"}\n"
+		// Offices behind a tower's glass (materials.py, office_window): at is metres, sideways from the panel's middle and up from its foot, a storey each 4 m.
+		// Whole floors burn or parts of them, each with its own light; ceiling lamps in rows, columns every 6 m, desks with screens, partitions, a core
+		// wall with doors, somebody standing about, blinds. Floors are numbered by their height in the world, so a storey agrees all round the tower,
+		// and rooms by their place along the front (no pane hangs quite straight, so its direction is rounded first).
+		"else if (Paper > 7.5) {\n"
+		"  float3 across = cross(face, float3(0, 0, 1)); float3 look = -normalize(View); float3 d = float3(dot(look, across) + 1e-5, look.z + 1e-5, abs(dot(look, face)) + 0.03);\n"
+		"  float y0 = at.y - 4.0 * floor(at.y / 4.0); float storey = floor((p.z - y0) / 4.0 + 0.63); float turn = round(atan2(face.y, face.x) * 12.7324) / 12.7324; float x0 = p.x * sin(turn) - p.y * cos(turn); float slip = x0 - at.x;\n"
+		"  float house = floor(Tone * 199.0) + 0.5; float h1 = Noise.Hash(float3(storey, house, 1.0)); float h2 = Noise.Hash(float3(storey, house, 2.0)); float h3 = Noise.Hash(float3(storey, house, 3.0));\n"
+		"  float deep = 5.5 + 5.0 * h2; float tz = ((d.y > 0.0 ? 3.15 : 0.0) - y0) / d.y; float tw = deep / d.z; float t = min(tz, tw);\n"
+		"  float wallAt = (d.x > 0.0 ? ceil((at.x + 3.0) / 6.0) : floor((at.x + 3.0) / 6.0)) * 6.0 - 3.0; float ts = (wallAt - at.x) / d.x;\n"
+		"  float field = floor((slip + 6.0 * floor((at.x + 3.0) / 6.0)) / 6.0 + 0.137); float post = field + step(0.0, d.x); bool rim = frac(post * 0.5) < 0.25;\n"
+		"  bool part = ts < t && (rim || Noise.Hash(float3(post, storey, 4.0)) < 0.25); if (part) { t = ts; }\n"
+		"  float3 hit = float3(at.x, y0, 0.0) + d * t; float zone = floor(field * 0.5);\n"
+		"  float hz = Noise.Hash(float3(zone, storey, house)); float burn = h1 < 0.26 ? 0.75 + 0.35 * hz : (hz < 0.24 ? 0.55 + 0.5 * h3 : 0.0);\n"
+		"  float fine = saturate(1.6 - 6.0 * max(fwidth(at.x), fwidth(at.y))); float glow = 0.0; float skin = 0.5; float3 stain = 1.0;\n"
+		"  float3 tenant[6] = {float3(0.9, 0.88, 0.84), float3(0.35, 0.5, 0.62), float3(0.72, 0.3, 0.2), float3(0.86, 0.68, 0.4), float3(0.4, 0.52, 0.42), float3(0.8, 0.8, 0.86)}; float3 own = tenant[(int)(h3 * 5.99)];\n"
+		"  if (part) { skin = hit.y < 1.0 ? 0.42 : 0.6; stain = lerp(1.0, own, 0.5); if (frac(hit.z / 1.2) < 0.05) { skin = 0.2; } }\n"
+		"  else if (tz < tw && d.y > 0.0) {\n"
+		"    float2 cell = h2 < 0.5 ? float2(1.5, 2.4) : float2(3.0, 1.5); float2 q = frac(float2(hit.x + 0.75, hit.z + 0.3) / cell); float2 lamp = h2 < 0.5 ? float2(0.16, 0.74) : float2(0.62, 0.1);\n"
+		"    float in_ = step(abs(q.x - 0.5), lamp.x * 0.5) * step(abs(q.y - 0.5), lamp.y * 0.5) * step(0.09, Noise.Hash(float3(floor(float2(hit.x + 0.75, hit.z + 0.3) / cell), storey)));\n"
+		"    glow = lerp(lamp.x * lamp.y, in_, fine) * 3.0; skin = 0.4 - 0.1 * fine * step(min(frac(hit.x / 0.6), frac(hit.z / 0.6)), 0.04);\n"
+		"  } else if (tz < tw) { skin = 0.13 + 0.05 * step(0.5, frac((floor(hit.x / 0.6) + floor(hit.z / 0.6)) * 0.5)); }\n"
+		"  else {\n"
+		"    float bay = floor((hit.x + slip) / 3.0); float hb = Noise.Hash(float3(bay, storey, 7.0)); float bx = frac((hit.x + slip) / 3.0) * 3.0; skin = 0.55; stain = own;\n"
+		"    if (hb < 0.3 && abs(bx - 1.5) < 0.55 && hit.y < 2.2) { skin = abs(bx - 1.5) > 0.49 ? 0.8 : 0.16; }\n"
+		"    else if (hb < 0.52 && bx > 0.4 && bx < 2.6 && hit.y < 2.1) { skin = 0.12 + 0.5 * Noise.Hash(float3(floor(bx / 0.13), floor(hit.y / 0.35), hb * 50.0)); if (frac(hit.y / 0.35) < 0.1) { skin = 0.1; } }\n"
+		"    else if (hb > 0.86 && abs(bx - 1.5) < 1.0 && abs(hit.y - 1.6) < 0.55) { glow = 0.9 * fine; stain = float3(0.35, 0.75, 1.0); }\n"
+		"  }\n"
+		// What stands in the room, nearest last: desks and screens, people, the columns behind the glass.
+		"  float dim = 1.0 / (1.0 + 0.012 * hit.z * hit.z);\n"
+		"  for (int k = 1; k >= 0; k--) {\n"
+		"    float w = 1.7 + 2.3 * k; if (w / d.z > t) { continue; } float2 q = float2(at.x, y0) + d.xy * w / d.z; float cell = floor((q.x + slip) / 1.7); float hd = Noise.Hash(float3(cell, storey, 9.0 + k)); float2 f = float2(frac((q.x + slip) / 1.7) * 1.7 - 0.85, q.y);\n"
+		"    if (h2 > 0.82 || hd > 0.8) { continue; }\n"
+		"    if (f.y < 0.76 && (f.y > 0.7 || abs(f.x) > 0.78 || f.y < 0.62 && abs(f.x - 0.4) < 0.24)) { skin = f.y > 0.7 ? 0.55 : 0.2; glow = 0.0; stain = 1.0; }\n"
+		"    if (abs(f.x + 0.12) < 0.32 && abs(f.y - 1.06) < 0.19) { bool edge = abs(f.x + 0.12) > 0.3 || abs(f.y - 1.06) > 0.17; skin = 0.05; glow = edge || hd > 0.45 ? 0.0 : 0.7; stain = hd < 0.2 ? float3(0.5, 0.75, 1.0) : float3(0.8, 0.9, 1.0); }\n"
+		"    if (hd > 0.55 && hd < 0.72 && length(float2((f.x - 0.42) / 0.25, (f.y - 0.72) / 0.42)) < 1.0) { skin = 0.07; glow = 0.0; stain = 1.0; }\n"
+		"  }\n"
+		"  { float w = 1.05; float2 q = float2(at.x, y0) + d.xy * w / d.z; float hp = Noise.Hash(float3(floor((q.x + slip) / 5.0), storey, 12.0)); float fx = frac((q.x + slip) / 5.0) * 5.0 - 1.0 - 3.0 * frac(hp * 37.0);\n"
+		"    if (hp < 0.2 && w / d.z < t && (length(float2(fx / 0.24, (q.y - 1.12) / 0.42)) < 1.0 || length(float2(fx, q.y - 1.66)) < 0.115 || (abs(abs(fx) - 0.09) < 0.075 && q.y < 0.95 && q.y > 0.0))) { skin = 0.09 + 0.2 * step(1.5, q.y); glow = 0.0; stain = lerp(float3(1.0, 0.8, 0.65), own, step(q.y, 1.5)); }\n"
+		"    float2 c = float2(at.x, y0) + d.xy * 0.75 / d.z; float col = abs(abs(frac((c.x + 3.0) / 6.0) - 0.5) - 0.5) * 6.0; if (col < 0.28 && 0.75 / d.z < t) { skin = 0.5 * sqrt(saturate(1.0 - col * col / 0.09)) + 0.08; glow = 0.0; stain = 1.0; } }\n"
+		"  float hs = Noise.Hash(float3(floor((x0 + 60.0) / 1.5), storey, 14.0)); float shut = step(hs, 0.3) * step(3.15 - 2.6 * frac(hs * 31.0), y0);\n"
+		"  float3 lampHue = h3 < 0.55 ? float3(0.86, 0.94, 1.0) : (h3 < 0.86 ? float3(1.0, 0.86, 0.66) : (h3 < 0.95 ? float3(1.0, 0.66, 0.36) : float3(0.55, 1.0, 0.86)));\n"
+		// Coated glass: every tower its own tint, so a dark floor is blue, bronze or grey and never black paper.
+		"  float3 coat = Tone < 0.3 ? float3(0.72, 0.88, 1.0) : (Tone < 0.5 ? float3(0.7, 1.0, 0.93) : (Tone < 0.72 ? float3(0.92, 0.94, 0.96) : float3(1.0, 0.82, 0.62)));\n"
+		"  float3 seen = stain * (skin * dim * 0.36 + glow); seen = lerp(seen, float3(0.5, 0.48, 0.44) * (0.5 + 0.3 * y0 / 3.15), shut * 0.85);\n"
+		"  hue = seen * lampHue * coat; shade = 1.0; bright = burn * step(-0.5, Lit); base = lerp(stain * skin, float3(0.6, 0.58, 0.54), shut) * coat * 0.34 / (1.0 + 0.16 * hit.z * hit.z * (1.0 - shut));\n"
+		"  base = max(base, coat * float3(0.012, 0.014, 0.018)); film = 0.35 * smoothstep(0.5, 0.8, Noise.Rough(p * float3(1.7, 1.7, 0.25)));\n"
 		"}\n"
 		// Panes of a shed or a works, from the place in the world: through dust into a dim hall with posts, stacked goods and the
 		// daylight of the windows on its far side. What gets finer than a pixel melts into its mean.
@@ -1010,6 +1058,7 @@ namespace
 		Code.Scalar(TEXT("UseLit"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
 		Code.Data(TEXT("Lit"), 2, 1.0f);
+		Code.Data(TEXT("Tone"), 3, 0.5f);
 		Code.Night();
 		Code.Output(TEXT("OutBase"), CMOT_Float3);
 		Code.Output(TEXT("OutRough"), CMOT_Float1);
@@ -1506,7 +1555,7 @@ namespace
 	{
 		const FString Kind = Row.GetStringField(TEXT("kind"));
 		const bool bLamp = Kind == TEXT("lamp_glass");
-		const bool bGlow = bLamp || Kind == TEXT("lit_window") || Kind == TEXT("tower_glass") || Kind == TEXT("hall_window") || Kind == TEXT("dial_glass") || Kind == TEXT("glow") || Kind == TEXT("flame") || Kind == TEXT("light_panel");
+		const bool bGlow = bLamp || Kind == TEXT("lit_window") || Kind == TEXT("tower_glass") || Kind == TEXT("hall_window") || Kind == TEXT("office_window") || Kind == TEXT("dial_glass") || Kind == TEXT("glow") || Kind == TEXT("flame") || Kind == TEXT("light_panel");
 		const bool bMist = Kind == TEXT("steam") || Kind == TEXT("mist_bank");
 		const bool bGlass = Kind == TEXT("clear_glass");
 		UMaterial* const Master = bGlass ? Look.Glass : bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : Look.Surface));
@@ -1527,7 +1576,7 @@ namespace
 			Set(TEXT("UseLit"), 1.0f);
 			double Paper = 0.0; // the kinds are listed above DistrictArtGlowCode
 			Row.TryGetNumberField(TEXT("paper"), Paper);
-			Paper = Kind == TEXT("light_panel") ? 4.0 : (Kind == TEXT("lit_window") ? 5.0 : (Kind == TEXT("dial_glass") ? 6.0 : (Kind == TEXT("hall_window") ? 7.0 : Paper)));
+			Paper = Kind == TEXT("light_panel") ? 4.0 : (Kind == TEXT("lit_window") ? 5.0 : (Kind == TEXT("dial_glass") ? 6.0 : (Kind == TEXT("hall_window") ? 7.0 : (Kind == TEXT("office_window") ? 8.0 : Paper))));
 			if (bLamp)
 			{
 				bool bPanel = false;
