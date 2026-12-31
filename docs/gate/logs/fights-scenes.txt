@@ -1,0 +1,10 @@
+commit 03348816c604c401f12c90e5581c6a7528c71982
+Sim half of flight_arms (flight_arms.cpp), 12-31, against the library of the arcana pack (5e455115d), which holds this whole pack; no file of flight or wings differs between the two.
+
+--- flight_arms.cpp
+stage 1 at 12.3 s
+stage 2 at 26.1 s
+stage 3 at 27.7 s
+arms held 462 aloft 336 high 3.6 stage 3
+front 191 walking 65 first 201
+exit 0
