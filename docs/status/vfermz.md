@@ -25,3 +25,6 @@ real cost is lower; look at the frame time on the PC first. If it is slow: `shar
 already (puddles in the material), nothing new was made for it.
 
 Joining: `Rules`, `SignRule`, `Character::bridge` (now a list) in `CityDistrict.h`; `districts.json`, `district_pieces.json`, `district_materials.json`, `district_files.json` have new rows.
+
+With **iokg7y** (the city can be broken) two files clash, both sides are kept: in `DistrictArtCommandlet.cpp` one new function each at the same place, in `district_files.json` the new rows of both.
+Its fallen-piece table has not seen the `NC_` pieces: run its check for new city pieces after joining. Tests that count districts now say ten.
