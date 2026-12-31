@@ -225,6 +225,36 @@ class Fingerprints(unittest.TestCase):
         self.assertGreater(len(names), 100)
         self.assertFalse([n for n in names if n.startswith("_") or n == "Megascans"])
 
+    def test_codex_models_follows_only_its_own_table(self):
+        """The sky pack changed only "buildings" in codex_art.json, and every model was made again (27 minutes, PC 2026-12-30)."""
+        import json
+        import re
+        root = Path(__file__).resolve().parents[2]
+        step = dict(next(s for s in update.load_steps() if s["name"] == "codex-models"), raw=[])
+        name, art = "assets/codex_art.json", json.loads((root / "assets" / "codex_art.json").read_text(encoding="utf-8"))
+        old = update.git_blobs
+        self.addCleanup(setattr, update, "git_blobs", old)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / name
+            path.parent.mkdir()
+
+            def mark(text):
+                path.write_text(text, encoding="utf-8")
+                update.git_blobs = lambda patterns, root=None: {name: str(hash(text)), "tools/codex_prep.py": "1"}
+                return update.fingerprint(step, Path(folder))
+            before = mark(json.dumps(art))
+            self.assertEqual(before, mark(json.dumps(dict(art, buildings={}), indent=2)))
+            first = next(iter(art["prep"]))
+            self.assertNotEqual(before, mark(json.dumps(dict(art, prep=dict(art["prep"], **{first: dict(art["prep"][first], drop=["X"])})))))
+            self.assertNotEqual(before, mark(json.dumps(dict(art, prep=dict(reversed(art["prep"].items()))))))
+            self.assertNotEqual(mark("not json"), mark("not json either"))  # can't tell: the whole file counts
+        # The proof that nothing else of the file is read: the script opens it once and takes "prep"; the lamps never open it.
+        script = (root / "tools" / "codex_prep.py").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"json\.load\(f\)(.*)", script), ['["prep"]'], "codex_prep.py reads more: take inputsPart out")
+        self.assertEqual(len(re.findall(r"\bCONFIG\b", script)), 2, "codex_prep.py uses codex_art.json elsewhere: take inputsPart out")
+        for lamp in (root / "tools" / "lamps").glob("*.py"):
+            self.assertNotIn("codex_art", lamp.read_text(encoding="utf-8"), lamp.name)
+
     def test_raw_subdirs_see_a_kits_shared_maps(self):
         repo, codex, step = self._codex()
         (repo / "assets" / "art.json").write_text('{"prep": {"Mortar": {"sharedSlots": "Kit_Textures"}}}', encoding="utf-8")
@@ -405,6 +435,25 @@ class Running(unittest.TestCase):
         waits = update.step_deps(steps)
         for name in ("kin-art", "race-art"):
             self.assertIn("makehuman-garments", waits[name])  # the order stays as it was
+
+    def test_what_follows_only_a_shared_material_or_garment(self):
+        """plant-art (12 to 14 minutes) hangs its materials under foliage-materials' master by name and copies nothing from it;
+        harpy-art measures the bodies, not the garments. Both still wait their turn, and still follow what they do read."""
+        steps = update.load_steps()
+        prints = {s["name"]: s["name"] for s in steps}
+        waits = update.step_deps(steps)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for made in {m for s in steps for m in s.get("makes", [])}:
+                (root / made).mkdir(parents=True, exist_ok=True)
+            for changed, name, again in (("foliage-materials", "plant-art", False), ("makehuman-garments", "harpy-art", False), ("makehuman-bodies", "harpy-art", True)):
+                ran = {s["name"] for s, d, _ in update.plan(steps, dict(done(prints), **{changed: {"done": "old"}}), prints, (), lambda n: True, root) if d == "run"}
+                self.assertEqual(name in ran, again, changed)
+                self.assertIn(changed, waits[name])
+        # plant-art only sets named values on instances: a fixed switch would have to be made again with the master.
+        plants = (Path(update.__file__).resolve().parent.parent / "game/Source/Rim3DEditor/PlantArtCommandlet.cpp").read_text(encoding="utf-8")
+        self.assertNotIn("StaticSwitch", plants)
+        self.assertEqual(plants.count("Materials.Master"), 2, "PlantArt uses the master in a new way: put foliage-materials back in after")
 
     def test_a_run_for_every_body(self):
         """One Unreal run for all bodies took 104 GB and died (PC, 2026-12-29): one each, nobody left out, only the first starts clean."""

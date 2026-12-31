@@ -219,6 +219,7 @@
       "what": "Turn the Codex models into game files in Blender",
       "after": ["astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
+      "inputsPart": {"assets/codex_art.json": "prep"},
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
@@ -322,7 +323,7 @@
       "inputs": ["data/defs/Rules/PlantModels.json"],
       "raw": ["{codex}/PlantLibrary"],
       "needs": ["codex"],
-      "after": ["foliage-materials"],
+      "waitsFor": ["foliage-materials"],
       "makes": ["game/Content/Rim3D/Generated/Plants/Materials"],
       "run": [{"commandlet": "PlantArt", "args": ["-src={codex}/PlantLibrary", "-AllowCommandletRendering"]}]
     },
@@ -702,7 +703,8 @@
       "name": "harpy-art",
       "what": "The harpy's wings, their fold, and the scale, talon and feather materials (docs/design/harpies.md)",
       "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
-      "after": ["makehuman-bodies", "makehuman-garments"],
+      "after": ["makehuman-bodies"],
+      "waitsFor": ["makehuman-garments"],
       "raw": ["assets/raw/harpy"],
       "makes": ["game/Content/Rim3D/Generated/Harpy"],
       "run": [{"commandlet": "HarpyArt", "args": ["-nullrhi"]}]
