@@ -317,6 +317,11 @@ public:
     // that much more a metre further along x and y.
     void layStair(CellPos c, float height, float alongX, float alongY);
     bool isRaised(CellPos c) const { return c.level == kRaisedLevel && !raised_.empty() && inBounds(c) && (raised_[static_cast<size_t>(c.y * width_ + c.x)] & 1) != 0; }
+    // True where one stands on that floor or on a stair up to it: there `heightAt` is the height of the feet, not the land's own.
+    bool standsRaised(float x, float y, int level) const {
+        return !raised_.empty() && x >= 0.0f && y >= 0.0f && x < static_cast<float>(width_) && y < static_cast<float>(height_) && (level == 0 || level == kRaisedLevel) &&
+               (raised_[static_cast<size_t>(static_cast<int>(y) * width_ + static_cast<int>(x))] & (level == 0 ? 8 : 1)) != 0;
+    }
     // Where a stair whose ground climbs to that floor meets it: `top` on the ground beside `floor` on the raised level. One walks on
     // from the one to the other; under `floor` nobody can stand.
     void joinRaised(CellPos top, CellPos floor);
