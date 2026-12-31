@@ -104,14 +104,14 @@ void USmokeTestSubsystem::BuildFeastsPhases()
 
 	// 1. A table laid for a camp of six, with enough to eat, and the Feasts page open over it.
 	FPhase Camp;
-	Camp.Name = TEXT("feasts_page");
+	Camp.Name = TEXT("feasts_camp");
 	Camp.WarmupSeconds = 4.0f;
 	Camp.MeasureSeconds = 2.0f;
 	Camp.Setup = [=, this]()
 	{
 		if (!Bridge() || !Hud() || !Dress() || !Overseer() || !Prot())
 		{
-			Fail(TEXT("feasts_page: a subsystem did not start"));
+			Fail(TEXT("feasts_camp: a subsystem did not start"));
 			return;
 		}
 		FSimStartOptions Options;
@@ -149,7 +149,7 @@ void USmokeTestSubsystem::BuildFeastsPhases()
 		Bridge()->StepOnce();
 		if (State->Table == colony::kNoEntity)
 		{
-			Fail(TEXT("feasts_page: the table can't be put down"));
+			Fail(TEXT("feasts_camp: the table can't be put down"));
 			return;
 		}
 		State->bReady = true;
@@ -160,18 +160,21 @@ void USmokeTestSubsystem::BuildFeastsPhases()
 		Pick.Cell = colony::CellPos{T, T, 0};
 		Overseer()->Select(Pick);
 		Overseer()->FocusOnSelection();
-		Hud()->OpenTab(EHudTab::Colony);
-		State->Frames = Hud()->GetStats().TabWindowFrames;
 	};
-	Camp.Ready = [=]() { return !State->bReady || Hud()->GetStats().TabWindowFrames > State->Frames; };
-	Camp.Verify = [=, this]()
+	Phases.Add(MoveTemp(Camp));
+
+	// The tab a phase later: in its first frame with a new game the hud closes every window of the old one.
+	AddPhase(TEXT("feasts_page"), [=]()
 	{
-		if (State->bReady && Hud()->GetStats().TabWindowFrames == State->Frames)
+		State->Frames = Hud()->GetStats().TabWindowFrames;
+		Hud()->OpenTab(EHudTab::Colony);
+	}, [=, this]()
+	{
+		if (Hud()->GetStats().TabWindowFrames == State->Frames)
 		{
 			Fail(TEXT("feasts_page: the Colony tab was not drawn"));
 		}
-	};
-	Phases.Add(MoveTemp(Camp));
+	}, [=]() { return Hud()->GetStats().TabWindowFrames > State->Frames; });
 
 	// 2. Every order of the page, all while the game is paused.
 	Press(TEXT("feasts_plan"), TEXT("Hold a feast"), []() {}, [=]()
