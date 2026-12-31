@@ -14,4 +14,7 @@ art step `district-art` once (it also makes the `_BR` materials), smokes `distri
 **The packer must join**, as they are not in this base: crushing wave (`ofs4t2`) and singularity (`h7utny`) to `sim.cityDamage()->press`, meteor (`uwq14l`) to `blast`.
 Clash spots: `Combat.cpp` (traceOn, impact, damageStruck, explode), `Save.cpp` (new section `cityDamage`), `DistrictSubsystem.cpp`, `DistrictArtCommandlet.cpp`.
 
+Checked in the cloud: full build, all 3,946 unit tests, all 50 other ctest runs, `check_defs`, `uecheck`, `simcheck` on the changed files.
+Night City centre (`vfermz`): its NC_ pieces have kinds here, its five tower plots are in `numbers.standing`; nothing to do when both are merged.
+
 First look in Unreal at: edges of holes (mask), dark smashed windows, whether dust is enough, frame time while a tower falls.
