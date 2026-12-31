@@ -58,6 +58,9 @@ class RIM3D_API UInsectLairSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Looking down into the lair hides every plain actor (the land and the sky). One that must work down there too says so here. */
+	static void KeepWithLair(AActor* Actor);
+
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;

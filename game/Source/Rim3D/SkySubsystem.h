@@ -346,7 +346,9 @@ public:
 	/** The darkest the eye may open up to under a roof (EV100). */
 	float GetIndoorMinEV() const
 	{
-		return FMath::Max(State.ExposureEV - FMath::Max(Look.BrighterEV, Look.IndoorBrighterEV), FMath::Min(Look.MinEV - 5.0f, State.ExposureEV - Look.BrighterEV));
+		const float NightRoom = FMath::Min(Look.MinEV - 5.0f, State.ExposureEV - Look.BrighterEV);
+		// No daylight reaches the insect lair: down there it is a room at night at any hour.
+		return bDeepBelow ? NightRoom : FMath::Max(State.ExposureEV - FMath::Max(Look.BrighterEV, Look.IndoorBrighterEV), NightRoom);
 	}
 	/** The look file's numbers (data/look.json), and whether the file was read. */
 	const FLookConfig& GetLook() const { return Look; }
@@ -363,6 +365,8 @@ public:
 	int32 GetExposureCuts() const { return ExposureCuts; }
 	/** The exposure (EV100) the renderer really used for the player's view, -99 before it has one. */
 	float GetMeasuredExposure() const { return MeasuredExposureEV; }
+	/** Whether the camera's own exposure keeps to what the sky allows it now (the overseer's bias and the lens model aside). */
+	bool IsExposureKept() const;
 	/** How many times a stuck exposure had its view history reset (WatchExposure). */
 	int32 GetExposureHeals() const { return ExposureHeals; }
 	/** The title screen's starship stage stands (ATitleStage, docs/design/new-game.md "Title"): the sky's lights,
@@ -446,6 +450,9 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> StormLowMaterial;
 	UPROPERTY()
 	TObjectPtr<UPostProcessComponent> Exposure;
+	/** Exposure's own actor: the sky's Holder is hidden while the overseer looks into the insect lair, the camera's eye never is. */
+	UPROPERTY()
+	TObjectPtr<AActor> EyeHolder;
 	/** The star dome: a huge sphere round the camera with the star map (made by the SkyArt commandlet; none without it). */
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> StarDome;
@@ -493,6 +500,9 @@ private:
 	float LastExposureEV = -100.0f;
 	/** 0 with the camera outdoors, 1 under a roof; eased so stepping through a door is not a jump. */
 	float IndoorShare = 0.0f;
+	/** Looking down into the insect lair, or playing somebody who is in it. */
+	bool bDeepBelow = false;
+	bool bDeepFromAbove = false;
 	void UpdateIndoorShare(const colony::Sim& Sim, const USimSubsystem& Source, float RealDelta);
 
 	FSkyState State;
