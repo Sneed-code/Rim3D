@@ -193,7 +193,9 @@ def place(name, rows, piece, group, origin, scene, store):
                             ("scl", "FLOAT_VECTOR", [v for r in rows for v in (r[6], r[7], r[8])]),
                             ("yaw", "FLOAT", [rad(r[3]) for r in rows]), ("seed", "FLOAT", [r[9] for r in rows]),
                             ("style", "FLOAT", [r[10] for r in rows]), ("tone", "FLOAT", [int(r[9] * 9973) % 7 for r in rows]),
-                            ("dye2", "FLOAT", [int(r[9] * 7919) % 6 for r in rows]), ("lit", "FLOAT", [r[11] for r in rows])):
+                            ("dye2", "FLOAT", [int(r[9] * 7919) % 6 for r in rows]), ("lit", "FLOAT", [r[11] for r in rows]),
+                            ("shade", "FLOAT", [1 + (r[12] if len(r) > 13 else r[9] * 7.31 % 1) for r in rows]),  # 0 is what has none: a street
+                            ("wear", "FLOAT", [1 + max(0, r[13]) if len(r) > 13 else 0 for r in rows])):
         me.attributes.new(key, kind, "POINT").data.foreach_set("vector" if kind == "FLOAT_VECTOR" else "value", vals)
     ob = bpy.data.objects.new("i_" + name, me)
     scene.collection.objects.link(ob)

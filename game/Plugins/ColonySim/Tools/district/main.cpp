@@ -146,6 +146,7 @@ int main(int argc, char** argv) {
         }
     }
     json j;
+    j["wear"] = true;  // rows end with tone and wear
     j["seed"] = seed;
     j["lamps"] = lightBudget(quality);
     j["focus"] = {rules.focus.x, rules.focus.y};
@@ -154,7 +155,7 @@ int main(int argc, char** argv) {
         json& a = j["pieces"][mesh] = json::array();
         j["see"][mesh] = viewDistance(mesh, quality);
         for (const Instance& p : list) {
-            a.push_back({r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.pitch), r3(p.roll), r3(p.sx), r3(p.sy), r3(p.sz), r3(p.seed), p.style, r3(p.lit)});
+            a.push_back({r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.pitch), r3(p.roll), r3(p.sx), r3(p.sy), r3(p.sz), r3(p.seed), p.style, r3(p.lit), r3(p.tone), r3(p.wear)});
         }
         count += list.size();
     }
@@ -190,7 +191,12 @@ int main(int argc, char** argv) {
         j["water"].push_back(pts);
     }
     for (const Lot& l : o.lots) {
-        j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
+        j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys},
+                             {"id", l.id}, {"street", l.street}, {"kind", static_cast<int>(l.kind)}, {"finish", l.finish}, {"building", l.building}, {"walk", l.walk},
+                             {"kept", static_cast<int>(l.story.kept)}, {"cause", static_cast<int>(l.story.cause)}, {"wear", r3(l.story.wear)}, {"tone", r3(l.story.tone)}, {"wealth", r3(l.story.wealth)}, {"age", r3(l.story.age)}, {"enclosed", l.story.enclosed}});
+    }
+    for (const Block& b : o.blocks) {
+        j["blocks"].push_back({{"id", b.id}, {"x", r3(b.x)}, {"y", r3(b.y)}, {"yaw", r3(b.yaw)}, {"w", r3(b.w)}, {"d", r3(b.d)}, {"kept", static_cast<int>(b.story.kept)}, {"wear", r3(b.story.wear)}, {"wealth", r3(b.story.wealth)}});
     }
     for (const Room& r : o.rooms) {
         j["rooms"].push_back({{"trade", r.trade}, {"style", r.style}, {"house", r.house}, {"x", r3(r.x)}, {"y", r3(r.y)}, {"yaw", r3(r.yaw)}, {"w", r3(r.w)}, {"d", r3(r.d)}, {"h", r3(r.h)}, {"doorX", r3(r.doorX)}, {"front", r3(r.front)}, {"split", r3(r.split)}});

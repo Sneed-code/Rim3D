@@ -63,6 +63,7 @@ struct Site {
     double d = 0.0;
     int storeys = 0;
     int finish = 0;
+    Story story;
     Plot court;              // the open ground before it, when its rule keeps one (w > 0)
     double hidden[4] = {};  // metres of its front, right, back and left side that a neighbour covers
 };
@@ -84,6 +85,7 @@ public:
     const BoxField& gates() const { return gates_; }
     int sightCap(double x, double y) const;
     bool onWater(double x, double y) const;
+    bool inWater(const Box& b) const;  // any of it: a river can run between dry corners
     double halfRoad(const Street& s) const;
 
 private:

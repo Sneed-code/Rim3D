@@ -38,7 +38,21 @@ namespace
 	const TCHAR* const DistrictMaterials = TEXT("/Game/Rim3D/Generated/District/Materials");
 	const TCHAR* const DistrictPlants = TEXT("/Game/Rim3D/Generated/Plants");
 	constexpr int32 DistrictCableParts = 8;
-	constexpr int32 DistrictDataFloats = 3;
+	constexpr int32 DistrictDataFloats = 5;  // seed, style, lit, tone, wear
+
+	/** Streets, yards and cables: nobody deals them a tone or a condition, they are in the middle. */
+	TArray<float> DistrictPlainData(int32 Count)
+	{
+		TArray<float> Data;
+		Data.SetNumZeroed(Count * DistrictDataFloats);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			Data[I * DistrictDataFloats + 3] = 0.5f;
+			Data[I * DistrictDataFloats + 4] = 0.6f;
+		}
+		return Data;
+	}
+
 	constexpr double DistrictLiftCm = 3.0;  // its paving lies this much over the map's own ground, which would show through
 
 	template <typename T>
@@ -245,8 +259,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 		{
 			return;
 		}
-		TArray<float> Data;
-		Data.SetNumZeroed(Where.Num() * DistrictDataFloats);
+		TArray<float> Data = DistrictPlainData(Where.Num());
 		UInstancedStaticMeshComponent* const Component = AddKind(Under, Plane, 0.0f, false, Where, Data);
 		const FString Surface = TEXT("MI_") + FString(UTF8_TO_TCHAR(Out.base.c_str()));
 		Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Surface), static_cast<float>(Origin.Z / 100.0)));
@@ -345,7 +358,7 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		for (const district::Instance& I : List)
 		{
 			Where.Add(DistrictTransform(I, Focus));
-			Data.Append({I.seed, I.style, I.lit});
+			Data.Append({I.seed, I.style, I.lit, I.tone, FMath::Max(I.wear, 0.0f)});
 		}
 		const bool bAir = Base == TEXT("DX_Steam") || Base == TEXT("DX_VentSteam") || Base == TEXT("DX_MistBank") || Base == TEXT("DX_LightTrail");
 		const float See = district::viewDistance(Key, Detail);
@@ -397,8 +410,7 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 			{
 				return;
 			}
-			TArray<float> Data;
-			Data.SetNumZeroed(Where.Num() * DistrictDataFloats);
+			TArray<float> Data = DistrictPlainData(Where.Num());
 			UInstancedStaticMeshComponent* const Component = AddKind(Under, Plane, 0.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Material), GroundZ));
 		};
@@ -454,8 +466,7 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		}
 		if (!Where.IsEmpty())
 		{
-			TArray<float> Data;
-			Data.SetNumZeroed(Where.Num() * DistrictDataFloats);
+			TArray<float> Data = DistrictPlainData(Where.Num());
 			UInstancedStaticMeshComponent* const Component = AddKind(Under, Rod, 12000.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, TEXT("MI_CABLE")), GroundZ));
 		}

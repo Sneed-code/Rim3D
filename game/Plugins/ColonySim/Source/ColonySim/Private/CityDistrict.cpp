@@ -363,12 +363,13 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         }
     }
     const bool grand = !rules.character.id.empty();
-    const std::vector<Site> sites = packer.estates();
+    std::vector<Site> sites = packer.estates();
     out.lots = packer.pack();
     packer.ring(out.lots);
     if (!grand) {
         overgrowLots(in, rules, out, seed);
     }
+    planStories(sites, out.lots, in, rules, packer, seed);
     for (const Site& s : sites) {
         raiseBuilding(s, out, seed);
     }
@@ -500,8 +501,10 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     dressUnderRailway(in, rules, packer, out, seed);
     furnishStreets(in, rules, packer, out, seed);
     clearRailway(in, out);
+    tidyDistrict(in, rules, out);
     out.commons = in.commons;
     openRooms(out.commons, rules, out, seed);
+    ageThings(rules, out);
     return out;
 }
 
