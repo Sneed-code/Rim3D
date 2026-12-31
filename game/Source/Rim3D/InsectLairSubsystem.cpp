@@ -706,6 +706,19 @@ void UInsectLairSubsystem::UpdateLights(float DeltaTime)
 	}
 }
 
+namespace
+{
+	const FName LairKeepTag(TEXT("KeepWithLair"));
+}
+
+void UInsectLairSubsystem::KeepWithLair(AActor* Actor)
+{
+	if (Actor)
+	{
+		Actor->Tags.AddUnique(LairKeepTag);
+	}
+}
+
 void UInsectLairSubsystem::UpdateGroundHidden()
 {
 	const bool bHide = Holder && ULevelsSubsystem::TopShownLevel(GetWorld()) == colony::Map::kDeepLevel;
@@ -728,14 +741,15 @@ void UInsectLairSubsystem::UpdateGroundHidden()
 	}
 	SinceScan = 0.0f;
 	Stats.bGroundHidden = true;
-	// Everything our own subsystems draw of the land hangs on plain actors: the ground, its plants, rocks, roads and water. The
-	// sky, lights and creatures are classes of their own; the buildings hide themselves by level.
+	// Everything our own subsystems draw of the land hangs on plain actors: the ground, its plants, rocks, roads and water, and
+	// the sky with its sun. What must work down there too (the camera's exposure, the light of shots and blasts) says so with
+	// KeepWithLair; creatures are classes of their own, the buildings hide themselves by level.
 	const UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
 	const AActor* Keep = Buildings ? Buildings->GetDrawActor() : nullptr;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		AActor* Actor = *It;
-		if (Actor->GetClass() == AActor::StaticClass() && Actor != Holder && Actor != Keep && !Actor->IsHidden())
+		if (Actor->GetClass() == AActor::StaticClass() && Actor != Holder && Actor != Keep && !Actor->IsHidden() && !Actor->ActorHasTag(LairKeepTag))
 		{
 			Actor->SetActorHiddenInGame(true);
 			HiddenActors.Add(Actor);
