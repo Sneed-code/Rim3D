@@ -326,6 +326,8 @@ static std::vector<Dressing> readThings(const nlohmann::json& j, const char* key
         t.tree = q.value("tree", t.tree);
         t.flat = q.value("flat", t.flat);
         t.along = q.value("along", t.along);
+        t.before = q.value("before", t.before);
+        t.side = q.value("side", t.side);
         t.planted = q.value("planted", t.planted);
         t.soil = q.value("soil", t.soil);
         if (q.contains("by") && q["by"].is_array()) {

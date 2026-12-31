@@ -96,7 +96,7 @@ const TidyKind kTidyGround[] = {
     {"CC_Kiosk", 3, 0.8}, {"RD_Kiosk", 3, 0.8}, {"ST_Stall", 3, 0.6}, {"FU_Rack", 3, 0.0}, {"PA_Basin", 3, 0.0},
     {"CC_Bench", 3, 0.6}, {"RD_Bench", 3, 0.6}, {"ST_Seats", 3, 0.6}, {"ST_Planter", 3, 0.6}, {"CC_Tub", 3, 0.6}, {"RD_Planter", 3, 0.6}, {"AV_Cafe", 3, 0.6},
     {"PA_Parterre", 3, 0.8}, {"HG_Hedge", 3, 0.0}, {"ST_Cabinets", 3, 0.6}, {"FU_Heap", 3, 0.8}, {"SR_Scooter", 3, 0.5}, {"NC_Scooter_", 3, 0.5}, {"RD_BikeRack", 3, 0.6}, {"RD_Vending", 4, 0.6},
-    {"RD_Mailbox", 4, 0.6}, {"RD_Cabinet", 4, 0.6}, {"RD_ParkingMeter", 4, 0.5}, {"RD_Hydrant", 4, 0.5}, {"RD_Bin", 4, 0.5}, {"CC_Totem", 4, 0.6}, {"CC_Bollard", 4, 0.0},
+    {"RD_Mailbox", 4, 0.6}, {"RD_Cabinet", 4, 0.6}, {"RD_ParkingMeter", 4, 0.5}, {"RD_Hydrant", 4, 0.5}, {"RD_Bin", 4, 0.5}, {"NC_StreetBin_", 4, 0.5}, {"CC_Totem", 4, 0.6}, {"CC_Bollard", 4, 0.0},
     {"RD_Bollard", 4, 0.0}, {"RD_CCTV", 4, 0.6}, {"RD_Trash_Bags", 5, 0.6}, {"RD_", 5, 0.5}, {"UR_Crates", 5, 0.5}, {"SR_Crates", 5, 0.5}, {"SR_GasCage", 5, 0.5},
     {"NC_StreetLamp", 0, 0.0}, {"NC_DeckPavilion", 1, 0.8}, {"NC_DeckArt", 1, 0.8}, {"NC_DeckBasin", 1, 0.8}, {"NC_DeckGrove", 0, 0.0},
     {"NC_DeckBench", 3, 0.6}, {"NC_DeckGames", 3, 0.6}, {"NC_DeckStack", 3, 0.6}, {"NC_DeckWorks", 3, 0.6}, {"NC_DeckVents", 3, 0.6},

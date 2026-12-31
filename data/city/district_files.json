@@ -274,52 +274,52 @@
 [
 "part-42-0.bin",
 24000000,
-"8ec5f552fdc900d775c44cc5c9c22dda1ea0365cfc97d850e3dbb4560c750e44"
+"e1f0818ada582c07d741ca4f3038d62402940cb3d610d520443ac48a9e93e7b1"
 ],
 [
 "part-42-1.bin",
 24000000,
-"e47c22eb99bb2cf11ec0f40c545ebb56eb2ccfb376d8862444199ccb40d9d996"
+"fd5a7594491d8b5757f91038e65bfdff11cf1c7b6c980d98af079b419d9ec506"
 ],
 [
 "part-42-2.bin",
 24000000,
-"b3bff019b1eed688146d4ed91c12943d9deec418d8ed319fd981326da498f00d"
+"a9f4ffcb64bbd9c30d5c870d020b7b827b142e43050d027267df1532b6010fd3"
 ],
 [
 "part-42-3.bin",
 24000000,
-"52e9b155c6520313e2fa7beeaabdcd4215b5e2cb9677a0bfc3e5c771dffc6a2f"
+"894577fd386e76aeb40edfe9917e7b6942ed1308cfd1a2bdc4dfcbcefd39e4cb"
 ],
 [
 "part-42-4.bin",
 24000000,
-"fb66b74d0f34c37487640090b295bf58473517e18258a5d95cb025e4be4f6a80"
+"9b5f908d9bb3b8524ef7265fdebeff81a52b3ee88572ee3756644501b5d59424"
 ],
 [
 "part-42-5.bin",
 24000000,
-"034ddaebbb98168bd1fe6f7ebc7c6f55bca7ffe72e77a10021a6b8b12451df75"
+"118dd5b1e24d0a4ca4f6efc9ba2adc9dc8bfbd09658bcabb23699b783f664648"
 ],
 [
 "part-42-6.bin",
 24000000,
-"f8825f0bcca1fb684e143bcf6a0722860e23e871471f45f2b1187a29c4210580"
+"04431a58fc76066de036f7c21cd729564ae6dcf4970e69912512a00c519a8f43"
 ],
 [
 "part-42-7.bin",
 24000000,
-"5f06c8ee68b49ad5e5a7055c23e299d6019eb7b937a449878b1b6c68885e3bd3"
+"75a0ab0fcffcb51cc436060c87bc1715bc9e27951ecf153abee1516bb6d887a9"
 ],
 [
 "part-42-8.bin",
 24000000,
-"7f3a8fc8a0d0078797b7f441aa8a9bb2b4efc0d3156d2f2d853d293fbf63228a"
+"9e545f068c488c12f2c601eed16947a12920cb1dc90b065f40593f3d288f3be2"
 ],
 [
 "part-42-9.bin",
-13394384,
-"6aeaa97b93ea071860185f68bb0f71f7f542c549be5483bf0e377e98b8ad85f8"
+18064128,
+"04daed6f607c03104907fe4b78b13e3db9c3effff611161260fdb585e2c257f0"
 ]
 ],
 "files": {
@@ -15979,6 +15979,14 @@
 1160912,
 "9d1137debab3852d352f51c605c15f3424003ce47fbd174ce4eb841b12fe6975"
 ],
+"kit/NC_CorpBase_B_LOD0.glb": [
+1628104,
+"2b3027b8a157d9d5166ac91bd0fdbb5dae34b9d50a0c2172a5643318e16182e5"
+],
+"kit/NC_CorpBase_C_LOD0.glb": [
+1464372,
+"d21eb0c5d98eeddbbd77422716062d96e6e82113ec28e4192be512998f31ee48"
+],
 "kit/NC_CorpBase_LOD0.glb": [
 860396,
 "a3d15dcd9a7637e69df4d6a323d4d3fb78960258f0e919b1fe127fe36f1cf356"
@@ -16035,6 +16043,10 @@
 582972,
 "10fa8831739d7efaebbf8f9609b885840c498b579fe9193487f28f54c38c0a10"
 ],
+"kit/NC_DeckBin_A_LOD0.glb": [
+241500,
+"1a59a60e35d40bcfe030a2da0f8cd41f02a1a12212f01821263c6777bc92005d"
+],
 "kit/NC_DeckBusker_LOD0.glb": [
 1426072,
 "b08f8c86fb5f130b211d4192f16c60f7821008cfe5dff60e9f19fba97167676a"
@@ -16087,6 +16099,10 @@
 2375764,
 "31a375edece3ee89b7bb70c085d5462ecd35349f31e23143165f10a86226b3fc"
 ],
+"kit/NC_DeckMat_A_LOD0.glb": [
+384344,
+"02b9c01bc60704fed0652c2c0aa0fddfafd21bd609179f6a1710efc43bff459f"
+],
 "kit/NC_DeckMend_A_LOD0.glb": [
 456916,
 "838f887d1bcca0d515779733d0d98a895e7e8e6ec7a396bf21f40177ffcc247d"
@@ -16107,9 +16123,17 @@
 731808,
 "fa423284f35cb136a9c09f4e08bc0715669985fe96bffe4b10988663deb079d4"
 ],
+"kit/NC_DeckPots_A_LOD0.glb": [
+527368,
+"07d60170f56a9ea0b2a5cf5d55f9a20b89713dc8ddb3efdf767c5ed5d861fae5"
+],
 "kit/NC_DeckShrine_LOD0.glb": [
 1555752,
 "6f9dcd1b0f546f13800ff28ad84a8d096c0119765e978e56583541075dcc2a76"
+],
+"kit/NC_DeckSign_A_LOD0.glb": [
+528332,
+"e23d1971d6261535c5d2aa216d19aa4546de3d5d8051a38d472464b73f57ff57"
 ],
 "kit/NC_DeckSlab_A_LOD0.glb": [
 663148,
@@ -16138,6 +16162,10 @@
 "kit/NC_DeckStair_LOD0.glb": [
 1536816,
 "ee24fc47585dcb20a306d814676a6c3bd009b7fa7b7693e94f02aff03dca1c94"
+],
+"kit/NC_DeckTable_A_LOD0.glb": [
+497500,
+"dabaf56038e1a4c8052c7a9cc608832e91374d7ff7df2113b6e4b4cdeb7c5922"
 ],
 "kit/NC_DeckTraces_A_LOD0.glb": [
 430448,
@@ -16234,6 +16262,22 @@
 "kit/NC_GlassLobby_Main_LOD0.glb": [
 798300,
 "2e116ee321f9e6a031b2f6367376b19ee6aed589b1a8fcfb19a60cd6a0775682"
+],
+"kit/NC_GlassLobby_Shop_B_LOD0.glb": [
+1662396,
+"1e99880ea73694851962d3f775f316e475e9d77a7a8f7d01302e4731f42463f0"
+],
+"kit/NC_GlassLobby_Shop_C_LOD0.glb": [
+1600208,
+"6d8e2232d76af32ac2b88cc5c7514c56918d4a24c220ecf41b1a0a780dfb36cc"
+],
+"kit/NC_GlassLobby_Shop_D_LOD0.glb": [
+1538532,
+"243b08cb5e6b4455ba9756dfa98ed250cf5b951f068617bd9f27ed372a5504e7"
+],
+"kit/NC_GlassLobby_Shop_E_LOD0.glb": [
+1925068,
+"d42ac5104fd5d878de80ff4cc73af9410a96ca9fe2bd6b52bfcce460d807f2e4"
 ],
 "kit/NC_GlassLobby_Shop_LOD0.glb": [
 686348,
@@ -16607,6 +16651,10 @@
 750652,
 "cdbba767de2e09d31595b0e5b11347ec40d53ff449681f66fee1cc4ca51e071a"
 ],
+"kit/NC_StreetBin_B_LOD0.glb": [
+631620,
+"2f3e3e3ab32f4ac6433dd46f3e2436864e3c615c3474322fae305d38e754933b"
+],
 "kit/NC_StreetBins_LOD0.glb": [
 948928,
 "82f68164c65187ee175860eebcee0bc1cfad7522c173453e06eb74c6d6a3e5c4"
@@ -16687,13 +16735,25 @@
 1126984,
 "472d497e77b7aac26636f1cce89a346fd650ed7664bddeeef2925e47dd8959cd"
 ],
+"kit/NC_WallBase_Den_B_LOD0.glb": [
+1579840,
+"0de734f74ad28447171e22a47edd24eb178d42e4275a434c7b55a160d1458a40"
+],
 "kit/NC_WallBase_Den_LOD0.glb": [
 1490432,
 "275ff7cf46a44d94b4b7ec4502f2d1ee7999fb88e7f250709b76d52feb7ce6f1"
 ],
+"kit/NC_WallBase_Dock_B_LOD0.glb": [
+1534400,
+"ffd011ce7092db03f73904f72e89210ea88a9215a2f260c9e571221422f59173"
+],
 "kit/NC_WallBase_Dock_LOD0.glb": [
 1353416,
 "c413ecd48ebe5de2d6a89933cb714bb0a08f61dfcaf4ef0abe605b88e8480a97"
+],
+"kit/NC_WallBase_Flats_B_LOD0.glb": [
+1302448,
+"b53fc1bde69f3edbe5c1e5db2861d0889999ee9b1ec80a4c588cde5d5a9c286b"
 ],
 "kit/NC_WallBase_Flats_LOD0.glb": [
 1576260,
@@ -16707,9 +16767,37 @@
 1675496,
 "4b8c1c2642d735e724c06070c9b20e8fa9c23d1f083a918cc3b1a4571c2bcc17"
 ],
+"kit/NC_WallBase_Shop_B_LOD0.glb": [
+1737404,
+"fc1562b2169f9d7caf5558972c5e0a96276bcee2b9e13f09c69dd763195d69ff"
+],
+"kit/NC_WallBase_Shop_C_LOD0.glb": [
+1629568,
+"b4c403916c60d0a26fc85e50508517453e1bd3a5d9a12f5822023d85427e5439"
+],
+"kit/NC_WallBase_Shop_D_LOD0.glb": [
+1794844,
+"c19c1044178c0273b71e6d5e44e04a8d8e0c5d04ab56877a7ab20fd192f48422"
+],
+"kit/NC_WallBase_Shop_E_LOD0.glb": [
+1755856,
+"a3180294903d9a37c71c9b01367e4b9916145584c922997590a03e5a28c76a76"
+],
+"kit/NC_WallBase_Shop_F_LOD0.glb": [
+2092216,
+"281bbbe3630ecfc11b04a66126e0fa189fb38bd8028bcceafe8a92dfea6a47e5"
+],
+"kit/NC_WallBase_Shop_G_LOD0.glb": [
+1979856,
+"4ca353bb54a397503b7dd086b5f0efd1bbbc0a6efd800f0ecc2e798dd298c2ae"
+],
 "kit/NC_WallBase_Shop_LOD0.glb": [
 1131540,
 "06d5fd98e63ebb49ca5e3adb8cb31d1ef803b395fc672dd042e8a87b1419452c"
+],
+"kit/NC_WallBase_Wash_LOD0.glb": [
+1596308,
+"bf303f8575992d357bf978448e17174319b3bb348a34b6f577e84d3c52c69001"
 ],
 "kit/NC_WallBlock_Decks_LOD0.glb": [
 750444,

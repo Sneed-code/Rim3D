@@ -99,6 +99,8 @@ struct PieceInfo {
     float box[6] = {};             // min x, y, z, max x, y, z
     float foot[6] = {};            // of what stands on the ground: a lamp's post without its arm
     bool nanite = false;
+    bool wears = true;             // one of its materials is the wall finish of the house it is on
+    int fitted = -1;               // a shop or a hall fitted out as a whole: it wears this finish whatever the house is made of
 };
 using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
 
@@ -232,6 +234,8 @@ struct Dressing {
     double watts = 60.0;
     double tree = 0.0;             // on a raised floor: a tree of the district's own grows in it, its soil this high
     std::vector<std::string> by;   // on a raised floor: only beside these (beginnings of names), `at` metres from their middle; it has a cause
+    bool before = false;           // `by` is a wall with a door in it: straight before that wall, `at` metres out and `side` metres to its right
+    double side = 0.0;
     double along = 0.0;            // half its length, where it is longer than `room` either way
     bool flat = false;             // it lies in the floor: people walk over it
     std::string planted;           // a piece that grows in it, at the height `soil`, in the size `plantedSize`

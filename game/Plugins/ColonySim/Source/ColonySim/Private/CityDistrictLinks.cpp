@@ -444,6 +444,8 @@ Links planLinks(const Input& plan, const Rules& given, const LinkAsk& ask, const
     for (const auto& [name, info] : book) {
         std::copy(std::begin(info.box), std::end(info.box), std::begin(out.sizes[name].box));
         std::copy(std::begin(info.foot), std::end(info.foot), std::begin(out.sizes[name].foot));
+        out.sizes[name].wears = info.wears;
+        out.sizes[name].fitted = info.fitted;
     }
     for (const LinkAsk::Line& want : ask.rails) {
         if ((want.from < 0 && !want.station) || want.to < 0 || want.from == want.to) {

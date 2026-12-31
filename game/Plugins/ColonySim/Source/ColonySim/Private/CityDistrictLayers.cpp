@@ -361,18 +361,25 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
     };
     // Beside what it belongs to: a mended place at the roots of a tree, a cable under its cover to a stall, a trader's things behind it.
     const auto beside = [&](const Dressing& t) {
-        std::vector<Vec2> causes;
+        std::vector<Frame> causes;
         for (const auto& [name, list] : out.pieces) {
             if (std::any_of(t.by.begin(), t.by.end(), [&](const std::string& b) { return name.rfind(b, 0) == 0; })) {
                 for (const Instance& i : list) {
                     if (std::fabs(i.z - kRaisedZ) < 0.5) {
-                        causes.push_back({i.x, i.y});
+                        causes.push_back(Frame(i.x, i.y, i.yaw));
                     }
                 }
             }
         }
-        for (const Vec2& c : causes) {
+        for (const Frame& c : causes) {
             if (!chance(rng, t.share)) {
+                continue;
+            }
+            if (t.before) {
+                const Vec2 p = c.at(t.side, -t.at);
+                if (stands(p, t.room)) {
+                    settle(t, p, c.yaw);
+                }
                 continue;
             }
             const int first = pick(rng, 4);
