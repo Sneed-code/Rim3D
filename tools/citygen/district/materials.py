@@ -18,14 +18,14 @@ SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 # A wall's own scan is whole: no holes, no stripes, no moss in it, or the same hole shows on every house. What the years do to it is
 # the second scan's, and shows only where a wall is damaged. Warm grey, sage, light concrete, straw, faded sea blue, buff, board-marked
 # concrete, brick rose: the tint takes the scan's own colour to that.
-FINISHES = [("grey_plaster_03", "worn_plaster_wall", (.94, 1.1, 1.36)),
-            ("concrete_wall_008", "worn_mossy_plasterwall", (1.02, 1.27, 1.37)),
-            ("concrete_wall_007", "cracked_concrete_wall", (1.17, 1.27, 1.54)),
-            ("grey_plaster_03", "worn_plaster_wall", (1.12, 1.08, .86)),
-            ("blue_plaster_weathered", "concrete_wall_005", (.82, .8, .86)),
-            ("concrete_wall_008", "worn_plaster_wall", (1.4, 1.23, 1.24)),
-            ("concrete_layers_02", "cracked_concrete_wall", (1.12, 1.13, 1.14)),
-            ("concrete_wall_007", "peeling_painted_wall", (1.21, .8, .83)),
+FINISHES = [("grey_plaster_03", "worn_plaster_wall", (0.75, 0.83, 1.02)),
+            ("concrete_wall_008", "worn_mossy_plasterwall", (0.83, 1.19, 1.18)),
+            ("concrete_wall_007", "cracked_concrete_wall", (1.45, 1.47, 1.6)),
+            ("grey_plaster_03", "worn_plaster_wall", (1.28, 1.1, 0.74)),
+            ("blue_plaster_weathered", "concrete_wall_005", (0.7, 0.72, 0.8)),
+            ("concrete_wall_008", "worn_plaster_wall", (1.43, 1.1, 0.93)),
+            ("concrete_layers_02", "cracked_concrete_wall", (1.02, 1.05, 1.09)),
+            ("concrete_wall_007", "peeling_painted_wall", (1.21, 0.74, 0.74)),
             # The Concord's own building stone, dealt out by data/city/districts.json: ivory, white, ash grey, sand, sea green. The last
             # number is how much of the years' dirt it still shows: somebody washes these.
             ("concrete_wall_007", "concrete_wall_008", (2.45, 2.36, 2.16), .22), ("grey_plaster_03", "concrete_wall_007", (2.15, 2.12, 2.0), .2),

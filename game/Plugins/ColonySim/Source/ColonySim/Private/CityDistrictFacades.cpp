@@ -330,9 +330,9 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
     double py = 0.0;
     const bool deep = chance(rng, 0.5);
     if (place(deep ? 1.2 : 1.7, deep ? 1.7 : 1.2, 0.4, w - 0.4, 1.4, d - 0.4, px, py)) {  // the stairs come up here
-        e.piece("SR_RoofHut", px, py, z, rng, (deep ? 0.0 : 90.0) + 180.0 * pick(rng, 2));
+        e.piece("SR_RoofHut" + f, px, py, z, rng, (deep ? 0.0 : 90.0) + 180.0 * pick(rng, 2));
     }
-    if (chance(rng, 0.15 + 0.8 * poor) && w > 7) {  // the rooftop room nobody asked permission for
+    if (chance(rng, 0.05 + 0.6 * poor) && w > 7) {  // the rooftop room nobody asked permission for
         const double sw = std::min(3.0 + pick(rng, 3), w - 1.2);
         if (place(sw * 0.5625, 1.95, 0.3, w - 0.3, 1.2, d - 0.4, px, py)) {
             Instance& s = e.piece("DX_Shack", px, py, z, rng, 0, sw / 4.0, 1.0, 0.9 + 0.2 * rng.unit());
@@ -341,9 +341,9 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
         }
     }
     const int tanks = std::clamp(lot.w * lot.storeys / 45 + pick(rng, 2), 1, 3);  // as many as there are people to drink from them
-    const bool round = chance(rng, 0.6);
     for (int i = 0; i < tanks && place(1.1, 1.1, 0.3, w - 0.3, 0.45 * d, d - 0.3, px, py); ++i) {
-        e.piece(round ? "SR_WaterTank" : "UR_Tank", px, py, z, rng, 90.0 * pick(rng, 4), 0.95, 0.95, 1.0);
+        const double size = 0.8 + 0.15 * rng.unit();
+        e.piece("SR_WaterTank", px, py, z, rng, 90.0 * pick(rng, 4), size, size, 0.85 + 0.25 * rng.unit());
     }
     for (int i = 0; i < 2; ++i) {
         if (chance(rng, 0.6) && place(0.85, 0.85, 0.3, w - 0.3, 0.5, 0.6 * d, px, py)) {
@@ -382,8 +382,10 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
     }
     if (!empty && chance(rng, 0.45) && place(w * 0.3, 0.5, 0.4, w - 0.4, 0.6 * d, d - 0.3, px, py)) {
         const double from = px - w * 0.3 + 0.4;
-        for (double at = from; at < px + w * 0.3 - 0.3; at += 0.7) {
-            e.piece(chance(rng, 0.6) ? "UR_Plant" : "UR_Weed", at, py + 0.4 * (rng.unit() - 0.5), z, rng, 360.0 * rng.unit(), 1.3, 1.3, 1.3);
+        for (double at = from; at < px + w * 0.3 - 0.3; at += 0.75) {
+            const char* const pots[] = {"potted_plant_01", "potted_plant_02", "potted_plant_04", "fern_02", "calathea_orbifolia_01"};
+            const double size = 0.9 + 0.3 * rng.unit();
+            e.piece(pots[pick(rng, 5)], at, py + 0.3 * (rng.unit() - 0.5), z, rng, 360.0 * rng.unit(), size, size, size);
         }
     }
     if (!empty && chance(rng, 0.5) && place(0.95, 0.6, 0.4, w - 0.4, 1.2, d - 0.4, px, py)) {
@@ -555,7 +557,7 @@ void composeFacade(const Lot& lot, const Rules& rules, Output& out, std::uint64_
                     if (chance(rng, 0.5 * house.cools)) {
                         e.piece("SR_AC_A", wall, y + 1.35, z + 0.1, rng, yaw);
                     }
-                } else if (row % 2 == lot.story.rhythm % 2) {  // the stairs and the kitchens look out here, floor over floor
+                } else if (row % 3 != lot.story.rhythm % 3) {  // the stairs and the kitchens look out here, floor over floor
                     if (chance(rng, 0.88)) {
                         e.piece(plainWindow(s, static_cast<int>(y) + side), wall, y, z, rng, yaw).lit = house.lamp(rng);
                     }

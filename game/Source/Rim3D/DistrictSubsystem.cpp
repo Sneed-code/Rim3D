@@ -383,9 +383,9 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		{
 			UMaterialInterface* Material = Slots[Slot].MaterialInterface;
 			const FString SlotName = Slots[Slot].MaterialSlotName.ToString();
-			if (!Finish.IsEmpty() && SlotName == TEXT("FINISH"))
+			if (!Finish.IsEmpty() && (SlotName == TEXT("FINISH") || SlotName == TEXT("SR_Render")))  // the borrowed walls' own render too
 			{
-				UMaterialInterface* const Chosen = DistrictLoad<UMaterialInterface>(DistrictMaterials, FString::Printf(TEXT("MI_%s_%s"), *SlotName, *Finish));
+				UMaterialInterface* const Chosen = DistrictLoad<UMaterialInterface>(DistrictMaterials, FString::Printf(TEXT("MI_FINISH_%s"), *Finish));
 				Material = Chosen ? Chosen : Material;
 			}
 			UMaterialInterface* const Laid = Grounded(Material, GroundZ);

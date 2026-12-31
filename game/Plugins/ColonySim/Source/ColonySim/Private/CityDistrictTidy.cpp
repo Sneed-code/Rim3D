@@ -378,6 +378,13 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
             }
         }
     }
+    // ---- a manhole cover lies in the road, only its rim stands out
+    if (const auto covers = out.pieces.find("water_manhole_cover"); covers != out.pieces.end()) {
+        const float* const box = boxOf(covers->first, false);
+        for (Instance& i : covers->second) {
+            i.z -= box != nullptr ? (box[5] - 0.008f) * i.sz : 0.0f;
+        }
+    }
     // ---- no two signs alike within sight of each other
     const auto signs = out.pieces.find("DX_BladeSign");
     for (std::size_t i = 0; signs != out.pieces.end() && i < signs->second.size(); ++i) {
