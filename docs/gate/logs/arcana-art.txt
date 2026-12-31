@@ -1,0 +1,7 @@
+commit 60b4693d04a54c1b092cfe54d0b282c4d3edd89d
+belt-art: the three T_ShieldBeltWeb_ pictures it opens are in pw44lf/shield-belts.tar.gz under exactly those names:
+ShieldBeltWeb/T_ShieldBeltWeb_BaseColor.png
+ShieldBeltWeb/T_ShieldBeltWeb_ORM.png
+ShieldBeltWeb/T_ShieldBeltWeb_Normal.png
+astra-gun-sounds: Weapon_Sounds_2 holds DONE.txt, without which the step skips it, and 612 sounds.
+mind-art and spell-art: new materials only; they read T_SpellBurst, which spell-art itself makes first.
