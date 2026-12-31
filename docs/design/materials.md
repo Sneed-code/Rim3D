@@ -11,7 +11,7 @@ this game and the later fantasy city game so nothing is done twice.
 | 2 Family | metal shines where rubbed and is dull where left alone; wood grain follows the board and ends show rings; stone runs on from block to block | table `CL` in `surface.py`; the shader's metal branch |
 | 3 Exact material | its own photo scan, real size, colour, gloss: oak is not recoloured pine | `assets/materials.json`, 119 rows, written by `tools/materials/catalogue.py` |
 | 4 Kind of thing | a door has hinges, a lock, a handle; a wall has courses | the city's `gate.py` (table `NEED`); this game: art guide |
-| 5 Place | palace, harbour, slum; old or new | the city's `COMMON.md`; this game: `wear`, `dirt`, `rust` in `micro_surfaces.json` |
+| 5 Place | how well kept: mostly clean, a few used, worn ones rare; wear is its own amount, near zero (`condition.md`) | `assets/condition.json`, `tools/materials/condition.py`; this game also `micro_surfaces.json` `age` |
 
 A new piece only picks names from layer 3. Nobody paints grain by hand.
 

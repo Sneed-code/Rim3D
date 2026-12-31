@@ -1,0 +1,22 @@
+{
+ "comment": "How well kept things are, one table for both games (docs/design/condition.md). Grain is always on and is not here. wear: how much wear a thing in that condition gets, 0 to 1, drawn between the two numbers. mix: out of 100 buildings or loose objects, how many are in each condition. parts: a part follows its building; now and then it is one step better (renewed) or one step worse, never damaged by itself.",
+ "levels": {
+  "well":    {"wear": [0.0, 0.04], "means": "well kept: full grain, clean, tiny differences"},
+  "used":    {"wear": [0.18, 0.34], "means": "lightly used: hands and feet show, a little water"},
+  "worn":    {"wear": [0.52, 0.72], "means": "worn: rubbed edges, runs, faded, some paint gone"},
+  "damaged": {"wear": [0.88, 1.0], "means": "damaged: worn and really broken, by something that hit it"}
+ },
+ "parts": {"same": 0.84, "better": 0.13, "worse": 0.03},
+ "mix": {
+  "street":  [60, 30, 8, 2],
+  "palace":  [94, 6, 0, 0],
+  "temple":  [88, 11, 1, 0],
+  "market":  [62, 31, 6, 1],
+  "dock":    [38, 42, 17, 3],
+  "slum":    [28, 42, 24, 6],
+  "indoor":  [74, 22, 4, 0],
+  "ruin":    [0, 8, 42, 50],
+  "clinic":  [96, 4, 0, 0],
+  "outpost": [40, 40, 17, 3]
+ }
+}

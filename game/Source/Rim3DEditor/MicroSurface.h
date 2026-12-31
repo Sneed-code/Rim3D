@@ -48,6 +48,8 @@ namespace MicroSurface
 	inline const FName WearParam(TEXT("WearAmount"));
 	inline const FName DirtParam(TEXT("DirtAmount"));
 	inline const FName RustParam(TEXT("OldRust"));
+	/** Of a place's copies, how many are at most well kept, lightly used, worn (assets/condition.json's mix, added up). */
+	inline const FName SharesParam(TEXT("WearShares"));
 
 	struct FRule
 	{
@@ -57,7 +59,8 @@ namespace MicroSurface
 		float Amount = 1.0f;
 		float Wear = 0.0f;
 		float Dirt = 0.0f;
-		float Rust = 1.0f;
+		float Rust = 0.15f;
+		FLinearColor Shares = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
 
 		bool Fits(const FString& PackageName) const
 		{
@@ -170,7 +173,18 @@ namespace MicroSurface
 				Names.Add(Name);
 			}
 		}
-		const auto Read = [&Root, &Names](const TCHAR* Key, TArray<FRule>& Out)
+		// How well kept things are in each kind of place, one table for both games.
+		TSharedPtr<FJsonObject> Conditions;
+		const TSharedPtr<FJsonObject>* Mixes = nullptr;
+		const FString ConditionFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/condition.json"));
+		FString ConditionText;
+		if (!FFileHelper::LoadFileToString(ConditionText, *ConditionFile) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ConditionText), Conditions)
+			|| !Conditions.IsValid() || !Conditions->TryGetObjectField(TEXT("mix"), Mixes))
+		{
+			Why = TEXT("cannot read ") + ConditionFile;
+			return Library;
+		}
+		const auto Read = [&Root, &Names, Mixes](const TCHAR* Key, TArray<FRule>& Out)
 		{
 			const TArray<TSharedPtr<FJsonValue>>* Array = nullptr;
 			if (!Root->TryGetArrayField(Key, Array))
@@ -191,6 +205,15 @@ namespace MicroSurface
 				Object->TryGetNumberField(TEXT("wear"), Rule.Wear);
 				Object->TryGetNumberField(TEXT("dirt"), Rule.Dirt);
 				Object->TryGetNumberField(TEXT("rust"), Rule.Rust);
+				const TArray<TSharedPtr<FJsonValue>>* Mix = nullptr;
+				if (Object->TryGetStringField(TEXT("place"), Word) && (*Mixes)->TryGetArrayField(Word, Mix) && Mix->Num() == 4)
+				{
+					const double Well = (*Mix)[0]->AsNumber();
+					const double Used = Well + (*Mix)[1]->AsNumber();
+					const double Worn = Used + (*Mix)[2]->AsNumber();
+					const double All = FMath::Max(1.0, Worn + (*Mix)[3]->AsNumber());
+					Rule.Shares = FLinearColor(static_cast<float>(Well / All), static_cast<float>(Used / All), static_cast<float>(Worn / All), 1.0f);
+				}
 			}
 		};
 		Read(TEXT("rules"), Library.Rules);

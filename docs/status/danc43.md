@@ -11,3 +11,6 @@ Branch only, no PR yet; nothing here has been compiled or seen in Unreal.
   and stays smooth where rubbed, every instanced copy starts elsewhere in the grain and has its own shade (`PerInstanceRandom`).
   **After merging run the micro_surfaces and WetLook art steps** (both are in `tools/art_steps.json` and notice the change by themselves).
   To look at in the game: gun metal close up, a row of equal shelves, stone walls.
+- **Wear apart from grain** (`docs/design/condition.md`): no wear in any sheet, four conditions with a mix per kind of place
+  (`assets/condition.json`), near zero by default. In this game: `PropMaterials.h` starts clean, real damage scuffs the thing itself, ruins
+  draw a condition per copy. **After merging run GunArt, then WetLook**; look at a new workbench (clean), a half-broken one, a ruin.

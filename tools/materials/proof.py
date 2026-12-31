@@ -87,7 +87,22 @@ def fountain():
     B+=[lathe([(0,.72),(.075,.72),(.08,.73),(.06,.75),(.035,.80),(.032,.92),(.045,.94),(.055,.955),(.045,.97),(.030,.98),(.030,1.03),(.05,1.05),(.062,1.075),(.055,1.10),(.03,1.12),(0,1.125)],m='Bronze',seg=48)]
     for k in range(4): a=45+90*k; B.append(tube([(.03*C(a),.03*S(a),1.0),(.09*C(a),.09*S(a),1.03),(.135*C(a),.135*S(a),1.0),(.145*C(a),.145*S(a),.955)],[.016,.014,.013,.017],'Bronze'))
     return B,(1.35,-1.95,1.45),(0,0,.52)
-ALL=dict(chest=chest,telescope=telescope,pots=pots,pump=pump,bench=bench,fountain=fountain)
+def door():
+    B=[]; W,H=.96,2.02      # a street door in its wall: boards on a frame, iron straps, a stone surround
+    for x,w in((-1.12,.94),(1.12,.94)): B.append(box((w,.30,2.75),(x,.16,1.375),'Plaster',.012))
+    B.append(box((1.31,.30,.44),(0,.16,2.53),'Plaster',.012))
+    for s in(-1,1):
+        z=0.
+        for h in(.34,.46,.38,.50,.40): B.append(box((.165,.36,h-.006),(s*(W/2+.085),.14,z+h/2),'Limestone',.008)); z+=h
+    B+=[box((.42,.37,.24),(x,.14,2.20),'Limestone',.008) for x in(-.44,0,.44)]+[box((1.5,.52,.13),(0,-.02,-.0),'Granite',.010)]
+    n=6; 
+    for i in range(n): B.append(box((W/n-.004,.045,H),(-W/2+W/n*(i+.5),.10,.075+H/2),'GreenPaint',.004,grain='z'))
+    for z in(.36,1.10,1.84): B.append(box((W-.02,.030,.15),(0,.064,z),'GreenPaint',.004,grain='x'))
+    for z in(.36,1.84):
+        B.append(prism([(-.43,-.030),(.20,-.022),(.34,-.034),(.40,0),(.34,.034),(.20,.022),(-.43,.030)],.008,(0,.045,z),'Iron',.002)); B+=bolts([(x,.041,z) for x in(-.38,-.20,-.02,.16,.30)],(0,-1,0),r=.011,m='Iron',kind='rivet'); B.append(lathe([(0,0),(.016,0),(.016,.11),(0,.11)],(-.455,.048,z-.055),'Iron',24))
+    B+=[box((.075,.008,.24),(.36,.074,1.09),'Iron',.002),tube([(.36,.07,1.17),(.36,.015,1.16),(.36,.005,1.09),(.36,.015,1.02),(.36,.07,1.01)],.010,'Iron'),lathe([(0,0),(.030,0),(.030,.004),(0,.005)],(.36,.070,.93),'BrassDull',28,(90,0,0)),box((.007,.006,.022),(.36,.063,.927),'BlackStone',.001)]
+    return B,(1.75,-3.9,1.62),(0,.1,1.22)
+ALL=dict(door=door,chest=chest,telescope=telescope,pots=pots,pump=pump,bench=bench,fountain=fountain)
 if __name__=='__main__':
     out=os.path.abspath(sys.argv[1]); os.makedirs(out,exist_ok=True)
     for n in sys.argv[2:] or ALL:

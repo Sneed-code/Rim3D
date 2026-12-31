@@ -54,10 +54,10 @@
   {"match": ["*/Campfire*", "*/FueledSmithy*", "*/Sword*", "*/MeleeGladius*", "*/MeleeAxe*", "*/MeleeMace*", "*/MeleeWarhammer*", "*/Darktorch*", "*/WallTorchLamp*", "*/TorchLamp*", "*/TrapSpike*"], "bare": "forged"}
  ],
  "age": [
-  {"match": ["*/SX_*", "*/ST_*", "*/RF_P_Pallet*", "*/RD_F_Trash_Bags*", "*/Wastepack*", "*/Darktorch*", "*/GibbetCage*", "*/Skullspike*"], "wear": 0.75, "dirt": 0.75, "why": "old, thrown away or left outside"},
-  {"match": ["*/Campfire*", "*/FueledSmithy*", "*/FueledStove*", "*/Brazier*", "*/WoodFiredGenerator*", "*/ButcherTable*", "*/StonecutterTable*", "*/ElectricSmelter*", "*/Crematorium*", "*/RD_*", "*/BuildSite_*", "*/Sandbags*", "*/DeepDrill*"], "wear": 0.65, "dirt": 0.45, "why": "soot, stone dust, mud or oil belong to their work"},
-  {"match": ["*/HospitalBed*", "*/VitalsMonitor*", "*/BiosculpterPod*", "*/GrowthVat*", "*/Gene*", "*/Subcore*", "*/MechSerum*", "*/HiTech*", "*/MultiAnalyzer*", "*/Cryptosleep*", "*/Medicine*", "*/Neuro*", "*/DrugLab*", "*/SerumCentrifuge*", "*/OxygenPump*", "*/VacBarrier*", "*/CommsConsole*", "*/ServerRack*"], "wear": 0.22, "dirt": 0.03, "rust": 0, "why": "clinics, laboratories and electronics are kept clean"},
-  {"match": ["*/RoyalBed*", "*/GrandThrone*", "*/Piano*", "*/GrandfatherClock*", "*/Drape*", "*/PaintingFancy*"], "wear": 0.2, "dirt": 0.03, "why": "best rooms are kept clean"}
+  {"match": ["*/SX_*", "*/ST_*", "*/RF_P_Pallet*", "*/RD_F_Trash_Bags*", "*/Wastepack*", "*/Darktorch*", "*/GibbetCage*", "*/Skullspike*"], "wear": 0.3, "dirt": 0.3, "rust": 1, "place": "ruin", "why": "old, thrown away or left outside"},
+  {"match": ["*/Campfire*", "*/FueledSmithy*", "*/FueledStove*", "*/Brazier*", "*/WoodFiredGenerator*", "*/ButcherTable*", "*/StonecutterTable*", "*/ElectricSmelter*", "*/Crematorium*", "*/RD_*", "*/BuildSite_*", "*/Sandbags*", "*/DeepDrill*"], "wear": 0.28, "dirt": 0.32, "rust": 0.5, "why": "soot, stone dust, mud or oil belong to their work"},
+  {"match": ["*/HospitalBed*", "*/VitalsMonitor*", "*/BiosculpterPod*", "*/GrowthVat*", "*/Gene*", "*/Subcore*", "*/MechSerum*", "*/HiTech*", "*/MultiAnalyzer*", "*/Cryptosleep*", "*/Medicine*", "*/Neuro*", "*/DrugLab*", "*/SerumCentrifuge*", "*/OxygenPump*", "*/VacBarrier*", "*/CommsConsole*", "*/ServerRack*"], "wear": 0.04, "dirt": 0.01, "rust": 0, "why": "clinics, laboratories and electronics are kept clean"},
+  {"match": ["*/RoyalBed*", "*/GrandThrone*", "*/Piano*", "*/GrandfatherClock*", "*/Drape*", "*/PaintingFancy*"], "wear": 0.03, "dirt": 0.01, "rust": 0, "why": "best rooms are kept clean"}
  ],
  "left": [
   {"match": ["*/Trees/*", "*/Foliage/*", "*/Plants/*", "*/Animals/*", "*/Pawns/*", "*/PawnLooks/M_PawnSkin"], "why": "living things have their own scans"},

@@ -11,7 +11,7 @@ KARTH=dict(
  Marble=('marble',3.,'Marble012'),MarbleRed=('marble',3.,'Marble016'),BlackStone=('stone',3.,'dark_rock_02'),
  Clay=('clay',2.,'Clay002'),ClayPale=('clay',2.,'Clay005'),Firebrick=('clay',2.,'factory_brick'),Plaster=('plaster',3.,'rough_plaster_03'),Glaze=('glaze',2.,'crackle'),Liquid=('glaze',1.,'none: bubbles, eyes of fat and film are drawn'),Paper=('paper',.4,'Paper001'),Wax=('wax',0.5,'none: drawn'),Roast=('food',.25,'none: drawn'),
  IronRust=('metal',2.,'rusty_metal_04'),Verdigris=('metal',2.,'Metal018'),
- GreenPaint=('paint',2.,'rough_wood'),RedPaint=('paint',1.,'PaintedMetal004'),Lacquer=('glaze',2.,'crackle'),Cloth=('cloth',.8,'Fabric036'),Hessian=('cloth',.5,'hessian_230'),Leather=('leather',.5,'brown_leather'))
+ Lacquer=('glaze',2.,'crackle'),Cloth=('cloth',.8,'Fabric036'),Hessian=('cloth',.5,'hessian_230'),Leather=('leather',.5,'brown_leather'))
 W=lambda scan,m,c,turn=1,**k:dict(family='wood',scan=scan,metres=m,color=c,turn=turn,**k)
 S=lambda scan,m,c,**k:{'family':'stone','scan':scan,'metres':m,'color':c,**k}
 M=lambda scan,m,c,t,rough,tarnish,scratch,**k:dict(family='metal',scan=scan,metres=m,color=c,tarnishColor=t,rough=rough,tarnish=tarnish,scratch=scratch,**k)
@@ -44,7 +44,7 @@ NEW=dict(
  MarbleBlue=S('Marble023',1.5,(.15,.19,.24),family='marble',tone=.42,bump=.05,rough=.2),
  # metal: colour where it is rubbed, colour where it is tarnished, gloss where rubbed, share tarnished, scratches
  Iron=M('Metal003',2.,(.335,.335,.34),(.205,.20,.197),.285,.70,.30,patch=.6,soft=2.2,hammer=60,beat=.3,dull=.57,rust=.008),
- IronWorn=M('Metal054A',2.,(.42,.415,.41),(.275,.265,.257),.30,.60,.45,patch=.45,soft=2.2,hammer=60,beat=.35,dull=.58,rust=.04,turn=1),
+ IronWorn=M('Metal054A',2.,(.42,.415,.41),(.275,.265,.257),.30,.60,.45,patch=.45,soft=2.2,hammer=60,beat=.35,dull=.58,turn=1),
  CastIron=M('Metal041A',.8,(.40,.397,.39),(.25,.243,.237),.34,.55,.15,cast=.13,dull=.64),
  Steel=M('Metal002',1.,(.74,.735,.725),(.52,.51,.495),.22,.32,.45,patch=.5,soft=2.,dull=.52,brush=.5,turn=2),
  SteelBrushed=M('Metal009',.6,(.73,.735,.74),(.52,.52,.525),.27,.18,.2,brush=1.6),
@@ -53,21 +53,24 @@ NEW=dict(
  Aluminium=M('Metal050B',1.,(.80,.805,.81),(.60,.60,.605),.28,.28,.55,brush=.5,turn=2),
  Titanium=M('Metal059A',1.,(.60,.575,.545),(.40,.38,.36),.30,.32,.3,brush=.7,turn=3),
  Plasteel=M('Metal061B',1.,(.50,.565,.605),(.34,.39,.42),.26,.28,.3,brush=.25),
- Brass=M('Metal057C',1.,(.83,.67,.39),(.62,.48,.28),.20,.30,.4,brush=.35),
+ Brass=M('Metal057C',1.,(.83,.67,.39),(.715,.565,.325),.20,.30,.4,brush=.35),
  BrassDull=M('Metal047B',1.,(.66,.51,.295),(.48,.37,.215),.27,.58,.35,turn=1,dull=.58,skin=.014,speck=.12),
- Bronze=M('Metal017',1.,(.68,.47,.28),(.50,.34,.205),.24,.55,.3,cast=.09,green=.10,turn=2,dull=.55),
- Copper=M('Metal058A',.8,(.78,.49,.35),(.55,.335,.24),.22,.38,.35,hammer=24,turn=1),
- Gold=M('Metal048C',.8,(.95,.75,.37),(.74,.55,.26),.17,.24,.25,turn=2,dull=.48),
- Silver=M('Metal049C',.8,(.87,.855,.825),(.60,.575,.54),.17,.27,.3,turn=3,dull=.46),
- Gilt=M('Metal042A',.35,(.88,.68,.34),(.64,.46,.225),.22,.33,.2,turn=3,dull=.55),
+ Bronze=M('Metal017',1.,(.68,.47,.28),(.585,.40,.24),.24,.55,.3,cast=.09,green=.10,turn=2,dull=.55),
+ Copper=M('Metal058A',.8,(.78,.49,.35),(.665,.41,.29),.22,.38,.35,hammer=24,turn=1),
+ Gold=M('Metal048C',.8,(.95,.75,.37),(.86,.66,.32),.17,.24,.25,turn=2,dull=.48),
+ Silver=M('Metal049C',.8,(.87,.855,.825),(.74,.72,.69),.17,.27,.3,turn=3,dull=.46),
+ Gilt=M('Metal042A',.35,(.88,.68,.34),(.77,.58,.285),.22,.33,.2,turn=3,dull=.55),
  Lead=M('Metal063',.8,(.46,.47,.49),(.30,.305,.315),.42,.45,.45,cast=.12,dull=.66),
  Blade=M('Metal049A',.35,(.80,.80,.795),(.56,.55,.53),.15,.20,.5,brush=.5,dull=.42),
- PlateDark=M('Metal062A',.5,(.25,.26,.285),(.30,.20,.14),.24,.13,.4,brush=.2,dull=.5),
+ PlateDark=M('Metal062A',.5,(.25,.26,.285),(.195,.20,.215),.24,.13,.4,brush=.2,dull=.5),
  Rust=S('Rust007',1.,(.36,.185,.10),family='rust',tone=.20,bump=.2,rough=.88,hue=.5),
- PaintedSteel=P('PaintedMetal006',1.,(.60,.61,.60),(.42,.405,.39),mask='green',bare='metal'),
- PaintedWood=P('PaintedWood004',1.,(.66,.65,.62),(.38,.30,.22),mask='green',bare='wood',turn=1),
+ # paint comes whole: chips, rust and fading are wear and are laid by surface.py (docs/design/condition.md), never painted into a sheet
+ PaintedSteel=P('Plastic013A',.6,(.60,.61,.60),None,bump=.12,rough=.36),
+ PaintedWood=P('Wood059',1.,(.66,.65,.62),None,bare='wood',turn=1,bump=.10,rough=.48),
+ GreenPaint=P('Wood076',1.,(.125,.205,.16),None,bare='wood',turn=1,bump=.10,rough=.44),
+ RedPaint=P('Paint001',.8,(.36,.085,.06),None,bump=.20,rough=.34),
  PowderCoat=P('Metal027',.6,(.23,.235,.24),None,rough=.5),
- Enamel=P('Plastic013B',.6,(.82,.82,.79),None,rough=.20,craze=.5),
+ Enamel=P('Paint004',.6,(.82,.82,.79),None,rough=.20,craze=.5,lines=.25),
  Cotton=C('Fabric082A',.45,(.74,.73,.70)),
  Linen=C('rough_linen',.3,(.66,.60,.49)),
  Canvas=C('Fabric066',.8,(.50,.455,.37),rep=2,tone=.15),
@@ -87,7 +90,7 @@ NEW=dict(
  Hide=L('Leather030',.4,(.33,.205,.12)),
  HideDark=L('Leather032',.35,(.125,.10,.085),tone=.22),
  HideRed=L('Leather033A',.35,(.27,.075,.045),tone=.2),
- HideWorn=L('Leather014',.5,(.24,.15,.10),tone=.22,rough=.6),
+ HideWorn=L('Leather028',.5,(.24,.15,.10),tone=.22,rough=.6),
  Suede=L('scuba_suede',.4,(.47,.34,.22),even=1,tone=.10,rough=.93),
  ScaleHide=L('Leather008',.35,(.16,.15,.12),tone=.3,bump=.4),
  Horn=L('Wood040',.4,(.30,.215,.145),family='bone',tone=.13,bump=.05,rough=.26,turn=1),
@@ -104,7 +107,7 @@ NEW=dict(
  BrickRed=S('medieval_red_brick',2.,(.41,.25,.195),family='clay',tone=.24,bump=.35,rough=.88,flat=0,hue=.8),
  RoofTile=S('clay_roof_tiles_03',2.,(.50,.255,.17),family='clay',tone=.24,bump=.4,rough=.85,flat=0,hue=.8),
  Thatch=S('thatch_roof_angled',1.6,(.44,.37,.26),family='thatch',tone=.35,bump=.5,rough=.95,flat=0,hue=.4))
-SAME={'GreenPaint':'Timber, the bare wood under the chipped paint','Quilt':'Quilt','PalGrey':'PalStone, quarried greyer: one stone in two tones, as real quarries give'}
+SAME={'Quilt':'Quilt','PalGrey':'PalStone, quarried greyer: one stone in two tones, as real quarries give'}
 def rows():
     out=[dict(name=k,family=f,metres=m,scan=s,recipe='mats',**({'turn':1} if k in('Cherry','TimberPale') else {})) for k,(f,m,s) in KARTH.items()]+[dict(name=k,**v) for k,v in NEW.items()]
     for r in out: r.get('color') and r.update(color=list(r['color'])); [r.update({q:list(r[q])}) for q in('tarnishColor','under') if r.get(q)]

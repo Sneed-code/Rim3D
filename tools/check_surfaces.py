@@ -279,6 +279,19 @@ def check_code():
     if len(set(names)) != len(names):
         wrong.append("two grains have the same name")
     wrong += [f"{r['match'][0]} is left out, or old, without saying why" for r in data["left"] + data["age"] if len(r.get("why", "")) < 10]
+    # Wear is rare and has a cause (docs/design/condition.md): near zero by default, and a place's mix is mostly well kept unless it is poor or a ruin.
+    kept = json.loads((LIST.parent / "condition.json").read_text(encoding="utf-8"))
+    for place, mix in kept["mix"].items():
+        if len(mix) != 4 or sum(mix) != 100:
+            wrong.append(f"condition.json: {place} needs four numbers that add up to 100")
+        elif place in ("street", "palace", "temple", "market", "indoor", "clinic") and (mix[0] < 55 or mix[2] + mix[3] > 12):
+            wrong.append(f"condition.json: too much is worn in {place}")
+    wrong += [f"{r['match'][0]}: no place called {r['place']} in condition.json" for r in data["age"] if r.get("place", "street") not in kept["mix"]]
+    wrong += [f"{r['match'][0]}: wear or dirt over 0.35 on every copy; name a place instead, then some copies are worn" for r in data["age"] if max(r.get("wear", 0), r.get("dirt", 0)) > 0.35]
+    props = (EDITOR / "PropMaterials.h").read_text(encoding="utf-8")
+    for name, most in (("WearAmount", 0.1), ("DirtAmount", 0.1), ("OldRust", 0.3)):
+        if float(re.search(rf'TEXT\("{name}"\), ([\d.]+)f', props)[1]) > most:
+            wrong.append(f"PropMaterials.h: {name} starts over {most}; new things are clean")
     shader = (EDITOR / "MicroSurfaceShader.hlsl").read_text(encoding="utf-8")
     wrong += [f"the shader wants a grain called {n.lower()}" for n in sorted(set(re.findall(r"\bMICRO_([A-Z]+)\b", shader)) - {"NORMAL", "SCAN"}) if n.lower() not in names]
     # People's materials never pass through the general rule (WetLook leaves that folder alone): each must be named.

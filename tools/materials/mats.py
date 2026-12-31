@@ -85,10 +85,10 @@ J=dict(
  Brass=lambda:scuffed('Brass',(.70,.54,.30),(.40,.29,.17),.25,.26,.4,'Metal057C',brush=1.),      # rolled and rubbed bright: brush lines, long scratches
  BrassDull=lambda:scuffed('BrassDull',(.49,.37,.215),(.20,.155,.11),.42,.5,.35,'Metal047B',turn=1),      # left alone: tarnish in fine dark specks
  Steel=lambda:scuffed('Steel',(.66,.655,.64),(.43,.42,.41),.30,.30,.4,'Metal002',brush=.8,turn=2),
- RedPaint=lambda:redpaint(), Firebrick=lambda:brick(), Coal=lambda:coal(),
+ Firebrick=lambda:brick(), Coal=lambda:coal(),
  RuinStone=lambda:ruinstone(), PalStone=lambda:palstone('PalStone',(.83,.735,.575),(.75,.65,.49)), PalGrey=lambda:palstone('PalGrey',(.58,.50,.395),(.49,.425,.335)),
  PaveWarm=lambda:stone('PaveWarm','rock_surface','Rock029',(.40,.365,.32),(.46,.415,.355),1.1,'rock_3'),
- Plaster=lambda:plaster(), GreenPaint=lambda:greenpaint(),
+ Plaster=lambda:plaster(),
  BlackStone=lambda:blackstone(), Lacquer=lambda:lacquer(), Verdigris=lambda:verdigris(), Glaze=lambda:glaze(), Liquid=lambda:liquid(), Roast=lambda:roast(), Paper=lambda:paper(), Wax=lambda:wax(),
  Bronze=lambda:scuffed('Bronze',(.58,.40,.225),(.255,.165,.10),.36,.5,.3,'Metal017',green=.5,turn=2),      # cast: brown skin, bare where hands rub, green in the lows
  Cherry=lambda:timber2('Cherry','lacquered_cherry_wood',(.30,.135,.075)), Leather=lambda:cloth('Leather','brown_leather',(.30,.17,.095),1.2),
@@ -106,9 +106,6 @@ def palstone(name,t1,t2):   # dressed limestone for very big buildings: no singl
     fl=lambda c:np.dstack([c[...,i]-blur(c[...,i],45)+c[...,i].mean() for i in range(3)])      # take the big patches out
     c=mix(grade(fl(A['c']),t1,.25,.9),grade(fl(B['c']),t2,.25,.9),m); q=noise(3); p=ss(.80,.93,q)*ss(.35,.7,noise(30)); c=c*(1-.28*p[...,None]); g=noise(18); c=c*(.95+.10*g)[...,None]
     out(name,c,mix(A['n'],B['n'],m)*[.7,.7,1]+fromh(-p*1.2,1.)*[1,1,0],np.clip(mix(A['r'],B['r'],m)*.4+.52,.4,.97),0,mix(A['a'],B['a'],m),1.2)
-def greenpaint():      # dark green shutter paint, sun-faded, chipped to grey wood
-    W=scan('rough_wood'); A=scan('PaintedMetal009'); ch=ss(.72,.86,noise(7)*.4+nz(W['h'])*.35+noise(60)*.25); p=grade(W['c'],(.115,.195,.15),.03,.35)*(.8+.4*noise(120))[...,None]
-    c=mix(p,grade(W['c'],(.36,.31,.25),.2,.8),ch); out('GreenPaint',c,W['n']*[.6,.6,1],np.clip(.45+.3*ch+.15*(noise(15)-.5),.25,.95),0,None,1.)
 def ruinstone():       # very old dressed stone: blue-grey, dissolved edges, damp green-brown film in the lows
     A,B=scan('rock_face_03'),scan('rock_surface'); m=ss(.4,.65,noise(90)); c=mix(grade(A['c'],(.33,.325,.30),.25,.75),grade(B['c'],(.27,.275,.26),.25,.75),m); w=ss(.6,.2,nz(blur(nz(A['h']),6)))*ss(.45,.75,noise(70)); c=mix(c,c*np.array([.62,.70,.50]),w*.8)
     out('RuinStone',c,mix(A['n']*[.8,.8,1],B['n'],m),np.clip(.78-.35*w+.1*noise(14),.3,.95),0,mix(A['a'],B['a'],m),1.)
@@ -130,11 +127,11 @@ def liquid():      # milk, soup, tea, paint, dirty water; tile 1 m: level surfac
     film=ss(.49,.53,noise(75)*.55+noise(22)*.3+noise(7)*.15); c=np.ones((N,N,3),'f')*np.array([.79,.75,.69]); c=c*(1+.10*film[...,None])*(1+.16*dep[...,None])*(1-.20*rim[...,None])*(.97+.06*noise(200)[...,None])
     out('Liquid',c,fromh(dep*1.3+film*.5+noise(60)*3,1.),np.clip(.10+.22*film+.16*rim-.03*dep,.05,.6),0,None,1.)
 def paper():
-    A=scan('Paper001'); B=scan('Paper006'); m=ss(.4,.65,noise(120)); c=mix(grade(A['c'],(.80,.73,.58),.3,1.3),grade(B['c'],(.72,.63,.46),.3,1.3),m); f=ss(.66,.95,noise(70)*.6+noise(18)*.4)      # damp foxing
+    A=scan('Paper001'); B=scan('Paper006'); m=ss(.4,.65,noise(120)); c=mix(grade(A['c'],(.80,.73,.58),.3,1.3),grade(B["c"],(.775,.70,.545),.3,1.3),m); f=ss(.66,.95,noise(70)*.6+noise(18)*.4)      # damp foxing
     folds=np.zeros((N,N),'f'); yy,xx=np.mgrid[0:N,0:N].astype('f')      # straight fold lines, as a sheet once folded in a pocket; never wandering contours (they read as worms)
     for q,w in((.21*N,1.),(.71*N,.6)): folds+=w*np.exp(-((yy-q)/3.)**2); folds+=w*.7*np.exp(-((xx-q*1.13)/3.)**2)
     folds*=.35+.65*noise(60); fib=blur(rng.random((N,N)).astype('f'),1.1); fib=(fib-fib.mean())/fib.std()
-    c=c*(1-.22*f[...,None]*np.array([.6,1.,1.5]))*(1-.13*np.clip(folds,0,1)[...,None])*(1+.018*fib[...,None]); n=mix(A['n'],B['n'],m)*[.6,.6,1]+fromh(folds*1.1+fib*.12+noise(50)*2.5,1.)*np.array([1,1,0])
+    c=c*(1-.04*f[...,None]*np.array([.6,1.,1.5]))*(1-.05*np.clip(folds,0,1)[...,None])*(1+.018*fib[...,None]); n=mix(A['n'],B['n'],m)*[.6,.6,1]+fromh(folds*1.1+fib*.12+noise(50)*2.5,1.)*np.array([1,1,0])
     out('Paper',c,n,np.clip(.78+.12*(noise(30)-.5),.5,.95),0,None,1.)
 def wax():      # candle wax, dough, tile .5 m or so: milky ground, soft beads and runs that set, shallow dents, dust and soot specks caught in it; no lines (they read as wood)
     R=np.random.default_rng(12); y,x=np.mgrid[-40:41,-40:41].astype('f'); bead=np.zeros((N,N),'f'); 
@@ -184,9 +181,6 @@ def cloth(name,a,t,s):       # woven cloth, uneven fading and grime in broad pat
     out(name,c,A['n'],np.clip(A['r']*.3+.62,.5,.98),0,A['a'],s)
 def timber(name,a,t):
     A=scan(a); c=grade(A['c'],t,.3,.85)*(.88+.24*noise(120))[...,None]; out(name,c,A['n'],np.clip(A['r']*.5+.38,.4,.95),0,A['a'],1.5)
-def redpaint():
-    A=scan('PaintedMetal004'); ch=ss(.25,.5,A['c'][...,1]); g=scan('green_metal_rust'); p=grade(g['c'],(.33,.085,.06),.0,.7)*(.85+.3*noise(80))[...,None]
-    c=mix(p,np.broadcast_to(np.array([.24,.2,.18]),p.shape)*(.8+.4*noise(6))[...,None],ch); out('RedPaint',c,g['n']+A['n']*[.35,.35,0],np.clip(.42+.2*ch+.2*(noise(20)-.5),.2,1),ch*.8,None,1.2)
 def brick():
     A,B=scan('factory_brick'),scan('medieval_red_brick'); c=grade(A['c'],(.42,.31,.24),.45,1.1)*(.8+.35*noise(90))[...,None]; out('Firebrick',c,A['n'],np.clip(A['r']*.5+.45,.4,1),0,A['a'],1.5)
 def sand():   # pale arena sand, damp patches a little darker, few coarse grains

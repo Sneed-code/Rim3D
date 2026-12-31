@@ -15,8 +15,9 @@ from now on; and not everything needs dirt. Clean things are clean but rich in d
 - **Which grain.** Per pixel from the model's own maps: smooth metal is machined, rough metal cast, dark and dull is rubber,
   the rest paint. `assets/micro_surfaces.json` `rules` name the rest (cloth, wood, leather, stone) by material name.
 - **Clean and dirty are two numbers.** Furniture and machines (`PropMaterials.h`) have `WearAmount` (scratches, dents, chips,
-  finger marks; 0.4) and `DirtAmount` (dust, grime, drips, rust; 0.12). The list's `age` sets others: old places 0.75 of both,
-  workshops and fires in between, clinics and electronics 0.22 and 0.03. `rust: 0` there turns the rust painted into a model's
+  finger marks; 0.06) and `DirtAmount` (dust, grime, drips, rust; 0.03): near zero unless something caused it
+  (`condition.md`). The list's `age` sets others: old places by the mix of a ruin, workshops and fires a little, clinics and
+  electronics hardly any. Real damage adds its own. `rust: 0` there turns the rust painted into a model's
   own picture into bare grey metal. Base wear adds age and weather on top as time passes, and ruins start old.
 - **Not touched** (`left`, each with its reason): living things, ground, water, effects, walls and floors, the city district,
   the imperial ship and suits. They have their own scans.
@@ -27,7 +28,7 @@ from now on; and not everything needs dirt. Clean things are clean but rich in d
 `python3 tools/check_surfaces.py <model or folder>` before handing in any new model. It measures every loose part at the size
 of a hand and of a finger, and fails a model when more than a third has no tone, bumps or gloss of its own (`big`), a slot has
 no colour or bump picture (`nomap`), or most of it has under 100 pixels a metre (`blurred`). `--parts` says where. The grain
-doesn't excuse these: they need panels, seams or wear. `known` in the list holds the exceptions, with reasons.
+doesn't excuse these: they need panels, seams or a better scan, never wear laid on to get through. `known` in the list holds the exceptions, with reasons.
 Without a model it checks the lists and that no material folder escapes the grain unexplained; GitHub runs that on every PR.
 
 First run (2026-12-23, 325 models in cloud storage; the older ones on the PC are still to be measured): worst were the

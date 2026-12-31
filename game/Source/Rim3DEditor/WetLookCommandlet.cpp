@@ -1038,6 +1038,15 @@ namespace
 					}
 				}
 			}
+			FLinearColor SharesNow;
+			if (Age && Instance->GetVectorParameterValue(FMaterialParameterInfo(MicroSurface::SharesParam), SharesNow) && !SharesNow.Equals(Age->Shares, 0.001f))
+			{
+				bChanged = true;
+				if (!bListOnly)
+				{
+					Instance->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(MicroSurface::SharesParam), Age->Shares);
+				}
+			}
 			if (bChanged)
 			{
 				++Set;

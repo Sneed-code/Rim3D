@@ -97,8 +97,7 @@ def metal(r):
     if r.get('green'): g=ss(.50,.9,k*.5+.6*noise(11*mm)*k+.05*fine)*r['green']; c=mix(c,np.array([.25,.36,.31])*np.ones((N,N,3))*(1+.07*fine)[...,None],g); R=mix(R,.75+.04*fine,g); m=m*(1-.8*g)
     save(r['name'],c,slope(A['n'],.02+.03*k.mean())*[1,1,1]+fromh(h,.42)*[1,1,0]+(fromh(big,1.)*[1,1,0] if not np.isscalar(big) else 0),np.clip(R,.09,.93),m,1-.4*low)
 def paint(r):
-    A=turned(scan(r['scan']),r.get('turn',0)); l=A['c'].mean(2); d=np.clip(z(l-blur(l,60)),-3,3); fine=np.clip(z(l-blur(l,5)),-3,3); t=np.array(r['color']); brush=np.fft.irfft2(np.fft.rfft2(K.rng.random((N,N)).astype('f'))*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*40**2+np.fft.rfftfreq(N)[None]**2*1.6**2)),(N,N)); brush=z(brush)
-    if r.get('bare')=='wood': brush=np.rot90(brush)      # painted along the board
+    A=turned(scan(r['scan']),r.get('turn',0)); l=A['c'].mean(2); d=np.clip(z(l-blur(l,60)),-3,3); fine=np.clip(z(l-blur(l,5)),-3,3); t=np.array(r['color']); brush=np.fft.irfft2(np.fft.rfft2(K.rng.random((N,N)).astype('f'))*np.exp(-2*np.pi**2*(np.fft.fftfreq(N)[:,None]**2*40**2+np.fft.rfftfreq(N)[None]**2*1.6**2)),(N,N)); brush=z(brush)*(1. if r.get('bare')=='wood' else .15)      # wood is painted with a brush, steel is sprayed
     B=scan('Metal027'); g=np.clip(z(B['n'][...,0]),-3,3); ch=np.zeros((N,N),'f')
     if r.get('mask')=='red': sat=A['c'][...,0]-A['c'][...,1]; ch=ss(.55,.32,sat/np.percentile(sat,80))*r.get('chips',1.)
     if r.get('mask')=='green': gr=A['c'][...,1]; ch=ss(.62,.42,gr/np.percentile(gr,75))*r.get('chips',1.)
@@ -106,7 +105,7 @@ def paint(r):
     if en: mm=2.048/r['metres']; pt=ss(.35,.75,noise(90)); cz=np.maximum(K.crackle(int(r['metres']*70),7)*pt,K.crackle(int(r['metres']*190),8,.07)*.6*(1-pt))*r.get('craze',.5); sq=hair(int(1500*r['metres']**2),6*mm,60*mm,20,int(K.rng.integers(1<<30)),.4); d=d*.3; brush=brush*.25
     own=(1-ch)*(d*.035+fine*.035)*(.15 if en else 1); c=t*((.95+.10*noise(120)) if not en else (.985+.03*noise(120)-.22*cz))[...,None]*(1+own+.022*brush+.03*g*(1-ch))[...,None]; R=r.get('rough',.40)+.10*(noise(28)-.5)-.03*fine+.03*brush+.03*g
     mt=0.; h=.10*brush+.12*g+.10*fine
-    if en: R=r['rough']+.03*g+.30*cz+.30*sq+.04*fine; h=-.35*cz-.12*sq+.03*g
+    if en: R=r['rough']+.03*g+.30*cz+r.get('lines',1.)*.30*sq+.04*fine; h=-.35*cz-r.get('lines',1.)*.12*sq+.03*g
     if r.get('under'):
         U=scan('Metal015' if r['bare']=='metal' else 'rough_wood'); u=U['c'].mean(2); u=np.clip(z(u-blur(u,60)),-3,3); edge=ss(.15,.5,ch)*ss(.95,.6,ch); c=mix(c,np.array(r['under'])*(1+.16*u)[...,None],ch); c=c*(1-.22*edge)[...,None]; R=mix(R,.5+.06*u,ch); mt=ch*.85 if r['bare']=='metal' else 0.; h=h-1.6*blur(ch,1.2)+.25*u*ch
     save(r['name'],c,slope(A['n'],r.get('bump',.05))+fromh(h,.5)*[1,1,0],R,mt)

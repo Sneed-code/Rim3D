@@ -10,13 +10,17 @@
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionPerInstanceRandom.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionVertexTangentWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "UObject/UObjectGlobals.h"
+#include "WetnessShared.h"
 
 /**
  * The surfaces of furniture, machines and litter (docs/design/prop-surfaces.md), made and used by the GunArt commandlet for
@@ -68,12 +72,23 @@ namespace PropMaterials
 		"float hand = Wear.SampleGrad(WearSampler, m / 0.31 + 0.37, mx / 0.31, my / 0.31).g;\n"
 		"float4 g = Grain.SampleGrad(GrainSampler, m / 0.7 + 0.13, mx / 0.7, my / 0.7);\n");
 
+	// How well kept this copy is (docs/design/condition.md, assets/condition.json): well kept, lightly used, worn or damaged. Shares:
+	// how many of a place's copies are at most well kept, used, worn (1, 1, 1 = all well kept, as everything the player builds: that
+	// ages by its causes). Real damage (Hurt, the structure's own number) wears a thing too. Copy: another for every placed copy.
+	inline const TCHAR* const ConditionCode = TEXT(
+		"float lot = frac(Copy * 97.31), within = frac(Copy * 41.7);\n"
+		"float kept = lot <= Shares.x ? 0.0 : lot <= Shares.y ? lerp(0.18, 0.34, within) : lot <= Shares.z ? lerp(0.52, 0.72, within) : lerp(0.88, 1.0, within);\n"
+		// Above 1 the number means a building site, not damage.
+		"kept = max(kept, Hurt > 1.0 ? 0.0 : 0.9 * smoothstep(0.1, 0.9, Hurt));\n"
+		"Amount = saturate(Amount + (1.0 - Amount) * kept);\n"
+		"Dirt = saturate(Dirt + (0.8 - Dirt) * kept * step(Dirt, 0.8));\n");
+
 	// Solid things: c colour, r roughness, metalOut, bump (tangent space normal). Each output is a node of its own with the same
 	// code (the compiler keeps one copy), as everywhere else in these commandlets.
 	inline const TCHAR* const SolidCode = TEXT(
 		// Many machines came with rust in their own paint. Where one is kept clean (OldRust 0), that rust turns into bare grey metal.
 		"float rusty = smoothstep(1.2, 1.5, Base.r / max(Base.g, 0.004)) * smoothstep(1.05, 1.25, Base.g / max(Base.b, 0.004));\n"
-		"rusty *= (1.0 - smoothstep(0.26, 0.4, Base.r)) * smoothstep(0.3, 0.45, Rough) * (1.0 - OldRust);\n"
+		"rusty *= (1.0 - smoothstep(0.26, 0.4, Base.r)) * smoothstep(0.3, 0.45, Rough) * (1.0 - max(OldRust, smoothstep(0.35, 0.65, kept)));\n"
 		"float3 paint = lerp(Base, float3(0.22, 0.22, 0.214) * (0.55 + 1.6 * Base.r), rusty);\n"
 		"float shine = lerp(Rough, 0.42, rusty);\n"
 		"float metal = saturate(max(Metal, rusty * 0.7));\n"
@@ -100,8 +115,9 @@ namespace PropMaterials
 		"r = lerp(r, 0.88, max(rust, dirt * 0.85));\n"
 		"r = clamp(r + (grease * 0.24 - 0.06 * w.b) * (r < 0.5 ? 1.0 : -0.8), 0.06, 1.0);\n"
 		"float metalOut = saturate(lerp(metal, 0.9, chip * step(0.25, metal)) * (1.0 - rust * 0.85) * (1.0 - dirt * 0.6));\n"
+		// The grain never goes away, however well kept: only the marks of use follow Amount.
 		// The bump leans the normal along the surface; put into the mesh's own tangent frame.
-		"float2 s = (g.rg * 2.0 - 1.0) * 0.55 * Amount;\n"
+		"float2 s = (g.rg * 2.0 - 1.0) * 0.55 * max(Amount, 0.4);\n"
 		"float3 lean = a.z > max(a.x, a.y) ? float3(s.x, s.y, 0) : (a.x > a.y ? float3(0, s.x, s.y) : float3(s.x, 0, s.y));\n"
 		"float3 bi = cross(N, T);\n"
 		"float3 bump = normalize(float3(Nm.xy + float2(dot(lean, T), dot(lean, bi)), max(Nm.z, 0.05)));\n");
@@ -226,14 +242,22 @@ namespace PropMaterials
 		auto* Wear = Sheet(TEXT("WearSheet"), 1000, Tex.Wear);
 		auto* Grain = Sheet(TEXT("GrainSheet"), 1200, Tex.Grain);
 		const bool bSolid = Look == ELook::Solid || Look == ELook::Cutout;
-		// Two things apart: what use leaves (scratches, dents, chips, finger marks) and dirt. New things are clean but not plain;
-		// assets/micro_surfaces.json ("age") says which models are born old, and the base wear adds the rest as time passes.
-		auto* Amount = Number(TEXT("WearAmount"), 0.4f, 1400);
-		auto* Dirt = Number(TEXT("DirtAmount"), 0.12f, 1450);
-		auto* OldRust = bSolid ? Number(TEXT("OldRust"), 1.0f, 1475) : nullptr;
+		// Two things apart: what use leaves (scratches, dents, chips, finger marks) and dirt. Both are near zero unless something
+		// caused them: assets/micro_surfaces.json ("age") says which models are born old or stand in old places, real damage adds
+		// its own (ConditionCode), and the base wear adds the rest as time passes.
+		auto* Amount = Number(TEXT("WearAmount"), 0.06f, 1400);
+		auto* Dirt = Number(TEXT("DirtAmount"), 0.03f, 1450);
+		auto* OldRust = bSolid ? Number(TEXT("OldRust"), 0.15f, 1475) : nullptr;
+		auto* Shares = Node<UMaterialExpressionVectorParameter>(Material, -1100, 1550);
+		Shares->ParameterName = TEXT("WearShares");
+		Shares->DefaultValue = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
+		auto* Copy = Node<UMaterialExpressionPerInstanceRandom>(Material, -1100, 1650);
+		auto* Hurt = Node<UMaterialExpressionPerInstanceCustomData>(Material, -1100, 1700);
+		Hurt->DataIndex = WetnessShared::DamageDataIndex;
+		Hurt->ConstDefaultValue = 0.0f;
 		UMaterialExpression* Tangent = bSolid ? static_cast<UMaterialExpression*>(Node<UMaterialExpressionVertexTangentWS>(Material, -1100, 1500))
 			: static_cast<UMaterialExpression*>(Node<UMaterialExpressionCameraPositionWS>(Material, -1100, 1500));
-		const FString Body = FString(PlaceCode) + (bSolid ? SolidCode : Look == ELook::Glass ? GlassCode : FluidCode);
+		const FString Body = FString(PlaceCode) + ConditionCode + (bSolid ? SolidCode : Look == ELook::Glass ? GlassCode : FluidCode);
 		int32 AtY = 0;
 		const auto Out = [&](const TCHAR* Result, ECustomMaterialOutputType Type, EMaterialProperty Property)
 		{
@@ -250,6 +274,9 @@ namespace PropMaterials
 			Input(Custom, TEXT("Base"), Base);
 			Input(Custom, TEXT("Amount"), Amount);
 			Input(Custom, TEXT("Dirt"), Dirt);
+			Input(Custom, TEXT("Shares"), Shares);
+			Input(Custom, TEXT("Copy"), Copy);
+			Input(Custom, TEXT("Hurt"), Hurt);
 			Input(Custom, bSolid ? TEXT("T") : TEXT("Eye"), Tangent);
 			if (bSolid)
 			{
