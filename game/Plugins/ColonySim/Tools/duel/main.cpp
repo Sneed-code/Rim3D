@@ -22,6 +22,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Martial.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
@@ -466,6 +467,9 @@ int main(int argc, char** argv) {
             p.startCell = CellPos{static_cast<int>(p.x), static_cast<int>(p.y), 0};
             p.seed = 5;
             reg.emplace<Projectile>(reg.create(), p);
+        }
+        if (still) {
+            sim.melee().holdAttacks(foe.pawn, 10);  // whoever walks off only walks
         }
         for (size_t i = 2; still && i < all.size(); ++i) {
             // Moved by nothing but what hits them.

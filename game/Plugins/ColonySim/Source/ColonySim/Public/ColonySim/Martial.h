@@ -7,6 +7,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/GuardSense.h"
+#include "ColonySim/Souls.h"
 #include "ColonySim/Spares.h"
 
 #include <cstdint>
@@ -90,6 +91,8 @@ struct FlurryBlow {
     float high = 1.2f;   // metres over the ground, for that body
     bool kick = false;
     bool head = false;   // it goes for the head, wherever that is
+    SoulsSwing swing = SoulsSwing::Thrust;  // how whoever it meets reels: thrown back, round, or with a stumble
+    bool reels = false;
 };
 struct FlurryRules {
     std::string clip = "Motion_Flurry";

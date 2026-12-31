@@ -19,6 +19,7 @@ namespace colony {
 
 namespace {
 
+constexpr float kHandsApproach = 18.0f;  // steps at the most that a flurry's first fist is held back for
 constexpr float kHandsSwish = 0.09f;  // seconds before a blow lands that it is heard coming
 constexpr float kHandsSteps = 30.0f;
 constexpr float kHandsRadians = 3.14159265f / 180.0f;
@@ -150,9 +151,22 @@ float MartialSystem::flurryRoom(const MartialMove& m, const FlurryBlow& b, Entit
 void MartialSystem::flurry(MartialMove& m, const MartialNumbers& n, Rng& rng) {
     entt::registry& reg = things_.registry();
     const float fast = flurry_.seconds / std::max(0.2f, n.seconds);  // the clip's time in theirs
+    // Somebody a few strides off: the first fist is slower on its way till they are near enough for it to land.
+    bool waits = false;
+    if (m.at == 0 && !m.targets.empty() && !flurry_.blows.empty() && m.left < kHandsApproach && things_.spawned(m.targets.front())) {
+        const Position& to = reg.get<Position>(m.targets.front());
+        const Position& own = reg.get<Position>(m.pawn);
+        const float far = std::hypot(to.x - own.x, to.y - own.y) - flurryRoom(m, flurry_.blows.front(), m.targets.front());
+        const float until = std::max(0.0f, flurry_.blows.front().at / fast * kHandsSteps - static_cast<float>(m.step));
+        if (far > 0.8f * (until + 1.0f) * n.speed / kHandsSteps) {
+            waits = until < 1.0f || static_cast<int>(m.left) % 3 != 2;
+            m.left += 1.0f;
+            m.step -= waits ? 1 : 0;
+        }
+    }
     BodyMotion* bm = reg.try_get<BodyMotion>(m.pawn);
     if (bm != nullptr && bm->clip.valid()) {
-        bm->rate = fast;
+        bm->rate = waits ? 0.0f : fast;
         bm->scale = 0.0f;
     }
     const float time = static_cast<float>(m.step) / kHandsSteps * fast;
@@ -205,7 +219,7 @@ void MartialSystem::flurry(MartialMove& m, const MartialNumbers& n, Rng& rng) {
     if (std::hypot(gx, gy) > 1.0e-4f) {
         (void)combat_.motion().sweep(m.pawn, gx, gy);
     }
-    if (next != nullptr && time >= next->at - kHandsSwish && time - fast / kHandsSteps < next->at - kHandsSwish) {
+    if (!waits && next != nullptr && time >= next->at - kHandsSwish && time - fast / kHandsSteps < next->at - kHandsSwish) {
         tell(m, "swish", at.x, at.y, map_.heightAt(at.x, at.y, at.level) + next->high * combat_.motion().sizeScale(m.pawn), next->head ? 3.0f : next->kick ? 2.0f : 1.0f, target);  // for the ear
     }
     // The last kick finds the head, high or low.
@@ -226,7 +240,7 @@ void MartialSystem::flurry(MartialMove& m, const MartialNumbers& n, Rng& rng) {
         high = std::clamp(high, 0.45f * size, 1.12f * next->high * size);
         m.kick = m.kick <= 0.0f ? high : m.kick + std::clamp(high - m.kick, -0.05f, 0.05f);
     }
-    while (next != nullptr && time + 0.25f * fast / kHandsSteps >= next->at) {
+    while (!waits && next != nullptr && time + 0.25f * fast / kHandsSteps >= next->at) {
         flurryBlow(m, n, *next, rng);
         ++m.at;
         next = m.at < count ? &flurry_.blows[static_cast<size_t>(m.at)] : nullptr;
@@ -277,6 +291,8 @@ void MartialSystem::flurryBlow(MartialMove& m, const MartialNumbers& n, const Fl
         blow.noAnswer = true;  // nothing takes them out of it
         blow.fists = b.kick || !melee_.fistWeapon(m.pawn);
         blow.part = b.head ? "head" : nullptr;
+        blow.swing = b.swing;
+        blow.reels = b.reels;
         melee_.moveBlow(m.pawn, blow);
         return;
     }

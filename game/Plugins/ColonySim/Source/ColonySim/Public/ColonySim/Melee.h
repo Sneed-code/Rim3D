@@ -238,6 +238,8 @@ struct MoveBlow {
     bool knocks = false;  // a broken stance goes down
     bool noAnswer = false;  // a parry stops it and wins nothing by it
     bool fists = false;     // struck with the body itself, whatever is in the hands
+    SoulsSwing swing = SoulsSwing::None;  // how whoever it meets reels, where the move's clip doesn't say
+    bool reels = false;     // with a stumble, not only a flinch
     const char* part = nullptr;  // the part it is aimed at (a hitbox's name), if they stand; none: where it meets them
 };
 

@@ -86,8 +86,10 @@ void MartialSystem::readNumbers(const TunedDefs& defs) {
             num(base + "ahead", b.ahead);
             num(base + "into", b.into);
             num(base + "high", b.high);
-            b.kick = rules->flag((base + "kick").c_str());
-            b.head = rules->flag((base + "head").c_str());
+            b.kick = rules->number((base + "kick").c_str(), 0.0) > 0.5;
+            b.head = rules->number((base + "head").c_str(), 0.0) > 0.5;
+            (void)soulsSwingFromName(rules->text((base + "swing").c_str(), "Thrust"), b.swing);
+            b.reels = rules->number((base + "reels").c_str(), 0.0) > 0.5;
             flurry_.blows.push_back(b);
         }
     }

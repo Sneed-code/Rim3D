@@ -43,7 +43,7 @@ def art_poses(rows, F, marks):
 
 def pose(name):
     s = SCENES[name]; os.makedirs(OUT, exist_ok=True); path = f"{OUT}/{name}.json"
-    subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", *(["--foe-play", s["foe"], "--gap", str(s["gap"])] if "foe" in s else ["--no-foe"]), *(["--shots", s["shots"]] if "shots" in s else []), "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", REPO + "/data"] + (["--wall", s["wall"]] if "wall" in s else []) + (["--loose", s["loose"]] if "loose" in s else []), check=True)
+    subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", *(["--foe-play", s["foe"], "--gap", str(s["gap"])] if "foe" in s else ["--no-foe"]), *(["--shots", s["shots"]] if "shots" in s else []), "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", os.environ.get("DUEL_DATA", REPO + "/data")] + (["--wall", s["wall"]] if "wall" in s else []) + (["--loose", s["loose"]] if "loose" in s else []), check=True)
     j, F = run(path, who=WHO); rows = j["steps"]; per = FPS // 30; keep = [k for k in range(len(F)) if k != 1 or "foe" in s]; art_poses(rows, F, j["marks"])
     print(name, len(rows), "steps; marks", [m[:2] for m in j["marks"]])
     for k in keep:

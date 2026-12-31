@@ -274,6 +274,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # the flurry of blows and the guard (MartialSubsystem.cpp)
+    "Flurry_ArmSwish", "Flurry_LegSwish", "Flurry_Punch", "Flurry_Kick", "Flurry_HighKick", "Guard_Raise", "Guard_Hum", "Guard_Hit", "Guard_Break", "Guard_Fade",
     # machines, falls, food, clothes, news (Sound.cpp soundForEvent, docs/design/sound.md "The whole world sounds")
     "Mach_StartUp", "Mach_WindDown", "Mach_OutOfFuel", "Rock_Break", "Foam_Pop", "Body_Fall_Soft", "Body_Fall_Hard", "Body_Fall_Giant",
     "Drug_Pill", "Milk_Pail", "Hide_Shear", "Gear_On", "Gear_Off", "Cloth_On", "Work_Done", "Quest_New", "Quest_Done", "Quest_Failed", "Level_Up",

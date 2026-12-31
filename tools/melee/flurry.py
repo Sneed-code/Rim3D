@@ -16,13 +16,17 @@ HITS = (4, 9, 17, 24, 33)
 # take, mirrored, (frame, second of the take) pairs, when it comes in over which frames
 PARTS = [("14_02-boxing", True, ((0, 12.86), (4, 13.05), (9, 13.27), (13, 13.42)), None),
          ("135_04-front-kick", False, ((8, 2.70), (12, 2.90), (17, 3.12), (24, 3.44)), (9.0, 13.0)),
-         ("135_09-oiduki", False, ((18, 2.28), (24, 2.54), (29, 2.68)), (19.0, 23.0)),
+         ("135_09-oiduki", False, ((18, 2.28), (24, 2.54), (29, 2.68)), (18.4, 22.4)),
          ("135_07-mawashigeri", False, ((24, 3.20), (28, 3.44), (33, 3.68), (36, 3.80), (47, 4.3)), (25.0, 28.5))]
 GUARD = ("BoxingGuard", (0., 2.5), (36.5, 46.))      # the stance it comes out of and goes back to
 CARRIED = (("Left", 0, 23), ("Right", 23, 37), ("Left", 37, 99))      # which foot stands
 STANDS = (("Left", 0, 23, None), ("Right", 0, 9, None), ("Right", 23, 39, None), ("Left", 42, 99, None), ("Right", 46, 99, "end"))
+# How whoever it meets reels: the head snaps back, then round, folded back a step by the side kick, back again, and round by the last, which comes from their right.
+REEL = ({"swing": "Rising"}, {"swing": "Backhand"}, {"swing": "Thrust", "reels": 1}, {"swing": "Rising"}, {"swing": "Backhand"})
 RAISE, LEAN = 27., 13.                               # the last kick up to its own head: degrees the leg goes higher, and of them how much by the hips
 SIDES = ("Left", "Right")
+# The hand that isn't striking comes up to the guard and out to its side: (side, comes over which frames, goes over which, how much, degrees out). A fist left low meets the raised leg, or a big belly.
+UP = (("Left", (4, 6.5), (9, 12), 0., 26.), ("Right", (11, 14.5), (19, 22.5), .4, 40.), ("Left", (18.5, 22), (26, 29), .9, 0.), ("Left", (27, 30), (35, 40), .3, 50.), ("Right", (36.5, 39.5), (41.5, 46), 0., 12.))
 
 
 def swap(n): return n.replace("Left", "#").replace("Right", "Left").replace("#", "Right").replace(".L", "#").replace(".R", ".L").replace("#", ".R")
@@ -67,6 +71,14 @@ def main():
         for n, k in i.items():
             leg = n.startswith("Left") and any(x in n for x in ("Leg", "Foot", "Toe")); D[f, k] = (legT if leg else hipT if n == "Hips" or n.startswith("Right") and any(x in n for x in ("Leg", "Foot", "Toe")) or "Glute" in n else back) @ D[f, k]
         D[f, i["Head"]] = about(ax, -LEAN * .8 * u) @ D[f, i["Head"]]; hips[f, 2] += .035 * u
+    for f in range(LONG + 1):
+        chest = D[f, i["Spine2"]] @ guard[i["Spine2"]].T
+        for side in SIDES:
+            for s, a, b, much, out in UP:
+                u = smooth(f, *a) * (1 - smooth(f, *b))
+                if s != side or u <= 0: continue
+                ax = D[f, i["Spine2"]] @ [0, 1, 0]; T = about(ax, out * u * (-1 if side == "Left" else 1))
+                for n in ("Shoulder", "Arm", "ForeArm", "Hand"): k = i[side + n]; D[f, k] = (np.eye(3) if n == "Shoulder" else T) @ mix(D[f, k], chest @ guard[k], u * much)
     for n in fingers:                                     # both hands fists
         side = "Left" if n.startswith("Left") else "Right"; D[:, i[n]] = D[:, i[side + "Hand"]] @ guard[i[side + "Hand"]].T @ guard[i[n]]
     for n in B.n:
@@ -98,8 +110,8 @@ def main():
     for h, n in zip(HITS, ("LeftHand", "RightHand", "RightFoot", "RightHand", "LeftFoot")): print("hit", h, n, (j[n][h] - path[h] * [1, 1, 0]).round(2), "own head", (j["Head"][h] - path[h]).round(2))
 
     # What the sim goes by: when each blow lands, how far ahead of the hips and how high (1.80 m), how much of whoever it meets is before it.
-    blows = [{"at": round(h / FPS, 4), "limb": n, "ahead": round(float(-(j[n][h] - path[h])[1]) + (SOLE if "Foot" in n else KNUCKLES), 3), "into": into, "high": round(float(j[n][h][2]), 2)} | ({"kick": 1} if "Foot" in n else {}) | ({"head": 1} if h == HITS[-1] else {})
-             for h, n, into in zip(HITS, ("LeftHand", "RightHand", "RightFoot", "RightHand", "LeftFoot"), (.8, .8, .9, .8, .45))]
+    blows = [{"at": round(h / FPS, 4), "limb": n, "ahead": round(float(-(j[n][h] - path[h])[1]) + (SOLE if "Foot" in n else KNUCKLES), 3), "into": into, "high": round(float(j[n][h][2]), 2)} | ({"kick": 1} if "Foot" in n else {}) | ({"head": 1} if h == HITS[-1] else {}) | how
+             for h, n, into, how in zip(HITS, ("LeftHand", "RightHand", "RightFoot", "RightHand", "LeftFoot"), (.8, .8, .9, .8, .45), REEL)]
     rows = ",\n      ".join(json.dumps(b) for b in blows)
     open(f"{ROOT}/data/defs/Rules/FlurryRules.json", "w").write(f"""[
   {{
