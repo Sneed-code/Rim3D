@@ -158,6 +158,16 @@ namespace
 		}
 		return false;
 	}
+
+	/** Whoever a spell is cast at stands still until it reaches them: a raider steps out of the way of one they see coming. */
+	void SpellSmokeHold(const USimSubsystem* Source, colony::Entity Whom)
+	{
+		colony::Sim* Sim = Source ? const_cast<colony::Sim*>(Source->GetSim()) : nullptr;
+		if (Sim && Whom != colony::kNoEntity && Sim->things().exists(Whom))
+		{
+			Sim->things().registry().emplace_or_replace<colony::Stunned>(Whom, colony::Stunned{36});
+		}
+	}
 }
 
 void USmokeTestSubsystem::BuildSpellsPhases()
@@ -893,6 +903,10 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			}
 		}
 		Bridge()->StepOnce();
+		for (const colony::Entity One : State->Afraid)
+		{
+			SpellSmokeHold(Bridge(), One);
+		}
 		Spells()->CastForTest(17, Aim);
 	};
 	Scream.OnFrame = [=]()
@@ -1188,6 +1202,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 				Bridge()->Submit(colony::SetFactionCommand{State->Blown, 2});
 				Bridge()->StepOnce();
 			}
+			SpellSmokeHold(Bridge(), State->Blown);
 			Spells()->CastForTest(Part.Slot, Aim);
 		};
 		Rush.OnFrame = [=, this]()
@@ -1261,6 +1276,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 				Bridge()->Submit(colony::SetFactionCommand{State->Held, 2});
 				Bridge()->StepOnce();
 			}
+			SpellSmokeHold(Bridge(), State->Held);
 			Spells()->CastForTest(22, FVector(State->HeldAt.X, State->HeldAt.Y, Me->z + 1.0));
 		};
 		Bind.OnFrame = [=, this]()
@@ -1442,7 +1458,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 					Bridge()->Submit(Tick);
 				}
 			}
-			const int32 X = FMath::FloorToInt32(Me->x) + (Part.Slot == 26 ? 2 : 4);
+			const int32 X = FMath::FloorToInt32(Me->x) + (Part.Slot == 26 ? 1 : 4);  // the whirlwind reaches as far as the sword and stays where it is
 			const int32 Y = FMath::FloorToInt32(Me->y);
 			Bridge()->Submit(colony::SpawnThingCommand{"Human", colony::CellPos{X, Y, Me->level}, 1});
 			Bridge()->StepOnce();
@@ -1451,6 +1467,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 				if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(FVector2D(X + 0.5, Y + 0.5), FVector2D(View.x, View.y)) < 1.0)
 				{
 					Bridge()->Submit(colony::SetFactionCommand{View.id, 2});
+					SpellSmokeHold(Bridge(), View.id);
 				}
 			}
 			Bridge()->StepOnce();

@@ -1,5 +1,6 @@
 """Tests for the Astra install art steps (tools/astra_polish/install_polish.py, tools/astra_guns/install_sounds.py)."""
 import importlib.util
+import json
 import os
 import sys
 import tempfile
@@ -78,6 +79,19 @@ class SoundsTest(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(out)), ["AG_Shot_Revolver"])
             self.assertEqual(os.listdir(out / "AG_Shot_Revolver"), ["1.wav"])  # the newer set's one file, no old one left
             self.assertEqual((out / "AG_Shot_Revolver" / "1.wav").read_bytes(), b"RIFF9")
+
+    def test_the_step_watches_every_set(self):
+        """A set the script installs but tools/art_steps.json doesn't watch: its sounds arrive on the PC and the step isn't run again."""
+        steps = json.loads((sounds.ROOT / "tools/art_steps.json").read_text(encoding="utf-8"))["steps"]
+        watched = {raw.split("/")[-1] for step in steps if step["name"] == "astra-gun-sounds" for raw in step["raw"]}
+        self.assertEqual(set(sounds.SETS) - watched, set())
+
+
+class SharedByEveryBody(unittest.TestCase):
+    def test_a_later_body_finds_what_the_first_one_made(self):
+        """Each body is a run of its own: FindObject alone sees nothing of the run before, and making the asset again fails."""
+        code = (sounds.ROOT / "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp").read_text(encoding="utf-8")
+        self.assertNotIn("Existing = FindObject<", code)
 
 
 if __name__ == "__main__":

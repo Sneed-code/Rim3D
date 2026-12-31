@@ -3117,7 +3117,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             return;
         }
         const Entity target = execute->target != kNoEntity ? execute->target : executions_->executable(execute->pawn);
-        if (riding_->of(execute->pawn) != nullptr || aircraft_->ridden(execute->pawn) != nullptr || parkour_->busy(execute->pawn)) {
+        if (things_->stopped() || riding_->of(execute->pawn) != nullptr || aircraft_->ridden(execute->pawn) != nullptr || parkour_->busy(execute->pawn)) {  // stopped time: the other one can't play its part
             commandFailed(id, "not now");
         } else if (!executions_->begin(execute->pawn, target, error)) {
             commandFailed(id, error);
@@ -7296,7 +7296,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         } else if (reg.all_of<PlayerControl>(entity)) {
             view.carryPickable = pawnCarrier_->pickable(entity);
             view.coreLootable = pawnCarrier_->coreLootable(entity);
-            view.executable = executions_->executable(entity);
+            view.executable = things_->stopped() ? kNoEntity : executions_->executable(entity);
         }
         if (reg.all_of<PlayerControl>(entity) && view.carryPhase == static_cast<uint8_t>(CarryPhase::Carry)) {
             view.carryBedNear = pawnCarrier_->bedInReach(entity) != kNoEntity;

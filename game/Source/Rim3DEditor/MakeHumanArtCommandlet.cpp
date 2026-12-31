@@ -1711,7 +1711,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_EyePieces");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}

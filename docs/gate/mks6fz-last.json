@@ -1,0 +1,37 @@
+{
+ "freed": {
+  "digest": "858451e4db",
+  "answer": "Four local variables in one function of an editor-only commandlet: read off a loaded material that itself keeps them, and put into the new material's nodes at once. Nothing is held after the function.",
+  "proof": "commit:f1630251b"
+ },
+ "same-frame": {
+  "digest": "74861a57bb",
+  "answer": "Each body's pelvis is compared with its own place one frame before, never one body with the other, on a fixed clock of 1/30 s a frame (ExecSmokeSteady); the limit is 14 cm in a frame.",
+  "proof": "commit:f1630251b"
+ },
+ "old-rule": {
+  "digest": "0cb0c80ad0",
+  "answer": "All 29 read 12-31. Creator's Blink is the blink of an eye. The spells smoke casts with free psy and no wait, so no cooldown matters to it; of Fireball, Thunderbolt, Telekinesis, Flight and Cone of Cold only a source line or cooldown changed. All guns' entries are first person holds (data/defs/FirstPerson), drawn only from the eye, and their one test (firstperson) compares shots and reloads, not places. Step_Stone, Step_Wood: which sound file. Plasmasword: how its hit looks. Pila: which execution it uses.",
+  "proof": "commit:f1630251b"
+ },
+ "both-sides": {
+  "digest": "fe7b321ec8",
+  "answer": "All 104 read on 12-31 with both sides' changes. One real fault: in stopped time an execution was still offered and could begin, though both bodies stand still; Sim.cpp refuses it now, with a unit test. Every new system that moves something asks for stopped time before its step; new save sections (timestop, singularities, martial, surges, roots, meteors, dread, executions 2) stand on their own and refuse numbers that can't be; commands and melee are 17 together and older saves still read. The rest are lists that hold both sides' lines (enums, names, keys, sounds) and test helpers.",
+  "proof": "commit:f1630251b"
+ },
+ "lost-lines": {
+  "digest": "8e1e57d3b1",
+  "answer": "845 lines, traced 12-31 to the commit that took each out: most went in their own branch's later commits. For those lost in a merge the owner branches' newest state was compared: nearly all are gone there too. About 110 still stand at one owner's tip: joined lists and conditions whose merged line holds everything, the first person view's joined field of view lines, `Laid` that is `Sheeted` now, and the executions' own way to put harpy wings aside, replaced by limp wings that give way (PawnHarpy.cpp bGiveWay). Nothing was lost by mistake.",
+  "proof": "commit:f1630251b"
+ },
+ "art-run": {
+  "digest": "a1a694423e",
+  "answer": "Run in the cloud 12-31: the orcs' own hair unpacked and read back (all 7 styles, both heads), the sound install with every set and with one missing, the body tone rule with the right tone, a wrong one and none, and the tools' tests. Reading found two faults, both mended with tests: the second body would have failed on the shared eye material (each body is a run of its own), and two new sound sets were installed but not watched by their step. The commandlets and the Blender bodies were only read and first run on the PC.",
+  "proof": "log:docs/gate/logs/last-art.txt"
+ },
+ "scene": {
+  "digest": "44ff706ac5",
+  "answer": "Played in the cloud 12-31. Executions: all nine kinds are offered, begin, end, and the victim is dead with the head off where wanted. Spells: scream, shockwave, blast, breath, roots, the four martial moves, singularity, time stop and meteor all do what the test looks for, in two worlds. The play showed that targets stepped aside before the spell came and that the whirlwind's stood out of a sword's reach: they are held still now and stand 1 m away. Dev events: weapon with ammo, still targets, two sides that leave the colony alone. Melee: 4 blows parried. Read only, since they judge the camera or the drawing: Creator, NewGame's close-up phases (they fail if the new eyes, lashes or pores are missing), FirstPerson's shotslow (only notes).",
+  "proof": "log:docs/gate/logs/last-scenes.txt"
+ }
+}
