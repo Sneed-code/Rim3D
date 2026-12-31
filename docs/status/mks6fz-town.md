@@ -1,7 +1,7 @@
 # Pack "town" (12-27): the first half of "more", on mks6fz-sky
 
 Branch `claude/project-thread-mks6fz-town`. The pack `more` was 2,577 files and is tested in two halves (sneed, 12-27: no gigantic packs). This half is town life; `more` comes
-right after it with the fights, the winged and scaled races, spells, cloth, eggs, voices and gore. **Never compiled in Unreal.** Taken from the history of `more` up to
+right after it with the fights, the winged and scaled races, spells, cloth, eggs, voices and gore. Compiled and tried on the PC 12-30/31. Taken from the history of `more` up to
 b359403b5 plus the last commits of its branches, and every fix `more` got later that touches them.
 
 **Holds** (each has its own note here): j1te75 (slaves overseeing), xsjp30 (job titles), 31sfau (smooth ground), dwphya (jungle), rm19xx 63ff8fb3a (the ship's AI and its quest),
@@ -21,3 +21,6 @@ pqcpx5 (smokes), au80ad 851e65f57 (the few children of Thalassa, with every age 
 Look at: a hillside with "Smooth ground" Off, Low and High; the forest's edge from 2 m and 10 m; a goods wagon with its animals.
 
 Sim halves of convoys, boats, feasts, insectlair, mind, pool, scenes ran in the cloud for `more` on 12-25 (`mks6fz-more.md`).
+
+**Trial on the PC, 12-30/31:** 47 art steps, then 15 smokes, all passed on a6063fb6b (`docs/gate/logs/town-tests.txt`). Known: the overseer sees the insect lair nearly black (exposure
+stands at 8.84 EV); mended in the next pack.

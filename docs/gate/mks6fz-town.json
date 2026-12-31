@@ -11,7 +11,7 @@
   },
   "scene": {
     "digest": "5cd5b3b565",
-    "answer": "Every one played in the cloud with this pack's library: people stay, get dressed and swim, the feast is held, fish bite, the insect comb breaks, a person flies when thrown, towns and the city stand with the player walking. Scenes, Pool and the rest have no line that differs from `more`, where they were read on 12-25. Since then only water changed: it now starts its two people on the river's bank and picks a map whose river serves; played with this pack's land rules on three seeds on 2026-12-30, they waded and swam. Since then SmokeTestInsectLair only got a (void) in front of one call.",
+    "answer": "Every one played in the cloud with this pack's library: people stay, get dressed and swim, the feast is held, fish bite, the insect comb breaks, a person flies when thrown, towns and the city stand with the player walking. Scenes, Pool and the rest have no line that differs from `more`, where they were read on 12-25. Since then only water changed: it now starts its two people on the river's bank and picks a map whose river serves; played with this pack's land rules on three seeds on 2026-12-30, they waded and swam. On 2026-12-31 the PC's trial failed boats, feasts and convoys: mended, played again in the cloud, and all 15 passed on the PC.",
     "proof": "log:docs/gate/logs/town-scenes.txt"
   },
   "both-sides": {
@@ -26,7 +26,7 @@
   },
   "compiled": {
     "digest": "773cf8a22e",
-    "answer": "The whole game built in the trial's copy on the PC on commit 580c3b1e7, 0 errors, after five faults of the first build were mended; since then only docs changed.",
+    "answer": "The whole game built in the trial's copy on the PC, on commit 580c3b1e7 and again on a6063fb6b, 0 errors; since then only docs and the list of passes changed.",
     "proof": "log:docs/gate/logs/town-compiled.txt"
   },
   "files-there": {
