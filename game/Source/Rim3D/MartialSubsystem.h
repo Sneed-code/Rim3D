@@ -98,6 +98,7 @@ private:
 	void DrawMoves(float DeltaTime);
 	void DrawKicks(float DeltaTime);
 	void DrawGuard(const colony::MartialView& View, float DeltaTime);
+	void DrawCover(const colony::MartialView& View, float DeltaTime);
 	void Shake(const FVector& At, float Degrees, float Seconds) const;
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
@@ -114,6 +115,13 @@ private:
 	FVector2D GuardWay = FVector2D::ZeroVector;
 	/** Seconds since a guard was struck, by whose it is. */
 	TMap<uint32, float> Struck;
+	/** Whoever is under a flurry: which blow came last, and how long ago. */
+	struct FCover
+	{
+		int32 Blow = 0;
+		float Since = 9.0f;
+	};
+	TMap<uint32, FCover> Covered;
 	/** Whose leg is on its way to somebody's head, how high (metres over their ground) and how far it is. */
 	TMap<uint32, FVector2f> Kicks;
 };

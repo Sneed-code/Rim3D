@@ -42,6 +42,10 @@ which `tools/melee/flurry.py` measures on the clip and writes (never by hand).
 
 - The clip `Motion_Flurry` is put together from recorded karate and boxing takes (CMU, free). Its root stays put: **the sim moves the body**, so that each
   blow lands at arm's or leg's length: after someone who gives way, no farther for someone who stands, never closer than both bodies' radius. Each blow pushes them by weight (`Push.h`).
+- **One flowing combination** (sneed 2026-12-31): the takes give the legs; `whole()` in flurry.py lays hips, shoulders, lean and fists over them, so that every punch is
+  driven from the floor, the arm is right out as it lands, and the next blow is on its way while the last one goes back. The arm on the kicking side swings down behind the leg.
+- Whoever is struck covers up (`cast::Kind::Cover`): forearms before face and ribs, beaten down by the last punch so that the head is open for the kick. With something in
+  their hands they don't. Either way their arms give way to whoever strikes them (`ASimPawnActor::UpdateUnclip`).
 - The player's own keys still walk at `pace` (half) of a run on top. A dodge, or the key again, breaks it off. Without a target it goes where they look.
 - The last kick goes to the head: `cast::Rig::kick` lifts or lowers the leg to `MartialView::kick` over the last 0.17 s; no higher than the leg can go on a giant.
 - Weapons are away while it lasts (`handsAway`, drawn by `CombatSystem::handsFree`); a weapon with `"fistWeapon": 1` stays on and its damage is used.
@@ -50,7 +54,7 @@ which `tools/melee/flurry.py` measures on the clip and writes (never by hand).
 ## Guard
 
 sneed 2026-12-31: 10 focus, 12 s; a light green wall that takes up to 100 damage for 2 s, only from the side they face; they turn but can't walk.
-Slot 33, bar place 35 (Pause). Numbers: `Guard` in Abilities.json (`holds`, `arc` 75 degrees to each side, `turn` 300 degrees a second: ours).
+Slot 33, bar place 35 (Pause). Numbers: `Guard` in Abilities.json (`holds`, `arc` 60 degrees to each side, `turn` 300 degrees a second: ours).
 
 - Shots, blades, blasts, fire breath and thrown bodies are asked for at the wall (`guardAcross`, `pastGuard`). More than is left: the rest goes through and the wall is gone.
 - Drawn by the one force field kit ([field-bubble.md](field-bubble.md) "A wall"), the arms by `cast::Kind::Ward`; each hit goes through the arms into the back.

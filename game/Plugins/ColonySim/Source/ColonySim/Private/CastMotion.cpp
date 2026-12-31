@@ -115,6 +115,7 @@ double followed(const Input& last) {
         case Kind::Blizzard: return last.swing > 0.3f ? kBlizzardAfter : 0.0;
         case Kind::Braced: return 0.0;
         case Kind::Ward: return 0.0;
+        case Kind::Cover: return 0.0;
     }
     return 0.0;
 }
@@ -986,6 +987,25 @@ void Motion::ward(const Input& in) {
     trunk(mix(16.0, 9.0, out) - 7.0 * blow + 4.0 * tired, 0.0, 0.0, mix(14.0, 2.0, out) + 9.0 * blow, 0.0, 4.0 + 9.0 * blow + 5.0 * tired, 4.0 + 9.0 * blow + 5.0 * tired, 0.070 + 0.012 * blow + 0.015 * tired, 14.0);
 }
 
+// Under a hail of blows: both arms up and in, forearms before the face and the ribs, elbows down, chin behind the fists. Each blow
+// (`swing`) knocks them back on the chest; at `power` 0 they have been beaten down before the belly, and the head is open. Only the arms: how the body reels is the reaction's own. So whoever stands close before
+// them doesn't get their flung-out arms in the face. With something in the hands they stay as they are.
+void Motion::cover(const Input& in) {
+    if (in.armed) {
+        return;
+    }
+    const double up = part(for_, 0.0, 0.12);
+    const double blow = std::clamp(static_cast<double>(in.swing), 0.0, 1.0);
+    const double high = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+    const V3 shake = mul(noise(15.0, 1), 0.012 + 0.030 * blow);
+    for (int side = 0; side < 2; ++side) {
+        const double own = side == 1 ? 1.0 : -1.0;
+        const V3 hand = mix({0.42, own * 0.02, -0.46 + 0.07 * own}, {0.44 - 0.09 * blow + 0.03 * own, -own * (0.07 - 0.10 * blow), 0.22 + 0.06 * own - 0.12 * blow}, high);
+        aimArm(side, add(hand, shake), mix({-0.75, -own * 0.55, 0.35}, {-0.80, -own * 0.60, 0.05}, high), mix({0.55, -own * 0.70, 0.30}, {-0.12, -own * 0.22, 0.95}, high),
+               mix({-0.30, own * 0.95, -0.50}, {-0.05, own * 0.70, -0.80}, high), 0.95 * up, 52.0, 17.0);
+    }
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -1036,6 +1056,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Blizzard: blizzard(now); break;
                 case Kind::Braced: braced(now); break;
                 case Kind::Ward: ward(now); break;
+                case Kind::Cover: cover(now); break;
             }
         } else {
             rest(5.2);

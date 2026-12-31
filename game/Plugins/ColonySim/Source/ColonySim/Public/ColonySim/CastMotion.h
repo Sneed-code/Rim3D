@@ -22,7 +22,7 @@ namespace colony::cast {
 using arm::V3;
 using unclip::Frame;
 
-enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound, Haul, Scream, Blizzard, Braced, Ward };  // Ward: a wall of light held up before them (martial-arts.md "Guard"). Bound and Braced: not cast but suffered, roots round the body and a freezing wind
+enum class Kind { Fire, Storm, Mind, Frost, Knell, Bolt, Maw, Blink, Chain, Rise, Crush, Halt, Shock, Ring, Breath, Roots, Bound, Haul, Scream, Blizzard, Braced, Ward, Cover };  // Cover: arms up under a hail of blows. Ward: a wall of light held up before them (martial-arts.md "Guard"). Bound and Braced: not cast but suffered, roots round the body and a freezing wind
 
 // Directions here are the body's own: x ahead, y to its right, z up. Lengths are in arm's lengths.
 struct Input {
@@ -119,6 +119,7 @@ private:
     void blizzard(const Input& in);
     void braced(const Input& in);
     void ward(const Input& in);
+    void cover(const Input& in);
     V3 noise(double pace, int which) const;
 
     // A step of the left foot: it leaves, travels and is set down at a set time, so that it never glides over the ground.

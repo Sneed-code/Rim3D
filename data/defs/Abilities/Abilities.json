@@ -348,7 +348,7 @@
     "cooldown": 12,
     "range": 1,
     "breakBlow": 0,
-    "move": {"windUp": 0.15, "seconds": 2, "recover": 0.3, "holds": 100, "arc": 75, "turn": 300},
+    "move": {"windUp": 0.15, "seconds": 2, "recover": 0.3, "holds": 100, "arc": 60, "turn": 300},
     "ai": {"stuck": 0.35, "least": 10, "heavy": 30, "hurt": 0.4, "soon": 0.7, "many": 2, "behind": 0.7, "dodge": 0.45, "think": 0.13},
     "ours": ["range", "windUp", "recover", "arc", "turn", "ai"]
   }

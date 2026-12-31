@@ -19,32 +19,46 @@ SCENES = {
     "leap": dict(weapon="Melee_Zeushammer", play="wait15 LEAP@6.5,0 wait50", crowd="7.3,-.1,Melee_Gladius;7.6,-1.7,Melee_Mace;6.,-1.6,none", loose="5,1.3,Cloth;4.,-1,WoodLog;8,1.8,Cloth;7,2.6,WoodLog;3.,1.6,Steel;9,.8,Cloth;6,3,Cloth", cam=((4.6, 8.6, 2.6), (4.6, 0, 1.05), 27)),
     "whirl": dict(weapon="Melee_Longsword", play="wait15 walk@6,0 WHIRL@8,0 wait20", crowd="2.3,-1.1,Melee_Gladius;3.8,-1.2,none;5.3,-1.,Melee_Mace", cam=((3.2, 6.2, 2.4), (3.2, 0, .85), 30)),
     "steel": dict(weapon="Melee_Longsword", play="wait15 STEEL@6,0 wait45", crowd="2.8,-.5,Melee_Gladius;5.,.9,none;7.4,-.3,Melee_Mace;5.6,-2.4,Melee_Gladius;2.4,-3.2,none", cam=((4.2, 8.6, 4.2), (4.2, 0.1, .5), 28)),
-    "flurry": dict(weapon="Melee_Longsword", play="wait12 FLURRY@4,0 wait30", crowd="1.9,0,none", cam=((1.9, 5.2, 1.5), (1.5, 0, .95), 30)),
-    "chase": dict(weapon="none", play="wait12 FLURRY@4,0 wait30", foe="walkB walkB walkB walkB walkB", gap=1.9, crowd="-9,9,none", cam=((2.6, 5.9, 1.6), (2.3, 0, .95), 32)),
+    "flurry": dict(give=2, weapon="Melee_Longsword", play="wait12 FLURRY@4,0 wait30", crowd="1.9,0,none", cam=((1.9, 5.2, 1.5), (1.5, 0, .95), 30)),
+    "chase": dict(give=1, weapon="none", play="wait12 FLURRY@4,0 wait30", foe="walkB walkB walkB walkB walkB", gap=1.9, crowd="-9,9,none", cam=((2.6, 5.9, 1.6), (2.3, 0, .95), 32)),
     "guard": dict(weapon="Melee_Longsword", play="wait15 GUARD@6,0 wait45", crowd="6.5,0,none", shots="24,20,1.5,Bullet_AssaultRifle;30,20,1.5,Bullet_AssaultRifle;36,20,1.5,Bullet_AssaultRifle;44,20,-2,Bullet_AssaultRifle;50,20,-2,Bullet_AssaultRifle", cam=((3.4, 3.3, 1.5), (.35, 0, 1.0), 32)),
 }
 WHO = ("man", "tallman", "bigman", "tallman", "bigman", "tallman", "bigman")
 
 
-def art_poses(rows, F, marks):
+def art_poses(rows, F, marks, foe=0, guards=False):
     """A flurry's last kick at its height and the arms behind a guard: the game's own code (CastMotion.cpp), where the anim instance lays them on."""
     sys.path.insert(0, HERE + "/../spellfx"); import casting; per = FPS // 30; struck = [m[0] * per for m in marks if m[1] in ("guarded", "burst")]
     for k, f in enumerate(F):
-        if not any(r[k][20] for r in rows): continue
+        if not any(r[k][20] for r in rows) and k != foe: continue
         c = casting.Cast(f.b.b)
         for g, o in enumerate(f.out):
             i = g // per; r, q = rows[min(i + 1, len(rows) - 1)][k], rows[i][k]; u = (g % per + 1) / per; w = o["w"] / np.linalg.norm(o["w"]); axes = np.array([w[0], -w[1], 0, -w[1], -w[0], 0, 0, 0, 1.])
             share = q[22] * (1 - u) + r[22] * u; D, X = o["D"], o["X"]
             def back(P): return np.transpose(P[:, 3:].reshape(-1, 3, 3), (0, 2, 1)).copy(), P[:, :3].copy()
             if share > .001: D, X = back(c.kick(D, X, r[18], share, axes))
-            on = r[21] > 0 and r[20] < 4; since = min([g - h for h in struck if h <= g] or [999]) / FPS
+            if k == foe and foe:  # arms up under the blows (UMartialSubsystem::DrawCover)
+                s_ = min([g - m[0] * per for m in marks if m[1] in ("punch", "kick", "highkick") and m[0] * per <= g] or [999]) / FPS
+                c.step(1 / FPS, kind=22, on=int(1 < rows[min(i + 1, len(rows) - 1)][0][20] < 4), power=0 if rows[min(i + 1, len(rows) - 1)][0][18] > 0 else 1, swing=max(0, 1 - s_ / .25)); D, X = back(c.apply(D, X, axes)); o["D"], o["X"] = D, X; continue
+            on = guards and r[21] > 0 and r[20] < 4; since = min([g - h for h in struck if h <= g] or [999]) / FPS
             c.step(1 / FPS, kind=21, on=int(on), power=1 - r[21] / 100, swing=max(0, 1 - since / .35)); D, X = back(c.apply(D, X, axes)); o["D"], o["X"] = D, X
+
+
+def give_way(F, rows, foe):
+    """Each body out of itself, and whoever a flurry is for out of the one at them (ASimPawnActor::UpdateUnclip): arms flung forward go round them."""
+    sys.path.insert(0, HERE + "/../clipping"); from rule import person; per = FPS // 30; S = [person(F[k].b.b) for k in (0, foe)]; seen = []
+    for g in range(len(F[0].out)):
+        q = rows[min(g // per + 1, len(rows) - 1)][0]; o, v = F[0].out[g], F[foe].out[g]; P, V = (s.pose(np.ascontiguousarray(x["D"]), x["X"]) for s, x in zip(S, (o, v)))
+        P, _ = S[0].step(P, dt=1 / FPS); T = S[0].tubes(P); on = q[20] > 0; W, _ = S[1].step(V, *((T, 1.) if on else ()), dt=1 / FPS); deep, mine, his = S[1].clip(W, T); NAME = list(I); seen.append((100 * S[1].clip(V, T)[0], 100 * deep, g / FPS, "" if deep < .02 else " in ".join(NAME[S[1].bone[n]] if n < len(S[1].bone) else "their " + NAME[S[0].bone[n - len(S[1].bone)]] for n in (mine, his) if n >= 0)))
+        o["D"], o["X"] = S[0].back(P); v["D"], v["X"] = S[1].back(W)
+    print("   into each other, cm: before", round(max(x[0] for x in seen), 1), "after", round(max(x[1] for x in seen), 1), "at", "; ".join(f"{t:.2f} {b:.0f} {a:.0f} {n}" for b, a, t, n in seen if a > 2))
 
 
 def pose(name):
     s = SCENES[name]; os.makedirs(OUT, exist_ok=True); path = f"{OUT}/{name}.json"
     subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", *(["--foe-play", s["foe"], "--gap", str(s["gap"])] if "foe" in s else ["--no-foe"]), *(["--shots", s["shots"]] if "shots" in s else []), "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", os.environ.get("DUEL_DATA", REPO + "/data")] + (["--wall", s["wall"]] if "wall" in s else []) + (["--loose", s["loose"]] if "loose" in s else []), check=True)
-    j, F = run(path, who=WHO); rows = j["steps"]; per = FPS // 30; keep = [k for k in range(len(F)) if k != 1 or "foe" in s]; art_poses(rows, F, j["marks"])
+    j, F = run(path, who=WHO); rows = j["steps"]; per = FPS // 30; keep = [k for k in range(len(F)) if k != 1 or "foe" in s]; art_poses(rows, F, j["marks"], s.get("give", 0), "GUARD" in s["play"])
+    if s.get("give"): give_way(F, rows, s["give"])
     print(name, len(rows), "steps; marks", [m[:2] for m in j["marks"]])
     for k in keep:
         seen = []
@@ -234,7 +248,7 @@ def draw():
                 else:
                     kb = o.data.shape_keys.key_blocks; kb[0].data.foreach_set("co", A[i].astype("f4").ravel()); kb[1].data.foreach_set("co", B[i].astype("f4").ravel()); o.data.vertices.foreach_set("co", A[i].astype("f4").ravel())
                 o.data.update()
-            for m in arms[q]: m.hide_render = bool(S["free"][q][min(int(u / (FPS // 30)), len(S["free"][q]) - 1)])  # sheathed for a move of bare hands
+            for m in arms[q]: m.hide_render = m.hide_viewport = bool(S["free"][q][min(int(u / (FPS // 30)), len(S["free"][q]) - 1)])  # sheathed for a move of bare hands
             if arms[q]:
                 M0, M1 = held(q, u0), held(q, u1)
                 for m in arms[q]: moved(m, M0, M1)

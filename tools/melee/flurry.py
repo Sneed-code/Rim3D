@@ -25,8 +25,18 @@ STANDS = (("Left", 0, 23, None), ("Right", 0, 9, None), ("Right", 23, 39, None),
 REEL = ({"swing": "Rising"}, {"swing": "Backhand"}, {"swing": "Thrust", "reels": 1}, {"swing": "Rising"}, {"swing": "Backhand"})
 RAISE, LEAN = 27., 13.                               # the last kick up to its own head: degrees the leg goes higher, and of them how much by the hips
 SIDES = ("Left", "Right")
-# The hand that isn't striking comes up to the guard and out to its side: (side, comes over which frames, goes over which, how much, degrees out). A fist left low meets the raised leg, or a big belly.
-UP = (("Left", (4, 6.5), (9, 12), 0., 26.), ("Right", (11, 14.5), (19, 22.5), .4, 40.), ("Left", (18.5, 22), (26, 29), .9, 0.), ("Left", (27, 30), (35, 40), .3, 50.), ("Right", (36.5, 39.5), (41.5, 46), 0., 12.))
+# The whole body in every blow. How far hips and chest are turned (degrees, minus: left side first), frame by frame between these; None: as recorded.
+HIPS = ((0, -46), (2, -40), (4, -56), (6.5, -20), (9, 26), (12, 12), (15, 12), (17, 14), (19, 16), (21, 2), (24, 32), (26, 22), (28, -7), (30, None), (47, None))
+CHEST = ((0, -37), (2, -28), (4, -62), (6.5, -12), (9, 52), (12, 16), (15, -8), (17, -16), (20, -26), (22, 8), (24, 56), (26.5, 20), (29, -24), (31, -36), (33, -30), (36, -42), (39, -62), (47, None))
+# Each fist: comes off the guard, lands with the arm out, is back again (frames). The next is on its way while the last one goes back.
+FISTS = (("Left", 0, 4, 9), ("Right", 4.3, 9, 14), ("Right", 19.2, 24, 29.5))
+PUSH = ("Right", 14.5, 17, 19.5)                       # the first kick: the leg goes out, is straight, comes back
+FACE = 1.20                                          # how high they aim (1.5 m body): the upper chest and the chin
+# The weight goes into them: how far the hips go ahead of the feet, how far down (metres), how far the back leans forward and to its left (degrees) on top of the takes.
+DRIVE = ((0, 0, 0, 0, 0), (2, -.02, -.02, 2, 0), (4, .07, -.03, 9, -4), (6.5, .05, -.03, 8, 0), (9, .13, -.05, 16, 7), (12.5, .03, -.01, 5, 2), (15, 0, 0, -2, 0), (17, .02, 0, -6, 0), (20, .02, 0, 6, -4), (24, .13, -.02, 17, 7), (26.5, .08, -.01, 10, 3), (29.5, 0, 0, 0, 0), (40, 0, 0, 0, 0), (47, 0, 0, 0, 0))
+# Where a hand is that isn't striking: from its place in the guard, in the chest's own directions (out to its side, back, up; metres). The arm of the kicking side swings down and back past the leg.
+IDLE = {"Left": ((0, 0, 0, 0), (16, .02, 0, .02), (24, 0, .02, 0), (27.5, .03, 0, 0), (31, .14, .12, -.26), (33.5, .18, .24, -.42), (37, .12, .12, -.26), (44, 0, 0, 0), (47, 0, 0, 0)),
+        "Right": ((0, 0, 0, 0), (12, .06, .02, -.05), (15, .24, .18, -.24), (17.5, .26, .24, -.32), (20, .10, .10, -.12), (24, 0, 0, 0), (31, 0, -.04, .04), (36, 0, -.04, .04), (44, 0, 0, 0), (47, 0, 0, 0))}
 
 
 def swap(n): return n.replace("Left", "#").replace("Right", "Left").replace("#", "Right").replace(".L", "#").replace(".R", ".L").replace("#", ".R")
@@ -46,6 +56,65 @@ def stand2(B, D, hip, side, at, turn, knee0):
     D[U] = between(D[U] @ (B.H0[L] - B.H0[U]), knee - a) @ D[U]; D[L] = between(D[L] @ (B.H0[F] - B.H0[L]), end - knee) @ D[L]; old = D[F].copy(); D[F] = turn
     for n in B.n:
         if n.startswith(side + "Toe"): D[B.i[n]] = turn @ old.T @ D[B.i[n]]
+
+
+def through(keys, f, own=None):
+    """A smooth line through (frame, value) that never swings past them; None takes the recorded one."""
+    x = np.array([k[0] for k in keys], float); y = np.array([[own(k[0]) if v is None else v for v in k[1:]] for k in keys], float); h = np.diff(x)[:, None]; k = np.diff(y, axis=0) / h; m = np.zeros_like(y)
+    with np.errstate(divide="ignore", invalid="ignore"): m[1:-1] = np.where(k[:-1] * k[1:] > 0, 2 * k[:-1] * k[1:] / (k[:-1] + k[1:]), 0)
+    f = np.asarray(f, float); q = np.clip(np.searchsorted(x, f, "right") - 1, 0, len(h) - 1); u = ((f - x[q]) / h[q, 0])[:, None]; g = h[q]
+    return (1 + 2 * u) * (1 - u) ** 2 * y[q] + u * (1 - u) ** 2 * g * m[q] + u * u * (3 - 2 * u) * y[q + 1] + u * u * (u - 1) * g * m[q + 1]
+
+
+def spin(D, i, n): x = D[i[n]] @ [1., 0, 0]; return np.degrees(np.arctan2(x[1], x[0]))
+
+
+def whole(B, D, hips, guard):
+    """Hips and shoulders drive every blow, the fists go straight out and snap back, the eyes stay on whoever it is for."""
+    i = B.i; frames = np.arange(LONG + 1.); legs = [k for n, k in i.items() if any(x in n for x in ("Leg", "Foot", "Toe"))]; up = [0, 0, 1.]
+    h0 = np.array([spin(D[f], i, "Hips") for f in range(LONG + 1)]); c0 = np.array([spin(D[f], i, "Spine2") for f in range(LONG + 1)])
+    # As recorded from the last given frame on: keys with None follow the take itself.
+    def want(keys, own):
+        w = through(keys, frames, lambda f: own[int(round(f))])[:, 0]; free = min((k[0] for k in keys if k[1] is None), default=99); return np.where(frames >= free, own, w)
+    hw, cw = want(HIPS, h0), want(CHEST, c0); G = guard[i["Spine2"]]; gs = {}
+    for s in SIDES: gs[s] = {n: G.T @ guard[i[s + n]] for n in ("Shoulder", "Arm", "ForeArm", "Hand")}
+    zero = np.zeros(3); rest = {s: G.T @ (B.at(guard, zero, s + "Hand") - B.at(guard, zero, "Spine2")) for s in SIDES}; idle = {s: through(IDLE[s], frames) for s in SIDES}; drive = through(DRIVE, frames)
+    for f in range(LONG + 1):
+        d = D[f]; hip = hips[f]; feet = {s: (foot(B, d, hip, s), d[i[s + "Foot"]].copy(), B.at(d, hip, s + "Leg")) for s in SIDES}
+        go, dip, bow, tilt = drive[f]; hips[f] = hip = hip + [0, 0, dip]
+        for s in SIDES: feet[s] = (feet[s][0] + [0, go, 0], feet[s][1], feet[s][2] + [0, .6 * go, 0])
+        T = about(up, hw[f] - h0[f]); d[:] = T @ d
+        for s in SIDES:                                # the feet stay where the takes have them
+            stand2(B, d, hip, s, feet[s][0], feet[s][1], feet[s][2])
+        q, a, c, b = PUSH; u = smooth(f, a, c) * (1 - smooth(f, c, b))
+        if u > 0:                                      # the first kick goes in with the leg straight
+            top = B.at(d, hip, q + "UpLeg"); ankle = foot(B, d, hip, q); far = sum(np.linalg.norm(B.H0[i[q + x]] - B.H0[i[q + y]]) for x, y in (("Leg", "UpLeg"), ("Foot", "Leg")))
+            stand2(B, d, hip, q, ankle + (top + unit(ankle + [0, 0, .02] - top) * far * .985 - ankle) * u, d[i[q + "Foot"]].copy(), B.at(d, hip, q + "Leg"))
+        more = cw[f] - spin(d, i, "Spine2")
+        for n, k in i.items():
+            if n in ("Hips",) or k in legs or "Glute" in n: continue
+            d[k] = about(up, more * {"Spine": .34, "Spine1": .7}.get(n, 1.)) @ d[k]
+        for n, k in i.items():
+            if n in ("Hips",) or k in legs or "Glute" in n: continue
+            q = {"Spine": .4, "Spine1": .75}.get(n, 1.); d[k] = about([0, 1., 0], tilt * q) @ about([1., 0, 0], bow * q) @ d[k]
+        # Eyes front.
+        d[i["Head"]] = about([1., 0, 0], -bow * .7) @ d[i["Head"]]; look = d[i["Head"]] @ [0, -1., 0]; turn = np.degrees(np.arctan2(look[0], -look[1])); d[i["Head"]] = about(up, -turn * .9) @ d[i["Head"]]; d[i["Neck"]] = about(up, -turn * .5) @ d[i["Neck"]]
+        C = d[i["Spine2"]]; root = B.at(d, hip, "Spine2")
+        for s in SIDES:
+            o = 1. if s == "Left" else -1.; e = 0.
+            for q, a, c, b in FISTS:
+                if q == s and a < f < b: e = max(e, ((f - a) / (c - a)) ** 1.6 if f <= c else (1 - ease((f - c) / (b - c))) ** 1.15)
+            out = idle[s][f]
+            for n in ("Shoulder", "Arm", "ForeArm", "Hand"): d[i[s + n]] = C @ gs[s][n]
+            if e > 0:                                   # the shoulder goes with the fist
+                ax = np.cross(C @ [0, 0, 1.], [0, -1., 0]); d[i[s + "Shoulder"]] = about(C @ [0, 0, 1.], -o * 16 * e) @ d[i[s + "Shoulder"]]
+            home = root + C @ (rest[s] + [out[0] * o, out[1], out[2]]); sh = B.at(d, hip, s + "Arm"); long = sum(np.linalg.norm(B.H0[i[s + x]] - B.H0[i[s + y]]) for x, y in (("ForeArm", "Arm"), ("Hand", "ForeArm")))
+            dy = np.sqrt(max(.01, (long * .984) ** 2 - (sh[0] - .03 * o) ** 2 - (FACE - sh[2]) ** 2)); goal = np.array([.03 * o, sh[1] - dy, FACE]); w = home * (1 - e) + goal * e
+            pole0 = C @ (G.T @ (B.at(guard, zero, s + "ForeArm") - .5 * (B.at(guard, zero, s + "Arm") + B.at(guard, zero, s + "Hand")))); low = np.hypot(out[0], out[2])
+            pole = unit(unit(pole0) * (1 - e) + np.array([.55 * o, .1, -1.]) * e + C @ [.35 * o, .5, -.8] * low * 3)
+            B.reach(d, hip, s, w, d[i[s + "Hand"]].copy(), pole)
+            line = unit(B.at(d, hip, s + "Hand") - B.at(d, hip, s + "ForeArm")); flat = between(B.H0[i[s + "Hand"]] - B.H0[i[s + "ForeArm"]], line); own = d[i[s + "ForeArm"]].copy()
+            d[i[s + "ForeArm"]] = mix(own, flat, .55 * e); d[i[s + "Hand"]] = mix(own @ gs[s]["ForeArm"].T @ gs[s]["Hand"], flat, e)      # knuckles up as the arm is out
 
 
 def main():
@@ -71,16 +140,10 @@ def main():
         for n, k in i.items():
             leg = n.startswith("Left") and any(x in n for x in ("Leg", "Foot", "Toe")); D[f, k] = (legT if leg else hipT if n == "Hips" or n.startswith("Right") and any(x in n for x in ("Leg", "Foot", "Toe")) or "Glute" in n else back) @ D[f, k]
         D[f, i["Head"]] = about(ax, -LEAN * .8 * u) @ D[f, i["Head"]]; hips[f, 2] += .035 * u
-    for f in range(LONG + 1):
-        chest = D[f, i["Spine2"]] @ guard[i["Spine2"]].T
-        for side in SIDES:
-            for s, a, b, much, out in UP:
-                u = smooth(f, *a) * (1 - smooth(f, *b))
-                if s != side or u <= 0: continue
-                ax = D[f, i["Spine2"]] @ [0, 1, 0]; T = about(ax, out * u * (-1 if side == "Left" else 1))
-                for n in ("Shoulder", "Arm", "ForeArm", "Hand"): k = i[side + n]; D[f, k] = (np.eye(3) if n == "Shoulder" else T) @ mix(D[f, k], chest @ guard[k], u * much)
-    for n in fingers:                                     # both hands fists
-        side = "Left" if n.startswith("Left") else "Right"; D[:, i[n]] = D[:, i[side + "Hand"]] @ guard[i[side + "Hand"]].T @ guard[i[n]]
+    whole(B, D, hips, guard)
+    sys.path.insert(0, ROOT + "/tools/executions"); from spear import fists; closed = fists()      # hands closed round nothing, as round a grip
+    for n in fingers:
+        side = "Left" if n.startswith("Left") else "Right"; h, k = i[side + "Hand"], i[n]; D[:, k] = D[:, h] @ (B.R0[h] @ closed[n] @ B.R0[k].T) if n in closed else D[:, h] @ guard[h].T @ guard[k]
     for n in B.n:
         if "Breast" in n: D[:, i[n]] = D[:, i["Spine2"]] @ guard[i["Spine2"]].T @ guard[i[n]]
         if "Glute" in n: D[:, i[n]] = D[:, i["Hips"]] @ guard[i["Hips"]].T @ guard[i[n]]
@@ -111,7 +174,7 @@ def main():
 
     # What the sim goes by: when each blow lands, how far ahead of the hips and how high (1.80 m), how much of whoever it meets is before it.
     blows = [{"at": round(h / FPS, 4), "limb": n, "ahead": round(float(-(j[n][h] - path[h])[1]) + (SOLE if "Foot" in n else KNUCKLES), 3), "into": into, "high": round(float(j[n][h][2]), 2)} | ({"kick": 1} if "Foot" in n else {}) | ({"head": 1} if h == HITS[-1] else {}) | how
-             for h, n, into, how in zip(HITS, ("LeftHand", "RightHand", "RightFoot", "RightHand", "LeftFoot"), (.8, .8, .9, .8, .45), REEL)]
+             for h, n, into, how in zip(HITS, ("LeftHand", "RightHand", "RightFoot", "RightHand", "LeftFoot"), (.85, .85, 1.1, 1.1, .5), REEL)]
     rows = ",\n      ".join(json.dumps(b) for b in blows)
     open(f"{ROOT}/data/defs/Rules/FlurryRules.json", "w").write(f"""[
   {{

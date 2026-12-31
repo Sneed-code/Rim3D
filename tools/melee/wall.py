@@ -1,10 +1,10 @@
 """The guard's wall of light over the frames of a film (arts.py draw guard ... with DEPTH=1), by the game's own shader (FieldBubbleShader.hlsl):
 python3 tools/melee/wall.py <frames folder> <scene> [fps]. Rewrites each NNNN.jpg from its NNNN.npz."""
-import ctypes, glob, os, pickle, sys
+import ctypes, glob, json, os, pickle, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + "/../fieldbubble"); import film
-WORK = os.environ.get("PAIR_WORK", "/root/work/pair"); GREEN = np.array([.42, 1.0, .58], np.float32); ARC = 75.; P = ctypes.POINTER(ctypes.c_float); g = lambda a: a.ctypes.data_as(P)
+WORK = os.environ.get("PAIR_WORK", "/root/work/pair"); GREEN = np.array([.42, 1.0, .58], np.float32); ARC = float(next(d for d in json.load(open(HERE + "/../../data/defs/Abilities/Abilities.json")) if "holds" in d.get("move", {}))["move"]["arc"]); P = ctypes.POINTER(ctypes.c_float); g = lambda a: a.ctypes.data_as(P)
 
 
 def main():

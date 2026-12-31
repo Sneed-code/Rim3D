@@ -7,11 +7,11 @@
     "seconds": 1.1,
     "nearest": 0.04, "back": 1.2, "gains": 0.055, "late": 0.4,
     "blows": [
-      {"at": 0.1333, "limb": "LeftHand", "ahead": 0.601, "into": 0.8, "high": 1.2, "swing": "Rising"},
-      {"at": 0.3, "limb": "RightHand", "ahead": 0.552, "into": 0.8, "high": 1.15, "swing": "Backhand"},
-      {"at": 0.5667, "limb": "RightFoot", "ahead": 0.734, "into": 0.9, "high": 0.96, "kick": 1, "swing": "Thrust", "reels": 1},
-      {"at": 0.8, "limb": "RightHand", "ahead": 0.597, "into": 0.8, "high": 1.0, "swing": "Rising"},
-      {"at": 1.1, "limb": "LeftFoot", "ahead": 0.614, "into": 0.45, "high": 1.47, "kick": 1, "head": 1, "swing": "Backhand"}
+      {"at": 0.1333, "limb": "LeftHand", "ahead": 0.711, "into": 0.85, "high": 1.2, "swing": "Rising"},
+      {"at": 0.3, "limb": "RightHand", "ahead": 0.722, "into": 0.85, "high": 1.2, "swing": "Backhand"},
+      {"at": 0.5667, "limb": "RightFoot", "ahead": 0.762, "into": 1.1, "high": 1.0, "kick": 1, "swing": "Thrust", "reels": 1},
+      {"at": 0.8, "limb": "RightHand", "ahead": 0.678, "into": 1.1, "high": 1.2, "swing": "Rising"},
+      {"at": 1.1, "limb": "LeftFoot", "ahead": 0.614, "into": 0.5, "high": 1.47, "kick": 1, "head": 1, "swing": "Backhand"}
     ]
   }
 ]

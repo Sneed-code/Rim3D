@@ -21,7 +21,7 @@ namespace {
 
 constexpr float kHandsApproach = 18.0f;  // steps at the most that a flurry's first fist is held back for
 constexpr float kHandsLastPush = 2.2f;  // the last kick drives them out of reach, so nobody ends up nose to nose
-constexpr float kHandsSwish = 0.09f;  // seconds before a blow lands that it is heard coming
+constexpr float kHandsSwish = 0.115f;  // seconds before a blow lands that it is heard coming
 constexpr float kHandsSteps = 30.0f;
 constexpr float kHandsRadians = 3.14159265f / 180.0f;
 constexpr float kHandsStrikeArc = 0.35f;   // of its cosine: whoever is further to the side isn't met

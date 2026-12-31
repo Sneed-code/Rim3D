@@ -492,6 +492,7 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 	if (Snapshot.martial.empty())
 	{
 		Struck.Reset();
+		Covered.Reset();
 		return;
 	}
 	const colony::AbilityView* Mine = FindMine();
@@ -517,6 +518,10 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 		{
 			DrawGuard(View, DeltaTime);
 			continue;
+		}
+		if (View.kind == static_cast<uint8>(colony::AbilityKind::Flurry))
+		{
+			DrawCover(View, DeltaTime);
 		}
 		if (!bSpray || !Blast || !Who || View.fast <= 0.05f || View.kind == static_cast<uint8>(colony::AbilityKind::Flurry) || View.kind == static_cast<uint8>(colony::AbilityKind::Leap) || !Source->GetBlendedLocation(View.pawn, At))
 		{
@@ -616,6 +621,33 @@ void UMartialSubsystem::DrawGuard(const colony::MartialView& View, float DeltaTi
 		In.swing = FMath::Clamp(1.0f - Since / MartialStruckSeconds, 0.0f, 1.0f);
 		Spells->CastWith(View.pawn, In);
 	}
+}
+
+// Whoever a flurry is for has their arms up before face and ribs while it lasts, unless there is something in their hands.
+void UMartialSubsystem::DrawCover(const colony::MartialView& View, float DeltaTime)
+{
+	if (View.targets.empty() || View.phase == static_cast<uint8>(colony::MartialPhase::Wind) || View.phase == static_cast<uint8>(colony::MartialPhase::End))
+	{
+		return;
+	}
+	const colony::Entity Who = View.targets.front();
+	const colony::ThingView* Them = Bridge->GetCurrentSnapshot().find(Who);
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Who) : nullptr;
+	USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>();
+	if (!Spells || !Them || !Actor || Them->dead || Them->downed || Actor->IsRagdoll() || (Spells->IsBodyCasting(Who) && !Covered.Contains(static_cast<uint32>(Who))))
+	{
+		return;
+	}
+	FCover& Cover = Covered.FindOrAdd(static_cast<uint32>(Who));
+	Cover.Since = Cover.Blow == View.at ? Cover.Since + DeltaTime : View.at > 0 ? 0.0f : 9.0f;
+	Cover.Blow = View.at;
+	colony::cast::Input In;
+	In.kind = colony::cast::Kind::Cover;
+	In.armed = Them->weapon.valid() && Them->hands != 2;
+	In.power = View.kick > 0.0f ? 0.0f : 1.0f;  // the last punch beat them down: the head is open for the kick
+	In.swing = FMath::Clamp(1.0f - Cover.Since / 0.25f, 0.0f, 1.0f);
+	Spells->CastWith(Who, In);
 }
 
 void UMartialSubsystem::Shake(const FVector& At, float Degrees, float Seconds) const
