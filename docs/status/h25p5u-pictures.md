@@ -30,3 +30,14 @@ Stills and film are in `game\Saved\Smoke\newgame` (`newgame_close_woman_*`, and 
 
 **If it goes wrong:** a phase says which of eyes, lashes, lids, pores is missing. Steps 5 and 6 fail with the shader's own error line in the log and save nothing then: send that line to thread h25p5u.
 If time runs out after step 1, steps 4 to 6 and the stills still show the new skin and the new eye on the old body (lashes and lids missing, so the `_new` phases report a fail, but their pictures are good).
+
+## Second run (1 January, about 10 minutes): compile, then one start of the game
+
+Only three code files changed, no art step runs again. The first run showed every hidden part up close (all wigs, cat ears, rings): hiding on the body's
+second level went by section 0 instead of by slot. That is the likely cause, read from the code; the log line `slot list of the second level` proves it or not.
+Stills have a still face with eyes ahead. Ten `newgame_close_pale_*` stills find out why the iris goes grey from the side.
+The `const` in front of `UMaterialInterface* Worn` is gone here too: undo the same edit made by hand on the PC first (`git checkout -- game/Source`).
+
+```
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_old+newgame_close_woman_front_new+newgame_close_woman_turned_old+newgame_close_woman_turned_new+newgame_close_woman_eyes_old+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_noscatter+newgame_close_pale_left_noscatter+newgame_close_pale_right_checker+newgame_close_pale_left_checker+newgame_close_pale_right_noreflect+newgame_close_pale_left_noreflect+newgame_close_pale_right_nolamps+newgame_close_pale_left_nolamps+newgame_close_woman_film -EyesFilm"
+```

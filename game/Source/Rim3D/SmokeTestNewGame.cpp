@@ -920,6 +920,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	// 3z3. Eyes and skin a hand's width away (sneed 2026-12-29: "skin still looks like a plastic doll", "eyes still look bad in game"; docs/design/
 	// eyes.md "The lifelike eye"): one woman (pictures only), the same face, pose and light as before the new eyes, lashes, lids and pores
 	// (_old) and with them (_new): the whole face from the front and turned, and the eyes close. The person's own eyes, not MetaHuman's.
+	static const auto SetCloseSwitch = [](const TCHAR* Switch, const TCHAR* Value)
+	{
+		if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Switch))
+		{
+			Variable->Set(Value, ECVF_SetByConsole);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("NEWGAME close pictures: no switch %s"), Switch);
+		}
+	};
 	struct FCloseShot
 	{
 		const TCHAR* Name;
@@ -962,6 +973,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.Values.Add(TEXT("race"), 0.0f);
 				LifelikePeople::SetTestFaceOn(true);
 				SetLifelikeCloseOn(New == 1);
+				SetCloseSwitch(TEXT("Pawns.LiveFace"), TEXT("0"));  // a still face, eyes ahead
 				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
 				Hud()->SetPeopleClothesForTest(true);
 				Hud()->SetPeopleExpressionForTest(0, false);
@@ -982,12 +994,25 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				const TArray<FName> CloseSlots = Mesh ? Mesh->GetMaterialSlotNames() : TArray<FName>();
 				for (int32 Slot = 0; Slot < CloseSlots.Num(); ++Slot)
 				{
-					const UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
+					UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
 					const UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
 					bLifeEyes |= Base && Base->GetName() == MakeHumanEyeLifeMaterial;
 					bLifeLashes |= Base && Base->GetName() == MakeHumanLashLifeMaterial && Mesh->IsMaterialSectionShown(Slot, 0);
 					float Close = 0.0f;
 					bPores |= Worn && Worn->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SkinClose")), Close) && Close > 0.5f;
+				}
+				// Up close the second level is drawn: what is hidden on the first must be hidden there too (2026-12-31: every wig, cat ear and ring at once).
+				int32 WrongParts = 0;
+				const bool bSecondLevel = Mesh && Mesh->GetSkeletalMeshAsset() && Mesh->GetSkeletalMeshAsset()->GetLODNum() > 1;
+				for (int32 Slot = 0; bSecondLevel && Slot < CloseSlots.Num(); ++Slot)
+				{
+					WrongParts += Mesh->IsMaterialSectionShown(Slot, 0) != Mesh->IsMaterialSectionShown(Slot, 1) ? 1 : 0;
+				}
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: level drawn %d, %d slots, slot list of the second level %d, shown wrongly there %d"), *PhaseName, Mesh ? Mesh->GetForcedLOD() : 0,
+					CloseSlots.Num(), bSecondLevel ? Mesh->GetSkeletalMeshAsset()->GetLODInfo(1)->LODMaterialMap.Num() : 0, WrongParts);
+				if (Mesh && Mesh->GetForcedLOD() == 2 && WrongParts > 0)
+				{
+					Fail(FString::Printf(TEXT("%s: %d hidden parts (hair, ears, jewellery) show up close"), *PhaseName, WrongParts));
 				}
 				const float EyesSet = Mesh ? Mesh->GetMorphTarget(TEXT("EyesSet")) : 0.0f;
 				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: lifelike eyes %d, lashes %d, pores %d, eyes set right %.2f"), *PhaseName, bLifeEyes ? 1 : 0, bLifeLashes ? 1 : 0, bPores ? 1 : 0, EyesSet);
@@ -995,6 +1020,81 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				{
 					Fail(FString::Printf(TEXT("%s: the new eyes, lashes, lids or pores are %s (art steps creator-bodies, makehuman-bodies, skin-rules, eye-life)"), *PhaseName, New ? TEXT("missing") : TEXT("still on")));
 				}
+				SetLifelikeCloseOn(false);
+				SetCloseSwitch(TEXT("Pawns.LiveFace"), TEXT("1"));
+				LifelikePeople::SetTestFaceOn(false);
+				Hud()->SetPeopleClothesForTest(false);
+				Hud()->SetPeopleOrbitForTest(0.0f);
+				Hud()->SetPeopleLiftForTest(0.0f);
+				Hud()->SetPeopleBoneForTest(NAME_None, -4.0f);
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
+	// Pictures only: the iris goes pale grey, pupil too, seen some 30 degrees from the side. One part of the drawing off per picture tells which makes it.
+	struct FPaleShot
+	{
+		const TCHAR* Name;
+		const TCHAR* Switch;
+		const TCHAR* Off;
+		const TCHAR* Back;
+	};
+	static const FPaleShot PaleShots[] = {
+		{TEXT("all"), nullptr, nullptr, nullptr},
+		{TEXT("noscatter"), TEXT("r.SubsurfaceScattering"), TEXT("0"), TEXT("1")},
+		{TEXT("checker"), TEXT("r.SSS.Checkerboard"), TEXT("1"), TEXT("0")},
+		{TEXT("noreflect"), TEXT("r.Lumen.Reflections.Allow"), TEXT("0"), TEXT("1")},
+		{TEXT("nolamps"), TEXT("ShowFlag.RectLights"), TEXT("0"), TEXT("2")},
+	};
+	for (const FPaleShot& Pale : PaleShots)
+	{
+		for (int32 Turned = 0; Turned < 2; ++Turned)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_close_pale_%s_%s"), Turned ? TEXT("left") : TEXT("right"), Pale.Name);
+			Phase.WarmupSeconds = Turned || !Pale.Switch ? 2.0f : 1.5f;
+			Phase.MeasureSeconds = 0.2f;
+			const FString PhaseName = Phase.Name;
+			Phase.Setup = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				const colony::PawnLooks* PaleLooks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+				if (PaleLooks && State->YourLook.empty())
+				{
+					State->YourLook = PaleLooks->creator;
+				}
+				CreatorPeople::FLook Look;
+				if (People.empty() || State->YourLook.empty() || !CreatorPeople::Decode(UTF8_TO_TCHAR(State->YourLook.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				Look.bFemale = true;
+				Look.Values.Add(TEXT("mhEyes"), 0.0f);
+				Look.Values.Add(TEXT("race"), 0.0f);
+				LifelikePeople::SetTestFaceOn(true);
+				SetLifelikeCloseOn(true);
+				SetCloseSwitch(TEXT("Pawns.LiveFace"), TEXT("0"));
+				if (Pale.Switch)
+				{
+					SetCloseSwitch(Pale.Switch, Pale.Off);
+				}
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				Hud()->SetPeopleClothesForTest(true);
+				Hud()->SetPeopleExpressionForTest(0, false);
+				Hud()->SetPeopleDistanceForTest(27.0f);
+				Hud()->SetPeopleOrbitForTest(Turned ? -30.0f : 30.0f);
+				Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
+				Hud()->SetPeopleLiftForTest(3.2f);
+			};
+			Phase.Verify = [=, this]()
+			{
+				if (Pale.Switch)
+				{
+					SetCloseSwitch(Pale.Switch, Pale.Back);
+				}
+				SetCloseSwitch(TEXT("Pawns.LiveFace"), TEXT("1"));
 				SetLifelikeCloseOn(false);
 				LifelikePeople::SetTestFaceOn(false);
 				Hud()->SetPeopleClothesForTest(false);
