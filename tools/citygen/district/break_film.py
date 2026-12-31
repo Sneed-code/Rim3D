@@ -156,6 +156,7 @@ def main():
     ap.add_argument("--seconds", type=float, default=8)
     ap.add_argument("--only", help="these frames, comma separated")
     ap.add_argument("--samples", type=int, default=8)
+    ap.add_argument("--bounces", type=int, default=3, help="8 to see how light a room behind a hole is")
     ap.add_argument("--width", type=int, default=768)
     ap.add_argument("--height", type=int, default=432)
     ap.add_argument("--out", required=True)
@@ -197,6 +198,13 @@ def main():
         q = {"ob": ob, "from": start, "to": 1e9, "row": row, "tip": None}
         movers.append(q)
         live[key(mesh, row)] = q
+        if mesh.startswith("BR_Room"):  # its bulb burns (UCityBreakView::Put)
+            la = bpy.data.lights.new("bulb", "POINT")
+            la.energy, la.color, la.shadow_soft_size = 60, (1, .72, .42), .05
+            lamp, yaw = bpy.data.objects.new("bulb", la), math.radians(row[3])
+            scene.collection.objects.link(lamp)
+            lamp.location = (row[0] - origin[0] - 1.6 * row[7] * math.sin(yaw), row[1] - origin[1] + 1.6 * row[7] * math.cos(yaw), row[2] + 2.3 * row[8])
+            movers.append({"ob": lamp, "from": start, "to": 1e9, "row": row, "tip": None})
         return q
     for mesh, rows in d["pieces"].items():
         for r in rows:
@@ -256,7 +264,8 @@ def main():
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.exposure = .6
-    scene.cycles.max_bounces, scene.cycles.adaptive_threshold = 3, .1
+    scene.cycles.max_bounces, scene.cycles.adaptive_threshold = a.bounces, .1
+    scene.cycles.diffuse_bounces = a.bounces
     print("missing", sorted(lib.missing), "movers", len(movers), "bits", len(flying), flush=True)
     turn = scene.camera.rotation_euler.to_matrix().to_4x4()
     frames = [int(f) for f in a.only.split(",")] if a.only else range(int(a.fps * a.seconds))

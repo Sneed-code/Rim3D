@@ -388,6 +388,15 @@ UInstancedStaticMeshComponent* UDistrictSubsystem::AddEmpty(const FString& Name,
 	return Component;
 }
 
+void UDistrictSubsystem::Light(const FVector& At, float Watts, float Kelvin)
+{
+	FLamp& Lamp = Lamps.AddDefaulted_GetRef();
+	Lamp.At = DrawnOrigin + At;
+	Lamp.Kelvin = Kelvin;
+	Lamp.Lumens = Watts * 60.0f;
+	Lamp.bIndoors = true;
+}
+
 void UDistrictSubsystem::PutOut(const FVector& At, double RadiusCm)
 {
 	const FVector World = DrawnOrigin + At;

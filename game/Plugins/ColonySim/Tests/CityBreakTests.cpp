@@ -156,6 +156,19 @@ TEST_CASE("city breaking: bullets break glass, a shell makes a hole, more of the
     }
     CHECK(bites);
     CHECK(b.standing(f.house) > 0.9);  // one wall is no house
+    // The whole bay out: a ragged hole and a heap under it, the walls round it cracked; the pieces in its corners go with the next blow.
+    const auto added = [&](const char* name) {
+        return std::count_if(b.ops().begin(), b.ops().end(), [&](const BreakOp& o) { return o.what == BreakOp::What::Add && o.mesh.rfind(name, 0) == 0; });
+    };
+    for (int n = 0; n < 12 && added("BR_Heap") == 0; ++n) {
+        shoot(0.0, -0.2, 260.0f);
+    }
+    CHECK(added("BR_Heap") == 1);
+    CHECK(added("BR_Edge") == 0);
+    CHECK(std::any_of(b.ops().begin(), b.ops().end(), [](const BreakOp& o) { return o.mesh.rfind("BR_", 0) != 0 && o.bites.empty() && o.quiet && o.at.wear > 0.95f; }));
+    b.hit(f.at, f.into, 1100.0f);
+    CHECK(added("BR_Edge") == 1);
+    CHECK(added("BR_Heap") == 1);
 }
 
 TEST_CASE("city breaking: enough of it brings the house down, and rubble lies there") {

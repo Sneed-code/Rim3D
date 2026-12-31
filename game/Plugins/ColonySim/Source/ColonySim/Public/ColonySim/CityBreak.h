@@ -229,8 +229,10 @@ private:
     };
     struct Face {
         float taken = 0.0f;
-        bool gone = false;
+        bool gone = false;                 // a hole as wide as the bay; ragged pieces of it still hold on in its corners
+        bool bare = false;                 // those are out too
         bool litter = false;               // bits lie at its foot
+        bool heaped = false;               // and what the whole bay was made of
         std::int64_t day = 0;
         std::vector<std::pair<Vec3, double>> holes{};  // in the house's frame
     };
@@ -291,7 +293,8 @@ private:
     void hurtFrame(int house, int cell, float amount, const Vec3& dir);
     void openRoom(int house, const Spot& s, bool wall);
     void biteWall(int house, const Spot& s, const Vec3& local, double radius);
-    void wallGone(int house, const Spot& s, const Vec3& dir);
+    void wallGone(int house, const Spot& s, const Vec3& dir, bool bare);
+    void crackRound(int house, const Spot& s);
     void loseCells(int house, const std::vector<int>& cells, const Vec3& dir, int group);
     void settle(int house, const Vec3& dir);
     void heap(const Heap& h);

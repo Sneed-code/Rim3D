@@ -10,6 +10,8 @@ namespace {
 
 constexpr int kFallShownRooms = 48;    // laid open where a part of one house broke off
 constexpr double kFallDay = 86400.0;
+constexpr float kFallBare = 1.8f;      // so many times what takes a wall, and the last of it is out of its corners too
+constexpr float kFallCracked = 0.97f;  // the wear of walls beside a hole as wide as a bay: damaged, by the measure of assets/condition.json
 constexpr double kFallPile = 2.2;    // as high as the models are (tools/citygen/district/break_kit.py)
 constexpr double kFallSpill = 1.6;
 
@@ -244,6 +246,10 @@ float Breaking::hurtWall(int house, const Spot& s, const Vec3& at, const Vec3& d
     f.day = day_;
     r.day[static_cast<std::size_t>(s.cell)] = day_;
     if (f.gone) {
+        f.taken += amount;
+        if (!f.bare && f.taken >= how_.wallGone * kFallBare) {
+            wallGone(house, s, dir, true);
+        }
         hurtFrame(house, s.cell, amount, dir);
         return amount;
     }
@@ -260,7 +266,7 @@ float Breaking::hurtWall(int house, const Spot& s, const Vec3& at, const Vec3& d
         }
     }
     if (f.taken >= how_.wallGone) {
-        wallGone(house, s, dir);
+        wallGone(house, s, dir, f.taken >= how_.wallGone * kFallBare);
         if (f.taken > how_.wallGone) {
             hurtFrame(house, s.cell, f.taken - how_.wallGone, dir);  // `f` may be gone after it
         }
@@ -415,7 +421,9 @@ void Breaking::biteWall(int house, const Spot& s, const Vec3& local, double radi
     }
 }
 
-void Breaking::wallGone(int house, const Spot& s, const Vec3& dir) {
+// The bay is out: a ragged hole from floor to ceiling, with broken brick all round and pieces that hold on in its corners. `bare`: struck again
+// after that, or so hard that nothing holds on.
+void Breaking::wallGone(int house, const Spot& s, const Vec3& dir, bool bare) {
     openRoom(house, s, true);
     const House h = houses_[static_cast<std::size_t>(house)];
     int i = 0, j = 0, k = 0;
@@ -426,27 +434,45 @@ void Breaking::wallGone(int house, const Spot& s, const Vec3& dir) {
     const double nx = kBreakSideX[s.side], ny = kBreakSideY[s.side];
     const bool across = kBreakSideX[s.side] != 0;
     const double wide = (across ? hi[1] - lo[1] : hi[0] - lo[0]) * 0.5, high = (hi[2] - lo[2]) * 0.5;
+    const std::uint32_t pick = breakHash(h.x + mid.x, h.y + mid.y, lo[2]);
+    // No two holes alike; one at the ground goes down to it, so that one can walk in.
+    const double reachX = wide * (0.88 + 0.12 * static_cast<double>(pick % 11u) / 10.0), reachZ = high * (k == 0 ? 1.12 : 0.93);
+    const double shift = (static_cast<double>(pick / 11u % 9u) / 8.0 - 0.5) * 0.3, up = k == 0 ? -high * 0.24 : -high * 0.04;
+    const Vec3 heart{mid.x + (across ? 0.0 : shift), mid.y + (across ? shift : 0.0), mid.z + up};
+    bool ragged = false;
     for (const int n : wallsOf(house, s, true)) {
         const Piece& p = pieces_[static_cast<std::size_t>(n)];
         const BreakKind& kind = how_.kinds[static_cast<std::size_t>(p.kind)];
         double plo[3], phi[3];
         localBox(p, plo, phi);
         const double pw = (phi[0] - plo[0]) * static_cast<double>(p.at.sx), ph = (phi[2] - plo[2]) * static_cast<double>(p.at.sz);
-        if (kind.act == BreakAct::Part || (kind.act == BreakAct::Wall && pw < wide * 2.6 && ph < high * 2.6)) {
+        const bool small = pw < wide * 2.6 && ph < high * 2.6;
+        if (kind.act == BreakAct::Part || (bare && kind.act == BreakAct::Wall && small)) {
             breakPiece(n, dir);
             continue;
         }
-        const Vec3 q = toPiece(p, fromHouse(h, mid));
+        const Vec3 q = toPiece(p, fromHouse(h, bare ? mid : heart));
         Bite b;
-        b.round = false;
+        b.round = !bare;
         b.x = static_cast<float>(q.x);
         b.y = static_cast<float>(q.y);
         b.z = static_cast<float>(q.z);
         const auto by = [](double v, float scale) { return static_cast<float>(v / std::max(0.05, static_cast<double>(std::abs(scale)))); };
-        b.rx = by(wide - 0.05, p.at.sx);
-        b.ry = by(1.6, p.at.sy);
-        b.rz = by(high - 0.05, p.at.sz);
+        b.rx = by(bare ? wide - 0.05 : reachX, p.at.sx);
+        b.ry = by(bare ? 1.6 : 2.4, p.at.sy);
+        b.rz = by(bare ? high - 0.05 : reachZ, p.at.sz);
+        if (small) {
+            bites_.erase(n);  // the holes that were in it are in this one
+        }
         bitePiece(n, b);
+        ragged = ragged || !bare;
+        if (small && meshes_[static_cast<std::size_t>(p.mesh)].solid) {  // what holds on in the corners is no wall to anybody
+            BreakGround g;
+            g.mesh = meshes_[static_cast<std::size_t>(p.mesh)].name;
+            g.at = p.at;
+            g.house = house;
+            ground_.push_back(std::move(g));
+        }
     }
     for (const int n : std::vector<int>(ruin(house).own)) {  // the rims of holes that were in it
         const Piece& p = pieces_[static_cast<std::size_t>(n)];
@@ -459,13 +485,54 @@ void Breaking::wallGone(int house, const Spot& s, const Vec3& dir) {
     }
     Face& f = ruin(house).faces[s.cell * 4 + s.side];
     f.gone = true;
+    f.bare = !ragged;
     f.day = day_;
-    put(house, "BR_Edge" + look(house), {mid.x, mid.y, lo[2]}, 90.0 * s.side, wide / 1.5, 1.0, high / 1.5);
+    if (ragged) {
+        put(house, "BR_Rim" + look(house), heart, 90.0 * s.side, reachX, 1.0, reachZ);
+        crackRound(house, s);
+    } else {
+        put(house, "BR_Edge" + look(house), {mid.x, mid.y, lo[2]}, 90.0 * s.side, wide / 1.5, 1.0, high / 1.5);
+    }
     if (!f.litter && k < 4) {
         f.litter = true;
         put(house, "BR_Scatter", {mid.x + nx * 0.9, mid.y + ny * 0.9, 0.0}, 90.0 * s.side, 1.2, 1.2, 1.3);
     }
+    if (!f.heaped && k < 4) {  // what the wall was made of lies under it
+        f.heaped = true;
+        put(house, "BR_Heap", {mid.x + nx * 0.05, mid.y + ny * 0.05, 0.0}, 90.0 * s.side, wide / 1.5, 1.0 + 0.12 * k, 1.0);
+    }
     burst(fromHouse(h, mid), dir, std::min(wide, high) * 1.3, "masonry");
+}
+
+// The walls beside, over and under a hole that size do not stay whole: they show what the damaged houses of the city show.
+void Breaking::crackRound(int house, const Spot& s) {
+    const House& h = houses_[static_cast<std::size_t>(house)];
+    int i = 0, j = 0, k = 0;
+    cellOf(h, s.cell, i, j, k);
+    double lo[3], hi[3];
+    cellBox(h, i, j, k, lo, hi);
+    const Vec3 mid = faceAt(house, s);
+    const double nx = kBreakSideX[s.side], ny = kBreakSideY[s.side];
+    const double wide = kBreakSideX[s.side] != 0 ? hi[1] - lo[1] : hi[0] - lo[0], high = hi[2] - lo[2];
+    const std::vector<int> own = ruin(house).own;
+    for (const int n : own) {
+        Piece& p = pieces_[static_cast<std::size_t>(n)];
+        const BreakAct act = how_.kinds[static_cast<std::size_t>(p.kind)].act;
+        if (p.gone || p.at.wear >= kFallCracked || (act != BreakAct::Wall && act != BreakAct::Part)) {
+            continue;
+        }
+        double plo[3], phi[3];
+        localBox(p, plo, phi);
+        const Vec3 q = toHouse(h, {static_cast<double>(p.at.x), static_cast<double>(p.at.y), static_cast<double>(p.at.z)});
+        const double off = (q.x - mid.x) * nx + (q.y - mid.y) * ny, along = kBreakSideX[s.side] != 0 ? q.y - mid.y : q.x - mid.x;
+        const double rise = q.z + (plo[2] + phi[2]) * 0.5 * static_cast<double>(p.at.sz) - mid.z;
+        if (std::abs(off) > 1.4 || std::abs(along) > wide * 1.15 || std::abs(rise) > high * 1.15) {
+            continue;
+        }
+        built_.emplace(n, p.at);
+        p.at.wear = kFallCracked;
+        redraw(n);
+    }
 }
 
 void Breaking::hurtFrame(int house, int cell, float amount, const Vec3& dir) {
@@ -495,6 +562,7 @@ int Breaking::put(int house, const std::string& mesh, const Vec3& local, double 
     i.sz = static_cast<float>(sz);
     i.seed = static_cast<float>(breakHash(w.x, w.y, w.z) % 1000u) / 1000.0f;
     i.wear = 1.0f;
+    i.lit = 1.0f;  // the bulb of a room
     return add(mesh, i, house);
 }
 
@@ -618,7 +686,7 @@ void Breaking::clear(int house, const double lo[3], const double hi[3], int grou
             inside = inside && mid >= in[a] && mid <= out[a];
             share *= std::max(0.0, std::min(ahi[a], out[a]) - std::max(alo[a], in[a])) / std::max(0.01, ahi[a] - alo[a]);
         }
-        const bool heaped = name.rfind("BR_Pile", 0) == 0 || name.rfind("BR_Spill", 0) == 0 || name.rfind("BR_Scatter", 0) == 0;
+        const bool heaped = name.rfind("BR_Pile", 0) == 0 || name.rfind("BR_Spill", 0) == 0 || name.rfind("BR_Scatter", 0) == 0 || name == "BR_Heap";
         if (share < (k.stretch.empty() ? 0.02 : 1.0e-7) || heaped) {  // one cell is little of a core that fills the whole house
             continue;
         }
@@ -1181,7 +1249,7 @@ void Breaking::restore(const std::vector<BreakMark>& marks) {
                 }
             }
             if (m.taken >= how_.wallGone) {
-                wallGone(house, s, {});
+                wallGone(house, s, {}, m.taken >= how_.wallGone * kFallBare);
             }
         } else if (m.what == 3 && m.kind.empty()) {
             const int house = wallAt(m, s);

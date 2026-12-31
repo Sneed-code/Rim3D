@@ -21,8 +21,11 @@ piece is made of and how much it bears goes by its **kind**, and the kind goes b
   the blow until they lie or lean on a house), `core` (the closed inside of a house, cut as needed), `whole` (a far house that is one model), `holes`
   (landmarks: take holes, stay up), `none` (ground, light, the highway and railway, which carry traffic the world counts on). A `none` needs a `why`.
 - **Glass** breaks at one bullet and is no wall: the same shot goes on. A wall bay is glazed when one of its slots is a pane (`districts.json` "glass").
-- **Walls**: under `wallHole` a hit only marks; above it a hole grows with the damage. Two holes that meet become one. Past `wallGone` the bay is out.
-- **Behind a hole is a room**: one of the city's real rooms where there is one, else a `BR_Room`, cut into the closed core. Only made where broken.
+- **Walls**: under `wallHole` a hit only marks; above it a hole grows with the damage. Two holes that meet become one. Past `wallGone` the bay is out: a ragged
+  hole from floor to ceiling with loose brick round it and pieces that hold on in its corners, the walls round it cracked (their wear goes to
+  damaged), a heap of brick under it. Struck again, the corners go too.
+- **Behind a hole is a room**: one of the city's real rooms where there is one, else a `BR_Room`, cut into the closed core. Its
+  bulb still burns (`UDistrictSubsystem::Light`), or it would be a black hole by day. Only made where broken.
 - **Floors**: a house is a stack of cells, a bay wide and a storey high. A cell goes when its frame is broken; what hangs over nothing further than
   `overhangStoreys` comes down, and a storey with less than `standShare` of its cells takes everything over it along. It groans for `creakSeconds` first.
 - **Heaps** lie where it fell, inside (nobody climbs over them) and as a foot in the street (walked round). Whoever is under it is crushed as under any roof.

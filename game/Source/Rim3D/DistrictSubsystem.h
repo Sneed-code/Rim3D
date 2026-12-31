@@ -94,6 +94,8 @@ public:
 	AActor* GetStage() const { return Stage; }
 	/** Lamps within RadiusCm of this place (under the stage) go out, and the cables that hang there are gone. */
 	void PutOut(const FVector& At, double RadiusCm);
+	/** One more lamp that burns indoors, by day too, at this place (under the stage). */
+	void Light(const FVector& At, float Watts, float Kelvin);
 	/** Draws the viewed map's city afresh. */
 	void Redraw() { CityTile = -1; }
 

@@ -53,6 +53,23 @@ namespace
 	}
 }
 
+/** Where the bulb of a room behind a hole hangs (room() in tools/citygen/district/break_kit.py), under the stage. */
+static FVector CityBreakBulb(const UDistrictSubsystem& City, const colony::district::Instance& Room)
+{
+	colony::district::Instance Bulb = Room;
+	const double Yaw = FMath::DegreesToRadians(static_cast<double>(Room.yaw));
+	const double In = 1.6 * static_cast<double>(Room.sy);
+	Bulb.x -= static_cast<float>(FMath::Sin(Yaw) * In);
+	Bulb.y += static_cast<float>(FMath::Cos(Yaw) * In);
+	Bulb.z += 2.3f * Room.sz;
+	return City.PlaceOf(Bulb).GetLocation();
+}
+
+static bool CityBreakIsRoom(const FString& Name)
+{
+	return Name.StartsWith(TEXT("BR_Room"));
+}
+
 static_assert(DistrictShared::MostBites == colony::district::kMostBites, "the material reads as many bites as the rules give");
 
 bool UCityBreakView::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -143,6 +160,10 @@ bool UCityBreakView::Take(UDistrictSubsystem& City, const FString& Name, const c
 					Drawn->UpdateInstanceTransform(One.Index, None, false, true, true);
 				}
 				Mine->RemoveAtSwap(I);
+				if (CityBreakIsRoom(Name))
+				{
+					City.PutOut(CityBreakBulb(City, At), 30.0);
+				}
 				return true;
 			}
 		}
@@ -184,6 +205,10 @@ void UCityBreakView::Put(UDistrictSubsystem& City, const colony::district::Break
 	One.Index = Lot->GetInstanceCount();
 	CityBreakAddTo(Lot, Where, CityBreakNumbers(Op, bBroken));
 	Own.FindOrAdd(Name).Add(One);
+	if (CityBreakIsRoom(Name))
+	{
+		City.Light(CityBreakBulb(City, Op.at), 60.0f, 2700.0f);  // somebody's bulb still burns, so that one sees into the room by day too
+	}
 	++Stats.Put;
 }
 

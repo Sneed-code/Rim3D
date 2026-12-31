@@ -10,6 +10,7 @@ from kit import Mesh
 
 PILE = 2.2    # as high as a heap is made; CityBreakFall.cpp stretches it from there
 SPILL = 1.6
+HEAP = .42
 
 
 def fewer(n):
@@ -157,12 +158,19 @@ def rim():
         for a, b in zip(ring, ring[1:] + ring[:1]):
             p = [(ka * lobe(a, sa), ya, a), (ka * lobe(b, sa), ya, b), (kb * lobe(b, sb), yb, b), (kb * lobe(a, sb), yb, a)]
             m.face([(k * math.cos(q), y, k * math.sin(q)) for k, y, q in p], mat)
-    for _ in range(fewer(16)):  # cracks that run on into the wall
+    for _ in range(fewer(11)):  # lumps that hold on by a rod or by their mortar, sticking out into the hole
+        a, k = r.uniform(0, 6.3), r.uniform(.8, .93)
+        for j in range(r.randint(2, 5)):
+            lump(m, r, ((k + .07 * (j % 2)) * math.cos(a) + r.uniform(-.09, .09), r.uniform(.04, .16), k * math.sin(a) + j * .07 - .1), (r.uniform(.12, .22), .1, .066), "BRICK", (r.gauss(0, .2), 0, r.gauss(0, .2)))
+        rod(m, r, (1.02 * math.cos(a), .1, 1.02 * math.sin(a)), (-math.cos(a), r.uniform(-.2, .2), -math.sin(a)), .3, .007)
+    for _ in range(fewer(26)):  # cracks that run on into the wall
         a, k = r.uniform(0, 6.3), 1.04
         pts = [(k * math.cos(a), -.004, k * math.sin(a))]
         for _ in range(r.randint(3, 6)):
             a += r.gauss(0, .1)
             k += r.uniform(.05, .13)
+            if abs(k * math.cos(a)) > 1.12:  # not past the corner of a house
+                break
             pts.append((k * math.cos(a), -.003, k * math.sin(a)))
         for j, (p, q) in enumerate(zip(pts, pts[1:])):
             w = .009 * (1 - j / len(pts))
@@ -255,9 +263,9 @@ def room(kind):
             fit = [min(1, room_ / (hi[i] - lo[i])) for i, room_ in enumerate((2.9, 2.8, 2.88))]  # as big as fits, whole and inside the walls
             to = (min(1.46 - hi[0] * fit[0], max(-1.46 - lo[0] * fit[0], x)), min(2.95 - hi[1] * fit[1], max(.1 - lo[1] * fit[1], y)))
             m.add(thing, lambda px, py, pz: (to[0] + (px * c - py * s) * fit[0], to[1] + (px * s + py * c) * fit[1], pz * fit[2]))
-        if detail.LOD < 3:  # a bare bulb on its flex, dead
+        if detail.LOD < 3:  # a bare bulb on its flex, which still burns
             m.tube([(0, 1.6, 3), (.01, 1.6, 2.7), (0, 1.6, 2.45)], .004, "CABLE", 5)
-            m.ball(0, 1.6, 2.39, .032, .032, .045, "PANE", 12, 8)
+            m.ball(0, 1.6, 2.39, .032, .032, .045, "BULBGLASS", 12, 8)
         bits(m, r, 46, lambda: (r.uniform(-1.3, 1.3), .1 + abs(r.gauss(0, .55)), 0), .2)
         m.hulls = []
         return m
@@ -344,6 +352,32 @@ def scatter():
     return m
 
 
+def heap():
+    """What a wall three metres wide leaves under itself: broken brick knee-deep at the house, thin at two metres, with lumps of the wall still in one."""
+    r = random.Random(171)
+    m = new()
+
+    def high(x, y):
+        t = min(1, max(0, -y / (1.35 + .3 * math.sin(x * 2.9 + 1) + .15 * math.sin(x * 7))))
+        side = min(1, max(0, (1.62 - abs(x)) / .5))
+        return HEAP * (1 - t) ** 1.4 * side * (1 + .22 * math.sin(x * 5.3) + .14 * math.sin(y * 9 + x * 4)) - .02
+    dust_bed(m, high, 34, 22, -1.6, 1.6, -1.8, .1)
+
+    def where():
+        x, y = max(-1.55, min(1.55, r.gauss(0, .75))), -abs(r.gauss(0, .6))
+        return x, y, max(0, high(x, y))
+    bits(m, r, 420, where, .3)
+    for _ in range(fewer(7)):  # bricks that still hold together, with their render
+        x, y = r.uniform(-1.1, 1.1), r.uniform(-1.0, -.15)
+        z, turn = high(x, y) + .03, (r.uniform(0, 6.3), r.gauss(0, .25), r.gauss(0, .25))
+        for j in range(r.randint(3, 6)):
+            brick(m, r, (x + (j % 3 - 1) * .21, y + r.uniform(-.02, .02), z + .035 + .07 * (j // 3)), turn)
+    for _ in range(fewer(5)):
+        x, y, z = where()
+        rod(m, r, (x, y, z), (r.gauss(0, .6), -.6, .5), r.uniform(.3, .7), .008)
+    return m
+
+
 def floor():
     """The top of what still stands: a slab with its finish torn, stumps of walls, dust and bricks. Centred, 3 m square."""
     r = random.Random(170)
@@ -364,7 +398,7 @@ def floor():
 
 
 PIECES = {"BR_Chunk" + k: chunk(k) for k in ("Glass", "Masonry", "Concrete", "Metal", "Sheet", "Wood", "Plastic", "Pottery", "Cloth", "Leaf")}
-PIECES.update({"BR_Rim": rim, "BR_Wall": wall, "BR_Edge": edge, "BR_Scatter": scatter, "BR_Floor": floor})
+PIECES.update({"BR_Rim": rim, "BR_Wall": wall, "BR_Edge": edge, "BR_Scatter": scatter, "BR_Heap": heap, "BR_Floor": floor})
 PIECES.update({"BR_Room%d" % k: room(k) for k in range(4)})
 PIECES.update({"BR_Pile%d" % k: pile(k) for k in range(3)})
 PIECES.update({"BR_Spill%d" % k: spill(k) for k in range(2)})
