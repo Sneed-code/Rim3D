@@ -1516,9 +1516,12 @@ void ConvoySystem::follow() {
                 if (!inside(x, y)) {
                     continue;
                 }
-                k.here = true;
                 const DefId kind = defs_.idOf("Things", c.beast);
                 k.beast = kind.valid() ? things_.spawn(kind, CellPos{static_cast<int>(x), static_cast<int>(y), 0}) : kNoEntity;
+                if (kind.valid() && k.beast == kNoEntity) {
+                    continue;  // rock or deep water at the very edge: it comes a step further in, where the leader walked
+                }
+                k.here = true;
                 if (k.beast != kNoEntity && reg.all_of<Position, Mover, Posture>(k.beast)) {
                     Position& at = reg.get<Position>(k.beast);
                     at.x = x;
