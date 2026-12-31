@@ -2599,6 +2599,7 @@ void Sim::wireFacilities() {
     prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
     landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
     mood_->addSituation("friendUnburied", [this](Entity pawn) { return facilities_->friendUnburied(pawn) ? 0 : -1; });
+    mood_->addSituation("emanatorNear", [this](Entity pawn) { return facilities_->soothed(pawn) ? 0 : -1; });
     mood_->addSituation("sleepsOnSlab", [this](Entity pawn) { return facilities_->slabSleeper(pawn) ? 0 : -1; });
 }
 

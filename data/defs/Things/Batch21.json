@@ -259,6 +259,7 @@
  },
  {
   "defName": "Book",
+  "use": {"kind": "read", "seconds": 120, "joy": 0.18, "joyKind": "Meditative", "keep": true},
   "parent": "ItemBase",
   "label": "book",
   "source": "RimWorld wiki",
@@ -291,7 +292,7 @@
   "thingCategories": [
    "Manufactured"
   ],
-  "description": "A hardback book. Reading it is a quiet pleasure (reading is not simulated yet).",
+  "description": "A hardback book. Reading it for an hour is a quiet pleasure, and it can be read again.",
   "stats": {
    "maxHitPoints": 60,
    "mass": 0.5,
@@ -301,9 +302,7 @@
   "unverified": [
    "stats"
   ],
-  "ours": [
-   "one book def for novels, textbooks and schematics until reading is simulated"
-  ]
+  "ours": ["one book def for novels, textbooks and schematics", "use: every number (RimWorld's books give recreation as they are read)"]
  },
  {
   "defName": "GameOfUrBoard",
@@ -375,7 +374,7 @@
   "designationCategory": "Furniture",
   "stats": {
    "maxHitPoints": 50,
-   "workToBuild": 5000,
+   "workToBuild": 7200.0,
    "flammability": 0.0,
    "beauty": 10
   },
@@ -415,7 +414,7 @@
   "designationCategory": "Furniture",
   "stats": {
    "maxHitPoints": 50,
-   "workToBuild": 25000,
+   "workToBuild": 36000.0,
    "flammability": 0.0,
    "beauty": 10
   },

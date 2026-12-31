@@ -78,7 +78,7 @@ TEST_CASE("Research: the projects load and a project can only be picked when its
     Sim sim = resSim();
     const ResearchSystem& research = sim.research();
     RES_REQUIRE(research.rules().present);
-    CHECK(research.projects().size() == 103);  // 81 with the magnet gauntlets (2026-12-09)
+    CHECK(research.projects().size() == 100);  // 81 with the magnet gauntlets (2026-12-09)
     CHECK(research.rules().pointsPerSecond() == doctest::Approx(0.00825 / 1.44));
 
     sim.submit(SetResearchCommand{"NoSuchProject"});
@@ -133,7 +133,7 @@ TEST_CASE("Research: unfinished projects gate buildings and recipes") {
     Sim sim = resSim();
     sim.submit(PlaceBlueprintCommand{"TailorBenchHand", "WoodLog", CellPos{10, 10, 0}, Rot4::North});
     sim.step();
-    CHECK(resLastFailure(sim) == "hand tailor bench needs the research ComplexClothing");
+    CHECK(resLastFailure(sim) == "hand tailor bench needs the research complex clothing");
     CHECK(sim.construction().siteAt(CellPos{10, 10, 0}) == kNoEntity);
 
     // A building put there by a dev command can't take a gated bill either.
@@ -141,7 +141,7 @@ TEST_CASE("Research: unfinished projects gate buildings and recipes") {
     RES_REQUIRE(bench != kNoEntity);
     sim.submit(AddBillCommand{bench, "Make_Apparel_TShirt", BillMode::Count, 1});
     sim.step();
-    CHECK(resLastFailure(sim).find("needs the research ComplexClothing") != std::string::npos);
+    CHECK(resLastFailure(sim).find("needs the research complex clothing") != std::string::npos);
 
     sim.submit(UnlockResearchCommand{"ComplexClothing"});
     sim.submit(PlaceBlueprintCommand{"TailorBenchHand", "WoodLog", CellPos{10, 10, 0}, Rot4::North});
@@ -154,7 +154,34 @@ TEST_CASE("Research: unfinished projects gate buildings and recipes") {
     sim.submit(UnlockResearchCommand{"Smithing"});
     sim.submit(PlaceBlueprintCommand{"ElectricSmithy", "Steel", CellPos{30, 30, 0}, Rot4::North});
     sim.step();
-    CHECK(resLastFailure(sim).find("needs the research Electricity") != std::string::npos);
+    CHECK(resLastFailure(sim).find("needs the research electricity") != std::string::npos);
+}
+
+TEST_CASE("Research: what a project opens at once, and what still waits for another") {
+    Sim sim = resSim();
+    const Def& armor = sim.defs().get(sim.defs().idOf("Recipes", "MakeMarineArmor"));
+    const auto names = [&](const std::string& assume) {
+        std::vector<std::string> out;
+        for (const DefId id : sim.research().missing(armor, assume)) {
+            out.push_back(sim.defs().get(id).defName());
+        }
+        return out;
+    };
+    CHECK(names("") == std::vector<std::string>{"MarineArmor", "Fabrication"});
+    CHECK(names("MarineArmor") == std::vector<std::string>{"Fabrication"});  // its bench's own project
+    CHECK(names("Fabrication") == std::vector<std::string>{"MarineArmor"});
+    CHECK(sim.research().leadsTo("Electricity", "Fabrication"));
+    CHECK_FALSE(sim.research().leadsTo("Fabrication", "Electricity"));
+    std::string error;
+    CHECK_FALSE(sim.research().unlocked(armor, error));
+    CHECK(error.find("needs the research marine armor and fabrication") != std::string::npos);
+    sim.submit(UnlockResearchCommand{"MarineArmor"});
+    sim.submit(UnlockResearchCommand{"Fabrication"});
+    sim.step();
+    CHECK(sim.research().unlocked(armor));
+    const Def& cell = sim.defs().get(sim.defs().idOf("Things", "VanometricPowerCell"));
+    CHECK(ResearchSystem::takes(cell, "Steel"));
+    CHECK_FALSE(ResearchSystem::takes(cell, "WoodLog"));
 }
 
 TEST_CASE("Research: a colonist at a bench finishes the project, at the bench's and the skill's speed") {
@@ -231,7 +258,7 @@ TEST_CASE("Research: the snapshot lists every project") {
     sim.step();
     Snapshot snap;
     sim.writeSnapshot(snap);
-    CHECK(snap.research.size() == 103);
+    CHECK(snap.research.size() == 100);
     int current = 0;
     for (const ResearchView& v : snap.research) {
         const std::string& name = sim.defs().get(v.project).defName();

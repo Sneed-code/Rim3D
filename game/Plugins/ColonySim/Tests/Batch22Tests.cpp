@@ -2,6 +2,7 @@
 // lights, rugs you walk on, and the skyhull/orbital parts' data.
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 
@@ -111,14 +112,23 @@ TEST_CASE("Rugs are walked over and laid in the open") {
 TEST_CASE("Skyhull and orbital parts are buildable with their research and costs") {
     const auto defs = b22Defs();
     Sim sim(SimSettings{5, 48, 0, 0, true}, defs);
-    for (const char* name : {"PilotConsole", "ChemfuelTankSmall", "ChemfuelTankLarge", "ThrusterSmall", "ThrusterLarge", "VacBarrier",
-                             "OxygenPump", "LiftFieldExtender", "SignalJammer", "LiftAnchor", "OrbitalScanner", "LiftEngine"}) {
+    for (const char* name : {"VacBarrier", "OxygenPump", "OrbitalScanner"}) {
         const DefId def = defs->idOf("Things", name);
         B22_REQUIRE(def.valid());
         CHECK(sim.construction().buildable(def));
         CHECK(!sim.construction().costOf(def, DefId{}).empty());
         CHECK(defs->get(def).has("researchPrerequisite"));
     }
-    CHECK(defs->idOf("Recipes", "MakeLiftPanel").valid());
-    CHECK(defs->idOf("Things", "LiftCore").valid());
+    // The lift ship can't fly yet: its parts are known (old saves have some) and on no menu, bench or research screen.
+    for (const char* name : {"PilotConsole", "ChemfuelTankSmall", "ChemfuelTankLarge", "ThrusterSmall", "ThrusterLarge", "LiftFieldExtender",
+                             "SignalJammer", "LiftAnchor", "LiftEngine", "LiftCore", "LiftPanel"}) {
+        const DefId def = defs->idOf("Things", name);
+        B22_REQUIRE(def.valid());
+        CHECK(defs->get(def).has("shelved"));
+        CHECK(defs->get(def).text("designationCategory").empty());
+    }
+    for (const char* name : {"LiftTechBasic", "LiftTechStandard", "LiftTechAdvanced"}) {
+        CHECK(defs->idOf("Research", name).valid());
+        CHECK(sim.research().find(name) == nullptr);
+    }
 }

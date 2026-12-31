@@ -1041,7 +1041,9 @@ const CombatModel::Gun* combatGunOf(const CombatModel& model, const entt::regist
 
 int CombatSystem::shootingSkill(Entity pawn) const {
     // The careful shooter's +5 and the trigger-happy one's -5 count as skill levels (docs/design/traits.md).
-    const int bonus = traits_ != nullptr ? static_cast<int>(std::lround(traits_->of(pawn).shootingSkill)) : 0;
+    // A gunlink or a cyberscope adds its own.
+    const int bonus = static_cast<int>(std::lround((traits_ != nullptr ? traits_->of(pawn).shootingSkill : 0.0f) +
+                                                   apparelStats_->gunAids(things_.registry(), pawn).skill));
     if (const Colonist* colonist = things_.registry().try_get<Colonist>(pawn)) {
         for (const SkillRecord& skill : colonist->skills) {
             if (skill.def == "Shooting") {
@@ -2030,7 +2032,7 @@ bool CombatSystem::shoot(Entity pawn, Entity target, float x, float y, float z, 
         // Trigger-happy pawns spend half the aiming time, careful shooters a quarter more (TraitStats).
         // Worn armour's weight slows aiming, cooldown and reloading (docs/design/armour.md).
         const float armourTime = attackTimeFactor(pawn);
-        const int warmup = static_cast<int>(std::lround(static_cast<float>(gun.warmup) * armourTime *
+        const int warmup = static_cast<int>(std::lround(static_cast<float>(gun.warmup) * armourTime * apparelStats_->gunAids(reg, pawn).aiming *
                                                         (traits_ != nullptr ? traits_->of(pawn).aimDelayFactor : 1.0f)));
         s.phase = player || warmup <= 0 ? ShotPhase::Firing : ShotPhase::Aiming;
         s.stepsLeft = player ? 0 : warmup;
@@ -2451,7 +2453,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         return;
     }
     const int cooldown = static_cast<int>(std::lround(
-        static_cast<float>(gun->cooldown) * attackTimeFactor(pawn) * talentFactor(pawn, "fireCooldown") *
+        static_cast<float>(gun->cooldown) * attackTimeFactor(pawn) * apparelStats_->gunAids(reg, pawn).cooldown * talentFactor(pawn, "fireCooldown") *
         (inspirations_ != nullptr ? static_cast<float>(inspirations_->statFactor(pawn, "fireCooldown")) : 1.0f)));
     s.phase = cooldown > 0 ? ShotPhase::Cooling : ShotPhase::Ready;
     s.stepsLeft = cooldown;
@@ -2463,7 +2465,7 @@ bool CombatSystem::cooldownBursts() const {
 
 int CombatSystem::refillSteps(Entity pawn, int cooldown) const {
     return std::max(1, static_cast<int>(std::lround(
-                           static_cast<float>(cooldown) * attackTimeFactor(pawn) * talentFactor(pawn, "fireCooldown") *
+                           static_cast<float>(cooldown) * attackTimeFactor(pawn) * apparelStats_->gunAids(things_.registry(), pawn).cooldown * talentFactor(pawn, "fireCooldown") *
                            (inspirations_ != nullptr ? static_cast<float>(inspirations_->statFactor(pawn, "fireCooldown")) : 1.0f))));
 }
 

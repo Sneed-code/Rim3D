@@ -33,7 +33,8 @@ struct COLONY_API SkillRules {
 // the over-cap factor once the skill has earned the daily soft cap today, then levels up. A
 // disabled skill learns nothing. At the top level experience piles up to just under a level's
 // worth, which is what holds off the decay. Returns the experience that was added.
-COLONY_API double learnSkillXp(const SkillRules& rules, SkillRecord& skill, double xp);
+// `direct`: put straight into the head (a neurotrainer): no passion, no daily cap.
+COLONY_API double learnSkillXp(const SkillRules& rules, SkillRecord& skill, double xp, bool direct = false);
 
 // Midnight for one skill: today's total starts again, and from level 10 up the skill loses
 // `decayXpPerDay[level]`. Experience may sink `xpBelowZeroBeforeLevelLoss` below zero before the

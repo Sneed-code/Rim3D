@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Recipes and tech tree</title>
-<meta name="claude:search" content="Game reference: tech tree, every research project with cost and time, every recipe and building with materials, bench, skill and work time, every material and where it comes from, and a list of what looks wrong in the data.">
+<meta name="claude:search" content="Game reference: tech tree, every research project with cost and time, every recipe and building with materials, bench, skill and work time, every material and where it comes from, and a list of faults, fixes and what is set aside in the data.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -112,7 +112,7 @@ const el = (tag, props = {}, ...kids) => {
 };
 const n0 = x => Math.round(x).toLocaleString("en-US");
 const n2 = x => (+x.toFixed(2)).toLocaleString("en-US");
-const TABS = [["tree", "Tech tree"], ["make", "Make and build"], ["materials", "Materials"], ["research", "Research times"], ["check", "What looks wrong"]];
+const TABS = [["tree", "Tech tree"], ["make", "Make and build"], ["materials", "Materials"], ["research", "Research times"], ["check", "Faults and fixes"]];
 const PIECES = "Pieces of pre-made buildings";
 const NOT_YET = "Not in your game yet";
 const BENCH = {1: "simple research bench", 2: "hi-tech research bench"};
@@ -321,8 +321,8 @@ function researchTab(box) {
   redo();
 }
 function checkTab(box) {
-  box.append(el("p", {cls: "note"}, "The script looked for these in the game's own data. Nothing has been changed. Tap a name to see the thing itself."),
-    ...META.report.map((s, k) => el("details", {open: k < 3}, el("summary", {}, s.title, el("span", {}, s.rows.length)), s.words && el("p", {cls: "note"}, s.words),
+  box.append(el("p", {cls: "note"}, "What a script found in the game's own data, what was set right, and what is hidden until it works. The fixes come with a later update, so your game doesn't have them yet. Tap a name to see the thing itself."),
+    ...META.report.map((s, k) => el("details", {open: k < 4}, el("summary", {}, s.title, el("span", {}, s.rows.length)), s.words && el("p", {cls: "note"}, s.words),
       el("ul", {}, s.rows.map(([ref, name, why]) => li(el("div", {}, ref && (M[ref] || I[ref.slice(2)] || T[ref.slice(2)]) ? link(ref, name) : name), el("div", {}, why)))))));
 }
 

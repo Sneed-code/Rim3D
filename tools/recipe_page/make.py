@@ -44,6 +44,10 @@ class Data:
         for line in text.splitlines():
             entry = json.loads(line)
             self.kinds[entry["kind"]][entry["def"]["defName"]] = entry["def"]
+        # What waits for a part of the game that isn't built is hidden in the game, so it stands only in the list of those.
+        self.aside = [(kind, d) for kind in ("Research", "Things", "Recipes") for d in self.kinds[kind].values() if d.get("shelved")]
+        for kind, d in self.aside:
+            del self.kinds[kind][d["defName"]]
         self.things = self.kinds["Things"]
         self.recipes = self.kinds["Recipes"]
         self.research = self.kinds["Research"]
@@ -480,7 +484,7 @@ def findings(data, makes, items, sources, above, blocked):
         t = things[name]
         if t.get("category") not in ("Item", "Building") or why in planned or "kept for old saves" in why or "scenery" in why or not t.get("label"):
             continue
-        if t.get("category") == "Building" and "B:" + name not in makes and why != data.sources.QUEST_ONLY:
+        if t.get("category") == "Building" and "B:" + name not in makes:
             continue
         ref = "B:" + name if "B:" + name in makes else "I:" + name if name in items else ""
         plain = re.sub(r"\s*\(docs/[^)]*\)|\s*\(BACKLOG[^)]*\)", "", why)
@@ -496,13 +500,12 @@ def findings(data, makes, items, sources, above, blocked):
     dead += [["R:" + n, cap(data.recipes[n].get("label", n)), "Its materials, bench or research can't be had"] for n in sorted(blocked["Recipes"])]
     section("Things nobody can get or make", "Most are known: what they do isn't built yet, so nothing gives them.", dead, "bad")
 
-    if "maxPerBench" in (things.get("ToolCabinet", {}).get("facility") or {}):
-        idle.append(["B:ToolCabinet", "Tool cabinet", "You can build it, but benches near it don't get RimWorld's 6% more speed"])
     section("Things you can have that do nothing yet", "You can find, buy or build them, but what they do in RimWorld isn't built.", idle, "bad")
     lift = [n for n in research if n.startswith("LiftTech")]
-    section("Research for a ship that can't fly yet", f"{sum(research[n]['baseCost'] for n in lift):,} research points in all. You can build most parts, "
-            "but the lift ship's flight isn't built, and its engine needs a lift core that nobody can get.",
-            [["T:" + n, cap(research[n]["label"]), f"{research[n]['baseCost']:,} points; unlocks " + ", ".join(m["n"].lower() for m in makes.values() if n in m["r"])] for n in lift], "bad")
+    if lift:
+        section("Research for a ship that can't fly yet", f"{sum(research[n]['baseCost'] for n in lift):,} research points in all. You can build most parts, "
+                "but the lift ship's flight isn't built, and its engine needs a lift core that nobody can get.",
+                [["T:" + n, cap(research[n]["label"]), f"{research[n]['baseCost']:,} points; unlocks " + ", ".join(m["n"].lower() for m in makes.values() if n in m["r"])] for n in lift], "bad")
 
     # Research that leads nowhere.
     empty = []
@@ -571,15 +574,15 @@ def findings(data, makes, items, sources, above, blocked):
                      f"Missing for {len(names)}: " + ", ".join(sorted({re.sub("^(Make|Build) ", "", n).lower() for n, _ in names})) + " (" + "; ".join(whats) + ")"])
     section("Unlocked, but you still can't make it", "The research says yes, but the bench or a part needs another project that the tree doesn't show. Each line is the project that is missing.", rows)
     if plastic:
-        section("Research that quietly needs plastic", "Plastic comes from an oil refinery (oil refining) or from traders. These projects don't list oil refining first, "
-                "so the tree doesn't warn you. The plastic itself is on purpose: you asked for oil to be needed.",
+        section("Research whose things need plastic", "Plastic comes from an oil refinery (oil refining) or from traders. It is on purpose: you asked for oil to be needed. "
+                "The research screen in the game now says so.",
                 [["T:" + r, cap(research[r]["label"]), f"{len(names)} of its things need plastic: " + ", ".join(sorted(names)[:4]).lower() + (" and more" if len(names) > 4 else "")]
-                 for r, names in sorted(plastic.items(), key=lambda x: -len(x[1]))])
+                 for r, names in sorted(plastic.items(), key=lambda x: -len(x[1]))], "know")
 
     # Modern things without research.
     modern = []
     for m in makes.values():
-        if m["r"] or m["t"] not in ("recipe", "build") or m["g"] in ("Operations", "Break down or burn"):
+        if m["r"] or m["id"] == "R:RepairVehicle" or m["t"] not in ("recipe", "build") or m["g"] in ("Operations", "Break down or burn"):  # a car can be won first
             continue
         parts = [i for _, choice, _, _ in m["in"] for i in choice if i in ("ComponentIndustrial", "ComponentSpacer", "Plasteel", "Plastic")]
         why = [f"uses {things[i]['label']}" for i in parts] + ([f"runs on {-m['p']} W" if m.get("p", 0) < 0 else "gives power"] if m.get("p") else [])
@@ -629,7 +632,7 @@ def findings(data, makes, items, sources, above, blocked):
             if factor < 1 / 6:  # the slow ones are all art and instruments, as in RimWorld
                 times = 1 / factor
                 odd.append((-times, [m["id"], m["n"], f"About {times:.0f} times quicker than similar things for what it costs ({group.lower()}): {m['w']:g} work"]))
-    section("Very quick for what they cost", "Compared with the middle of its own group, by work for each silver of materials. Some of these are RimWorld's own numbers. Art and instruments are slow, but RimWorld has that too.", [row for _, row in sorted(odd, key=lambda x: x[0])])
+    section("Very quick for what they cost", "Compared with the middle of its own group, by work for each silver of materials. Some of these are RimWorld's own numbers. Art and instruments are slow, but RimWorld has that too.", [row for _, row in sorted(odd, key=lambda x: x[0])], "know")
 
     # RimWorld's ticks taken over as seconds.
     ticks = []
@@ -643,7 +646,12 @@ def findings(data, makes, items, sources, above, blocked):
                 ticks.append([m["id"], m["n"], f"{m['w']:g} was taken over as it stands; converted it would be {m['w'] * 1.44:.0f}"])
                 break
     section("RimWorld times that were never converted", "Our clock needs RimWorld's work number times 1.44. The notes on these say the same number as RimWorld, so these go about a third too quick. Only the ones whose notes prove it are listed.", ticks)
-    return out
+    section("Set aside until the game can do it", "Hidden in the game: not in menus, benches, shops or the tech tree. Nothing was deleted, so old saves still load.",
+            [["", cap(d.get("label", d["defName"])), cap(re.sub(r"\s*\(docs/[^)]*\)", "", d["shelved"]))] for _, d in data.aside], "aside")
+    for part in json.loads((HERE / "fixed.json").read_text(encoding="utf-8")):
+        section(part["title"], part["words"], [[ref if ref in makes or ref[2:] in items or ref[2:] in research else "", name, text] for ref, name, text in part["rows"]], "done")
+    first = ["bad", "look", "done", "aside", "know"]
+    return sorted(out, key=lambda part: first.index(part["level"]))
 
 
 # ---------------------------------------------------------------- pictures
@@ -721,6 +729,7 @@ def build(data, game, out):
     kinds = {k: v for k, v in data.kinds.items()}
     found = data.sources.world_sources(kinds)
     researched, cooked = data.sources.grow(kinds, found)
+    found |= data.sources.treasure(kinds)
     blocked = {"Things": {n for n, t in things.items() if n not in found and data.sources.needs_source(n, t, mounted)},
                "Recipes": {n for n, r in data.recipes.items() if n not in cooked and (r.get("products") or r.get("aircraft") or r.get("starshipSection"))}}
     blocked["Things"].discard("Wastepack")  # dropped by machines in Facilities.cpp, which the defs don't say

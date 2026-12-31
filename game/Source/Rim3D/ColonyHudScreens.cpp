@@ -835,7 +835,7 @@ void UColonyHudSubsystem::DrawOutfitsScreen(USimSubsystem& Bridge, float Scale)
 	for (const colony::DefId Id : Sim.defs().idsOfKind("Things"))
 	{
 		const colony::Def& Def = Sim.defs().get(Id);
-		if (Def.has("apparel"))
+		if (Def.has("apparel") && !Def.has("shelved"))
 		{
 			Groups[HudScrApparelGroup(Def)].push_back(Id);
 		}

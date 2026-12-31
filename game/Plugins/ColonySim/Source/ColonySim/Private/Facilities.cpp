@@ -70,6 +70,7 @@ constexpr FacilityKindName kFacKinds[] = {
     {"GeneAssembler", FacilityKind::GeneAssembler}, {"AirPump", FacilityKind::AirPump},
     {"SiteScanner", FacilityKind::SiteScanner}, {"Beacon", FacilityKind::Beacon},
     {"Vat", FacilityKind::Vat},                 {"Platform", FacilityKind::Platform},
+    {"Tools", FacilityKind::Tools},             {"Soother", FacilityKind::Soother},
     {"Passive", FacilityKind::Passive},         {"Oil", FacilityKind::Oil},           {"Pool", FacilityKind::Pool},
 };
 
@@ -954,6 +955,41 @@ void Facilities::recreated(Entity building, Entity pawn, bool starting) {
             a->focus = std::min(1.0f, a->focus + static_cast<float>(num(building, "focusPerDay", 0.5) / kFacDay));
         }
     }
+}
+
+float Facilities::benchFactor(Entity bench) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(bench) || !reg.all_of<Position>(bench)) {
+        return 1.0f;
+    }
+    float best[2] = {0.0f, 0.0f};  // the two that help most count
+    for (const Entity b : reg.view<const Facility, const Position>()) {
+        if (kindOf(b) != FacilityKind::Tools || reg.any_of<ConstructionSite, MarkedForDeconstruct>(b) || !runs(b) ||
+            metres(b, bench) > static_cast<float>(num(b, "radius", 8.0))) {
+            continue;
+        }
+        const float help = static_cast<float>(num(b, "workSpeed", 0.06));
+        if (help > best[0]) {
+            best[1] = best[0];
+            best[0] = help;
+        } else {
+            best[1] = std::max(best[1], help);
+        }
+    }
+    return 1.0f + best[0] + best[1];
+}
+
+bool Facilities::soothed(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || (sensitivity_ && sensitivity_(pawn) <= 0.0f)) {
+        return false;
+    }
+    for (const Entity b : reg.view<const Facility, const Position>()) {
+        if (kindOf(b) == FacilityKind::Soother && runs(b) && metres(b, pawn) <= static_cast<float>(num(b, "radius", 14.9))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 float Facilities::partyFactor(CellPos cell) const {
@@ -1847,7 +1883,8 @@ void Facilities::stepBuildings(int64_t now) {
                 f.progress += runs(b) ? 1.0 : 0.0;
                 if (f.progress >= kFacDay * num(b, "wasteDays", 3.0)) {
                     f.progress = 0.0;
-                    drop(defs_.idOf("Things", "Wastepack"), 1, cellOf(reg.get<Position>(b)));
+                    drop(defs_.idOf("Things", defs_.get(reg.get<Thing>(b).def).text("facility.makes", "Wastepack")),
+                         static_cast<int>(num(b, "makesCount", 1.0)), cellOf(reg.get<Position>(b)));
                 }
                 break;
             case FacilityKind::SiteScanner:
@@ -2148,7 +2185,7 @@ std::vector<std::string> Facilities::lines(Entity building) const {
             break;
         }
         case FacilityKind::WasteMaker:
-            out.push_back("Next wastepack in " + left(kFacDay * num(building, "wasteDays", 3.0)) + ".");
+            out.push_back("Next " + labelOf("Things", defs_.get(things_.registry().get<Thing>(building).def).text("facility.makes", "Wastepack")) + " in " + left(kFacDay * num(building, "wasteDays", 3.0)) + ".");
             break;
         case FacilityKind::Focus:
             if (num(building, "relics", 0.0) > 0.0) {

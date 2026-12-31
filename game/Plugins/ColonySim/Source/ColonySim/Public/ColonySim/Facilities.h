@@ -61,7 +61,7 @@ enum class FacilityKind : uint8_t {
     BandNode,
     Booster,
     Subcore,      // soft and rip scanners: a subcore out of a person
-    WasteMaker,   // toxifier generator
+    WasteMaker,   // toxifier generator, infinite chemreactor: gives `makes` every so many days
     Focus,        // altar, ideogram, throne, reliquary: a better place to meditate
     Lectern,
     GeneExtractor,
@@ -74,6 +74,8 @@ enum class FacilityKind : uint8_t {
     Platform,     // holding platform: a chained brood insect, bled for its ichor
     Oil,          // pipes, pump jacks, the refinery, tanks (Oil.h says what the panel shows)
     Pool,         // a dug swimming pool (Pools.h)
+    Tools,        // tool cabinet: benches near it work faster
+    Soother,      // resonance emanator: everybody near it feels calmer
     Passive,      // does its work through another system (fuel, bills, gas): only a line on the panel
 };
 
@@ -221,6 +223,9 @@ public:
     float sleepHunger(Entity bed) const;
     float learningFactor(Entity pawn) const;
     float moveFactor(Entity pawn) const;                         // machines near a booster
+    float benchFactor(Entity bench) const;                       // tool cabinets near it: 1.06, two at most 1.12
+    bool soothed(Entity pawn) const;                             // near a running emanator, and not deaf to it
+    void setSensitivity(std::function<float(Entity)> of) { sensitivity_ = std::move(of); }  // to resonance
     bool inStasis(Entity pawn) const;                            // needs and health stand still
     bool slabSleeper(Entity pawn) const;                         // its own bed is a slab
     std::vector<CellPos> beaconCells() const;                    // cells framed by powered landing beacons
@@ -291,6 +296,7 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     FacilityLinks links_;
+    std::function<float(Entity)> sensitivity_;
     std::vector<FacilitySpec> specs_;  // per def id
     MechOrder order_ = MechOrder::Guard;
 };

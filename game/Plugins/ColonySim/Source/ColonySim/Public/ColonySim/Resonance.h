@@ -129,6 +129,7 @@ public:
     // A pawn's resonance sensitivity (RimWorld's psychic sensitivity): its def's
     // `stats.resonanceSensitivity` (1 without), through its genes' ResonanceSensitivity stat.
     float sensitivity(Entity pawn) const;
+    bool sees(Entity from, Entity to) const;
     // The most strain the pawn may carry: (base + level) x per level x sensitivity; 0 if not attuned.
     float strainLimit(Entity pawn) const;
     const Attunement* attunement(Entity pawn) const;
@@ -150,6 +151,8 @@ public:
     void meditate(Entity pawn, float perDay);
     // Whether a frenzy holds the pawn: its fighter AI takes everyone for an enemy, and everyone it.
     static bool frenzied(const entt::registry& reg, Entity pawn);
+    // Sends it into one for so many steps (the frenzy power, an insanity lance).
+    void frenzy(Entity pawn, int steps);
     // Puts out the fires within `radius` metres of a cell (Fire); without it dousing does nothing.
     void setDouse(std::function<void(CellPos, float)> douse) { douse_ = std::move(douse); }
     // Stops guns, domes and machines within a radius for so many steps; the last is who did it.
@@ -186,7 +189,6 @@ private:
 
     bool canAct(Entity pawn) const;
     bool checkTarget(Entity pawn, const PowerDef& p, Entity target, CellPos cell, std::string& error) const;
-    bool sees(Entity from, Entity to) const;
     bool seesCell(Entity from, CellPos cell) const;
     void release(Entity pawn, const Casting& c);
     void jump(Entity pawn, CellPos cell);

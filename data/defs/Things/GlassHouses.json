@@ -58,7 +58,8 @@
     "ours": ["everything", "size: two cells", "door.openSpeedFactor: heavy leaves on rollers"]
   },
   {
-    "defName": "Irrigator", "parent": "BuildingBase", "label": "irrigation unit",
+    "defName": "Irrigator",
+    "researchPrerequisite": "Pumping", "parent": "BuildingBase", "label": "irrigation unit",
     "source": "ours (sneed 2026-12-14: a loose unit set up outside a glass house and piped into it, like a cooler)",
     "description": "Water tanks, a pump, a filter and a fertiliser doser on a steel skid. Set it up outside a glass house, within reach of its wall: a hose runs to the wall and drip lines and misters water the plants inside, which then grow faster. Needs power.",
     "size": [2, 1], "passability": "Impassable", "fillPercent": 0.6, "designationCategory": "Production",
