@@ -190,7 +190,8 @@ class Fighter:
             if m is not top or c is None: m.t += dt * m.play
         s.m = [m for m in s.m if m.w > 0 or m.to > 0]; s.time = t; s.T += dt
         # The slots' pose: full-body montages over the stance, then the upper body's.
-        q, h = s.b.at(s.idle, s.T, True); h0 = s.b.clip(s.idle)[1][0]; h = h - h0 * [1, 1, 0]
+        q, h = s.b.at(s.idle, .07 - .07 * np.cos(2.2 * s.T) if s.idle == IDLE["fist"] else s.T, True)  # (the fists' clip is a block that ends leaning far back: only its first, upright moment is a stance)
+        h0 = s.b.clip(s.idle)[1][0]; h = h - h0 * [1, 1, 0]
         legs = 0.
         for up in (False, True):
             L = [m for m in s.m if m.upper == up]; W = sum(m.w for m in L)
