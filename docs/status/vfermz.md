@@ -6,7 +6,7 @@ A tenth district, built in the cloud on uq3bue, and **iokg7y (the city can be br
 - **Two levels**: nine blocks of towers with a raised floor for people on foot at 9 m, nine stairs and nine moving stairs, bridges between towers. The raised floor is the map's
   level 3 (`Map::layRaised`, `layStair`, `standsRaised`): walked on like an upper floor, made again by the land, in no save. People and the player walk up and down without a jump
   (`CityLayersTests`, in the home world, and after loading a save).
-- **196 pieces of our own by Astra** (`NC_`), eight spare ones kept with the originals (`nc_set.py` SPARE). Dense and worn at the foot, plain and sleek above.
+- **214 pieces of our own by Astra** (`NC_`), nine spare ones kept with the originals (`nc_set.py` SPARE). Dense and worn at the foot, plain and sleek above.
 - **Signs and screens**: about 3,900 signs and 520 screens. Screens show 16 adverts of invented brands and notices of the Concord, and a news strip. Every advert moves in its own way (rain,
   spotlights, steam, bubbles, gleams), all worked out in the material `M_DistrictAdvert` from the still pictures: no films, no live pictures, nothing to pay for when far off.
   `advert_view.py` shows that very code without Unreal.
@@ -15,7 +15,7 @@ A tenth district, built in the cloud on uq3bue, and **iokg7y (the city can be br
 - **From next door** one sees the real towers with their names (`data/city/skylines/lanterns.json`, `skyline.py`; run it again after any change of the plan or the tower rules).
 - **Clear of each other**: `CityDistrictTidy` now knows the raised floor, bridges, big signs and screens. Measured: nothing stands or hangs in anything, no door is blocked.
 
-Cost by `cost.py`, everything drawn all round, nothing hidden: 21.1 M triangles, 2,724 draws, 128 lamps on High from the walkway (first pass 24.2 M and 2,140; Crown Centre 17.3 M, 1,495). Fewer
+Cost by `cost.py`, everything drawn all round, nothing hidden: 22.0 M triangles, 2,879 draws, 128 lamps on High from the walkway (first pass 24.2 M and 2,140, second 21.1 M and 2,724; Crown Centre 17.3 M, 1,495). Fewer
 triangles than before although there is more to see: tower walls are simpler from afar. Each kind of piece and each slot is one draw, that is what grew. All new pieces are Nanite, so the real cost is
 lower; look at the frame time on the PC first. If it is slow: `share` of the tower signs in `districts.json`, then the view distances of `NC_` in `CityDistrictDetail.cpp`.
 
@@ -41,3 +41,13 @@ Joining: `Rules`, `SignRule`, `Character::bridge` (now a list) in `CityDistrict.
   Weak spots it names itself: the cars share a spoke pattern, fruit is a little angular at 2 m.
 - **Breaking**: every new piece has its kind in `breaking.json`; the giant towers of the middle stand on as wholes.
 
+**Third pass** (the weakest spots of the second):
+
+- **Paint of vehicles, whole city**: `M_DistrictLacquer`, a clear coat over the colour (`materials.py` `lacquer`, the same sums in `DistrictArtLacquerCode`); road spray low down, dust on top, chips on rubbed
+  edges. Ten colours. Until now every `NC_Car_` was painted in the first colour only, a fault in `furnTraffic`.
+- **Scooters, whole city**: four designs by Astra (`NC_Scooter_A` to `_D`) take the old grey one's place (`better` with `any`, weights). Four cars have rounder bodies.
+- **Kerbs, whole city**: `layPavement` in `CityDistrictEmit.h` lays every pavement; where another street comes in it ends in `DX_PavementEnd_A` or `_B`: a quarter circle that drops, with studs.
+- **Offices**: a room is for desks, meetings, machines or sitting about, by the zone; light falls from the ceiling, blinds have slats (`office_window`, `DistrictArtGlowCode`).
+- **Raised floor**: 14 pieces (benches, troughs with a hedge, drains, mended places, vents, games, a dug-up place, an open hatch in a slab of its own). `by` in a dressing puts a thing only
+  beside its reason (a mended place at a tree's roots, a covered cable at a stall); `flat` lies in the floor and people walk over it; `planted`. Street lamps up there, it was too dark.
+- `nc_view.py` drew every scanned surface of a loaded piece black or pale (it asked for a colour layer of another name). Pictures before the third pass are darker than the city is.

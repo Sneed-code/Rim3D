@@ -723,15 +723,15 @@ namespace
 		"float fw = max(length(ddx(p)), length(ddy(p)));\n"
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 c = paints[(int)fmod(round(Style), max(Colours, 1.0))] * Vertex.rgb * (0.9 + 0.2 * Noise.Rough(p * 0.6));\n"
-		"float mist = (1.0 - smoothstep(0.18, 0.8, p.z - GroundZ + 0.35 * (Noise.Rough(p * 2.6) - 0.5))) * (0.35 + 0.65 * Noise.Rough(p * 9.0)) * years;\n"
+		"float mist = (1.0 - smoothstep(0.1, 0.5, p.z - GroundZ + 0.35 * (Noise.Rough(p * 2.6) - 0.5))) * (0.35 + 0.65 * Noise.Rough(p * 9.0)) * years;\n"
 		"float dust = smoothstep(0.45, 0.95, n.z) * (0.3 + 0.7 * smoothstep(0.35, 0.7, Noise.Rough(p * 5.0))) * years;\n"
 		"float spots = smoothstep(0.62, 0.7, Noise.Value(p * 38.0)) * dust * saturate(1.5 - fw / 0.012);\n"
 		"float chip = step(0.74, Age) * step(Age, 0.86) * smoothstep(0.6, 0.66, Noise.Rough(p * 17.0)) * years;\n"
-		"c = lerp(c, float3(0.13, 0.115, 0.095), mist * 0.55); c = lerp(c, float3(0.3, 0.28, 0.25), dust * 0.12); c = lerp(c, float3(0.2, 0.19, 0.18), chip * 0.85);\n"
+		"c = lerp(c, float3(0.13, 0.115, 0.095), mist * 0.45); c = lerp(c, float3(0.3, 0.28, 0.25), dust * 0.06); c = lerp(c, float3(0.2, 0.19, 0.18), chip * 0.85);\n"
 		"float peel = saturate(1.5 - fw / 0.012) * 0.012;\n"
 		"OutNormal = normalize(n + (float3(Noise.Value(p * 30.0), Noise.Value(p * 30.0 + 7.0), Noise.Value(p * 30.0 + 13.0)) - 0.5) * peel);\n"
 		"OutRough = saturate(0.36 + 0.3 * mist); OutMetal = 0.35 * (1.0 - mist) * (1.0 - chip);\n"
-		"OutCoat = 1.0 - chip; OutCoatRough = saturate(0.05 + 0.42 * mist + 0.13 * dust + 0.15 * spots);\n"
+		"OutCoat = 1.0 - chip; OutCoatRough = saturate(0.04 + 0.34 * mist + 0.05 * dust + 0.12 * spots);\n"
 		"return saturate(c);\n");
 
 	UMaterial* DistrictArtLacquerMaster()

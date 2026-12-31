@@ -99,7 +99,7 @@ TEST_CASE("the old lamps, poles, walls and rubbish give way to the better pieces
     for (const FurnitureScene& s : furnitureScenes()) {
         CAPTURE(s.name);
         FURNITURE_NEED(s.good);
-        for (const char* old : {"DX_StreetLamp", "ST_Lamp", "DX_UtilityPole", "DX_Barrier", "CC_Bollard", "CC_Shelter", "SR_AC_A", "trashbag", "UR_Bags", "power_box_01"}) {
+        for (const char* old : {"DX_StreetLamp", "ST_Lamp", "DX_UtilityPole", "DX_Barrier", "CC_Bollard", "CC_Shelter", "SR_AC_A", "trashbag", "UR_Bags", "power_box_01", "SR_Scooter"}) {
             CAPTURE(old);
             CHECK(s.out.pieces.count(old) == 0);
         }

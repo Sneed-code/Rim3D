@@ -323,13 +323,14 @@
      {"what": ["NC_DeckDrain"], "at": 1.95, "room": 0.24, "along": 2.9, "flat": true}
     ],
     "fill": [
-     {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": 14, "room": 1.8, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"]},
-     {"what": {"NC_DeckMarket_A": 1.6, "NC_DeckMarket_B": 1.6, "NC_DeckKiosk": 1, "NC_DeckBusker": 0.7}, "every": 15, "room": 2.4, "share": 0.75, "lit": true, "light": "bulb", "lightZ": 2.4, "watts": 60, "people": ["browse", "chat"]},
-     {"what": {"NC_DeckParasols": 1}, "every": 21, "room": 2.7, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.3, "watts": 40, "people": ["sit"]},
+     {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": 14, "room": 1.8, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 110, "people": ["vendor"]},
+     {"what": {"NC_DeckMarket_A": 1.6, "NC_DeckMarket_B": 1.6, "NC_DeckKiosk": 1, "NC_DeckBusker": 0.7}, "every": 15, "room": 2.4, "share": 0.75, "lit": true, "light": "bulb", "lightZ": 2.4, "watts": 130, "people": ["browse", "chat"]},
+     {"what": {"NC_DeckParasols": 1}, "every": 21, "room": 2.7, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.3, "watts": 100, "people": ["sit"]},
      {"what": {"NC_DeckGrove": 1}, "every": 24, "room": 2.1, "share": 0.7, "lit": true, "tree": 0.74},
      {"what": {"NC_DeckArt": 0.6, "NC_DeckBasin": 1.2, "NC_DeckShrine": 0.8}, "every": 23, "room": 2.6, "share": 0.75, "lit": true},
      {"what": {"NC_DeckPavilion": 1, "NC_Screen_Pillar": 1.5, "NC_Screen_Projector": 0.35}, "every": 26, "room": 3.1, "share": 0.6, "lit": true},
      {"what": {"NC_StreetSeats": 3, "NC_StreetArcade": 1, "NC_Screen_Street": 2}, "every": 12, "room": 1.6, "share": 0.6, "people": ["sit"]},
+     {"what": {"NC_StreetLamp": 1}, "every": 15, "room": 0.5, "share": 0.9, "lit": true, "light": "lamp", "lightZ": 7.4, "watts": 170},
      {"what": {"NC_DeckBench_A": 1.4, "NC_DeckBench_B": 1}, "by": ["NC_DeckSlab_Tree", "NC_DeckGrove", "NC_DeckBasin", "NC_DeckArt"], "at": 4.1, "room": 2.1, "turn": 180, "share": 0.7, "lit": true, "people": ["sit"]},
      {"what": {"NC_DeckMend_A": 1}, "by": ["NC_DeckSlab_Tree", "NC_DeckGrove"], "at": 3.7, "room": 1.5, "share": 0.5, "flat": true},
      {"what": {"NC_DeckMend_C": 1}, "by": ["NC_StreetStall", "NC_DeckKiosk", "NC_DeckMarket"], "at": 4.0, "room": 1.5, "share": 0.3, "flat": true},

@@ -290,3 +290,111 @@ TEST_CASE("the towers of the Lanterns show from the district next door, where th
     CHECK(names > 60);
     CHECK_FALSE(district::addSkyline("{}", next, {}, there));
 }
+
+TEST_CASE("what lies about on the raised floor has its reason beside it, and nothing stands on an open hatch") {
+    const LayersPlace p = layersBuild();
+    LAYERS_NEED(p.good);
+    const auto off = [&](const district::Instance& i, const std::vector<std::string>& causes) {  // to the nearest of them on the same floor
+        double best = 1.0e9;
+        for (const auto& [name, list] : p.out.pieces) {
+            if (std::any_of(causes.begin(), causes.end(), [&](const std::string& c) { return name.rfind(c, 0) == 0; })) {
+                for (const district::Instance& q : list) {
+                    if (std::fabs(q.z - i.z) < 0.5f) {
+                        best = std::min(best, static_cast<double>(std::hypot(q.x - i.x, q.y - i.y)));
+                    }
+                }
+            }
+        }
+        return best;
+    };
+    const auto all = [&](const char* name, const std::vector<std::string>& causes, double reach) {
+        CAPTURE(name);
+        const auto found = p.out.pieces.find(name);
+        LAYERS_NEED(found != p.out.pieces.end());
+        double worst = 0.0;
+        for (const district::Instance& i : found->second) {
+            worst = std::max(worst, off(i, causes));
+        }
+        CHECK(worst < reach);
+    };
+    all("NC_DeckMend_C", {"NC_StreetStall", "NC_DeckKiosk", "NC_DeckMarket"}, 4.1);
+    all("NC_DeckMend_A", {"NC_DeckSlab_Tree", "NC_DeckGrove"}, 3.8);
+    all("NC_DeckStack", {"NC_StreetStall", "NC_DeckMarket"}, 4.0);
+    all("NC_DeckTrough", {"HG_Hedge"}, 0.05);  // every trough is planted
+    LAYERS_NEED(p.out.pieces.count("NC_DeckSlab_Hatch") == 1);
+    const std::vector<district::Instance>& hatches = p.out.pieces.at("NC_DeckSlab_Hatch");
+    CHECK(hatches.size() > 5);
+    int on = 0;
+    for (const auto& [name, list] : p.out.pieces) {
+        for (const district::Instance& i : list) {
+            if (name != "NC_DeckSlab_Hatch" && std::fabs(i.z - district::kRaisedZ) < 0.3) {
+                on += std::any_of(hatches.begin(), hatches.end(), [&](const district::Instance& h) { return std::hypot(h.x - i.x, h.y - i.y) < 1.1f; }) ? 1 : 0;
+            }
+        }
+    }
+    CHECK(on == 0);
+    for (const district::Person& q : p.out.people) {
+        on += q.z > 8.0f && std::any_of(hatches.begin(), hatches.end(), [&](const district::Instance& h) { return std::hypot(h.x - q.x, h.y - q.y) < 1.0f; }) ? 1 : 0;
+    }
+    CHECK(on == 0);
+}
+
+TEST_CASE("a pavement ends in a curve that drops where another street comes in, and lies in no road") {
+    const LayersPlace p = layersBuild();
+    LAYERS_NEED(p.good);
+    constexpr double kTurn = 3.14159265358979 / 180.0;
+    const auto inRoad = [&](double x, double y) {  // how deep in the nearest road
+        double deep = -1.0e9;
+        for (const district::Street& s : p.in.streets) {
+            for (std::size_t i = 1; i < s.points.size(); ++i) {
+                const double dx = s.points[i].x - s.points[i - 1].x;
+                const double dy = s.points[i].y - s.points[i - 1].y;
+                const double t = std::clamp(((x - s.points[i - 1].x) * dx + (y - s.points[i - 1].y) * dy) / std::max(1.0e-6, dx * dx + dy * dy), 0.0, 1.0);
+                deep = std::max(deep, s.width * 0.5 - std::hypot(x - s.points[i - 1].x - dx * t, y - s.points[i - 1].y - dy * t));
+            }
+        }
+        return deep;
+    };
+    int ends = 0;
+    int atStreet = 0;
+    double worst = -1.0e9;
+    for (const char* name : {"DX_Pavement", "DX_PavementEnd_A", "DX_PavementEnd_B"}) {
+        LAYERS_NEED(p.out.pieces.count(name) == 1);
+        for (const district::Instance& i : p.out.pieces.at(name)) {
+            const double c = std::cos(i.yaw * kTurn);
+            const double s = std::sin(i.yaw * kTurn);
+            const auto deep = [&](double lx, double ly) { return inRoad(i.x + lx * c - ly * s, i.y + lx * s + ly * c); };
+            for (const double way : {-0.5, 0.5}) {
+                worst = std::max(worst, deep(way * i.sx, 1.2));
+            }
+            if (std::string(name) != "DX_Pavement") {
+                ++ends;
+                atStreet += deep(name[15] == 'A' ? 0.5 * i.sx : -0.5 * i.sx, 1.2) > -0.7 ? 1 : 0;
+            }
+        }
+    }
+    CHECK(ends > 400);
+    CHECK(atStreet > ends * 8 / 10);  // the others are where a street simply ends
+    CHECK(worst < 0.06);
+}
+
+TEST_CASE("cars and scooters come in many colours, and no old grey scooter is left") {
+    const LayersPlace p = layersBuild();
+    LAYERS_NEED(p.good);
+    CHECK(p.out.pieces.count("SR_Scooter") == 0);
+    for (const char* kind : {"NC_Car_", "NC_Scooter_"}) {
+        CAPTURE(kind);
+        std::set<int> paints;
+        std::set<std::string> kinds;
+        for (const auto& [name, list] : p.out.pieces) {
+            if (name.rfind(kind, 0) == 0) {
+                kinds.insert(name);
+                for (const district::Instance& i : list) {
+                    paints.insert(static_cast<int>(i.style));
+                }
+            }
+        }
+        CHECK(kinds.size() >= 4);
+        CHECK(paints.size() >= 8);
+    }
+}

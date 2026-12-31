@@ -36,7 +36,7 @@ FINISHES = [("grey_plaster_03", "worn_plaster_wall", (0.96, 1.05, 1.03), 1, 1), 
             ]
 
 LORRIES = [(.42, .27, .07), (.07, .15, .2), (.3, .075, .04), (.13, .19, .12), (.4, .37, .29), (.2, .22, .22), (.36, .16, .05)]  # ochre, faded blue, oxide red, green, cream, grey, orange
-CARS = [(.62, .6, .55), (.09, .1, .11), (.3, .06, .05), (.09, .15, .24), (.35, .38, .36), (.5, .44, .3), (.12, .2, .16), (.02, .19, .22), (.42, .13, .03), (.17, .05, .16)]  # stone white, black, wine, harbour blue, grey, sand, bottle green, petrol, burnt orange, plum
+CARS = [(.6, .57, .5), (.022, .024, .028), (.24, .018, .016), (.025, .06, .15), (.2, .22, .22), (.42, .33, .16), (.03, .1, .06), (.008, .15, .17), (.45, .11, .015), (.11, .02, .1)]  # stone white, black, wine, harbour blue, grey, sand, bottle green, petrol, burnt orange, plum
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
 SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
 TARPS = [(.5, .06, .04), (.62, .33, .06), (.05, .14, .36), (.05, .2, .22), (.6, .26, .05)]
@@ -485,19 +485,19 @@ def lacquer(name, palette, coat=1.0, film=1.0):
     vc = n.new("ShaderNodeVertexColor", layer_name="Col")
     col = n.mix(1.0, n.palette(palette), vc.outputs[0], "MULTIPLY")
     col = n.mix(1.0, col, (.9 + .2 * v(.6)).s, "MULTIPLY")  # an old repair a shade off, seen only along a panel
-    mist = (1.0 - (z + .35 * (v(2.6) - .5)).step(.18, .8)) * (.35 + .65 * v(9.0, 4)) * years.min(1.0) * film
+    mist = (1.0 - (z + .35 * (v(2.6) - .5)).step(.1, .5)) * (.35 + .65 * v(9.0, 4)) * years.min(1.0) * film
     dust = up.step(.45, .95) * (.3 + .7 * v(5.0, 4).step(.35, .7)) * years.min(1.0) * film
     spots = v(38.0, 1).step(.62, .7) * dust
     age = X(n, vc.outputs[1])
     chip = (age > .74) * (age < .86) * v(17.0, 4).step(.6, .66) * years.min(1.0)
-    col = n.mix((mist * .55).s, col, (.13, .115, .095))
-    col = n.mix((dust * .12).s, col, (.3, .28, .25))
+    col = n.mix((mist * .45).s, col, (.13, .115, .095))
+    col = n.mix((dust * .06).s, col, (.3, .28, .25))
     col = n.mix((chip * .85).s, col, (.2, .19, .18))
     fine = n.bump((v(260.0, 1) * .3 + v(30.0, 2) * .7).s, .03, .002)  # orange peel
     shader = n.bsdf(col, (.36 + .3 * mist).s, ((1.0 - mist) * (1.0 - chip) * .35).s, fine, .5)
     b = shader.node
     n.set(b.inputs["Coat Weight"], ((1.0 - chip) * coat).s)
-    n.set(b.inputs["Coat Roughness"], (.05 + mist * .42 + dust * .13 + spots * .15).s)
+    n.set(b.inputs["Coat Roughness"], (.04 + mist * .34 + dust * .05 + spots * .12).s)
     n.link(fine, b.inputs["Coat Normal"])
 
 
