@@ -188,7 +188,7 @@ void storyLooks(std::vector<StoryHouse>& houses, const Rules& rules, const Packe
         std::vector<int> free = unlike(mine);
         free = free.empty() ? unlike(all) : free;
         std::vector<int> from = !free.empty() ? free : !mine.empty() ? mine : all;
-        const bool bare = chance(rng, std::clamp(1.15 - 1.5 * s.wealth, 0.05, 0.95));  // the poor leave their concrete and brick as they are, whoever has money paints
+        const bool bare = chance(rng, std::clamp(1.0 - 1.5 * s.wealth, 0.05, 0.95));  // the poor leave their concrete and brick as they are, whoever has money paints
         std::vector<int> fit;
         std::copy_if(from.begin(), from.end(), std::back_inserter(fit), [&](int f) { return bare == (std::find(rules.sense.raw.begin(), rules.sense.raw.end(), f) != rules.sense.raw.end()); });
         from = fit.empty() ? from : fit;

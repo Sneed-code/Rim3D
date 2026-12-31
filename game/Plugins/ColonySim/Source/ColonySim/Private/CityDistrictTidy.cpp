@@ -396,6 +396,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         }
         walk.flood();
         const auto beside = [&](std::size_t k, double by) { return Vec2{ways[k].first.x - ways[k].second.y * by, ways[k].first.y + ways[k].second.x * by}; };
+        TidyField shut;
         for (std::size_t k = 0; k < doorOf.size(); ++k) {
             const TidyDoor& d = doorOf[k];
             if ((!tidyStarts(d.mesh, "DX_Entry") && !tidyStarts(d.mesh, "DX_Shop") && !tidyStarts(d.mesh, "DX_Shutter")) || d.mesh.find('@') == std::string::npos ||
@@ -407,7 +408,12 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
             bay.sz *= 1.2f;
             bay.lit = 0.0f;
             out.pieces["DX_Louvre3" + d.mesh.substr(d.mesh.find('@'))].push_back(bay);
+            const float slats[6] = {-1.3f, -0.7f, 0.3f, 1.3f, 0.0f, 2.55f};
+            shut.add(tidySolid(slats, bay));
             walls.push_back({d.list, d.at, nullptr, nullptr, true});
+        }
+        for (TidyThing& t : walls) {  // the meters beside a door that is none go with it
+            t.gone = t.gone || (t.box != nullptr && shut.hits(tidySolid(t.box, (*t.list)[t.at]), 0.03));
         }
     }
     // ---- a manhole cover lies in the road, only its rim stands out
@@ -437,6 +443,19 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
     }
     walls.insert(walls.end(), ground.begin(), ground.end());
     tidyDrop(out, walls);
+    // ---- a cooler without arms of its own stands on a bracket
+    if (const auto coolers = out.pieces.find("exterior_aircon_unit"); coolers != out.pieces.end()) {
+        std::vector<Instance> arms;
+        for (const Instance& i : coolers->second) {
+            Instance arm = i;
+            const Vec2 wall = Frame(i.x, i.y, i.yaw).at(0.0, 0.23);
+            arm.x = static_cast<float>(wall.x);
+            arm.y = static_cast<float>(wall.y);
+            arm.z -= 0.02f;
+            arms.push_back(arm);
+        }
+        out.pieces["DX_AcBracket"] = std::move(arms);
+    }
 }
 
 void ageThings(const Rules& rules, Output& out) {

@@ -17,9 +17,10 @@ sys.path.insert(0, HERE)
 import kit  # noqa: E402
 
 GLASS = ("LITWIN", "LITPANE", "PANE", "AV_GLASS", "PANELGLASS", "SR_Glass", "TOWERGLASS")
-FACES = re.compile(r"DX_(Win|DoorWall|Loggia)|ST_Face|CC_(Face|ArcadeLobby)|PA_(Face|UnderGlass|UnderHall)|HG_Face|FU_Face")
+FACES = re.compile(r"DX_(Win|DoorWall|Loggia|Infill)|ST_Face|CC_(Face|ArcadeLobby)|PA_(Face|UnderGlass|UnderHall)|HG_Face|FU_Face")
 JOIN = .13    # panes closer than this are one window with a bar in it
 LEAST = .2    # smaller than this is no window
+WHOLE = ("DX_Infill0", "DX_Infill1", "DX_Infill3", "DX_Infill4")   # sheet, boards and glass from edge to edge: nothing hangs on these
 
 
 def panes(ob):
@@ -49,7 +50,7 @@ def main():
     glass = {}
     for name, make in sorted(kit.all_pieces().items()):
         if FACES.match(name):
-            found = panes(make().build(name))
+            found = [[-1.5, 0.0, 1.5, 2.8, 0.0]] if name in WHOLE else panes(make().build(name))
             if found:
                 glass[name] = found
     folder = os.environ.get("RIM3D_BORROWED", "")
