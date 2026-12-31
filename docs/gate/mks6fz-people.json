@@ -18,5 +18,10 @@
   "digest": "594d8fd6b3",
   "answer": "Looked at 12-31: everything a new or changed step reads is in Git or on the list. hair-life runs before hair-grooms, which stops with a clear line if a loosened style is missing; race-art's second sheets are there for all seven races; garments without a shine of their own keep the old one. The Blender and Python steps were run in the cloud by the threads that wrote them; the others are only named because a shared file changed.",
   "proof": "log:docs/gate/logs/people-art.txt"
+ },
+ "scene": {
+  "digest": "ce6ca85009",
+  "answer": "Played in the cloud 12-31: the twister leaves 14 of 28 wooden walls (24 at most wanted) and all 28 of stone (26 wanted), the wide cyclone is there; a climber comes out of the rift whole on two maps; all 7 launchers fill again from a crate; both looks of an outfit are kept. Read only, since nothing of them is in the sim: creator (play mode), the lifelike people pictures of newgame (need the bodies of creator-bodies, scan-skin-bake, skin-rules), the tone curves and shade pictures of look, and idle's new rule for feet under a blow. Those are first seen in the trial.",
+  "proof": "log:docs/gate/logs/people-scenes.txt"
  }
 }
