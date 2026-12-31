@@ -20,3 +20,8 @@ the save section "cityLife" lies behind the martial arts' gain. The driving bran
 `w9s7o8/Spell_Sounds_Blizzard.tar.gz` into Rim3D_Codex\_backlog.
 **Art steps:** codex-models, codex-art, district-art, door-art, mind-art, blizzard-art, blood-art, astra-gun-sounds.
 **Smokes for its trial:** district, devtravel, joinedwalk, railway, hud, spells, buildings, newgame.
+
+**12-31 evening:** joined code read, new scenes played (docs/gate/logs/small-scenes.txt). Mended: the two of an execution stay on one side of a
+dimensional door; the blizzard test holds its man in the storm.
+
+**Smokes to add by hand:** `district devtravel joinedwalk railway hud spells buildings newgame executions`.

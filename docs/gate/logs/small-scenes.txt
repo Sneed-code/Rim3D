@@ -1,0 +1,80 @@
+commit 64343b01d16573607056f544359e74e25733f50e
+The small pack's new and changed PC tests, their sim half played in the cloud with this pack's data and its own sim library, 12-31 evening.
+
+--- spells: blizzard and dimensional door, seeds 42, 7, 11
+seed 42
+ blizzard: target 1, open at step 44, over at 343 (of 390), raider inside 188 steps, chilled 346 steps, slowed at most 0.31, strayed 12.2 m, me downed 0, still slowed 0.15 at the end
+  FAILED: that pawn is drafted already
+ door: walker 1, cast at 0, open 30, sent 41, shut 269, passed (steps told) 61, walker ends 23.2 m from me; phase lasts 435 steps
+seed 7
+ blizzard: target 1, open at step 44, over at 343 (of 390), raider inside 187 steps, chilled 346 steps, slowed at most 0.31, strayed 13.6 m, me downed 0, still slowed 0.15 at the end
+  FAILED: that pawn is drafted already
+ door: walker 1, cast at 0, open 30, sent 41, shut 269, passed (steps told) 61, walker ends 23.2 m from me; phase lasts 435 steps
+seed 11
+ blizzard: target 1, open at step 44, over at 343 (of 390), raider inside 188 steps, chilled 346 steps, slowed at most 0.31, strayed 13.2 m, me downed 0, still slowed 0.15 at the end
+  FAILED: that pawn is drafted already
+ door: walker 1, cast at 0, open 30, sent 41, shut 269, passed (steps told) 61, walker ends 23.2 m from me; phase lasts 435 steps
+exit 0
+
+--- spells: the last pack's phases once more with this pack
+seed 42
+ scream: afraid 3 of 3, cower 2
+ Shockwave: target 1, went off 1, thrown 2.5 m, me downed 0
+ BlastWave: target 1, went off 1, thrown 2.5 m, me downed 0
+ DragonsBreath: target 1, went off 1, thrown 2.6 m, me downed 0
+ roots man: bound at step 29, moved 0.00 m, still held 1, after the blast 0
+ roots muffalo: bound at step 29, moved 0.00 m, still held 1, after the blast 0
+ Dash: target 1, moved 27 steps, 5.6 m (ends 5.2,0.0 from start), hurt 1
+ HeroicLeap: target 1, moved 44 steps, 3.8 m (ends 3.8,0.0 from start), hurt 1
+ Whirlwind: target 1, moved 106 steps, 0.0 m (ends 0.0,0.0 from start), hurt 1
+ SteelWindStrike: target 1, moved 25 steps, 2.9 m (ends 2.9,0.0 from start), hurt 1
+ singularity: open 38, shut 277, flying 6
+ before the stop: downed 1, offered 1
+  FAILED: not now
+ time stop: 150 steps, over at 183; execution offered in it 0, ran in it 0, offered after it 60
+ meteor: falls from step 41, struck at 250, me downed 0
+seed 7
+ scream: afraid 3 of 3, cower 2
+ Shockwave: target 1, went off 1, thrown 8.3 m, me downed 0
+ BlastWave: target 1, went off 1, thrown 8.5 m, me downed 0
+ DragonsBreath: target 1, went off 1, thrown 8.3 m, me downed 0
+ roots man: bound at step 29, moved 0.00 m, still held 1, after the blast 0
+ roots muffalo: bound at step 29, moved 0.00 m, still held 1, after the blast 0
+ Dash: target 1, moved 27 steps, 5.9 m (ends 5.9,0.0 from start), hurt 1
+ HeroicLeap: target 1, moved 44 steps, 4.2 m (ends 4.2,-0.0 from start), hurt 1
+ Whirlwind: target 1, moved 106 steps, 0.0 m (ends 0.0,0.0 from start), hurt 1
+ SteelWindStrike: target 1, moved 25 steps, 3.4 m (ends 3.3,-0.9 from start), hurt 1
+ singularity: open 38, shut 277, flying 8
+ before the stop: downed 1, offered 1
+  FAILED: not now
+ time stop: 150 steps, over at 183; execution offered in it 0, ran in it 0, offered after it 60
+ meteor: falls from step 41, struck at 250, me downed 0
+exit 0
+
+--- executions once more with this pack
+ok   sword2_out: equipped 1 lies 1 after 19 blows, offered 0, blow began 28, ended 182, victim's part 1, dead 1, head off 1 (wants 1)
+ok   axe2_crawl: equipped 1 lies 1 after 7 blows, offered 0, blow began 119, ended 273, victim's part 1, dead 1, head off 1 (wants 1)
+ok   hammer2_out: equipped 1 lies 1 after 19 blows, offered 0, blow began 36, ended 194, victim's part 1, dead 1, head off 0 (wants 0)
+ok   blade1_crawl: equipped 1 lies 1 after 7 blows, offered 0, blow began 37, ended 259, victim's part 1, dead 1, head off 1 (wants 1)
+ok   axe1_out: equipped 1 lies 1 after 19 blows, offered 0, blow began 44, ended 239, victim's part 1, dead 1, head off 1 (wants 1)
+ok   club1_crawl: equipped 1 lies 1 after 7 blows, offered 0, blow began 137, ended 371, victim's part 1, dead 1, head off 0 (wants 0)
+ok   fists_out: equipped 1 lies 1 after 19 blows, offered 0, blow began 25, ended 277, victim's part 1, dead 1, head off 0 (wants 0)
+ok   spear_crawl: equipped 1 lies 1 after 7 blows, offered 0, blow began 45, ended 305, victim's part 1, dead 1, head off 0 (wants 0)
+ok   spear_out: equipped 1 lies 1 after 19 blows, offered 0, blow began 30, ended 290, victim's part 1, dead 1, head off 0 (wants 0)
+exit 0
+
+--- joinedwalk: the train, and who of the towns rides
+start 9.3 s joined size 1000
+lane k 317 way 1 0 tile 5522 at 967.0 184.5
+friend 1
+city 2329 map 1 trains 1 20.3 s
+ +0 standing 1 outward 1 speed 0.00 s 80.0
+train 1073742593 after 2696 steps, 23.9 s
+me there 1
+ now craft 1073742593 standing 1 outward 1 speed 0.00 s 80.0
+me 426.3 664.2 L0 door 424.8 666.3 dir -0.82 -0.57 standing 1 seat ok 1 by 1073742593
+on train 1
+near line after 1070 steps, neighbour 2328
+people of the towns on this train 0, on any train here 18, visitors on this map 170
+still riding here 0 (0 = crossed) 28.5 s
+exit 0
