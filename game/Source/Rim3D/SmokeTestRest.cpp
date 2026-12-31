@@ -203,6 +203,10 @@ void USmokeTestSubsystem::BuildRestPhases()
 			{
 				continue;
 			}
+			if (const colony::Colonist* Who = Reg.try_get<colony::Colonist>(View.id); Who && Who->protagonist)
+			{
+				continue;  // the main character never tires: it would sit, but never go to bed
+			}
 			CreatorPeople::FLook Look;
 			Look.Seed = 12 + Found;
 			Look.bFemale = true;
