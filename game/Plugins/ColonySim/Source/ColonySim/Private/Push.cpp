@@ -177,6 +177,7 @@ PushResult PushSystem::pawn(Entity by, const PushMover& mover, Entity met, float
         from.y = at.y - dy;
         // A person steps back under it (the stagger clips), as far as the knock is worth; what has no such clips keeps the plain push.
         from.blow = combat_.motion().hasClips(met);
+        from.moves = true;
         combat_.stagger(met, from);
         if (from.blow) {
             combat_.motion().carryClip(met, metres);

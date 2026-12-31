@@ -7,6 +7,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Martial.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Raids.h"
@@ -46,7 +47,8 @@ bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1
     const bool shell = flyer == FieldFlyer::Shell;
     const auto domes = reg.view<EnergyShield, Position, Thing>();
     const bool belts = !beltWearers_.empty() && (flyer == FieldFlyer::Shot || flyer == FieldFlyer::Burst);
-    if (domes.begin() == domes.end() && !belts) {
+    const bool guards = !shell && martial_->anyGuard();
+    if (domes.begin() == domes.end() && !belts && !guards) {
         return false;
     }
     // A beam goes through (`projectile.passesDomes`: the searer's and the gazer's).
@@ -115,6 +117,14 @@ bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1
         bestX = x0 + dx * enter;
         bestY = y0 + dy * enter;
         bestZ = hz;
+    }
+    // A guard held up (martial-arts.md "Guard"), before any dome. What is too much for it goes on, for less (CombatSystem::armorPass).
+    float guardT = bestT;
+    if (const Entity keeper = guards ? martial_->guardAcross(x0, y0, z0, x1, y1, z1, launcher, bestT, guardT) : kNoEntity; keeper != kNoEntity) {
+        if (flyer == FieldFlyer::Burst || martial_->guardTakes(keeper, damage, x0 + dx * guardT, y0 + dy * guardT, z0 + dz * guardT)) {
+            t = guardT;
+            return true;
+        }
     }
     // A shield belt's bubble before any dome.
     float beltT = bestT;

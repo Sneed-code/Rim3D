@@ -96,6 +96,8 @@ void AbilitySystem::readNumbers(const TunedDefs& defs) {
                  : kind == "Leap"      ? AbilityKind::Leap
                  : kind == "Whirlwind" ? AbilityKind::Whirlwind
                  : kind == "SteelWind" ? AbilityKind::SteelWind
+                 : kind == "Flurry"    ? AbilityKind::Flurry
+                 : kind == "Guard"     ? AbilityKind::Guard
                  : kind == "ChainLightning" ? AbilityKind::ChainLightning
                  : kind == "Roots"     ? AbilityKind::Roots
                  : kind == "Levitation" ? AbilityKind::Levitation
@@ -133,6 +135,15 @@ void AbilitySystem::readNumbers(const TunedDefs& defs) {
         a.farthest = std::max(a.nearest + 0.5f, a.farthest);
         abilities_.push_back(std::move(a));
     }
+}
+
+const AbilityDef* AbilitySystem::find(DefId def) const {
+    for (const AbilityDef& a : abilities_) {
+        if (a.def == def) {
+            return &a;
+        }
+    }
+    return nullptr;
 }
 
 const AbilityDef* AbilitySystem::find(const std::string& defName) const {
@@ -544,10 +555,10 @@ bool AbilitySystem::concentrates(MindGrip& g, const char*& why) const {
     return true;
 }
 
-bool AbilitySystem::composed(Entity c, float breakBlow, float& health) const {
+bool AbilitySystem::composed(Entity c, float breakBlow, float& health, bool evenStunned) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(c) || !reg.all_of<Position, Health>(c) || !things_.spawned(c) || reg.get<Health>(c).dead || health_.incapacitated(c) ||
-        reg.any_of<Stunned, KnockedDown, Thrown, Held>(c) || combat_.staggeredFor(c) > 0) {
+        reg.any_of<KnockedDown, Thrown, Held>(c) || (!evenStunned && reg.all_of<Stunned>(c)) || combat_.staggeredFor(c) > 0) {
         return false;
     }
     const float was = health;
@@ -1167,7 +1178,7 @@ void AbilitySystem::forget(Entity pawn) {
 }
 
 void AbilitySystem::hashState(StateHasher& h) const {
-    if (states_.empty() && grips_.empty() && !freeMana && !noWait && !foesCast) {
+    if (states_.empty() && grips_.empty() && !freeMana && !noWait && !foesCast && !allGuard) {
         return;
     }
     h.add(freeMana);
@@ -1175,6 +1186,7 @@ void AbilitySystem::hashState(StateHasher& h) const {
     if (foesCast) {
         h.add(foesCast);
     }
+    h.add(allGuard);
     for (const auto& [pawn, s] : states_) {
         h.add(static_cast<uint64_t>(entt::to_integral(pawn)));
         h.add(s.mana);
@@ -1218,6 +1230,7 @@ AbilitySystem::Saved AbilitySystem::save() const {
     out.freeMana = freeMana;
     out.noWait = noWait;
     out.foesCast = foesCast;
+    out.allGuard = allGuard;
     return out;
 }
 
@@ -1238,6 +1251,7 @@ void AbilitySystem::restore(const Saved& saved) {
     freeMana = saved.freeMana;
     noWait = saved.noWait;
     foesCast = saved.foesCast;
+    allGuard = saved.allGuard;
 }
 
 }  // namespace colony

@@ -237,6 +237,10 @@ struct MoveBlow {
     float push = 0.0f;    // times the push of an ordinary blow; 0 when the move pushes by itself (Push.h)
     bool knocks = false;  // a broken stance goes down
     bool noAnswer = false;  // a parry stops it and wins nothing by it
+    bool fists = false;     // struck with the body itself, whatever is in the hands
+    SoulsSwing swing = SoulsSwing::None;  // how whoever it meets reels, where the move's clip doesn't say
+    bool reels = false;     // with a stumble, not only a flinch
+    const char* part = nullptr;  // the part it is aimed at (a hitbox's name), if they stand; none: where it meets them
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
@@ -474,6 +478,11 @@ public:
     const MotionClip* moveClip(Entity pawn, SoulsAttack kind, int n = 0) const;
     void holdAttacks(Entity pawn, int steps);
     void moveWarn(Entity attacker, Entity target, int steps);
+    void freeAttacks(Entity pawn);  // what holdAttacks put off may come at once: the move was broken off
+    // What a blow of the body's own does, before armour; and whether what is in the hands stays there for blows of the fist (`fistWeapon`).
+    bool fistBlow(Entity pawn, DefId& type, float& power, float& penetration) const;
+    bool fistWeapon(Entity pawn) const;
+    void setOwnFacing(std::function<bool(Entity)> hook) { ownFacing_ = std::move(hook); }  // whom a move turns, not their lock
     void setMoveArmour(std::function<bool(Entity)> hook) { moveArmour_ = std::move(hook); }  // whom a move of their own makes hard to stagger
     bool armed(Entity pawn) const;     // a melee weapon in the hands
     bool twoHander(Entity pawn) const;  // that takes both of them
@@ -837,6 +846,7 @@ private:
     int dualSet_ = -1;   // the SoulsRules moveset of the style DualWield (a dual wielder's), or -1
     int dualLunge_ = -1; // and its lungeOnly set (its thrust), or -1
     std::function<bool(Entity)> moveArmour_;
+    std::function<bool(Entity)> ownFacing_;
     const MoveBlow* moveBlow_ = nullptr;  // the one being struck, within moveBlow alone
     std::vector<ToolSet> tools_;  // by Things DefId value: a melee weapon's tools, or a pawn def's body tools
     std::vector<Entity> order_;

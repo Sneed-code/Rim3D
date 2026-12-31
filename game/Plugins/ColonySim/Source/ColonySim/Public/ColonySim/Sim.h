@@ -1743,6 +1743,8 @@ private:
     std::unique_ptr<MartialSystem> martial_;     // after push_, abilities_ and parkour_ (martial-arts.md)
     void setUpPortals();  // SimPortals.cpp
     void setUpMartial();
+    void guardStep();          // SimGuard.cpp: the AI's guards
+    void guardAll(bool on);    // every person who fights knows how to
     void tuneAbilities(const std::vector<AbilityTune>& set);
     std::unique_ptr<LevitateSystem> levitate_;   // after abilities_ and spells_ (abilities.md "Flight")
     std::unique_ptr<GlideWay> glideWay_;

@@ -1,16 +1,22 @@
 #include "MartialSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
 #include "AbilitySubsystem.h"
 #include "ActionBar.h"
 #include "BlastFxSubsystem.h"
+#include "FieldBubbleShared.h"
+#include "FieldBubbleSubsystem.h"
 #include "FrameCost.h"
 #include "FreeHandSubsystem.h"
 #include "GroundMarkerSubsystem.h"
 #include "KeyBindings.h"
+#include "MakeHumanAnimInstance.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
@@ -21,6 +27,7 @@
 #include "SpellSubsystem.h"
 #include "WindSubsystem.h"
 
+#include "ColonySim/CastMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -34,10 +41,13 @@
 namespace
 {
 	constexpr int32 MartialSlotFirst = 24;  // of the ability bar (SpellSubsystem has those before)
-	constexpr int32 MartialSlotLast = 27;
+	constexpr int32 MartialSlotLast = 33;
+	bool MartialIsSlot(int32 Slot) { return (Slot >= 24 && Slot <= 27) || Slot == 32 || Slot == 33; }
 	constexpr float MartialAimFar = 120.0f;       // metres the crosshair reaches
 	constexpr float MartialSpraySeconds = 0.05f;  // between two puffs off the ground
 	constexpr float MartialBlowWeight = 80.0f;    // kg behind it, for the sounds
+	constexpr uint64 MartialGuardHum = 0x6A4D000000000000ull;
+	constexpr float MartialStruckSeconds = 0.35f; // how long a guard's arms give after something strikes it
 
 	FLinearColor MartialColor(int32 Slot)
 	{
@@ -46,6 +56,8 @@ namespace
 		case 24: return FLinearColor(0.96f, 0.78f, 0.40f);
 		case 25: return FLinearColor(0.93f, 0.55f, 0.28f);
 		case 26: return FLinearColor(0.86f, 0.86f, 0.80f);
+		case 32: return FLinearColor(0.98f, 0.46f, 0.36f);
+		case 33: return FLinearColor(0.52f, 0.96f, 0.64f);
 		default: return FLinearColor(0.62f, 0.86f, 0.84f);
 		}
 	}
@@ -107,14 +119,31 @@ bool UMartialSubsystem::Carries(const colony::Snapshot& Snapshot, colony::Entity
 	return View && View->kind != static_cast<uint8>(colony::AbilityKind::Whirlwind);
 }
 
+bool UMartialSubsystem::Moves(const colony::Snapshot& Snapshot, colony::Entity Pawn)
+{
+	const colony::MartialView* View = Snapshot.martial.empty() ? nullptr : Find(Snapshot, Pawn);
+	return View && IsBareHanded(View->kind);
+}
+
 bool UMartialSubsystem::GetWhirlYaw(const USimSubsystem& Source, colony::Entity Pawn, float& OutYaw)
 {
 	const colony::MartialView* Now = Find(Source.GetCurrentSnapshot(), Pawn);
+	const colony::MartialView* Before = Now ? Find(Source.GetPreviousSnapshot(), Pawn) : nullptr;
+	if (Now && IsBareHanded(Now->kind))
+	{
+		// A flurry and a guard turn by themselves, at their own pace.
+		FVector2D Way(Now->dx, Now->dy);
+		if (Before && Before->ability == Now->ability)
+		{
+			Way = FMath::Lerp(FVector2D(Before->dx, Before->dy), Way, static_cast<double>(FMath::Clamp(Source.GetBlendAlpha(), 0.0f, 1.0f)));
+		}
+		OutYaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)));
+		return true;
+	}
 	if (!Now || Now->turnsPerSecond <= 0.0f)
 	{
 		return false;
 	}
-	const colony::MartialView* Before = Find(Source.GetPreviousSnapshot(), Pawn);
 	const float From = Before && Before->ability == Now->ability && Before->angle <= Now->angle ? Before->angle : Now->angle;
 	const float Angle = FMath::Atan2(Now->dy, Now->dx) + FMath::Lerp(From, Now->angle, FMath::Clamp(Source.GetBlendAlpha(), 0.0f, 1.0f));
 	OutYaw = FRotator::NormalizeAxis(FMath::RadiansToDegrees(Angle));
@@ -171,7 +200,7 @@ ERim3DAction UMartialSubsystem::KeyOf(int32 Slot) const
 
 bool UMartialSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 {
-	if (Slot < MartialSlotFirst || Slot > MartialSlotLast)
+	if (!MartialIsSlot(Slot))
 	{
 		return false;
 	}
@@ -187,6 +216,11 @@ bool UMartialSubsystem::FillTile(int32 Slot, FAbilityTile& Tile) const
 		{
 			Tile.ActiveFor = 1.0f;
 			Tile.ActiveLeft = FMath::Max(1.0f - Move->phaseT, 0.02f);
+		}
+		else if (Move->kind == static_cast<uint8>(colony::AbilityKind::Guard) && Move->phase == static_cast<uint8>(colony::MartialPhase::Go))
+		{
+			Tile.ActiveFor = 1.0f;  // what it still takes, or its time: whichever is over first
+			Tile.ActiveLeft = FMath::Max(FMath::Min(1.0f - Move->phaseT, Move->left), 0.02f);
 		}
 	}
 	return true;
@@ -243,7 +277,7 @@ void UMartialSubsystem::Aim(int32 Slot)
 	const FVector Way = Walker->GetViewDirection().GetSafeNormal();
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	Lock = Protagonist ? Protagonist->GetFocusTarget() : colony::kNoEntity;
-	if (Def->kind == colony::AbilityKind::Dash || Def->kind == colony::AbilityKind::Whirlwind)
+	if (Def->kind == colony::AbilityKind::Dash || Def->kind == colony::AbilityKind::Whirlwind || IsBareHanded(static_cast<uint8>(Def->kind)))
 	{
 		AimPoint = Way;
 		bOpen = true;
@@ -324,7 +358,7 @@ void UMartialSubsystem::Press(int32 Slot)
 	}
 	if (const colony::MartialView* Move = Find(Source->GetCurrentSnapshot(), Mine->pawn))
 	{
-		if (Move->ability == Def->def && Def->kind == colony::AbilityKind::Whirlwind)
+		if (Move->ability == Def->def && (Def->kind == colony::AbilityKind::Whirlwind || IsBareHanded(Move->kind)))
 		{
 			Send(colony::AbilityAction::PutOut, Slot);  // enough of it
 		}
@@ -384,11 +418,35 @@ void UMartialSubsystem::Tick(float DeltaTime)
 	{
 		for (int32 Slot = MartialSlotFirst; Slot <= MartialSlotLast; ++Slot)
 		{
-			if (Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
+			if (MartialIsSlot(Slot) && Rim3DKeys::WasPressed(PC, KeyOf(Slot)))
 			{
 				Press(Slot);
 			}
 		}
+	}
+	// A guard goes round with the eye, or stays on whoever they are locked on to.
+	if (const colony::MartialView* Held = Mine ? Find(Source->GetCurrentSnapshot(), Mine->pawn) : nullptr;
+		Held && Held->kind == static_cast<uint8>(colony::AbilityKind::Guard) && Source->GetSpeed() != 0)
+	{
+		const colony::AbilityDef* Def = Source->GetSim()->abilities().find(Held->ability);
+		const colony::ThingView* Me = Source->GetCurrentSnapshot().find(Mine->pawn);
+		if (Def && Me)
+		{
+			Aim(Def->slot);
+			const colony::ThingView* On = Lock != colony::kNoEntity ? Source->GetCurrentSnapshot().find(Lock) : nullptr;
+			const FVector2D Way = (On ? FVector2D(On->x - Me->x, On->y - Me->y) : FVector2D(AimPoint)).GetSafeNormal();
+			if (!Way.IsNearlyZero() && FVector2D::DotProduct(Way, GuardWay) < 0.9995)
+			{
+				GuardWay = Way;
+				AimPoint = FVector(Way, 0.0);
+				bOpen = true;
+				Send(colony::AbilityAction::Aim, Def->slot);
+			}
+		}
+	}
+	else
+	{
+		GuardWay = FVector2D::ZeroVector;
 	}
 	if (AimSlot >= 0)
 	{
@@ -423,6 +481,7 @@ void UMartialSubsystem::Tick(float DeltaTime)
 		bMouseTaken = false;
 	}
 	DrawMoves(Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime));
+	DrawKicks(Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime));
 }
 
 // Dust from under the feet of whoever dashes or whirls.
@@ -432,6 +491,8 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 	const colony::Snapshot& Snapshot = Source->GetCurrentSnapshot();
 	if (Snapshot.martial.empty())
 	{
+		Struck.Reset();
+		Covered.Reset();
 		return;
 	}
 	const colony::AbilityView* Mine = FindMine();
@@ -453,7 +514,16 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 		{
 			continue;  // time stands still for them
 		}
-		if (!bSpray || !Blast || !Who || View.fast <= 0.05f || View.kind == static_cast<uint8>(colony::AbilityKind::Leap) || !Source->GetBlendedLocation(View.pawn, At))
+		if (View.kind == static_cast<uint8>(colony::AbilityKind::Guard))
+		{
+			DrawGuard(View, DeltaTime);
+			continue;
+		}
+		if (View.kind == static_cast<uint8>(colony::AbilityKind::Flurry))
+		{
+			DrawCover(View, DeltaTime);
+		}
+		if (!bSpray || !Blast || !Who || View.fast <= 0.05f || View.kind == static_cast<uint8>(colony::AbilityKind::Flurry) || View.kind == static_cast<uint8>(colony::AbilityKind::Leap) || !Source->GetBlendedLocation(View.pawn, At))
 		{
 			continue;
 		}
@@ -473,6 +543,111 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 			}
 		}
 	}
+}
+
+// The last kick of a flurry goes as high as the head it is for (colony::cast::Rig::kick); broken off, the leg comes down as softly.
+void UMartialSubsystem::DrawKicks(float DeltaTime)
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Snapshot& Snapshot = Source->GetCurrentSnapshot();
+	for (const colony::MartialView& View : Snapshot.martial)
+	{
+		if (View.kicks > 0.0f)
+		{
+			FVector2f& Kick = Kicks.FindOrAdd(static_cast<uint32>(View.pawn), FVector2f(View.kick, 0.0f));
+			Kick.X = View.kick;
+		}
+	}
+	if (Kicks.Num() == 0)
+	{
+		return;
+	}
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	for (auto It = Kicks.CreateIterator(); It; ++It)
+	{
+		const colony::Entity Who = static_cast<colony::Entity>(It.Key());
+		const colony::MartialView* Now = Snapshot.martial.empty() ? nullptr : Find(Snapshot, Who);
+		const colony::MartialView* Before = Now ? Find(Source->GetPreviousSnapshot(), Who) : nullptr;
+		const float Blend = FMath::Clamp(Source->GetBlendAlpha(), 0.0f, 1.0f);
+		const float Want = Now ? FMath::Lerp(Before && Before->ability == Now->ability ? Before->kicks : 0.0f, Now->kicks, Blend) : 0.0f;
+		float& Share = It.Value().Y;
+		Share = Want >= Share ? Want : FMath::Max(Want, Share - DeltaTime / 0.18f);
+		const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Who) : nullptr;
+		const USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+		UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+		if (Anim)
+		{
+			Anim->SetKick(It.Value().X * 100.0f / FMath::Max(static_cast<float>(Mesh->GetComponentScale().Z), 0.01f), Share);
+			Stats.KickFrames += Share > 0.5f ? 1 : 0;
+		}
+		if (Share <= 0.0f && (!Now || Now->kicks <= 0.0f))
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+// The wall of light before whoever guards, where the sim has it, and both hands behind it.
+void UMartialSubsystem::DrawGuard(const colony::MartialView& View, float DeltaTime)
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const bool bUp = View.phase == static_cast<uint8>(colony::MartialPhase::Go) && View.left > 0.0f;
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(View.pawn) : nullptr;
+	FVector At;
+	float Yaw = 0.0f;
+	if (!Source->GetBlendedLocation(View.pawn, At) || !GetWhirlYaw(*Source, View.pawn, Yaw))
+	{
+		return;
+	}
+	const FVector Way = FRotator(0.0f, Yaw, 0.0f).Vector();
+	if (UFieldBubbleSubsystem* Fields = GetWorld()->GetSubsystem<UFieldBubbleSubsystem>())
+	{
+		Fields->HoldWall(View.pawn, At + FVector(0.0, 0.0, View.middle * 100.0), View.radius, bUp, View.left, FieldBubbleShared::Green, Way, View.arc);
+		Stats.GuardFrames += bUp ? 1 : 0;
+	}
+	if (USoundSubsystem* Sounds = bUp ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr)
+	{
+		Sounds->HoldLoop(TEXT("Guard_Hum"), MartialGuardHum + static_cast<uint32>(View.pawn), At + Way * 60.0 + FVector(0.0, 0.0, View.middle * 100.0), 0.75f + 0.35f * (1.0f - View.left), 1.0f);
+	}
+	float& Since = Struck.FindOrAdd(static_cast<uint32>(View.pawn), 9.0f);
+	Since += DeltaTime;
+	USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>();
+	if (Spells && Actor && !Actor->IsRagdoll() && View.phase != static_cast<uint8>(colony::MartialPhase::End))
+	{
+		colony::cast::Input In;
+		In.kind = colony::cast::Kind::Ward;
+		In.power = 1.0f - View.left;
+		In.swing = FMath::Clamp(1.0f - Since / MartialStruckSeconds, 0.0f, 1.0f);
+		Spells->CastWith(View.pawn, In);
+	}
+}
+
+// Whoever a flurry is for has their arms up before face and ribs while it lasts, unless there is something in their hands.
+void UMartialSubsystem::DrawCover(const colony::MartialView& View, float DeltaTime)
+{
+	if (View.targets.empty() || View.phase == static_cast<uint8>(colony::MartialPhase::Wind) || View.phase == static_cast<uint8>(colony::MartialPhase::End))
+	{
+		return;
+	}
+	const colony::Entity Who = View.targets.front();
+	const colony::ThingView* Them = Bridge->GetCurrentSnapshot().find(Who);
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Who) : nullptr;
+	USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>();
+	if (!Spells || !Them || !Actor || Them->dead || Them->downed || Actor->IsRagdoll() || (Spells->IsBodyCasting(Who) && !Covered.Contains(static_cast<uint32>(Who))))
+	{
+		return;
+	}
+	FCover& Cover = Covered.FindOrAdd(static_cast<uint32>(Who));
+	Cover.Since = Cover.Blow == View.at ? Cover.Since + DeltaTime : View.at > 0 ? 0.0f : 9.0f;
+	Cover.Blow = View.at;
+	colony::cast::Input In;
+	In.kind = colony::cast::Kind::Cover;
+	In.armed = Them->weapon.valid() && Them->hands != 2;
+	In.power = View.kick > 0.0f ? 0.0f : 1.0f;  // the last punch beat them down: the head is open for the kick
+	In.swing = FMath::Clamp(1.0f - Cover.Since / 0.25f, 0.0f, 1.0f);
+	Spells->CastWith(Who, In);
 }
 
 void UMartialSubsystem::Shake(const FVector& At, float Degrees, float Seconds) const
@@ -508,6 +683,63 @@ void UMartialSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 	};
 	const std::string& What = Event.message;
+	const colony::AbilityDef* Of = Source->GetSim()->abilities().find(Event.def);
+	if (Of && Of->kind == colony::AbilityKind::Flurry)
+	{
+		if (What == "swish")
+		{
+			Play(Event.amount > 1.5f ? TEXT("Flurry_LegSwish") : TEXT("Flurry_ArmSwish"), 90.0f + 25.0f * Event.amount, 1.0f);
+		}
+		else if (What == "punch" && Event.target != colony::kNoEntity)
+		{
+			Play(TEXT("Flurry_Punch"), 120.0f, 1.0f);
+			Shake(At, 0.35f, 0.12f);
+			++Stats.Punches;
+			++Stats.Hits;
+		}
+		else if ((What == "kick" || What == "highkick") && Event.target != colony::kNoEntity)
+		{
+			Play(What == "kick" ? TEXT("Flurry_Kick") : TEXT("Flurry_HighKick"), What == "kick" ? 160.0f : 200.0f, 1.0f);
+			Shake(At, What == "kick" ? 0.7f : 1.1f, 0.2f);
+			++Stats.Punches;
+			++Stats.Hits;
+		}
+		else if (What == "thud")
+		{
+			Play(TEXT("Hit_Blunt_") + (Sounds ? Sounds->SurfaceAt(At, Event.cell.level) : FString(TEXT("Dirt"))), 110.0f, 0.8f);
+			Shake(At, 0.4f, 0.12f);
+		}
+		return;
+	}
+	if (Of && Of->kind == colony::AbilityKind::Guard)
+	{
+		if (What == "begin")
+		{
+			Play(TEXT("Guard_Raise"), 150.0f, 1.0f);
+		}
+		else if (What == "guarded")
+		{
+			// Lighter for a pistol, deep for a cannon.
+			Play(TEXT("Guard_Hit"), FMath::Clamp(70.0f + 3.0f * Event.amount, 70.0f, 260.0f), 1.0f);
+			Struck.Add(static_cast<uint32>(Event.thing), 0.0f);
+			Shake(At, FMath::Clamp(0.02f * Event.amount, 0.15f, 1.2f), 0.15f);
+			++Stats.Guarded;
+			++Stats.Hits;
+		}
+		else if (What == "burst")
+		{
+			Play(TEXT("Guard_Break"), 230.0f, 1.0f);
+			Struck.Add(static_cast<uint32>(Event.thing), 0.0f);
+			Shake(At, 1.6f, 0.3f);
+			++Stats.Guarded;
+			++Stats.Hits;
+		}
+		else if (What == "end")
+		{
+			Play(TEXT("Guard_Fade"), 110.0f, 1.0f);
+		}
+		return;
+	}
 	if (What == "go" || What == "flash")
 	{
 		// The air tears as they set off.

@@ -12,20 +12,53 @@ from stage import *
 
 OUT = WORK + "/arts"; DUEL = os.environ.get("DUEL", REPO + "/build/duel")
 # play: what the hero does; crowd: x ahead, y to the right, weapon; cam: from where, at what (x along, y towards us, z), lens; wall: metres ahead, stuff; cut: seconds of it shown
+GUARD_HIGH, GUARD_SPARE = 0., .18  # MartialHands.cpp guardBall, for somebody 1.80 m tall
 SCENES = {
     "dash": dict(weapon="Melee_Longsword", play="wait15 DASH@8,0 wait25 DASH@-2,0 wait45", crowd="2.6,-.12,Melee_Gladius;4.2,-.25,Melee_Mace", loose="1,1,Cloth;1.6,-1,WoodLog;3,1,Cloth;4,-1.2,Steel;4.6,1.2,WoodLog;5.6,1,Cloth;6,-1,Cloth", cam=((3.2, 7.2, 1.9), (3.2, 0, .8), 30)),
     "wall": dict(weapon="Melee_Spear", play="wait15 DASH@8,0 wait45", crowd="5.2,-.45,Melee_Gladius", wall="3,WoodLog", cam=((7.6, 6.4, 1.9), (4., 0, .95), 30)),
     "leap": dict(weapon="Melee_Zeushammer", play="wait15 LEAP@6.5,0 wait50", crowd="7.3,-.1,Melee_Gladius;7.6,-1.7,Melee_Mace;6.,-1.6,none", loose="5,1.3,Cloth;4.,-1,WoodLog;8,1.8,Cloth;7,2.6,WoodLog;3.,1.6,Steel;9,.8,Cloth;6,3,Cloth", cam=((4.6, 8.6, 2.6), (4.6, 0, 1.05), 27)),
     "whirl": dict(weapon="Melee_Longsword", play="wait15 walk@6,0 WHIRL@8,0 wait20", crowd="2.3,-1.1,Melee_Gladius;3.8,-1.2,none;5.3,-1.,Melee_Mace", cam=((3.2, 6.2, 2.4), (3.2, 0, .85), 30)),
     "steel": dict(weapon="Melee_Longsword", play="wait15 STEEL@6,0 wait45", crowd="2.8,-.5,Melee_Gladius;5.,.9,none;7.4,-.3,Melee_Mace;5.6,-2.4,Melee_Gladius;2.4,-3.2,none", cam=((4.2, 8.6, 4.2), (4.2, 0.1, .5), 28)),
+    "flurry": dict(give=2, weapon="Melee_Longsword", play="wait12 FLURRY@4,0 wait30", crowd="1.9,0,none", cam=((1.9, 5.2, 1.5), (1.5, 0, .95), 30)),
+    "chase": dict(give=1, weapon="none", play="wait12 FLURRY@4,0 wait30", foe="walkB walkB walkB walkB walkB", gap=1.9, crowd="-9,9,none", cam=((2.6, 5.9, 1.6), (2.3, 0, .95), 32)),
+    "guard": dict(weapon="Melee_Longsword", play="wait15 GUARD@6,0 wait45", crowd="6.5,0,none", shots="24,20,1.5,Bullet_AssaultRifle;30,20,1.5,Bullet_AssaultRifle;36,20,1.5,Bullet_AssaultRifle;44,20,-2,Bullet_AssaultRifle;50,20,-2,Bullet_AssaultRifle", cam=((3.4, 3.3, 1.5), (.35, 0, 1.0), 32)),
 }
 WHO = ("man", "tallman", "bigman", "tallman", "bigman", "tallman", "bigman")
 
 
+def art_poses(rows, F, marks, foe=0, guards=False):
+    """A flurry's last kick at its height and the arms behind a guard: the game's own code (CastMotion.cpp), where the anim instance lays them on."""
+    sys.path.insert(0, HERE + "/../spellfx"); import casting; per = FPS // 30; struck = [m[0] * per for m in marks if m[1] in ("guarded", "burst")]
+    for k, f in enumerate(F):
+        if not any(r[k][20] for r in rows) and k != foe: continue
+        c = casting.Cast(f.b.b)
+        for g, o in enumerate(f.out):
+            i = g // per; r, q = rows[min(i + 1, len(rows) - 1)][k], rows[i][k]; u = (g % per + 1) / per; w = o["w"] / np.linalg.norm(o["w"]); axes = np.array([w[0], -w[1], 0, -w[1], -w[0], 0, 0, 0, 1.])
+            share = q[22] * (1 - u) + r[22] * u; D, X = o["D"], o["X"]
+            def back(P): return np.transpose(P[:, 3:].reshape(-1, 3, 3), (0, 2, 1)).copy(), P[:, :3].copy()
+            if share > .001: D, X = back(c.kick(D, X, r[18], share, axes))
+            if k == foe and foe:  # arms up under the blows (UMartialSubsystem::DrawCover)
+                s_ = min([g - m[0] * per for m in marks if m[1] in ("punch", "kick", "highkick") and m[0] * per <= g] or [999]) / FPS
+                c.step(1 / FPS, kind=24, on=int(1 < rows[min(i + 1, len(rows) - 1)][0][20] < 4), power=0 if rows[min(i + 1, len(rows) - 1)][0][18] > 0 else 1, swing=max(0, 1 - s_ / .25)); D, X = back(c.apply(D, X, axes)); o["D"], o["X"] = D, X; continue
+            on = guards and r[21] > 0 and r[20] < 4; since = min([g - h for h in struck if h <= g] or [999]) / FPS
+            c.step(1 / FPS, kind=23, on=int(on), power=1 - r[21] / 100, swing=max(0, 1 - since / .35)); D, X = back(c.apply(D, X, axes)); o["D"], o["X"] = D, X
+
+
+def give_way(F, rows, foe):
+    """Each body out of itself, and whoever a flurry is for out of the one at them (ASimPawnActor::UpdateUnclip): arms flung forward go round them."""
+    sys.path.insert(0, HERE + "/../clipping"); from rule import person; per = FPS // 30; S = [person(F[k].b.b) for k in (0, foe)]; seen = []
+    for g in range(len(F[0].out)):
+        q = rows[min(g // per + 1, len(rows) - 1)][0]; o, v = F[0].out[g], F[foe].out[g]; P, V = (s.pose(np.ascontiguousarray(x["D"]), x["X"]) for s, x in zip(S, (o, v)))
+        P, _ = S[0].step(P, dt=1 / FPS); T = S[0].tubes(P); on = q[20] > 0; W, _ = S[1].step(V, *((T, 1.) if on else ()), dt=1 / FPS); deep, mine, his = S[1].clip(W, T); NAME = list(I); seen.append((100 * S[1].clip(V, T)[0], 100 * deep, g / FPS, "" if deep < .02 else " in ".join(NAME[S[1].bone[n]] if n < len(S[1].bone) else "their " + NAME[S[0].bone[n - len(S[1].bone)]] for n in (mine, his) if n >= 0)))
+        o["D"], o["X"] = S[0].back(P); v["D"], v["X"] = S[1].back(W)
+    print("   into each other, cm: before", round(max(x[0] for x in seen), 1), "after", round(max(x[1] for x in seen), 1), "at", "; ".join(f"{t:.2f} {b:.0f} {a:.0f} {n}" for b, a, t, n in seen if a > 2))
+
+
 def pose(name):
     s = SCENES[name]; os.makedirs(OUT, exist_ok=True); path = f"{OUT}/{name}.json"
-    subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", "--no-foe", "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", REPO + "/data"] + (["--wall", s["wall"]] if "wall" in s else []) + (["--loose", s["loose"]] if "loose" in s else []), check=True)
-    j, F = run(path, who=WHO); rows = j["steps"]; per = FPS // 30; keep = [k for k in range(len(F)) if k != 1]
+    subprocess.run([DUEL, "--weapon", s["weapon"], "--foe-weapon", "none", *(["--foe-play", s["foe"], "--gap", str(s["gap"])] if "foe" in s else ["--no-foe"]), *(["--shots", s["shots"]] if "shots" in s else []), "--still", "--play", s["play"], "--crowd", s["crowd"], "--out", path, "--data", os.environ.get("DUEL_DATA", REPO + "/data")] + (["--wall", s["wall"]] if "wall" in s else []) + (["--loose", s["loose"]] if "loose" in s else []), check=True)
+    j, F = run(path, who=WHO); rows = j["steps"]; per = FPS // 30; keep = [k for k in range(len(F)) if k != 1 or "foe" in s]; art_poses(rows, F, j["marks"], s.get("give", 0), "GUARD" in s["play"])
+    if s.get("give"): give_way(F, rows, s["give"])
     print(name, len(rows), "steps; marks", [m[:2] for m in j["marks"]])
     for k in keep:
         seen = []
@@ -48,7 +81,7 @@ def pose(name):
     fast = np.zeros(len(out[0]))
     x = np.array([X[I["pelvis"]] for D, X in out[0]]); fast[1:] = np.linalg.norm(np.diff(x, axis=0), axis=1) * FPS
     hand = np.array([grip(X)[0] + grip(X)[1] * .8 for D, X in out[0]]); tip = np.r_[0, np.linalg.norm(np.diff(hand, axis=0), axis=1) * FPS]
-    pickle.dump(dict(frames=out, weapons=[j["weapons"][k] for k in keep], who=[WHO[k] for k in keep], marks=j["marks"], wall=j["wall"], goods=j.get("goods"), kinds=[g.split(",")[2] for g in s.get("loose", "").split(";") if g], fast=fast, tip=tip, start=rows[0][0][:2]), open(f"{OUT}/{name}.pkl", "wb"))
+    pickle.dump(dict(frames=out, weapons=[j["weapons"][k] for k in keep], who=[WHO[k] for k in keep], free=[[rows[i][k][19] for i in range(len(rows))] for k in keep], guard=[r[0][21] / 100 for r in rows], ways=[r[0][2:4] for r in rows], phases=[r[0][20] for r in rows], hips=[X[I["pelvis"]] for D, X in out[0]], ball=(.9 + GUARD_HIGH, .9 + GUARD_SPARE), shots=[[rows[0][0][0] + float(g.split(",")[1]), -rows[0][0][1] - float(g.split(",")[2])] for g in s.get("shots", "").split(";") if g], marks=j["marks"], wall=j["wall"], goods=j.get("goods"), kinds=[g.split(",")[2] for g in s.get("loose", "").split(";") if g], fast=fast, tip=tip, start=rows[0][0][:2]), open(f"{OUT}/{name}.pkl", "wb"))
     print("   fastest", round(fast.max(), 1), "m/s, the blade", round(tip.max(), 1))
 
 
@@ -182,6 +215,15 @@ def draw():
         if any(t in S["weapons"][k] for t in ("Spear", "hammer")) and np.linalg.norm(h[I["hand_l"]] - p) > .3: x = (h[I["hand_l"]] + h[I["middle_01_l"]]) / 2 - p; x = x / np.linalg.norm(x) * (1 if x @ grip(h)[1] > 0 else -1)
         z = h[I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
         return Matrix(((x[0], z[0], y[0], p[0]), (x[1], z[1], y[1], p[1]), (x[2], z[2], y[2], p[2]), (0, 0, 0, 1)))
+    def deep(t, path, step=3):
+        """How far off what is seen is, for wall.py."""
+        if "GUARD" not in s["play"]: return
+        dg = bpy.context.evaluated_depsgraph_get(); M = np.array(sc.camera.matrix_world.to_3x3()); eye = sc.camera.location.copy(); lens = 18. / sc.camera.data.lens; d = np.full((H // step, W // step), 1e9, "f4")
+        for y in range(H // step):
+            for x in range(W // step):
+                r = Vector(M @ np.array([((x + .5) * step / W * 2 - 1) * lens, (1 - (y + .5) * step / H * 2) * H / W * lens, -1.])).normalized(); ok, hit, *_ = sc.ray_cast(dg, eye, r)
+                if ok: d[y, x] = (hit - eye).length
+        np.savez(path, t=t, depth=d, eye=np.array(eye), turn=M, lens=lens)
     def board(p, t, v, spin, u):
         q = p.copy(); r = np.zeros(3)
         if t is not None and u / FPS > t:
@@ -206,6 +248,7 @@ def draw():
                 else:
                     kb = o.data.shape_keys.key_blocks; kb[0].data.foreach_set("co", A[i].astype("f4").ravel()); kb[1].data.foreach_set("co", B[i].astype("f4").ravel()); o.data.vertices.foreach_set("co", A[i].astype("f4").ravel())
                 o.data.update()
+            for m in arms[q]: m.hide_render = m.hide_viewport = bool(S["free"][q][min(int(u / (FPS // 30)), len(S["free"][q]) - 1)])  # sheathed for a move of bare hands
             if arms[q]:
                 M0, M1 = held(q, u0), held(q, u1)
                 for m in arms[q]: moved(m, M0, M1)
@@ -216,7 +259,7 @@ def draw():
             (q0, r0), (q1, r1) = board(p, g0, v, spin, u0), board(p, g0, v, spin, u1); s0 = Matrix.Diagonal((1, 1, .5, 1))
             moved(o, Matrix.Translation(q0) @ Euler(r0).to_matrix().to_4x4() @ s0, Matrix.Translation(q1) @ Euler(r1).to_matrix().to_4x4() @ s0)
         for q in range(len(goods)): moved(goods[q][0], good(q, u0), good(q, u1))
-        was = k; sc.frame_set(1); air(t); bpy.context.view_layer.update(); R.shot(f"{a.out}/{k:04d}.jpg"); bend(t, f"{a.out}/{k:04d}.jpg")
+        was = k; sc.frame_set(1); air(t); bpy.context.view_layer.update(); R.shot(f"{a.out}/{k:04d}.jpg"); bend(t, f"{a.out}/{k:04d}.jpg"); deep(t, f"{a.out}/{k:04d}.npz")
     print("FILMED", len(when))
 
 

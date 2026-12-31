@@ -280,8 +280,27 @@
       "aiJumpThreat": {"label": "Enemies: jump away when a foe is within", "help": "", "unit": "m"},
       "aiJumpMin": {"label": "Enemies: jump at least", "help": "", "unit": "m"},
       "aiJumpEscape": {"label": "Enemies: jump to get away by", "help": "", "unit": "m"},
-      "curve": {"label": "Bend of its way", "help": "", "unit": "degrees"}
+      "curve": {"label": "Bend of its way", "help": "", "unit": "degrees"},
+      "kick": {"label": "A kick, times a punch", "help": "", "unit": ""},
+      "turn": {"label": "Speed they turn at", "help": "", "unit": "degrees a second"},
+      "holds": {"label": "Damage it takes", "help": "", "unit": ""},
+      "arc": {"label": "Half its angle", "help": "From straight ahead to each side.", "unit": "degrees", "high": 180},
+      "stuck": {"label": "AI: held fast below", "help": "Share of their pace. Slower than this they can't get away and guard.", "unit": ""},
+      "Guard/least": {"label": "AI: least damage", "help": "Not worth a guard under this.", "unit": ""},
+      "Guard/heavy": {"label": "AI: a heavy blow", "help": "From this much damage in one they guard when they can't dodge.", "unit": ""},
+      "hurt": {"label": "AI: badly hurt below", "help": "Share of their health; then they guard sooner.", "unit": ""},
+      "soon": {"label": "AI: how long ahead", "help": "Nothing later than this makes them guard.", "unit": "s"},
+      "many": {"label": "AI: attackers at once", "help": "From so many in front they guard.", "unit": ""},
+      "behind": {"label": "AI: most from behind", "help": "Share of what comes from the front; with more they'd rather move.", "unit": ""},
+      "dodge": {"label": "AI: time a dodge takes", "help": "What lands sooner can't be dodged.", "unit": "s"},
+      "think": {"label": "AI: time between looks", "help": "", "unit": "s"},
+      "light": {"label": "Light body: held longest up to", "help": "The whole hold up to this weight.", "unit": "kg"},
+      "heavy": {"label": "Heavy body: held shortest at", "help": "From here the hold is the shortest one.", "unit": "kg"},
+      "limit": {"label": "Heaviest it can hold", "help": "Nothing heavier is held at all.", "unit": "kg"},
+      "mist": {"label": "Thickness of its mist", "help": "", "unit": "m"},
+      "FrostNova/breaks": {"label": "Damage that breaks the ice", "help": "", "unit": ""},
+      "melt": {"label": "Melts in a fire, times as fast", "help": "", "unit": ""}
     },
-    "notRules": {}
+    "notRules": {"FlurryRules": "where the blows sit in the recorded clips; other numbers would no longer meet the picture"}
   }
 ]

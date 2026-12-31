@@ -207,6 +207,7 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             abilities_->freeMana = c.x > 0.5f;
             abilities_->noWait = c.y > 0.5f;
             abilities_->foesCast = c.z > 0.5f;
+            guardAll(c.aimX > 0.5f);
             break;
         case AbilityAction::Grab:
             ok = abilities_->grab(c.pawn, c.key, c.target, why);
@@ -217,6 +218,7 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::Aim:
             spells_->aim(c.pawn, c.aimX, c.aimY, c.aimZ, c.open, c.target);
             abilities_->aim(c.pawn, c.x, c.y, c.z, c.aimX, c.aimY, c.aimZ, c.open, c.target);
+            martial_->aim(c.pawn, c.aimX, c.aimY, c.open);
             break;
         case AbilityAction::Throw:
             abilities_->aim(c.pawn, c.x, c.y, c.z, c.aimX, c.aimY, c.aimZ, c.open, c.target);
@@ -280,6 +282,7 @@ void Sim::writeAbilities(Snapshot& out) const {
     out.freeMana = abilities_->freeMana;
     out.noAbilityWait = abilities_->noWait;
     out.foesCast = abilities_->foesCast;
+    out.everyoneGuards = abilities_->allGuard;
     out.spareFriends = spares_->friends;
     out.spareBuilt = spares_->built;
     for (const auto& [pawn, s] : abilities_->states()) {

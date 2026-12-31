@@ -8375,6 +8375,19 @@ void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::Thin
 			Theirs.Share = Partner->bRagdoll ? 1.0 : 0.5;
 			Input.Others.push_back(MoveTemp(Theirs));
 		}
+		// Under a flurry: arms flung forward by the blows go round whoever strikes them, all of the way; the blows themselves stay as they are.
+		for (const colony::MartialView& Move : Bridge.GetCurrentSnapshot().martial)
+		{
+			const bool bAtMe = Move.kind == static_cast<uint8>(colony::AbilityKind::Flurry) && !Move.targets.empty() && Move.targets.front() == Thing && Move.pawn != With;
+			const USimPawnSubsystem* Fighters = bAtMe ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+			const ASimPawnActor* Striker = Fighters ? Fighters->FindPawn(Move.pawn) : nullptr;
+			FUnclipInput::FOther Close;
+			if (Striker && Striker != this && FVector::DistSquared(Striker->GetActorLocation(), GetActorLocation()) < FMath::Square(300.0) && Striker->GetBodyTubes(Close.Tubes, Close.Trunk))
+			{
+				Close.Share = 1.0;
+				Input.Others.push_back(MoveTemp(Close));
+			}
+		}
 		// An animal it pets: it gives way, the animal stands where the sim has it.
 		FUnclipInput::FOther Pet;
 		if (With != colony::kNoEntity && !Partner && PawnAnimalTubes(World, With, Pet.Tubes))

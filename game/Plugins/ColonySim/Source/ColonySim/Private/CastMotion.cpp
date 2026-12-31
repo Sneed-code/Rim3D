@@ -118,6 +118,8 @@ double followed(const Input& last) {
         case Kind::Braced: return 0.0;
         case Kind::Nova: return last.swing > 0.2f ? kNovaAfter : 0.0;
         case Kind::Shadow: return last.swing > 0.4f ? kShadowAfter : 0.0;
+        case Kind::Ward: return 0.0;
+        case Kind::Cover: return 0.0;
     }
     return 0.0;
 }
@@ -1037,6 +1039,44 @@ void Motion::braced(const Input& in) {
           (8.0 + 7.0 * cold) * firm, (8.0 + 7.0 * cold) * firm, (0.025 + 0.035 * cold) * firm, 7.0);
 }
 
+// The guard: both hands gather it at the belly for a moment and drive it out before the breastbone, palms to it, one a little over the
+// other; then they stand behind it with their weight low. What strikes it (`swing`, 1 as it does and down from there) comes through the
+// arms into the shoulders and the back; the more it has taken (`power`), the more it costs to hold.
+void Motion::ward(const Input& in) {
+    const double out = part(for_, 0.09, 0.17);
+    const double tired = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+    const double blow = std::clamp(static_cast<double>(in.swing), 0.0, 1.0);
+    const V3 shake = mul(noise(24.0, 1), 0.003 + 0.011 * tired * tired + 0.016 * blow);
+    const double breath = sway(clock_ * 1.6, 3);
+    for (int side = 0; side < 2; ++side) {
+        const double own = side == 1 ? 1.0 : -1.0;
+        const V3 belly{0.36, -own * 0.16, -0.50 + 0.04 * own};
+        const V3 held{0.80 - 0.13 * blow - 0.05 * tired + 0.008 * breath, -own * 0.20, -0.06 + 0.075 * own};
+        aimArm(side, add(mix(belly, held, out), shake), mix({0.10, -own * 0.95, 0.10}, {0.99, -own * 0.05, 0.06}, out), mix({0.90, -own * 0.10, 0.25 * own}, {0.12, own * 0.42, 0.90}, out),
+               mix({-0.60, own * 0.75, -0.30}, {-0.15, own * 0.70, -0.72}, out), 1.0, mix(30.0, 9.0, out), mix(24.0, 21.0, out));
+    }
+    trunk(mix(16.0, 9.0, out) - 7.0 * blow + 4.0 * tired, 0.0, 0.0, mix(14.0, 2.0, out) + 9.0 * blow, 0.0, 4.0 + 9.0 * blow + 5.0 * tired, 4.0 + 9.0 * blow + 5.0 * tired, 0.070 + 0.012 * blow + 0.015 * tired, 14.0);
+}
+
+// Under a hail of blows: both arms up and in, forearms before the face and the ribs, elbows down, chin behind the fists. Each blow
+// (`swing`) knocks them back on the chest; at `power` 0 they have been beaten down before the belly, and the head is open. Only the arms: how the body reels is the reaction's own. So whoever stands close before
+// them doesn't get their flung-out arms in the face. With something in the hands they stay as they are.
+void Motion::cover(const Input& in) {
+    if (in.armed) {
+        return;
+    }
+    const double up = part(for_, 0.0, 0.12);
+    const double blow = std::clamp(static_cast<double>(in.swing), 0.0, 1.0);
+    const double high = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+    const V3 shake = mul(noise(15.0, 1), 0.012 + 0.030 * blow);
+    for (int side = 0; side < 2; ++side) {
+        const double own = side == 1 ? 1.0 : -1.0;
+        const V3 hand = mix({0.42, own * 0.02, -0.46 + 0.07 * own}, {0.44 - 0.09 * blow + 0.03 * own, -own * (0.07 - 0.10 * blow), 0.22 + 0.06 * own - 0.12 * blow}, high);
+        aimArm(side, add(hand, shake), mix({-0.75, -own * 0.55, 0.35}, {-0.80, -own * 0.60, 0.05}, high), mix({0.55, -own * 0.70, 0.30}, {-0.12, -own * 0.22, 0.95}, high),
+               mix({-0.30, own * 0.95, -0.50}, {-0.05, own * 0.70, -0.80}, high), 0.95 * up, 52.0, 17.0);
+    }
+}
+
 const Pose& Motion::step(const Input& in, float seconds) {
     const double all = std::clamp(static_cast<double>(seconds), 0.0, 0.25);
     if (all <= 0.0) {
@@ -1088,6 +1128,8 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Braced: braced(now); break;
                 case Kind::Nova: nova(now); break;
                 case Kind::Shadow: shadow(now); break;
+                case Kind::Ward: ward(now); break;
+                case Kind::Cover: cover(now); break;
             }
         } else {
             rest(5.2);
@@ -1364,6 +1406,62 @@ void Rig::arms(std::vector<Frame>& bones, const ArmPose (&arm)[2], const V3& ahe
     }
 }
 
+void Rig::stands(std::vector<Frame>& bones, int side, const V3& foot, const Frame& sole, const V3& ahead) const {
+    const auto at = [&bones](int bone) -> V3 { return bones[static_cast<size_t>(bone)].at; };
+    const V3 hip = at(thigh_[side]), knee = at(calf_[side]), was = at(foot_[side]);
+    const double a = length(sub(knee, hip)), b = length(sub(was, knee));
+    V3 pole = sub(knee, mul(add(hip, was), 0.5));
+    pole = add(normal(pole), mul(ahead, 0.35));
+    const arm::ArmSolve solved = arm::solveArm(hip, a, b, foot, pole, arm::Limits{160.0, 70.0, 28.0, 85.0, 0.9995});
+    between(bones, thigh_[side], sub(knee, hip), sub(solved.elbow, hip));
+    between(bones, calf_[side], sub(at(foot_[side]), at(calf_[side])), sub(solved.wrist, at(calf_[side])));
+    // The sole as it was, toes and all.
+    const Frame now = bones[static_cast<size_t>(foot_[side])];
+    for (const int i : below_[static_cast<size_t>(foot_[side])]) {
+        Frame& f = bones[static_cast<size_t>(i)];
+        const Frame own{inside(now, sub(f.at, now.at)), inside(now, f.x), inside(now, f.y), inside(now, f.z)};
+        f = Frame{add(now.at, turned(sole, own.at)), turned(sole, own.x), turned(sole, own.y), turned(sole, own.z)};
+    }
+}
+
+void Rig::kick(int side, double high, double share, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const {
+    if (!ready_ || share <= 0.001 || bones.size() != parent_.size()) {
+        return;
+    }
+    const auto at = [&bones](int bone) -> V3 { return bones[static_cast<size_t>(bone)].at; };
+    const int other = 1 - side;
+    const V3 stood = at(foot_[other]);
+    const Frame sole = bones[static_cast<size_t>(foot_[other])];
+    V3 out = sub(at(foot_[side]), at(thigh_[side]));
+    const double has = dot(at(foot_[side]), up);
+    const double goal = has + (high - has) * std::min(1.0, share);
+    V3 flat = sub(out, mul(up, dot(out, up)));
+    flat = length(flat) > 1.0e-6 ? normal(flat) : normal(ahead);
+    const V3 lifts = normal(cross(flat, up));  // turning about it takes the leg up
+    const auto wants = [&]() {
+        const V3 leg = sub(at(foot_[side]), at(thigh_[side]));
+        const double tall = std::max(1.0e-6, length(leg));
+        const double now = std::asin(std::clamp(dot(leg, up) / tall, -1.0, 1.0));
+        const double then = std::asin(std::clamp((goal - dot(at(thigh_[side]), up)) / tall, -0.98, 0.98));
+        return std::clamp((then - now) * kDegrees, -55.0, 32.0);
+    };
+    // The hips go with it, and the back lies down away from a leg that goes higher.
+    const double first = wants();
+    turn(bones, pelvis_, lifts, 0.30 * first);
+    for (const int bone : spine_) {
+        turn(bones, bone, lifts, -0.12 * first / static_cast<double>(spine_.size()));
+    }
+    look(bones, 0.0, 0.0, 0.5 * std::min(1.0, std::abs(first) / 20.0), ahead, right, up);
+    // The standing leg may ask the hips down a little: it is no longer than it is.
+    const double most = 0.995 * (length(sub(at(calf_[other]), at(thigh_[other]))) + length(sub(at(foot_[other]), at(calf_[other]))));
+    const V3 off = sub(stood, at(thigh_[other]));
+    if (length(off) > most) {
+        move(bones, pelvis_, mul(off, (length(off) - most) / length(off)));
+    }
+    turn(bones, thigh_[side], lifts, wants());
+    stands(bones, other, stood, sole, ahead);
+}
+
 void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up, std::vector<Frame>& bones) const {
     if (!ready_ || !pose.any() || bones.size() != parent_.size()) {
         return;
@@ -1452,20 +1550,7 @@ void Rig::apply(const Pose& pose, const V3& ahead, const V3& right, const V3& up
     }
     // The feet stay where the animation has them (or step); the knees make up for it, on the side they were.
     for (int side = 0; side < 2; ++side) {
-        const V3 hip = at(thigh_[side]), knee = at(calf_[side]), was = at(foot_[side]);
-        const double a = length(sub(knee, hip)), b = length(sub(was, knee));
-        V3 pole = sub(knee, mul(add(hip, was), 0.5));
-        pole = add(normal(pole), mul(ahead, 0.35));
-        const arm::ArmSolve solved = arm::solveArm(hip, a, b, foot[side], pole, arm::Limits{160.0, 70.0, 28.0, 85.0, 0.9995});
-        between(bones, thigh_[side], sub(knee, hip), sub(solved.elbow, hip));
-        between(bones, calf_[side], sub(at(foot_[side]), at(calf_[side])), sub(solved.wrist, at(calf_[side])));
-        // The sole as it was, toes and all.
-        const Frame now = bones[static_cast<size_t>(foot_[side])];
-        for (const int i : below_[static_cast<size_t>(foot_[side])]) {
-            Frame& f = bones[static_cast<size_t>(i)];
-            const Frame own{inside(now, sub(f.at, now.at)), inside(now, f.x), inside(now, f.y), inside(now, f.z)};
-            f = Frame{add(now.at, turned(sole[side], own.at)), turned(sole[side], own.x), turned(sole[side], own.y), turned(sole[side], own.z)};
-        }
+        stands(bones, side, foot[side], sole[side], ahead);
         for (size_t i = 0; side == 1 && i < down.size(); ++i) {
             bones[static_cast<size_t>(toes[i])] = down[i];
         }

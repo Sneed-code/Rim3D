@@ -27,6 +27,8 @@ struct FPawnCastNode : public FAnimNode_SkeletalControlBase
 
 	colony::cast::Pose Pose;
 	colony::cast::FloatPose Float;  // held up in the air by the flight spell: laid on first, the casting over it
+	float KickHigh = 0.0f;   // a flurry's last kick: how high over the ground the left ankle goes, cm in component space,
+	float KickShare = 0.0f;  // and how far it is on its way there
 	FVector Up = FVector::UpVector;  // the body's axes in component space
 	FVector Forward = FVector(0.0, 1.0, 0.0);
 	FVector Right = FVector(-1.0, 0.0, 0.0);

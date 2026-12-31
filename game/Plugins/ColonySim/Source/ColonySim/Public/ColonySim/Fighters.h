@@ -390,6 +390,8 @@ public:
     };
     // One rule for every attack that can be seen coming (docs/design/abilities.md "Getting clear"): whoever makes one adds
     // it here each step, and everybody who can see it, friend or foe, tries to be somewhere else.
+    const std::vector<GrenadeDanger>& comingBlasts() const { return blasts_; }  // of this step, once it has thought
+    const std::vector<FlyingThing>& comingBodies() const { return flying_; }
     void setWarnings(std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> hook) { warnings_ = std::move(hook); }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -416,6 +418,7 @@ public:
     }
     // Wall running (docs/design/wall-running.md, FighterWalls.cpp): a fighter that runs on walls comes over them.
     void setWallRun(WallRunSystem* walls) { walls_ = walls; }
+    void setBusy(std::function<bool(Entity)> hook) { busy_ = std::move(hook); }  // whom a move of their own keeps from everything else
     void setGaze(GazeSystem* gaze) { gaze_ = gaze; }
     // Whoever knows a spell that fighters can use by themselves uses it (FighterSpells.cpp).
     void setSpells(AbilitySystem* abilities, SpellSystem* spells, const FrostNovaSystem* nova) {
@@ -750,6 +753,7 @@ private:
     AbilitySystem* abilities_ = nullptr;
     SpellSystem* spells_ = nullptr;
     const FrostNovaSystem* nova_ = nullptr;
+    std::function<bool(Entity)> busy_;
     uint64_t wallRuns_ = 0;
     Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;

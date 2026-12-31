@@ -885,6 +885,12 @@
       "source": "project files Mocap/clean/DashOne/DashOne.fbx"
     },
     {
+      "name": "Flurry",
+      "fbx": "game/Saved/Mocap/Flurry/Flurry.fbx",
+      "comment": "The flurry of blows: two punches, a kick, a punch and a high kick, from recorded boxing and kicks (tools/melee/flurry.py, tofbx.py).",
+      "source": "project files Mocap/clean/Flurry/Flurry.fbx"
+    },
+    {
       "name": "Whirlwind",
       "fbx": "game/Saved/Mocap/Whirlwind/Whirlwind.fbx",
       "loop": true,

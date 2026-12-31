@@ -3222,7 +3222,7 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
             h.part = result.part;
             const Entity struckGear = result.wear.empty() || result.shieldBlocked ? kNoEntity : result.wear.front().first;
             if (result.deflected) {
-                h.kind = ProjectileHitKind::Armor;
+                h.kind = result.guarded ? ProjectileHitKind::Field : ProjectileHitKind::Armor;
                 emitHit(projectile, p, h, 0.0f, struckGear);
                 wearApparel(hit.thing, result);
                 return;
@@ -3345,6 +3345,15 @@ PawnHitResult CombatSystem::armorPass(Entity pawn, int part, DefId damageType, f
     result.damageType = damageType;
     result.amount = amount;
     const entt::registry& reg = things_.registry();
+    if (guardTest_ && from.known && amount > 0.0f) {
+        amount = pastGuard(pawn, amount, from);
+        result.amount = amount;
+        if (amount <= 0.0f) {
+            result.guarded = true;
+            result.deflected = true;
+            return result;
+        }
+    }
     if (model_->kind(reg.get<Thing>(pawn).def) == nullptr) {
         return result;
     }
@@ -3662,6 +3671,18 @@ float CombatSystem::meleeDamageFactor(Entity weapon, DefId damageType) const {
         }
     }
     return factor;
+}
+
+float CombatSystem::shotDamage(const Projectile& shot, float& blast) const {
+    const CombatModel::Bullet* bullet = model_->bullet(shot.def);
+    blast = bullet != nullptr ? bullet->blastRadius : 0.0f;
+    return bullet == nullptr ? 0.0f : blast > 0.0f ? bullet->blastDamage : bullet->damage * shot.damageScale * shot.damageFactor;
+}
+
+float CombatSystem::shotSpeed(DefId weapon) const {
+    const CombatModel::Gun* gun = model_->gun(weapon);
+    const CombatModel::Bullet* bullet = gun != nullptr ? model_->bullet(gun->projectile) : nullptr;
+    return bullet != nullptr ? bullet->speed * static_cast<float>(kStepsPerRealSecondAt1x) : 0.0f;
 }
 
 float CombatSystem::weaponDps(Entity weapon) const {
@@ -4081,7 +4102,7 @@ float CombatSystem::staggerSpeedFactor(Entity pawn) const {
 
 void CombatSystem::stagger(Entity pawn, const HitFrom& from) {
     entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || model_->staggerSteps <= 0 || health_.incapacitated(pawn)) {
+    if (!reg.valid(pawn) || model_->staggerSteps <= 0 || health_.incapacitated(pawn) || (!from.moves && steady_ && steady_(pawn))) {
         return;
     }
     reg.get_or_emplace<Staggered>(pawn).stepsLeft = badSteps(pawn, model_->staggerSteps);
@@ -4120,6 +4141,9 @@ bool CombatSystem::jolt(Entity pawn, int part, DefId damageType, float force, fl
     const float push = force * factor;
     if (health_.incapacitated(pawn) || !things_.spawned(pawn) || !reg.all_of<Posture, Position>(pawn)) {
         return true;
+    }
+    if (steady_ && steady_(pawn)) {
+        return true;  // set on their target: it hurts and that is all
     }
     Poise* poise = reg.try_get<Poise>(pawn);
     // Knock-down: the blow's force beats the pawn's poise, and it isn't still getting over the last one.
@@ -4380,9 +4404,15 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         const bool mechanicalBody = things_.defs().get(reg.get<Thing>(pawn).def).flag("race.mechanical");
         // A corpse still tears whole (sneed 2026-11-20); the living take the explosive's factor for their body.
         const float bodyFactor = corpse ? 1.0f : mechanicalBody ? model_->blastMechanicalFactor * blast.machine : model_->blastFleshFactor;
-        const float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance] * bodyFactor;
+        float amount = ex.damage * (sum / 3.0f) * model_->stanceFactor[stance] * bodyFactor;
         if (amount < 1.0f) {
             continue;
+        }
+        if (!corpse) {
+            amount = pastGuard(pawn, amount, HitFrom{true, bx, by});
+            if (amount < 1.0f) {
+                continue;  // behind a guard held up toward it
+            }
         }
         // A shield belt (ShieldBelt.h) takes a blast's shock and splinters, all of it at once; what is at least half fire or cold, and gas, go
         // through. One that breaks under it leaves its wearer whole but no longer on its feet.
@@ -5377,7 +5407,7 @@ bool CombatSystem::switchTarget(Entity pawn, WeaponSlot& out) const {
     return change != nullptr && change->stepsLeft > 0 && reg.valid(change->to) && weaponSlot(reg.get<Thing>(change->to).def, out);
 }
 
-void CombatSystem::needHands(Entity pawn) {
+void CombatSystem::needHands(Entity pawn, int putSteps) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Posture>(pawn)) {
         return;
@@ -5409,6 +5439,7 @@ void CombatSystem::needHands(Entity pawn) {
         WeaponSlot slot = WeaponSlot::Primary;
         const float whole = weaponSlot(reg.get<Thing>(gear->weapon).def, slot) ? static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) : 18.0f;
         hands.putFrom = std::max(1, static_cast<int>(std::lround(whole * kHandsPutShare * talentFactor(pawn, "swapTime"))));
+        hands.putFrom = putSteps > 0 ? putSteps : hands.putFrom;
         hands.putLeft = hands.putFrom;
     }
     reg.emplace<HandsFree>(pawn, hands);

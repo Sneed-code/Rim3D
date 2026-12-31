@@ -6,7 +6,7 @@
 // Presses: L light, H heavy, T thrust, RL running light, RH running heavy, J jump, JH jump heavy, B block (held 20
 // steps), rollF rollB rollL rollR, P parry (Pn: once the other one's blow is n steps from landing), walkF walkB (20 steps), waitN. Each is sent as soon as the last blow has landed (the
 // way a player chains), waitN counts steps with nothing pressed first. --foe-play the same for the other one.
-// Martial arts (docs/design/martial-arts.md): DASH, LEAP, WHIRL, STEEL, each with @x,y for where it is aimed, metres
+// Martial arts (docs/design/martial-arts.md): DASH, LEAP, WHIRL, STEEL, FLURRY, GUARD, each with @x,y for where it is aimed, metres
 // from where the first one began (x the way they face, y to their right); walk@x,y sets off for there under what comes
 // next. --crowd "x,y,weapon;..." puts more enemies in, --wall x,stuff a wall across the way, --loose "x,y,Thing;..." goods that lie about.
 #include "ColonySim/Abilities.h"
@@ -22,6 +22,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Martial.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
@@ -70,7 +71,7 @@ bool aimOf(const std::string& w, const Player& p, float& x, float& y) {
 
 const char* martialOf(const std::string& w) {
     const std::string name = w.substr(0, w.find('@'));
-    return name == "DASH" ? "Dash" : name == "LEAP" ? "HeroicLeap" : name == "WHIRL" ? "Whirlwind" : name == "STEEL" ? "SteelWindStrike" : nullptr;
+    return name == "DASH" ? "Dash" : name == "LEAP" ? "HeroicLeap" : name == "WHIRL" ? "Whirlwind" : name == "STEEL" ? "SteelWindStrike" : name == "FLURRY" ? "Flurry" : name == "GUARD" ? "Guard" : nullptr;
 }
 
 std::vector<std::string> words(const std::string& text) {
@@ -227,9 +228,19 @@ void write(std::FILE* out, Sim& sim, Entity pawn) {
     if (whirls) {
         std::snprintf(round, sizeof round, "%.4f", static_cast<double>(std::atan2(art->dy, art->dx) + art->angle));
     }
-    char more[128];
+    char more[200];
+    float kicks = 0.0f;  // how far the last kick of a flurry is on its way to the head
+    std::vector<MartialView> arts;
+    if (art != nullptr) {
+        sim.martial().write(arts);
+    }
+    for (const MartialView& v : arts) {
+        kicks = v.pawn == pawn ? v.kicks : kicks;
+    }
     const ParryView parry = sim.melee().parryView(pawn);
-    std::snprintf(more, sizeof more, "%.4f,%s,%d,%d,%d,%d", high, round, thrown != nullptr ? thrown->steps + 1 : 0, parry.in, parry.since, parry.part ? 1 : 0);
+    std::snprintf(more, sizeof more, "%.4f,%s,%d,%d,%d,%d,%.3f,%d,%d,%.1f,%.3f", high, round, thrown != nullptr ? thrown->steps + 1 : 0, parry.in, parry.since, parry.part ? 1 : 0,
+                  static_cast<double>(art != nullptr ? art->kick : 0.0f), sim.combat().handsFree(pawn) ? 1 : 0, art != nullptr ? 1 + static_cast<int>(art->phase) : 0,
+                  static_cast<double>(art != nullptr ? art->left : 0.0f), static_cast<double>(kicks));
     std::fprintf(out, "[%.4f,%.4f,%.4f,%.4f,\"%s\",%.4f,%.4f,%d,%d,%d,%d,%d,%s]", static_cast<double>(at.x), static_cast<double>(at.y),
                  static_cast<double>(way.facingX), static_cast<double>(way.facingY), clip != nullptr ? clip->name.c_str() : (bm != nullptr ? "push" : ""),
                  bm != nullptr ? static_cast<double>(bm->time) : 0.0, bm != nullptr ? static_cast<double>(bm->rate) : 0.0,
@@ -258,6 +269,7 @@ int main(int argc, char** argv) {
     std::string crowd;
     std::string wall;
     std::string loose;
+    std::string shots;  // step,x,y,bullet;... each at the hero's chest from there
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const char* v = i + 1 < argc ? argv[i + 1] : "";
@@ -289,6 +301,8 @@ int main(int argc, char** argv) {
                 wall = v;
             } else if (a == "--loose") {
                 loose = v;
+            } else if (a == "--shots") {
+                shots = v;
             } else if (a == "--data") {
                 data = v;
             } else if (a == "--gap") {
@@ -374,13 +388,19 @@ int main(int argc, char** argv) {
             sim.submit(SetFactionCommand{walls.back(), 3});
         }
     }
-    if (!crowd.empty() || !wall.empty() || martialOf(words(play).empty() ? "" : words(play).front()) != nullptr) {
+    bool arts = false;
+    for (const std::string& w : words(play + " " + foePlay)) {
+        arts = arts || martialOf(w) != nullptr;
+    }
+    if (!crowd.empty() || !wall.empty() || arts) {
         sim.submit(SetFactionCommand{foe.pawn, 3});
-        for (const char* art : {"Dash", "HeroicLeap", "Whirlwind", "SteelWindStrike"}) {
+        for (const char* art : {"Dash", "HeroicLeap", "Whirlwind", "SteelWindStrike", "Flurry", "Guard"}) {
             AbilityCommand c;
             c.action = AbilityAction::Grant;
             c.pawn = hero.pawn;
             c.key = art;
+            sim.submit(c);
+            c.pawn = foe.pawn;
             sim.submit(c);
         }
     }
@@ -422,6 +442,35 @@ int main(int argc, char** argv) {
     for (int s = 0; s < (steps > 0 ? steps : 900); ++s) {
         act(sim, hero, noFoe ? kNoEntity : foe.pawn);
         act(sim, foe, hero.pawn);
+        std::istringstream volley(shots);
+        for (std::string one; std::getline(volley, one, ';');) {
+            std::istringstream in(one);
+            std::string when, x, y, what;
+            std::getline(in, when, ',');
+            std::getline(in, x, ',');
+            std::getline(in, y, ',');
+            std::getline(in, what, ',');
+            if (std::atoi(when.c_str()) != s) {
+                continue;
+            }
+            Projectile p;
+            p.def = defs->idOf("Projectiles", what);
+            p.x = 30.5f + std::strtof(x.c_str(), nullptr);
+            p.y = 30.5f + std::strtof(y.c_str(), nullptr);
+            const Position& to = reg.get<Position>(hero.pawn);
+            p.z = sim.map().heightAt(to.x, to.y) + 1.3f;
+            const float dx = to.x - p.x;
+            const float dy = to.y - p.y;
+            const float far = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
+            p.vx = dx / far * 5.0f;
+            p.vy = dy / far * 5.0f;
+            p.startCell = CellPos{static_cast<int>(p.x), static_cast<int>(p.y), 0};
+            p.seed = 5;
+            reg.emplace<Projectile>(reg.create(), p);
+        }
+        if (still) {
+            sim.melee().holdAttacks(foe.pawn, 10);  // whoever walks off only walks
+        }
         for (size_t i = 2; still && i < all.size(); ++i) {
             // Moved by nothing but what hits them.
             Position& p = reg.get<Position>(all[i]);
@@ -466,7 +515,7 @@ int main(int argc, char** argv) {
                           hero.walks || sim.martial().moveOf(hero.pawn) != nullptr;
         for (const Event& e : sim.events()) {
             if (e.type == EventType::Martial) {
-                marks += (marks.empty() ? "[" : ",[") + std::to_string(s) + ",\"" + e.message + "\"," + std::to_string(e.x) + "," + std::to_string(e.y) + "]";
+                marks += (marks.empty() ? "[" : ",[") + std::to_string(s) + ",\"" + e.message + "\"," + std::to_string(e.x) + "," + std::to_string(e.y) + "," + std::to_string(e.z - sim.map().heightAt(30.5f, 30.5f, 0)) + "]";
             }
         }
         if (!walls.empty() && standing > 0) {

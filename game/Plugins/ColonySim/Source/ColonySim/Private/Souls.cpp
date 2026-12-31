@@ -1531,6 +1531,9 @@ SoulsSwing MeleeSystem::soulsSwingOf(Entity attacker, const Melee& m, Entity vic
     if (tl > 1e-4f && fl > 1e-4f && (tx * facing.facingX + ty * facing.facingY) / (tl * fl) < souls_.flinchFrontCos) {
         return SoulsSwing::None;
     }
+    if (moveBlow_ != nullptr && moveBlow_->swing != SoulsSwing::None) {
+        return moveBlow_->swing;
+    }
     if (const BodyMotion* bm = reg.try_get<BodyMotion>(attacker); bm != nullptr && bm->clip.valid()) {
         if (const MotionClip* c = combat_.motion().clip(bm->clip)) {
             for (const auto& [name, swing] : souls_.clipSwings) {
@@ -1558,7 +1561,7 @@ bool MeleeSystem::soulsReact(Entity attacker, const Melee& m, Entity victim, boo
     const size_t i = static_cast<size_t>(swing);
     // A two-step hit that leaves poise intact gets the stumble above walking legs. Only a break owns
     // the whole body and takes its distance from the stumble instead of the attack's push.
-    const bool strong = m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].push > 1.0f;
+    const bool strong = (m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].push > 1.0f) || (moveBlow_ != nullptr && moveBlow_->reels);
     const DefId id = combat_.motion().clipId(stagger || strong ? souls_.staggerClip[i] : souls_.flinchClip[i]);
     if (!id.valid()) {
         return false;

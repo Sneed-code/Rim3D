@@ -3677,6 +3677,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		ArmsIK.BodyProps = MakeHuman->BodyProps;
 		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
 		Casting.Pose = MakeHuman->CastPose;
+		Casting.KickHigh = MakeHuman->KickHigh;
+		Casting.KickShare = MakeHuman->bSeat || Flight.Alpha > 0.0f ? 0.0f : MakeHuman->KickShare;
 		if (MakeHuman->bSeat || Flight.Alpha > 0.0f)
 		{
 			Casting.Pose.sink = 0.0f;  // nothing to stand on

@@ -15,7 +15,7 @@ SIM=REPO+'/game/Plugins/ColonySim/Source/ColonySim'; SO=WORK+'/cast.so'; SRC=[f'
 if not os.path.exists(SO) or any(os.path.getmtime(s)>os.path.getmtime(SO) for s in SRC+[f'{SIM}/Public/ColonySim/CastMotion.h',f'{SIM}/Public/ColonySim/FloatMotion.h']):
     subprocess.check_call(['g++','-std=c++20','-O2','-shared','-fPIC','-I'+SIM+'/Public',*SRC,'-o',SO])
 L=ctypes.CDLL(SO); D=np.ctypeslib.ndpointer('f8',flags='C'); N=np.ctypeslib.ndpointer('i4',flags='C'); V=ctypes.c_void_p; F=ctypes.c_double
-L.cast_new.restype=V; L.cast_new.argtypes=[ctypes.c_char_p,N,D,ctypes.c_int]; L.cast_step.argtypes=[V,D,F,D]; L.cast_apply.argtypes=[V,D,D,ctypes.c_int]; L.cast_float.argtypes=[V,D,F]; L.cast_grit.argtypes=[V,D,F,F,D]
+L.cast_new.restype=V; L.cast_new.argtypes=[ctypes.c_char_p,N,D,ctypes.c_int]; L.cast_step.argtypes=[V,D,F,D]; L.cast_kick.argtypes=[V,D,D,ctypes.c_int,ctypes.c_int,F,F]; L.cast_apply.argtypes=[V,D,D,ctypes.c_int]; L.cast_float.argtypes=[V,D,F]; L.cast_grit.argtypes=[V,D,F,F,D]
 CLIPS=dict(stand='40_10',walk='35_01',run='09_01'); SPEED=dict(stand=0.,walk=1.3,run=4.2)
 AXES=np.array([0,-1,0, -1,0,0, 0,0,1.])  # the bodies look along -y; their right is -x
 class Cast:
@@ -25,13 +25,14 @@ class Cast:
         L.cast_step(s.p,np.array([kind,on,power,swing,ball,*way,*go,heavy,left,both,speed,more,armed],'f8'),dt,s.out); return s.out
     def air(s,dt,on=0,sinking=0,armed=0,room=10,ahead=0,right=0,up=0,left=20): L.cast_float(s.p,np.array([on,sinking,armed,room,ahead,right,up,left],'f8'),dt)
     def grit(s,dt,on,x,y,floor,room,vx,vy,gust=0.): o=np.zeros(54*9); n=L.cast_grit(s.p,np.array([on,x,y,floor,room,vx,vy],'f8'),dt,gust,o); return o[:n*9].reshape(n,9).copy()
-    def apply(s,D_,X):
-        P=np.ascontiguousarray(np.concatenate([X,np.transpose(D_,(0,2,1)).reshape(len(X),9)],1),'f8'); L.cast_apply(s.p,AXES,P,len(P)); return P
+    def kick(s,D_,X,high,share,axes=None,side=0): P=np.ascontiguousarray(np.concatenate([X,np.transpose(D_,(0,2,1)).reshape(len(X),9)],1),'f8'); L.cast_kick(s.p,AXES if axes is None else axes,P,len(P),side,high,share); return P
+    def apply(s,D_,X,axes=None):
+        P=np.ascontiguousarray(np.concatenate([X,np.transpose(D_,(0,2,1)).reshape(len(X),9)],1),'f8'); L.cast_apply(s.p,AXES if axes is None else axes,P,len(P)); return P
 ease=lambda u:(lambda x:x*x*(3-2*x))(max(0.,min(1.,u)))
 def spell(name,t,begin=.6,stop=None):
     """What the game tells the motion at that moment: the spells' own times (data/defs/Abilities). stop: broken off that long after it began."""
     q=t-begin; off=dict(on=0)
-    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9,crush=10,halt=11,shock=12,ring=13,breath=14,roots=15,bound=16,haul=17,scream=18,blizzard=19,braced=20,shadow=22,nova=21).get(name,2))
+    if q<0 or (stop is not None and q>=stop): return dict(off,kind=dict(fire=0,bolt=1,cold=3,knell=4,frost=5,maw=6,blink=7,chain=8,rise=9,crush=10,halt=11,shock=12,ring=13,breath=14,roots=15,bound=16,haul=17,scream=18,blizzard=19,braced=20,shadow=22,nova=21,ward=23,cover=24).get(name,2))
     if name=='knell':  # a fifth of a second, then three pulses a sixth apart
         if q<.2: return dict(kind=4,on=1,power=q/.2)
         k=min(2,int((q-.2)/.17)); return dict(kind=4,on=1,power=1,swing=min(1,(q-.2)/.17-k),left=k==1,more=k<2) if q<.77 else dict(off,kind=4)
@@ -60,6 +61,10 @@ def spell(name,t,begin=.6,stop=None):
         k=17 if name=='haul' else 19
         if q<1.: return dict(kind=k,on=1,power=q)
         return dict(kind=k,on=1,power=1,swing=(q-1.)/.467) if q<1.467 else dict(off,kind=k)
+    if name=='ward':  # a guard: two seconds, struck at .6, 1.0 and 1.5
+        return dict(kind=21,on=1,power=min(1,.5*q),swing=max([0]+[1-(q-h)/.35 for h in (.6,1.,1.5) if h<=q])) if q<2.15 else dict(off,kind=21)
+    if name=='cover':  # arms up under a flurry, beaten down for its last kick
+        return dict(kind=22,on=1,power=float(q<.75),swing=max([0]+[1-(q-h)/.25 for h in (.17,.33,.6,.73,1.03) if h<=q])) if q<1.2 else dict(off,kind=22)
     if name=='braced': return dict(kind=20,on=1,power=ease(q/4.),way=(math.cos(.4*q),math.sin(.4*q),0),armed=ARMED) if q<5. else dict(off,kind=20)
     if name=='chain':
         if q<.4: return dict(kind=8,on=1,power=q/.4)
@@ -89,7 +94,7 @@ def spell(name,t,begin=.6,stop=None):
     go=(0,.5*1.5*math.cos((q-.6)*1.5)*5*ease((q-.6)/.8)*(1-.6*heavy),1.2*max(0,1-abs(q-1)/.7)); return dict(kind=2,on=1,power=k,way=tuple(way),go=go,heavy=heavy,both=both,swing=(q-T)/.22 if q>=T else -1)
 THROW=10/30
 ARMED=int(os.environ.get('ARMED','0'))  # halt: something in the right hand
-LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3,crush=4.9,halt=5.2,shock=4.3,ring=4.2,breath=4.8,roots=4.4,bound=9.2,haul=5.2,scream=4.3,blizzard=5.4,braced=8.2,shadow=4.4,nova=4.4)
+LENGTH=dict(cold=4.7,fire=6.6,bolt=5.7,mind=7.2,mind2=7.2,knell=4.3,frost=4.9,maw=4.9,blink=3.9,chain=4.3,rise=4.3,crush=4.9,halt=5.2,shock=4.3,ring=4.2,breath=4.8,roots=4.4,bound=9.2,haul=5.2,scream=4.3,blizzard=5.4,braced=8.2,shadow=4.4,nova=4.4,ward=5.4,cover=4.4)
 class Take:
     """A clip on a body, round and round; walking and running on the spot."""
     def __init__(s,body,way): c=Clip(CLIPS[way]); s.r=Retarget(body,c); s.way=way; s.L=c.L; s.loop=s.find(c) if way!='stand' else None

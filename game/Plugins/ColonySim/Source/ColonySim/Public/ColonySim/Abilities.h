@@ -32,9 +32,10 @@ struct GameTime;
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
 enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream, DimensionalDoor, Blizzard, Shadowbolt, FrostNova,
-                                   Dash, Leap, Whirlwind, SteelWind };  // the first here, the last four in Martial.h, the rest in Spells.h
-// Martial arts: they cost focus instead of mana and need a melee weapon.
+                                   Dash, Leap, Whirlwind, SteelWind, Flurry, Guard };  // the first here, the last six in Martial.h, the rest in Spells.h
+// Martial arts: they cost focus instead of mana. The first four need a melee weapon in the hands, a flurry and a guard empty ones.
 inline constexpr bool abilityMartial(AbilityKind kind) { return kind >= AbilityKind::Dash; }
+inline constexpr bool abilityBareHands(AbilityKind kind) { return kind == AbilityKind::Flurry || kind == AbilityKind::Guard; }
 
 // One Abilities def.
 struct AbilityDef {
@@ -148,6 +149,7 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     const std::vector<AbilityDef>& abilities() const { return abilities_; }
     const AbilityDef* find(const std::string& defName) const;
+    const AbilityDef* find(DefId def) const;
     const AbilityRules& rules() const { return rules_; }
 
     // What a person knows.
@@ -167,7 +169,8 @@ public:
     int chargesLeft(Entity pawn, const AbilityDef& ability) const;
     void addFocus(Entity pawn, float amount);
     void rest(Entity pawn, const AbilityDef& ability);
-    bool composed(Entity pawn, float breakBlow, float& health) const;
+    // `evenStunned`: roots round their legs don't keep them from it.
+    bool composed(Entity pawn, float breakBlow, float& health, bool evenStunned = false) const;
     float hitPoints(Entity pawn) const;
     // One thing at a time: whether they are in the middle of something else of the mind (SpellSystem).
     void setBusy(std::function<bool(Entity)> hook) { busy_ = std::move(hook); }
@@ -176,6 +179,7 @@ public:
     bool freeMana = false;
     bool noWait = false;
     bool foesCast = false;  // every enemy with hands knows the spells fighters cast by themselves (FighterSpells.cpp)
+    bool allGuard = false;  // every person who fights knows how to guard (the developer menu)
 
     // ---- Telekinesis ----
     const std::vector<MindGrip>& grips() const { return grips_; }
@@ -213,6 +217,7 @@ public:
         bool freeMana = false;
         bool noWait = false;
         bool foesCast = false;
+        bool allGuard = false;
     };
     Saved save() const;
     void restore(const Saved& saved);

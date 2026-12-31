@@ -54,6 +54,22 @@ void cast_step(Caster* c, const double* in, double seconds, double* out) {
         out[k] = o[k];
     }
 }
+// A flurry's last kick: the left ankle to that height, as far as `share`.
+void cast_kick(const Caster* c, const double* axes, double* bones, int count, int side, double high, double share) {
+    std::vector<Frame> b;
+    for (int i = 0; i < count; ++i) {
+        b.push_back(frameOf(bones + 12 * i));
+    }
+    c->rig.kick(side, high, share, {axes[0], axes[1], axes[2]}, {axes[3], axes[4], axes[5]}, {axes[6], axes[7], axes[8]}, b);
+    for (int i = 0; i < count; ++i) {
+        const colony::arm::V3 all[] = {b[static_cast<size_t>(i)].at, b[static_cast<size_t>(i)].x, b[static_cast<size_t>(i)].y, b[static_cast<size_t>(i)].z};
+        for (int k = 0; k < 4; ++k) {
+            bones[12 * i + 3 * k] = all[k].x;
+            bones[12 * i + 3 * k + 1] = all[k].y;
+            bones[12 * i + 3 * k + 2] = all[k].z;
+        }
+    }
+}
 // axes: ahead, right, up; bones changed in place.
 void cast_apply(const Caster* c, const double* axes, double* bones, int count) {
     std::vector<Frame> b;

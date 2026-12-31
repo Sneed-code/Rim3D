@@ -383,6 +383,7 @@ struct PawnHitResult {
     bool shieldBlocked = false;
     Entity shield = kNoEntity;
     float shieldTook = 0.0f;
+    bool guarded = false;  // all of it was stopped by a guard held up in front (Martial.h)
 };
 
 // Where a hit comes from, for a raised shield (docs/design/shields.md): the shooter's side of a bullet, the
@@ -393,6 +394,8 @@ struct HitFrom {
     float y = 0.0f;
     // A blow by hand (a club, a fist, teeth), which shoves a body; a bullet only moves it as far as its flinch clip does.
     bool blow = false;
+    // It moves the body, whoever they are: a shove, a car, a blast. Somebody set on their target (setSteady) shrugs off all else.
+    bool moves = false;
 };
 
 // What a gun's def says, for fixed guns that fire without a pawn's hands (turrets, F11): range in
@@ -529,7 +532,7 @@ public:
     bool switching(Entity pawn) const;  // also while its hands are wanted free
     // One rule for everything done with bare hands (casting, telekinesis): the weapon is put away for it and drawn again
     // after. Ask every step it is needed; handsFree says when they are.
-    void needHands(Entity pawn);
+    void needHands(Entity pawn, int putSteps = -1);  // putSteps: how long the weapon takes to be away, -1 as when casting
     bool handsFree(Entity pawn) const;
     int switchStepsLeft(Entity pawn) const;
     // The weapon in a slot, in the hands or on the body (kNoEntity if none), and which slot the hands hold.
@@ -710,6 +713,13 @@ public:
     void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> test) {
         shieldTest_ = std::move(test);
     }
+    // A guard held up in front (Martial.h): what of this blow or shot from there gets past it, before armour. armorPass asks for all that
+    // comes from somewhere (HitFrom); whoever pushes or freezes people asks `guards` first. Unset: all of it.
+    void setGuardTest(std::function<float(Entity, float, const HitFrom&)> test) { guardTest_ = std::move(test); }
+    float pastGuard(Entity pawn, float amount, const HitFrom& from) const { return guardTest_ && from.known && amount > 0.0f ? guardTest_(pawn, amount, from) : amount; }
+    bool guards(Entity pawn, float x, float y) const { return guardTest_ && guardTest_(pawn, 0.0f, HitFrom{true, x, y}) < 0.0f; }
+    // Whom nothing staggers or knocks out of what they do but what moves them (Martial.h, the flurry).
+    void setSteady(std::function<bool(Entity)> hook) { steady_ = std::move(hook); }
     // Shield belts (ShieldBelt.h): asked for everything that flies at a pawn and every blast that reaches it; anything but
     // None and it does no harm. Whoever adds a new thing that flies at people calls beltStops first. Unset: never.
     void setBeltTest(std::function<BeltResult(const BeltHit&)> test) { beltTest_ = std::move(test); }
@@ -745,6 +755,9 @@ public:
                        float& z) const;
     // The numbers of a gun def; false if it is not a gun.
     bool gunStats(DefId weapon, GunStats& out) const;
+    // What a shot under way does to whoever it meets, before armour; `blast`: how far round it if it bursts, else 0.
+    float shotDamage(const Projectile& shot, float& blast) const;
+    float shotSpeed(DefId weapon) const;  // metres a second; 0 for no gun
 
     // Gun kick (P2): where the player's shots are going above and to the right of the aim now, in
     // degrees. Zero for a pawn that has not fired a gun with a kick list.
@@ -959,6 +972,8 @@ private:
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
     std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
+    std::function<float(Entity, float, const HitFrom&)> guardTest_;
+    std::function<bool(Entity)> steady_;
     std::function<BeltResult(const BeltHit&)> beltTest_;
     std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> bubbleTest_;
     std::function<void(const AirHit&)> airHit_;

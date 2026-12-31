@@ -5,7 +5,8 @@
 // D: from the bubble's middle to here, one long, z up. Facing: how squarely the shell faces the eye, 0 at its rim to 1.
 // Radius: metres. Px: metres one pixel covers here. HitA to HitD: where the last four hits struck (as D) and how long ago (w,
 // seconds; 9: none). Life: seconds since it came up, since it broke (9: neither), how full it is (0 to 1), a number of its own.
-// On: 0 gone to 1 up. Tint: its colour.
+// On: 0 gone to 1 up. Tint: its colour. Front: a wall before somebody instead of a ball (martial-arts.md "Guard"): the way it faces, and
+// (w) the cosine of how far to each side it reaches; w -2: all round.
 const float PI2 = 6.2831853;
 float rim = pow(saturate(1.0 - Facing), 3.4);
 // The shell is made of six-sided cells about 12 cm wide, laid out from the corners of an icosahedron so that they close round
@@ -63,6 +64,28 @@ float who = frac(sin(dot(floor(middle * 61.0 + float3(0.5, 0.5, 0.5)), float3(12
 float fine = max(0.0036, Px * 0.8);
 float edge = (1.0 - inner) * 0.5535 * Radius / many / fine;
 float border = exp(-edge * edge) * 0.0036 / fine;
+// A wall of breath and light: it wells out from its middle in slow turning streams and frays at its edge.
+float walls = step(-1.5, Front.w);
+float inside = 9.0;
+float away = 0.0;
+float streams = 0.0;
+float frayed = 0.0;
+if (walls > 0.5)
+{
+	float3 F = float3(Front.x, Front.y, Front.z);
+	float3 sideways = normalize(cross(float3(0.0, 0.0, 1.0), F));
+	float3 upward = cross(F, sideways);
+	float phi = atan2(dot(D, upward), dot(D, sideways));
+	away = acos(clamp(dot(D, F), -1.0, 1.0));
+	float reachOf = acos(clamp(Front.w, -1.0, 1.0));
+	float bent = 0.9 * sin(phi * 3.0 - away * 4.0 + T * 1.9 + Life.w) + 0.5 * sin(phi * 7.0 + away * 9.0 - T * 2.7);
+	float flow = 0.5 + 0.5 * sin(phi * 5.0 + away * 6.5 - T * 4.2 + bent);
+	float flow2 = 0.5 + 0.5 * sin(phi * 8.0 - away * 11.0 + T * 3.1 + bent * 1.7);
+	streams = flow * flow * flow * flow * 0.7 + flow2 * flow2 * flow2 * flow2 * flow2 * flow2 * 0.5;
+	inside = (reachOf - away) * Radius - 0.035 * (1.0 + sin(phi * 9.0 + T * 5.0 + bent)) - 0.02 * (1.0 + sin(phi * 23.0 - T * 8.0));
+	frayed = exp(-inside * inside * 330.0) * (0.5 + 0.5 * flow) + 0.35 * exp(-max(inside, 0.0) * 9.0);
+	border = border * 0.40;
+}
 // Lines of force from pole to pole, wavering, with a pulse running along each.
 float lat = asin(dz);
 float u = lon * 2.5465 + 0.30 * sin(lat * 2.3 + T * 0.35 + Life.w) + 0.12 * sin(lat * 7.0 - T * 0.6);
@@ -74,6 +97,10 @@ float strand = exp(-off * off) * (0.25 + 0.75 * run * run * run) * saturate(cos(
 float low = 1.0 - saturate(Life.z);
 float unsteady = 1.0 - low * 0.35 * (0.5 + 0.5 * sin(T * 23.0 + who * 6.0)) * step(0.55, low);
 float light = (0.004 + rim * 0.36 + border * (0.022 + 0.60 * rim) + strand * (0.05 + 0.55 * rim)) * unsteady;
+if (walls > 0.5)
+{
+	light = (0.035 + rim * 0.30 + border * (0.12 + 0.60 * rim) + streams * (0.10 + 0.22 * saturate(away)) + frayed * 0.55) * unsteady;
+}
 float hot = 0.0;
 // A hit: the field runs together to that point (streaks and cells drawn in from half a metre round), holds there white hot
 // for a moment, and lets go in a ring that dies on its way out.
@@ -118,6 +145,10 @@ if (up < 0.9)
 {
 	float front = up / 0.6 * 2.3 - 1.1;
 	float at = (front - D.z) * Radius;
+	if (walls > 0.5)
+	{
+		at = (up / 0.24 * 1.7 - away) * Radius;  // a wall opens from its middle
+	}
 	light = light * smoothstep(0.0, 0.10, at) + exp(-at * at * 160.0) * (0.55 + 1.8 * border) + step(0.0, at) * exp(-at * 2.6) * (0.10 + 1.0 * border) * saturate(1.0 - up / 0.9);
 	hot += exp(-at * at * 1600.0) * 0.8;
 }
@@ -136,4 +167,13 @@ if (gone < 1.1)
 }
 float hue = 0.5 + 0.5 * sin(lat * 2.6 + lon * 1.0 + T * 0.25 + Life.w);
 float3 cool = lerp(Tint, float3(Tint.y * 0.90, Tint.x * 1.25, Tint.z), saturate(hue * 0.45 + low * 0.35));
-return (cool * light + float3(0.80, 0.92, 1.0) * (hot + light * light * 0.22)) * Gain;
+float3 white = float3(0.80, 0.92, 1.0);
+if (walls > 0.5)
+{
+	float held = smoothstep(0.0, 0.05, inside);
+	light *= held;
+	hot *= held;
+	cool = lerp(Tint, float3(Tint.x * 1.5, Tint.y, Tint.z * 0.8), saturate(hue * 0.5 + low * 0.3));
+	white = float3(0.86, 1.0, 0.90);
+}
+return (cool * light + white * (hot + light * light * 0.22)) * Gain;

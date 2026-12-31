@@ -482,6 +482,10 @@ float FlungSystem::strikePawn(Entity pawn, int part, const Blow& blow, Rng& rng)
                                       map_.heightAt(spot.x, spot.y, spot.level) + 1.1f, false}) != BeltResult::None) {
             return 0.0f;
         }
+        const float hard = damageOn(blow.kg, speed, blow.hardness, body);
+        if (hard > 0.0f && combat_.pastGuard(pawn, hard, HitFrom{true, spot.x - blow.vx, spot.y - blow.vy, true}) <= 0.0f) {
+            return 0.0f;  // it drops at the guard they hold up; what is too much for it comes on
+        }
     }
     const float push = (1.0f + rules_.give) * speed;
     const float given = push * blow.kg / (blow.kg + body);
@@ -506,7 +510,7 @@ float FlungSystem::strikePawn(Entity pawn, int part, const Blow& blow, Rng& rng)
         } else if (alive && given > 0.45f * thrown_.rules().throwSpeed) {
             combat_.knockDown(pawn, from, amount);
         } else if (alive && given > 0.15f * thrown_.rules().throwSpeed) {
-            combat_.stagger(pawn, from);
+            combat_.stagger(pawn, HitFrom{true, from.x, from.y, from.blow, true});
         }
     }
     if (alive && amount > rules_.bruise) {

@@ -27,18 +27,19 @@ float smoothstep(float a, float b, float x) { const float t = saturate((x - a) /
 float3 lerp(float3 a, float3 b, float t) { return a + (b - a) * t; }
 using std::abs, std::acos, std::asin, std::atan2, std::cos, std::exp, std::floor, std::log, std::max, std::min, std::pow, std::sin, std::sqrt;
 
-float3 field(float3 D, float Facing, float Radius, float Px, float T, float4 HitA, float4 HitB, float4 HitC, float4 HitD, float4 Life, float On, float3 Tint, float Gain) {
+float3 field(float3 D, float Facing, float Radius, float Px, float T, float4 HitA, float4 HitB, float4 HitC, float4 HitD, float4 Life, float On, float3 Tint, float Gain, float4 Front) {
 #include "field_shader.inc"
 }
 }  // namespace
 
 extern "C" void field_bubble(const float* d, const float* facing, const float* px, int count, float radius, float t, const float* hits, const float* life, float on, const float* tint,
-                             float gain, float* out) {
+                             float gain, float* out, const float* front) {
+    const float4 wall = front != nullptr ? float4{front[0], front[1], front[2], front[3]} : float4{1.0f, 0.0f, 0.0f, -2.0f};
     const float4* h = reinterpret_cast<const float4*>(hits);
 #pragma omp parallel for schedule(dynamic, 4096)
     for (int i = 0; i < count; ++i) {
         const float3 c = field({d[i * 3], d[i * 3 + 1], d[i * 3 + 2]}, facing[i], radius, px[i], t, h[0], h[1], h[2], h[3], {life[0], life[1], life[2], life[3]}, on,
-                               {tint[0], tint[1], tint[2]}, gain);
+                               {tint[0], tint[1], tint[2]}, gain, wall);
         out[i * 3] = c.x;
         out[i * 3 + 1] = c.y;
         out[i * 3 + 2] = c.z;

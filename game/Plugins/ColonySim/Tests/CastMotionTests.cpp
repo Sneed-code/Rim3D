@@ -19,7 +19,7 @@ using colony::arm::sub;
 namespace {
 
 constexpr float kCastFrame = 1.0f / 60.0f;
-constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush, Kind::Halt, Kind::Roots, Kind::Bound, Kind::Haul, Kind::Scream, Kind::Blizzard, Kind::Braced, Kind::Nova, Kind::Shadow};
+constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush, Kind::Halt, Kind::Roots, Kind::Bound, Kind::Haul, Kind::Scream, Kind::Blizzard, Kind::Braced, Kind::Nova, Kind::Shadow, Kind::Ward, Kind::Cover};
 
 // The spells' own courses. 1.5 s to full and a throw of a third of a second; two seconds to the strike; half a second's hold, then drawn back.
 Input castCourse(Kind kind, double t) {
@@ -78,6 +78,11 @@ Input castCourse(Kind kind, double t) {
         in.power = static_cast<float>(std::min(1.0, t / 0.5));
         in.swing = t > 0.5 ? static_cast<float>((t - 0.5) / 0.4) : -1.0f;
         in.on = t < 0.9;
+    } else if (kind == Kind::Ward || kind == Kind::Cover) {  // a guard, or arms up under blows: two seconds, struck three times
+        const double hit = std::min({t > 0.6 ? t - 0.6 : 9.0, t > 1.0 ? t - 1.0 : 9.0, t > 1.5 ? t - 1.5 : 9.0});
+        in.power = static_cast<float>(std::min(1.0, 0.5 * t));
+        in.swing = static_cast<float>(std::clamp(1.0 - hit / 0.35, 0.0, 1.0));
+        in.on = t < 2.15;
     } else if (kind == Kind::Bound || kind == Kind::Braced) {  // no spell of theirs: roots round them
         in.power = static_cast<float>(std::min(1.0, t / 0.4));
         in.on = t < 3.5;  // (five seconds in the game; the test leaves too little time to settle after those)
@@ -282,7 +287,7 @@ TEST_CASE("casting: the feet stay, the body goes back to exactly what the animat
         if (kind == Kind::Halt) {
             CHECK(std::min(high[0], high[1]) > 0.10);  // time stop: off the ground, and down again
         }
-        CHECK(moved > 0.04);  // the whole body is in it
+        CHECK((moved > 0.04 || kind == Kind::Cover));  // the whole body is in it (under blows only the arms: the reaction has the rest)
         CHECK(m.over());
         std::vector<Frame> bones = body.rest;
         rig.apply(m.pose(), {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, bones);

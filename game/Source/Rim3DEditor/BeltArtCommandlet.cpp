@@ -249,6 +249,7 @@ namespace
 		BeltArtInput(Glow, TEXT("On"), BeltArtScalar(Material, FieldBubbleShared::On, 1.0f, 1360));
 		BeltArtInput(Glow, TEXT("Tint"), BeltArtVector(Material, FieldBubbleShared::Tint, FieldBubbleShared::Blue, 1420));
 		BeltArtInput(Glow, TEXT("Gain"), BeltArtScalar(Material, FieldBubbleShared::Gain, 1.0f, 1580));
+		BeltArtInput(Glow, TEXT("Front"), BeltArtVector(Material, FieldBubbleShared::Front, FieldBubbleShared::AllRound, 1660), 5);
 		// As bright on the screen at noon as at night, as every flash of ours (BlastArt).
 		auto* Unexposed = BeltArtNode<UMaterialExpressionEyeAdaptationInverse>(Material, 0, 0);
 		Unexposed->LightValueInput.Connect(0, Glow);

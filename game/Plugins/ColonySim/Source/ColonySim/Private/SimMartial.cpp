@@ -77,6 +77,15 @@ void Sim::setUpMartial() {
         const MartialMove* m = martial_->moveOf(pawn);
         return m != nullptr && m->phase != MartialPhase::End;
     });
+    // Flurry and guard (sneed 2026-12-31).
+    martial_->setLegsHeld([this](Entity pawn) {
+        const Frozen* ice = things_->registry().try_get<Frozen>(pawn);
+        return roots_->find(pawn) != nullptr && ice == nullptr;
+    });
+    combat_->setSteady([this](Entity pawn) { return martial_->steady(pawn); });
+    combat_->setGuardTest([this](Entity pawn, float amount, const HitFrom& from) { return martial_->pastGuard(pawn, amount, from.x, from.y); });
+    melee_->setOwnFacing([this](Entity pawn) { return martial_->turnsItself(pawn); });
+    fighters_->setBusy([this](Entity pawn) { return martial_->turnsItself(pawn); });
 }
 
 void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
