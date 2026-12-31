@@ -1092,6 +1092,19 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 					float Close = 0.0f;
 					bPores |= Worn && Worn->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SkinClose")), Close) && Close > 0.5f;
 				}
+				// Up close the second level is drawn: what is hidden on the first must be hidden there too (2026-12-31: every wig, cat ear and ring at once).
+				int32 WrongParts = 0;
+				const bool bSecondLevel = Mesh && Mesh->GetSkeletalMeshAsset() && Mesh->GetSkeletalMeshAsset()->GetLODNum() > 1;
+				for (int32 Slot = 0; bSecondLevel && Slot < CloseSlots.Num(); ++Slot)
+				{
+					WrongParts += Mesh->IsMaterialSectionShown(Slot, 0) != Mesh->IsMaterialSectionShown(Slot, 1) ? 1 : 0;
+				}
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: level drawn %d, %d slots, slot list of the second level %d, shown wrongly there %d"), *PhaseName, Mesh ? Mesh->GetForcedLOD() : 0,
+					CloseSlots.Num(), bSecondLevel ? Mesh->GetSkeletalMeshAsset()->GetLODInfo(1)->LODMaterialMap.Num() : 0, WrongParts);
+				if (Mesh && Mesh->GetForcedLOD() == 2 && WrongParts > 0)
+				{
+					Fail(FString::Printf(TEXT("%s: %d hidden parts (hair, ears, jewellery) show up close"), *PhaseName, WrongParts));
+				}
 				const float EyesSet = Mesh ? Mesh->GetMorphTarget(TEXT("EyesSet")) : 0.0f;
 				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: lifelike eyes %d, lashes %d, pores %d, eyes set right %.2f"), *PhaseName, bLifeEyes ? 1 : 0, bLifeLashes ? 1 : 0, bPores ? 1 : 0, EyesSet);
 				if (bLifeEyes != (New == 1) || bLifeLashes != (New == 1) || bPores != (New == 1) || (EyesSet > 0.5f) != (New == 1))

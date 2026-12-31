@@ -3481,13 +3481,14 @@ void ASimPawnActor::UpdateSmoothOutline()
 	const int32 Wanted = bNear ? 2 : 1;  // counted from 1
 	if (bNear)
 	{
-		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level.
+		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level. The second number is a section of that
+		// level, which wins over the slot where the level has a slot list of its own (an imported level can): none, so the slot counts.
 		for (int32 Slot = 0; Slot < Asset->GetMaterials().Num(); ++Slot)
 		{
 			const bool bShown = Mesh->IsMaterialSectionShown(Slot, 0);
 			if (Mesh->IsMaterialSectionShown(Slot, 1) != bShown)
 			{
-				Mesh->ShowMaterialSection(Slot, 0, bShown, 1);
+				Mesh->ShowMaterialSection(Slot, MAX_int32, bShown, 1);
 			}
 		}
 	}
