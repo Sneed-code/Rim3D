@@ -143,7 +143,7 @@ namespace
 		TArray<float> Furry[colony::kTailPoints];
 		for (const TPair<FVector, bool>& One : Skin)
 		{
-			double Least = TNumericLimits<double>::Max();
+			double Least = static_cast<double>(TNumericLimits<float>::Max());
 			int32 At = 0;
 			for (int32 I = 0; I + 1 < Line.Num(); ++I)
 			{
