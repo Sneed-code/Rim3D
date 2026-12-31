@@ -387,6 +387,25 @@ class Running(unittest.TestCase):
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", step["makes"])
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
 
+    def test_new_garments_do_not_bring_the_kin_in_again(self):
+        """The town pack fitted garments anew and changed nothing of the kin, yet kin-art (58 minutes) and race-art (6) ran
+        after makehuman-garments (PC, 2026-12-30). They read the bodies and their own parts, never a garment."""
+        steps = update.load_steps()
+        prints = {s["name"]: s["name"] for s in steps}
+        stamps = done(prints)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for made in {m for s in steps for m in s.get("makes", [])}:
+                (root / made).mkdir(parents=True, exist_ok=True)
+            for changed, again in (("garments-fit", False), ("makehuman-garments", False), ("makehuman-bodies", True), ("creator-bodies", True), ("kin-parts", True)):
+                ran = {s["name"] for s, d, _ in update.plan(steps, dict(stamps, **{changed: {"done": "old"}}), prints, (), lambda n: True, root) if d == "run"}
+                self.assertEqual("kin-art" in ran, again, changed)
+                self.assertEqual("race-art" in ran, again, changed)
+                self.assertIn("wet-look", ran, changed)
+        waits = update.step_deps(steps)
+        for name in ("kin-art", "race-art"):
+            self.assertIn("makehuman-garments", waits[name])  # the order stays as it was
+
     def test_a_run_for_every_body(self):
         """One Unreal run for all bodies took 104 GB and died (PC, 2026-12-29): one each, nobody left out, only the first starts clean."""
         characters = json.loads((Path(update.__file__).resolve().parent.parent / "assets" / "makehuman.json").read_text(encoding="utf-8"))["characters"]
