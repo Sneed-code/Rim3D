@@ -228,7 +228,7 @@ def lay(m):
                     prim=math('MULTIPLY',chip,ramp(d_,.016,.007)); col=tint(math('MULTIPLY',prim,.8),(.40,.385,.35) if u=='wood' else (.30,.29,.28)); height=math('ADD',height,math('MULTIPLY',math('MULTIPLY',ramp(d_,-.016,-.001),math('SUBTRACT',1.,chip)),math('MULTIPLY',ramp(wear,.1,.4),.0011)))
             else: col=tint(math('MULTIPLY',chip,.62),hsv(.80,1.42))      # freshly broken: the same stuff, cleaner and paler
             height=math('SUBTRACT',height,math('MULTIPLY',chip,math('MULTIPLY',dp,math('ADD',.6,math('MULTIPLY',A[0],.8))))); dr=math('ADD',dr,math('MULTIPLY',chip,.22 if u else .14))
-            if fam=='plaster':      # one or two real losses on a damaged wall: the whole coat is gone down to the bricks
+            if fam=='plaster' and os.environ.get('PLASTER_LOSS'):      # Karth: wear.py lays real pieces instead. one or two real losses on a damaged wall: the whole coat is gone down to the bricks
                 gone=math('ADD',math('ADD',math('MULTIPLY',noise(.62,2.,wp),.80),math('MULTIPLY',noise(5.,7.,wp),.20)),math('MULTIPLY',near,.025)); gd=math('SUBTRACT',gone,math('SUBTRACT',.98,math('MULTIPLY',wear,.382))); hole=ramp(gd,0.,.004)
                 def bt(what,cs):
                     i_=bpy.data.images.load(f'{ROOT}/textures/T_KD_Firebrick_{what}.jpg',check_existing=True); i_.colorspace_settings.name=cs; mp_=N('ShaderNodeMapping'); mp_.inputs['Scale'].default_value=(.5,.5,.5); L(pos,mp_.inputs[0]); n=N('ShaderNodeTexImage',image=i_,projection='BOX',projection_blend=.1); L(mp_.outputs[0],n.inputs[0]); return n.outputs[0]

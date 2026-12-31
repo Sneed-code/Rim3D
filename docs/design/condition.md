@@ -34,3 +34,6 @@ rule on forty equal doors by looking at the picture. `four.py` draws the same pi
   as `WearShares`, and each placed copy draws its own condition from it.
 - `python3 tools/check_surfaces.py` fails when the starting numbers creep up, a place's mix doesn't add up, or a rule wears
   every copy alike.
+
+Plaster broken down to the bricks is drawn by `surface.py` only when `PLASTER_LOSS` is set (as `four.py` does): in the city
+`wear.py` places real damage pieces instead, and both together patched every wall.

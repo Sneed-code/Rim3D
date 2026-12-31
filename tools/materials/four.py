@@ -1,5 +1,6 @@
 """four.py out.jpg [NAME ...]: the same pieces in all four conditions, same camera, same light. Shows that wear is one number per thing (condition.py) and that no two copies carry the same marks."""
 import sys,os; import proof; from proof import *; import condition as C, surface; from PIL import Image,ImageDraw,ImageFont
+os.environ.setdefault('PLASTER_LOSS','1')      # no wear.py here: the shader breaks the plaster
 _on=surface.on; surface.on=lambda:(setattr(surface,'FINE',True),setattr(bpy.context.scene.cycles,'max_bounces',3),_on())[-1]; os.environ.setdefault('RAW','.4')
 out=os.path.abspath(sys.argv[1]); P=sys.argv[2:] or ['door','pump','pots']; X=int(os.environ.get('PX','640')); SP=int(os.environ.get('SPP','32')); LV=os.environ.get('LV','well used worn damaged').split(); T=[]; KEEP=os.environ.get('KEEP','').split()      # KEEP=door pump: use the pictures already made
 WHAT=dict(well='Well kept: 60 of 100',used='Lightly used: 30 of 100',worn='Worn: 8 of 100',damaged='Damaged: 2 of 100')
