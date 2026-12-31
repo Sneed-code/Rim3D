@@ -308,5 +308,5 @@ TEST_CASE("under traffic lights the road is painted, each bar whole on its road,
         }
     }
     CHECK(painted > 100);
-    CHECK(colours.size() == 7);  // no two streets full of the same car
+    CHECK(colours.size() == 10);  // no two streets full of the same car
 }

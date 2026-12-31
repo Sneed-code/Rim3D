@@ -307,7 +307,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         t.gone = !fits;
     }
 
-    // ---- on the ground
+    // ---- on the ground; what may touch where the rules put it is moved to a place where it touches nothing
     TidyField small;
     for (TidyThing& t : ground) {
         Instance& i = (*t.list)[t.at];
@@ -320,7 +320,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         bool fits = false;
         for (const double off : {0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0}) {
             const TidySolid s = tidySolid(t.box, i, off * t.kind->step);
-            fits = !doors.hits(s, 0.05) && (fence || !standing.hits(s, 0.05)) && (t.kind->rank < 7 || !small.hits(s, 0.04)) && (off == 0.0 || !houses.hits(s, 0.05));
+            fits = !doors.hits(s, 0.05) && (fence || !standing.hits(s, off == 0.0 ? 0.05 : 0.0)) && (t.kind->rank < 7 || !small.hits(s, 0.04)) && (off == 0.0 || !houses.hits(s, 0.05));
             if (fits) {
                 if (off != 0.0) {
                     const Vec2 p = Frame(i.x, i.y, i.yaw).at(off * t.kind->step, 0.0);
