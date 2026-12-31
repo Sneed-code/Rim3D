@@ -1,5 +1,6 @@
 // Executions of people on the ground (sneed 2026-12-24, docs/design/executions.md).
 #include "ColonySim/BodyMotion.h"
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -624,4 +625,43 @@ TEST_CASE("Executions: half way through, a save carries on just the same") {
     CAPTURE(after.error);
     DOWNEX_REQUIRE(after.sim != nullptr);
     CHECK(after.sim->stateHash() == sim.stateHash());
+}
+
+TEST_CASE("Executions: nobody is executed in stopped time, and the offer is back when time goes on") {
+    DownExScene s = downExScene("Melee_Longsword", DownExLies::Front, 0.0f);
+    DOWNEX_REQUIRE(s.ok);
+    Sim& sim = *s.sim;
+    Snapshot snap;
+    sim.writeSnapshot(snap);
+    CHECK(snap.find(s.me)->executable == s.foe);
+    AbilityCommand learn;
+    learn.action = AbilityAction::Grant;
+    learn.pawn = s.me;
+    learn.key = "TimeStop";
+    sim.submit(learn);
+    sim.step();
+    AbilityCommand cast = learn;
+    cast.action = AbilityAction::Cast;
+    cast.aimX = 30.5f;
+    cast.aimY = 30.5f;
+    sim.submit(cast);
+    int still = 0, offered = 0, went = 0;
+    for (int i = 0; i < 600 && (still == 0 || sim.things().stopped()); ++i) {
+        if (still == 20) {
+            sim.submit(ExecuteCommand{s.me, s.foe, ExecuteMode::Long});
+        }
+        sim.step();
+        if (sim.things().stopped()) {
+            ++still;
+            sim.writeSnapshot(snap);
+            offered += snap.find(s.me)->executable != kNoEntity ? 1 : 0;
+            went += sim.executions().busy(s.me) ? 1 : 0;
+        }
+    }
+    CHECK(still > 60);
+    CHECK(offered == 0);
+    CHECK(went == 0);
+    sim.step();
+    sim.writeSnapshot(snap);
+    CHECK(snap.find(s.me)->executable == s.foe);
 }
