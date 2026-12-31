@@ -4,6 +4,7 @@
 #include "ColonySim/BodyMass.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Events.h"
@@ -484,7 +485,7 @@ bool WaveSystem::built(Wave& w, const WaveNumbers& n) {
     for (uint32_t k = 0; k < 2 && !onCity.empty(); ++k) {
         const CityPress& p = onCity[(static_cast<size_t>(time_.steps / 5) * 2 + k) * 7919 % onCity.size()];
         const float floor = map_.heightAt(p.x, p.y, 0);
-        gave = combat_.cityHits().press(p.x, p.y, 2.0f, n.press * n.force * p.pascals, p.wx, p.wy, floor, floor + p.depth, 3) > 0 || gave;
+        gave = combat_.cityHits().press(p.x, p.y, 2.0f, kCityPerWall * n.press * n.force * p.pascals, p.wx, p.wy, floor, floor + p.depth, 3) > 0 || gave;
     }
     for (const Press& p : on) {
         const HitPoints* hp = reg.valid(p.thing) ? reg.try_get<HitPoints>(p.thing) : nullptr;

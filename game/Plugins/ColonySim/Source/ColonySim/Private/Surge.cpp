@@ -2,6 +2,7 @@
 
 #include "ColonySim/BodyMass.h"
 #include "ColonySim/BodyMotion.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Events.h"
@@ -383,7 +384,7 @@ void SurgeSystem::ground(Surge& s, const SurgeNumbers& n, float r0, float r1, Rn
     }
     for (size_t k = 0; k < std::min<size_t>(4, onCity.size()); ++k) {
         const CityFront& p = onCity[(k * onCity.size() / 4 + static_cast<size_t>(s.age) * 7) % onCity.size()];
-        combat_.cityHits().press(p.x, p.y, 2.5f, p.pascals, p.wx, p.wy, p.floor, p.floor + 9.0f, 3);
+        combat_.cityHits().press(p.x, p.y, 2.5f, kCityPerWall * p.pascals, p.wx, p.wy, p.floor, p.floor + 9.0f, 3);
     }
 }
 

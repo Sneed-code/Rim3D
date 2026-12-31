@@ -3,6 +3,7 @@
 
 #include "ColonySim/BodyMass.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Events.h"
@@ -562,7 +563,7 @@ void GravitySystem::structures() {
                     continue;
                 }
                 const float floor = map_.heightAt(x, y, 0);
-                combat_.cityHits().press(x, y, 3.0f, gravity::pullAt(w, x, y, floor + kWellPieceUp).size() * rules_.load, -std::cos(a), -std::sin(a), floor, floor + 12.0f, 2);
+                combat_.cityHits().press(x, y, 3.0f, gravity::pullAt(w, x, y, floor + kWellPieceUp).size() * rules_.load * kCityPerWall, -std::cos(a), -std::sin(a), floor, floor + 12.0f, 2);
             }
         }
         const int r = static_cast<int>(std::min(w.reach, 10.0f)) + 1;

@@ -27,6 +27,10 @@ struct Event;
 struct GrenadeDanger;
 struct RoofNumbers;
 
+// What a spell presses on the game's own walls with (CycloneSystem::bears), as CityDamage::press counts it: the city's pieces are reckoned so much
+// stronger than the same stuff in a wall of the game (glass 3000 in data/city/breaking.json, 1050 in CycloneRules).
+constexpr float kCityPerWall = 2.9f;
+
 class COLONY_API CityDamage {
 public:
     CityDamage(Map& map, Things& things, HealthSystem& health, const DefDatabase& defs, std::shared_ptr<district::Breaking> breaking, float originX, float originY);
