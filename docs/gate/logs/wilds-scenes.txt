@@ -1,0 +1,40 @@
+commit 8838c94422b345f03581aca13064a4709620a453
+Sim halves against this pack's own library, 12-31.
+
+--- volcano.cpp, the test's own orders and limits
+obsidian cells 183, crater 38.1 m, crack land 31.1 m
+after 601 steps erupting 1 (1 wanted)
+after 1501 steps hot 3167 (400 wanted)
+crack hot 254 (30 wanted), vents 1
+rock: hot 0 (0 wanted), rose 0.46 m (0.10 wanted)
+exit 0
+
+--- ride2.cpp: gallop, on and off, calling the horse, riders of giants, the riders' battle
+gallop 0 x 40.5 v 0.1
+gallop 30 x 42.9 v 4.5
+gallop 60 x 49.6 v 8.8
+gallop 90 x 59.8 v 10.6
+gallop 120 x 70.4 v 10.6
+gallop 150 x 80.9 v 10.6
+gallop 180 x 91.5 v 10.6
+gallop 210 x 102.1 v 10.6
+top 10.6 (needs 7)
+shots 30 x 130.5
+halt v 0.00
+off: riding 0 climbing 0, climb steps 56
+on: riding 1 climbing 0, climb steps 74
+call 0: 45.0 m off, v 0.1
+call 60: 35.9 m off, v 8.8
+call 120: 15.5 m off, v 8.3
+call 180: 4.6 m off, v 2.2
+call 240: 4.1 m off, v 0.0
+call 299: 4.1 m off, v 0.0
+giant 0 still up 1
+giant 2 still up 1
+battle 0: riders up so far 8
+battle 60: riders up so far 488
+battle 120: riders up so far 968
+battle 180: riders up so far 1448
+battle 240: riders up so far 1928
+battle 300: riders up so far 2408
+exit 0

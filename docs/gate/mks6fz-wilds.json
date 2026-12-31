@@ -18,5 +18,10 @@
   "digest": "9b1d9255d5",
   "answer": "Looked at 12-31: what the two new steps read is in Git or made by the step before them, the tinting of shared materials is off unless asked for; the other steps are only named because a shared file changed.",
   "proof": "log:docs/gate/logs/wilds-art.txt"
+ },
+ "scene": {
+  "digest": "62d1bb627d",
+  "answer": "Played in the cloud 12-31. Volcano: 183 cells of obsidian, it erupts in time, 3167 cells of lava (400 wanted), 254 round the crack (30 wanted), afterwards none glows and the ground rose 0.46 m (0.10 wanted). Riding: the play showed that the horse of riding_call was a wild one, which never comes; the test makes it the colony's own now, and it comes from 45 m to 4 m in 240 steps. Read only: creator (play mode), hud (one more tab), fire (the wild fire's numbers are only written down; its older checks step aside when that fire is on, so the ground fire's look must be judged from the pictures).",
+  "proof": "log:docs/gate/logs/wilds-scenes.txt"
  }
 }
