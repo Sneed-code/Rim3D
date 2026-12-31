@@ -6,6 +6,7 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    use RimWork::Run (WorkPool.h).
   const-sim        USimSubsystem::GetSim() gives a const Sim; a plain reference or pointer to it doesn't compile.
   merge-marker     a line of Git's left over from a merge (<<<<<<<, |||||||, =======, >>>>>>>): doesn't compile (12-26, a pack).
+  long-text        a text in one piece longer than Windows' compiler takes (16,380 characters; shaders in R"HLSL(...)HLSL"): split it in two.
   world-subsystem  a world subsystem asked of the game instance (or the other way round): doesn't compile.
   new-include      an engine header nobody has compiled yet: it may not exist in our Unreal. Look for it in the engine
                    folder on the PC, then add it to tools/known_includes.txt.
@@ -108,6 +109,7 @@ class Lessons:
     def run(self):
         for path in self.files:
             self.mergeMarker(path)
+            self.longText(path)
             self.sharedPool(path)
             self.constSim(path)
             self.liveList(path)
@@ -136,6 +138,12 @@ class Lessons:
     def mergeMarker(self, path):
         for m in re.finditer(r"^(?:<{7} |\|{7}(?: |$)|={7}$|>{7} )", self.files[path], re.M):
             self.report(path, lineOf(self.files[path], m.start()), "merge-marker", "a line left over from a merge")
+
+    def longText(self, path):
+        for m in re.finditer(r'R"(\w*)\((.*?)\)\1"', self.files[path], re.S):
+            if len(m[2]) > 16000:
+                self.report(path, lineOf(self.files[path], m.start()), "long-text",
+                            f"{len(m[2])} characters in one text, Windows takes 16,380: end it and go on in a second one")
 
     def sharedPool(self, path):
         if "Rim3DEditor" in path.parts:
