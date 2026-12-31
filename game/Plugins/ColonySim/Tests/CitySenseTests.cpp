@@ -335,6 +335,24 @@ TEST_CASE("sense: no large side wall is left empty") {
     CHECK(empty * 25 < walls);  // the few stand a hand's breadth from the next house
 }
 
+TEST_CASE("sense: no bay is one plain sheet, and every cooler stands on something") {
+    for (const auto& [name, s] : senseScenes()) {
+        CAPTURE(name);
+        std::size_t closed = 0;
+        for (const auto& [mesh, list] : s.out.pieces) {
+            CHECK_FALSE(senseIs(mesh, "DX_Sheet3"));
+            CHECK_FALSE(senseIs(mesh, "DX_Wall3"));
+            closed += senseIs(mesh, "DX_Infill") ? list.size() : 0;
+        }
+        const auto coolers = s.out.pieces.find("exterior_aircon_unit");
+        const auto arms = s.out.pieces.find("DX_AcBracket");
+        CHECK((coolers == s.out.pieces.end() ? 0u : coolers->second.size()) == (arms == s.out.pieces.end() ? 0u : arms->second.size()));
+        if (name == "harbourside") {
+            CHECK(closed > 100);
+        }
+    }
+}
+
 TEST_CASE("sense: no house stands in the river") {
     for (const auto& [name, s] : senseScenes()) {
         CAPTURE(name);

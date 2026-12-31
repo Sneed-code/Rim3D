@@ -12,7 +12,7 @@ namespace colony::district {
 
 namespace {
 
-enum class Bay { Loggia, Balcony, Window, Louvre, Blank };
+enum class Bay { Loggia, Balcony, Window, Louvre };
 
 const char* const kRails[] = {"DX_RailBars", "DX_RailMesh", "DX_RailSheet", "DX_RailConcrete"};
 
@@ -143,7 +143,7 @@ void airConditioner(Emit& e, double x, double z, Rng& rng) {
     const char* const units[] = {"SR_AC_A", "SR_AC_B", "exterior_aircon_unit"};
     const int k = pick(rng, 3);
     if (k == 2) {
-        e.piece(units[k], x, -0.22, z, rng);
+        e.piece(units[k], x, -0.23, z + 0.02, rng);  // it has no arms of its own: tidyDistrict puts a bracket under it where it ends up
     } else {
         e.piece(units[k], x, 0.0, z, rng);
     }
@@ -153,11 +153,16 @@ void frameCell(Emit& e, FrontHouse& house, Bay bay, double x, double z, int colu
     const int finish = house.finish;
     const auto lit = [&] { return house.lamp(rng); };
     const double mood = rng.unit();
-    // Where people are poor somebody closed a bay in with sheet iron to have one more room; an empty house is nailed shut with it.
+    // Somebody closed a bay in to have one more room, with what the street had: a wall of parts, always with a window or louvres in it.
     if (mood < (house.empty ? 0.35 : 0.13 * house.poor * house.poor)) {
-        e.piece("DX_Sheet3", x, 0.0, z, rng).style = static_cast<float>(house.story.paint);
-        if (chance(rng, 1.2 * house.cools)) {
-            airConditioner(e, x + 0.6, z + 1.3, rng);
+        const int rough[] = {1, 3, 2, 1};
+        const int neat[] = {0, 4, 2, 3};
+        const int kind = house.empty || chance(rng, house.poor) ? rough[pick(rng, 4)] : neat[pick(rng, 4)];
+        Instance& closed = e.piece("DX_Infill" + std::to_string(kind) + "@" + std::to_string(kind == 2 ? 1 : finish), x, 0.0, z, rng);
+        closed.style = static_cast<float>(house.story.paint);
+        closed.lit = lit();
+        if (kind == 2 && chance(rng, 1.2 * house.cools)) {  // only brick carries a cooler
+            airConditioner(e, x + 1.0, z + 0.75, rng);
         }
         return;
     }
@@ -218,13 +223,6 @@ void frameCell(Emit& e, FrontHouse& house, Bay bay, double x, double z, int colu
         }
         case Bay::Louvre:
             e.piece(finished("DX_Louvre3", finish), x, 0.0, z, rng);
-            if (chance(rng, 1.4 * house.cools)) {
-                airConditioner(e, x, z + 1.2, rng);
-            }
-            break;
-        case Bay::Blank:
-            e.piece(finished("DX_Wall3", finish), x, 0.0, z, rng);
-            bareWall(e, house, x, 0.0, z, 2.8, 2.6, 0.0, column, rng);
             break;
     }
 }
@@ -236,8 +234,8 @@ void groundFloor(const Lot& lot, FrontHouse& house, Emit& e, Rng& rng, double x0
     for (int b = 0; b < bays; ++b) {
         const double x = x0 + 1.5 + 3.0 * b;
         if ((lot.kind == LotKind::Office || lot.story.enclosed) && b != door) {  // no street, no shop
-            const char* const closed[] = {"DX_WindowB3@", "DX_Louvre3@", "DX_WindowA3@", "DX_Wall3@"};
-            const int k = pick(rng, 4);
+            const char* const closed[] = {"DX_WindowB3@", "DX_Louvre3@", "DX_WindowA3@"};
+            const int k = pick(rng, 3);
             e.piece(closed[k] + f, x, 0.0, 0.0, rng, 0, 1.0, 1.0, kGroundStorey / 3.0).lit = house.lamp(rng);
             if (k != 1) {
                 e.piece("DX_Grille3", x, 0.0, 1.05, rng, 0, 1.0, 1.0, 1.15);
@@ -433,7 +431,7 @@ void composeFrame(const Lot& lot, FrontHouse& house, Emit& e, Rng& rng) {
         }
     }
     if (bays > 3 && !market && chance(rng, 0.45)) {
-        pattern[static_cast<std::size_t>(beat == 0 ? bays / 2 : 0)] = chance(rng, 0.7) ? Bay::Louvre : Bay::Blank;
+        pattern[static_cast<std::size_t>(beat == 0 ? bays / 2 : 0)] = Bay::Louvre;  // stairs or machines
     }
     const bool shallow = chance(rng, 0.3);
     const bool gallery = market && chance(rng, 0.45);  // an unbroken access balcony on the first floor

@@ -26,7 +26,7 @@ ON_ROOF = re.compile(r"^(DX_Shack|SR_RoofHut|SR_WaterTank|UR_Tank|SR_Aerial|ST_R
 NO_THING = re.compile(r"^(SM_|RM_|DX_(Pavement|Shell|Roof|Drain|Lot|Planter|Moss|Parapet|Column|Beam|Strip|Pipe|LightTrail|Tower|Far|Win|Wall|Door|Shop|Shut|Entry|Bulb|Paper|Basket|Vine|Tarp|Cloth|Fish|Produce|Steam|Vent)|AV_(Gutter|Crossing|LaneMark|Stop|Zebra|Arrow)|"
                       r"CC_(Far|Arcade|Face|Post|Edge|Tree|Grate)|ST_(Under|Face|Edge)|PA_(Under|Face|Edge|Parterre|Basin)|HG_(Face|Edge|Lawn|Wall|Hedge|Gate|Pool|Pergola)|DC_(Walk|Under|Face|Edge|Gang|SeaWall|Stilt)|FU_(Face|Edge|Fence|Rack|Saw)|"
                       r"GB_(Grass|Paddy|Fence|Beds|House|Barn)|HW_|CT_|TC_|TR_|VN_|IS_|G_|BR_|UR_Weed|UR_Palm|UR_Plant|SR_Downpipe|SR_MeterBank|water_manhole|RD_(Litter|Road|Sign_Lane|Manhole|Tree_Guard|Barrier|Drain|Grate|Speed|Puddle|Patch|Works|Payphone|Paint))")
-ON_BARE = re.compile(r"^(DX_(Win|Door|Loggia|Louvre|Sheet|Shop|Shut|Entry|Pipe|WallVent|Conduit|BrickPatch)|SR_(Window|AC_|Downpipe|CableRun|MeterBank)|RD_AC|exterior_aircon|[A-Z]{2}_(Face|Under|Arcade))")
+ON_BARE = re.compile(r"^(DX_(Win|Door|Loggia|Louvre|Infill|Shop|Shut|Entry|Pipe|WallVent|Conduit|BrickPatch)|SR_(Window|AC_|Downpipe|CableRun|MeterBank)|RD_AC|exterior_aircon|[A-Z]{2}_(Face|Under|Arcade))")
 BARE = 5      # metres: a square of wall this big with nothing on it
 WORN_PIECE = re.compile(r"^DX_BrickPatch")
 

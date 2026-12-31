@@ -157,6 +157,7 @@ constexpr Tier kTiers[] = {
     {"SR_RoofHut", {1.0f, 1.0f, 1.0f, 1.0f}, {300, 500, 900, 0}},
     {"SR_WaterTank", {1.0f, 1.0f, 1.0f, 1.0f}, {250, 400, 700, 0}},
     {"SR_", {0.6f, 0.85f, 1.0f, 1.0f}, {60, 110, 200, 350}},
+    {"DX_AcBracket", {0.5f, 0.8f, 1.0f, 1.0f}, {50, 90, 160, 260}},  // goes and comes with what stands on it
     {"exterior_aircon", {0.5f, 0.8f, 1.0f, 1.0f}, {50, 90, 160, 260}},
     {"wooden_stool", {1.0f, 1.0f, 1.0f, 1.0f}, {25, 45, 80, 120}},
     {"", {0.25f, 0.6f, 1.0f, 1.0f}, {18, 35, 60, 100}},  // bowls, pots, bottles, crates, potted plants

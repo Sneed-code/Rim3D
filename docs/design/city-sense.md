@@ -39,6 +39,11 @@ On all of them: squares mended in a near tone, bleaching by the sun, faint runs 
 Colours are those of the concept art, layout A: grey and sand concrete, brick, weathered ochre, a little faded red and sage; ivory and white stone for the Concord. Each district has its own families in `sense.districts`.
 The far city beyond the streets still wears photographs of the old walls (`wall_sheet.py`): make them again with the next art pack.
 
+## No plain bay
+
+No bay of a front is one plain sheet (sneed 12-31). Whoever closed a balcony or a bay in built a wall of parts with an opening: `DX_Infill0` parapet with casements, `1` corrugated iron in an angle-iron frame with a window and louvres, `2` brick with a window, `3` louvred shutters over boards, `4` steel glazing. The poor use 1 to 3, others 0, 2, 3, 4. A cooler hangs on brick, wall or its own arms, or stands on `DX_AcBracket`; never on sheet, boards or louvres (they count as glass in `sense.glass`). A bay without rooms has louvres. Works sheds have angle iron every 1.24 m.
+Check: `python3 tools/citygen/district/plain_bays.py` looks at every facade piece from the front and fails if a square of more than 1.4 m has no edge in it, or a bay has no opening; the few walls that are blind on purpose stand there with the reason.
+
 ## Windows
 
 No pane is blank, white or black (sneed 12-31). Glass is one of: `lit_window` (a room worked out per pixel: walls, door, cupboard, picture, lamp, then curtains or a blind that is never quite shut), `tower_glass` (small panes: a room, curtains or a blind each), `hall_window` (sheds and works: through dust into a hall with posts, goods and the windows of its far side) or real clear glass before a built room. No models, no pictures, no cost per room. By day the room shows by the street's light alone; by night by its lamp.

@@ -34,6 +34,16 @@ def ribbed(m, x0, x1, z0, z1, y, mat, pitch=.24, deep=.05, col=(1, 1, 1)):
             m.face([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], mat, col)
 
 
+def girts(m, x0, x1, z0, z1, y, every=1.24):
+    """Angle iron across a sheet wall, bolted through it: no sheet runs higher than a man without one."""
+    n = math.ceil((z1 - z0) / every)
+    for k in range(1, n):
+        z = z0 + (z1 - z0) * k / n
+        m.box(x0, x1, y - .062, y - .05, z - .045, z + .045, "RUST")
+        m.box(x0, x1, y - .09, y - .05, z + .037, z + .045, "RUST")
+        bolts(m, [(x0 + .15 + .48 * i, y - .062, z) for i in range(int((x1 - x0 - .2) / .48) + 1)], .018, axis="y")
+
+
 def ladder(m, x, y, z0, z1, cage=True, face=-1):
     """Rungs and, higher up, a cage; the climber's back is towards `face` in y."""
     for q in (-.22, .22):
@@ -107,6 +117,7 @@ def shed_wall(kind):
         for k in range(n):  # sheets were changed one by one
             tone = r.uniform(.72, 1.15)
             ribbed(m, -2.86 + 5.72 * k / n, -2.86 + 5.72 * (k + 1) / n, z0, z1, .02 - .012 * (k % 2), sheet, col=tuple(c * tone for c in col))
+        girts(m, -2.86, 2.86, z0, z1, .008)
         if detail.LOD < 1:
             for zz in (z0 + .12, (z0 + z1) / 2, z1 - .12):
                 bolts(m, [(-2.8 + .24 * k, .0, zz) for k in range(24)], .018, axis="y")
@@ -184,6 +195,7 @@ def shed_door(clear=False):
     detail.bevel_box(m, -3, 3, -.3, .3, 6.0, 6.6, "CONCDARK", .03)
     m.box(-3, 3, .3, deep - .1, 6.5, 6.6, "VN_DARKM")
     ribbed(m, -2.9, 2.9, 6.6, 11.55, .02, "SHEET", col=(.9, .9, .9))
+    girts(m, -2.9, 2.9, 6.6, 11.55, .02)
     m.box(-3, 3, .1, .3, 6.6, 12, "VN_DARKM", skip="-z+z")
     ribbed(m, -2.8, -.1, .12, 5.95, -.22, "SHEETBOX", .3, .05, (.42, .2, .12))  # the leaf that slid shut
     m.box(-2.8, -.1, -.2, -.16, .12, 5.95, "RUST")
