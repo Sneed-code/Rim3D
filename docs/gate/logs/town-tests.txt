@@ -1,0 +1,4 @@
+commit a6063fb6b1c830b01be62430bcde3b14ddb5d7f7
+Town's trial on the PC, C:\Dev\Rim3D-base733, 2026-12-31. Round 1 on 948ff5653 (10:22 to 11:40am): 12 of 15 passed; boats, feasts, convoys failed twice, insectlair crashed once. All four mended.
+Round 2 on this commit (11:42am to 12:38pm): all 15 passed first try, insectlair three times of three. Seconds: boats 173, feasts 156, convoys 161, insectlair 191 186 182, motion 194, animals 226, clothes 212, aircraft 251, pool 169, scenes 139, mind 133, profile 164, devtravel 326, quests 194, hud 282.
+Known, not judged by a smoke: the overseer sees the insect lair nearly black (exposure stands at 8.84 EV); mended in the next pack.
