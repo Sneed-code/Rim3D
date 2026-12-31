@@ -370,7 +370,7 @@ c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces, 
 c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
 scene.render.threads_mode, scene.render.threads = "FIXED", a.threads
 scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.size.split("x"))
-scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = -0.9 if a.day else 1.45
+scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.7 if a.day else 1.45
 # Haze that grows with distance, and glow round what is bright.
 scene.view_layers[0].use_pass_mist = True
 scene.world.mist_settings.start, scene.world.mist_settings.depth = 15, 420
