@@ -561,7 +561,7 @@
       "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
     },
     {
-      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "name": "scan-skin-bake", "ramGB": 8, "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
       "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
@@ -764,6 +764,7 @@
     },
     {
       "name": "kin-parts",
+      "ramGB": 8,
       "what": "Make the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's ears, teeth, claws, horns, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
       "inputs": ["tools/kin/build_parts.py", "tools/makehuman/mh_kin_faces.py"],
       "after": ["creator-bodies"],
