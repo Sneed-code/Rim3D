@@ -465,7 +465,7 @@ void UMartialSubsystem::DrawMoves(float DeltaTime)
 		if (Wind && View.kind == static_cast<uint8>(colony::AbilityKind::Dash))
 		{
 			// The air it drags along: grass, leaves, hair and smoke beside its way.
-			const colony::AbilityDef* Def = Source->GetSim() ? Source->GetSim()->abilities().find(View.ability) : nullptr;
+			const colony::AbilityDef* Def = Source->GetSim() ? Source->GetSim()->abilities().find(Source->GetSim()->defs().get(View.ability).defName()) : nullptr;
 			const colony::MartialNumbers* Numbers = Def ? Source->GetSim()->martial().numbers(Def->defName) : nullptr;
 			if (Numbers && Numbers->wind > 0.0f && Numbers->wake > 0.0f)
 			{
