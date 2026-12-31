@@ -1,0 +1,17 @@
+{
+ "both-sides": {
+  "digest": "7a696c8edc",
+  "answer": "All 36 read 12-31 with both sides' changes. Settled: enemies who cast and 'everybody guards' both used the developer command's z, the guard has aimX now; the bound feet of a frost nova forbid every move but the guard; a guard in front stops a nova's ice, a wave and a shadowbolt's shove (unit test); nobody begins a move in the middle of an execution; the AI held its guard towards the spot a wave would hit instead of where it comes from (mended, unit test). Nova, wave and martial moves stand still in stopped time (their own steps ask for it). Save sections: abilities 2, martial 2, spells 5, new frostnova and waves. The rest are lists that hold both sides' lines.",
+  "proof": "commit:7a5e28034"
+ },
+ "lost-lines": {
+  "digest": "fa309c50c9",
+  "answer": "Each looked up in the merged code on 12-31: lists, conditions or numbers of two branches joined into one line that holds both (ability kinds, casting moves and their numbers 21 to 25, the smoke's abilities, cues and slots, sound sets, smoke map, save conditions); 'least' and 'heavy' of the guard and 'high' and 'wide' of the wave carry their def's name in the master menu; keys 35 and 36 are Pause and Scroll Lock. Nothing is missing.",
+  "proof": "commit:7a5e28034"
+ },
+ "scene": {
+  "digest": "89bb8592f4",
+  "answer": "Played in the cloud 12-31, seeds 42, 7, 11. Shadowbolt: thrown, bursts at the target after 1.5 s, hurt. Frost nova: ring after a second, feet held to the end of the phase. Wave: rises after 1.2 s, the ground is wet, the target is taken off his feet (what stands behind him may throw the water back). Dash, leap, whirl, steel wind, flurry all begin at once and hit; the guard stops the bullets. First run: the targets were the colony's own and spared; the test makes them raiders and holds them now.",
+  "proof": "log:docs/gate/logs/next-scenes.txt"
+ }
+}

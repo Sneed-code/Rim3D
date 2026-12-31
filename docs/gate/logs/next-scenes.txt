@@ -1,4 +1,4 @@
-commit c1b2999de4ef7c58eeb03955c496dbece2174fe6
+commit 7a5e28034577bf24dad2c42906da4a283db99389
 The new phases of the smoke spells, their sim half played in the cloud with this pack's data and its own sim library, 12-31 evening (sim-halves/spells8.cpp).
 First run: the targets of shadowbolt, frost nova and wave belonged to the colony and were spared: nothing would have been seen. The smoke makes them raiders now and holds them.
 seed 42
