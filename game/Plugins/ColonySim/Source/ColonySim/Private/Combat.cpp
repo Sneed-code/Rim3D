@@ -1324,6 +1324,9 @@ TraceHit CombatSystem::traceOn(float ax, float ay, float az, float bx, float by,
                 obstacle = 0;  // far over it, up among the floating rocks
                 rock = false;
             }
+            if (obstacle > 0 && trees && city_.ray && map_.buildingAt(c) == kNoEntity && city_.breakable(c)) {
+                obstacle = 0;  // the houses' own shapes stop it, below
+            }
             if (rock) {
                 at(tIn, best);
                 best.kind = ProjectileHitKind::Rock;
@@ -1411,6 +1414,15 @@ TraceHit CombatSystem::traceOn(float ax, float ay, float az, float bx, float by,
                 tIn = nextY;
                 nextY += deltaY;
             }
+        }
+    }
+
+    if (world && trees && city_.ray && level == 0) {
+        float t = 1.0f;
+        if (city_.ray(ax, ay, az, bx, by, bz, t) && (best.kind == ProjectileHitKind::None || t < best.t)) {
+            at(t, best);
+            best.kind = ProjectileHitKind::Building;
+            best.thing = kNoEntity;
         }
     }
 
@@ -3175,7 +3187,10 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
             const Entity struck = hit.thing;
             const bool hurtable = hit.kind == ProjectileHitKind::Plant || (reg.valid(struck) && reg.all_of<HitPoints>(struck));
             if (!hurtable) {
-                emitHit(projectile, p, h, 0.0f);
+                const float share = damage * p.damageFactor * model_->rangedBuildingFactor;
+                const int took = hit.kind == ProjectileHitKind::Building && struck == kNoEntity && city_.hit && share > 0.0f
+                                     ? city_.hit(hit.x, hit.y, hit.z, p.vx, p.vy, p.vz, std::max(1.0f, share)) : 0;
+                emitHit(projectile, p, h, static_cast<float>(took));
                 break;
             }
             // The event goes first: the building may be gone after the damage.
@@ -4696,6 +4711,10 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             }
         }
     }
+    if (city_.blast && ex.level == 0 && ex.damage > 0.0f && !sparesBuilt) {
+        const float things = ex.damage * blast.buildingFactor * model_->blastBuildingBonus;
+        city_.blast(ex.x, ex.y, bz, ex.radius, things * blast.impassableFactor * blast.wallFactor, things, edge);
+    }
     blastRock(ex, blast.buildingFactor * blast.impassableFactor * blast.wallFactor, falloff);
     // Knock-overs (solids.md): the blast tips over the free-standing things it reaches, once the damage is done.
     if (blastHook_ && !sparesBuilt) {
@@ -4854,6 +4873,9 @@ int CombatSystem::damageStruck(const TraceHit& hit, float amount, bool melee) {
     }
     entt::registry& reg = things_.registry();
     const float factor = melee ? model_->meleeBuildingFactor : model_->rangedBuildingFactor;
+    if (hit.thing == kNoEntity && city_.hit && factor > 0.0f) {
+        return city_.hit(hit.x, hit.y, hit.z, 0.0f, 0.0f, 0.0f, std::max(1.0f, amount * factor));
+    }
     if (factor <= 0.0f || !reg.valid(hit.thing) || !reg.all_of<HitPoints>(hit.thing)) {
         return 0;
     }

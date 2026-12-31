@@ -24,3 +24,5 @@ it comes from now (`GrenadeDanger::rushes`). In the smoke the targets of shadowb
 **Smokes to add by hand:** `spells melee gore hud executions`
 
 **Joined 12-31, 11:30pm: hitstop, late jump, light ripples in water** (e0jids 605b82148). Settled: the flurry stops both only at its last kick (.06 s, "stop" in its numbers); save sections commands 18, parkour 3, hitstop 1 meet nobody else's; the duel tool writes "stood still for a blow" as its last column (stage.py reads column 23). On the PC: art step water-art runs again, no new files. Smokes to add by hand, besides those above: `jump parkour pool water flood`; their new checks only record.
+
+**Joined 12-31, midnight: Thalassa can be broken** (iokg7y 9be10fecc). The crushing wave, shockwave, blast wave, singularity and meteor break the city too (unit test in CityDamageTests), and a player who spares buildings spares the city. PC: `mks6fz-next/city-district-add/part-41-0.bin` on top of the small pack's parts, then art step district-art once. Smokes to add by hand: `district devtravel`; its new phase devtravel_break has never run. The Lanterns (vfermz) are NOT in: they are being changed.

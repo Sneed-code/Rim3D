@@ -4,6 +4,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Assault.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Convoys.h"
@@ -580,6 +581,9 @@ void Sim::wakeTowns() {
     }
     for (const uint32_t id : ids) {
         townWakes(*towns_->town(id));
+    }
+    if (cityDamage_ && !ids.empty()) {
+        cityDamage_->mend(time_.seconds);  // what was put right while nobody was there
     }
 }
 

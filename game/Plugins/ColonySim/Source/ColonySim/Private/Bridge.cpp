@@ -530,6 +530,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ItemStolen: return "ItemStolen";
         case EventType::PawnKidnapped: return "PawnKidnapped";
         case EventType::RoofCollapsed: return "RoofCollapsed";
+        case EventType::CityBroke: return "CityBroke";
         case EventType::AnimalTamed: return "AnimalTamed";
         case EventType::AnimalReleased: return "AnimalReleased";
         case EventType::AnimalTrained: return "AnimalTrained";

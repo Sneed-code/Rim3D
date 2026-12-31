@@ -3,6 +3,7 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Waves.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
@@ -138,6 +139,9 @@ void Sim::setUpSpells() {
         gravity_->warn(out);
         meteors_->warn(out);
         waves_->warn(out);
+        if (cityDamage_) {
+            cityDamage_->dangers(out);
+        }
         // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
         for (const CycloneStorm& c : cyclones_->storms()) {
             if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {

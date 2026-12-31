@@ -428,16 +428,27 @@ bool WaveSystem::built(Wave& w, const WaveNumbers& n) {
         float pascals, wx, wy;
     };
     std::vector<Press> on;
+    // The big city's own pieces (docs/design/city-breaking.md): two of the spots it presses on, five steps apart, never the same two.
+    struct CityPress {
+        float x, y, depth, pascals, wx, wy;
+    };
+    std::vector<CityPress> onCity;
+    const bool cityBeat = w.level == 0 && combat_.cityHits().press && time_.steps % 5 == 0;
     const auto press = [&](int ix, int iy, float depth, float ram, float wx, float wy) {
         const CellPos c{static_cast<int>(std::floor(f.middleX(ix))), static_cast<int>(std::floor(f.middleY(iy))), w.level};
         const Entity b = map_.inBounds(c) ? map_.buildingAt(c) : kNoEntity;
-        if (b == kNoEntity) {
+        const bool city = b == kNoEntity && cityBeat && combat_.cityHits().breakable(c);
+        if (b == kNoEntity && !city) {
             return;
         }
         // Its head: how deep it stands, over the height of a wall, and how high its speed would carry it. A shallow sheet only presses on
         // the foot of it.
         const float head = depth - 0.5f * std::min(depth, kWaveStorey) + 0.5f * ram * ram / wave::kG;
         const float pascals = kWaveRho * wave::kG * head * std::min(1.0f, depth / 1.0f);
+        if (city) {
+            onCity.push_back({f.middleX(ix), f.middleY(iy), depth, pascals, wx, wy});
+            return;
+        }
         for (Press& p : on) {
             if (p.thing == b) {
                 if (pascals > p.pascals) {
@@ -470,6 +481,11 @@ bool WaveSystem::built(Wave& w, const WaveNumbers& n) {
     }
     std::sort(on.begin(), on.end(), [](const Press& a, const Press& b) { return a.thing < b.thing; });
     bool gave = false;
+    for (uint32_t k = 0; k < 2 && !onCity.empty(); ++k) {
+        const CityPress& p = onCity[(static_cast<size_t>(time_.steps / 5) * 2 + k) * 7919 % onCity.size()];
+        const float floor = map_.heightAt(p.x, p.y, 0);
+        gave = combat_.cityHits().press(p.x, p.y, 2.0f, n.press * n.force * p.pascals, p.wx, p.wy, floor, floor + p.depth, 3) > 0 || gave;
+    }
     for (const Press& p : on) {
         const HitPoints* hp = reg.valid(p.thing) ? reg.try_get<HitPoints>(p.thing) : nullptr;
         if (hp == nullptr || !reg.all_of<Position, Thing>(p.thing) || flung_.loose(p.thing) || (spares_ != nullptr && (*spares_)(w.caster, p.thing))) {

@@ -4,6 +4,7 @@
 #include "SmokeTest.h"
 
 #include "ArenaShowSubsystem.h"
+#include "CityBreakView.h"
 #include "ColonyHudSubsystem.h"
 #include "DistrictSubsystem.h"
 #include "PawnActor.h"
@@ -17,8 +18,11 @@
 #include "GameFramework/PlayerController.h"
 
 #include "ColonySim/Arena.h"
+#include "ColonySim/CityBreak.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/FastTravel.h"
@@ -219,6 +223,64 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 		}
 		const FDistrictStats& S = District->GetStats();
 		Notes.Add(FString::Printf(TEXT("devtravel_city: %d pieces, rules %.0f ms, drawing %.0f ms, %d models missing"), S.Instances, S.RulesMs, S.DrawMs, S.Missing.Num()));
+	});
+
+	// A house of the city is blown open a street away (docs/design/city-breaking.md): what the sim says goes, goes from the picture.
+	AddPhase(TEXT("devtravel_break"), [=, this]()
+	{
+		colony::Sim* const Here = const_cast<colony::Sim*>(Bridge()->GetSim());
+		const colony::CityDamage* const Damage = Here ? Here->cityDamage() : nullptr;
+		if (!Damage)
+		{
+			Fail(TEXT("devtravel_break: the city can't be broken: data/city/breaking.json"));
+			return;
+		}
+		const colony::Position& Me = Here->things().registry().get<colony::Position>(Here->controlledPawn());
+		const colony::district::Breaking::House* Best = nullptr;
+		double Least = 1.0e9;
+		for (const colony::district::Breaking::House& House : Damage->breaking().houses())
+		{
+			const double Far = FMath::Sqrt(FMath::Square(House.x + Damage->originX() - Me.x) + FMath::Square(House.y + Damage->originY() - Me.y));
+			if (Far > 28.0 && Far < Least && House.ns > 1)
+			{
+				Least = Far;
+				Best = &House;
+			}
+		}
+		if (!Best)
+		{
+			Fail(TEXT("devtravel_break: no house near the square"));
+			return;
+		}
+		const double Turned = FMath::DegreesToRadians(Best->yaw);
+		const double Out = -Best->d * 0.5 - 0.4;  // before its front
+		colony::Explosion Ex;
+		Ex.x = static_cast<float>(Best->x + Damage->originX() - Out * FMath::Sin(Turned));
+		Ex.y = static_cast<float>(Best->y + Damage->originY() + Out * FMath::Cos(Turned));
+		Ex.z = Damage->originZ() + 2.0f;
+		Ex.radius = 4.0f;
+		Ex.damage = 60.0f;
+		Ex.damageType = Here->defs().idOf("DamageTypes", "Bomb");
+		Ex.seed = 7;
+		Here->combat().explode(Ex);
+		const FVector At = Bridge()->SimToWorld(Ex.x, Ex.y, 0) + FVector(0.0, 0.0, 200.0);
+		const FVector Eye = At + FVector(FMath::Sin(Turned), -FMath::Cos(Turned), 0.25) * 1600.0;
+		ViewFrom(Eye, (At - Eye).Rotation());
+	}, 6.0f, 4.0f, [=, this]()
+	{
+		const UCityBreakView* const View = GetWorld()->GetSubsystem<UCityBreakView>();
+		if (!View || View->GetStats().Taken == 0 || View->GetStats().Put == 0)
+		{
+			Fail(TEXT("devtravel_break: nothing of the house was seen to break"));
+			return;
+		}
+		const FCityBreakStats& S = View->GetStats();
+		if (S.Missing > 0)
+		{
+			Fail(FString::Printf(TEXT("devtravel_break: %d models are missing (art step district-art)"), S.Missing));
+		}
+		Notes.Add(FString::Printf(TEXT("devtravel_break: %d steps, %d pieces gone, %d not drawn, %d put, %d bits, %d falls, worst %.1f ms"), S.Ops, S.Taken, S.Lost, S.Put, S.Bits, S.Falls,
+			S.WorstMs));
 	});
 
 	// The stadium (docs/design/arena.md): from a seat low in the stands, pit fighters on the sand, the screens on their match and

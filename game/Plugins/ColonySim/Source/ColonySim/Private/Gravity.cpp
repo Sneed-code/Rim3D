@@ -552,6 +552,19 @@ void GravitySystem::structures() {
         if (spares_ != nullptr && spares_->buildings(w.caster)) {
             continue;
         }
+        if (w.level == 0 && combat_.cityHits().press) {  // the big city's own pieces (docs/design/city-breaking.md): three spots round it, others each time
+            for (uint32_t k = 0; k < 3; ++k) {
+                const uint32_t turn = static_cast<uint32_t>(time_.steps / kWellBeat) * 3u + k;
+                const float a = 2.39996f * static_cast<float>(turn), out = std::min(w.reach, 10.0f) * std::sqrt(chance(turn, 7));
+                const float x = w.x + out * std::cos(a), y = w.y + out * std::sin(a);
+                const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+                if (!map_.inBounds(c)) {
+                    continue;
+                }
+                const float floor = map_.heightAt(x, y, 0);
+                combat_.cityHits().press(x, y, 3.0f, gravity::pullAt(w, x, y, floor + kWellPieceUp).size() * rules_.load, -std::cos(a), -std::sin(a), floor, floor + 12.0f, 2);
+            }
+        }
         const int r = static_cast<int>(std::min(w.reach, 10.0f)) + 1;
         const int mx = static_cast<int>(std::floor(w.x)), my = static_cast<int>(std::floor(w.y));
         for (int level = w.level; level <= w.level + 1 && level < Map::kLevels; ++level) {

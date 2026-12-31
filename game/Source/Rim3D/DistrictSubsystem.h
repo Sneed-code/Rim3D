@@ -7,6 +7,7 @@
 
 namespace colony::district
 {
+struct Instance;
 struct Links;
 struct Output;
 struct Vec2;
@@ -80,6 +81,24 @@ public:
 	/** 0 by day .. 1 after dark, as last turned. */
 	float GetNight() const { return Night; }
 
+	/** What is drawn of the pieces of one name ("DX_Wall@3"), in the order they were placed; null when there are none. For UCityBreakView. */
+	struct FKind
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Drawn;
+		TArray<FVector3f> At;  // their places under the stage, centimetres
+	};
+	const FKind* FindKind(const FString& Name) const { return Kinds.Find(Name); }
+	/** A new, empty lot of pieces of this name under `Under`; with bBroken they take bites. Null when its model is not there. */
+	UInstancedStaticMeshComponent* AddEmpty(const FString& Name, USceneComponent* Under, bool bBroken);
+	FTransform PlaceOf(const colony::district::Instance& I) const;
+	AActor* GetStage() const { return Stage; }
+	/** Lamps within RadiusCm of this place (under the stage) go out, and the cables that hang there are gone. */
+	void PutOut(const FVector& At, double RadiusCm);
+	/** One more lamp that burns indoors, by day too, at this place (under the stage). */
+	void Light(const FVector& At, float Watts, float Kelvin);
+	/** Draws the viewed map's city afresh. */
+	void Redraw() { CityTile = -1; }
+
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool IsTickable() const override { return !IsTemplate(); }
@@ -111,6 +130,7 @@ private:
 	/** Hides the backdrops of tiles whose own drawing stands there. */
 	void FollowBeyonds();
 	UInstancedStaticMeshComponent* AddKind(USceneComponent* Under, UStaticMesh* Mesh, float CullCm, bool bShadow, const TArray<FTransform>& Where, const TArray<float>& Data);
+	void Dress(UInstancedStaticMeshComponent* Component, const FString& Finish, float GroundZ, bool bBroken);
 	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
 	/** Shows the viewed map's city, and takes it away when another map is viewed. */
 	void FollowMap();
@@ -130,6 +150,18 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
 
+	struct FCable
+	{
+		FVector A = FVector::ZeroVector;
+		FVector B = FVector::ZeroVector;
+		int32 First = 0;
+		int32 Num = 0;
+	};
+	TMap<FString, FKind> Kinds;
+	TArray<FCable> Cables;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> CableParts;
+	FVector2D DrawnFocus = FVector2D::ZeroVector;
+	FVector DrawnOrigin = FVector::ZeroVector;
 	TArray<FLamp> Lamps;
 	TArray<FBeyond> Beyonds;
 	TArray<FDistrictSeat> Seats;

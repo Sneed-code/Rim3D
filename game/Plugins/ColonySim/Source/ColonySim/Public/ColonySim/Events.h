@@ -346,6 +346,8 @@ enum class EventType : uint8_t {
     MeleeParried,  // a blow met by a timed parry (docs/design/parry.md), just before its MeleeHit ("parried", or "hit" when only softened): `thing` who
                    // parried, `target` whose blow, `def` and `stuff` the parrying weapon, `struckDef` and `struckStuff` the weapon (or the body)
                    // it met, (x, y, z) where they met, `amount` the damage kept off, `count` 1 if the blow was too strong and only softened
+    CityBroke,  // something of the big city broke at (x, y, z) (docs/design/city-breaking.md): `message` what it is made of (data/city/breaking.json
+                // "made"), `amount` how wide it flies; "topple" (`amount` metres tall), "falls" (part of a house gives way) or "down" (it lies; `count` hurt)
 };
 
 // What stopped a projectile (ProjectileHit).

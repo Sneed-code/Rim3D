@@ -290,6 +290,7 @@ void MeteorSystem::fly(MeteorFall& m, const Blow& blow, Rng& rng) {
     const float go = held ? whole * t : whole + (m.age >= m.fall ? 40.0f : 0.0f);  // a hollow since it was called: on to the bottom of it
     Spot was{x0, y0, z0, 0};
     float smashed = -10.0f;
+    const bool city = combat_.cityHits().ray && !sparesBuilt(m);
     for (float gone = 0.0f; gone < go;) {
         gone = std::min(go, gone + kMeteorStride);
         Spot now{x0 + m.dirX * gone, y0 + m.dirY * gone, z0 + m.dirZ * gone, 0};
@@ -310,6 +311,10 @@ void MeteorSystem::fly(MeteorFall& m, const Blow& blow, Rng& rng) {
             now.z = std::max(now.z, map_.landHeight(now.x, now.y));
             strike(m, blow, now, true, rng);
             return;
+        }
+        // Through a house of the big city, however tall (docs/design/city-breaking.md).
+        if (float on = 0.0f; city && combat_.cityHits().ray(was.x, was.y, was.z, now.x, now.y, now.z, on)) {
+            combat_.cityHits().hit(was.x + (now.x - was.x) * on, was.y + (now.y - was.y) * on, was.z + (now.z - was.z) * on, m.dirX, m.dirY, m.dirZ, rules_.coreHits);
         }
         const float ground = map_.heightAt(now.x, now.y, 0);
         for (int level = Map::kLevels - 1; level >= 0; --level) {
@@ -635,6 +640,9 @@ void MeteorSystem::strike(MeteorFall& m, const Blow& blow, const Spot& at, bool 
                 combat_.hurtPlant(c, plants_.maxHitPoints(c), at.x, at.y);
             }
         });
+        if (at.level == 0 && combat_.cityHits().blast && !sparesBuilt(m)) {
+            combat_.cityHits().blast(at.x, at.y, at.z + 0.6f, core, rules_.coreHits, rules_.coreHits, 0.2f);
+        }
         std::sort(built.begin(), built.end());
         built.erase(std::unique(built.begin(), built.end(), [](const auto& l, const auto& r) { return l.first == r.first; }), built.end());
         for (const auto& [e, d] : built) {

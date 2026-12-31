@@ -596,6 +596,14 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     out.originX = static_cast<float>(ox);
     out.originY = static_cast<float>(oy);
 
+    std::string breakText;
+    std::string breakWhy;
+    district::BreakRules breaks;
+    if (cityGroundRead(defs.dataRoot() + "/city/breaking.json", breakText) && district::readBreaking(breakText, breaks, breakWhy)) {
+        out.breaking = std::make_shared<district::Breaking>();
+        out.breaking->set(city, book, how, breaks);
+    }
+
     // ---- Paving, and every solid shape ---------------------------------------------------------------------------------
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {

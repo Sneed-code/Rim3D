@@ -113,6 +113,10 @@ public:
     // Replaces the building's plates (an empty list takes them away), and works out the cells around them again for `map`
     // (also the map's too tight steps between trunks, Map::tightSteps).
     void set(Entity building, std::vector<SolidPlate> plates, Map& map);
+    // Takes away the plates of `building` that lie just where one of these does, and gives them; or puts some more to it. Only what is round them is
+    // worked out again, so a building of tens of thousands of plates (the big city) can lose one.
+    std::vector<SolidPlate> take(Entity building, const std::vector<SolidPlate>& like, Map& map);
+    void give(Entity building, const std::vector<SolidPlate>& plates, Map& map);
     void clear(Entity building, Map& map) { set(building, {}, map); }
     // The cell can be walked now or can't any more: a spot beside a plate keeps clear of walls, so the spots around it change.
     void walkableChanged(CellPos c, const Map& map);

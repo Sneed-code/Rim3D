@@ -468,6 +468,19 @@ void CycloneSystem::structures(int beat) {
         Entity thing;
         float over;
     };
+    if (combat_.cityHits().press && beat % 6 == 0) {  // the big city's own pieces, one spot of each storm at a time
+        for (const CycloneStorm& c : storms_) {
+            if (c.wait > 0) {
+                continue;
+            }
+            const float a = 2.39996f * static_cast<float>(beat) + 0.7f * static_cast<float>(entt::to_integral(c.caster) % 9u) + c.x * 0.31f + c.y * 0.17f;
+            const float out = c.core * (0.3f + 0.9f * chance(static_cast<uint32_t>(beat), 4));
+            const float x = c.x + out * std::cos(a), y = c.y + out * std::sin(a);
+            const CycloneWind w = windAt(x, y, 4.0f);
+            const float v = std::max(1.0f, w.speed()), floor = map_.heightAt(std::clamp(x, 0.5f, static_cast<float>(map_.width()) - 0.5f), std::clamp(y, 0.5f, static_cast<float>(map_.height()) - 0.5f), 0);
+            combat_.cityHits().press(x, y, std::max(3.0f, c.core * 0.5f), cyclonePressure(w), w.x / v, w.y / v, floor, floor + 40.0f, rules_.breaks);
+        }
+    }
     std::vector<Due> due;
     std::vector<Entity> glass;
     for (const auto [e, foot, at, hp] : reg.view<const Footprint, const Position, const HitPoints>().each()) {

@@ -20,6 +20,7 @@
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -423,6 +424,42 @@ namespace
 	"};\n" \
 	"FDistrictNoise Noise;\n"
 
+	/**
+	 * What is bitten out of a broken piece (docs/design/city-breaking.md): its instance carries the bites after its other numbers, two threes each: the
+	 * middle, and how far it reaches along each axis (the first below 0: a box, else a ragged ball), in the piece's own metres. 1 stands, 0 is gone.
+	 * Only the "_BR" instances are masked; in the others nothing asks for this, so it costs nothing.
+	 */
+	const TCHAR* const DistrictArtBiteCode = TEXT(
+		DISTRICT_ART_NOISE
+		"float3 p = Own / 100.0;\n"
+		"float ragged = 0.5 * (Noise.Rough(p * 3.4) - 0.5);\n"
+		"float3 at[6] = {A0, A1, A2, A3, A4, A5}; float3 size[6] = {S0, S1, S2, S3, S4, S5};\n"
+		"float least = 9.0;\n"
+		"for (int k = 0; k < 6; k++) {\n"
+		"  if (abs(size[k].x) < 0.001) { continue; }\n"
+		"  float3 d = (p - at[k]) / abs(size[k]); float3 b = abs(d);\n"
+		"  least = min(least, size[k].x > 0.0 ? length(d) + ragged : max(b.x, max(b.y, b.z)));\n"
+		"}\n"
+		"return least < 1.0 ? 0.0 : 1.0;\n");
+
+	UMaterialExpressionCustom* DistrictArtBites(UMaterial* Material)
+	{
+		FDistrictArtCode Code(Material, TEXT("What is bitten out"), DistrictArtBiteCode, 1200);
+		Code.Node->OutputType = CMOT_Float1;
+		Code.Add(TEXT("Own"), DistrictArtNode<UMaterialExpressionLocalPosition>(Material, -1000, Code.Row));
+		for (int32 I = 0; I < DistrictShared::MostBites; ++I)
+		{
+			for (int32 Half = 0; Half < 2; ++Half)
+			{
+				auto* From = DistrictArtNode<UMaterialExpressionPerInstanceCustomData3Vector>(Material, -1000, Code.Row);
+				From->DataIndex = static_cast<uint32>(DistrictShared::PlainFloats + I * 6 + Half * 3);
+				From->ConstDefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+				Code.Add(*FString::Printf(TEXT("%s%d"), Half == 0 ? TEXT("A") : TEXT("S"), I), From);
+			}
+		}
+		return Code.Node;
+	}
+
 	const TCHAR* const DistrictArtSurfaceCode = TEXT(
 		DISTRICT_ART_NOISE
 		"float3 p = Position / 100.0;\n"
@@ -670,6 +707,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutMetal"), MP_Metallic);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutNormal"), MP_Normal);
+		UMaterialEditingLibrary::ConnectMaterialProperty(DistrictArtBites(Material), TEXT(""), MP_OpacityMask);
 		return Material;
 	}
 
@@ -810,9 +848,22 @@ namespace
 		"}\n"
 		// Paper lanterns: brightest round the bulb, dark ribs.
 		"else if (Paper > 0.5) { shade = lerp(1.25, 0.35, saturate(abs(UV.y - 0.48) / 0.55)) * lerp(0.45, 1.0, saturate(abs(sin(UV.y * 40.8)) / 0.35)); }\n"
+		// Smashed (the breaking says so with a light below 0): most of the pane is out, a dark room behind it, and shards hold on in the frame.
+		"float shine = 0.0;\n"
+		"if (Lit < -0.5) {\n"
+		"  on = 0.0; base = float3(0.012, 0.012, 0.014); shine = 0.8;\n"
+		"  if (Cells > 0.5 || (Paper > 4.5 && Paper < 5.5) || Paper > 6.5) {\n"
+		"    float2 q = float2(dot(p, cross(face, float3(0, 0, 1))), p.z) * 5.5; float first = 9.0; float second = 9.0; float which = 0.0;\n"
+		"    for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) {\n"
+		"      float2 c = floor(q) + float2(i, j); float2 d = c + float2(Noise.Hash(float3(c, 5.0)), Noise.Hash(float3(c, 9.0))) - q; float far = length(d);\n"
+		"      if (far < first) { second = first; first = far; which = Noise.Hash(float3(c, 21.0)); } else { second = min(second, far); }\n"
+		"    } }\n"
+		"    if (which < 0.3) { base = second - first < 0.05 ? float3(0.5, 0.58, 0.56) : float3(0.05, 0.06, 0.06); shine = 0.08; }\n"
+		"  }\n"
+		"}\n"
 		"OutBase = base;\n"
-		"OutRough = Paper > 4.5 && (Paper < 5.5 || Paper > 6.5) ? 0.05 + 0.3 * film : (Cells > 0.5 ? 0.12 : 0.25);\n"
-		"return hue * Vertex.rgb * Strength * on * shade * bright * (Lit > 1.5 ? 1.0 : Night);\n");
+		"OutRough = shine > 0.0 ? shine : Paper > 4.5 && (Paper < 5.5 || Paper > 6.5) ? 0.05 + 0.3 * film : (Cells > 0.5 ? 0.12 : 0.25);\n"
+		"return hue * Vertex.rgb * Strength * on * shade * max(bright, 0.0) * (Lit > 1.5 ? 1.0 : Night);\n");
 
 	UMaterial* DistrictArtGlowMaster()
 	{
@@ -851,6 +902,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutBase"), MP_BaseColor);
 		DistrictArtGlow(Material, Code.Node, TEXT("return"));
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(DistrictArtBites(Material), TEXT(""), MP_OpacityMask);
 		return Material;
 	}
 
@@ -938,12 +990,12 @@ namespace
 		"OutRough = lerp(Rough, o.g, HasOrm);\n"
 		"OutMetal = lerp(0.0, o.b, HasMetal);\n"
 		"OutMask = d.a;\n"
-		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * min(Lit, 1.0) * (Lit > 1.5 ? 1.0 : Night);\n"
+		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * clamp(Lit, 0.0, 1.0) * (Lit > 1.5 ? 1.0 : Night);\n"
 		"if (Rows > 0.5) {\n"
 		"  float3 cell = float3(floor(UV.x * 25.6), floor((Position.z / 100.0 - GroundZ - 0.6) / 3.0), floor(Seed * 97.0));\n"
 		"  float room = frac(sin(dot(cell, float3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
 		"  float3 lamp = lerp(float3(1.0, 0.5, 0.2), float3(1.0, 0.74, 0.46), frac(room * 31.7));\n"
-		"  OutGlow = lamp * step(room, 0.2) * o.b * (0.25 + 9.0 * dot(d.rgb, 0.333)) * Glow * min(Lit, 1.0) * (Lit > 1.5 ? 1.0 : Night);\n"
+		"  OutGlow = lamp * step(room, 0.2) * o.b * (0.25 + 9.0 * dot(d.rgb, 0.333)) * Glow * clamp(Lit, 0.0, 1.0) * (Lit > 1.5 ? 1.0 : Night);\n"
 		"  OutMetal = 0.0;\n"
 		"}\n"
 		"return lerp(Colour.rgb, d.rgb, HasDiff) * Vertex.rgb * (0.88 + 0.24 * frac(Seed * 7.31));\n");
@@ -992,6 +1044,10 @@ namespace
 		{
 			UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutMask"), MP_OpacityMask);
 		}
+		else
+		{
+			UMaterialEditingLibrary::ConnectMaterialProperty(DistrictArtBites(Material), TEXT(""), MP_OpacityMask);
+		}
 		DistrictArtGlow(Material, Code.Node, TEXT("OutGlow"));
 		return Material;
 	}
@@ -1023,7 +1079,7 @@ namespace
 		"live = stuck > 0.9988 ? float3(0.0, 0.0, 0.0) : stuck < 0.0004 ? float3(1.0, 0.1, 0.05) : live;\n"
 		"float dirt = saturate(1.7 * Noise.Value(float3(UV * float2(46.0, 5.0), 1.0)) + 0.8 * Noise.Value(float3(UV * 21.0, 7.0)) - 1.25);\n"
 		"live *= tone * lerp(1.0, dot_, fine) * (1.0 - 0.45 * dirt);\n"
-		"OutGlow = lerp(still, live, LiveOn) * Glow * min(Lit, 1.0) * lerp(Lit > 1.5 ? 1.0 : Day, 1.0, Night);\n"
+		"OutGlow = lerp(still, live, LiveOn) * Glow * clamp(Lit, 0.0, 1.0) * lerp(Lit > 1.5 ? 1.0 : Day, 1.0, Night);\n"
 		"return d.rgb * Vertex.rgb;\n");
 
 	UMaterial* DistrictArtScreenMaster(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal)
@@ -1161,7 +1217,7 @@ namespace
 			return Made;
 		}
 
-		UMaterialInstanceConstant* Instance(const FString& Slot, UMaterial* Master)
+		UMaterialInstanceConstant* Instance(const FString& Slot, UMaterialInterface* Master)
 		{
 			IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 			UMaterialInstanceConstantFactoryNew* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
@@ -1406,6 +1462,28 @@ namespace
 		return Out;
 	}
 
+	/** The same material for a piece with bites out of it: cut away, and seen from behind too. */
+	void DistrictArtBroken(FDistrictArtLook& Look, const FString& Slot, UMaterialInstanceConstant* Whole)
+	{
+		const UMaterial* const Master = Whole ? Whole->GetMaterial() : nullptr;
+		if (!Master || (Master != Look.Surface && Master != Look.Glow && Master != Look.Photo))
+		{
+			return;  // glass, leaves and nets have holes of their own already
+		}
+		UMaterialInstanceConstant* const Out = Look.Instance(Slot + TEXT("_BR"), Whole);
+		if (!Out)
+		{
+			++Look.Failures;
+			return;
+		}
+		Out->BasePropertyOverrides.bOverride_BlendMode = true;
+		Out->BasePropertyOverrides.BlendMode = BLEND_Masked;
+		Out->BasePropertyOverrides.bOverride_TwoSided = true;
+		Out->BasePropertyOverrides.TwoSided = true;
+		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
+		Look.Failures += DistrictArtSave(Out) ? 0 : 1;
+	}
+
 	bool DistrictArtMesh(FDistrictArtLook& Look, const FString& Name, bool bNanite, const FString& Folder, const TMap<FString, UMaterialInstanceConstant*>& Made)
 	{
 		const FString PackageName = FString(DistrictArtFolder) / TEXT("Meshes") / Name;
@@ -1574,6 +1652,10 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 			Made.Add(Slot, DistrictArtPhotoSlot(Look, Slot, *Pair.Value->AsObject(), Borrowed));
 		}
 		MakeAll(*Root->GetObjectField(TEXT("pieces")), Borrowed);
+	}
+	for (const TPair<FString, UMaterialInstanceConstant*>& Pair : Made)
+	{
+		DistrictArtBroken(Look, Pair.Key, Pair.Value);
 	}
 	UE_LOG(LogDistrictArt, Display, TEXT("District kit: %d meshes, %d materials, %d textures in %.0f s, %d failures"), Meshes, Made.Num(), Look.Textures.Num(),
 		FPlatformTime::Seconds() - Start, Look.Failures);

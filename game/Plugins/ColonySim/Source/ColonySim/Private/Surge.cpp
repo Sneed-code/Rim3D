@@ -314,6 +314,12 @@ void SurgeSystem::ground(Surge& s, const SurgeNumbers& n, float r0, float r1, Rn
     entt::registry& reg = things_.registry();
     const int r = static_cast<int>(r1) + 2;
     const int mx = static_cast<int>(std::floor(s.x)), my = static_cast<int>(std::floor(s.y));
+    // The big city's own pieces (docs/design/city-breaking.md): four spots of its walls the front comes to in this step.
+    struct CityFront {
+        float x, y, pascals, wx, wy, floor;
+    };
+    std::vector<CityFront> onCity;
+    const bool city = s.level == 0 && n.load > 0.0f && combat_.cityHits().press && (spares_ == nullptr || !spares_->buildings(s.caster));
     for (int cy = my - r; cy <= my + r; ++cy) {
         for (int cx = mx - r; cx <= mx + r; ++cx) {
             const CellPos c{cx, cy, s.level};
@@ -329,6 +335,12 @@ void SurgeSystem::ground(Surge& s, const SurgeNumbers& n, float r0, float r1, Rn
             const float x = s.x + ox, y = s.y + oy;
             const float floor = map_.heightAt(x, y, s.level);
             const Entity building = map_.buildingAt(c);
+            if (city && building == kNoEntity && combat_.cityHits().breakable(c)) {
+                const float ux = d > 0.05f ? ox / d : s.dx, uy = d > 0.05f ? oy / d : s.dy;
+                if (reaches(s, x - 1.3f * ux, y - 1.3f * uy, floor + 0.6f, kNoEntity)) {
+                    onCity.push_back({x, y, n.load * force, ux, uy, floor});
+                }
+            }
             if (!reaches(s, x, y, floor + 0.6f, building)) {
                 continue;
             }
@@ -368,6 +380,10 @@ void SurgeSystem::ground(Surge& s, const SurgeNumbers& n, float r0, float r1, Rn
                 fire_.ignite(c, n.ignite * (0.5f + 0.5f * force) * (0.7f + 0.6f * rng.unit()));
             }
         }
+    }
+    for (size_t k = 0; k < std::min<size_t>(4, onCity.size()); ++k) {
+        const CityFront& p = onCity[(k * onCity.size() / 4 + static_cast<size_t>(s.age) * 7) % onCity.size()];
+        combat_.cityHits().press(p.x, p.y, 2.5f, p.pascals, p.wx, p.wy, p.floor, p.floor + 9.0f, 3);
     }
 }
 

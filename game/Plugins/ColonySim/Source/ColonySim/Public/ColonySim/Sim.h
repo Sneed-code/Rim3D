@@ -140,6 +140,7 @@ class EggLaying;
 struct Town;
 struct TownLost;
 class ArenaSystem;
+class CityDamage;
 class CityLife;
 class LandingSystem;
 class AirTraffic;
@@ -873,6 +874,9 @@ public:
     ArenaSystem& arena() { return *arena_; }
     const ArenaSystem& arena() const { return *arena_; }
     // Who works and lives in the big city's rooms, and its garrison (docs/design/city-rooms.md, garrison.md).
+    // How the big city on this map is broken (docs/design/city-breaking.md); null on every other map.
+    CityDamage* cityDamage() { return cityDamage_.get(); }
+    const CityDamage* cityDamage() const { return cityDamage_.get(); }
     CityLife& cityLife() { return *cityLife_; }
     const CityLife& cityLife() const { return *cityLife_; }
     // The big city's children (docs/design/town-children.md); null on every other map.
@@ -1714,6 +1718,7 @@ private:
     std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
+    std::unique_ptr<CityDamage> cityDamage_;
     std::unique_ptr<CityLife> cityLife_;
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade

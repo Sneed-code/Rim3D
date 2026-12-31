@@ -494,6 +494,16 @@ public:
     // kill feed credits the last one with a death (Sim::creditKills, docs/design/kill-feed.md). Changes nothing else.
     void setHarmHook(std::function<void(Entity, Entity)> hook) { harmHook_ = std::move(hook); }
     // Called at the end of every explosion that does damage (knock-overs, solids.md).
+    // The big city, whose pieces are no things of the game (CityDamage.h).
+    struct CityHits {
+        std::function<bool(CellPos)> breakable;
+        std::function<bool(float ax, float ay, float az, float bx, float by, float bz, float& t)> ray;
+        std::function<int(float x, float y, float z, float dx, float dy, float dz, float amount)> hit;
+        std::function<void(float x, float y, float z, float radius, float walls, float things, float edge)> blast;
+        std::function<int(float x, float y, float radius, float pascals, float dirX, float dirY, float low, float high, int most)> press;
+    };
+    void setCityHits(CityHits hits) { city_ = std::move(hits); }
+    const CityHits& cityHits() const { return city_; }
     void setBlastHook(std::function<void(const Explosion&)> hook) { blastHook_ = std::move(hook); }
     void noteHarm(Entity victim, Entity by) const {
         if (harmHook_ && by != kNoEntity && by != victim) {
@@ -1006,6 +1016,7 @@ private:
     std::function<void(Entity, Entity)> hurtHook_;
     std::function<void(Entity, Entity)> harmHook_;
     std::function<void(const Explosion&)> blastHook_;
+    CityHits city_;
     std::function<float(Entity)> bodySize_;
     std::function<bool(Entity)> ownTurn_;
     // A def's `race.bodyRadiusM` (0: none), by DefId value, read once (bodies meeting ask it often). -1: not read yet.

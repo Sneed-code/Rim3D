@@ -10,4 +10,8 @@ namespace DistrictShared
 	inline const TCHAR* const NightPath = TEXT("/Game/Rim3D/Generated/District/Materials/MPC_District.MPC_District");
 	/** 0 by day .. 1 after dark: every lit window, lamp and sign of the city glows by it. */
 	inline const FName NightParam(TEXT("Night"));
+	/** Numbers each piece carries: seed, style, lit, tone, wear; a broken one also its bites, two threes each (city-breaking.md). */
+	inline constexpr int32 PlainFloats = 5;
+	inline constexpr int32 MostBites = 6;
+	inline constexpr int32 BrokenFloats = PlainFloats + MostBites * 6;
 }
