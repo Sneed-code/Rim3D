@@ -18,12 +18,14 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
+#include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
@@ -1058,6 +1060,137 @@ namespace
 		return Material;
 	}
 
+	// The tower centre's screens (docs/design/city-layers.md): each goes through the eight adverts of its sheet by its own order and clock, and every
+	// advert moves in its own way: rain, spotlights, steam, bubbles, a gleam along the metal. All of it is worked out here from the picture, so a
+	// screen costs no film and no live picture. Too far off to see it, it only shows the picture. Bend shifts what is looked up, Light works on what
+	// was found; A is the picture's number, eight more on the standing sheet. The Concord's own notices (from Calm on) only get a slow gleam.
+	// tools/citygen/district/advert_view.py shows this very code without Unreal.
+	const TCHAR* const DistrictArtAdvertCode = TEXT(
+		DISTRICT_ART_NOISE
+		"struct FDistrictAdvert {\n"
+		"  float2 Bend(float A, float2 At, float S, float2 N) {\n"
+		"    float right = smoothstep(0.42, 0.6, At.x);\n"
+		"    if (A == 0.0) { return At + (N - 0.5) * float2(0.012, 0.02) * right * smoothstep(0.55, 0.8, At.y); }\n"
+		"    if (A == 2.0) { return At + float2(0.0, 0.004 * sin(S * 1.3)) * right * step(At.y, 0.62); }\n"
+		"    if (A == 9.0) { return At + (N - 0.5) * 0.02 * smoothstep(0.55, 0.68, At.x) * smoothstep(0.55, 0.3, At.y) * smoothstep(0.1, 0.2, At.y); }\n"
+		"    if (A == 11.0) { return At + (N - 0.5) * float2(0.05, 0.03) * smoothstep(0.34, 0.44, At.y) * smoothstep(0.6, 0.52, At.y) * smoothstep(0.04, 0.2, abs(At.x - 0.53)); }\n"
+		"    if (A == 12.0) { return At + float2(0.012 * (step(0.93, frac(S * 0.47)) * (N.x - 0.5) * 4.0), 0.0); }\n"
+		"    return At;\n"
+		"  }\n"
+		"  float3 Light(float A, float3 C, float2 At, float S, float2 N, float R) {\n"
+		"    float bright = max(C.r, max(C.g, C.b));\n"
+		"    float right = smoothstep(0.42, 0.56, At.x);\n"
+		"    float sweep = frac(S * 0.16) * 2.4 - 0.7;\n"
+		"    float gleam = exp(-pow((At.x + At.y * 0.35 - sweep) * 9.0, 2.0));\n"
+		"    if (A == 0.0) { return C * (1.0 + 1.8 * gleam * right * smoothstep(0.05, 0.35, bright)); }\n"
+		"    if (A == 1.0) {\n"
+		"      float2 d = (At - float2(0.65, 0.4)) * float2(1.8, 1.0); float turn = atan2(d.y, d.x) - S * 0.9;\n"
+		"      float ray = pow(0.5 + 0.5 * cos(turn * 3.0), 10.0) * smoothstep(0.42, 0.34, length(d)) * smoothstep(0.76, 0.7, At.x);\n"
+		"      return C * (0.9 + 2.2 * ray * smoothstep(0.03, 0.3, bright)); }\n"
+		"    if (A == 2.0) { return C * (1.0 + 1.5 * gleam * right * step(At.y, 0.62) + 2.5 * pow(N.x, 6.0) * step(0.55, At.y) * right * step(C.r, C.b)); }\n"
+		"    if (A == 3.0 || A == 4.0) {\n"
+		"      float rain = step(0.985, frac(sin(floor(At.x * 260.0 + At.y * 30.0) * 12.99) * 437.58 + At.y * 1.3 - S * 1.7)) * right;\n"
+		"      float strike = A == 3.0 ? step(0.8, frac(S * 0.31)) * step(0.4, frac(S * 9.0)) * smoothstep(0.75, 0.1, At.y) * right : 0.0;\n"
+		"      float beacon = A == 4.0 ? smoothstep(0.06, 0.3, C.r - C.g * 1.6) * smoothstep(0.45, 0.25, At.y) * right * (0.5 + 0.5 * sin(S * 3.6)) : 0.0;\n"
+		"      return C * (1.0 + 2.4 * strike + 2.6 * beacon) + float3(0.05, 0.06, 0.09) * rain; }\n"
+		"    if (A == 5.0) {\n"
+		"      float beam = 0.0;\n"
+		"      for (int i = 0; i < 3; ++i) {\n"
+		"        float2 d = At - float2(0.47 + 0.09 * float(i), 0.2); float lean = 0.55 * sin(S * (0.9 + 0.23 * float(i)) + 2.1 * float(i));\n"
+		"        beam += smoothstep(0.05, 0.0, abs(d.x - lean * d.y) - 0.05 * d.y) * smoothstep(0.0, 0.05, d.y) * smoothstep(0.45, 0.1, d.y); }\n"
+		"      float flash = step(0.9985, R) * right * step(0.15, At.y) * step(At.y, 0.6);\n"
+		"      return C * (0.85 + 1.1 * beam) + float3(0.09, 0.012, 0.015) * beam + float3(0.9, 0.95, 1.0) * flash * smoothstep(0.5, 0.1, length(frac(At * float2(1024.0, 512.0) / 6.0) - 0.5)); }\n"
+		"    if (A == 8.0) { return C * (1.0 + 1.3 * gleam * smoothstep(0.55, 0.45, At.x) * smoothstep(0.24, 0.32, At.y) * smoothstep(0.62, 0.5, At.y)); }\n"
+		"    if (A == 9.0) {\n"
+		"      float lamp = smoothstep(0.1, 0.5, C.r - C.g * 2.0) * step(At.y, 0.3);\n"
+		"      float steam = N.y * N.y * smoothstep(0.24, 0.0, abs(At.x - 0.66 - 0.05 * sin(At.y * 14.0 - S))) * smoothstep(0.52, 0.42, At.y) * smoothstep(0.1, 0.3, At.y);\n"
+		"      return C * (1.0 + 0.7 * lamp * sin(S * 2.0 + At.x * 20.0)) + float3(0.2, 0.17, 0.17) * steam; }\n"
+		"    if (A == 10.0) {\n"
+		"      float inside_ = smoothstep(0.14, 0.12, abs(At.x - 0.505)) * smoothstep(0.17, 0.19, At.y) * smoothstep(0.48, 0.46, At.y);\n"
+		"      float2 cell = float2(floor(At.x * 60.0), 0.0); float lane = frac(sin(cell.x * 78.23) * 437.58);\n"
+		"      float2 b = float2(frac(At.x * 60.0) - 0.5, (frac(At.y * 6.0 + S * (0.5 + 0.7 * lane) + lane * 7.0) - 0.5) * 17.0);\n"
+		"      return C * (1.0 + 0.35 * gleam) + float3(0.9, 0.6, 0.2) * inside_ * smoothstep(0.32, 0.18, length(b)) * step(0.35, lane); }\n"
+		"    if (A == 11.0) { return C * (1.0 + 0.16 * sin(S * 0.9)); }\n"
+		"    if (A == 12.0) {\n"
+		"      float beat = pow(1.0 - frac(S * 2.1), 3.0); float above = step(At.y, 0.55); float pink = smoothstep(0.05, 0.4, C.r - C.g * 2.0);\n"
+		"      float name = step(0.68, At.y) * step(At.y, 0.8) * (step(0.12, frac(S * 0.37)) + step(0.5, frac(S * 11.0)) * step(frac(S * 0.37), 0.12));\n"
+		"      return C * lerp(1.0, 0.75 + 1.5 * beat * pink + 0.5 * beat, above) * lerp(1.0, 0.25 + 0.75 * name, step(0.68, At.y) * step(At.y, 0.8)); }\n"
+		"    return C * (1.0 + 0.35 * exp(-pow((At.x + At.y * 0.35 - frac(S * 0.08) * 2.4 + 0.7) * 6.0, 2.0)));\n"
+		"  }\n"
+		"};\n"
+		"FDistrictAdvert Advert;\n"
+		"float2 dx = ddx(UV); float2 dy = ddy(UV);\n"
+		"float2 grid = float2(Cols, Rows);\n"
+		"float own = frac(Seed * 97.0);\n"
+		"float2 size = Hold < 0.5 ? float2(4096.0, 128.0) : 2048.0 / grid;\n"
+		"float2 lamp = UV * size * 0.5;\n"
+		"float wide = max(max(abs(dx.x), abs(dy.x)), max(abs(dx.y), abs(dy.y)));\n"
+		"float3 c;\n"
+		"if (Hold < 0.5) {\n"
+		"  float2 at = float2(UV.x * 0.3 + T * 0.012 + own, (floor(own * 1.999) + clamp(UV.y, 0.02, 0.98)) / Rows);\n"
+		"  lamp = UV * float2(614.0, 64.0);\n"
+		"  c = Texture2DSampleGrad(Sheet, SheetSampler, at, dx * float2(0.3, 0.5), dy * float2(0.3, 0.5)).rgb;\n"
+		"} else {\n"
+		"  float total = Cols * Rows;\n"
+		"  float turn = T / Hold + Seed * 977.0;\n"
+		"  float n = floor(turn); float s = frac(turn) * Hold;\n"
+		"  float odd = 1.0 + 2.0 * floor(own * 3.999);\n"
+		"  float now = fmod(n * odd + floor(own * 7.999), total);\n"
+		"  float2 block = floor(UV * float2(9.0, 9.0 * grid.x / grid.y));\n"
+		"  float order = own < 0.4 ? UV.y : own < 0.7 ? Noise.Hash(float3(block, 3.0)) : UV.x;\n"
+		"  float part = now < Calm ? step(order * 0.6, s) : smoothstep(0.0, 1.2, s);\n"
+		"  float before = fmod(now - odd + total, total);\n"
+		"  float pick = part > Noise.Hash(float3(floor(lamp), 1.0)) ? now : before;\n"
+		"  float a = pick + (Cols > 3.0 ? 8.0 : 0.0);\n"
+		"  float2 at = UV; float clock = T + own * 50.0; float2 wave = float2(0.5, 0.5);\n"
+		"  float close = step(wide, 0.02);\n"
+		"  if (close > 0.5) {\n"
+		"    wave = float2(Noise.Value(float3(at * 7.0 + float2(0.0, clock * 0.5), clock * 0.3)), Noise.Value(float3(at * 11.0 + float2(3.0, clock * 0.8), clock * 0.4)));\n"
+		"    at = Advert.Bend(a, at, clock, wave);\n"
+		"  }\n"
+		"  float2 rim = 1.5 * grid / 2048.0;\n"
+		"  float2 cell = float2(fmod(pick, Cols), floor(pick / Cols));\n"
+		"  c = Texture2DSampleGrad(Sheet, SheetSampler, (cell + clamp(at, rim, 1.0 - rim)) / grid, dx / grid, dy / grid).rgb;\n"
+		"  if (close > 0.5) { c = Advert.Light(a, c, UV, clock, wave, Noise.Hash(float3(floor(lamp / 3.0), floor(clock * 7.0)))); }\n"
+		"}\n"
+		"float fine = saturate(1.5 - 2.4 * max(max(abs(dx.x), abs(dy.x)) * size.x, max(abs(dx.y), abs(dy.y)) * size.y) * 0.5);\n"
+		"float2 in_ = abs(frac(lamp) - 0.5);\n"
+		"c *= lerp(1.0, 1.5 * (1.0 - smoothstep(0.26, 0.5, length(in_))), fine);\n"
+		"float2 module = floor(lamp / 32.0);\n"
+		"c *= lerp(0.9, 1.05, Noise.Hash(float3(module, 3.0)));\n"
+		"OutGlow = c * Glow * min(Lit, 1.0) * lerp(Lit > 1.5 ? 1.0 : Day, 1.0, Night);\n"
+		"return float3(0.008, 0.008, 0.01);\n");
+
+	UMaterial* DistrictArtAdvertMaster(UTexture2D* Diff)
+	{
+		UMaterial* Material = DistrictArtMaster(TEXT("M_DistrictAdvert"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		FDistrictArtCode Code(Material, TEXT("District advert"), DistrictArtAdvertCode, -900);
+		Code.Add(TEXT("UV"), DistrictArtNode<UMaterialExpressionTextureCoordinate>(Material, -1000, Code.Row));
+		Code.Add(TEXT("T"), DistrictArtNode<UMaterialExpressionTime>(Material, -1000, Code.Row));
+		Code.Texture(TEXT("Sheet"), Diff, SAMPLERTYPE_Color);
+		Code.Scalar(TEXT("Cols"), 2.0f);
+		Code.Scalar(TEXT("Rows"), 4.0f);
+		Code.Scalar(TEXT("Calm"), 8.0f);
+		Code.Scalar(TEXT("Hold"), 9.0f);
+		Code.Night();
+		Code.Scalar(TEXT("Day"), 4.0f);
+		Code.Scalar(TEXT("Glow"), 1.0f);
+		Code.Data(TEXT("Seed"), 0, 0.5f);
+		Code.Data(TEXT("Lit"), 2, 1.0f);
+		Code.Output(TEXT("OutGlow"), CMOT_Float3);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		DistrictArtGlow(Material, Code.Node, TEXT("OutGlow"));
+		auto* Smooth = DistrictArtNode<UMaterialExpressionConstant>(Material, -400, 300);
+		Smooth->R = 0.22f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Smooth, TEXT(""), MP_Roughness);
+		return Material;
+	}
+
 	// Thin pressed glass over a lamp's mirror. Dithered, not translucent: Nanite pieces cannot carry translucent parts, and the frames' smoothing
 	// turns the dither into clear glass. Nearly nothing from the front, a shine from the side.
 	const TCHAR* const DistrictArtGlassCode = TEXT(
@@ -1117,6 +1250,7 @@ namespace
 		UMaterial* Photo = nullptr;
 		UMaterial* PhotoCut = nullptr;
 		UMaterial* Screen = nullptr;
+		UMaterial* Advert = nullptr;
 		int32 Failures = 0;
 
 		UTexture2D* Texture(const FString& Scan, const TCHAR* Map)
@@ -1406,6 +1540,31 @@ namespace
 		return Out;
 	}
 
+	/** A screen of the tower centre: nc_materials.py names its sheet and how the sheet is divided. */
+	UMaterialInstanceConstant* DistrictArtAdvertSlot(FDistrictArtLook& Look, const FString& Slot, const FJsonObject& Row, const FString& Folder)
+	{
+		UMaterialInstanceConstant* const Out = Look.Instance(Slot, Look.Advert);
+		FString File;
+		if (!Out || !Row.TryGetStringField(TEXT("sheet"), File))
+		{
+			return nullptr;
+		}
+		if (UTexture2D* const Sheet = Look.Import(FPaths::GetBaseFilename(File), Folder / TEXT("textures") / File, false, false))
+		{
+			UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Out, TEXT("Sheet"), Sheet);
+		}
+		const auto Set = [&](const TCHAR* Parameter, const TCHAR* Field, float Default)
+		{ UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, Parameter, DistrictArtNumberField(Row, Field, Default)); };
+		Set(TEXT("Cols"), TEXT("cols"), 2.0f);
+		Set(TEXT("Rows"), TEXT("rows"), 4.0f);
+		Set(TEXT("Calm"), TEXT("calm"), 8.0f);
+		Set(TEXT("Hold"), TEXT("hold"), 9.0f);
+		Set(TEXT("Glow"), TEXT("power"), 2.4f);
+		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
+		Look.Failures += DistrictArtSave(Out) ? 0 : 1;
+		return Out;
+	}
+
 	bool DistrictArtMesh(FDistrictArtLook& Look, const FString& Name, bool bNanite, const FString& Folder, const TMap<FString, UMaterialInstanceConstant*>& Made)
 	{
 		const FString PackageName = FString(DistrictArtFolder) / TEXT("Meshes") / Name;
@@ -1523,7 +1682,8 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	Look.Photo = DistrictArtPhotoMaster(Diff, Rough, Normal, false);
 	Look.PhotoCut = DistrictArtPhotoMaster(Diff, Rough, Normal, true);
 	Look.Screen = DistrictArtScreenMaster(Diff, Rough, Normal);
-	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen})
+	Look.Advert = DistrictArtAdvertMaster(Diff);
+	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen, Look.Advert})
 	{
 		if (!Master)
 		{
@@ -1542,7 +1702,8 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 			FString SlotKind;
 			Row->TryGetStringField(TEXT("kind"), SlotKind);
 			// Slots with pictures of their own (the Concord's emblem): the pictures lie with the ready-made pieces' ones.
-			Made.Add(Slot, SlotKind == TEXT("picture_mat") ? DistrictArtPhotoSlot(Look, Slot, *Row, Borrowed) : DistrictArtSlot(Look, Slot, *Row, *Slots));
+			Made.Add(Slot, SlotKind == TEXT("picture_mat") ? DistrictArtPhotoSlot(Look, Slot, *Row, Borrowed)
+					: SlotKind == TEXT("advert") ? DistrictArtAdvertSlot(Look, Slot, *Row, Borrowed) : DistrictArtSlot(Look, Slot, *Row, *Slots));
 		}
 	}
 
