@@ -11,6 +11,7 @@
 #include "ActionBar.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "InsectLairSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
@@ -224,6 +225,7 @@ void UFocusTimeSubsystem::Show(float OwnDelta)
 			return;
 		}
 		// Over the sky's own grade (priority 5), under night vision (20). The middle, where you aim, stays as clear as it was.
+		UInsectLairSubsystem::KeepWithLair(Holder);
 		Picture = NewObject<UPostProcessComponent>(Holder);
 		Picture->bUnbound = true;
 		Picture->Priority = 15.0f;
