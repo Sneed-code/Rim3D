@@ -235,6 +235,19 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	for (std::size_t I = 0; Links && I < Links->next.size(); ++I)
 	{
 		Theirs.push_back(district::takeBeyond(Out, *Links, Links->next[I], Rules.focus));
+		// A district with a skyline of its own shows it from next door (docs/design/city-layers.md).
+		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+		if (const colony::Sim* const Core = Bridge ? Bridge->GetSim() : nullptr; Core && Core->world())
+		{
+			const FString There(UTF8_TO_TCHAR(colony::cityDistrictAt(*Core->world(), Core->defs(), Links->next[I].tile).scene.c_str()));
+			const FString Skyline = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/city/skylines"), There + TEXT(".json")));
+			FString Outline;
+			if (!There.IsEmpty() && FPaths::FileExists(Skyline) && FFileHelper::LoadFileToString(Outline, *Skyline) &&
+				!district::addSkyline(std::string(TCHAR_TO_UTF8(*Outline)), Links->next[I], Rules.focus, Theirs.back()))
+			{
+				UE_LOG(LogDistrict, Error, TEXT("%s is not a skyline"), *Skyline);
+			}
+		}
 	}
 	Stats.RulesMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 
@@ -502,6 +515,10 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 				return;
 			}
 			TArray<float> Data = DistrictPlainData(Where.Num());
+			for (int32 I = 0; I < Where.Num(); ++I)
+			{
+				Data[I * DistrictDataFloats + 1] = static_cast<float>(Where[I].GetScale3D().Y);  // the strip's width: M_DistrictRoad lays its lanes by it
+			}
 			UInstancedStaticMeshComponent* const Component = AddKind(Under, Plane, 0.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Material), GroundZ));
 		};
@@ -579,6 +596,13 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		Lamp.Beyond = Beyond;
 		Lamp.Kelvin = L.kelvin;
 		Lamp.bIndoors = L.kind == "indoor";
+		if (L.kind == "neon")
+		{
+			// The rules deal a neon sign 3000 to 8000 K at random: here that picks one of the colours the signs burn in.
+			static const FLinearColor Neon[] = {{1.0f, 0.1f, 0.45f}, {1.0f, 0.38f, 0.06f}, {0.1f, 0.85f, 1.0f}, {0.5f, 0.14f, 1.0f}, {1.0f, 0.08f, 0.06f}};
+			Lamp.Colour = Neon[FMath::Clamp(FMath::FloorToInt32((L.kelvin - 3000.0f) / 1000.0f), 0, 4)];
+			Lamp.Kelvin = 6500.0f;
+		}
 		Lamp.Lumens = L.watts * 60.0f;  // the rules give an old bulb's watts scaled up; to be tuned in the first picture
 	}
 	Stats.People += static_cast<int32>(Out.people.size());
@@ -630,6 +654,7 @@ void UDistrictSubsystem::Tick(float DeltaTime)
 	{
 		Lights[I]->SetWorldLocation(Lamps[I].At);
 		Lights[I]->SetTemperature(Lamps[I].Kelvin);
+		Lights[I]->SetLightColor(Lamps[I].Colour);
 		Lights[I]->SetIntensity(Lamps[I].Lumens * (Lamps[I].bIndoors ? 1.0f : Night));
 	}
 	Stats.LitLamps = Lights.Num();

@@ -213,6 +213,22 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
     std::stable_sort(rules.roomAsks.begin(), rules.roomAsks.end(), [](const RoomAsk& a, const RoomAsk& b) { return a.count > b.count; });
 }
 
+SignRule readSign(const nlohmann::json& q) {
+    SignRule s;
+    s.what = readChoices(q, "what");
+    s.share = q.value("share", s.share);
+    s.low = q.value("low", s.low);
+    s.high = std::max(s.low, q.value("high", s.low));
+    s.out = q.value("out", s.out);
+    s.each = q.value("each", s.each);
+    s.edge = q.value("edge", s.edge);
+    s.once = q.value("once", s.once);
+    s.top = q.value("top", s.top);
+    s.light = q.value("light", s.light);
+    s.watts = q.value("watts", s.watts);
+    return s;
+}
+
 BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
     BuildingRule b;
     b.id = id;
@@ -224,6 +240,8 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
     b.afloat = j.value("afloat", b.afloat);
     b.forecourt = j.value("forecourt", b.forecourt);
     b.vary = std::clamp(j.value("vary", b.vary), 0.0, 0.5);
+    b.open = j.value("open", b.open);
+    b.oneFront = j.value("oneFront", b.oneFront);
     b.roof = readChoices(j, "roof");
     b.roofMost = std::clamp(j.value("roofMost", b.roofMost), 0, 40);
     b.roofGreen = readNames(j, "roofGreen");
@@ -248,9 +266,15 @@ BuildingRule readBuilding(const std::string& id, const nlohmann::json& j) {
             g.cutSteps = std::clamp(r.value("cutSteps", g.cutSteps), 1, 8);
             g.deep = r.value("deep", g.deep);
             g.faces = readChoices(r, "faces");
+            g.seams = readChoices(r, "seams");
+            g.braid = r.value("braid", g.braid);
             g.corner = r.value("corner", std::string());
+            g.cornerHigh = r.value("cornerHigh", g.cornerHigh);
             g.turn = r.value("turn", std::string());
             g.rims = readChoices(r, "rims");
+            for (const nlohmann::json& q : r.value("signs", nlohmann::json::array())) {
+                g.signs.push_back(readSign(q));
+            }
             b.rings.push_back(g);
         }
     }
@@ -299,6 +323,7 @@ static std::vector<Dressing> readThings(const nlohmann::json& j, const char* key
         t.lightOut = q.value("lightOut", t.lightOut);
         t.kelvin = q.value("kelvin", t.kelvin);
         t.watts = q.value("watts", t.watts);
+        t.tree = q.value("tree", t.tree);
         t.people = readNames(q, "people");
         out.push_back(t);
     }
@@ -418,6 +443,16 @@ bool readDistricts(const std::string& text, Rules& rules) {
     }
     rules.buildings.clear();
     rules.underRail = readThings(j, "underRail");
+    rules.mainSigns = MainSigns{};
+    if (j.contains("mainSigns")) {
+        const nlohmann::json& m = j["mainSigns"];
+        for (const nlohmann::json& q : m.value("signs", nlohmann::json::array())) {
+            rules.mainSigns.rules.push_back(readSign(q));
+        }
+        rules.mainSigns.streets = m.value("streets", std::vector<std::string>{});
+        rules.mainSigns.fade = m.value("fade", rules.mainSigns.fade);
+        rules.mainSigns.side = m.value("side", rules.mainSigns.side);
+    }
     if (rules.character.id.empty()) {
         rules.character.shore = readThings(j, "plainShore");  // the packed houses have a river bank too
     }
@@ -478,7 +513,19 @@ bool readDistricts(const std::string& text, Rules& rules) {
     c.traffic = q.value("traffic", c.traffic);
     c.rowShare = q.value("rowShare", c.rowShare);
     c.folk = q.value("folk", c.folk);
-    c.bridge = q.value("bridge", c.bridge);
+    c.bridge = readChoices(q, "bridge");
+    if (q.contains("raised")) {
+        const nlohmann::json& r = q["raised"];
+        c.raised.slabs = readChoices(r, "slabs");
+        c.raised.rails = readChoices(r, "rails");
+        c.raised.corner = r.value("corner", "");
+        c.raised.columns = readChoices(r, "columns");
+        c.raised.hung = readChoices(r, "hung");
+        c.raised.hungShare = r.value("hungShare", 0.0);
+        c.raised.fill = readThings(r, "fill");
+        c.raised.rim = readThings(r, "rim");
+        c.raised.folk = r.value("folk", c.raised.folk);
+    }
     c.base = q.value("base", c.base);
     if (j.contains("grounds")) {
         for (const auto& [name, g] : j["grounds"].items()) {
@@ -515,6 +562,23 @@ bool readScene(const std::string& text, Input& in, Rules& rules, std::uint64_t& 
         return false;
     }
     rules.focus = {j["focus"][0].get<double>(), j["focus"][1].get<double>()};
+    in.mainSigns = j.value("mainSigns", 0.0);
+    in.raised = RaisedPlan{};
+    if (j.contains("raised")) {
+        const nlohmann::json& r = j["raised"];
+        const auto oblongs = [&](const char* key, std::vector<std::array<double, 4>>& to) {
+            for (const nlohmann::json& q : r.value(key, nlohmann::json::array())) {
+                if (q.is_array() && q.size() >= 4) {
+                    to.push_back({q[0].get<double>(), q[1].get<double>(), q[2].get<double>(), q[3].get<double>()});
+                }
+            }
+        };
+        oblongs("floors", in.raised.floors);
+        oblongs("holes", in.raised.holes);
+        for (const nlohmann::json& q : r.value("stairs", nlohmann::json::array())) {
+            in.raised.stairs.push_back({q.value("x", 0.0), q.value("y", 0.0), q.value("yaw", 0.0), q.value("piece", "NC_DeckStair")});
+        }
+    }
     rules.detailRadius = j.value("radius", rules.detailRadius);
     seed = j.value("seed", std::uint64_t{1});
     rules.character = Character{};

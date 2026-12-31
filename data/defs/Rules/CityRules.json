@@ -14,7 +14,8 @@
    "highgarden": {"name": "Highgarden", "east": 1, "south": 1},
    "drowned_coast": {"name": "Drowned Coast", "east": -1, "south": 1},
    "docks": {"name": "The docks", "east": 1, "south": 0},
-   "greenbelt": {"name": "Greenbelt", "east": -2, "south": 2}
+   "greenbelt": {"name": "Greenbelt", "east": -2, "south": 2},
+   "lanterns": {"name": "The Lanterns", "east": 1, "south": 2}
   },
   "mapSize": 1000,
   "people": 60,

@@ -21,7 +21,7 @@
     "mendSmallDays": 1,
     "mendWallDays": 4,
     "mendHouseDays": 20,
-    "standing": ["nc_glass", "nc_pad", "nc_block", "nc_sign", "nc_podium"]
+    "standing": ["nc_glass", "nc_pad", "nc_block", "nc_sign", "nc_podium", "nc_corp_slab", "nc_corp_taper", "nc_corp_round", "nc_corp_chamfer", "nc_corp_brace", "nc_mega_ziggurat", "nc_mega_head", "nc_mega_ribs"]
   },
   "made": {
     "glass":    {"chunk": "BR_ChunkGlass",    "dust": 0.05, "bearsPa": 3000,   "sound": "glass"},
@@ -52,7 +52,9 @@
     "wall": {"act": "wall", "made": "masonry", "house": true,
       "match": ["NC_Wall", "DX_Wall3", "DX_DoorWall3", "DX_ShopFront", "DX_ShopOpen", "SR_Wall_", "HG_FaceWall", "HG_FaceVeranda", "HG_FaceLoggia", "HG_VerandaOpen", "CC_Arcade", "FU_FaceBrick", "FU_BrickOpen", "FU_FaceDoor", "FU_FaceOpen", "PA_FaceStone", "PA_FaceCloth", "PA_Under", "ST_Under", "ST_FaceCore", "DC_FaceRuin", "DC_UnderRuin", "VN_GA_GroundBay", "VN_GA_GroundCorner", "VN_GA_GroundDoor", "VN_GA_UpperBay", "VN_GA_UpperCorner", "VN_SN_Side", "VN_SN_End", "VN_SN_Head"]},
     "glazed": {"act": "wall", "made": "masonry", "house": true, "glass": 4,
-      "match": ["NC_Glass", "DX_WindowA3", "DX_WindowB3", "DX_LoggiaA3", "DX_LoggiaB3", "SR_Window_", "CC_FaceFin", "CC_FaceGrid", "CC_FaceTray", "CC_FaceShaft", "PA_FaceHall", "ST_FaceHome", "ST_FaceDeck", "ST_FaceFarm", "HG_FaceBay", "ST_Bridge"]},
+      "match": ["NC_Glass", "NC_Corp", "DX_WindowA3", "DX_WindowB3", "DX_LoggiaA3", "DX_LoggiaB3", "SR_Window_", "CC_FaceFin", "CC_FaceGrid", "CC_FaceTray", "CC_FaceShaft", "PA_FaceHall", "ST_FaceHome", "ST_FaceDeck", "ST_FaceFarm", "HG_FaceBay", "ST_Bridge"]},
+    "megaWall": {"act": "wall", "made": "concrete", "house": true, "tough": 2.0, "glass": 4, "match": ["NC_Mega"]},
+    "megaCrown": {"act": "part", "made": "concrete", "house": true, "hp": 2500, "glass": 4, "match": ["NC_MegaCrown", "NC_MegaBelt"]},
     "skyBridge": {"act": "part", "made": "concrete", "house": true, "hp": 2500, "glass": 4, "match": ["NC_Bridge"]},
     "shedWall": {"act": "wall", "made": "sheet", "house": true, "tough": 0.45, "match": ["FU_FaceShed"]},
     "window": {"act": "part", "made": "glass", "house": true, "glass": 4, "hp": 160, "match": ["DX_WindowS"]},
@@ -66,13 +68,13 @@
     "strip": {"act": "part", "made": "masonry", "house": true, "hp": 420, "stretch": "z", "match": ["DX_Column", "DX_Strip"]},
     "post": {"act": "part", "made": "concrete", "house": true, "hp": 420, "stretch": "z", "match": ["CC_Post"]},
     "edge": {"act": "part", "made": "concrete", "house": true, "hp": 420,
-      "match": ["NC_Edge", "CC_Edge", "DC_Edge", "FU_Edge", "PA_Edge", "ST_Edge", "SR_SlabEdge", "DX_Pole3"]},
+      "match": ["NC_Edge", "NC_MegaBelt_Corner", "NC_MegaSlope_Corner", "CC_Edge", "DC_Edge", "FU_Edge", "PA_Edge", "ST_Edge", "SR_SlabEdge", "DX_Pole3"]},
     "roof": {"act": "part", "made": "concrete", "house": true, "hp": 1260, "stretch": "xy", "match": ["DX_Roof"]},
     "roofRoom": {"act": "part", "made": "sheet", "house": true, "hp": 220, "match": ["DX_Shack", "SR_RoofHut", "ST_RoofShed"]},
     "roofGear": {"act": "part", "made": "metal", "house": true, "hp": 150,
       "match": ["NC_Roof", "SR_WaterTank", "SR_Aerial", "ST_RoofTank", "UR_Tank", "CC_Machines", "CC_Mast", "FU_Saw", "FU_Rack"]},
     "wallGear": {"act": "part", "made": "metal", "house": true, "hp": 70,
-      "match": ["SR_AC_", "exterior_aircon", "RD_AC_", "DX_AcBracket", "DX_WallVent", "DX_TiePlate", "DX_RainHead", "SR_MeterBank", "SR_GasCage", "power_box", "utility_box", "RD_Payphone_Wall", "ST_Cabinets"]},
+      "match": ["NC_WallClutter", "SR_AC_", "exterior_aircon", "RD_AC_", "DX_AcBracket", "DX_WallVent", "DX_TiePlate", "DX_RainHead", "SR_MeterBank", "SR_GasCage", "power_box", "utility_box", "RD_Payphone_Wall", "ST_Cabinets"]},
     "pipe": {"act": "part", "thin": true, "made": "metal", "house": true, "hp": 60, "match": ["DX_Pipe", "SR_PipeRun", "SR_CableRun", "SR_CableDrop", "SR_Downpipe"]},
     "patch": {"act": "part", "made": "masonry", "house": true, "hp": 60, "match": ["DX_BrickPatch", "DX_CellNumber"]},
     "climber": {"act": "part", "thin": true, "made": "leaf", "house": true, "hp": 30,
@@ -90,7 +92,7 @@
     "yardWall": {"act": "wall", "made": "masonry", "match": ["DX_LotWall", "HG_Wall", "HG_Gate", "VN_GA_Wall", "VN_GA_Gatehouse", "VN_GA_Tower", "DX_Barrier", "RD_Barrier_Jersey"]},
     "hut": {"act": "part", "made": "wood", "hp": 700,
       "match": ["GB_House", "NC_DeckPavilion", "GB_Barn", "DC_Stilt", "VN_PO_Shed", "DO_Customs", "DX_HoldingCell", "DX_ClerkBooth", "VN_ST_Booth", "HG_Pergola", "VN_RW_Shelter", "DX_SaleStage"]},
-    "boxes": {"act": "part", "made": "metal", "hp": 900, "match": ["DO_Stack", "DO_Reefer", "DO_Carrier", "FU_Tank", "FU_Transformer", "VN_PO_Boxes", "GB_Pump", "GB_Tower"]},
+    "boxes": {"act": "part", "made": "metal", "hp": 900, "match": ["DO_Stack", "NC_DeckArt", "DO_Reefer", "DO_Carrier", "FU_Tank", "FU_Transformer", "VN_PO_Boxes", "GB_Pump", "GB_Tower"]},
 
     "tree": {"act": "topple", "made": "tree", "hp": 200, "size": [0.5, 0.5, 6.0],
       "match": ["DX_Palm", "SM_CoconutPalm", "SM_FlameTree", "SM_SeaHibiscus", "SM_RainTree", "SM_Breadfruit", "SM_Cecropia", "SM_Mangrove", "SM_TravellersPalm", "SM_FountainFanPalm", "SM_UnderstoreySapling", "UR_Palm"]},
@@ -98,7 +100,7 @@
       "match": ["SM_", "UR_Plant", "HG_Hedge", "RD_Tree_Guard"]},
     "pot": {"act": "part", "made": "pottery", "hp": 40,
       "match": ["potted_plant", "SR_PotGroup", "calathea", "anthurium", "fern_02", "pachira", "planter_pot", "ceramic_vase", "jug_01", "pot_enamel", "tea_set", "wine_bottles", "DX_ProduceBox"]},
-    "planter": {"act": "part", "made": "concrete", "hp": 250, "match": ["NC_DeckEdge", "DX_Planter", "RD_Planter", "CC_Tub", "ST_Planter", "AV_Fountain", "RD_Bench_Concrete", "RD_Bollard_Concrete", "ST_Seats"]},
+    "planter": {"act": "part", "made": "concrete", "hp": 250, "match": ["NC_DeckEdge", "NC_DeckGrove", "NC_DeckBasin", "NC_DeckShrine", "DX_Planter", "RD_Planter", "CC_Tub", "ST_Planter", "AV_Fountain", "RD_Bench_Concrete", "RD_Bollard_Concrete", "ST_Seats"]},
     "lamp": {"act": "topple", "made": "metal", "hp": 120, "lamp": true,
       "match": ["DX_StreetLamp", "NC_StreetLamp", "CC_Lamp", "DC_Lamp", "FU_Lamp", "HG_Lamp", "PA_Lamp", "ST_Lamp", "VN_RW_Lamp", "VN_ST_Lamps", "RD_StreetLight", "RD_PedestrianLamp", "RD_Signal", "RD_CCTV", "DX_LanternPost", "VN_GA_Flood", "DX_TrunkLamps", "DX_LightPanel"]},
     "sign": {"act": "topple", "made": "metal", "hp": 80, "match": ["RD_Sign_", "CC_Totem", "VN_RW_CrossingSign", "VN_RW_Signal", "VN_RW_NameBoard", "VN_SN_NameSign", "VN_SN_Clock", "VN_SN_Board", "DX_PriceBoard", "RD_ParkingMeter", "GB_Scarecrow", "PA_Flag", "VN_GA_Mast"]},
@@ -108,7 +110,7 @@
     "board": {"act": "part", "made": "plastic", "hp": 50, "lamp": true, "match": ["NC_Sign", "NC_Screen", "DX_BladeSign", "CC_Screen", "VN_ST_Screen", "VN_ST_Hoarding", "RM_Sign", "IS_Medal", "IS_Emblem", "VN_GA_Panel"]},
     "flag": {"act": "part", "thin": true, "made": "cloth", "hp": 30, "match": ["VN_GA_Banner", "VN_GB_Banner", "VN_ST_Banner", "DX_FoldedCloth", "DX_SaleCanopy", "DX_Tarp", "DC_Nets"]},
     "stall": {"act": "part", "made": "wood", "hp": 110,
-      "match": ["DX_StallFrame", "NC_StreetStall", "ST_Stall", "DX_MarketBench", "DX_PlankTable", "DX_Bar", "DX_WokRange", "AV_Cafe", "CC_Kiosk", "VN_SN_Kiosk", "RD_Kiosk", "DX_MetalTable", "TC_Stockpot"]},
+      "match": ["DX_StallFrame", "NC_DeckMarket", "NC_DeckKiosk", "NC_DeckParasols", "NC_DeckBusker", "NC_StreetStall", "ST_Stall", "DX_MarketBench", "DX_PlankTable", "DX_Bar", "DX_WokRange", "AV_Cafe", "CC_Kiosk", "VN_SN_Kiosk", "RD_Kiosk", "DX_MetalTable", "TC_Stockpot"]},
     "trifle": {"act": "part", "made": "wood", "hp": 25,
       "match": ["DX_Basket", "DX_Fish", "DX_Heap", "DX_HangingMeat", "brass_", "cardboard_", "wicker_", "wooden_", "VN_GA_Crate", "SR_Crates", "UR_Crates", "RD_Crates", "RD_Pallet", "GB_Scrap", "VN_GA_Dummy", "VN_ST_Champion", "VN_ST_Cover", "FU_Heap"]},
     "crate": {"act": "part", "made": "plastic", "hp": 40,
@@ -117,6 +119,6 @@
       "match": ["RD_", "NC_Street", "Barrel_01", "propane_tank", "small_lpg", "CC_Bollard", "CC_Shelter", "VN_SN_Bench", "VN_SN_Trolley", "VN_GA_Bollard", "VN_GA_Dish", "VN_GA_Cart", "VN_GA_Genset", "VN_GA_Rack", "VN_GA_Wing", "VN_GA_GateLeaf", "VN_GA_Gun", "VN_RW_Buffer", "VN_ST_Turnstile", "PA_Scanner", "GB_Fence", "FU_Fence", "DX_RailRun", "RD_Bench_Steel"]},
     "sandbag": {"act": "part", "made": "cloth", "hp": 300, "match": ["VN_GA_Sandbags"]},
     "car": {"act": "part", "made": "metal", "hp": 300,
-      "match": ["AV_Car", "AV_Van", "TR_Car", "covered_car", "FU_Lorry", "GB_Tractor", "VN_GA_Carrier", "SR_Scooter", "VN_RW_Car", "VN_PO_Boat"]}
+      "match": ["AV_Car", "AV_Van", "NC_Car_", "TR_Car", "covered_car", "FU_Lorry", "GB_Tractor", "VN_GA_Carrier", "SR_Scooter", "VN_RW_Car", "VN_PO_Boat"]}
   }
 }

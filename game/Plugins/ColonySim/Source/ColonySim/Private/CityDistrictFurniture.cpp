@@ -31,7 +31,7 @@ constexpr double kFurnArm = 14.0;          // a street goes on past a crossing w
 bool furnStarts(const std::string& name, const char* with) { return name.rfind(with, 0) == 0; }
 
 bool furnCar(const std::string& name) {
-    return furnStarts(name, "AV_Car") || furnStarts(name, "AV_Van") || furnStarts(name, "TR_") || furnStarts(name, "FU_Lorry") || furnStarts(name, "covered_car");
+    return furnStarts(name, "AV_Car") || furnStarts(name, "NC_Car_") || furnStarts(name, "AV_Van") || furnStarts(name, "TR_") || furnStarts(name, "FU_Lorry") || furnStarts(name, "covered_car");
 }
 
 bool furnGives(const std::string& name) { return furnCar(name) || furnStarts(name, "AV_Median"); }  // to a crossing's paint

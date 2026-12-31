@@ -37,7 +37,7 @@ def wanted(kit, borrowed, scans):
     import get_scans
     out = []
     for name in json.load(open(os.path.join(HERE, "../../../data/city/district_pieces.json")))["pieces"]:
-        out += [("kit/%s_LOD%d.glb" % (name, k), os.path.join(kit, "%s_LOD%d.glb" % (name, k))) for k in range(4)]
+        out += [("kit/%s_LOD%d.glb" % (name, k), os.path.join(kit, "%s_LOD%d.glb" % (name, k))) for k in range(1 if name.startswith("NC_") else 4)]  # nc_set.py: finest only, the game makes the rest
     table = os.path.join(borrowed, "borrowed.json")
     out.append(("borrowed/borrowed.json", table))
     for name in json.load(open(table))["pieces"]:
@@ -45,8 +45,7 @@ def wanted(kit, borrowed, scans):
     pictures = os.path.join(borrowed, "textures")
     names = set(os.listdir(pictures))
     # The kit's own pictures (the Concord's emblem, project files bhmdtz/emblem) belong in the same folder: copy them there first, or this says what is missing.
-    names |= {row[k] for row in json.load(open(os.path.join(HERE, "../../../data/city/district_materials.json"))).values()
-              if isinstance(row, dict) and row.get("kind") == "picture_mat" for k in ("diff", "orm", "nor")}
+    names |= table()
     out += [("borrowed/textures/" + f, os.path.join(pictures, f)) for f in sorted(names)]
     for name in get_scans.wanted():
         out += [("scans/%s/%s.jpg" % (name, m), os.path.join(scans, name, m + ".jpg")) for m in ("diff", "nor", "rough")]
@@ -96,7 +95,8 @@ def pack(a):
 def table():
     """The pictures the kit's own slots name."""
     rows = json.load(open(os.path.join(HERE, "../../../data/city/district_materials.json"))).values()
-    return {row[k] for row in rows if isinstance(row, dict) and row.get("kind") == "picture_mat" for k in ("diff", "orm", "nor", "emissive") if row.get(k)}
+    fields = {"picture_mat": ("diff", "orm", "nor", "emissive"), "advert": ("sheet",)}
+    return {row[k] for row in rows if isinstance(row, dict) for k in fields.get(row.get("kind"), ()) if row.get(k)}
 
 
 def add(a):

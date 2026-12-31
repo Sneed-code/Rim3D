@@ -1804,6 +1804,10 @@ FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 		}
 		Level = 0;
 	}
+	if (Sim && ViewedSim()->map().standsRaised(X, Y, Level))
+	{
+		return WorldOrigin + FVector(X * 100.0, Y * 100.0, ViewedSim()->map().heightAt(X, Y, Level) * 100.0);  // a raised street of the city, or its stairs (city-layers.md)
+	}
 	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) + (Level == 0 ? SimBridgeRoadRaise(*ViewedSim(), X, Y) : 0.0f) : 0.0f;
 	return WorldOrigin + FVector(X * 100.0, Y * 100.0, (GroundM + Level * SimBridgeLevelHeightM) * 100.0);
 }

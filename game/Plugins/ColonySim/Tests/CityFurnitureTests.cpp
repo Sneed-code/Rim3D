@@ -167,7 +167,7 @@ TEST_CASE("a lane that is dug up has no car in it, and its barriers close both e
         CHECK(furnitureCount(s.out, "RD_Barrier_Works") * 5 == static_cast<int>(walls->second.size()) * 4);
         ++works;
         for (const auto& [name, list] : s.out.pieces) {
-            if (name.rfind("AV_Car", 0) != 0 && name.rfind("AV_Van", 0) != 0) {
+            if (name.rfind("AV_Car", 0) != 0 && name.rfind("AV_Van", 0) != 0 && name.rfind("NC_Car_", 0) != 0) {
                 continue;
             }
             for (const Instance& c : list) {
@@ -248,7 +248,7 @@ TEST_CASE("no vehicle stands in another") {
         std::vector<Instance> cars;
         for (const auto& [name, list] : s.out.pieces) {
             for (const Instance& i : list) {
-                if ((name.rfind("AV_Car", 0) == 0 || name.rfind("AV_Van", 0) == 0 || name.rfind("FU_Lorry", 0) == 0) && i.z < 1.0f) {
+                if ((name.rfind("AV_Car", 0) == 0 || name.rfind("AV_Van", 0) == 0 || name.rfind("NC_Car_", 0) == 0 || name.rfind("FU_Lorry", 0) == 0) && i.z < 1.0f) {
                     cars.push_back(i);
                 }
             }
@@ -293,7 +293,7 @@ TEST_CASE("under traffic lights the road is painted, each bar whole on its road,
             off += std::any_of(s.in.streets.begin(), s.in.streets.end(), [&](const Street& r) { return furnitureOff(r, p.x, p.y) < r.width * 0.5; }) ? 0 : 1;
             twice += seen.insert({static_cast<int>(std::lround(p.x * 4.0f)), static_cast<int>(std::lround(p.y * 4.0f))}).second ? 0 : 1;
         }
-        for (const char* car : {"AV_CarA", "AV_CarB", "AV_Van", "FU_Lorry"}) {
+        for (const char* car : {"AV_CarA", "AV_CarB", "AV_Van", "FU_Lorry", "NC_Car_Cab", "NC_Car_Lorry"}) {
             const auto cars = s.out.pieces.find(car);
             for (const Instance& c : cars != s.out.pieces.end() ? cars->second : none) {
                 colours.insert(static_cast<int>(c.style));

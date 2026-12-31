@@ -131,7 +131,7 @@ TEST_CASE("the districts of the city know each other, from both sides") {
             }
         }
     }
-    CHECK(known.size() == 9);  // one walks from any of them to any other
+    CHECK(known.size() == 10);  // one walks from any of them to any other
 }
 
 TEST_CASE("a boulevard runs along the line between two districts, and nobody builds on it") {
@@ -511,7 +511,7 @@ TEST_CASE("people live in every district of the city, the quiet ones too") {
         INFO(colony::cityDistrictAt(world, *defs, tile).scene);
         CHECK(people >= colony::CityRules::read(*defs).people / 2);
     }
-    CHECK(districts == 9);
+    CHECK(districts == 10);
 }
 
 TEST_CASE("the city's pre-made building stands there as a real one, its shops have their keepers, and both are there after a save") {

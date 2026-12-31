@@ -102,7 +102,9 @@ TEST_CASE("every district of the list builds, the same each time, and no two bui
         ESTATE_NEED(s.good)
         CHECK(s.rules.character.id == name);
         const std::vector<Lot>& lots = s.out.lots;
-        const std::size_t estates = static_cast<std::size_t>(std::count_if(lots.begin(), lots.end(), [](const Lot& l) { return l.kind == LotKind::Estate; }));
+        const std::size_t estates = static_cast<std::size_t>(std::count_if(lots.begin(), lots.end(), [&](const Lot& l) {
+            return l.kind == LotKind::Estate || (name == "lanterns" && l.kind == LotKind::Far);  // its middle is all towers and yards, houses stand round it
+        }));
         if (s.rules.character.rowShare > 0.0) {
             CHECK(estates > 10);  // houses that close the rows between its buildings
         }
@@ -139,7 +141,7 @@ TEST_CASE("every piece a district uses has its model, plants aside") {
     for (const auto& [name, s] : estateScenes()) {
         for (const auto& [key, list] : s.out.pieces) {
             const std::string mesh = estateMesh(key);
-            if (mesh.rfind("CC_", 0) == 0 || mesh.rfind("CT_X_Mag", 0) == 0 || mesh.rfind("DX_", 0) == 0) {
+            if (mesh.rfind("CC_", 0) == 0 || mesh.rfind("CT_X_Mag", 0) == 0 || mesh.rfind("DX_", 0) == 0 || mesh.rfind("NC_", 0) == 0) {
                 if (book.count(mesh) == 0 && !(mesh.rfind("DX_Heap_", 0) == 0 && readyMade.find("borrowed/" + mesh + "_LOD0.glb") != std::string::npos)) {
                     missing.insert(mesh);
                 }
@@ -158,7 +160,8 @@ TEST_CASE("a tall building has no gaps: its bays fill every side of every course
         std::size_t narrow = 0;
         for (const auto& [key, list] : s.out.pieces) {
             const std::string mesh = estateMesh(key);
-            if (mesh.find("_Face") == std::string::npos) {
+            const bool tower = mesh.rfind("NC_Glass", 0) == 0 || mesh.rfind("NC_WallBlock", 0) == 0 || (mesh.rfind("NC_Corp", 0) == 0 && mesh.rfind("NC_CorpBase", 0) != 0) || mesh.rfind("NC_Mega", 0) == 0;  // the bays of the tower centre
+            if (mesh.find("_Face") == std::string::npos && !tower) {
                 continue;
             }
             faces += list.size();
@@ -176,6 +179,35 @@ TEST_CASE("a tall building has no gaps: its bays fill every side of every course
         }
         CHECK(faces > 400);
     }
+}
+
+TEST_CASE("an office tower keeps one front from its foot to its top") {
+    int towers = 0;
+    std::set<std::string> kinds;
+    for (const auto& [name, s] : estateScenes()) {
+        for (const Block& b : s.out.blocks) {
+            const auto plot = std::find_if(s.in.plots.begin(), s.in.plots.end(), [&](const Plot& p) { return p.id == b.id; });
+            const auto named = plot == s.in.plots.end() ? s.rules.character.plots.end() : s.rules.character.plots.find(plot->type);
+            const auto rule = named == s.rules.character.plots.end() ? s.rules.buildings.end() : s.rules.buildings.find(named->second);
+            if (rule == s.rules.buildings.end() || !rule->second.oneFront) {
+                continue;
+            }
+            ++towers;
+            kinds.insert(rule->first);
+            const std::vector<BuildingRing>& rings = rule->second.rings;
+            ESTATE_NEED(b.story.mains.size() == rings.size())
+            for (std::size_t i = 0; i < rings.size(); ++i) {
+                for (std::size_t k = i + 1; k < rings.size(); ++k) {
+                    if (std::equal(rings[i].faces.begin(), rings[i].faces.end(), rings[k].faces.begin(), rings[k].faces.end(), [](const Choice& p, const Choice& q) { return p.name == q.name; })) {
+                        CHECK(b.story.mains[i] == b.story.mains[k]);
+                        CHECK(b.story.accents[i] == b.story.accents[k]);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(towers > 12);
+    CHECK(kinds.size() > 6);  // offices of many outlines, not one again and again
 }
 
 TEST_CASE("every district is ground to walk on, with people in it, and its places can be reached") {
@@ -247,9 +279,9 @@ struct EstateStamp {
 
 }  // namespace
 
-TEST_CASE("the city list holds eight more districts, each with a scene and a tile of its own") {
+TEST_CASE("the city list holds nine more districts, each with a scene and a tile of its own") {
     const colony::CityRules rules = colony::CityRules::read(estateDefs());
-    CHECK(rules.districts.size() == 8);
+    CHECK(rules.districts.size() == 9);
     std::set<std::pair<int, int>> tiles{{0, 0}};
     for (const colony::CityRules::District& d : rules.districts) {
         CAPTURE(d.scene);

@@ -23,7 +23,7 @@ ON_WALL = re.compile(r"^(SR_AC_|RD_AC_Unit|exterior_aircon|DX_WallVent|DX_TiePla
 OVER_GLASS = re.compile(r"^(SR_AC_|RD_AC_Unit|exterior_aircon|DX_WallVent|DX_TiePlate|DX_BrickPatch|DX_Conduit3|DX_PipeV|DX_PipeBig|SR_Downpipe|SR_MeterBank|DX_BladeSign|RD_Payphone)")
 ON_ROOF = re.compile(r"^(DX_Shack|SR_RoofHut|SR_WaterTank|UR_Tank|SR_Aerial|ST_Roof|CC_Machines|CC_Mast|plastic_monobloc)")
 # On the ground, but part of the ground, of a building, of a road, or growing in something.
-NO_THING = re.compile(r"^(SM_|RM_|DX_(Pavement|Shell|Roof|Drain|Lot|Planter|Moss|Parapet|Column|Beam|Strip|Pipe|LightTrail|Tower|Far|Win|Wall|Door|Shop|Shut|Entry|Bulb|Paper|Basket|Vine|Tarp|Cloth|Fish|Produce|Steam|Vent)|AV_(Gutter|Crossing|LaneMark|Stop|Zebra|Arrow)|"
+NO_THING = re.compile(r"^(SM_|RM_|NC_(Wall|Glass|Corp|Mega|Edge|Bridge|Roof|Deck(Slab|Edge|Column)|Sign)|DX_(Pavement|Shell|Roof|Drain|Lot|Planter|Moss|Parapet|Column|Beam|Strip|Pipe|LightTrail|Tower|Far|Win|Wall|Door|Shop|Shut|Entry|Bulb|Paper|Basket|Vine|Tarp|Cloth|Fish|Produce|Steam|Vent)|AV_(Gutter|Crossing|LaneMark|Stop|Zebra|Arrow)|"
                       r"CC_(Far|Arcade|Face|Post|Edge|Tree|Grate)|ST_(Under|Face|Edge)|PA_(Under|Face|Edge|Parterre|Basin)|HG_(Face|Edge|Lawn|Wall|Hedge|Gate|Pool|Pergola)|DC_(Walk|Under|Face|Edge|Gang|SeaWall|Stilt)|FU_(Face|Edge|Fence|Rack|Saw)|"
                       r"GB_(Grass|Paddy|Fence|Beds|House|Barn)|HW_|CT_|TC_|TR_|VN_|IS_|G_|BR_|UR_Weed|UR_Palm|UR_Plant|SR_Downpipe|SR_MeterBank|water_manhole|RD_(Litter|Road|Sign_Lane|Manhole|Tree_Guard|Barrier|Drain|Grate|Speed|Puddle|Patch|Works|Payphone|Paint))")
 ON_BARE = re.compile(r"^(DX_(Win|Door|Loggia|Louvre|Infill|Shop|Shut|Entry|Pipe|WallVent|Conduit|BrickPatch)|SR_(Window|AC_|Downpipe|CableRun|MeterBank)|RD_AC|exterior_aircon|[A-Z]{2}_(Face|Under|Arcade))")
@@ -316,7 +316,7 @@ def judge(path):
             inside += not any(math.hypot(ground.x[i] - q["x"], ground.y[i] - q["y"]) < q["d"] + q["w"] for q in d.get("rooms", []))
     n["ground_things_in_a_house"] = inside
     # the air: on the ground's list but with nothing under them
-    lost = gather(lambda b: not NO_THING.match(b) and not ON_WALL.match(b) and not ON_ROOF.match(b) and book[b]["box"][2] > -.05 and b.startswith(("RD_", "FU_", "ST_Stall", "ST_Seats", "AV_Car", "AV_Van", "DO_")), lambda b, r: .3 < r[2] < 3.0)
+    lost = gather(lambda b: not NO_THING.match(b) and not ON_WALL.match(b) and not ON_ROOF.match(b) and book[b]["box"][2] > -.05 and b.startswith(("RD_", "FU_", "ST_Stall", "ST_Seats", "AV_Car", "NC_Car_", "AV_Van", "DO_")), lambda b, r: .3 < r[2] < 3.0)
     n["maybe_floating"] = len(lost)
 
     # ---- doors

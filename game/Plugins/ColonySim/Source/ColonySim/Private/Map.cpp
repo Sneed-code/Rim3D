@@ -479,6 +479,12 @@ void Map::digLair(const MapSettings& settings) {
 }
 
 int Map::levelAcross(float x0, float y0, float x1, float y1, int level) const {
+    if (const int on = levelStanding(x1, y1, level); !raised_.empty() && (level == 0 || level == kRaisedLevel) && on != level && on != kDeepLevel) {
+        // Over the top of a stair, if it comes from there and not from under the floor.
+        const int cx = static_cast<int>(std::floor(x0));
+        const int cy = static_cast<int>(std::floor(y0));
+        return inBounds(CellPos{cx, cy, 0}) && (raised_[static_cast<size_t>(cy * width_ + cx)] & 6) != 0 ? on : level;
+    }
     if ((level != 0 && level != kDeepLevel) || !hasDeepLevel()) {
         return level;
     }
@@ -499,7 +505,54 @@ float Map::apart(float x0, float y0, int level0, float x1, float y1, int level1)
     return std::hypot(x0 - mx, y0 - my) + std::hypot(x1 - mx, y1 - my);
 }
 
+void Map::layStair(CellPos c, float height, float alongX, float alongY) {
+    if (!onGround(c)) {
+        return;
+    }
+    if (raised_.empty()) {
+        raised_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_), 0);
+    }
+    raised_[static_cast<size_t>(c.y * width_ + c.x)] |= 8;
+    stairs_[c.y * width_ + c.x] = StairStep{height + groundHeight(0, 0), alongX, alongY};
+}
+
+void Map::layRaised(CellPos c) {
+    const CellPos at{c.x, c.y, kRaisedLevel};
+    if (!inBounds(at)) {
+        return;
+    }
+    if (raised_.empty()) {
+        raised_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_), 0);
+    }
+    raised_[static_cast<size_t>(c.y * width_ + c.x)] |= 1;
+    setUpperFloor(at, true);
+}
+
+void Map::joinRaised(CellPos top, CellPos floor) {
+    if (!isRaised(floor) || !inBounds(top) || top.level != 0) {
+        return;
+    }
+    raised_[static_cast<size_t>(top.y * width_ + top.x)] |= 2;
+    raised_[static_cast<size_t>(floor.y * width_ + floor.x)] |= 4;
+    LevelLink link;
+    link.low = top;
+    link.high = floor;
+    link.length = 1.0f;
+    link.level = true;
+    addLevelLink(link);
+}
+
 int Map::levelStanding(float x, float y, int level) const {
+    if (!raised_.empty() && (level == 0 || level == kRaisedLevel)) {
+        const int cx = static_cast<int>(std::floor(x));
+        const int cy = static_cast<int>(std::floor(y));
+        if (inBounds(CellPos{cx, cy, 0})) {
+            const uint8_t seam = raised_[static_cast<size_t>(cy * width_ + cx)];
+            if ((seam & 6) != 0) {
+                return (seam & 2) != 0 ? 0 : kRaisedLevel;
+            }
+        }
+    }
     if ((level != 0 && level != kDeepLevel) || !hasDeepLevel() || !lair_->onSeam(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)))) {
         return level;
     }
@@ -507,6 +560,10 @@ int Map::levelStanding(float x, float y, int level) const {
 }
 
 bool Map::mouthCell(CellPos c) const {
+    if (!raised_.empty() && (c.level == 0 || c.level == kRaisedLevel) && inBounds(c) &&
+        (raised_[static_cast<size_t>(c.y * width_ + c.x)] & (c.level == 0 ? 4 : 2)) != 0) {
+        return true;
+    }
     return hasDeepLevel() && (c.level == 0 || c.level == kDeepLevel) && lair_->onSeam(c.x, c.y);
 }
 
@@ -1833,6 +1890,9 @@ bool Map::setUpperFloor(CellPos c, bool floor) {
     if (upperFloor(c) == floor) {
         return true;
     }
+    if (!floor && isRaised(c)) {
+        return false;  // part of the land
+    }
     upperChunkFor(c).floor[upperSlot(c)] = floor ? 1 : 0;
     ++upperFloorChanges_;
     noteFlood(c);
@@ -1890,7 +1950,10 @@ std::vector<CellPos> Map::upperFloorCells() const {
         const int y0 = static_cast<int>(k) % perLevel / chunksX_ * kUpperChunk;
         for (int i = 0; i < UpperChunk::kCells; ++i) {
             if (chunk->floor[static_cast<size_t>(i)] != 0) {
-                out.push_back(CellPos{x0 + i % kUpperChunk, y0 + i / kUpperChunk, level});
+                const CellPos c{x0 + i % kUpperChunk, y0 + i / kUpperChunk, level};
+                if (!isRaised(c)) {  // that is land, nobody's floor
+                    out.push_back(c);
+                }
             }
         }
     }
@@ -3222,6 +3285,16 @@ float Map::heightAt(float x, float y, int level) const {
     const int y1 = std::min(y0 + 1, height_ - 1);
     const float fx = x - static_cast<float>(x0);
     const float fy = y - static_cast<float>(y0);
+    if (!raised_.empty() && (level == 0 || level == kRaisedLevel)) {
+        const size_t at = static_cast<size_t>(y0 * width_ + x0);
+        if (level == kRaisedLevel && (raised_[at] & 1) != 0) {
+            return groundHeight(0, 0) + static_cast<float>(kRaisedLevel) * kLevelHeightM;
+        }
+        if (level == 0 && (raised_[at] & 8) != 0) {
+            const StairStep& step = stairs_.at(static_cast<int>(at));
+            return step.height + step.alongX * (fx - 0.5f) + step.alongY * (fy - 0.5f);
+        }
+    }
     if (!deck_.empty() && level == 0) {
         const float deck = deck_[static_cast<size_t>(y0 * width_ + x0)];
         if (!std::isnan(deck)) {

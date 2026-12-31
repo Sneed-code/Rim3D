@@ -362,7 +362,8 @@ void ULevelsSubsystem::Refresh()
 	}
 	for (const colony::CellPos& Cell : Map.upperFloorCells())
 	{
-		if (Map.inBounds(Cell) && (MarkAt(LayerOf(Cell.level, false), Cell.x, Cell.y) & LvlStairwell) == 0)
+		// A raised street of the city (docs/design/city-layers.md) is drawn by the city's own pieces, not as a slab.
+		if (Map.inBounds(Cell) && !Map.isRaised(Cell) && (MarkAt(LayerOf(Cell.level, false), Cell.x, Cell.y) & LvlStairwell) == 0)
 		{
 			const FFloorStyle* Style = StyleOf(Map.upperFloorStyle(Cell).value);
 			Mark(LayerOf(Cell.level, false), Cell.x, Cell.y, Style && (Style->bHidden || Style->Tile) ? colony::RoofCell::kOther : colony::RoofCell::kCovered);

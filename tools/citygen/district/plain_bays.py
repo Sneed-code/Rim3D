@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Checks every facade piece of the city for large plain areas (sneed 2026-12-31: no bay is one plain sheet).
 
-    python3 plain_bays.py [--all]      needs bpy; about a minute. Exit code 1 names the pieces that fail; --all prints every one.
+    python3 plain_bays.py [--all] [--models FOLDER]   needs bpy; about a minute. Exit code 1 names the pieces that fail; --all prints every one.
+
+--models: the tower centre's bays instead, from FOLDER/NC_*_LOD0.glb (nc_set.py --out).
 
 Looks at each piece from the front, two centimetres a cell: which material is foremost and how deep. The largest square without an edge
 of any kind in it (another material, a step of over a centimetre) must stay under LARGEST; ribs of corrugated iron do not count as edges.
@@ -16,17 +18,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
 
-BAYS = re.compile(r"DX_(Infill|Window[AB]|Door|Loggia|Louvre|Wall|Entry|Shutter|Shop|Sheet)|(ST|CC|PA|HG|FU|DC)_Face")
-OPEN = ("LITWIN", "PANE", "LOUVRE", "PANELGLASS", "TOWERGLASS", "VN_ROOFGLASS")
+BAYS = re.compile(r"DX_(Infill|Window[AB]|Door|Loggia|Louvre|Wall|Entry|Shutter|Shop|Sheet)|(ST|CC|PA|HG|FU|DC)_Face|NC_(Wall|Glass|Corp|Mega(Slab|Slots|Rib|Louvre|Glass|Slope$|Base))")
+OPEN = ("LITWIN", "PANE", "LOUVRE", "PANELGLASS", "TOWERGLASS", "VN_ROOFGLASS", "NC_CLEAR", "OFFICE")
 CELL, LARGEST, STEP = .02, 1.4, .01
-SOFT = {"SHEET": .05, "SHUTTER": .05, "LITWIN": 9, "PANE": 9}    # ribs and glass: such steps are the stuff itself
+SOFT = {"SHEET": .05, "SHUTTER": .05, "LITWIN": 9, "PANE": 9, "OFFICE": 9}    # ribs and glass: such steps are the stuff itself
 BLIND = {
+    "NC_GlassPlant": "a machine floor behind louvres", "NC_WallBase_Den": "a bar's closed front, its sign and lamp on it",
+    "NC_WallBase_Pier": "a pillar between two shops", "NC_WallBase_Plant": "a machine room at the foot", "NC_WallLobby_Bar": "a bar's front",
     "DX_Entry3": "a house door", "DX_EntryOpen": "a doorway", "DX_ShopFront": "a shop, open", "DX_ShopOpen0": "a shop, open", "DX_ShopOpen1": "a shop, open",
     "DX_ShopOpen2": "a shop, open", "DX_ShopOpen3": "a shop, open", "DX_Shutter3": "a roller shutter over a shop: post, lock bars and a band of open slats",
     "DX_Wall3": "the bare wall; the rules put it on no front any more (CitySenseTests)", "DX_WallVent": "a vent",
     "CC_FaceShaft1": "lifts, stairs and pipes behind slats", "ST_FaceCore0": "open stairs behind slats", "ST_FaceCore1": "open stairs behind slats",
     "PA_FaceStone": "a strongroom of cut stone with the emblem on it", "PA_FaceCloth": "a banner hangs before the hall's windows",
     "FU_FaceDoor": "a works gate for lorries",
+    "NC_WallCore_Pipes": "the shaft all pipes of the tower run up", "NC_WallCore_Fans": "the shaft with the tower's fans",
 }
 LARGE = {"DX_Wall3", "FU_FaceDoor", "DC_FaceRuin1", "PA_FaceCloth", "ST_FaceCore0", "ST_FaceCore1"}   # may show a larger square: see above; the ruin is broken concrete, behind the gate lies a dark hall
 
@@ -81,9 +86,37 @@ def judge(name, make):
     return side, stuff, bool(names & set(OPEN))
 
 
+class Model:
+    """A piece that is a file, not a script: one mesh of all its parts."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def build(self, _):
+        import bpy
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=self.path)
+        parts = [o for o in bpy.data.objects if o.type == "MESH"]
+        for o in parts:
+            o.select_set(True)
+            o.data.transform(o.matrix_world)
+            o.matrix_world.identity()
+        bpy.context.view_layer.objects.active = parts[0]
+        if len(parts) > 1:
+            bpy.ops.object.join()
+        return parts[0]
+
+
+def pieces():
+    if "--models" not in sys.argv:
+        return kit.all_pieces()
+    folder = sys.argv[sys.argv.index("--models") + 1]
+    return {f[:-9]: Model(os.path.join(folder, f)) for f in os.listdir(folder) if f.endswith("_LOD0.glb")}
+
+
 def main():
     bad = []
-    for name, make in sorted(kit.all_pieces().items()):
+    for name, make in sorted(pieces().items()):
         if BAYS.match(name):
             side, stuff, opened = judge(name, make)
             wrong = (side > LARGEST and name not in LARGE) or (not opened and name not in BLIND)
