@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Grid.h"
@@ -64,6 +65,7 @@ class COLONY_API MeteorSystem {
 public:
     MeteorSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, ThrowSystem& thrown, Fire& fire, Floors& floors,
                  Rooms& rooms, RoofCollapse& roofs, Plants& plants, const DefDatabase& defs, const GameTime& time);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Domes (Sim::shieldStops): whether one holds it on this stretch, and where.

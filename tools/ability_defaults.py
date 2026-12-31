@@ -80,6 +80,15 @@ def lock_in(wanted, defs=DEFS, check=False):
             for key in list(left):
                 its_kind, name, path = key.split("/")
                 place = where.get((names.get(name), *path.split("."))) if its_kind == kind else None
+                if place is None and its_kind == kind == "Abilities" and path == "cooldown" and name in names:
+                    # It had the wait of the rule for all: from now on one of its own, which check_defs.py wants its source to say.
+                    source = where[(names[name], "source")]
+                    paid = where.get((names[name], "mana")) or where[(names[name], "focus")]
+                    value = left.pop(key)
+                    done.append((key, "the rule for all", written(value)))
+                    edits.append(((source[1] - 1, source[1] - 1), " Its cooldown was set in the master menu."))
+                    edits.append(((paid[1], paid[1]), f', "cooldown": {written(value)}'))
+                    continue
                 if place is None:
                     continue
                 value, old = left.pop(key), raw[place[0]:place[1]]

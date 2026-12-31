@@ -1,6 +1,6 @@
 [
   {
-    "defName": "GravityRules",
+    "defName": "GravityRules", "label": "singularity: what it does",
     "source": "sneed 2026-12-27 (a singularity that sucks in everything loose, and weaker standing things are pulled at and flex). What stands bears what it bears in a storm (CycloneRules), so wood gives way close by and stone bends and holds. docs/design/abilities.md \"Singularity\".",
     "friction": 0.35, "fullKg": 400,
     "standMost": 8, "crouchFactor": 1.2, "proneFactor": 1.6, "slowFrom": 1.2, "slowMost": 0.7,

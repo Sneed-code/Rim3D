@@ -1,6 +1,6 @@
 [
   {
-    "defName": "MeteorRules",
+    "defName": "MeteorRules", "label": "meteor: what it does",
     "source": "sneed 2026-12-28 (a fiery rock at terminal velocity that punches through roofs and ceilings, loses chunks, explodes on solid ground and damages it). Its speed isn't here: it is what the air allows a stone of `size` (MeteorFall.h), 311 m/s for this one, 25 tonnes. docs/design/abilities.md \"Meteor\".",
     "size": 1.2, "slope": 58, "across": 50, "most": 3,
     "hole": 1.7, "loses": 0.12, "punchChunks": 4, "punchReach": 3.5, "punchHurt": 22, "crush": 400,

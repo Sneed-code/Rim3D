@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -110,7 +111,7 @@ struct COLONY_API ResonanceRules {
     float aiFrenzyCompany = 6.0f;  // an enemy is frenzied when another enemy stands this close to it
     int aiPulseFoes = 3;           // an area power needs this many enemies in it, and no friend
 
-    static ResonanceRules read(const DefDatabase& defs);
+    static ResonanceRules read(const TunedDefs& defs);
 };
 
 class COLONY_API ResonanceSystem {
@@ -119,6 +120,7 @@ public:
     void stun(Entity pawn, int steps);
     ResonanceSystem(Things& things, Map& map, HealthSystem& health, JobSystem& jobs, FighterSystem& fighters,
                     const DefDatabase& defs, const GameTime& time, uint64_t seed);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     const ResonanceRules& rules() const { return rules_; }

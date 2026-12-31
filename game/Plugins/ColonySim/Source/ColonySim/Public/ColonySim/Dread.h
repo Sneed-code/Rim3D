@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -63,6 +64,7 @@ struct Terrified {
 class COLONY_API DreadSystem {
 public:
     DreadSystem(Things& things, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Whether the second is an enemy of the first (FighterSystem::foes); how open a mind is (0: deaf to it).

@@ -43,7 +43,12 @@ float dreadLen(float x, float y, float z) { return std::sqrt(x * x + y * y + z *
 
 DreadSystem::DreadSystem(Things& things, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, const DefDatabase& defs)
     : things_(things), combat_(combat), health_(health), abilities_(abilities), defs_(defs) {
-    for (const AbilityDef& a : abilities.abilities()) {
+    readNumbers(defs);
+}
+
+void DreadSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
+    for (const AbilityDef& a : abilities_.abilities()) {
         if (a.kind != AbilityKind::PsychicScream) {
             continue;
         }

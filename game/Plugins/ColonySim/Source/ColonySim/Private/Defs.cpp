@@ -111,18 +111,27 @@ Def& Def::operator=(Def&&) noexcept = default;
 
 bool Def::has(const char* path) const { return data_ && defsFindPath(data_->json, path) != nullptr; }
 
+namespace {
+std::set<std::string>* defsWatch = nullptr;
+}
+
+void Def::watch(std::set<std::string>* log) { defsWatch = log; }
+
 double Def::number(const char* path, double fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path);
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     return (j != nullptr && j->is_number()) ? j->get<double>() : fallback;
 }
 
 int64_t Def::integer(const char* path, int64_t fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path);
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     if (j == nullptr || !j->is_number()) return fallback;
     return j->is_number_integer() ? j->get<int64_t>() : static_cast<int64_t>(std::llround(j->get<double>()));
 }
 
 bool Def::flag(const char* path, bool fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path);
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     return (j != nullptr && j->is_boolean()) ? j->get<bool>() : fallback;
 }
@@ -154,6 +163,7 @@ std::string Def::textAt(const char* path, size_t i, const std::string& fallback)
 }
 
 double Def::numberAt(const char* path, size_t i, double fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path + "." + std::to_string(i));
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     if (j == nullptr || !j->is_array() || i >= j->size()) return fallback;
     const Json& e = (*j)[i];
@@ -211,6 +221,8 @@ Def Def::with(const std::vector<std::pair<std::string, double>>& numbers) const 
                 *const_cast<Json*>(found) = value;  // the copy just made here
             } else if (found != nullptr && found->is_boolean()) {
                 *const_cast<Json*>(found) = value > 0.5;
+            } else if (found == nullptr && path.find('.') == std::string::npos && out.data_->json.is_object()) {
+                out.data_->json[path] = value;
             }
         }
     }

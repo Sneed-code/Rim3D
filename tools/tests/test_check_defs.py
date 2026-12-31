@@ -55,6 +55,19 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn("'Kit11' can't be built", check("Kit", blueprint_pieces=11).stdout)
         self.assertIn("11 architectCategories", check("Kit", categories=11).stdout)
 
+    def test_a_spells_number_without_a_place_in_the_master_menu_fails(self):
+        sys.path.insert(0, str(TOOLS))
+        import check_defs
+        menu = {"defName": "AbilityTuning", "rules": ["MeteorRules"], "names": {"range": {"label": "Range"}, "Hail/size": {"label": "Size"}}}
+        rules = {"AbilityTuning": ("t.json", menu), "MeteorRules": ("m.json", {"range": 1}), "HailRules": ("h.json", {"range": 2})}
+        hail = {"range": 5, "slot": 3, "requires": {"Meteor": 1}, "spell": {"size": [1, 2], "on": True}, "ours": ["everything"]}
+        reads = 'for (id : defs.idsOfKind("Abilities")) {} defs.find("Rules", "MeteorRules");'
+        def check(ability, source=reads):
+            return check_defs.check_ability_menu({"Rules": rules, "Abilities": {"Hail": ("a.json", ability)}}, {"Hail.cpp": source})
+        self.assertEqual(check(hail), [])
+        self.assertIn("the number 'spell.bite'", check({**hail, "spell": {"bite": 3}})[0])
+        self.assertIn("Rules 'HailRules', which isn't in the master menu", check(hail, reads + 'defs.find("Rules", "HailRules");')[0])
+
     def test_abstract_reference_fails(self):
         with tempfile.TemporaryDirectory() as root:
             write_defs(root, {

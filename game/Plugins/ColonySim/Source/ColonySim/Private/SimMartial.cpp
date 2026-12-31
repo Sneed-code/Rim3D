@@ -2,6 +2,10 @@
 #include "ColonySim/Blizzard.h"
 #include "ColonySim/Abilities.h"
 #include "ColonySim/AbilityTuning.h"
+#include "ColonySim/Roots.h"
+#include "ColonySim/Rifts.h"
+#include "ColonySim/Resonance.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
@@ -81,6 +85,11 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
     frost_->readNumbers(defs);
     blizzards_->readNumbers(defs);
     surge_->readNumbers(defs);
+    dread_->readNumbers(defs);
+    roots_->readNumbers(defs);
+    meteors_->readNumbers(defs);
+    rifts_->readNumbers(defs);
+    resonance_->readNumbers(defs);
     levitate_->readNumbers(defs);
     gravity_->readNumbers(defs);
     cyclones_->readNumbers(defs);

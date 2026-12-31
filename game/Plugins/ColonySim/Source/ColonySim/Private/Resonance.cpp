@@ -41,7 +41,7 @@ bool resoAlive(const entt::registry& reg, Entity pawn) {
 
 }  // namespace
 
-ResonanceRules ResonanceRules::read(const DefDatabase& defs) {
+ResonanceRules ResonanceRules::read(const TunedDefs& defs) {
     ResonanceRules r;
     const Def* d = defs.find("Rules", "ResonanceRules");
     if (d == nullptr) {
@@ -87,9 +87,14 @@ ResonanceRules ResonanceRules::read(const DefDatabase& defs) {
 ResonanceSystem::ResonanceSystem(Things& things, Map& map, HealthSystem& health, JobSystem& jobs, FighterSystem& fighters,
                                  const DefDatabase& defs, const GameTime& time, uint64_t seed)
     : things_(things), map_(map), health_(health), jobs_(jobs), fighters_(fighters), defs_(defs), time_(time), seed_(seed) {
-    rules_ = ResonanceRules::read(defs_);
-    for (const DefId id : defs_.idsOfKind("Powers")) {
-        const Def& def = defs_.get(id);
+    readNumbers(defs);
+}
+
+void ResonanceSystem::readNumbers(const TunedDefs& defs) {
+    rules_ = ResonanceRules::read(defs);
+    powers_.clear();
+    for (const DefId id : defs.idsOfKind("Powers")) {
+        const Def& def = defs.get(id);
         PowerDef p;
         p.def = id;
         p.defName = def.defName();
