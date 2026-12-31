@@ -327,6 +327,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
     meleeReadRules(defs_, rules_);
     soulsReadRules(defs_, souls_);
     readParryRules(defs_, parry_);
+    readHitStopRules(defs_, hitStop_);
     arcTypes_.assign(defs_.size(), 0);
     for (const std::string& name : rules_.arcDamageTypes) {
         const DefId id = defs_.idOf("DamageTypes", name);
@@ -1374,7 +1375,7 @@ bool MeleeSystem::block(Entity pawn, std::string* why) {
 // roll), so a controlled pawn does nothing by itself.
 void MeleeSystem::prepareDefense(Entity defender, Entity attacker, int stepsToHit, uint64_t seed) {
     entt::registry& reg = things_.registry();
-    if (things_.still(defender) || reg.all_of<PlayerControl>(defender) || !meleeAble(reg, defender) || !reg.all_of<Mover, Posture>(defender)) {
+    if (things_.outOfTime(defender) || reg.all_of<PlayerControl>(defender) || !meleeAble(reg, defender) || !reg.all_of<Mover, Posture>(defender)) {
         return;
     }
     Melee& d = reg.get_or_emplace<Melee>(defender);
@@ -2596,7 +2597,9 @@ bool MeleeSystem::moveBlow(Entity pawn, const MoveBlow& blow) {
     m.noAnswer = blow.noAnswer;
     moveBlow_ = &blow;
     ++swings_;
+    const size_t told = events_ != nullptr ? events_->size() : 0;
     strike(pawn, m);
+    hitStopAfter(pawn, reg.get<Melee>(pawn), told);
     moveBlow_ = nullptr;
     if (!reg.valid(pawn) || !reg.all_of<Melee, Posture>(pawn)) {
         return true;
@@ -2712,7 +2715,9 @@ void MeleeSystem::step() {
                     }
                 }
                 if (m.stepsLeft <= 0) {
+                    const size_t told = events_ != nullptr ? events_->size() : 0;
                     strike(pawn, m);
+                    hitStopAfter(pawn, m, told);
                     m.noDefendUntil = std::max(m.noDefendUntil, now() + rules_.recoveryNoDefendSteps);
                     const Tool* tool = toolOf(pawn, m);
                     if (m.phase != MeleePhase::Windup) {

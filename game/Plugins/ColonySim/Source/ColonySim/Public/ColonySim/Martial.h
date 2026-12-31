@@ -65,6 +65,7 @@ struct MartialNumbers {
     float poise = 1.0f;     // times the weapon's poise damage
     float guard = 1.0f;     // times what a guard pays for it
     float push = 0.0f;      // times an ordinary blow's push
+    float stop = 0.0f;      // seconds of hitstop when it lands (HitStop.h)
     float radius = 3.5f;    // Leap: metres round where it lands
     float landing = 11.0f;  // Leap: metres a second it comes down with, for the push
     float far = 0.35f;      // Leap: how much of it is left at the rim

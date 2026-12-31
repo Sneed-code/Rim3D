@@ -121,18 +121,19 @@ bool Sim::standsStill(const Command& command) const {
 }
 
 // Everything about them that is told in the world's clock goes on by a step while that clock waits.
-void Sim::shiftOwnClock(Entity pawn) {
+void Sim::shiftOwnClock(Entity pawn, int by) {
     entt::registry& reg = things_->registry();
-    const auto back = [](int64_t& at) {
-        if (at > 1) {  // 0: never
-            --at;
+    const auto back = [by](int64_t& at) {
+        if (at > 1 || (at == 1 && by > 0)) {  // 0: never
+            at += by;
         }
     };
     if (Melee* m = reg.try_get<Melee>(pawn)) {
         for (int64_t* at : {&m->reactAt, &m->blockFrom, &m->blockUntil, &m->guardFrom, &m->guardBrokenUntil, &m->noDefendUntil, &m->guardWaitFrom, &m->nextRollAt,
                             &m->nextFootworkAt, &m->footworkUntil, &m->engagedAt, &m->focusSeenAt, &m->focusTriedAt, &m->finisherFrom, &m->endedAt,
                             &m->stunUntil, &m->counterUntil, &m->rollEndsAt, &m->openUntil, &m->attackAfter, &m->critImmuneUntil, &m->impaleStaggerAt,
-                            &m->impaleResumeAt, &m->thrustReadyAt, &m->lightAt, &m->dodgeWindowFrom}) {
+                            &m->impaleResumeAt, &m->thrustReadyAt, &m->lightAt, &m->dodgeWindowFrom, &m->parry.from, &m->parry.until, &m->parry.again,
+                            &m->parry.planAt, &m->parry.metAt}) {
             back(*at);
         }
     }
@@ -145,14 +146,29 @@ void Sim::shiftOwnClock(Entity pawn) {
         back(p->knockdownImmuneUntil);
         back(p->immuneUntil);
     }
-    if (Traverse* t = reg.try_get<Traverse>(pawn)) {
+    // When a climb or a jump began is its name too (the drawn body tells a new one by it), and the snapshot sets only a time stop's right.
+    if (Traverse* t = by < 0 ? reg.try_get<Traverse>(pawn) : nullptr) {
         back(t->started);
     }
-    if (Hang* h = reg.try_get<Hang>(pawn)) {
+    if (Hang* h = by < 0 ? reg.try_get<Hang>(pawn) : nullptr) {
         back(h->started);
     }
     if (GaitState* g = reg.try_get<GaitState>(pawn)) {
         back(g->breathUntil);
+    }
+}
+
+// The hitstop of melee blows (docs/design/hitstop.md): whoever stood still in this step loses none of their own time, then those
+// this step's blows met begin to. Last in the step: both have had it whole.
+void Sim::stepHitStop() {
+    if (!things_->struck().empty()) {
+        things_->stepStruck([this](Entity pawn) { shiftOwnClock(pawn, 1); });
+    }
+    melee_->takeHolds(hitHolds_);
+    for (const HitHold& h : hitHolds_) {
+        if (things_->spawned(h.who)) {
+            things_->holdStill(h.who, h.steps, melee_->hitStopRules().restSteps);
+        }
     }
 }
 
@@ -187,7 +203,7 @@ void Sim::stepStill() {
         frost_->step(eventsBefore);
         talents_->step();
         if (reg.valid(who)) {
-            shiftOwnClock(who);
+            shiftOwnClock(who, -1);
         }
     }
     bool elsewhere = false;

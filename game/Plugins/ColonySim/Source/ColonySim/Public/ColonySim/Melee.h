@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/HitStop.h"
 #include "ColonySim/Parry.h"
 #include "ColonySim/Souls.h"
 
@@ -241,6 +242,7 @@ struct MoveBlow {
     SoulsSwing swing = SoulsSwing::None;  // how whoever it meets reels, where the move's clip doesn't say
     bool reels = false;     // with a stumble, not only a flinch
     const char* part = nullptr;  // the part it is aimed at (a hitbox's name), if they stand; none: where it meets them
+    float stop = 0.0f;      // seconds of hitstop when it lands (HitStop.h); 0 none, whatever the weapon
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
@@ -551,6 +553,14 @@ public:
     const ParryRules& parryRules() const { return parry_; }
     bool setParryRule(const std::string& name, double value) { return colony::setParryRule(parry_, name, value); }
     void reloadParryRules(const DefDatabase& defs) { readParryRules(defs, parry_); }
+    // Hitstop (HitStop.h, docs/design/hitstop.md): its numbers, and the bodies this step's blows stop (taken once a step).
+    const HitStopRules& hitStopRules() const { return hitStop_; }
+    bool setHitStopRule(const std::string& name, double value) { return colony::setHitStopRule(hitStop_, name, value); }
+    void reloadHitStopRules(const DefDatabase& defs) { readHitStopRules(defs, hitStop_); }
+    void takeHolds(std::vector<HitHold>& out) {
+        out.clear();
+        out.swap(holds_);
+    }
     uint64_t parries() const { return parries_; }          // blows stopped
     uint64_t parriesPart() const { return parriesPart_; }  // blows only softened
     uint64_t parryTries() const { return parryTries_; }    // presses
@@ -842,6 +852,11 @@ private:
     MeleeRules rules_;
     SoulsRules souls_;
     ParryRules parry_;
+    HitStopRules hitStop_;
+    std::vector<HitHold> holds_;  // asked for in this step; empty between steps
+    float hitStopWeapon(Entity pawn, const Melee& m) const;
+    bool hitStopNear(Entity a, Entity b) const;
+    void hitStopAfter(Entity pawn, const Melee& m, size_t from);
     std::vector<uint8_t> arcTypes_;  // by DamageTypes DefId value: 1 for a sweeping blow
     int dualSet_ = -1;   // the SoulsRules moveset of the style DualWield (a dual wielder's), or -1
     int dualLunge_ = -1; // and its lungeOnly set (its thrust), or -1

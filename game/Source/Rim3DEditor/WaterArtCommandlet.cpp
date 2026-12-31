@@ -1,16 +1,21 @@
 #include "WaterArtCommandlet.h"
 
+#include "CausticBake.h"
+
 #include "AssetToolsModule.h"
 #include "Engine/Texture2D.h"
+#include "Engine/VolumeTexture.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "IAssetTools.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "ObjectTools.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSingleLayerWaterMaterialOutput.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -22,6 +27,8 @@
 #include "ShaderCompiler.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+
+#include <vector>
 
 DEFINE_LOG_CATEGORY_STATIC(LogWaterArt, Log, All);
 
@@ -149,6 +156,64 @@ namespace
 		"foam = saturate(foam * FoamStrength);\n"
 		"return float4(foam, lerp(Roughness, 0.55, foam), 0.0, 0.0);\n");
 
+	// The light that the ripples gather on the bed (docs/design/water.md "Caustics"): how bright what lies under the water is, 1 as it is.
+	// The block of light (CausticBake.h) is looked up where the view through this pixel meets the bed, so the net lies on the
+	// floor and not on the surface. Two copies of it, the second bigger and turned, take turns over the floor in patches that never
+	// line up, so its repeating isn't seen. Drawn on what is there already, so shade and dark stay shade and dark.
+	const TCHAR* const WaterArtCausticCode = TEXT(
+		"if (Caustics <= 0.0 || Depth <= 0.02) { return float3(1.0, 1.0, 1.0); }\n"
+		"float2 bent = Eye.xy / 1.33;\n"
+		"float2 bed = UV - bent / sqrt(max(1.0 - dot(bent, bent), 0.05)) * Depth;\n"
+		"float2 pa = bed / Tile;\n"
+		"float2 pb = float2(0.766 * bed.x - 0.643 * bed.y, 0.643 * bed.x + 0.766 * bed.y) / (Tile * 1.31) + 0.37;\n"
+		"float ta = frac(T / Loop);\n"
+		"float tb = frac(T / (Loop * 1.13) + 0.41);\n"
+		// Its finest lines are gone where a pixel is wider than they are, before they flicker.
+		"float wide = max(length(ddx(pa)), length(ddy(pa))) * Cells;\n"
+		"float fine = saturate(1.6 - 0.45 * wide) * (1.0 - smoothstep(0.55 * Near, Near, Dist * 0.01));\n"
+		"float amount = Caustics * fine * smoothstep(0.02, 0.2, Depth) * exp(-0.7 * max(Depth - 1.6, 0.0)) * (1.0 - smoothstep(0.5, 1.6, length(Flow)));\n"
+		// Vertex green: 1 under the open sky, less under a roof, where only lamps and windows light the water.
+		"amount *= lerp(Indoors, Sun, saturate(Sky * 1.5 - 0.5));\n"
+		"if (amount <= 0.003) { return float3(1.0, 1.0, 1.0); }\n"
+		"float3 a = Texture3DSampleLevel(Light, LightSampler, float3(pa, ta), 0).rgb;\n"
+		"float3 b = Texture3DSampleLevel(Light, LightSampler, float3(pb, tb), 0).rgb;\n"
+		"float patch = smoothstep(0.3, 0.7, 0.5 + 0.25 * (sin(0.9 * bed.x + 0.37 * bed.y) + sin(1.1 * bed.y - 0.53 * bed.x + 1.0)));\n"
+		"float3 m = lerp(a, b, patch) * Most;\n"
+		// The block's three depths: a quarter of a metre, 0.8 m and 2 m.
+		"float v = Depth < 0.8 ? lerp(m.r, m.g, saturate((Depth - 0.25) / 0.55)) : lerp(m.g, m.b, saturate((Depth - 0.8) / 1.2));\n"
+		// Water splits the light a little: the lines are faintly warm on one side and cool on the other (red bends least).
+		"float side = clamp(v - 1.0, -1.0, 2.0);\n"
+		"return max(0.0, 1.0 + amount * (v - 1.0) * (1.0 + 0.05 * side * float3(1.0, 0.0, -1.0)));\n");
+
+	/** The block of light itself: red, green and blue are the three depths, brightness over CausticBake::Most. 8 MB. */
+	UVolumeTexture* WaterArtMakeCaustics()
+	{
+		const std::vector<float> Bed = CausticBake::Light();
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_Caustics"), WaterArtFolder));
+		UVolumeTexture* Light = NewObject<UVolumeTexture>(Package, TEXT("T_Caustics"), RF_Public | RF_Standalone);
+		Light->SRGB = false;
+		Light->CompressionSettings = TC_VectorDisplacementmap;  // four bytes a cell, as they are
+		Light->MipGenSettings = TMGS_NoMipmaps;
+		Light->NeverStream = true;
+		Light->AddressMode = TA_Wrap;
+		constexpr int32 N = CausticBake::Cells;
+		const bool bFilled = Light->UpdateSourceFromFunction([&Bed](int32 X, int32 Y, int32 Z, void* Out)
+		{
+			const float* From = &Bed[(static_cast<size_t>(Z) * N * N + static_cast<size_t>(Y) * N + static_cast<size_t>(X)) * CausticBake::Depths];
+			uint8* To = static_cast<uint8*>(Out);
+			To[0] = CausticBake::Byte(From[2]);  // blue, green, red
+			To[1] = CausticBake::Byte(From[1]);
+			To[2] = CausticBake::Byte(From[0]);
+			To[3] = 255;
+		}, N, N, CausticBake::Frames, TSF_BGRA8);
+		if (!bFilled)
+		{
+			UE_LOG(LogWaterArt, Error, TEXT("T_Caustics could not be filled"));
+			return nullptr;
+		}
+		return Light;
+	}
+
 	bool WaterArtSave(UObject* Object)
 	{
 		UPackage* Package = Object->GetOutermost();
@@ -206,7 +271,7 @@ namespace
 		return Mask;
 	}
 
-	UMaterial* WaterArtMakeMaster()
+	UMaterial* WaterArtMakeMaster(UVolumeTexture* CausticLight)
 	{
 		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 		// Made again: an older copy is deleted first (CreateAsset will not overwrite it).
@@ -335,7 +400,32 @@ namespace
 		Out->AbsorptionCoefficients.Connect(0, PerCm(WaterArtRgb(Material, WaterArtVector(Material, TEXT("Absorption"), FLinearColor(1.1f, 0.8f, 2.0f), 1100), 1100), 1100));
 		Out->ScatteringCoefficients.Connect(0, PerCm(WaterArtRgb(Material, WaterArtVector(Material, TEXT("Scattering"), FLinearColor(0.08f, 0.1f, 0.06f), 1160), 1160), 1160));
 		Out->PhaseG.Connect(0, WaterArtScalar(Material, TEXT("PhaseG"), 0.2f, 1220));
-		Out->ColorScaleBehindWater.Connect(0, WaterArtScalar(Material, TEXT("ColorScaleBehindWater"), 1.0f, 1280));
+		auto* Bed = Cast<UMaterialExpressionCustom>(WaterArtNode(Material, UMaterialExpressionCustom::StaticClass(), 0, 2100));
+		Bed->Description = TEXT("WaterCaustics");
+		Bed->OutputType = CMOT_Float3;
+		Bed->Code = WaterArtCausticCode;
+		Bed->Inputs.Reset();
+		WaterArtInput(Bed, TEXT("UV"), Position);
+		WaterArtInput(Bed, TEXT("Depth"), DepthX);
+		WaterArtInput(Bed, TEXT("Flow"), Flow);
+		WaterArtInput(Bed, TEXT("T"), Time);
+		WaterArtInput(Bed, TEXT("Eye"), WaterArtNode(Material, UMaterialExpressionCameraVectorWS::StaticClass(), -1400, 2100));
+		WaterArtInput(Bed, TEXT("Dist"), WaterArtNode(Material, UMaterialExpressionPixelDepth::StaticClass(), -1400, 2160));
+		WaterArtInput(Bed, TEXT("Sky"), SwellSea, 2);  // green
+		auto* LightNode = Cast<UMaterialExpressionTextureObjectParameter>(WaterArtNode(Material, UMaterialExpressionTextureObjectParameter::StaticClass(), -1100, 2220));
+		LightNode->ParameterName = TEXT("CausticLight");
+		LightNode->Texture = CausticLight;
+		LightNode->SamplerType = SAMPLERTYPE_LinearColor;
+		WaterArtInput(Bed, TEXT("Light"), LightNode);
+		WaterArtInput(Bed, TEXT("Caustics"), WaterArtScalar(Material, TEXT("Caustics"), 0.0f, 2280));  // USimWaterSubsystem: the player's setting
+		WaterArtInput(Bed, TEXT("Sun"), WaterArtScalar(Material, TEXT("CausticSun"), 1.0f, 2340));     // and how much sun there is
+		WaterArtInput(Bed, TEXT("Indoors"), WaterArtScalar(Material, TEXT("CausticIndoors"), 0.45f, 2400));
+		WaterArtInput(Bed, TEXT("Near"), WaterArtScalar(Material, TEXT("CausticNear"), 45.0f, 2460));  // metres from the camera it is drawn to
+		WaterArtInput(Bed, TEXT("Tile"), WaterArtScalar(Material, TEXT("CausticTile"), static_cast<float>(CausticBake::TileM), 2520));
+		WaterArtInput(Bed, TEXT("Loop"), WaterArtScalar(Material, TEXT("CausticLoop"), static_cast<float>(CausticBake::LoopSeconds), 2580));
+		WaterArtInput(Bed, TEXT("Cells"), WaterArtScalar(Material, TEXT("CausticCells"), static_cast<float>(CausticBake::Cells), 2640));
+		WaterArtInput(Bed, TEXT("Most"), WaterArtScalar(Material, TEXT("CausticMost"), CausticBake::Most, 2700));
+		Out->ColorScaleBehindWater.Connect(0, Bed);
 
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		return Material;
@@ -543,7 +633,13 @@ UWaterArtCommandlet::UWaterArtCommandlet()
 
 int32 UWaterArtCommandlet::Main(const FString& Params)
 {
-	UMaterial* Master = WaterArtMakeMaster();
+	UVolumeTexture* CausticLight = WaterArtMakeCaustics();
+	if (!CausticLight || !WaterArtSave(CausticLight))
+	{
+		UE_LOG(LogWaterArt, Error, TEXT("Could not make the caustics' light"));
+		return 1;
+	}
+	UMaterial* Master = WaterArtMakeMaster(CausticLight);
 	UMaterial* WaveStep = WaterArtMakeWaveStep();
 	UMaterial* Fall = WaterArtMakeWaterfall();
 	UMaterial* Mist = WaterArtMakeWaterfallMist();

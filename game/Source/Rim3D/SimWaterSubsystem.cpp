@@ -20,6 +20,7 @@
 #include "ProceduralMeshComponent.h"
 
 #include "SimSubsystem.h"
+#include "SkySubsystem.h"
 #include "TerrainDraw.h"
 
 #include "ColonySim/Aircraft.h"
@@ -63,6 +64,12 @@ namespace
 	TAutoConsoleVariable<int32> GWaterFlood(
 		TEXT("Water.Flood"), 1, TEXT("1 draws moving water (floods, burst tanks, pools), 0 hides it (docs/design/flood.md)."), ECVF_Default);
 
+	/** Vertex green of the water: 255 under the open sky, 0 under a roof, for the caustics (WaterArtCommandlet). */
+	uint8 WaterOpenSky(const colony::Map& Map, int32 X, int32 Y, int32 Level)
+	{
+		return Map.roof(colony::CellPos{X, Y, Level}) == colony::Roof::None ? 255 : 0;
+	}
+
 	const TCHAR* const WaterDrawMaterialPath = TEXT("/Game/Rim3D/Generated/Water/M_Water.M_Water");
 	const TCHAR* const WaterWaveStepPath = TEXT("/Game/Rim3D/Generated/Water/M_WaterWaveStep.M_WaterWaveStep");
 
@@ -73,6 +80,10 @@ namespace
 	TAutoConsoleVariable<float> GWaterRipplePush(
 		TEXT("Water.RipplePush"), 1.0f, TEXT("How hard bodies push the wave simulation (1 normal)."), ECVF_Default);
 
+	TAutoConsoleVariable<int32> GWaterCaustics(
+		TEXT("Look.Caustics"), 1, TEXT("1 draws the light that ripples gather on the floor of pools and shallow water, 0 doesn't (Settings > Graphics; no preset changes it)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GWaterCausticStrength(
+		TEXT("Look.CausticStrength"), 80, TEXT("How strong that light is, in percent: 100 is as sharp as in clear water under a high sun."), ECVF_Default);
 	TAutoConsoleVariable<float> GWaterRelief(
 		TEXT("Water.Relief"), 1.0f, TEXT("How much of the river's standing waves (bow waves at obstacles, dips behind them, waves over fast shallows) lift the surface (1 real, 0 flat)."), ECVF_Default);
 	TAutoConsoleVariable<float> GWaterSwirls(
@@ -384,7 +395,7 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		UV2.Add(FVector2D(TrueDepth, Churn));
 		// Red: the sea, whose swell never quite dies (the material's, as AircraftSystem::waveHeight has it).
 		const bool bSea = Map.coast().on && Map.coast().at(static_cast<float>(MX), static_cast<float>(MY)).s > 0.0f;
-		Colors.Add(bSea ? FColor(255, 255, 255, 255) : FColor(0, 255, 255, 255));
+		Colors.Add(FColor(bSea ? 255 : 0, WaterOpenSky(Map, FMath::Clamp(MX, 0, Map.width() - 1), FMath::Clamp(MY, 0, Map.height() - 1), 0), 255, 255));
 		return Slot;
 	};
 
@@ -491,6 +502,7 @@ void USimWaterSubsystem::RebuildAll()
 		PoolMID->SetScalarParameterValue(TEXT("FoamStrength"), 0.0f);
 		PoolMID->SetScalarParameterValue(TEXT("RippleStrength"), 0.8f);
 	}
+	CausticsShown = -1.0f;  // these materials have none yet
 	BuiltSim = &Sim;
 	BuiltGeneration = Source->GetSimGeneration();
 
@@ -559,7 +571,34 @@ void USimWaterSubsystem::Tick(float DeltaTime)
 		WaterMID->SetVectorParameterValue(TEXT("Swell"),
 			FLinearColor(FMath::Sqrt(Waters.windX * Waters.windX + Waters.windY * Waters.windY), static_cast<float>(FMath::Max(Step, 0.0) / 30.0), 0.0f, 0.0f));
 	}
+	TickCaustics();
 	TickWaves(DeltaTime);
+}
+
+void USimWaterSubsystem::TickCaustics()
+{
+	const float Strength = GWaterCaustics.GetValueOnGameThread() != 0 ? static_cast<float>(FMath::Clamp(GWaterCausticStrength.GetValueOnGameThread(), 0, 150)) * 0.01f : 0.0f;
+	float Sun = 1.0f;
+	if (const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>())
+	{
+		// None from a low sun, whose light glances off, nor through a closed sky.
+		const FSkyState& State = Sky->GetState();
+		Sun = FMath::SmoothStep(0.08f, 0.45f, static_cast<float>(State.ToSun.Z)) * (1.0f - 0.92f * FMath::Clamp(State.Overcast, 0.0f, 1.0f));
+	}
+	if (Strength == CausticsShown && FMath::Abs(Sun - CausticSunShown) < 0.004f)
+	{
+		return;
+	}
+	CausticsShown = Strength;
+	CausticSunShown = Sun;
+	for (UMaterialInstanceDynamic* Dynamic : {WaterMID.Get(), PoolMID.Get()})
+	{
+		if (Dynamic)
+		{
+			Dynamic->SetScalarParameterValue(TEXT("Caustics"), Strength);
+			Dynamic->SetScalarParameterValue(TEXT("CausticSun"), Sun);
+		}
+	}
 }
 
 namespace
@@ -786,7 +825,7 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 		UV0.Add(FVector2D(MX, MY));
 		UV1.Add(FVector2D(Fx, Fy));
 		UV2.Add(FVector2D(TrueDepth, 0.0f));
-		Colors.Add(FColor::White);
+		Colors.Add(FColor(255, WaterOpenSky(Map, RefCell.x, RefCell.y, RefCell.level), 255, 255));
 		return Slot;
 	};
 	for (int32 Y = 0; Y < Ny; ++Y)

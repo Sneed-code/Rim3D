@@ -1019,7 +1019,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			return;
 		}
 		const float Dt = GetWorld()->GetDeltaSeconds();
-		State->FollowStill = -ToHit > State->FollowShown || Dt > 0.05f ? 0.0f : State->FollowStill + Dt;
+		State->FollowStill = -ToHit > State->FollowShown || Dt > 0.05f || Me->IsStruckStill() ? 0.0f : State->FollowStill + Dt;
 		if (Me->IsHitStopped() || -ToHit < State->FollowShown - 0.02f ||
 			(State->FollowStill > 0.08f && -ToHit < State->FollowLength - 0.08f))
 		{
@@ -1235,6 +1235,11 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		Notes.Add(FString::Printf(TEXT("WALK CHECK (advisory): swing_walk: %d swings, %.2f m walked winding up, %.2f m from the commit on, at most %.2f m in one frame"),
 			State->WalkSwings, State->WalkWindup, State->WalkBlow, State->WalkMostJump));
+		// Hitstop (docs/design/hitstop.md): how often each of the two stood still for a blow since the test began.
+		const ASimPawnActor* Mine = ActorOf(State->Me);
+		const ASimPawnActor* Theirs = ActorOf(State->Enemy);
+		Notes.Add(FString::Printf(TEXT("HITSTOP CHECK (advisory): stood still for a blow %d and %d times"),
+			Mine ? Mine->GetStruckStills() : 0, Theirs ? Theirs->GetStruckStills() : 0));
 	});
 
 	// The timed parry (sneed 2026-12-29, docs/design/parry.md): the enemy swings at her, she presses five steps before it lands.

@@ -36,6 +36,7 @@ namespace
 
 void USmokeTestSubsystem::BuildPoolPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FPoolSmokeState> State = MakeShared<FPoolSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto View = [=, this](FVector From, FVector To)
@@ -198,6 +199,35 @@ void USmokeTestSubsystem::BuildPoolPhases()
 	};
 	Look(TEXT("pool_edge"), FVector(-1.6, -0.9, 1.6), FVector(0.6, 1.6, -0.1));
 	Look(TEXT("pool_deep"), FVector(15.3, 1.0, 1.7), FVector(12.0, 2.8, -1.6));
+	// The light ripples on the floor (docs/design/water.md "Caustics"), off and on from one spot: two pictures to lay side by side. Only
+	// noted, never a fail (docs/setup/record-only-checks.md).
+	const auto Caustics = [&](const TCHAR* Name, int32 On)
+	{
+		FPhase Phase;
+		Phase.Name = Name;
+		Phase.WarmupSeconds = 1.5f;
+		Phase.MeasureSeconds = 1.5f;
+		Phase.ScreenshotAt = 0.8f;
+		Phase.Setup = [=]()
+		{
+			if (IConsoleVariable* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("Look.Caustics")))
+			{
+				Switch->Set(On, ECVF_SetByConsole);
+			}
+			View(FVector(9.5, -1.2, 2.2), FVector(10.5, 2.6, -1.0));
+		};
+		Phase.OnFrame = Watch;
+		Phase.Verify = [=, this]()
+		{
+			if (On != 0 && !LoadObject<UObject>(nullptr, TEXT("/Game/Rim3D/Generated/Water/T_Caustics.T_Caustics")))
+			{
+				Notes.Add(TEXT("CAUSTICS CHECK (advisory): T_Caustics is missing, run the art step water-art"));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	};
+	Caustics(TEXT("pool_caustics_off"), 0);
+	Caustics(TEXT("pool_caustics_on"), 1);
 	Look(TEXT("pool_swimmers"), FVector(6.0, -2.2, 1.7), FVector(7.5, 2.5, -0.2));
 
 	FPhase Room;

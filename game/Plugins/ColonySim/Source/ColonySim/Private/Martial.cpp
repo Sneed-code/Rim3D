@@ -113,6 +113,7 @@ void MartialSystem::readNumbers(const TunedDefs& defs) {
         num("poise", n.poise);
         num("guard", n.guard);
         num("push", n.push);
+        num("stop", n.stop);
         num("radius", n.radius);
         num("landing", n.landing);
         num("far", n.far);
@@ -589,6 +590,7 @@ void MartialSystem::dash(MartialMove& m, const MartialNumbers& n, Rng& rng) {
         blow.poise = n.poise;
         blow.guard = n.guard;
         blow.push = 0.0f;
+        blow.stop = n.stop;
         melee_.moveBlow(m.pawn, blow);
         if (what.outcome == PushOutcome::Stop) {
             m.stopped = true;
@@ -712,6 +714,7 @@ void MartialSystem::slam(MartialMove& m, const MartialNumbers& n, Rng& rng) {
             blow.guard = n.guard;
             blow.push = 0.0f;
             blow.knocks = true;
+            blow.stop = n.stop;
             melee_.moveBlow(m.pawn, blow);
         } else if (lives) {
             strikeFar(m.pawn, e, n.around * force, rng);
@@ -814,6 +817,7 @@ void MartialSystem::whirl(MartialMove& m, const MartialNumbers& n, Rng& rng) {
         blow.poise = n.poise;
         blow.guard = n.guard;
         blow.push = n.push;
+        blow.stop = n.stop;
         melee_.moveBlow(m.pawn, blow);
         if (reg.any_of<KnockedDown, Stunned>(m.pawn)) {
             return;  // it was turned against them
@@ -1009,6 +1013,7 @@ bool MartialSystem::stepOne(MartialMove& m, const AbilityDef& a, const MartialNu
                     blow.guard = n.guard;
                     blow.push = n.push;
                     blow.noAnswer = true;  // sneed: it can be parried, but not answered
+                    blow.stop = n.stop;
                     melee_.moveBlow(m.pawn, blow);
                     // The cut is followed through until they are on their way to the next.
                     hold(m.pawn, false, static_cast<float>(m.steps - m.step) / kMartialSteps + 0.3f);

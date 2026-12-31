@@ -112,6 +112,7 @@ struct TraverseView {
     float fx = 0.0f;
     float fy = 0.0f;
     bool freeHang = false;
+    bool lateJump = false;  // Drop: the jump key would still jump (ParkourSystem::canLateJump)
 };
 
 // Hanging from an edge by the hands (parkour.md "More moves", Parkour.h Hang). The feet hang ParkourRules hangM under
@@ -550,6 +551,7 @@ struct ThingView {
     int parrySince = -1;
     Entity parryFoe = kNoEntity;
     bool parryPart = false;
+    bool struckStill = false;  // held by the hitstop of a melee blow (hitstop.md): the body and its clip stand still in the step after this one
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
     // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps
     // now. In a beast's jaws: whose. `thrownLift`: the middle of the body over the ground, metres, for both. A beast at its grab: steps

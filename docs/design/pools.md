@@ -92,6 +92,8 @@ Smoke test `pool`: one pool outside, one in a room, six people who want a swim.
 `Pools.h` / `Pools.cpp` (shape, water, swimmers' next move), `PoolJobs.cpp` (carrying water, the swim job), `Rules/PoolRules.json`,
 `Tests/PoolTests.cpp`. Pools live on their cells' `PoolPart` (saved); everything else is worked out from the buildings.
 
+Light ripples on the floor: [water.md](water.md), "Caustics".
+
 ## Known limits
 
 - Carrying water shows no bucket yet. No pool lamps. Children, animals and mechs don't swim for fun. Nobody drowns.

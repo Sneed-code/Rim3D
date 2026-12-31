@@ -467,9 +467,10 @@
     },
     {
       "name": "water-art",
-      "what": "Water materials",
+      "what": "Water materials and the light ripples on the bed (docs/design/water.md)",
+      "inputs": ["game/Source/Rim3DEditor/CausticBake.h"],
       "after": ["terrain-materials"],
-      "makes": ["game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset", "game/Content/Rim3D/Generated/Water/M_Waterfall.uasset", "game/Content/Rim3D/Generated/Water/M_WaterfallMist.uasset"],
+      "makes": ["game/Content/Rim3D/Generated/Water/T_Caustics.uasset", "game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset", "game/Content/Rim3D/Generated/Water/M_Waterfall.uasset", "game/Content/Rim3D/Generated/Water/M_WaterfallMist.uasset"],
       "run": [{"commandlet": "WaterArt", "args": ["-AllowCommandletRendering"]}]
     },
     {

@@ -810,6 +810,7 @@ TEST_CASE("Souls: the heavy is a grounded overhead and the running heavy a groun
 
 TEST_CASE("Souls (tactical): poise 10, a weak hit takes 2 and a strong one 6; broken, it can't break again for 10 s") {
     auto sim = soulsTestSim(41);
+    sim->combat().setHitStop(0.0f);  // it holds both bodies for a step or two (HitStopTests.cpp): not what this measures
     const SoulsRules& r = sim->melee().souls();
     const SoulsMoveset* sword = nullptr;
     for (const SoulsMoveset& ms : r.movesets) {
@@ -904,6 +905,7 @@ TEST_CASE("Souls (tactical): any hit at a foe whose poise broke is the impale ri
 
 TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it stunned on the blade, then it staggers back") {
     auto sim = soulsTestSim(42);  // a seed whose impale leaves the victim on its feet (it can kill or down outright)
+    sim->combat().setHitStop(0.0f);  // it holds both bodies for a step or two (HitStopTests.cpp): not what this measures
     const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
     soulsTestFace(*sim, hero, 1.0f, 0.0f);
     const Entity foe = soulsTestPawn(*sim, 31.6f, 30.5f, "Melee_Gladius");

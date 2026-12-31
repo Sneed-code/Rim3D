@@ -131,6 +131,14 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
             }
         }
     }
+    melee_->reloadHitStopRules(*defs_);
+    if (const Def* stop = defs.find("Rules", "HitStopRules"); stop != nullptr) {
+        for (const auto& [path, value] : stop->numbers()) {
+            if (const size_t end = path.rfind(".value"); end != std::string::npos) {
+                melee_->setHitStopRule(path.substr(0, end), value);
+            }
+        }
+    }
     for (const auto& known : talents_->states()) {
         if (things_->exists(known.first)) {
             health_->refresh(known.first);

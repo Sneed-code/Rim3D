@@ -633,6 +633,7 @@ struct SaveEntity {
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
+    std::optional<Hop> hop;                 // section "parkour" (version 3)
     std::optional<InCover> inCover;         // section "cover"
     std::optional<HandCarry> handCarry;     // section "pawnCarry" (pawn-carry.md)
     std::optional<HandCarried> handCarried; // section "pawnCarry"
@@ -961,6 +962,7 @@ struct SaveData {
     FrostSystem::Saved frost;         // section "frost"
     VolcanoSystem::Saved volcano;     // section "volcano" (docs/design/volcano.md)
     CycloneSystem::Saved cyclones;    // section "cyclones" (docs/design/cyclone.md)
+    std::vector<Things::Struck> struck;  // section "hitstop"
     int64_t held = 0;                 // section "timestop" (docs/design/abilities.md "Time stop")
     TimeStopState timeStop;
     bool stopped = false;
@@ -2120,6 +2122,11 @@ void saveTradeCommand(Ar& ar, Type& c) {
         }
         if (ar.sectionVersion() >= 17) {  // the timed parry (sneed 2026-12-29)
             ar.value("parry", c.parry);
+        }
+        if (ar.sectionVersion() >= 18) {  // hitstop and the late jump (sneed 2026-12-31)
+            ar.value("hitStop", c.hitStop);
+            ar.value("lateJump", c.lateJump);
+            ar.require(c.hitStop >= 0.0f && c.hitStop <= 2.0f, "the save file has an impossible hitstop");
         }
     } else if constexpr (std::is_same_v<Type, SpecialOrderCommand>) {
         ar.value("pawn", c.pawn);
@@ -5625,7 +5632,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 17, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 18, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -7130,6 +7137,14 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.require(d.held >= 0 && d.timeStop.age >= 0 && d.timeStop.life >= 0 && std::isfinite(d.timeStop.x + d.timeStop.y + d.timeStop.z),
                    "the save file has a bad time stop");
     });
+    ar.section("hitstop", 1, [&] {  // docs/design/hitstop.md
+        ar.list("struck", d.struck, [&](Things::Struck& s) {
+            ar.value("who", s.who);
+            ar.value("left", s.left);
+            ar.value("rest", s.rest);
+            ar.require(s.left >= 0 && s.left <= 60 && s.rest >= 0 && s.rest <= 1000, "the save file has a bad hitstop");
+        });
+    });
     ar.section("singularities", 1, [&] {  // docs/design/abilities.md "Singularity"
         ar.list("wells", d.gravity.wells, [&](GravityWell& w) {
             ar.value("id", w.id);
@@ -8187,7 +8202,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("told", s.told);
         });
     });
-    ar.section("parkour", 2, [&] {  // vaults, climbs and falls under way, and standing on tops (docs/design/parkour.md)
+    ar.section("parkour", 3, [&] {  // vaults, climbs and falls under way, and standing on tops (docs/design/parkour.md)
         saveParts(ar, "traverse", e, &SaveEntity::traverse, [&](Traverse& t) { saveTraversePart(ar, t); });
         saveParts(ar, "perch", e, &SaveEntity::perch, [&](Perch& p) {
             ar.value("z", p.z);
@@ -8209,6 +8224,13 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("steps", m.steps);
                 ar.value("slow", m.slow);
                 ar.require(std::isfinite(m.vx) && std::isfinite(m.vy) && m.steps >= 0 && m.slow >= 0, "the save file has a bad run");
+            });
+        }
+        if (ar.sectionVersion() >= 3) {  // the player's jump still in the air (parkour.md "The late jump")
+            saveParts(ar, "hop", e, &SaveEntity::hop, [&](Hop& h) {
+                ar.value("at", h.at);
+                ar.value("up", h.up);
+                ar.require(std::isfinite(h.up) && h.up > 0.0f && h.up < 50.0f, "the save file has a bad jump");
             });
         }
     });
@@ -9525,6 +9547,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const RunMemory* runMemory = reg.try_get<RunMemory>(e)) {
         out.runMemory = *runMemory;
     }
+    if (const Hop* hop = reg.try_get<Hop>(e)) {
+        out.hop = *hop;
+    }
     if (const InCover* inCover = reg.try_get<InCover>(e)) {
         out.inCover = *inCover;
     }
@@ -10489,6 +10514,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.runMemory) {
         reg.emplace<RunMemory>(entity, *e.runMemory);
     }
+    if (e.hop) {
+        reg.emplace<Hop>(entity, *e.hop);
+    }
     if (e.inCover) {
         reg.emplace<InCover>(entity, *e.inCover);
     }
@@ -11050,6 +11078,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.volcano = sim.volcano_->save();
     d.gravity = sim.gravity_->save();
     d.portals = sim.portals_->save();
+    d.struck = sim.things_->struck();
     d.held = sim.time_.held;
     d.timeStop = sim.timeStop_;
     d.stopped = sim.things_->stopped();
@@ -11961,6 +11990,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             sim.things_->loosen(e);
         }
     }
+    sim.things_->setStruck(std::move(d.struck));
     sim.surge_->restore(d.surge);
     sim.roots_->restore(d.roots);
     sim.meteors_->restore(d.meteors);

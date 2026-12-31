@@ -402,6 +402,7 @@ TEST_CASE("Hit reactions: a bullet cannot steal an attack clip or stop its clock
 TEST_CASE("Hit reactions: a light hit cannot cancel a swing or its buffered attack") {
     for (const bool heavy : {false, true}) {
         auto sim = stringTestSim(13);
+        sim->combat().setHitStop(0.0f);  // it holds both bodies for a step or two (HitStopTests.cpp): not what this measures
         const Entity hero = stringTestHero(*sim, 28.5f, 30.5f);
         const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
         auto& reg = sim->things().registry();

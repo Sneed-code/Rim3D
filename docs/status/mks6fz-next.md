@@ -22,3 +22,5 @@ it comes from now (`GrenadeDanger::rushes`). In the smoke the targets of shadowb
 **PC files:** `ofs4t2/Spell_Sounds_Wave.tar.gz` and `y1j3te/sounds/Martial_Sounds_1.tar.gz` into Rim3D_Codex\_backlog; `Mocap/clean/Flurry`.
 **Art steps:** belt-art, spell-art, mind-art, blizzard-art, wave-art, astra-gun-sounds, and the one that takes in `assets/animations.json`.
 **Smokes to add by hand:** `spells melee gore hud executions`
+
+**Joined 12-31, 11:30pm: hitstop, late jump, light ripples in water** (e0jids 605b82148). Settled: the flurry stops both only at its last kick (.06 s, "stop" in its numbers); save sections commands 18, parkour 3, hitstop 1 meet nobody else's; the duel tool writes "stood still for a blow" as its last column (stage.py reads column 23). On the PC: art step water-art runs again, no new files. Smokes to add by hand, besides those above: `jump parkour pool water flood`; their new checks only record.

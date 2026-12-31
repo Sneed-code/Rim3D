@@ -1,0 +1,33 @@
+[
+  {
+    "defName": "HitStopRules",
+    "label": "hitstop",
+    "source": "sneed 2026-12-31: a very short freeze of the two fighters on heavy melee hits, other people fighting each other too, off for quick moves such as the flurry, on the low side, like .06 sec. All other numbers are ours (docs/design/hitstop.md). A move of the ability menu has its own seconds (move.stop).",
+    "enabled": {"value": true, "name": "Hitstop", "note": "Off: nobody stops on a hit. (Settings, Controls has the player's own switch and strength.)"},
+    "fists": {"value": 0.015, "min": 0, "max": 0.3, "name": "Bare hands", "note": "Seconds a heavy blow with bare hands stops both fighters. Times come in steps of 1/30 s; under half a step is none."},
+    "light": {"value": 0.015, "min": 0, "max": 0.3, "name": "Knives", "note": "The same for a knife or anything as light."},
+    "blade": {"value": 0.04, "min": 0, "max": 0.3, "name": "One-handed blades", "note": "The same for a one-handed sword or axe."},
+    "club": {"value": 0.05, "min": 0, "max": 0.3, "name": "One-handed clubs", "note": "The same for a one-handed club, mace or hammer."},
+    "spear": {"value": 0.04, "min": 0, "max": 0.3, "name": "Spears", "note": "The same for a spear."},
+    "twoHand": {"value": 0.06, "min": 0, "max": 0.3, "name": "Two-handed blades", "note": "The same for a two-handed sword or axe."},
+    "hammer": {"value": 0.09, "min": 0, "max": 0.3, "name": "Great hammers", "note": "The same for a two-handed hammer."},
+    "bigBody": {"value": 0.08, "min": 0, "max": 0.3, "name": "Big creatures", "note": "The same for the claws, teeth and arms of a big body."},
+    "lightMass": {"value": 0.7, "min": 0, "max": 5, "name": "Knife up to", "note": "A one-handed weapon up to this many kilograms counts as a knife."},
+    "bigFrom": {"value": 2, "min": 0.5, "max": 20, "name": "Big creature from", "note": "Body size from which a creature counts as big (a person is 1)."},
+    "lightAttack": {"value": 0.35, "min": 0, "max": 3, "name": "Light attacks", "note": "Times the weapon's time. Light attacks of all but the heaviest weapons stop nobody."},
+    "heavyAttack": {"value": 1, "min": 0, "max": 3, "name": "Heavy attacks", "note": "Times the weapon's time."},
+    "chargedAttack": {"value": 1.3, "min": 0, "max": 3, "name": "Charged attacks", "note": "Times the weapon's time."},
+    "runningAttack": {"value": 1, "min": 0, "max": 3, "name": "Running attacks", "note": "Times the weapon's time."},
+    "jumpAttack": {"value": 1.15, "min": 0, "max": 3, "name": "Jump attacks", "note": "Times the weapon's time."},
+    "rollAttack": {"value": 0.6, "min": 0, "max": 3, "name": "Attacks out of a roll", "note": "Times the weapon's time."},
+    "counterAttack": {"value": 1.15, "min": 0, "max": 3, "name": "Guard counters", "note": "Times the weapon's time."},
+    "criticalAttack": {"value": 1.3, "min": 0, "max": 3, "name": "Ripostes and backstabs", "note": "Times the weapon's time."},
+    "stringLast": {"value": 1, "min": 0, "max": 3, "name": "Last blow of a string", "note": "Times the weapon's time, for the finishing blow of a row of light attacks."},
+    "blocked": {"value": 0.6, "min": 0, "max": 3, "name": "On a guard", "note": "Times all that when the blow is taken on a shield or weapon."},
+    "armour": {"value": 0.4, "min": 0, "max": 3, "name": "On armour", "note": "Times all that when armour turns the blow."},
+    "longest": {"value": 0.15, "min": 0, "max": 0.5, "name": "Never longer than", "note": "Seconds, whatever the rest comes to."},
+    "restSteps": {"value": 8, "min": 0, "max": 60, "name": "Free afterwards", "note": "Steps of 1/30 s in which the same body can't be stopped again, so several enemies can't freeze somebody."},
+    "range": {"value": 25, "min": 0, "max": 200, "name": "Near you", "note": "Metres from the person you control within which other people's fights stop too."},
+    "others": {"value": true, "name": "Other people's fights", "note": "Off: only blows you give or take stop anybody."}
+  }
+]

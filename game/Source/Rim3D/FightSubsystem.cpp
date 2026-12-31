@@ -3403,10 +3403,10 @@ void UFightSubsystem::SyncPawns()
 		{
 			Actor->EndPuntLimp();  // punted, then out cold or dead: it stays limp
 		}
-		if (bDown && !Actor->IsRagdoll())
+		if (bDown && !Actor->IsRagdoll() && !View.struckStill)  // held by the blow that felled it: it falls when that lets go (hitstop.md)
 		{
 			FVector Impulse = FVector::ZeroVector;
-			if (const TPair<FVector, int64>* Recent = RecentImpulse.Find(entt::to_integral(View.id)); Recent && Now - Recent->Value <= 3)
+			if (const TPair<FVector, int64>* Recent = RecentImpulse.Find(entt::to_integral(View.id)); Recent && Now - Recent->Value <= 9)
 			{
 				Impulse = Recent->Key;
 			}

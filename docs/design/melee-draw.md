@@ -116,7 +116,8 @@ protagonist:
 6. `swing_windup`: an enemy one metre ahead; the swing key picks it as the target; the game stops near the top
    of the wind-up: the blade is above 135 cm and the body leans back.
 7. `swing_blow`: the game stops just after the hit moment: the blade is low and forward, the body leans forward,
-   there is blood and the struck pawn flinched. Neither pawn has a hit-stop. Then `swing_follow` lets the same
+   there is blood and the struck pawn flinched. Neither pawn
+   has a hit-stop of its own in the picture (the sim's, [hitstop.md](hitstop.md), is something else). Then `swing_follow` lets the same
    attack play through recovery and checks the montage against its expected end.
 8. `swing_flow`: nine seconds of swings at normal speed: every blow is on the picture within 2.5 steps of the
    sim's hit moment, every hit has blood and a flinch without a hit-stop, the body bends 20 degrees or more.

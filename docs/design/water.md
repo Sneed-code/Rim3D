@@ -154,6 +154,22 @@ material over a few chunks, the wave texture is tiny, splashes live a second. On
 gets the wave simulation and splashes; far water keeps its flowing ripples. A Water quality setting
 (Low: no wave simulation, simpler reflections) goes in the graphics options.
 
+## Caustics: light ripples on the bed (sneed 2026-12-31)
+
+sneed: "caustics should be its own setting to test it on its own though not low". Settings, Graphics: "Light ripples on the floor of pools and shallow water" and
+how strong (`Look.Caustics`, `Look.CausticStrength` in percent). No quality preset touches them.
+
+- **The light is real**: `CausticBake.h` lights a small sea of water waves (1.7 m, repeats after 6.4 s) from above and counts where the light comes down, .25, .8 and
+  2 m deep. The commandlet `WaterArt` stores it as `T_Caustics` (128 x 128 x 128, red, green, blue = the three depths, 8 MB). Deeper water has the sharper net.
+- **On the floor, not on the surface**: M_Water multiplies what lies under it (`ColorScaleBehindWater`) by the light at the spot where the bent view meets the bed, so
+  it falls on people and steps in the water too, and shade stays shade. Two layers take turns in patches, so the repeating isn't seen. One lookup of each per pixel,
+  only within 45 m (`CausticNear`); nothing at all when off.
+- **Fades**: thinner than .2 m, deeper than about 3 m, in fast water, under cloud and a low sun; under a roof 45% (`CausticIndoors`), since only windows and lamps
+  light it. The roof is vertex green (white: open sky), written when a chunk of water is built.
+- Known limits: on a pool's walls the net is the floor's, seen through the wall; a roof built over an open pool shows once that water is next remade. Waterfalls,
+  the far sea and the deck's sea don't have it.
+- Look at it without the game: `tools/water/caustics.cpp` and `tools/water/film.py`. Smoke `pool` takes a picture with it off and one with it on.
+
 ## Not yet
 
 - Other pawns swimming across deep water (needs the pathfinder to know terrain costs, movement.md).

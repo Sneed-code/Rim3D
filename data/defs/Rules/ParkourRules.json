@@ -46,6 +46,8 @@
     "leapGrabM": 1.0,
     "leapStandReachM": 1.6,
     "leapMaxSpeed": 9.0,
+    "coyoteSeconds": 0.1,
+    "edgeStepUpM": 0.3,
     "rockTopM": 4.0,
     "wallRunMinSpeed": 5.4,
     "wallRunMinCos": 0.42,

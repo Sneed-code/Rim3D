@@ -4,8 +4,9 @@
     "label": "the master menu",
     "source": "ours",
     "notes": "The master menu of spells, moves and talents (docs/design/ability-tuning.md). Every number of every ability, talent, psychic power and rift is a knob by itself; rules: these Rules defs too, each a page. names: what the menu calls a number of that name, wherever it stands; \"Def/name\" is for that def alone. tools/check_defs.py wants every number to have one. A rule may also say so itself: {value, min, max, name, note, unit}.",
-    "rules": ["MartialRules", "PushRules", "AbilityRules", "ParryRules", "TalentRules", "ResonanceRules", "GravityRules", "MeteorRules", "CycloneRules"],
+    "rules": ["MartialRules", "PushRules", "AbilityRules", "ParryRules", "HitStopRules", "TalentRules", "ResonanceRules", "GravityRules", "MeteorRules", "CycloneRules"],
     "names": {
+      "stop": {"label": "Hitstop when it lands", "help": "Both fighters stand still for so long; 0: they don't.", "unit": "s"},
       "mana": {"label": "Mana it costs", "help": "", "unit": ""},
       "focus": {"label": "Focus it costs", "help": "", "unit": ""},
       "cooldown": {"label": "Wait before the next", "help": "A number here goes before the rule for all.", "unit": "s"},

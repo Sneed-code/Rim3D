@@ -396,6 +396,12 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
+		// Just off the edge it was running over: the sim turns the fall into the jump (parkour.md "The late jump").
+		if (View->traverse.lateJump && (!Bridge->GetCurrentSnapshot().souls || View->stamina > 0.0f))
+		{
+			bJumpWanted = true;
+			return true;
+		}
 		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || View->levitation.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
@@ -569,9 +575,10 @@ void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
 		{
 			bCanCharge = bCanCharge || (Talents.pawn == Thing && Talents.chargedJump > 1.0f);
 		}
-		if (!bCanCharge)
+		const colony::ThingView* Faller = Bridge->GetCurrentSnapshot().find(Thing);
+		if (!bCanCharge || (Faller && Faller->traverse.lateJump))
 		{
-			Jump();  // nothing to charge: up at the press, as ever
+			Jump();  // nothing to charge, or no time to: up at the press, as ever
 			return;
 		}
 		JumpHeld = 0.0f;
@@ -976,6 +983,11 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	{
 		Velocity = FVector2D::ZeroVector;
 		TargetSpeed = 0.0f;
+		return;
+	}
+	// Held for an instant by a blow (docs/design/hitstop.md): the pace it had goes on afterwards.
+	if (const colony::ThingView* Struck = Bridge->GetCurrentSnapshot().find(Thing); Struck && Struck->struckStill)
+	{
 		return;
 	}
 	const colony::Map& Map = Bridge->GetSim()->map();

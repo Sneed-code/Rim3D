@@ -19,4 +19,4 @@ sneed, 2026-12-29: "a master menu to edit all the variables with these spells / 
   powers had been forgotten there until 2026-12-31). Don't keep a pointer to a def's numbers, don't put a number that matters into the code. Changes go through
   `AbilityTuningCommand`, so a replay has them.
 
-On/off numbers (`"value": true`) are tick boxes; in the copied text they read 1 and 0. The timed parry (`Rules/ParryRules.json`, [parry.md](parry.md)) has its page like this; `Sim::tuneAbilities` hands its numbers to `MeleeSystem::setParryRule`.
+On/off numbers (`"value": true`) are tick boxes; in the copied text they read 1 and 0. The timed parry (`Rules/ParryRules.json`, [parry.md](parry.md)) and hitstop (`Rules/HitStopRules.json`, [hitstop.md](hitstop.md)) have their pages like this; `Sim::tuneAbilities` hands its numbers to `MeleeSystem::setParryRule`.

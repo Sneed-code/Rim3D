@@ -1670,6 +1670,8 @@ struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
     SwingMove swingMove = SwingMove::Off;
     bool parry = true;  // the timed parry, for everybody (sneed 2026-12-29; CombatSystem::parryAllowed)
+    float hitStop = 1.0f;  // how long fighters stop on a solid melee hit (sneed 2026-12-31; HitStop.h): 0 off, 1 as the rules have it, at most 2
+    bool lateJump = true;  // the player's jump still counts just after running off an edge (sneed 2026-12-31; ParkourSystem::lateJump)
 };
 
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,

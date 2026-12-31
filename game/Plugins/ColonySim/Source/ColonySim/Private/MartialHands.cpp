@@ -289,6 +289,7 @@ void MartialSystem::flurryBlow(MartialMove& m, const MartialNumbers& n, const Fl
         blow.poise = n.poise * (b.kick ? n.kick : 1.0f);
         blow.guard = n.guard;
         blow.push = n.push * (b.head ? kHandsLastPush : 1.0f);
+        blow.stop = b.head ? n.stop : 0.0f;  // only the last, or five blows would stutter (docs/design/hitstop.md)
         blow.noAnswer = true;  // nothing takes them out of it
         blow.fists = b.kick || !melee_.fistWeapon(m.pawn);
         blow.part = b.head ? "head" : "torso";

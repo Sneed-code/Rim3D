@@ -10,6 +10,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Doors.h"
+#include "ColonySim/HitStop.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FastTravel.h"
@@ -1328,7 +1329,8 @@ private:
     // loose go on, here or on another map of ours; when it is on, and when it is over.
     void setUpTimeStop();
     void stepStill();
-    void shiftOwnClock(Entity pawn);
+    void shiftOwnClock(Entity pawn, int by);
+    void stepHitStop();
     bool standsStill(const Command& command) const;
     void openTimeStop();
     void timeRunsOn(const char* why);
@@ -1729,6 +1731,7 @@ private:
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
     std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
     TimeStopState timeStop_;
+    std::vector<HitHold> hitHolds_;
     std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
     std::unique_ptr<PortalSystem> portals_;      // after spells_, levitate_, flood_ (abilities.md "Dimensional door")
     std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")

@@ -786,6 +786,9 @@ public:
     // The timed parry (sneed 2026-12-29, SetCombatOptionsCommand; docs/design/parry.md), for everybody. On by default.
     bool parryAllowed() const { return parryAllowed_; }
     void setParryAllowed(bool on) { parryAllowed_ = on; }
+    // Hitstop (sneed 2026-12-31, SetCombatOptionsCommand; docs/design/hitstop.md): its strength, 0 off, 1 as the rules have it.
+    float hitStop() const { return hitStopStrength_; }
+    void setHitStop(float strength) { hitStopStrength_ = strength; }
     int rollStepsLeft(Entity pawn) const;
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
@@ -955,6 +958,7 @@ private:
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     SwingMove swingMove_{};         // the same (Off)
     bool parryAllowed_ = true;     // the same
+    float hitStopStrength_ = 1.0f;  // the same
     bool dualWieldAllowed_ = false;
     Things& things_;
     Map& map_;

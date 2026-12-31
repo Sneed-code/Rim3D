@@ -950,6 +950,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		RollProgress = 0.0f;
 		RollAngle = 0.0f;
 	}
+	// Held by a blow (docs/design/hitstop.md): what the sim had it do in the step before was nothing, so neither does the picture.
+	const bool bWasStruckStill = bStruckStill;
+	bStruckStill = Before && Before->struckStill && Now.id == Before->id && !bRagdoll;
+	StruckStills += bStruckStill && !bWasStruckStill ? 1 : 0;
 	// A clip the sim is moving the body along plays as itself: no procedural tumble, swing or sidestep lean on top.
 	if (UpdateMotionClip(Bridge, Now, DeltaTime * Speed))
 	{
@@ -983,6 +987,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		SinceHitStop += DeltaTime;
 	}
+	if (bStruckStill)
+	{
+		GameDelta = 0.0f;
+	}
 	// A swing on screen that the sim no longer has (the attacker went down, lost its weapon): recover.
 	if (Swing.IsWinding() && Now.meleePhase != colony::MeleePhase::Windup)
 	{
@@ -1000,7 +1008,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 
 	// Animation runs at the game's speed and stops while paused (and during a hit-stop); on the character screen it
 	// plays on at 1x while paused (SetPreviewLive).
-	Body->GlobalAnimRateScale = HitStopLeft > 0.0f ? 0.0f : (bPreviewLive && Speed == 0 ? 1.0f : static_cast<float>(Speed));
+	Body->GlobalAnimRateScale = HitStopLeft > 0.0f || bStruckStill ? 0.0f : (bPreviewLive && Speed == 0 ? 1.0f : static_cast<float>(Speed));
 	if (USimPawnAnimInstance* Anim = GetAnim())
 	{
 		FSimPawnAnimInputs& In = Anim->Inputs;
@@ -4585,7 +4593,7 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 			// 0.1 s, so the blow still lands on its step; the sim's moment is whole steps, so a picture up to a step ahead is right.
 			// The montage moves on by this frame's time after this (the meshes tick after the pawns): where it will be drawn.
 			const UWorld* ClipWorld = GetWorld();
-			const float Ahead = ClipWorld ? Rim3DSlowTime::BodySeconds(ClipWorld, Thing, ClipWorld->GetDeltaSeconds()) * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
+			const float Ahead = ClipWorld && !bStruckStill ? Rim3DSlowTime::BodySeconds(ClipWorld, Thing, ClipWorld->GetDeltaSeconds()) * Anim->Montage_GetPlayRate(MotionMontage.Get()) : 0.0f;
 			const float ShownAt = Anim->Montage_GetPosition(MotionMontage.Get());
 			if (Clip->kind == "Attack" && Now.motionRate == 0.0f)
 			{
@@ -5545,6 +5553,12 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		if (IsJumping())
 		{
 			CancelJump();
+			if (T.kind == TraverseKind::Leap && Before)
+			{
+				// The jump goes on over an edge (parkour.md "The late jump"): the sim has the body as high as it was by then, so only
+				// what the picture was higher or lower than that is left to ease out.
+				JumpCancelHeight -= FMath::Clamp(T.z0 - Before->z, 0.0f, 3.0f) * 100.0f;
+			}
 		}
 		const FString Gait = PawnTraverseGait(T.speed);
 		TraverseClip = nullptr;

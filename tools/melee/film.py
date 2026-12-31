@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 a = argparse.ArgumentParser(); a.add_argument("duel"); a.add_argument("out"); a.add_argument("--at"); a.add_argument("--range"); a.add_argument("--fps", type=int, default=30); a.add_argument("--size", default="960x540")
 a.add_argument("--no-feet", action="store_true"); a.add_argument("--table"); a.add_argument("--samples", type=int, default=12); a.add_argument("--weapons"); a.add_argument("--lens", type=float, default=40); a.add_argument("--side", type=float, default=-1.)
-a.add_argument("--parry", action="store_true"); a.add_argument("--part", default="0/1"); a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
+a.add_argument("--parry", action="store_true"); a.add_argument("--part", default="0/1"); a.add_argument("--light", type=float, default=1.); a = a.parse_args(sys.argv[sys.argv.index("--") + 1:])
 if a.parry: import parry; run = lambda *q, **k: parry.run(*q, **k)[:2]
 W, H = map(int, a.size.split("x")); j, F = run(a.duel, feet=not a.no_feet, table=clips(a.table) if a.table else None); os.makedirs(a.out, exist_ok=True)
 R.start(W, H, a.samples)
@@ -17,6 +17,7 @@ bpy.context.scene.render.threads_mode = "FIXED"; bpy.context.scene.render.thread
 
 if a.parry:  # these films look at arms and blades: brighter than the room's own light
     for l in bpy.data.lights: l.energy *= 2.2
+for l in bpy.data.lights: l.energy *= a.light
 GO = [float(v) for v in F[0].out[0]["X"][I["pelvis"]][:2]]
 
 
