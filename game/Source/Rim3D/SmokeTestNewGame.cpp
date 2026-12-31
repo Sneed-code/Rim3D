@@ -1059,6 +1059,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.bFemale = Shot.bFemale;
 				Look.Values.Add(TEXT("mhEyes"), 0.0f);
 				Look.Values.Add(TEXT("race"), 0.0f);
+				Look.Values.Add(TEXT("hairStyle"), Shot.bFemale ? 3.0f : 5.0f);  // a ponytail, short hair: nothing over the eyes
 				Look.Values.Add(TEXT("facePreset"), 1.0f);
 				Look.Values.Add(CreatorPeople::MakeupKey, 0.0f);
 				Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
@@ -1141,6 +1142,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Look.bFemale = Who == 0;
 			Look.Values.Add(TEXT("mhEyes"), 0.0f);
 			Look.Values.Add(TEXT("race"), 0.0f);
+			Look.Values.Add(TEXT("hairStyle"), Who == 0 ? 3.0f : 5.0f);
 			Look.Values.Add(TEXT("facePreset"), 1.0f);
 			Look.Values.Add(CreatorPeople::MakeupKey, 0.0f);
 			Look.Values.Add(CreatorPeople::SkinScanKey, 1.0f);
