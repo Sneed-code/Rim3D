@@ -428,6 +428,8 @@ public:
     CombatSystem(const CombatSystem&) = delete;
     CombatSystem& operator=(const CombatSystem&) = delete;
 
+    // Reads every weapon's and shot's numbers and the rules again: the master menu changed some (AbilityTuning.h).
+    void readNumbers(const DefDatabase& defs);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     void setSpares(const Spares* spares) { spares_ = spares; }  // for blasts of abilities (Spares.h)
     // Weather and snow cut a shooter's hit chance under the open sky (docs/design/weather.md).

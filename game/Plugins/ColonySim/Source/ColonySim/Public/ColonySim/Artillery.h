@@ -121,6 +121,7 @@ public:
     ArtillerySystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, PowerGrid& power,
                     JobSystem& jobs, const DefDatabase& defs, const GameTime& time);
     ~ArtillerySystem();
+    void readNumbers(const DefDatabase& defs);  // again, when the master menu changed some (AbilityTuning.h)
     ArtillerySystem(const ArtillerySystem&) = delete;
     ArtillerySystem& operator=(const ArtillerySystem&) = delete;
 

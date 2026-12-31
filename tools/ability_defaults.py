@@ -4,7 +4,8 @@
   python3 tools/ability_defaults.py settings.txt --check   (only says what would change)
 
 Each line is "Kind/DefName/path = number" (docs/design/ability-tuning.md). The number is put in the def file where the old one
-stands and nothing else in the file is touched. This is a number tweak: it can take the fast lane (docs/setup/fastlane.md).
+stands and nothing else in the file is touched. A weapon's number is written so that data/tuning.json's multiplier still gives
+what the menu said; its swingSpeed, reach, spreadFactor and the like are added when it had none of its own. This is a number tweak: it can take the fast lane (docs/setup/fastlane.md).
 """
 
 import json
@@ -68,9 +69,20 @@ def written(value):
     return f"{value:.6g}"
 
 
+def multiplier(tuning, kind, name, path):
+    """What data/tuning.json multiplies this number by when the game reads it."""
+    bare = ".".join(part for part in path.split(".") if not part.isdigit())
+    return tuning.get(kind, {}).get(bare, 1.0) * tuning.get(f"{kind}/{name}", {}).get(bare, 1.0)
+
+
 def lock_in(wanted, defs=DEFS, check=False):
     """Puts the numbers into the files. Gives [(key, old, new)] and the keys it found nowhere."""
     done, left = [], dict(wanted)
+    tuning_file = defs.parent / "tuning.json"
+    tuning = json.loads(tuning_file.read_text(encoding="utf-8")).get("defs", {}) if tuning_file.exists() else {}
+    menu_file = defs / "Rules/WeaponTuning.json"
+    menu = json.loads(menu_file.read_text(encoding="utf-8"))[0]["numbers"] if menu_file.exists() else []
+    addable = {one["path"] for one in menu if "missing" in one}
     for kind in sorted({key.split("/")[0] for key in wanted}):
         for file in sorted((defs / kind).glob("*.json")):
             raw = file.read_bytes().decode("utf-8")
@@ -89,10 +101,15 @@ def lock_in(wanted, defs=DEFS, check=False):
                     edits.append(((source[1] - 1, source[1] - 1), " Its cooldown was set in the master menu."))
                     edits.append(((paid[1], paid[1]), f', "cooldown": {written(value)}'))
                     continue
+                if place is None and its_kind == kind == "Things" and path in addable and name in names:
+                    value, mark = left.pop(key), where[(names[name], "defName")]
+                    done.append((key, "the usual", written(value)))
+                    edits.append(((mark[1], mark[1]), f', "{path}": {written(value)}'))
+                    continue
                 if place is None:
                     continue
                 value, old = left.pop(key), raw[place[0]:place[1]]
-                new = ("true" if value > .5 else "false") if old in ("true", "false") else written(value)
+                new = ("true" if value > .5 else "false") if old in ("true", "false") else written(value / multiplier(tuning, kind, name, path))
                 done.append((key, old, new))
                 edits.append((place, new))
             for (a, b), value in sorted(edits, reverse=True):

@@ -112,8 +112,9 @@ const char* itemTipSlotOf(const ApparelStats& stats, DefId def) {
     return "Accessory";
 }
 
-void itemTipWeapon(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) {
-    const DefDatabase& defs = sim.defs();
+void itemTipWeapon(const Sim& sim, Entity thing, const Def& usual, ItemTip& tip) {
+    const DefDatabase& defs = sim.abilityTuning().all();  // with what the master menu changed
+    const Def& def = defs.get(usual.id());
     const CombatSystem& combat = sim.combat();
     const DefId id = def.id();
     const bool gun = combat.isGun(id);
@@ -175,7 +176,8 @@ void itemTipWeapon(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) {
     }
     // A melee weapon: its blows' damage range, the time between blows and the damage a second, as fighters swing it.
     const Def* meleeRules = defs.find("Rules", "MeleeRules");
-    const double timeFactor = (meleeRules != nullptr ? meleeRules->number("attackTimeFactor", 1.0) : 1.0) * def.number("stats.meleeCooldownMultiplier", 1.0);
+    const double timeFactor = (meleeRules != nullptr ? meleeRules->number("attackTimeFactor", 1.0) : 1.0) * def.number("stats.meleeCooldownMultiplier", 1.0) /
+                              std::max(0.1, def.number("swingSpeed", 1.0));
     float lo = 0.0f, hi = 0.0f;
     double weightSum = 0.0, damageSum = 0.0, secondsSum = 0.0, penSum = 0.0;
     for (size_t i = 0; i < def.count("tools"); ++i) {

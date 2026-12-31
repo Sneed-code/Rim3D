@@ -296,7 +296,7 @@ void UAbilityTuningSubsystem::Draw(float Scale)
 
 	ColonyHud::Heading(TEXT("Every number"));
 	ImGui::PushStyleColor(ImGuiCol_Text, AtunGrey);
-	ImGui::TextWrapped("Changes count at once, in every game, and save by themselves in a file of their own, never in your saved games. What you changed is coloured and stays as you set it, also when the game's own number changes later; Normal takes yours away. When it feels right, copy your settings and paste them to Claude: that makes them the game's own.");
+	ImGui::TextWrapped("Changes count at once, in every game, and save by themselves in a file of their own, never in your saved games. What you changed is coloured and stays as you set it, also when the game's own number changes later; Normal takes yours away. When it feels right, copy your settings and paste them to Claude: that makes them the game's own. A weapon's numbers count for everybody who uses it, enemies too.");
 	ImGui::PopStyleColor();
 	if (ImGui::Button("Copy my settings"))
 	{
@@ -329,7 +329,7 @@ void UAbilityTuningSubsystem::Draw(float Scale)
 		ImGui::PopStyleColor();
 	}
 	ImGui::SetNextItemWidth(260.0f * Scale);
-	ImGui::InputTextWithHint("##AtunSearch", "Find: dash, fireball, cooldown ...", Search, sizeof(Search));
+	ImGui::InputTextWithHint("##AtunSearch", "Find: dash, fireball, longsword, magazine ...", Search, sizeof(Search));
 
 	const colony::AbilityTuning& Tuning = Sim->abilityTuning();
 	const FString Wanted = FString(UTF8_TO_TCHAR(Search)).TrimStartAndEnd();

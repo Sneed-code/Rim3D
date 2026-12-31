@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,8 +58,11 @@ public:
     // The def with what was changed.
     const Def& get(DefId id) const;
     const Def* find(const std::string& kind, const std::string& defName) const;
+    // The whole database with what was changed; the game's own while nothing is. Weapons are read from this (docs/design/ability-tuning.md).
+    const DefDatabase& all() const { return tuned_ != nullptr ? *tuned_ : defs_; }
 
 private:
+    void addWeapons();  // WeaponTuning.cpp
     void add(const Def& def, const std::string& group, const Def* menu);
     float ruleWait(const Def& ability) const;  // the wait of one that has none of its own
 
@@ -67,6 +71,7 @@ private:
     std::map<std::string, size_t> byKey_;
     std::vector<AbilityTune> set_;
     std::map<uint32_t, Def> over_;
+    std::unique_ptr<DefDatabase> tuned_;
 };
 
 // The defs as a system reads them: with or without what the master menu changed.

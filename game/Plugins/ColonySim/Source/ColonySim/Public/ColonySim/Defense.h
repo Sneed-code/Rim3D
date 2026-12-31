@@ -99,6 +99,7 @@ public:
     DefenseSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, PowerGrid& power,
                   const DefDatabase& defs, const GameTime& time);
     ~DefenseSystem();
+    void readNumbers(const DefDatabase& defs);  // again, when the master menu changed some (AbilityTuning.h)
     DefenseSystem(const DefenseSystem&) = delete;
     DefenseSystem& operator=(const DefenseSystem&) = delete;
 

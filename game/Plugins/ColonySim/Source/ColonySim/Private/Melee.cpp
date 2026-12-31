@@ -324,8 +324,7 @@ bool meleeAble(const entt::registry& reg, Entity pawn) {
 MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, const DefDatabase& defs,
                          const GameTime& time, uint64_t seed)
     : things_(things), map_(map), combat_(combat), health_(health), defs_(defs), time_(time), seed_(seed) {
-    meleeReadRules(defs_, rules_);
-    soulsReadRules(defs_, souls_);
+    readNumbers(defs_);
     readParryRules(defs_, parry_);
     arcTypes_.assign(defs_.size(), 0);
     for (const std::string& name : rules_.arcDamageTypes) {
@@ -334,7 +333,17 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             arcTypes_[id.value] = 1;
         }
     }
-    const Def* rulesDef = defs_.find("Rules", "MeleeRules");
+}
+
+void MeleeSystem::readNumbers(const DefDatabase& defs) {
+    MeleeRules rules;
+    meleeReadRules(defs, rules);
+    rules.weaponGuard = rules_.weaponGuard || rules.weaponGuard;
+    rules_ = std::move(rules);
+    SoulsRules souls;
+    soulsReadRules(defs, souls);
+    souls_ = std::move(souls);
+    const Def* rulesDef = defs.find("Rules", "MeleeRules");
     dualSet_ = -1;
     dualLunge_ = -1;
     for (size_t i = 0; i < souls_.movesets.size(); ++i) {
@@ -343,9 +352,9 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             (ms.lungeOnly ? dualLunge_ : dualSet_) = static_cast<int>(i);
         }
     }
-    tools_.resize(defs_.size());
-    for (const DefId id : defs_.idsOfKind("Things")) {
-        const Def& def = defs_.get(id);
+    tools_.assign(defs.size(), ToolSet());
+    for (const DefId id : defs.idsOfKind("Things")) {
+        const Def& def = defs.get(id);
         const size_t n = def.count("tools");
         const bool weapon = combat_.isMeleeWeapon(id);
         if (n == 0 || (!weapon && !def.has("race"))) {
@@ -357,7 +366,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             const std::string base = "tools." + std::to_string(i);
             Tool t;
             t.label = def.text((base + ".label").c_str());
-            t.damageType = defs_.idOf("DamageTypes", def.textAt((base + ".capacities").c_str(), 0));
+            t.damageType = defs.idOf("DamageTypes", def.textAt((base + ".capacities").c_str(), 0));
             t.power = static_cast<float>(def.number((base + ".power").c_str(), 0.0));
             // sneed 2026-11-23: swings paced by attackTimeFactor; a person's own fists and head by unarmedTimeFactor
             // alone (quick, weak jabs with a short pause after each).
@@ -393,10 +402,12 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
             set.grownReach = std::max(0.0f, static_cast<float>(def.number("race.reach", 0.0)) - set.reach);
         }
         if (weapon) {
+            set.pace = std::max(0.1f, static_cast<float>(def.number("swingSpeed", 1.0)));  // the master menu's: every swing of it, clip and hit alike
             set.reach = rules_.defaultWeaponReach;
             if (rulesDef != nullptr) {
                 set.reach = static_cast<float>(rulesDef->number(("weaponReach." + def.defName()).c_str(), set.reach));
             }
+            set.reach = static_cast<float>(def.number("reach", set.reach));  // its own goes before the rules' list
         }
         // The style's attack clips (body-motion.md): only the short, quick ones.
         // The weapon's hold style says which attack clips it swings with (docs/design/weapon-hold.md); MeleeRules'
@@ -404,7 +415,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         std::string style = weapon ? std::string() : rules_.unarmedStyle;
         if (weapon) {
             WeaponHold hold;
-            if (holdFor(defs_, id, hold)) {
+            if (holdFor(defs, id, hold)) {
                 style = hold.attackStyle;
             }
         }
@@ -479,8 +490,8 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
                 top = top == nullptr || t.weight > top->weight ? &t : top;
             }
             WeaponHold hold;
-            const bool polearm = weapon && holdFor(defs_, id, hold) && hold.styleName == "Hold_Spear";
-            if (polearm || (top != nullptr && top->damageType.valid() && defs_.get(top->damageType).defName() == "Blunt")) {
+            const bool polearm = weapon && holdFor(defs, id, hold) && hold.styleName == "Hold_Spear";
+            if (polearm || (top != nullptr && top->damageType.valid() && defs.get(top->damageType).defName() == "Blunt")) {
                 lungeClass = "Blunt";
             }
         }
@@ -747,7 +758,11 @@ const MeleeAiTier* MeleeSystem::aiTier(Entity pawn) const {
     return tier;
 }
 
-float MeleeSystem::swingSpeed(Entity pawn) const { return meleeBySkill(rules_.skillSpeed, meleeSkill(pawn)); }
+float MeleeSystem::swingSpeed(Entity pawn) const {
+    bool weapon = false;
+    const ToolSet* set = toolsOf(pawn, weapon);
+    return meleeBySkill(rules_.skillSpeed, meleeSkill(pawn)) * (set != nullptr && weapon ? set->pace : 1.0f);
+}
 
 float MeleeSystem::swingDamage(Entity pawn) const { return meleeBySkill(rules_.skillDamage, meleeSkill(pawn)); }
 

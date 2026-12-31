@@ -493,7 +493,7 @@ outside goes on from the same spot of the other, with the same heading and speed
 ## Friends and buildings (one rule for every spell and move)
 
 sneed, 2026-12-29: "a friendly toggle (or structural toggle) in some settings somewhere to minimize collateral (this applies to all of these abilities)".
-Two switches, on the settings page "Spells and moves": **Spare friends** (on at first) and **Spare buildings and goods** (off at first).
+Two switches, on the settings page "Spells, moves and weapons": **Spare friends** (on at first) and **Spare buildings and goods** (off at first).
 
 - Code: `Spares` (`Sim::spares()`). Every spell and move asks `spares(by, thing)` before it hurts, pushes, freezes or lights anybody or anything; fire asks
   `ground(by, cell)`: with buildings spared none is laid within 2 m of one. **A new spell must ask too.**

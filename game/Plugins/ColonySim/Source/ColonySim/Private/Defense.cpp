@@ -174,6 +174,8 @@ DefenseSystem::DefenseSystem(Things& things, Map& map, CombatSystem& combat, Hea
 
 DefenseSystem::~DefenseSystem() = default;
 
+void DefenseSystem::readNumbers(const DefDatabase& defs) { *model_ = DefenseModel(defs, combat_); }
+
 bool DefenseSystem::isTurret(DefId def) const { return model_->turret(def) != nullptr; }
 float DefenseSystem::turretRange(DefId def) const {
     const auto* info = model_->turret(def);

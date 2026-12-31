@@ -136,6 +136,7 @@ class COLONY_API ExplosiveSystem {
 public:
     ExplosiveSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, const DefDatabase& defs);
     ~ExplosiveSystem();
+    void readNumbers(const DefDatabase& defs);  // again, when the master menu changed some (AbilityTuning.h)
     ExplosiveSystem(const ExplosiveSystem&) = delete;
     ExplosiveSystem& operator=(const ExplosiveSystem&) = delete;
 

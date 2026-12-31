@@ -68,6 +68,17 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn("the number 'spell.bite'", check({**hail, "spell": {"bite": 3}})[0])
         self.assertIn("Rules 'HailRules', which isn't in the master menu", check(hail, reads + 'defs.find("Rules", "HailRules");')[0])
 
+    def test_weapon_menu_knows_every_number(self):
+        sys.path.insert(0, str(TOOLS))
+        import check_defs
+        menu = {"numbers": [{"of": "melee", "path": "tools.*.power"}, {"of": "melee", "path": "swingSpeed", "missing": 1}], "notShown": {"stats.mass": "goods"}}
+        def check(axe, menu=menu):
+            return check_defs.check_weapon_menu({"Rules": {"WeaponTuning": ("w.json", menu)}, "Things": {"Axe": ("a.json", axe)}})
+        axe = {"defName": "Axe", "tools": [{"power": 5}], "stats": {"mass": 2}}
+        self.assertEqual(check(axe), [])
+        self.assertIn("the number 'tools.*.bleed'", check({**axe, "tools": [{"power": 5, "bleed": 2}]})[0])
+        self.assertIn("lists 'tools.*.heat'", check(axe, {**menu, "numbers": menu["numbers"] + [{"of": "melee", "path": "tools.*.heat"}]})[0])
+
     def test_abstract_reference_fails(self):
         with tempfile.TemporaryDirectory() as root:
             write_defs(root, {

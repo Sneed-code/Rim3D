@@ -224,7 +224,7 @@ void Sim::setUpSpells() {
                 d.z = move.aimZ;
                 const std::string shell = m.weapon.valid() ? defs_->get(m.weapon).text("verbs.0.defaultProjectile") : std::string();
                 const DefId id = shell.empty() ? DefId{} : defs_->idOf("Projectiles", shell);
-                d.radius = id.valid() ? static_cast<float>(defs_->get(id).number("explosion.radius", 1.0)) : 1.0f;
+                d.radius = id.valid() ? static_cast<float>(abilityTuning_->all().get(id).number("explosion.radius", 1.0)) : 1.0f;
             } else {
                 d.x = at.x;
                 d.y = at.y;

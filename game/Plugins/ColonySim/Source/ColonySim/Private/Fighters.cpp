@@ -253,13 +253,17 @@ FighterSystem::FighterSystem(Things& things, Map& map, CombatSystem& combat, Hea
       time_(time) {
     fightReadRules(defs_, rules_);
     stealth_ = stealthReadRules(defs_);
-    noise_.assign(defs_.size(), 0.0f);
-    for (const DefId id : defs_.idsOfKind("Things")) {
-        noise_[id.value] = static_cast<float>(defs_.get(id).number("noiseRadius", 0.0));  // a quiet or loud weapon (stealth.md)
+    readNumbers(defs_);
+}
+
+void FighterSystem::readNumbers(const DefDatabase& defs) {
+    noise_.assign(defs.size(), 0.0f);
+    for (const DefId id : defs.idsOfKind("Things")) {
+        noise_[id.value] = static_cast<float>(defs.get(id).number("noiseRadius", 0.0));  // a quiet or loud weapon (stealth.md)
     }
-    range_.assign(defs_.size(), 0.0f);
-    for (const DefId id : defs_.idsOfKind("Things")) {
-        const Def& def = defs_.get(id);
+    range_.assign(defs.size(), 0.0f);
+    for (const DefId id : defs.idsOfKind("Things")) {
+        const Def& def = defs.get(id);
         if (def.has("verbs.0.defaultProjectile")) {
             range_[id.value] = static_cast<float>(def.number("verbs.0.range", 0.0));
         }

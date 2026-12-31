@@ -14,12 +14,13 @@ import ability_defaults  # noqa: E402
 
 class LockIn(unittest.TestCase):
     def setUp(self):
-        self.dir = pathlib.Path(tempfile.mkdtemp())
-        for kind in ("Abilities", "Rules"):
+        self.root = pathlib.Path(tempfile.mkdtemp())
+        self.dir = self.root / "defs"
+        for kind in ("Abilities", "Rules", "Things", "Projectiles"):
             shutil.copytree(ROOT / "data/defs" / kind, self.dir / kind)
 
     def tearDown(self):
-        shutil.rmtree(self.dir)
+        shutil.rmtree(self.root)
 
     def get(self, kind, name, defs=None):
         for file in ((defs or self.dir) / kind).glob("*.json"):
@@ -56,6 +57,16 @@ class LockIn(unittest.TestCase):
                 for key in path:
                     value = value[int(key)] if isinstance(value, list) else value[key]
                 self.assertEqual(json.loads(text[a:b]), value)
+
+    def test_a_weapon_gets_what_the_menu_said(self):
+        shutil.copy(ROOT / "data/tuning.json", self.root / "tuning.json")
+        factor = json.loads((ROOT / "data/tuning.json").read_text())["defs"]["Projectiles"]["projectile.speed"]
+        wanted = {"Things/Melee_Longsword/swingSpeed": 1.5, "Things/Melee_Longsword/tools.0.power": 25.0, "Projectiles/Bullet_AssaultRifle/projectile.speed": 9.0}
+        done, left = ability_defaults.lock_in(wanted, self.dir)
+        self.assertEqual((len(done), left), (3, []))
+        self.assertEqual(self.get("Things", "Melee_Longsword")["swingSpeed"], 1.5)
+        self.assertEqual(self.get("Things", "Melee_Longsword")["tools"][0]["power"], 25)
+        self.assertAlmostEqual(self.get("Projectiles", "Bullet_AssaultRifle")["projectile"]["speed"] * factor, 9, places=4)
 
     def test_what_is_gone_is_told(self):
         done, left = ability_defaults.lock_in({"Abilities/NoSuch/range": 1.0}, self.dir)

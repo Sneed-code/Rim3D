@@ -681,12 +681,81 @@ def check_ability_menu(defs_by_kind, sources=None):
         folder = Path(__file__).resolve().parents[1] / "game/Plugins/ColonySim/Source/ColonySim"
         sources = {f.name: f.read_text(encoding="utf-8") for f in sorted(folder.glob("Private/*.cpp"))}
     for source, text in sources.items():
-        if source == "Sim.cpp" or not SPELL_SOURCES.search(text):  # Sim.cpp puts all of the game together
+        if source in ("Sim.cpp", "WeaponTuning.cpp") or not SPELL_SOURCES.search(text):  # Sim.cpp puts all of the game together
             continue
         for name in sorted(set(RULES_ASKED.findall(text))):
             if name in rules and name not in listed and name not in left_out and name != "AbilityTuning":
                 problems.append(f"{source}: spells take numbers from Rules '{name}', which isn't in the master menu: add it to rules in "
                                 "data/defs/Rules/AbilityTuning.json (or to notRules with the reason)")
+    return problems
+
+
+def check_weapon_menu(defs_by_kind):
+    """The master menu's weapons (Rules/WeaponTuning): every number of every weapon and of what it fires is either in the menu or said to be left
+    out and why, and every line of the menu's list still fits a number. That each also does something is WeaponMenuTests.cpp's to say."""
+    file, menu = defs_by_kind.get("Rules", {}).get("WeaponTuning", (None, None))
+    if menu is None:
+        return []
+    problems = []
+
+    def resolved(kind, name):
+        entry = defs_by_kind.get(kind, {}).get(name, (None, None))[1]
+        if entry is None:
+            return {}
+        out = dict(resolved(kind, entry["parent"])) if entry.get("parent") else {}
+        for key, value in entry.items():
+            out[key] = {**out[key], **value} if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+        return out
+
+    def plain(path):
+        return ".".join("*" if p.isdigit() else p for p in path.split("."))
+
+    listed = {}
+    for one in menu.get("numbers", []):
+        listed.setdefault(one["of"], set()).add(one["path"])
+    left_out = menu.get("notShown", {})
+    seen = {}
+    shots = {}
+    things = []
+    for name, (its_file, entry) in defs_by_kind.get("Things", {}).items():
+        if entry.get("abstract"):
+            continue
+        thing = resolved("Things", name)
+        verbs = thing.get("verbs") or [{}]
+        thrown = thing.get("thrown") if isinstance(thing.get("thrown"), dict) else {}
+        if verbs[0].get("defaultProjectile"):
+            things.append(("gun", "Things", name, its_file, thing))
+            shots[verbs[0]["defaultProjectile"]] = "shot"
+        elif thing.get("tools") and not thing.get("race"):
+            things.append(("melee", "Things", name, its_file, thing))
+        elif thrown.get("projectile"):
+            things.append(("grenade", "Things", name, its_file, thing))
+            shots[thrown["projectile"]] = "grenadeShot"
+    for name, of in shots.items():
+        if name in defs_by_kind.get("Projectiles", {}):
+            things.append((of, "Projectiles", name, defs_by_kind["Projectiles"][name][0], resolved("Projectiles", name)))
+    for of, kind, name, its_file, thing in things:
+        for path in tunable_numbers(thing):
+            path = plain(path)
+            seen.setdefault(of, set()).add(path)
+            if path in listed.get(of, ()) or any(path == p or path.startswith(p + ".") for p in left_out):
+                continue
+            if of == "gun" and path.startswith("tools."):
+                continue  # nobody strikes with a gun
+            problems.append(f"{its_file}: {kind} '{name}' has the number '{path}', which the master menu doesn't know: add it to numbers "
+                            f"(of '{of}'), or to notShown with the reason, in data/defs/Rules/WeaponTuning.json")
+    if things:
+        for one in menu.get("numbers", []):
+            of, path = one["of"], one["path"]
+            if of in ("melee", "gun", "grenade", "shot", "grenadeShot"):
+                there = "missing" in one or path in seen.get(of, ())
+            else:
+                rules = defs_by_kind["Rules"].get(of, (None, {}))[1]
+                want = path.split(".")
+                there = any(len(want) == len(have) and all(w in ("*", h) for w, h in zip(want, have))
+                            for have in (p.split(".") for p in tunable_numbers(rules)))
+            if not there:
+                problems.append(f"{file}: the master menu lists '{path}' of '{of}', which no such def has")
     return problems
 
 
@@ -938,6 +1007,7 @@ def main() -> int:
     if CHECK_REFERENCES and "Rules" in defs_by_kind:
         problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
         problems.extend(check_ability_menu(defs_by_kind))
+        problems.extend(check_weapon_menu(defs_by_kind))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)

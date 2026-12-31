@@ -619,6 +619,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 g.accuracy[i] = combatNum(def, acc[i], 1.0);
             }
             g.recoil = combatNum(def, "recoilPerShot", 0.0);
+            const float kick = std::max(0.0f, combatNum(def, "kick", 1.0));  // the master menu's: times all of its recoilKicks
             g.kickRecoveryFactor = std::max(0.01f, static_cast<float>(def.number("recoilRecoveryFactor", 1.0)));
             g.spreadFactor = std::max(0.0f, static_cast<float>(def.number("spreadFactor", 1.0)));
             g.reloadTime = std::max(0, static_cast<int>(std::lround(def.number("reloadTime"))));
@@ -627,7 +628,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
             g.reloadClip = def.flag("reloadClip");
             for (size_t k = 0; k < def.count("recoilKicks"); ++k) {
                 const std::string at = "recoilKicks." + std::to_string(k);
-                g.kicks.emplace_back(combatNum(def, at + ".up", 0.0), combatNum(def, at + ".side", 0.0));
+                g.kicks.emplace_back(kick * combatNum(def, at + ".up", 0.0), kick * combatNum(def, at + ".side", 0.0));
             }
             if (g.magazine > 0 && def.has("ammo")) {
                 // So many shots of its kind (CombatRules launcherAmmo); a triple launcher's shot is three rockets.
@@ -882,6 +883,8 @@ void CombatModel::buildHitShares(const Kind& target) {
         hitShare.push_back(std::min(1.0f, area / (3.14159265f * radius * radius)));
     }
 }
+
+void CombatSystem::readNumbers(const DefDatabase& defs) { *model_ = CombatModel(defs, health_); }
 
 float CombatModel::radiusFor(float chance) const {
     if (spreadRadius.empty()) {

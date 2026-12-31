@@ -347,6 +347,7 @@ public:
     FighterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
                   Pathfinder& pathfinder, const DefDatabase& defs, const GameTime& time);
     ~FighterSystem();
+    void readNumbers(const DefDatabase& defs);  // weapons' range and noise again, when the master menu changed some (AbilityTuning.h)
     FighterSystem(const FighterSystem&) = delete;
     FighterSystem& operator=(const FighterSystem&) = delete;
 

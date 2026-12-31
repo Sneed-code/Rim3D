@@ -2,6 +2,9 @@
 #include "ColonySim/Blizzard.h"
 #include "ColonySim/Abilities.h"
 #include "ColonySim/AbilityTuning.h"
+#include "ColonySim/Artillery.h"
+#include "ColonySim/Defense.h"
+#include "ColonySim/Explosives.h"
 #include "ColonySim/Roots.h"
 #include "ColonySim/Rifts.h"
 #include "ColonySim/Resonance.h"
@@ -96,6 +99,14 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
     talents_->readNumbers(defs);
     push_->readNumbers(defs);
     martial_->readNumbers(defs);
+    // Weapons, shots and the rules of fighting: read from the changed database as they were at the start.
+    const DefDatabase& fighting = abilityTuning_->all();
+    combat_->readNumbers(fighting);
+    melee_->readNumbers(fighting);
+    fighters_->readNumbers(fighting);
+    explosives_->readNumbers(fighting);
+    defense_->readNumbers(fighting);
+    artillery_->readNumbers(fighting);
     melee_->reloadParryRules(*defs_);
     if (const Def* parry = defs.find("Rules", "ParryRules"); parry != nullptr) {
         for (const auto& [path, value] : parry->numbers()) {

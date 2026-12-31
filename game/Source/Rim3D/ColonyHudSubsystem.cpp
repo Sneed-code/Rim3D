@@ -232,7 +232,7 @@ void UColonyHudSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		ImGui::EndChild();
 	});
 	// sneed 2026-12-29: every number of every spell and move, and what they spare (docs/design/ability-tuning.md).
-	AddSettingsPage(TEXT("Spells and moves"), [this](float Scale)
+	AddSettingsPage(TEXT("Spells, moves and weapons"), [this](float Scale)
 	{
 		UAbilityTuningSubsystem* Powers = GetWorld() ? GetWorld()->GetSubsystem<UAbilityTuningSubsystem>() : nullptr;
 		if (ImGui::BeginChild("##PowersPage", ImVec2(680.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.62f)))

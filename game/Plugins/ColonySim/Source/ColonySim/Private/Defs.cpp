@@ -214,7 +214,7 @@ Def Def::with(const std::vector<std::pair<std::string, double>>& numbers) const 
     out.label_ = label_;
     out.parents_ = parents_;
     if (data_) {
-        out.data_ = std::make_unique<Data>(*data_);
+        out.data_ = std::make_shared<Data>(*data_);
         for (const auto& [path, value] : numbers) {
             const Json* found = defsFindPath(out.data_->json, path.c_str());
             if (found != nullptr && found->is_number()) {
@@ -270,6 +270,34 @@ void defsHashText(StateHasher& h, const std::string& text) { h.add(text.data(), 
 
 DefDatabase::DefDatabase() : lookup_(new Lookup()), contentHash_(defsEmptyHash()) {}
 DefDatabase::~DefDatabase() = default;
+
+Def Def::share() const {
+    Def out;
+    out.id_ = id_;
+    out.kind_ = kind_;
+    out.defName_ = defName_;
+    out.label_ = label_;
+    out.parents_ = parents_;
+    out.data_ = data_;
+    return out;
+}
+
+DefDatabase DefDatabase::with(const std::vector<const Def*>& changed) const {
+    DefDatabase out;
+    out.defs_.reserve(defs_.size());
+    for (const Def& def : defs_) {
+        out.defs_.push_back(def.share());
+    }
+    for (const Def* def : changed) {
+        if (def->id().value < out.defs_.size()) {
+            out.defs_[def->id().value] = def->share();
+        }
+    }
+    *out.lookup_ = *lookup_;
+    out.contentHash_ = contentHash_;
+    out.dataRoot_ = dataRoot_;
+    return out;
+}
 
 const Def& DefDatabase::missing() {
     static const Def none;

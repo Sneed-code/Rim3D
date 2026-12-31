@@ -98,6 +98,7 @@ AbilityTuning::AbilityTuning(const DefDatabase& defs) : defs_(defs) {
             k.label = abilityTuneWords(home.substr(0, dot)) + ": " + (c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) + k.label.substr(1);
         }
     }
+    addWeapons();
 }
 
 float AbilityTuning::ruleWait(const Def& ability) const {
@@ -237,6 +238,7 @@ bool AbilityTuning::set(const std::vector<AbilityTune>& wanted) {
     }
     set_ = std::move(next);
     over_.clear();
+    tuned_.reset();
     std::map<uint32_t, std::vector<std::pair<std::string, double>>> byDef;
     for (const AbilityTune& t : set_) {
         const AbilityKnob& k = *knob(t.key);
@@ -244,6 +246,13 @@ bool AbilityTuning::set(const std::vector<AbilityTune>& wanted) {
     }
     for (const auto& [id, numbers] : byDef) {
         over_.emplace(id, defs_.get(DefId{id}).with(numbers));
+    }
+    if (!over_.empty()) {
+        std::vector<const Def*> changed;
+        for (const auto& [id, def] : over_) {
+            changed.push_back(&def);
+        }
+        tuned_ = std::make_unique<DefDatabase>(defs_.with(changed));
     }
     return true;
 }

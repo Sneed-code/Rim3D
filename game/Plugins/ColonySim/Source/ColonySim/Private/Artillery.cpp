@@ -227,6 +227,8 @@ ArtillerySystem::ArtillerySystem(Things& things, Map& map, CombatSystem& combat,
 
 ArtillerySystem::~ArtillerySystem() = default;
 
+void ArtillerySystem::readNumbers(const DefDatabase& defs) { *model_ = ArtilleryModel(defs, combat_); }
+
 bool ArtillerySystem::isArtillery(DefId def) const { return model_->info(def) != nullptr; }
 
 float ArtillerySystem::range(Entity building) const {

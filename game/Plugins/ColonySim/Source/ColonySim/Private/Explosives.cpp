@@ -121,6 +121,8 @@ ExplosiveSystem::ExplosiveSystem(Things& things, Map& map, CombatSystem& combat,
 
 ExplosiveSystem::~ExplosiveSystem() = default;
 
+void ExplosiveSystem::readNumbers(const DefDatabase& defs) { *model_ = ExplosiveModel(defs); }
+
 bool ExplosiveSystem::isThrown(DefId item) const { return model_->item(item) != nullptr; }
 
 float ExplosiveSystem::throwRange(DefId item) const {

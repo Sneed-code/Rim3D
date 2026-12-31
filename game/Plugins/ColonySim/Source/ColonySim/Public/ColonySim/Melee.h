@@ -429,6 +429,7 @@ public:
     MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, const DefDatabase& defs,
                 const GameTime& time, uint64_t seed);
     ~MeleeSystem();
+    void readNumbers(const DefDatabase& defs);  // weapons and rules again, when the master menu changed some (AbilityTuning.h)
     MeleeSystem(const MeleeSystem&) = delete;
     MeleeSystem& operator=(const MeleeSystem&) = delete;
 
@@ -724,6 +725,7 @@ private:
     };
     struct ToolSet {
         std::vector<Tool> tools;
+        float pace = 1.0f;               // times as fast in every swing: its def's `swingSpeed`
         float reach = 0.0f;
         float grownReach = 0.0f;         // metres more a grown animal's mouth reaches (`race.reach`), less while it is young
         std::vector<DefId> attackClips;  // MotionClips of its style that are short enough

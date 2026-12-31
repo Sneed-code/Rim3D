@@ -67,12 +67,13 @@ public:
 private:
     friend class DefDatabase;
     struct Data;
+    Def share() const;
     DefId id_;
     std::string kind_;
     std::string defName_;
     std::string label_;
     std::vector<std::string> parents_;
-    std::unique_ptr<Data> data_;
+    std::shared_ptr<Data> data_;  // never written to once the database is built, so copies of the database share it
 };
 
 // One JSON file's text, tagged with its def kind (the folder it sits in) and a name for errors.
@@ -110,6 +111,9 @@ public:
     // An id that names no def (DefId{}, "none") gives an empty def, never memory outside the list: the road tool asked for
     // the pavement of a track, which has none, and crashed the game (sneed 2026-12-25).
     const Def& get(DefId id) const { return id.value < defs_.size() ? defs_[id.value] : missing(); }
+    // The same database with these defs (from Def::with) in place of the ones of their ids: what a model built from defs is built from again
+    // when the master menu changed a weapon (AbilityTuning.h). The rest is shared, so it costs a few milliseconds.
+    DefDatabase with(const std::vector<const Def*>& changed) const;
     // Null when the kind or name is unknown (abstract defs are unknown too).
     const Def* find(const std::string& kind, const std::string& defName) const;
     DefId idOf(const std::string& kind, const std::string& defName) const;
