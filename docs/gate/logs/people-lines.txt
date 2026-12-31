@@ -1,0 +1,502 @@
+commit 37ad86b969b8c01c09735762745a186c4d9f2571
+Lines this pack adds to or takes from the game's code against arcana on 12-31 that it didn't have when all was read on 12-26 (b5c3389d5), full list:
+6668 9087 new 417
+## FaceLooks.cpp
++ FaceMakeup makeupOn(const FaceLookRules& rules, int index, float amount, bool female, const std::array<float, 3>& skin, uint32_t seed, float bareLips) {
++ out.lip[3] *= std::clamp(bareLips, 0.0f, 1.0f);
+## RaceFaces.cpp
++ #include "ColonySim/RaceFaces.h"
++ #include "ColonySim/Random.h"
++ #include <algorithm>
++ namespace colony {
++ namespace {
++ const char* const kRaceSides[2] = {".women.", ".men."};
++ float raceNumber(const Def& def, const std::string& key, float otherwise, float most) {
++ return std::clamp(static_cast<float>(def.number(key.c_str(), otherwise)), 0.0f, most);
++ }
++ }  // namespace
++ RaceFace raceFace(const DefDatabase& defs, const std::string& race) {
++ RaceFace out;
++ const Def* def = defs.find("Rules", "RaceFaces");
++ if (def == nullptr || race.empty()) return out;
++ out.real = raceNumber(*def, race + ".real", out.real, 1.4f);
++ for (size_t i = 0; i < 2; ++i) out.features[i] = std::clamp(static_cast<float>(def->numberAt((race + ".features").c_str(), i, 1.0)), 0.3f, 1.2f);
++ out.lips = raceNumber(*def, race + ".lips", out.lips, 1.0f);
++ out.flush = raceNumber(*def, race + ".flush", out.flush, 2.0f);
++ out.freckles = raceNumber(*def, race + ".freckles", out.freckles, 2.0f);
++ out.browThickness = raceNumber(*def, race + ".browThickness", out.browThickness, 2.0f);
++ out.browFullness = raceNumber(*def, race + ".browFullness", out.browFullness, 2.0f);
++ out.browArch = std::clamp(static_cast<float>(def->number((race + ".browArch").c_str(), 0.0)), -1.0f, 1.0f);
++ for (size_t s = 0; s < 2; ++s) {
++ const auto list = [&](const char* name, std::vector<float>& into) {
++ const std::string key = race + kRaceSides[s] + name;
++ for (size_t i = 0; i < def->count(key.c_str()); ++i) into.push_back(std::max(0.0f, static_cast<float>(def->numberAt(key.c_str(), i, 0.0))));
++ };
++ list("brows", out.browWear[s]);
++ list("makeup", out.makeupWear[s]);
++ }
++ return out;
++ }
++ float raceFaceSlider(const DefDatabase& defs, const std::string& race, bool female, const char* key) {
++ const Def* def = race.empty() ? nullptr : defs.find("Rules", "RaceFaces");
++ return def != nullptr ? static_cast<float>(def->number((race + kRaceSides[female ? 0 : 1] + "sliders." + key).c_str(), 0.0)) : 0.0f;
++ }
++ float raceFeatures(const RaceFace& race, uint32_t seed) {
++ Rng rng(0xfea70000ull + seed, 31);
++ return race.features[0] + (race.features[1] - race.features[0]) * rng.unit();
++ }
++ RealFaceWeights raceRealFace(const RaceFace& race, const RealFaceWeights& own) {
++ RealFaceWeights out = own;
++ for (float& way : out) way *= race.real;
++ return out;
++ }
++ BrowStyle raceBrows(const RaceFace& race, const BrowRules& rules, bool female, uint32_t seed) {
++ const size_t s = female ? 0 : 1;
++ BrowStyle style;
++ if (race.browWear[s].empty()) {
++ style = ownBrows(rules, female, seed);
++ } else {
++ BrowRules theirs = rules;
++ for (size_t i = 0; i < theirs.shapes.size(); ++i) theirs.shapes[i].wear[s] = i < race.browWear[s].size() ? race.browWear[s][i] : 0.0f;
++ style = ownBrows(theirs, female, seed);
++ }
++ style.thickness *= race.browThickness;
++ style.fullness *= race.browFullness;
++ style.arch += race.browArch;
++ return tidyBrows(rules, style);
++ }
++ int raceMakeup(const RaceFace& race, const FaceLookRules& rules, bool female, uint32_t seed) {
++ const size_t s = female ? 0 : 1;
++ if (race.makeupWear[s].empty()) return ownMakeup(rules, female, seed);
++ FaceLookRules theirs;
++ theirs.looks = rules.looks;
++ for (size_t i = 0; i < theirs.looks.size(); ++i) theirs.looks[i].wear[s] = i < race.makeupWear[s].size() ? race.makeupWear[s][i] : 0.0f;
++ return ownMakeup(theirs, female, seed);
++ }
++ }  // namespace colony
+## FaceLooks.h
++ // look like chalk on deep skin. Lipstick lies on the bare lips of person `seed`, which are all there is without any; `bareLips` is how
++ // much of those shows (a race whose own skin colours its lips needs less, RaceFaces.h).
++ uint32_t seed, float bareLips = 1.0f);
+## RaceFaces.h
++ #pragma once
++ #include "ColonySim/Api.h"
++ #include "ColonySim/BrowHairs.h"
++ #include "ColonySim/Defs.h"
++ #include "ColonySim/FaceLooks.h"
++ #include "ColonySim/RealFaces.h"
++ #include <cstdint>
++ #include <string>
++ #include <vector>
++ namespace colony {
++ // Lifelike people of the other races (docs/design/photoreal-people.md "The other races"): the same rules as for people, and how far
++ // each race goes along with them, so that its own features and colours stay on top. The numbers are in
++ // data/defs/Rules/RaceFaces.json, by the race's name in the game's own list ("Drow"). Cosmetic and pure.
++ struct RaceFace {
++ float real = 1.0f;      // how much of the ways real faces differ: over 1 where the race's own head would else make them all alike
++ float features[2] = {1.0f, 1.0f};  // how strongly the race's own head shows, from the least to the most of its people
++ float lips = 1.0f;      // how much of the bare lips' colour, over what the race's own skin does to its lips
++ float flush = 1.0f;     // times as rosy
++ float freckles = 1.0f;  // times as freckled
++ float browThickness = 1.0f;
++ float browFullness = 1.0f;
++ float browArch = 0.0f;
++ // How often random women [0] and men [1] have each brow shape and put on each makeup; empty: as people do.
++ std::vector<float> browWear[2];
++ std::vector<float> makeupWear[2];
++ };
++ // The race's own; everything as on people for "" and for a race without numbers.
++ COLONY_API RaceFace raceFace(const DefDatabase& defs, const std::string& race);
++ // What every random one of them gets on top of a face slider, by its key ("faceNoseLength"): keeps two long noses, the race's and the
++ // person's own, from adding up.
++ COLONY_API float raceFaceSlider(const DefDatabase& defs, const std::string& race, bool female, const char* key);
++ // How strongly the race's own head shows on the person of this number: people of one race are not all as far from ours.
++ COLONY_API float raceFeatures(const RaceFace& race, uint32_t seed);
++ // The same as realFace, ownBrows and ownMakeup, for one of this race.
++ COLONY_API RealFaceWeights raceRealFace(const RaceFace& race, const RealFaceWeights& own);
++ COLONY_API BrowStyle raceBrows(const RaceFace& race, const BrowRules& rules, bool female, uint32_t seed);
++ COLONY_API int raceMakeup(const RaceFace& race, const FaceLookRules& rules, bool female, uint32_t seed);
++ }  // namespace colony
+## ColonyHudNewGame.cpp
++ if (IsLifelikeOn() && Full.Get(TEXT("kin"), 0.0f) < 0.5f)
++ if (Full.Get(TEXT("race"), 0.0f) > 0.5f)
++ Slider(TEXT("How strongly their race shows"), CreatorPeople::RaceFeaturesKey, 0.3f, 1.2f);
+## CreatorPeople.h
++ inline const TCHAR* const RaceFeaturesKey = TEXT("raceFeatures");
+## GraphicsOptionsSubsystem.cpp
+- TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
++ TEXT("Look.Quality"), TEXT("Look.FineLight"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
++ // Finer bounced light and more room for textures (docs/design/clean-shade.md).
++ bool bFine = GfxGetInt(TEXT("Look.FineLight"), 1) != 0;
++ if (ImGui::Checkbox("Clean shade and sharp textures (less grain in dark corners, uses more of the graphics card)##Gfx", &bFine))
++ GfxSetInt(TEXT("Look.FineLight"), bFine ? 1 : 0);
++ GfxSetInt(TEXT("Look.FineLight"), 1);
+## LifelikePeople.cpp
++ #include "RaceArt.h"
++ colony::RaceFace Races[RaceCount];
++ for (int32 r = 0; r < RaceCount; ++r)
++ Rules.Races[r] = colony::raceFace(*Defs, TCHAR_TO_UTF8(RaceKinds[r].Name));
++ const colony::RaceFace& LifelikePeople::Race(int32 Race)
++ return LifelikeRules().Races[Race > 0 && Race < RaceCount ? Race : 0];
++ float LifelikePeople::RaceSlider(int32 Race, bool bFemale, const TCHAR* Key)
++ return Defs && Race > 0 && Race < RaceCount ? colony::raceFaceSlider(*Defs, TCHAR_TO_UTF8(RaceKinds[Race].Name), bFemale, TCHAR_TO_UTF8(Key)) : 0.0f;
+## LifelikePeople.h
++ #include "ColonySim/RaceFaces.h"
++ /** How far a race (RaceArt.h's number, 0 a person) goes along with all this, and what its random ones get on a face slider. */
++ const colony::RaceFace& Race(int32 Race);
++ float RaceSlider(int32 Race, bool bFemale, const TCHAR* Key);
+## PawnActor.h
+- *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. */
+- void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
++ *  own body; 0 a human. Skin: this person's own (linear). EarCover as SetKin's. Features: how strongly the head is the race's. */
++ void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0, float Features = 1.0f);
++ float RaceFeatures = 1.0f;
++ bool bRaceLifelike = true;  // the skin sheet that is on (RaceSheetName)
+## PawnRace.cpp
++ #include "LifelikePeople.h"
+- void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover)
++ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover, float Features)
++ RaceFeatures = Features;
+- if (Race == Wanted && RaceBody.Get() == BodyMesh && bSameSkins && RaceSkin == Skin)
++ if (Race == Wanted && RaceBody.Get() == BodyMesh && bSameSkins && RaceSkin == Skin && bRaceLifelike == IsLifelikeOn())
++ bRaceLifelike = IsLifelikeOn();
+- UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race)) : nullptr;
++ UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race, bRaceLifelike)) : nullptr;
+- PawnRaceShape(*MakeHumanMesh, Race, TEXT("Head"), bHead ? 1.0f : 0.0f);
++ PawnRaceShape(*MakeHumanMesh, Race, TEXT("Head"), bHead ? RaceFeatures : 0.0f);
+## RaceArt.h
+- inline FString RaceSheetName(int32 Race) { return FString::Printf(TEXT("T_Race%s"), RaceKinds[Race].Name); }
++ /** The race's skin: the clear one of lifelike people, or with their box off the patchier one from before them. */
++ inline FString RaceSheetName(int32 Race, bool bLifelike = true) { return FString::Printf(TEXT("T_Race%s%s"), RaceKinds[Race].Name, bLifelike ? TEXT("") : TEXT("Before")); }
+## SkySubsystem.cpp
++ #include "Misc/CommandLine.h"
++ #include "TextureReport.h"
++ TAutoConsoleVariable<int32> GLookFineLight(
++ TEXT("Look.FineLight"), 1,
++ TEXT("1 finer bounced light (less grain in the shade) and more room for textures (data/look.json \"settings\"), 0 as Unreal has them. Smoke tests stay at Unreal's unless it is 2."),
++ ECVF_Default);
++ LookNumber(FilmJson, TEXT("bounceBoost"), BounceBoost);
++ for (const bool bOurs : {true, false})
++ if (const TSharedPtr<FJsonObject> Own = LookObject(Level, bOurs ? TEXT("settings") : TEXT("unreal")); Own.IsValid())
++ for (const auto& Pair : Own->Values)
++ double Number = 0.0;
++ if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Number))
++ (bOurs ? Q.Settings : Q.Unreal).Emplace(FString(*Pair.Key), static_cast<float>(Number));
++ bool USkySubsystem::WantsFineLight()
++ // The PC tests run at 8 to 15 frames a second with little memory to spare: they keep Unreal's lighter numbers, whatever the player saved.
++ static const bool bInTest = FString(FCommandLine::Get()).Contains(TEXT("-SmokeTest="));
++ return GLookFineLight.GetValueOnGameThread() >= (bInTest ? 2 : 1);
++ const bool bFine = WantsFineLight();
++ for (const TPair<FString, float>& Setting : bFine ? Q.Settings : Q.Unreal)
++ IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Setting.Key);
++ if (!Var)
++ UE_LOG(LogSky, Warning, TEXT("Look.Quality: this Unreal has no setting called %s (data/look.json)"), *Setting.Key);
++ continue;
++ float Value = Setting.Value;
++ if (Setting.Key == TEXT("r.Streaming.PoolSize"))
++ Value = TextureReport::PoolFor(Value);
++ Var->Set(*FString::SanitizeFloat(Value, 0), ECVF_SetByCode);
+- UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, Q.Scalability,
++ bAppliedFineLight = bFine;
++ UE_LOG(LogSky, Display, TEXT("Look.Quality %d (%s): fine light %d, scalability %d, volumetric fog %d, contact shadows %d, clouds %d"), Level, *Q.Name, bFine ? 1 : 0, Q.Scalability,
++ P.bOverride_LumenDiffuseColorBoost = true;
++ P.LumenDiffuseColorBoost = Look.BounceBoost;
+- if (const int32 Wanted = FMath::Clamp(GLookQuality.GetValueOnGameThread(), 0, FMath::Max(Look.Quality.Num() - 1, 0)); AppliedQuality != Wanted)
++ if (const int32 Wanted = FMath::Clamp(GLookQuality.GetValueOnGameThread(), 0, FMath::Max(Look.Quality.Num() - 1, 0)); AppliedQuality != Wanted || bAppliedFineLight != WantsFineLight())
+## SkySubsystem.h
++ /** Unreal's own settings this step changes (data/look.json "settings"): how finely bounced light is worked out, room for textures. */
++ TArray<TPair<FString, float>> Settings;
++ /** The same settings as Unreal has them at this step ("unreal"), for Look.FineLight 0 and the smoke tests. */
++ TArray<TPair<FString, float>> Unreal;
++ /** Lumen's diffuse colour boost (post process): dark surfaces throw a little more light on than they show, so shade gets more light
++ * to work with and less grain. 1 is the engine's default; the surfaces themselves look the same. */
++ float BounceBoost = 1.0f;
++ /** Whether the finer bounced light and the bigger room for textures are on (Look.FineLight; off in smoke tests unless it is 2). */
++ static bool WantsFineLight();
++ bool bAppliedFineLight = false;
+## SmokeTestCreator.cpp
++ float RaceFeatures = 1.0f;  // how strongly the race's own head shows
++ P.FaceShape[f] = FMath::Clamp(Mean[f] / 1.35f * Peoples + (P.FaceShape[f] - RolledMean[f]) * Rules.ownRoll + LifelikePeople::Slider(P.bFemale, CreatorFaceShapes[f].Key)
++ + LifelikePeople::RaceSlider(P.Race, P.bFemale, CreatorFaceShapes[f].Key), -1.0f, 1.0f);
++ // Lifelike people: brows, makeup and scanned skin by the same rules as people's, as far as the race goes along (RaceFaces.json).
++ const colony::RaceFace& Theirs = LifelikePeople::Race(Race);
++ const uint32 RaceNumber = HashCombine(GetTypeHash(Seed), 0x4ACFu);
++ P.RaceFeatures = Seed < 0 ? 1.0f : colony::raceFeatures(Theirs, RaceNumber);
++ P.Brows = colony::raceBrows(Theirs, LifelikePeople::BrowShapes(), P.bFemale, RaceNumber);
++ P.Makeup = colony::raceMakeup(Theirs, LifelikePeople::Looks(), P.bFemale, RaceNumber);
++ P.SkinScan = colony::ownSkin(LifelikePeople::Looks(), P.bFemale, 0.3f * P.Skin[0] + 0.59f * P.Skin[1] + 0.11f * P.Skin[2], RaceNumber);
++ P.Flush = FMath::Clamp(P.Flush * Theirs.flush, 0.0f, 1.0f);
++ P.Freckles = FMath::Clamp(P.Freckles * Theirs.freckles, 0.0f, 1.0f);
++ /** Their lips and makeup on their own skin. None on an animal's head; a race's own skin colours its lips already. */
++ colony::FaceMakeup Worn = colony::makeupOn(LifelikePeople::Looks(), P.Kin.Kin > 0 ? 0 : P.Makeup, P.MakeupAmount, P.bFemale, {Skin.R, Skin.G, Skin.B},
++ GetTypeHash(P.SkinSeed), LifelikePeople::Race(P.Race).lips);
++ // Lifelike people: the ways real faces differ, either way along each. An animal's head keeps its own; a race's
++ // bears them on top of its features, as much as they allow.
++ const bool bRealFace = IsLifelikeOn() && bOwnFace;
++ const colony::RealFaceWeights RealWays = bRealFace ? colony::raceRealFace(LifelikePeople::Race(P.Race), P.RealFace) : colony::RealFaceWeights{};
++ Mesh->SetMorphTarget(LifelikePeople::RealMorph(Way), RealWays[Way], false);
+- Pawn.SetRace(bKin ? 0 : P.Race, Skin, P.EarCover);
++ Pawn.SetRace(bKin ? 0 : P.Race, Skin, P.EarCover, IsLifelikeOn() ? P.RaceFeatures : 1.0f);
++ if (IsLifelikeOn() && Look.Seed >= 0)
++ P.RaceFeatures = FMath::Clamp(Look.Get(CreatorPeople::RaceFeaturesKey, P.RaceFeatures), 0.3f, 1.2f);
++ Keep(CreatorPeople::RaceFeaturesKey, P.RaceFeatures);
++ if (IsLifelikeOn())
+## SmokeTestLook.cpp
++ #include "TextureReport.h"
++ // 8c2. Shade: the room's dark corner by day, with Unreal's own bounced light at High and then with ours. Pictures to compare, no verdict.
++ for (const bool bOurs : {false, true})
++ FPhase Shade;
++ Shade.Name = bOurs ? TEXT("shade_ours") : TEXT("shade_unreal");
++ Shade.WarmupSeconds = 4.0f;
++ Shade.MeasureSeconds = 2.0f;
++ Shade.Setup = [=, this]()
++ SetClock(8.5f, LookSmokeMidsummer);
++ // 2: ours in a test too (a test keeps Unreal's lighter numbers otherwise).
++ LookSmokeSet(TEXT("Look.FineLight"), bOurs ? 2.0f : 0.0f);
++ const FVector To = CellWorld(static_cast<float>(State->Room.x) + 5.0f, static_cast<float>(State->Room.y) + 0.8f, 60.0);
++ const FVector From = CellWorld(static_cast<float>(State->Room.x) + 2.2f, static_cast<float>(State->Room.y) + 3.4f, 170.0);
++ ViewFrom(From, (To - From).Rotation());
++ const FString ShadeName = Shade.Name;
++ Shade.Verify = [=, this]()
++ NoteShot(*ShadeName);
++ if (bOurs)
++ // Told, not judged: how much the textures of this map want, and whether the pool holds them.
++ const TextureReport::FFigures T = TextureReport::Measure(40);
++ Notes.Add(FString::Printf(TEXT("textures: %d, %.0f MB loaded (%.0f MB fixed), pool %.0f MB, wanted at most %.0f MB: %s"), T.Textures, T.LoadedMB, T.FixedMB, T.PoolMB,
++ T.MostWantedMB, T.Fits() ? TEXT("fits") : TEXT("TOO SMALL")));
++ LookSmokeSet(TEXT("Look.FineLight"), 1.0f);
++ Phases.Add(MoveTemp(Shade));
+## SmokeTestNewGame.cpp
++ #include "RaceArt.h"
++ int32 Race;  // RaceArt.h's; 0 a human
++ {TEXT("woman"), true, 48.0f, 20.0f, 0.0f, 0},
++ {TEXT("woman_parting"), true, 48.0f, 0.0f, -35.0f, 0},
++ {TEXT("man"), false, 48.0f, 20.0f, 0.0f, 0},
++ {TEXT("drow"), true, 48.0f, 20.0f, 0.0f, RaceDrow},
++ {TEXT("orcoid"), false, 48.0f, 20.0f, 0.0f, RaceOrc},
++ Look.Values.Add(TEXT("race"), static_cast<float>(Shot.Race));
++ if (Shot.Race > 0)
++ // The race brings its own colours, as when the player picks it.
++ for (const TCHAR* Key : {TEXT("skinR"), TEXT("skinG"), TEXT("skinB"), TEXT("hairR"), TEXT("hairG"), TEXT("hairB"), TEXT("irisR"), TEXT("irisG"), TEXT("irisB")})
++ Look.Values.Remove(Key);
+## SmokeTestSpells.cpp
++ int64 ClimberSpan = 0;      // the sim's steps between the last two looks at it
++ if (View.rising.share >= 0.0f && View.rising.share < 0.5f && !View.rising.falls && !View.dead)
++ if (!State->bClimberOut && State->Climber != colony::kNoEntity && (!View || View->dead))
++ // Killed on its way (a stray flame, a colonist's shot): the next one that climbs out is watched instead.
++ State->Climber = colony::kNoEntity;
++ State->ClimberStep = -1;
++ State->ClimberSpan = 0;
++ if (!View || !Body || State->bClimberOut)
++ // By the sim's steps, whatever the frame rate; the blend may be one step ahead of them. The body stands where the frame
++ // before drew it, so after a long frame its way belongs to that frame's steps: the longer of the two counts.
++ const int64 Span = Steps - State->ClimberStep;
++ State->ClimberJump = FMath::Max(State->ClimberJump, static_cast<float>(FVector::Dist(At, State->ClimberAt)) / static_cast<float>(FMath::Max(Span, State->ClimberSpan) + 1));
++ State->ClimberSpan = Span;
+## TextureReport.cpp
++ #include "TextureReport.h"
++ #include "ContentStreaming.h"
++ #include "DynamicRHI.h"
++ #include "Engine/Texture.h"
++ #include "HAL/IConsoleManager.h"
++ #include "RHIStats.h"
++ #include "UObject/UObjectIterator.h"
++ DEFINE_LOG_CATEGORY_STATIC(LogTextureReport, Log, All);
++ namespace
++ {
++ constexpr double TexReportMB = 1024.0 * 1024.0;
++ FAutoConsoleCommand GTexReportCommand(
++ TEXT("Perf.Textures"), TEXT("Writes to the log what the textures take of the graphics memory, and the forty largest."),
++ FConsoleCommandDelegate::CreateLambda([]() { TextureReport::Measure(40); }));
++ }
++ TextureReport::FFigures TextureReport::Measure(int32 Largest)
++ {
++ struct FRow
++ {
++ const UTexture* Texture = nullptr;
++ uint32 Bytes = 0;
++ bool bFixed = false;
++ };
++ FFigures Out;
++ TArray<FRow> Rows;
++ for (TObjectIterator<UTexture> It; It; ++It)
++ {
++ const UTexture* Texture = *It;
++ if (!IsValid(Texture) || Texture->HasAnyFlags(RF_ClassDefaultObject))
++ {
++ continue;
++ }
++ FRow& Row = Rows.AddDefaulted_GetRef();
++ Row.Texture = Texture;
++ Row.Bytes = Texture->CalcTextureMemorySizeEnum(TMC_ResidentMips);
++ Row.bFixed = Texture->NeverStream || !Texture->IsStreamable();
++ Out.LoadedMB += Row.Bytes / TexReportMB;
++ Out.FixedMB += Row.bFixed ? Row.Bytes / TexReportMB : 0.0;
++ }
++ Out.Textures = Rows.Num();
++ const IRenderAssetStreamingManager& Streaming = IStreamingManager::Get().GetRenderAssetStreamingManager();
++ Out.PoolMB = static_cast<double>(Streaming.GetPoolSize()) / TexReportMB;
++ Out.WantedMB = static_cast<double>(Streaming.GetRequiredPoolSize()) / TexReportMB;
++ Out.MostWantedMB = static_cast<double>(Streaming.GetMaxEverRequired()) / TexReportMB;
++ UE_LOG(LogTextureReport, Display, TEXT("Textures: %d loaded, %.0f MB (%.0f MB of it fixed). Pool %.0f MB, wanted now %.0f MB, at most %.0f MB: %s"), Out.Textures,
++ Out.LoadedMB, Out.FixedMB, Out.PoolMB, Out.WantedMB, Out.MostWantedMB, Out.Fits() ? TEXT("fits") : TEXT("TOO SMALL, textures get blurry"));
++ Rows.Sort([](const FRow& A, const FRow& B) { return A.Bytes > B.Bytes; });
++ for (int32 I = 0; I < FMath::Min(Largest, Rows.Num()); ++I)
++ {
++ UE_LOG(LogTextureReport, Display, TEXT("  %7.1f MB  %5.0f x %-5.0f %s %s"), Rows[I].Bytes / TexReportMB, Rows[I].Texture->GetSurfaceWidth(), Rows[I].Texture->GetSurfaceHeight(),
++ Rows[I].bFixed ? TEXT("fixed ") : TEXT("stream"), *Rows[I].Texture->GetPathName());
++ }
++ return Out;
++ }
++ float TextureReport::PoolFor(float WantedMB)
++ {
++ FTextureMemoryStats Card;
++ if (GDynamicRHI)
++ {
++ GDynamicRHI->RHIGetTextureMemoryStats(Card);
++ }
++ const double CardMB = static_cast<double>(Card.DedicatedVideoMemory) / TexReportMB;
++ // Unknown (nothing drawn, some drivers): the engine's own size for its best step.
++ return CardMB > 0.0 ? FMath::Min(WantedMB, FMath::Max(static_cast<float>(CardMB * 0.25), 800.0f)) : FMath::Min(WantedMB, 1000.0f);
++ }
+## TextureReport.h
++ #pragma once
++ #include "CoreMinimal.h"
++ /**
++ * What the textures take of the graphics memory (docs/design/clean-shade.md). Unreal keeps streamed textures inside a pool of a
++ * set size; when more is wanted than fits, everything on screen gets blurry. `Perf.Textures` writes the figures and the largest
++ * textures to the log.
++ */
++ namespace TextureReport
++ {
++ struct FFigures
++ {
++ /** The pool, what the picture asks of it now, and the most it ever asked (MB). */
++ double PoolMB = 0.0;
++ double WantedMB = 0.0;
++ double MostWantedMB = 0.0;
++ /** Everything loaded, and how much of that never makes room for anything else (MB). */
++ double LoadedMB = 0.0;
++ double FixedMB = 0.0;
++ int32 Textures = 0;
++ bool Fits() const { return PoolMB <= 0.0 || MostWantedMB <= PoolMB; }
++ };
++ /** Adds everything up; the largest go to the log if Largest is over 0. Slow (every texture is looked at): not for every frame. */
++ FFigures Measure(int32 Largest);
++ /** The pool for this graphics card: what the quality step asks for, but never more than a quarter of the card's memory. */
++ float PoolFor(float WantedMB);
++ }
+## MicroSurfaceShader.hlsl
++ // Nothing real is blacker than soot (0.02): a painted black of 0 throws no light on, and shade next to it is all grain
++ // (docs/design/clean-shade.md). A soft toe: 0 becomes 0.015, 0.03 becomes 0.034, 0.1 stays. Colour and steps are kept.
++ float microDark = max(dot(Base, float3(0.2126, 0.7152, 0.0722)), 0.0);
++ float microLift = sqrt(microDark * microDark + 0.015 * 0.015);
++ float3 microColour = Base * (microLift / max(microDark, 0.005)) + max(microLift - microDark * microLift / max(microDark, 0.005), 0.0);
+- return Base;
++ return microColour;
+- return saturate(Base * (1.0 + microTone * microFade) + microTone * microFade * 0.012);
++ return saturate(microColour * (1.0 + microTone * microFade) + microTone * microFade * 0.012);
+## RaceArtCommandlet.cpp
++ bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, false));
+## TerrainMaterialsCommandlet.cpp
++ // The ground close up (docs/design/clean-shade.md): a 1k or 2k photo over three metres is 340 to 680 pixels a metre, a blur at one's
++ // own feet. Within nine metres each layer's own texture is laid on once more, turned and 5.7 times smaller, as light and dark round its
++ // own average (and as bumps): the colour, and what it throws on, stay what they were. No new texture and no new sampler. Not in
++ // shaders without pixel quads (ray tracing), and off with Ground detail.
++ const TCHAR* const TerrCloseCode = TEXT(
++ "#if PIXELSHADER\n"
++ "float closeUp = GroundDetail > 0.5 ? (1.0 - smoothstep(350.0, 900.0, D)) * (1.0 - VCA) * (1.0 - water) * (1.0 - puddle) : 0.0;\n"
++ "#else\n"
++ "float closeUp = 0.0;\n"
++ "#endif\n"
++ // Turned by 37 degrees, so that the repeat does not lie along the big one's.
++ "const float2x2 closeTurn = float2x2(0.7986, -0.6018, 0.6018, 0.7986) * 5.7;\n"
++ "#define TERR_CLOSE_UV(uv) (mul(closeTurn, uv) + 0.37)\n"
++ "#define TERR_CLOSE(tex, uv, d) tex.SampleGrad(tex##Sampler, TERR_CLOSE_UV(uv), mul(closeTurn, d.xy), mul(closeTurn, d.zw))\n");
++ "[branch] if (closeUp > 0.01)\n"
++ "{\n"
++ "  const float3 lumaOf = float3(0.2126, 0.7152, 0.0722);\n"
++ "  float ratio = 0.0;\n"
++ "  #define TERR_CLOSER(weight, tex, uv, d) [branch] if (weight > 0.15) ratio += weight * (dot(TERR_CLOSE(tex, uv, d).rgb, lumaOf) / max(dot(tex.SampleLevel(tex##Sampler, uv, 20.0).rgb, lumaOf), 0.01) - 1.0);\n"
++ "  TERR_CLOSER(grass, GrassC, uvG, vdG)\n"
++ "  TERR_CLOSER(sand, SandC, uvS, vdS)\n"
++ "  TERR_CLOSER(gravel, GravelC, uvV, vdV)\n"
++ "  TERR_CLOSER(rock, RockC, rockV, vdR)\n"
++ "  #undef TERR_CLOSER\n"
++ "  land *= 1.0 + clamp(ratio, -0.6, 0.8) * 0.55 * closeUp * (1.0 - 0.7 * mudMask);\n"
++ "}\n"
++ "[branch] if (closeUp > 0.01)\n"
++ "{\n"
++ "  float2 fine = 0.0;\n"
++ "  #define TERR_CLOSER(weight, tex, uv, d) [branch] if (weight > 0.15) fine += weight * (TERR_CLOSE(tex, uv, d).xy * 2.0 - 1.0);\n"
++ "  TERR_CLOSER(grass, GrassN, uvG, vdG)\n"
++ "  TERR_CLOSER(sand, SandN, uvS, vdS)\n"
++ "  TERR_CLOSER(gravel, GravelN, uvV, vdV)\n"
++ "  #undef TERR_CLOSER\n"
++ // The bumps lean the way the turned picture lies.
++ "  fine = mul(fine, closeTurn) / 5.7;\n"
++ "  bump += float3(fine, 0.0) * 0.6 * closeUp * (1.0 - 0.7 * mudMask);\n"
++ "  float2 fineR = rock > 0.15 ? mul(TERR_CLOSE(RockN, rockV, vdR).xy * 2.0 - 1.0, closeTurn) / 5.7 * (0.6 * closeUp * rock) : 0.0;\n"
++ "  bump += tw.x > tw.y && tw.x > tw.z ? float3(0.0, fineR) : (tw.y > tw.z ? float3(fineR.x, 0.0, fineR.y) : float3(fineR, 0.0));\n"
++ "}\n"
+- Custom->Code = FString(TerrCommon) + TerrGroundCode + Body;
++ Custom->Code = FString(TerrCommon) + TerrGroundCode + TerrCloseCode + Body;
+
+Each lost line (-) beside the closest line of today (+), cut at 230 characters; the seven launchers were compared field by field besides:
+0.97 Batch16.json
+   - {"defName": "Gun_ToxbombLauncher", "visual": {"sound": {"shot": "AG_Shot_ToxbombLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [20.9
+   + {"defName": "Gun_ToxbombLauncher", "visual": {"sound": {"shot": "AG_Shot_ToxbombLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [22.4
+0.94 Batch16.json
+   - {"defName": "Gun_ToxbombLauncher", "visual": {"sound": {"shot": "AG_Shot_ToxbombLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [22.4
+   + {"defName": "Gun_ToxbombLauncher", "visual": {"sound": {"shot": "AG_Shot_ToxbombLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [22.4
+0.99 WeaponsMore.json
+   - {"defName": "Gun_DoomsdayLauncher", "visual": {"sound": {"shot": "AG_Shot_DoomsdayLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.15, 0.15, 0.15], "at": [0.12, 0, 0.09], "color": [0.35, 0.12, 0.1]}, {"shape": "box",
+   + {"defName": "Gun_DoomsdayLauncher", "visual": {"sound": {"shot": "AG_Shot_DoomsdayLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.15, 0.15, 0.15], "at": [0.12, 0, 0.09], "color": [0.35, 0.12, 0.1]}, {"shape": "box",
+0.94 WeaponsMore.json
+   - {"defName": "Gun_DoomsdayLauncher", "visual": {"sound": {"shot": "AG_Shot_DoomsdayLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.15, 0.15, 0.15], "at": [0.12, 0, 0.09], "color": [0.35, 0.12, 0.1]}, {"shape": "box",
+   + {"defName": "Gun_DoomsdayLauncher", "visual": {"sound": {"shot": "AG_Shot_DoomsdayLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.15, 0.15, 0.15], "at": [0.12, 0, 0.09], "color": [0.35, 0.12, 0.1]}, {"shape": "box",
+0.94 WeaponsMore.json
+   - {"defName": "Gun_EMPLauncher", "visual": {"sound": {"shot": "AG_Shot_EMPLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [17.3, 2.9, -
+   + {"defName": "Gun_EMPLauncher", "visual": {"sound": {"shot": "AG_Shot_EMPLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at": [17.3, 2.9, -
+0.70 WeaponsMore.json
+   - {"defName": "Gun_EMPLauncher", "visual": {"sound": {"shot": "AG_Shot_EMPLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label": "EMP launche
+   + {"defName": "Gun_SniperRifle", "visual": {"sound": {"shot": "AG_Shot_SniperRifle"}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-1.5, -4,
+0.99 WeaponsMore.json
+   - {"defName": "Gun_GrenadeLauncher", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [14.7, 3.3, 11.2], "turn": [0, 1.3, 0.8]}, "ready": {"anchor": "
+   + {"defName": "Gun_GrenadeLauncher", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [14.7, 3.3, 11.2], "turn": [0, 1.3, 0.8]}, "ready": {"anchor": "
+0.95 WeaponsMore.json
+   - {"defName": "Gun_GrenadeLauncher", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [14.7, 3.3, 11.2], "turn": [0, 1.3, 0.8]}, "ready": {"anchor": "
+   + {"defName": "Gun_GrenadeLauncher", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at": [14.7, 3.3, 11.2], "turn": [0, 1.3, 0.8]}, "ready": {"anchor": "
+0.94 WeaponsMore.json
+   - {"defName": "Gun_IncendiaryLauncher", "visual": {"sound": {"shot": "AG_Shot_IncendiaryLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at":
+   + {"defName": "Gun_IncendiaryLauncher", "visual": {"sound": {"shot": "AG_Shot_IncendiaryLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Underarm", "at":
+0.70 WeaponsMore.json
+   - {"defName": "Gun_IncendiaryLauncher", "visual": {"sound": {"shot": "AG_Shot_IncendiaryLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "parent": "GunBase", "label"
+   + {"defName": "Gun_SniperRifle", "visual": {"sound": {"shot": "AG_Shot_SniperRifle"}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-1.5, -4,
+0.99 WeaponsMore.json
+   - {"defName": "Gun_SmokeLauncher", "visual": {"sound": {"shot": "AG_Shot_SmokeLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at
+   + {"defName": "Gun_SmokeLauncher", "visual": {"sound": {"shot": "AG_Shot_SmokeLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at
+0.94 WeaponsMore.json
+   - {"defName": "Gun_SmokeLauncher", "visual": {"sound": {"shot": "AG_Shot_SmokeLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at
+   + {"defName": "Gun_SmokeLauncher", "visual": {"sound": {"shot": "AG_Shot_SmokeLauncher", "shell": ""}}, "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Head", "point": "Sight", "at
+0.95 WeaponsMore.json
+   - {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "AG_Shot_TripleRocketLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": 
+   + {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "AG_Shot_TripleRocketLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": 
+0.98 WeaponsMore.json
+   - {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "AG_Shot_TripleRocketLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": 
+   + {"defName": "Gun_TripleRocketLauncher", "visual": {"sound": {"shot": "AG_Shot_TripleRocketLauncher", "shell": ""}, "parts": [{"shape": "box", "size": [1.0, 0.12, 0.12], "at": [0.12, 0, 0.09], "color": [0.27, 0.3, 0.2]}, {"shape": 
+0.90 Sim.cpp
+   - pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * cyclones_->moveFactor(pawn) *
+   + pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * rifts_->moveFactor(pawn) * cyclones_->moveFactor(pawn) *
+0.88 Commands.h
+   - WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, CycloneCommand>;
+   + WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand>;
+0.92 Commands.h
+   - WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand>;
+   + WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand>;
+0.96 art_steps.json
+   - "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/ScanSkin/skins"],
+   + "name": "scan-skin-bake", "ramGB": 8, "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/ScanSkin/skins"],
+0.90 art_steps.json
+   - "name": "scan-skin-bake", "ramGB": 8, "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+   + "name": "scan-skin-bake", "ramGB": 8, "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/ScanSkin/skins"],
