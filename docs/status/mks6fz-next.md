@@ -17,5 +17,5 @@ and "breaks" mean different things for these spells, so they have names of their
 The wave's and the flurry's sounds were not in `assets/pc_files.txt` and not watched by their art step: both added, and a test says so from now on.
 
 **PC files:** `ofs4t2/Spell_Sounds_Wave.tar.gz` and `y1j3te/sounds/Martial_Sounds_1.tar.gz` into Rim3D_Codex\_backlog; `Mocap/clean/Flurry`.
-**Art steps:** spell-art, mind-art, blizzard-art, wave-art, astra-gun-sounds, and the one that takes in `assets/animations.json`.
+**Art steps:** belt-art, spell-art, mind-art, blizzard-art, wave-art, astra-gun-sounds, and the one that takes in `assets/animations.json`.
 **Smokes to add by hand:** `spells melee gore hud executions`
