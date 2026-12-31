@@ -29,6 +29,7 @@
 
 #include "BlastFxData.h"
 #include "FxArtData.h"
+#include "InsectLairSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ShooterFeelSubsystem.h"
@@ -218,6 +219,7 @@ bool UBlastFxSubsystem::EnsureScene()
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Holder = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("BlastRoot"));
 	Holder->SetRootComponent(Root);
 	Root->RegisterComponent();

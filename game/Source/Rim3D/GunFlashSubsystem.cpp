@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 
 #include "BlastFxSubsystem.h"
+#include "InsectLairSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SlowTime.h"
@@ -67,6 +68,7 @@ void UGunFlashSubsystem::EnsureLights()
 	{
 		return;
 	}
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	USceneComponent* Root = NewObject<USceneComponent>(Holder);
 	Root->SetMobility(EComponentMobility::Movable);
 	Holder->SetRootComponent(Root);

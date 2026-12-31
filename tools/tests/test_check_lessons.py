@@ -87,6 +87,12 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tFlushRenderingCommands();\n" + call + "}\n")
         self.assertEqual(self.codes(), [("A.cpp", 3, "view-reset")])
 
+    def test_hidden_eye(self):  # the black insect lair, 2026-12-31
+        made = "void F()\n{\n\tHolder = World->SpawnActor<AActor>(AActor::StaticClass());\n\tPicture = NewObject<UPostProcessComponent>(Holder);\n"
+        self.write("game/Source/Rim3D/A.cpp", made + "}\n")
+        self.write("game/Source/Rim3D/B.cpp", made + "\tUInsectLairSubsystem::KeepWithLair(Holder);\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 4, "hidden-eye")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"
