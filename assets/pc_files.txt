@@ -5444,3 +5444,19 @@
 -	game/Saved/Mocap/Mixamo/ProSwordAndShieldSwordAndShieldSlash2.fbx	Mixamo, on the PC only (melee-clips reads it)
 -	game/Saved/Mocap/Mixamo/ProSwordAndShieldSwordAndShieldSlash3.fbx	Mixamo, on the PC only (melee-clips reads it)
 -	game/Saved/Mocap/Mixamo/SpearStabLow.fbx	Mixamo, on the PC only (melee-clips reads it)
+0	{codex}/_backlog/Spell_Sounds_Blizzard/DONE.txt	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+268844	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardBreak/Spell_BlizzardBreak_01.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+268844	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardBreak/Spell_BlizzardBreak_02.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+268844	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardBreak/Spell_BlizzardBreak_03.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+105644	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardCall/Spell_BlizzardCall_01.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+105644	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardCall/Spell_BlizzardCall_02.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+105644	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardCall/Spell_BlizzardCall_03.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+172844	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardFreeze/Spell_BlizzardFreeze_01.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+172844	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardFreeze/Spell_BlizzardFreeze_02.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+172844	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardFreeze/Spell_BlizzardFreeze_03.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+864044	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardHail/Spell_BlizzardHail_01.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+864044	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardHail/Spell_BlizzardHail_02.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+864044	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardHowl/Spell_BlizzardHowl_01.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+864044	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardHowl/Spell_BlizzardHowl_02.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+480044	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardThaw/Spell_BlizzardThaw_01.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz
+480044	{codex}/_backlog/Spell_Sounds_Blizzard/Spell_BlizzardThaw/Spell_BlizzardThaw_02.wav	w9s7o8/Spell_Sounds_Blizzard.tar.gz

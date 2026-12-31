@@ -310,6 +310,8 @@ EVENT_CUES = {
     "Spell_MeteorCall", "Spell_MeteorHeave", "Spell_MeteorFall", "Spell_MeteorClose", "Spell_MeteorPunch", "Spell_MeteorSplash", "Spell_MeteorRain", "Spell_MeteorLump",
     "Spell_MeteorCrackle",
     "Spell_ScreamDraw", "Spell_Scream", "Spell_ScreamGrip",
+    # a blizzard (USpellSubsystem, UBlizzardSubsystem)
+    "Spell_BlizzardCall", "Spell_BlizzardBreak", "Spell_BlizzardHowl", "Spell_BlizzardHail", "Spell_BlizzardFreeze", "Spell_BlizzardThaw",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)

@@ -2,6 +2,7 @@
 // charged attacks people can see coming, whoever makes them.
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Animals.h"
+#include "ColonySim/Blizzard.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Dread.h"
@@ -29,6 +30,7 @@
 #include "ColonySim/Spells.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Thrown.h"
 
 #include <algorithm>
@@ -75,6 +77,10 @@ void Sim::setUpSpells() {
     roots_->setEventLog(&events_);
     roots_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     spells_->setRoots(roots_.get());
+    blizzards_ = std::make_unique<BlizzardSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
+    blizzards_->setEventLog(&events_);
+    spells_->setBlizzard([this](const SpellCast& cast, uint32_t seed) { blizzards_->open(cast.caster, cast.ability, cast.aimX, cast.aimY, cast.aimZ, cast.level, seed); });
+    temperature_->setCold([this](CellPos cell, float air) { return blizzards_->airAt(cell, air); });
     spells_->setFlung(flung_.get());
     spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
     spells_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
@@ -361,6 +367,8 @@ void Sim::writeSpells(Snapshot& out) const {
         out.chains.push_back(std::move(view));
     }
     out.rooted = roots_->rooted();
+    out.blizzards = blizzards_->storms();
+    out.chilled = blizzards_->chilled();
     out.screams.clear();
     for (const DreadWave& w : dread_->waves()) {
         const AbilityDef* a = abilities_->find(w.ability);

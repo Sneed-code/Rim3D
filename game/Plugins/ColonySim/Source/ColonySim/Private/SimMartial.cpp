@@ -1,4 +1,5 @@
 // Martial arts, the one pushing rule and the master menu, the Sim's side (docs/design/martial-arts.md, pushing.md, ability-tuning.md).
+#include "ColonySim/Blizzard.h"
 #include "ColonySim/Abilities.h"
 #include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Clock.h"
@@ -48,6 +49,7 @@ void Sim::setUpMartial() {
     fire_->setSpares(spares_.get());
     spells_->setSpares(spares_.get());
     frost_->setSpares(spares_.get());
+    blizzards_->setSpares(spares_.get());
     cyclones_->setSpares(spares_.get());
     gravity_->setSpares(spares_.get());
     surge_->setSpares(spares_.get());
@@ -77,6 +79,7 @@ void Sim::tuneAbilities(const std::vector<AbilityTune>& set) {
     abilities_->readNumbers(defs);
     spells_->readNumbers(defs);
     frost_->readNumbers(defs);
+    blizzards_->readNumbers(defs);
     surge_->readNumbers(defs);
     levitate_->readNumbers(defs);
     gravity_->readNumbers(defs);

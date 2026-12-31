@@ -134,6 +134,20 @@ namespace
 		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
 		"return CycloneLook(Grain, GrainSampler, eye, way / far1, stop, Core, Outer, Peak, Spin, Strong, Clock, Wide, Top, Seed, Dry, Steps, jitter, normalize(Sun), SunLight, SkyLight, Dirt);\n");
 
+	// A blizzard (BlizzardLook.ush): the cube is BoxSize metres wide each way, its middle at BoxAt as seen from the middle of the storm on the ground.
+	const TCHAR* const SpellArtBlizzardCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = BoxAt + Eye / 100.0 * BoxSize;\n"
+		"float3 way = BoxAt + Out / 100.0 * BoxSize - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"float jitter = frac(52.9829189 * frac(dot(Parameters.SvPosition.xy, float2(0.06711056, 0.00583715))));\n"
+		"#if PIXELSHADER\n"
+		"float fine = clamp(length(fwidth(way / far1)) * 0.7, 0.0002, 0.01);\n"
+		"#else\n"
+		"float fine = 0.001;\n"
+		"#endif\n"
+		"return BlizzardLook(Grain, GrainSampler, Open, OpenSampler, OpenAt, eye, way / far1, stop, Radius, High, Strong, Gather, Rime, Clock, Seed, Steps, jitter, fine, normalize(Sun), SunLight, SkyLight);\n");
+
 	// Smoke over a volcano, or steam (VolcanoLook.ush): the cube is BoxSize of the plume's own metres each way, its middle at BoxAt as seen from the vent.
 	const TCHAR* const SpellArtPlumeCode = TEXT(
 		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
@@ -1422,6 +1436,143 @@ namespace
 		return SpellArtMeteorRock() && bTrail && bEarth && bPall && bGround;
 	}
 
+	/** The block of noise as an input of a node. */
+	void SpellArtGrain(UMaterial* Material, UMaterialExpressionCustom* Custom, UVolumeTexture* Noise)
+	{
+		auto* Grain = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -100);
+		Grain->ParameterName = TEXT("Grain");
+		Grain->Texture = Noise;
+		Grain->SamplerType = SAMPLERTYPE_LinearColor;
+		SpellArtInput(Custom, TEXT("Grain"), Grain);
+	}
+
+	/** Where a blizzard's wind gets to: everywhere, until the game sets its own small picture (UBlizzardSubsystem). */
+	void SpellArtOpenEverywhere(UMaterial* Material, UMaterialExpressionCustom* Custom)
+	{
+		SpellArtTexture(Material, Custom, TEXT("Open"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Rim3D/Generated/Blizzard/T_BlizzardOpen.T_BlizzardOpen")));
+		SpellArtVector(Material, Custom, TEXT("OpenAt"), FLinearColor(6.5f, 6.5f, 1.0f / 13.0f));
+	}
+
+	/** The white dot that stands for "everywhere": linear, as the picture the game puts in its place. */
+	bool SpellArtWhiteDot()
+	{
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_BlizzardOpen"), SpellFxData::BlizzardFolder));
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, TEXT("T_BlizzardOpen"), RF_Public | RF_Standalone);
+		TArray<uint8> White;
+		White.Init(255, 4 * 4 * 4);
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(4, 4, 1, 1, TSF_BGRA8, White.GetData());
+		Texture->SRGB = false;
+		Texture->CompressionSettings = TC_VectorDisplacementmap;
+		Texture->MipGenSettings = TMGS_NoMipmaps;
+		Texture->NeverStream = true;
+		Texture->AddressX = TA_Clamp;
+		Texture->AddressY = TA_Clamp;
+		Texture->PostEditChange();
+		Package->MarkPackageDirty();
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		return UPackage::SavePackage(Package, Texture, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
+	}
+
+	/** The rime under a blizzard: a decal, so that it lies on the ground and on all that stands there. */
+	bool SpellArtBlizzardGround(UVolumeTexture* Noise)
+	{
+		UTexture2D* Scan = SpellArtScan(TEXT("snow_crust"), TEXT("T_SnowCrust"), SpellFxData::BlizzardFolder);
+		UMaterial* Material = Scan ? SpellArtNew(TEXT("M_BlizzardGround"), BLEND_Translucent, SpellFxData::BlizzardFolder) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		Material->MaterialDomain = MD_DeferredDecal;
+		Material->DecalBlendMode = DBM_Translucent;
+		Material->SetShadingModel(MSM_DefaultLit);
+		Material->bTangentSpaceNormal = false;
+		auto* Place = SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, 0);
+		auto* Look = SpellArtNode<UMaterialExpressionCameraVectorWS>(Material, -1200, 100);
+		const auto Node = [&](const TCHAR* Title, const TCHAR* Give, ECustomMaterialOutputType Type, int32 Y)
+		{
+			// The way a face looks comes out of the depth behind the decal: only a hint, so its steps at an outline do no harm.
+			const FString Code = FString(TEXT(
+				"float3 p = (Place - Middle) / 100.0;\n"
+				"#if PIXELSHADER\n"
+				"float3 pX = ddx(p); float3 pY = ddy(p);\n"
+				"#else\n"
+				"float3 pX = float3(0.01, 0.0, 0.0); float3 pY = float3(0.0, 0.01, 0.0);\n"
+				"#endif\n"
+				"float3 facing = normalize(cross(pX, pY) + float3(0.0, 0.0, 1.0e-9));\n"
+				"facing *= dot(facing, normalize(Look)) < 0.0 ? -1.0 : 1.0;\n"
+				"float open1 = Open.SampleLevel(OpenSampler, (p.xy + OpenAt.xy) * OpenAt.z, 0.0).x;\n"
+				"float amount = BlGroundRime(Grain, GrainSampler, p, Radius, Rime, Seed) * smoothstep(0.25, 0.75, open1) * smoothstep(-0.35, 0.05, facing.z);\n"
+				"float drift = BlDrift(Grain, GrainSampler, p, Radius, Seed);\n"
+				"float2 at = p.xy / 1.7; float2 atX = clamp(pX.xy, -0.3, 0.3) / 1.7; float2 atY = clamp(pY.xy, -0.3, 0.3) / 1.7;\n"
+				"float4 scan = Scan.SampleGrad(ScanSampler, at, atX, atY);\n")) + Give;
+			UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Title, TEXT("/Plugin/LiveGas/Private/BlizzardLook.ush"), *Code, Type, Y);
+			SpellArtGrain(Material, Custom, Noise);
+			SpellArtOpenEverywhere(Material, Custom);
+			SpellArtTexture(Material, Custom, TEXT("Scan"), Scan);
+			SpellArtInput(Custom, TEXT("Place"), Place);
+			SpellArtInput(Custom, TEXT("Look"), Look);
+			SpellArtVector(Material, Custom, TEXT("Middle"), FLinearColor(0.0f, 0.0f, 0.0f));
+			SpellArtScalar(Material, Custom, TEXT("Radius"), 5.0f);
+			SpellArtScalar(Material, Custom, TEXT("Rime"), 1.0f);
+			SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
+			return Custom;
+		};
+		// The scan: its colour over its own mean, halved, and its height (tools/blizzard/scan.py).
+		UMaterialExpressionCustom* Body = Node(TEXT("RimeBody"), TEXT("return BlRime(Grain, GrainSampler, p, facing, amount, drift, scan.xyz * 2.0);\n"), CMOT_Float4, 0);
+		for (const bool bColor : {true, false})
+		{
+			auto* Mask = SpellArtNode<UMaterialExpressionComponentMask>(Material, -150, bColor ? 0 : 100);
+			Mask->Input.Connect(0, Body);
+			Mask->R = Mask->G = Mask->B = bColor ? 1 : 0;
+			Mask->A = bColor ? 0 : 1;
+			UMaterialEditingLibrary::ConnectMaterialProperty(Mask, TEXT(""), bColor ? MP_BaseColor : MP_Opacity);
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RimeBump"), TEXT(
+			"const float e = 0.012;\n"
+			"float h0 = BlRimeHigh(Grain, GrainSampler, p, facing, amount, drift, scan.w);\n"
+			"float hx = BlRimeHigh(Grain, GrainSampler, p + float3(e, 0.0, 0.0), facing, amount, drift, Scan.SampleGrad(ScanSampler, at + float2(e / 1.7, 0.0), atX, atY).w);\n"
+			"float hy = BlRimeHigh(Grain, GrainSampler, p + float3(0.0, e, 0.0), facing, amount, drift, Scan.SampleGrad(ScanSampler, at + float2(0.0, e / 1.7), atX, atY).w);\n"
+			"return normalize(facing - float3(clamp((hx - h0) / e, -1.2, 1.2), clamp((hy - h0) / e, -1.2, 1.2), 0.0) * saturate(facing.z));\n"), CMOT_Float3, 300), TEXT(""), MP_Normal);
+		// Loose snow is dull, what is only glazed shines.
+		UMaterialEditingLibrary::ConnectMaterialProperty(Node(TEXT("RimeRough"), TEXT(
+			"return lerp(0.22, 0.86, smoothstep(0.02, 0.30, BlRimeGrown(Grain, GrainSampler, p, facing, amount, drift)));\n"), CMOT_Float1, 600), TEXT(""), MP_Roughness);
+		return SpellArtFinish(Material);
+	}
+
+	/** A blizzard: its cloud, its snow, and the rime it leaves (docs/design/abilities.md "Blizzard"). */
+	bool SpellArtBlizzard()
+	{
+		UVolumeTexture* Noise = SpellArtCycloneNoise(SpellFxData::BlizzardFolder);
+		UMaterial* Material = Noise && SpellArtWhiteDot() ? SpellArtNew(TEXT("M_BlizzardLook"), BLEND_AlphaComposite, SpellFxData::BlizzardFolder) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, TEXT("Blizzard"), TEXT("/Plugin/LiveGas/Private/BlizzardLook.ush"), SpellArtBlizzardCode, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtGrain(Material, Custom, Noise);
+		SpellArtOpenEverywhere(Material, Custom);
+		SpellArtVector(Material, Custom, TEXT("BoxAt"), FLinearColor(0.0f, 0.0f, 5.5f));
+		SpellArtVector(Material, Custom, TEXT("BoxSize"), FLinearColor(17.6f, 17.6f, 12.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Radius"), 5.0f);
+		SpellArtScalar(Material, Custom, TEXT("High"), 7.0f);
+		SpellArtScalar(Material, Custom, TEXT("Strong"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Gather"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Rime"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 0.3f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 40.0f);
+		SpellArtOut(Material, Custom, true);
+		const bool bStorm = SpellArtFinish(Material);
+		return SpellArtBlizzardGround(Noise) && bStorm;
+	}
+
 	/** Lava, the smoke over a volcano and what flies out of it (docs/design/volcano.md "The look"). */
 	bool SpellArtLava()
 	{
@@ -1888,6 +2039,14 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::MeteorFolder), false, true);
 		const bool bMade = SpellArtMeteor();
 		UE_LOG(LogSpellArt, Display, TEXT("Meteor art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
+		return bMade ? 0 : 1;
+	}
+	if (Params.Contains(TEXT("-Blizzard")))
+	{
+		// The art step blizzard-art, likewise.
+		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(SpellFxData::BlizzardFolder), false, true);
+		const bool bMade = SpellArtBlizzard();
+		UE_LOG(LogSpellArt, Display, TEXT("Blizzard art %s"), bMade ? TEXT("done") : TEXT("FAILED"));
 		return bMade ? 0 : 1;
 	}
 	if (Params.Contains(TEXT("-Lava")))

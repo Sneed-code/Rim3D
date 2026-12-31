@@ -57,6 +57,12 @@ namespace SpellFxData
 	inline const TCHAR* const MeteorGroundMaterial = TEXT("/Game/Rim3D/Generated/Meteor/M_MeteorGround.M_MeteorGround");
 	inline const TCHAR* const MeteorStoneModel = TEXT("SM_MeteorStone");
 	constexpr int32 MeteorStoneModels = 6;
+	/** A blizzard (art step blizzard-art, BlizzardLook.ush): its cloud and snow, and the rime on the ground under it. The rime on bodies is
+	 *  part of M_GrimeOverlay (blood-art), which takes the same noise. */
+	inline const TCHAR* const BlizzardFolder = TEXT("/Game/Rim3D/Generated/Blizzard");
+	inline const TCHAR* const BlizzardMaterial = TEXT("/Game/Rim3D/Generated/Blizzard/M_BlizzardLook.M_BlizzardLook");
+	inline const TCHAR* const BlizzardGroundMaterial = TEXT("/Game/Rim3D/Generated/Blizzard/M_BlizzardGround.M_BlizzardGround");
+	inline const TCHAR* const BlizzardNoise = TEXT("/Game/Rim3D/Generated/Blizzard/T_CycloneNoise.T_CycloneNoise");
 	/** Glowing crumbs, a small card each. */
 	inline const TCHAR* const CinderMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCinder.M_SpellCinder");
 	/** Spittle in threads and drops (UDroolSubsystem): clear, a little milky, wet. */

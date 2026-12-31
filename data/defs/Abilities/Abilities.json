@@ -292,5 +292,31 @@
     "breakBlow": 0,
     "move": {"windUp": 0.25, "strike": 0.165, "recover": 0.35, "speed": 55, "strikes": 5, "damage": 1.3, "poise": 4, "guard": 2},
     "ours": ["range", "breakBlow", "move"]
+  },
+  {
+    "defName": "Blizzard",
+    "label": "blizzard",
+    "description": "Pull a freezing black cloud together over a spot and let it loose. For ten seconds a howling wind full of snow and ice pelts everybody under it, at fifty below. Each second in there takes a twentieth of their pace, your own people's too, and turns them white with rime; once they are out it thaws again in ten seconds. It puts out fires. You alone it doesn't hurt, though it slows you as well.",
+    "source": "sneed 2026-12-30: \"aim a blizzard at a location (large circle 5m radius then creates a blizzard at the location howling frigid wind pelting down ice and freezes the area -50C it slows pawns in the area by 5% every sec while they arei n it (and blizzard lasts 10 seconds) it creates frost and does light damage to enemies ... ice and effects thaw over 10 sec after application and increase as pawns are in it\". Mana, range, cast and how hard the ice hurts are ours; it waits by the one rule for all.",
+    "kind": "Blizzard",
+    "slot": 29,
+    "bar": 31,
+    "icon": "ability_blizzard",
+    "mana": 35,
+    "range": 30,
+    "breakBlow": 12,
+    "spell": {
+      "charge": 1.0,
+      "throwSteps": 14,
+      "life": 10,
+      "every": 1.0,
+      "radius": [5, 5],
+      "damage": [2, 2],
+      "damageDef": "Frostbite",
+      "penetration": 0.3,
+      "machineShare": 0.25,
+      "blizzard": { "slowPerSecond": 0.05, "slowMost": 0.75, "thaw": 10, "celsius": -50 }
+    },
+    "ours": ["mana", "range", "breakBlow", "spell.charge", "spell.throwSteps", "spell.every", "spell.damage", "spell.penetration", "spell.machineShare", "spell.blizzard.slowMost"]
   }
 ]

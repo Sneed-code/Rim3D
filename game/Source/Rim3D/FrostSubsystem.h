@@ -83,6 +83,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
+	/** One of a few splinters of ice, ten centimetres each way along X (for a blizzard's hail as well). */
+	static UStaticMesh* MakeSplinter(UObject* Outer, UMaterialInterface* Material, int32 Which);
 	/** Shut in ice now: its body stands as it was caught. */
 	bool IsStiff(colony::Entity Thing) const { return Stiff.Contains(static_cast<uint32>(Thing)); }
 	/** The icy wind has it, the ice not yet: it is driven back and staggers. */
