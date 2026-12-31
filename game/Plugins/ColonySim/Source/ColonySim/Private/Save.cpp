@@ -14,6 +14,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Arena.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/CityLife.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
@@ -955,6 +956,7 @@ struct SaveData {
     std::string towns;                 // section "towns": the town brain's save text, only with towns (town-ai.md)
     ArenaState arena;                  // section "arena"
     CityLifeState cityLife;            // section "cityLife"
+    std::vector<district::BreakMark> cityDamage;  // section "cityDamage"
     CustomsState customs;              // section "customs" (docs/design/customs.md)
     CallerState caller;                // section "caller" (docs/design/party-line.md)
     bool hasNarrator = false;          // section "narrator" (T1); older saves keep the narrator off
@@ -6410,6 +6412,19 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("challenger", c.challenger);
         ar.value("stranger", c.stranger);
     });
+    ar.section("cityDamage", 1, [&] {  // what is broken of the big city (docs/design/city-breaking.md)
+        ar.list("marks", d.cityDamage, [&](district::BreakMark& m) {
+            ar.value("what", m.what);
+            ar.text("kind", m.kind);
+            ar.value("x", m.x);
+            ar.value("y", m.y);
+            ar.value("z", m.z);
+            ar.value("yaw", m.yaw);
+            ar.value("taken", m.taken);
+            ar.value("size", m.size);
+            ar.value("day", m.day);
+        });
+    });
     ar.section("clock", 1, [&] {  // the step clock and the day length (docs/design/day-length.md)
         ar.value("steps", d.steps);
         ar.value("dayMinutes", d.dayMinutes);
@@ -10452,6 +10467,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.trade = sim.trade_->state();
     d.arena = sim.arena_->state();
     d.cityLife = sim.cityLife_->state();
+    if (sim.cityDamage_) {
+        d.cityDamage = sim.cityDamage_->marks();
+    }
     d.customs = sim.customs_->state();
     d.caller = sim.caller_->state();
     for (const OtherMap& m : sim.otherMaps_) {
@@ -10944,6 +10962,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.convoys_->restore(std::move(d.convoys), error)) {
         return false;
+    }
+    if (sim.cityDamage_) {
+        sim.cityDamage_->restore(d.cityDamage, d.seconds);
     }
     if (!sim.cityLife_->restore(std::move(d.cityLife), error)) {
         return false;

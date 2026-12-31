@@ -1,10 +1,13 @@
 // Runs the city district rules (ColonySim/CityDistrict.h) on one or more layout tiles.
 // district --tile C4.json [--tile C3.json ...] [--highway hw.json] --focus X,Y [--radius 170] [--seed N] [--detail low|medium|high|ultra] --out placement.json
 //          [--fronts frontages.json]
+//          [--break hits.json]   what these hits do to it (CityBreak.h): a list of {"hit":[x,y,z, dx,dy,dz, amount]}, {"blast":[x,y,z, radius, walls, things, edge]},
+//                                {"wait": seconds}, {"save": true}; adds "bites" and "ops" to the placement
 // district --walls SEED --out walls.json   rows of plain house walls for far_kit.py to photograph
 // district --scene data/city/scenes/harbourside.json --detail high --reach 272 --out placement.json   exactly what the game draws, highway and all
 // district --scene ... --size 1000 --next 1000,0 --next 500,1000 --cut 1 --out placement.json   and the boulevards to the districts beside it
 // Tiles come from tools/citygen, highway pieces from tools/procgen/highways (both unmodified).
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "ColonySim/CityBreak.h"
 #include "ColonySim/CityDistrict.h"
 #include "nlohmann/json.hpp"
 
@@ -34,6 +38,90 @@ bool load(const std::string& path, std::string& out) {
 
 double r3(double v) { return std::round(v * 1000.0) / 1000.0; }
 
+json rowOf(const Instance& p) {
+    return {r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.pitch), r3(p.roll), r3(p.sx), r3(p.sy), r3(p.sz), r3(p.seed), p.style, r3(p.lit), r3(p.tone), r3(p.wear)};
+}
+
+json bitesOf(const std::vector<Bite>& bites) {
+    json out = json::array();
+    for (const Bite& b : bites) {
+        out.push_back({r3(b.x), r3(b.y), r3(b.z), r3(b.rx), r3(b.ry), r3(b.rz), b.round ? 1 : 0});
+    }
+    return out;
+}
+
+// The hits of a file, one after the other, and what they did.
+bool breakIt(const std::string& path, const PieceBook& book, const Rules& rules, Output& o, json& out) {
+    std::string text;
+    BreakRules how;
+    std::string error;
+    if (!load("data/city/breaking.json", text) || !readBreaking(text, how, error) || !load(path, text)) {
+        std::fprintf(stderr, "%s\n", error.c_str());
+        return false;
+    }
+    const json hits = json::parse(text, nullptr, false);
+    if (!hits.is_array()) {
+        std::fprintf(stderr, "cannot read %s\n", path.c_str());
+        return false;
+    }
+    Breaking b;
+    b.set(o, book, rules, how);
+    const auto from = std::chrono::steady_clock::now();
+    double now = 0.0;
+    std::size_t told = 0;
+    for (const json& h : hits) {
+        const double at = now;
+        if (h.contains("hit")) {
+            const std::vector<double> v = h["hit"].get<std::vector<double>>();
+            Vec3 p{v[0], v[1], v[2]};
+            const Vec3 d{v[3], v[4], v[5]};
+            double t = 0.0;
+            if (b.ray(p, {p.x + d.x, p.y + d.y, p.z + d.z}, t)) {  // from where it is shot, along the way
+                p = {p.x + d.x * t, p.y + d.y * t, p.z + d.z * t};
+            }
+            std::printf("hit %.2f %.2f %.2f took %.0f\n", p.x, p.y, p.z, static_cast<double>(b.hit(p, d, static_cast<float>(v[6]))));
+        } else if (h.contains("blast")) {
+            const std::vector<double> v = h["blast"].get<std::vector<double>>();
+            b.blast({v[0], v[1], v[2]}, v[3], static_cast<float>(v[4]), static_cast<float>(v[5]), static_cast<float>(v[6]));
+        } else if (h.contains("wait")) {
+            now += h["wait"].get<double>();
+            b.step(now);
+        } else if (h.contains("save")) {
+            const std::vector<BreakMark> marks = b.marks();
+            b.restore(marks);
+            told = 0;
+            std::printf("saved %zu marks\n", marks.size());
+        }
+        for (; told < b.ops().size(); ++told) {
+            const BreakOp& op = b.ops()[told];
+            const char* const names[] = {"remove", "add", "burst", "fall", "topple", "dark"};
+            json j = {{"t", r3(at)}, {"what", names[static_cast<int>(op.what)]}, {"mesh", op.mesh}, {"at", rowOf(op.at)}, {"dir", {r3(op.dir.x), r3(op.dir.y), r3(op.dir.z)}},
+                      {"power", r3(op.power)}, {"tilt", r3(op.tilt)}, {"wait", r3(op.wait)}, {"group", op.group}, {"made", op.made}, {"quiet", op.quiet}};
+            if (!op.bites.empty()) {
+                j["bites"] = bitesOf(op.bites);
+            }
+            out["ops"].push_back(std::move(j));
+        }
+    }
+    std::map<std::string, std::vector<std::vector<Bite>>> bites;
+    b.apply(o, &bites);
+    for (const auto& [mesh, list] : bites) {
+        json& a = out["bites"][mesh] = json::array();
+        for (const std::vector<Bite>& each : list) {
+            a.push_back(bitesOf(each));
+        }
+    }
+    for (std::size_t h = 0; h < b.houses().size(); ++h) {
+        const double left = b.standing(static_cast<int>(h));
+        if (left < 1.0) {
+            const Breaking::House& q = b.houses()[h];
+            std::printf("house %zu at %.0f,%.0f (%dx%dx%d) stands %.0f%%\n", h, q.x, q.y, q.nx, q.ny, q.ns, left * 100.0);
+        }
+    }
+    std::printf("broke in %.1f ms, %zu ops\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), b.ops().size());
+    return true;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -43,6 +131,7 @@ int main(int argc, char** argv) {
     Quality quality = Quality::Ultra;
     std::string outPath;
     std::string frontsPath;
+    std::string breakPath;
     std::string text;
     std::string scene;
     double reach = 0.0;
@@ -119,6 +208,8 @@ int main(int argc, char** argv) {
             }
         } else if (a == "--out") {
             outPath = v;
+        } else if (a == "--break") {
+            breakPath = v;
         } else if (a == "--fronts") {
             frontsPath = v;
         } else {
@@ -146,6 +237,9 @@ int main(int argc, char** argv) {
         }
     }
     json j;
+    if (!breakPath.empty() && !breakIt(breakPath, book, rules, o, j)) {
+        return 1;
+    }
     j["wear"] = true;  // rows end with tone and wear
     j["seed"] = seed;
     j["lamps"] = lightBudget(quality);

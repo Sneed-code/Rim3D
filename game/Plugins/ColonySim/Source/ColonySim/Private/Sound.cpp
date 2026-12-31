@@ -1068,6 +1068,14 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::WireShock: out.push_back(soundAtCell("Electric_Sparks", e.cell)); break;
         case EventType::ShortCircuit: out.push_back(soundAtCell("Short_Circuit", e.cell)); break;
         case EventType::RoofCollapsed: out.push_back(soundAtCell("Roof_Collapse", e.cell)); break;
+        case EventType::CityBroke: {  // city-breaking.md
+            const bool big = e.amount > 1.2f;
+            const std::string& m = e.message;
+            out.push_back(soundAtCell(m == "topple" ? "Tree_Fall" : m == "falls" ? "Roof_Collapse" : m == "down" ? "Roof_Collapse" : m == "glass" ? (big ? "Glass_BlastShatter" : "Glass_BulletBreak")
+                                      : m == "metal" || m == "sheet" ? "Shards_Metal" : m == "wood" || m == "tree" || m == "leaf" || m == "plastic" ? "Shards_Wood"
+                                      : m == "cloth" ? "Cloth_On" : big ? "Roof_Collapse" : "Shards_Stone", e.cell));
+            break;
+        }
         case EventType::ResearchDone: {
             SoundPlay p;
             p.cue = "Research_Done";
