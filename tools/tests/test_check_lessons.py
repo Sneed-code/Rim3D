@@ -172,6 +172,8 @@ class CheckLessons(unittest.TestCase):
         self.assertNotIn("menu-at-start", [c for _p, _l, c in self.codes()])
         self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early + "}\n")
         self.assertIn(("SmokeTestRiding.cpp", 7, "menu-at-start"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + early.replace('Orders()->SelectBuilding(TEXT("Wall"))', "Hud()->OpenTab(EHudTab::Colony)") + "}\n")
+        self.assertIn(("SmokeTestRiding.cpp", 7, "menu-at-start"), self.codes())  # feasts, 2026-12-31
 
     def test_stale_sim(self):
         body = "bool UFenceSubsystem::Look() const\n{\n\tif (%s) { return false; }\n\treturn BuiltSim->map().width() > 0;\n}\n"

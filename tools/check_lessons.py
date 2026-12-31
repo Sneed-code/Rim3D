@@ -473,6 +473,10 @@ class Lessons:
                 if pick and "StartSim(" in body[:pick.start()]:
                     self.report(path, lineOf(code, m.start() + pick.start()), "menu-at-start",
                                 "pick from the build menu in a later phase than StartSim: it reads the new game's list in its own tick")
+                tab = re.search(r"OpenTab\(\s*EHudTab::(?!None)", body)
+                if tab and "StartSim(" in body[:tab.start()]:
+                    self.report(path, lineOf(code, m.start() + tab.start()), "menu-at-start",
+                                "open the tab in a later phase than StartSim: the hud closes every window in its first frame with a new game")
             stop = re.search(r"SetSpeed\(\s*0\s*\)", code)
             order = re.search(r"\bSubmit\(", code[stop.end():]) if stop else None
             if order and not re.search(r"\bStepOnce\(|\bSetSpeed\(\s*[^0\s]", code):
