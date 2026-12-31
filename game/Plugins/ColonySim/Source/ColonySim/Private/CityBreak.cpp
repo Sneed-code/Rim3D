@@ -228,7 +228,7 @@ void Breaking::index(int piece) {
     }
 }
 
-std::vector<int> Breaking::near(double x, double y, double radius) const {
+std::vector<int> Breaking::near(double x, double y, double radius, bool gone) const {
     std::vector<int> out;
     const auto at = [](double v) { return std::floor(v / kBreakSquare); };
     for (double cx = at(x - radius); cx <= at(x + radius); cx += 1.0) {
@@ -236,7 +236,7 @@ std::vector<int> Breaking::near(double x, double y, double radius) const {
             const auto found = cells_.find(breakKey((cx + 0.5) * kBreakSquare, (cy + 0.5) * kBreakSquare, kBreakSquare));
             if (found != cells_.end()) {
                 for (const int p : found->second) {
-                    if (!pieces_[static_cast<std::size_t>(p)].gone) {
+                    if (gone || !pieces_[static_cast<std::size_t>(p)].gone) {
                         out.push_back(p);
                     }
                 }

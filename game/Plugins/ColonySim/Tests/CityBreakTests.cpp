@@ -224,6 +224,16 @@ TEST_CASE("city breaking: enough of it brings the house down, and rubble lies th
             }
         }
         CHECK(hanging == 0);
+        // All of it is in the save, once: what was hit first and then went down with its house too.
+        const std::vector<BreakMark> marks = b.marks();
+        Breaking again;
+        again.set(p.city, p.book, p.rules, how);
+        again.restore(marks);
+        const std::vector<BreakMark> back = again.marks();
+        CHECK(back.size() == marks.size());
+        CHECK(std::equal(marks.begin(), marks.end(), back.begin(), back.end(), [](const BreakMark& m, const BreakMark& o) {
+            return m.what == o.what && m.kind == o.kind && m.day == o.day && std::fabs(m.x - o.x) + std::fabs(m.y - o.y) + std::fabs(m.z - o.z) + std::fabs(m.yaw - o.yaw) + std::fabs(m.taken - o.taken) + std::fabs(m.size - o.size) < 0.01f;
+        }));
     }
 }
 

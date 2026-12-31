@@ -269,7 +269,7 @@ private:
     int seat(const Piece& p) const;                        // which house it belongs to
     void localBox(const Piece& p, double lo[3], double hi[3]) const;
     Vec3 toPiece(const Piece& p, const Vec3& at) const;
-    std::vector<int> near(double x, double y, double radius) const;
+    std::vector<int> near(double x, double y, double radius, bool gone = false) const;  // `gone`: what is no more too
     std::vector<int> housesNear(double x, double y, double radius) const;
     bool rayPiece(const Piece& p, const Vec3& a, const Vec3& b, double slack, double& t) const;
     bool inHole(const Piece& p, const Vec3& at) const;

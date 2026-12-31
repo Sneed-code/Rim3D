@@ -228,6 +228,11 @@ std::vector<int> Breaking::wallsOf(int house, const Spot& s, bool all) const {
 
 // ---- walls ----
 
+// A place that is worked out anew after a load must come to the same number, or the loaded game is another one: to half a millimetre.
+static float fallExact(double v) {
+    return static_cast<float>(std::round(v * 512.0) / 512.0);
+}
+
 float Breaking::hurtWall(int house, const Spot& s, const Vec3& at, const Vec3& dir, float amount) {
     if (s.cell < 0) {
         return 0.0f;
@@ -306,6 +311,10 @@ float Breaking::hurtWall(int house, const Spot& s, const Vec3& at, const Vec3& d
             f.holes.erase(f.holes.begin() + static_cast<std::ptrdiff_t>(n));
             break;
         }
+        // As the save will give it back, so that a loaded game goes on just like this one.
+        const Vec3 exact = fromHouse(h, q);
+        q = toHouse(h, {static_cast<double>(fallExact(exact.x)), static_cast<double>(fallExact(exact.y)), static_cast<double>(fallExact(exact.z))});
+        wide = static_cast<double>(static_cast<float>(wide));
         f.holes.push_back({q, wide});
         biteWall(house, s, q, wide);
         burst(fromHouse(h, q), {-dir.x, -dir.y, -dir.z}, r0 * 1.3, "masonry");
@@ -1101,9 +1110,9 @@ std::vector<BreakMark> Breaking::marks() const {
                 const Vec3 w = BreakTurn::of(p.at).turn({static_cast<double>(b.x * p.at.sx), static_cast<double>(b.y * p.at.sy), static_cast<double>(b.z * p.at.sz)});
                 BreakMark q = m;
                 q.what = 3;
-                q.x = p.at.x + static_cast<float>(w.x);
-                q.y = p.at.y + static_cast<float>(w.y);
-                q.z = p.at.z + static_cast<float>(w.z);
+                q.x = fallExact(static_cast<double>(p.at.x) + w.x);
+                q.y = fallExact(static_cast<double>(p.at.y) + w.y);
+                q.z = fallExact(static_cast<double>(p.at.z) + w.z);
                 q.size = b.rx * std::abs(p.at.sx);
                 out.push_back(q);
             }
@@ -1131,9 +1140,9 @@ std::vector<BreakMark> Breaking::marks() const {
                 }
                 const Vec3 o = fromHouse(h, q);
                 m.what = 3;
-                m.x = static_cast<float>(o.x);
-                m.y = static_cast<float>(o.y);
-                m.z = static_cast<float>(o.z);
+                m.x = fallExact(o.x);
+                m.y = fallExact(o.y);
+                m.z = fallExact(o.z);
                 m.size = static_cast<float>(radius);
                 out.push_back(m);
             }
@@ -1275,9 +1284,10 @@ void Breaking::restore(const std::vector<BreakMark>& marks) {
             int best = -1;
             double least = m.what == 0 ? 0.4 : 0.6;
             const Vec3 at{static_cast<double>(m.x), static_cast<double>(m.y), static_cast<double>(m.z)};
-            for (const int n : near(at.x, at.y, 0.6)) {
+            for (const int n : near(at.x, at.y, 0.6, m.what == 0)) {
                 const Piece& p = pieces_[static_cast<std::size_t>(n)];
-                if (static_cast<std::size_t>(n) >= original_ || how_.kinds[static_cast<std::size_t>(p.kind)].name != m.kind) {
+                if (static_cast<std::size_t>(n) >= original_ || (m.what == 0 && hurt_.count(n) != 0) ||  // two of a kind in one place
+                     how_.kinds[static_cast<std::size_t>(p.kind)].name != m.kind) {
                     continue;
                 }
                 double t = 0.0;
@@ -1300,6 +1310,9 @@ void Breaking::restore(const std::vector<BreakMark>& marks) {
                 continue;
             }
             hurt_[best] = {m.taken, m.day};
+            if (p.gone) {  // its part of the house went
+                continue;
+            }
             if (glassOf(p) > 0.0f && m.taken >= glassOf(p)) {
                 built_.emplace(best, p.at);
                 p.at.lit = -1.0f;
