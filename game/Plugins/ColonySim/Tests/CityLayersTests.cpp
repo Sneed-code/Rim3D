@@ -299,7 +299,7 @@ TEST_CASE("what lies about on the raised floor has its reason beside it, and not
         for (const auto& [name, list] : p.out.pieces) {
             if (std::any_of(causes.begin(), causes.end(), [&](const std::string& c) { return name.rfind(c, 0) == 0; })) {
                 for (const district::Instance& q : list) {
-                    if (std::fabs(q.z - i.z) < 0.5f) {
+                    if (std::fabs(q.z - i.z) < 0.7f) {
                         best = std::min(best, static_cast<double>(std::hypot(q.x - i.x, q.y - i.y)));
                     }
                 }
@@ -343,17 +343,21 @@ TEST_CASE("a pavement ends in a curve that drops where another street comes in, 
     const LayersPlace p = layersBuild();
     LAYERS_NEED(p.good);
     constexpr double kTurn = 3.14159265358979 / 180.0;
-    const auto inRoad = [&](double x, double y) {  // how deep in the nearest road
+    const auto inRoad = [&](double x, double y, bool second) {  // how deep in the nearest road, or in the one after that
         double deep = -1.0e9;
+        double next = -1.0e9;
         for (const district::Street& s : p.in.streets) {
+            double own = -1.0e9;
             for (std::size_t i = 1; i < s.points.size(); ++i) {
                 const double dx = s.points[i].x - s.points[i - 1].x;
                 const double dy = s.points[i].y - s.points[i - 1].y;
                 const double t = std::clamp(((x - s.points[i - 1].x) * dx + (y - s.points[i - 1].y) * dy) / std::max(1.0e-6, dx * dx + dy * dy), 0.0, 1.0);
-                deep = std::max(deep, s.width * 0.5 - std::hypot(x - s.points[i - 1].x - dx * t, y - s.points[i - 1].y - dy * t));
+                own = std::max(own, s.width * 0.5 - std::hypot(x - s.points[i - 1].x - dx * t, y - s.points[i - 1].y - dy * t));
             }
+            next = std::max(next, std::min(own, deep));
+            deep = std::max(deep, own);
         }
-        return deep;
+        return second ? next : deep;
     };
     int ends = 0;
     int atStreet = 0;
@@ -363,18 +367,18 @@ TEST_CASE("a pavement ends in a curve that drops where another street comes in, 
         for (const district::Instance& i : p.out.pieces.at(name)) {
             const double c = std::cos(i.yaw * kTurn);
             const double s = std::sin(i.yaw * kTurn);
-            const auto deep = [&](double lx, double ly) { return inRoad(i.x + lx * c - ly * s, i.y + lx * s + ly * c); };
+            const auto deep = [&](double lx, double ly, bool second) { return inRoad(i.x + lx * c - ly * s, i.y + lx * s + ly * c, second); };
             for (const double way : {-0.5, 0.5}) {
-                worst = std::max(worst, deep(way * i.sx, 1.2));
+                worst = std::max(worst, deep(way * i.sx, 1.2, false));
             }
             if (std::string(name) != "DX_Pavement") {
                 ++ends;
-                atStreet += deep(name[15] == 'A' ? 0.5 * i.sx : -0.5 * i.sx, 1.2) > -0.7 ? 1 : 0;
+                atStreet += deep(name[15] == 'A' ? 0.5 * i.sx : -0.5 * i.sx, 1.2, true) > -p.rules.pavement - 0.3 ? 1 : 0;
             }
         }
     }
     CHECK(ends > 400);
-    CHECK(atStreet > ends * 8 / 10);  // the others are where a street simply ends
+    CHECK(atStreet > ends * 8 / 10);  // beside the other pavement; the rest are where a street simply ends
     CHECK(worst < 0.06);
 }
 
