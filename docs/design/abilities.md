@@ -391,7 +391,7 @@ no protection. 10 mana", cooldown 10 s. Slot 22. Every other number is ours (lis
 - **Rules**, `RootSystem` (`Roots.h`, numbers in the def's `spell.roots`). A tap throws it at whoever is under the crosshair, holding shows the ring first. It needs ground within 4 m under the feet, so nothing that flies high.
   Bound is the same stun as ever: no walking, no hands, no dodging. Thrown again at the same body it holds for the whole time again.
 - **Destructible, no cover.** They are no thing on the map: no shot stops at them and no path goes round. A shot through them, a blast beside them, fire, and every hurt to the one they hold tear at them;
-  at nothing left they are free at once. Bigger bodies get thicker roots with more hit points.
+  at nothing left they are free at once. Heavier bodies are held for less, tanks not at all ("Frost nova", held by weight). Bigger bodies get thicker roots with more hit points.
 - **One wrapping rule**, `RootShape.h`, for a child, a man with a rifle, a muffalo or a mech: the screen hands it points of the skin that is really drawn, in the pose it has. From these it makes a field of distance to the body, and every
   strand climbs along that field at its own thickness away from the skin. Nothing in it knows a kind of body, so a new creature needs no work. Horns,
   spikes and tufts don't hold the roots out: they close on the body under those and only go round the thin thing itself. `tools/rootfx/rootfx.py check` measures how deep any strand sits in ten bodies
@@ -442,6 +442,34 @@ Slot 29, bar place 31 (Num /). 35 mana, 30 m, a cast of 1 second and 2 damage a 
 - **People in it** brace (`cast::Kind::Braced`) and turn white: `Rime` in `M_GrimeOverlay`, the layer that already holds their dirt and blood. Animals too, unless they wear marks of their own or have a cut-out coat.
 - **What it costs** is bounded: two storms are drawn in full, any more with half the steps and no hail; one box, one ground mark, one draw per kind of splinter. Console: `Blizzard.Steps`, `Blizzard.Hail`.
 - Art step `blizzard-art`, then `blood-art`. Films without the game: `tools/blizzard`.
+
+## Shadowbolt
+
+sneed, 2026-12-31: "throw a inky highly detailed powerful bolt of energy at a target. does full damage to target it hits (if any) the small aoe of inky dark void mist does minor (15%) of the base damage. 20 mana ... fiers straight and if
+its hits anything it explodes ... it has the arrow when aimed the cast time is brief ... you slow a bit moving to throw it ... its not a seeking bolt but curves slightly so its dodgable. base damage 30 ... magical / elemental damage".
+Slot 30, bar place 32 (Num *). Range 36 m, 28 m/s, 9 degrees of curve, a cast of 0.45 s and mist of 1.6 m are ours.
+
+- **Rules**, in `SpellSystem` beside the frostbolt (`gloom` in `SpellsMore.cpp`). It flies straight but for a slight bend that is settled the moment it leaves the hand; it never turns after anybody. Whatever it meets breaks it: body, wall, ground, force field.
+  Who is struck takes 30, everybody else in the mist 15% of that; walls keep the mist out. Friends by the one rule below.
+- **Its own damage**, `Shadow`: elemental, with its own resistance beside fire, cold, toxic, electric and psionic (armour.md).
+- **On screen**, `UArcaneFxSubsystem`: `SpellStreak.ush` kind 6 the bolt with 6.5 m of trail laid along the way it really came, 7 in the hand, 8 the cracks of light as it breaks. The mist is worked out live (`KGloom`, `USpellGasSubsystem::Gloom`), black, with violet light only in its cracks;
+  without room for one there are puffs. The aim guide is look 9.
+
+## Frost nova
+
+sneed, 2026-12-31: "works like the wow one - a big aoe freezes things at the ground rooting them lasts up to 8 seconds heavier things break free sooner (2 sec) ... beyond a certain size ie tanks they're not affected. does very minor chill damage. 20 second cooldown 20 mana."
+Slot 31, bar place 33 (Num -). 8 m round the caster, a ring that runs at 18 m/s, 3 damage and 10 hit points of harm to crack the ice are ours.
+
+- **Rules**, `FrostNovaSystem` (`FrostNova.h`). The ring starts when the palms are down and takes hold of whoever it passes; walls keep it out, and feet more than 1.2 m up are out of its reach. Only feet are held: no walking, rolling, jumping, dashing or climbing, but they shoot, swing, block and cast.
+- **Held by weight**, `HoldByWeight.h`, one rule for this and entangling roots: whole time up to 90 kg, shortest from 5,000 kg (an elephant, the biggest mech), by the logarithm between, and not at all above 10,000 kg.
+- **It is ice like any other**: it thaws by itself, three times as fast in fire, and breaks when whoever stands in it is hurt enough.
+- **On screen**, `UFrostSubsystem`. The cold is worked out live (`KNova`), rime runs out over the ground with it (`M_BlizzardGround`) and melts in 9 s. The ice at the feet is a real solid made from the drawn skin of the lower legs (`ice::onFeet`), for any number of legs and any size, and comes apart like the cone's.
+- **Feet that stay**: `bFeetStuck` in `PawnAnimInstance`. No foot moves or turns whatever plays; a foot caught in the air comes down first; hips stay near enough for both legs; the body turns 75 degrees over them at most. Animals and machines neither walk nor turn.
+
+## Who casts by themselves
+
+Whoever knows shadowbolt or frost nova and isn't led by the player uses them (`FighterSpells.cpp`), by the player's rules: mana, waits, a weapon put away for it, a blow that breaks it. A nova when somebody stands within 3.5 m or it gets two and more, a bolt from 4 m to 80% of its range with a clear way.
+Enemies know them only with the developer tick "Enemies cast spells too" (in normal play nobody has spells yet). A bolt that comes at people is a charge they try to get clear of (below).
 
 ## Psychic scream
 

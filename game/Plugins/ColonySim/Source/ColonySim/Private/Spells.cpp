@@ -1,3 +1,4 @@
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Spells.h"
 
 #include "ColonySim/Colonist.h"
@@ -40,6 +41,7 @@ constexpr int kSpellFlightMost = 240;
 constexpr float kDoorSlack = 6.0f;  // metres a caster may have walked back while the door is being drawn
 constexpr float kSpellSteady = 2.5f;     // metres the aim may wander and still be going for the same people
 constexpr float kSpellSky = 60.0f;       // metres over the spot the lightning is looked at from
+constexpr int kNovaLands = 4;  // steps from the hands' coming down to their being there
 constexpr float kSpellPi = 3.14159265f;
 constexpr float kSpellBrow = 0.12f;      // metres from where a gun is aimed from up to between the eyes
 
@@ -90,6 +92,9 @@ void SpellSystem::readNumbers(const TunedDefs& defs) {
         num("jumpRange", n.jumpRange);
         num("fade", n.fade);
         num("windUp", n.windUp);
+        num("curve", n.curve);
+        num("mist", n.mist);
+        n.curve = std::min(n.curve, 40.0f);
         n.jumps = std::max(0, static_cast<int>(def.number("spell.jumps", 0.0)));
         num("core", n.stormCore);
         num("outer", n.stormOuter);
@@ -495,7 +500,7 @@ bool SpellSystem::release(Entity caster, std::string& why) {
     for (SpellCast& c : casts_) {
         if (c.caster == caster) {
             const AbilityDef* a = abilities_.find(c.ability);
-            if (a != nullptr && (a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt)) {
+            if (a != nullptr && (a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt || a->kind == AbilityKind::Shadowbolt)) {
                 c.go = true;
                 return true;
             }
@@ -554,6 +559,13 @@ bool SpellSystem::fly(SpellBall& b, const SpellNumbers& n, Entity& struck, bool&
     const float gravity = n.straight ? 0.0f : combat_.gravity() * kSpellSteps * kSpellSteps;
     if (map_.hasSkyLevel()) {
         b.level = map_.levelNear(b.x, b.y, b.z, b.level);
+    }
+    if (b.turns > 0) {
+        --b.turns;
+        const float c = std::cos(b.turn), s = std::sin(b.turn);
+        const float vx = b.vx * c - b.vy * s;
+        b.vy = b.vx * s + b.vy * c;
+        b.vx = vx;
     }
     const float nx = b.x + b.vx * kSpellDt;
     const float ny = b.y + b.vy * kSpellDt;
@@ -626,6 +638,18 @@ ThrowPath SpellSystem::path(Entity caster, const SpellNumbers& n, float power, f
     if (!hand(caster, open ? ax : tx - at.x, open ? ay : ty - at.y, true, x, y, z, thrust)) {
         return best;
     }
+    const float tilt = n.straight ? n.curve * kSpellPi / 180.0f : 0.0f;
+    if (open && tilt > 0.0f) {
+        // It comes back on to the way they look where that meets something.
+        const float d = std::max(1.0e-3f, spellLen(ax, ay, az));
+        const float dx = ax / d * n.range, dy = ay / d * n.range, dz = az / d * n.range;
+        const TraceHit seen = combat_.trace(x, y, z, x + dx, y + dy, z + dz, at.level, caster, CellPos{-1, -1, 0}, true, nullptr, true);
+        const float t = seen.kind != ProjectileHitKind::None ? seen.t : 1.0f;
+        tx = x + dx * t;
+        ty = y + dy * t;
+        tz = z + dz * t;
+        open = false;
+    }
     // Thrown up at one angle and only as hard as it takes to come down there; flatter when a roof or a branch is in the way.
     float bestMiss = 1.0e30f;
     for (const float share : {1.0f, 0.55f, 0.25f, 0.0f}) {
@@ -679,6 +703,23 @@ ThrowPath SpellSystem::path(Entity caster, const SpellNumbers& n, float power, f
             }
         }
         ThrowPath out;
+        if (tilt > 0.0f) {
+            // Out to the right and back: an arc over the straight way, flatter where something stands in it. All of its turning is
+            // done where it arrives; past that it goes straight on.
+            const float a = tilt * share;
+            const float gone = std::max(0.05f, std::hypot(gx - x, gy - y));
+            const float flat = std::max(0.1f, std::hypot(vx, vy));
+            const float longer = a > 1.0e-3f ? a / std::sin(a) : 1.0f;
+            const float steps = std::max(1.0f, gone * longer / flat * kSpellSteps);
+            out.turns = static_cast<int>(std::ceil(steps));
+            out.turn = a > 1.0e-3f ? -2.0f * a / steps : 0.0f;
+            const float first = -out.turn * 0.5f * (steps + 1.0f);
+            const float c = std::cos(first), s = std::sin(first);
+            const float wx = vx * c - vy * s;
+            vy = vx * s + vy * c;
+            vx = wx;
+            vz /= longer;
+        }
         out.vx = vx;
         out.vy = vy;
         out.vz = vz;
@@ -692,6 +733,8 @@ ThrowPath SpellSystem::path(Entity caster, const SpellNumbers& n, float power, f
         b.vx = vx;
         b.vy = vy;
         b.vz = vz;
+        b.turn = out.turn;
+        b.turns = out.turns;
         b.level = at.level;
         out.points.push_back(ThrowPath::Point{x, y, z});
         float normal[3] = {0.0f, 0.0f, 1.0f};
@@ -720,7 +763,7 @@ ThrowPath SpellSystem::path(Entity caster, const SpellNumbers& n, float power, f
             bestMiss = miss;
             best = std::move(out);
         }
-        if (n.straight || miss < 1.0f || (lock != kNoEntity && best.hit == lock)) {
+        if ((n.straight && tilt <= 0.0f) || miss < 1.0f || (lock != kNoEntity && best.hit == lock)) {
             break;
         }
     }
@@ -1092,6 +1135,23 @@ void SpellSystem::step(Rng& rng) {
             }
             continue;
         }
+        if (a->kind == AbilityKind::FrostNova) {
+            if (c.phase == SpellPhase::Charge) {
+                c.power = std::clamp(static_cast<float>(c.step) / static_cast<float>(n->charge), 0.0f, 1.0f);
+                if (c.step >= n->charge && nova_ != nullptr) {
+                    c.phase = SpellPhase::Throw;
+                    c.step = 0;
+                }
+            } else if (c.step >= n->throwSteps) {
+                drop(caster);
+                abilities_.rest(caster, *a);
+            } else if (c.step == std::min(kNovaLands, n->throwSteps - 1)) {
+                // The palms are down: now it runs.
+                const Position& at = reg.get<Position>(caster);
+                nova_->burst(caster, c.ability, at.x, at.y, at.level, static_cast<uint32_t>(rng.next()));  // which tells of it
+            }
+            continue;
+        }
         if (a->kind == AbilityKind::ColdCone) {
             float dx = 1.0f, dy = 0.0f, dz = 0.0f;
             if (c.phase == SpellPhase::Charge) {
@@ -1181,11 +1241,13 @@ void SpellSystem::step(Rng& rng) {
             balls_.erase(balls_.begin() + static_cast<std::ptrdiff_t>(i));
             const AbilityDef* a = abilities_.find(b.ability);
             if (field && a != nullptr && n->straight) {
-                tell(a->kind == AbilityKind::Knell ? "knock" : "shatter", b.caster, b.ability, b.x, b.y, b.z, b.level, 0.0f);  // all of it went into the field
+                tell(a->kind == AbilityKind::Knell ? "knock" : a->kind == AbilityKind::Shadowbolt ? "gloom" : "shatter", b.caster, b.ability, b.x, b.y, b.z, b.level, 0.0f);  // all of it went into the field
             } else if (a != nullptr && n != nullptr && a->kind == AbilityKind::Knell) {
                 knock(b, *n, met, rng);
             } else if (a != nullptr && n != nullptr && a->kind == AbilityKind::Frostbolt) {
                 shatter(b, *a, *n, met, rng);
+            } else if (a != nullptr && n != nullptr && a->kind == AbilityKind::Shadowbolt) {
+                gloom(b, *n, met, rng);
             } else {
                 burst(b, rng);
             }
@@ -1267,6 +1329,22 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
             for (const float share : {0.3f, 0.75f}) {
                 d.x = mx + dx * reach * share;
                 d.y = my + dy * reach * share;
+                out.push_back(d);
+            }
+            continue;
+        }
+        if (a->kind == AbilityKind::FrostNova) {
+            // Both fists up, frost running in to their feet: whoever sees it gets out of the circle.
+            const Position& at = reg.get<Position>(c.caster);
+            d.x = at.x;
+            d.y = at.y;
+            d.z = map_.heightAt(at.x, at.y, Map::footLevel(at.level));
+            d.level = at.level;
+            d.radius = radiusOf(*n, 1.0f);
+            d.stepsToBlast = std::max(1, n->charge - c.step);
+            d.age = c.step;
+            d.mustSee = true;
+            if (c.phase == SpellPhase::Charge) {
                 out.push_back(d);
             }
             continue;

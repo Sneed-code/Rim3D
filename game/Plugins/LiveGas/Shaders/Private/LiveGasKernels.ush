@@ -990,3 +990,180 @@ void KShow(int3 p)
 	PUT(OutA, p, float4(sqrt(saturate(k.x / 3.2)), sqrt(saturate(soot * 0.5)), sky, sqrt(saturate(glow * 0.35))));
 	PUT(OutB, p, float4(sqrt(saturate(k.w * 0.7)), sun, Ring.z > 0.5 ? (GroundAt(p) - Ring.x) / max(Ring.y, 0.001) : 0.0, 0.0));
 }
+
+// Where a shadowbolt breaks (docs/design/abilities.md "Shadowbolt"): a fistful of ink thrown out of one place in torn fingers, most of it on the way
+// the bolt went, that rolls over itself, hangs a moment and thins to threads. JetAt: where, and how far it goes; JetWay: the way the bolt came.
+void KGloom(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float wide = max(JetAt.w, 0.1);
+	float r = length(o);
+	float3 out1 = o / max(r, 0.05);
+	float swell = 0.0;
+	k.y = 0.0;
+	if (on.w > 0.5)
+	{
+		// No two ways out of it are alike: here a finger shoots far, there it barely leaves.
+		float finger = Lumps(out1 * 2.6 + float3(1.0, 5.0, 9.0), Seed + 31) * 0.6 + Lumps(out1 * 6.1, Seed + 32) * 0.4;
+		finger = saturate((finger - 0.30) * 2.6);
+		float onward = 0.80 + 0.45 * dot(out1, float3(JetWay.x, JetWay.y, JetWay.z));
+		float burst = saturate(1.0 - Clock / 0.12);
+		float heart = saturate((0.26 * wide * (0.55 + 0.9 * finger) - r) / (0.08 * wide));
+		k.z = max(k.z, 2.3 * heart * saturate(burst * 3.0));
+		k.x = max(k.x, 3.0 * heart * saturate(burst * 3.0));
+		float go = 10.5 * wide * burst * (0.18 + 1.25 * finger) * onward;
+		float push1 = burst * saturate(1.0 - r / (0.75 * wide)) * (1.0 - exp(-Dt * 60.0));
+		v.x = lerp(v.x, out1.x * go, push1);
+		v.y = lerp(v.y, out1.y * go, push1);
+		v.z = lerp(v.z, out1.z * go, push1);
+		swell = 9.0 * burst * heart;
+		float there = saturate(k.z * 1.8);
+		// The air stops it soon; then it sinks a little, as something heavier than smoke.
+		float drag = exp(-Dt * (2.6 + 7.0 * saturate(r / wide - 0.62)));
+		v.x *= drag;
+		v.y *= drag;
+		v.z = v.z * drag - Dt * 0.55 * there;
+		// The light in it goes out from the edges in; the black after it, thin parts first.
+		k.x = max(0.0, k.x * exp(-Dt * 4.6) - Dt * 0.5);
+		float old = saturate((Clock - 0.35) / 0.9);
+		float past = saturate((r - 0.95 * wide) / (0.22 * wide));
+		k.z = max(0.0, k.z * exp(-Dt * (0.15 + 1.5 * old + 5.0 * past)) - Dt * (0.10 + 0.42 * old + 0.6 * past));
+		float crumbs = saturate(Lumps(m * 5.2 + float3(0.0, 0.0, Clock), Seed + 37) * 2.4 - 1.3);
+		k.w = k.w + (0.55 * crumbs * there - k.w) * (1.0 - exp(-Dt * 4.0));
+		if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+		{
+			float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+			g = g / (length(g) + 0.0001);
+			float4 c = GET(CurlIn, p);
+			float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (1.5 * Whirl * Cell * Dt * there);
+			float stir = (3.2 + 9.0 * burst) * Dt * there;
+			float3 n = m * 2.6 - float3(0.0, 0.0, Clock * 0.8);
+			v.x += push.x + stir * (2.0 * Lumps(n, Seed + 41) + 2.0 * Lumps(n * 2.7, Seed + 42) - 2.0);
+			v.y += push.y + stir * (2.0 * Lumps(n, Seed + 43) + 2.0 * Lumps(n * 2.7, Seed + 44) - 2.0);
+			v.z += push.z + stir * (2.0 * Lumps(n, Seed + 45) + 2.0 * Lumps(n * 2.7, Seed + 46) - 2.0);
+		}
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 22.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 9.0 * (1.0 - side / CALM));
+	}
+	float3 low = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low = BodySpeed(b); }
+	}
+	v.x = lerp(low.x, v.x, on.x);
+	v.y = lerp(low.y, v.y, on.y);
+	v.z = lerp(low.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}
+
+// A frost nova (docs/design/abilities.md "Frost nova"): cold that runs out over the ground as a ring from whoever stands in its middle, in a miasma's
+// wide low box. JetAt: the foot it runs out from, and how far its front is; JetWay.w: how fast it runs, 0 once it is as far as it goes.
+void KNova(int3 p)
+{
+	float4 v = GET(VelIn, p);
+	float4 k = GET(GasIn, p);
+	float4 on = GET(OpenIn, p);
+	float3 m = Metres(p);
+	int3 X = int3(1, 0, 0);
+	int3 Y = int3(0, 1, 0);
+	int3 Z = int3(0, 0, 1);
+	float3 o = m - float3(JetAt.x, JetAt.y, JetAt.z);
+	float reach = 4.5 * Scale;
+	float r = max(length(float2(o.x, o.y)), 0.05);
+	float3 out1 = float3(o.x / r, o.y / r, 0.0);
+	float runs = saturate(JetWay.w / 6.0);
+	float swell = 0.0;
+	k.x = 0.0;
+	k.y = 0.0;
+	if (on.w > 0.5)
+	{
+		// Its front is ragged: tongues of it lick ahead and others hang back.
+		float lick = Lumps(float3(out1.x, out1.y, 0.0) * 5.5 + float3(3.0, 1.0, Clock * 1.2), Seed + 31) * 0.6 + Lumps(float3(out1.x, out1.y, 0.0) * 14.0 + float3(1.0, 7.0, Clock * 2.0), Seed + 32) * 0.4;
+		float front = JetAt.w * (0.86 + 0.26 * lick);
+		float d = (r - front) / (0.42 + 0.03 * JetAt.w);
+		float band = exp(-d * d);
+		float tall = 0.34 + 0.75 * lick;  // a wave of it, up to a person's knees and here and there their hips
+		float low = saturate(1.0 - o.z / tall);
+		float lump = Cloud(float3(m.x * 1.7, m.y * 1.7, m.z * 1.7 + Clock * 0.9), Seed + 35);
+		float want = runs * band * low * (0.35 + 2.4 * lump);
+		k.z = k.z + max(0.0, want - k.z) * (1.0 - exp(-Dt * 26.0));
+		k.w = max(k.w, 0.95 * want);
+		// Pushed out along the ground, and up where it runs into what lies before it.
+		float drive = runs * band * saturate(1.0 - o.z / (tall + 0.25)) * (1.0 - exp(-Dt * 24.0));
+		float go = JetWay.w * (0.75 + 0.35 * lick);
+		v.x = lerp(v.x, out1.x * go, drive);
+		v.y = lerp(v.y, out1.y * go, drive);
+		v.z = lerp(v.z, 1.1 * lick + 0.6 * saturate(d + 0.5), drive);
+		// Behind the front it soon stands still, sinks, and lies about in rags until it is gone.
+		float behind = saturate((front - r) / 1.2);
+		float drag = exp(-Dt * (0.6 + 3.4 * behind * runs + 2.4 * (1.0 - runs)));
+		v.x *= drag;
+		v.y *= drag;
+		float dense = min(k.z, 1.4);
+		float heavy = lerp(1.6, 7.0, saturate((o.z - 0.08) / 0.5));
+		v.z -= Dt * heavy * dense;
+		v.x -= Dt * heavy * 1.6 * dense * (GroundAt(p + X) - GroundAt(p - X)) / (2.0 * Cell);
+		v.y -= Dt * heavy * 1.6 * dense * (GroundAt(p + Y) - GroundAt(p - Y)) / (2.0 * Cell);
+		float past = saturate((r - 0.98 * reach) / (0.12 * reach));
+		float high = saturate((o.z - 0.55) / 0.9);
+		k.z = max(0.0, k.z * exp(-Dt * (0.45 + 0.9 * behind + 1.4 * high + 6.0 * past)) - Dt * (0.05 + 0.10 * behind + 0.25 * (1.0 - runs) * saturate(Clock - 0.8) + 0.3 * past));
+		k.w = max(0.0, k.w * exp(-Dt * (1.5 + 3.0 * past)) - Dt * 0.05);
+	}
+	else
+	{
+		k = float4(0.0, 0.0, 0.0, 0.0);
+	}
+	if (p.x > 1 && p.y > 1 && p.z > 1 && p.x < Size.x - 2 && p.y < Size.y - 2 && p.z < Size.z - 2)
+	{
+		float3 g = float3(GET(CurlIn, p + X).w - GET(CurlIn, p - X).w, GET(CurlIn, p + Y).w - GET(CurlIn, p - Y).w, GET(CurlIn, p + Z).w - GET(CurlIn, p - Z).w);
+		g = g / (length(g) + 0.0001);
+		float4 c = GET(CurlIn, p);
+		float there = saturate(k.z * 2.0);
+		float3 push = float3(g.y * c.z - g.z * c.y, g.z * c.x - g.x * c.z, g.x * c.y - g.y * c.x) * (0.9 * Whirl * Cell * Dt * there);
+		float stir = (2.0 + 7.0 * runs) * Dt * there;
+		float3 n = m * 1.6 - float3(0.0, 0.0, Clock * 0.7);
+		v.x += push.x + stir * (2.0 * Lumps(n, 41) + 2.0 * Lumps(n * 2.7, 42) - 2.0);
+		v.y += push.y + stir * (2.0 * Lumps(n, 43) + 2.0 * Lumps(n * 2.7, 44) - 2.0);
+		v.z += push.z + stir * (2.0 * Lumps(n, 45) + 2.0 * Lumps(n * 2.7, 46) - 2.0);
+	}
+	float side = min(min(float(min(p.x, Size.x - 1 - p.x)), float(min(p.y, Size.y - 1 - p.y))), float(Size.z - 1 - p.z));
+	if (side < CALM)
+	{
+		float keep = exp(-Dt * 14.0 * (1.0 - side / CALM));
+		v.x = Wind.x + (v.x - Wind.x) * keep;
+		v.y = Wind.y + (v.y - Wind.y) * keep;
+		v.z = v.z * keep;
+		k = k * exp(-Dt * 5.0 * (1.0 - side / CALM));
+	}
+	float3 low1 = float3(0.0, 0.0, 0.0);
+	if (on.x < 0.5 || on.y < 0.5 || on.z < 0.5)
+	{
+		int b = BodyAt(m, Cell);
+		if (b >= 0) { low1 = BodySpeed(b); }
+	}
+	v.x = lerp(low1.x, v.x, on.x);
+	v.y = lerp(low1.y, v.y, on.y);
+	v.z = lerp(low1.z, v.z, on.z);
+	PUT(OutA, p, float4(v.x, v.y, v.z, swell));
+	PUT(OutB, p, k);
+}

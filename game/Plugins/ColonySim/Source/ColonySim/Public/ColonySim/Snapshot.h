@@ -33,6 +33,7 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/SurgeFront.h"
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Roots.h"
 #include "ColonySim/Wounds.h"
 #include "ColonySim/Zones.h"
@@ -2114,6 +2115,8 @@ struct Snapshot {
     bool spareFriends = true;              // the player's spells and moves leave alone (Spares.h): whoever is no enemy,
     bool spareBuilt = false;               // and buildings and what lies about
     std::vector<FrozenView> frozen;        // by thing
+    std::vector<NovaRing> novas;           // frost novas running out (FrostNova.h): all of each
+    std::vector<FrozenFeet> frozenFeet;    // and whose feet are in the ice, by thing
     std::vector<Blizzard> blizzards;       // storms that blow and ground that still thaws (Blizzard.h): all of each
     std::vector<Chilled> chilled;          // who is slowed by them and white with rime, by thing
     std::vector<Rooted> rooted;            // bound by roots (Roots.h): all of each, by thing
@@ -2121,6 +2124,7 @@ struct Snapshot {
     std::vector<MindGripView> grips;       // held by a mind
     bool freeMana = false;                  // developer: abilities cost nothing...
     bool noAbilityWait = false;            // ...and need no waiting
+    bool foesCast = false;                 // enemies with hands cast spells too
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
     uint64_t floorChanges = ~0ULL;

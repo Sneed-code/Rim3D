@@ -379,27 +379,23 @@ void UBlizzardSubsystem::Follow(const USimSubsystem& Source)
 // The storm
 
 /** The cells its wind gets to as a picture. Outside its circle, where the sim doesn't ask, a cell is as open as the nearest one inside. */
-void UBlizzardSubsystem::ShowOpen(FLook& Look)
+UTexture2D* UBlizzardSubsystem::PaintOpen(const std::vector<uint8_t>& Cells, int32 Half, float Radius, float X, float Y, UTexture2D* Picture, FLinearColor& OutOpenAt)
 {
-	const colony::Blizzard& Storm = Look.Storm;
-	const int32 Half = Storm.half();
 	const int32 Wide = 2 * Half + 1;
-	UMaterialInstanceDynamic* Materials[] = {Look.Material.Get(), Look.GroundMaterial.Get()};
-	if (Storm.cells.size() != static_cast<size_t>(Wide * Wide) || Storm.cells == Look.OpenCells || !Materials[0] || !Materials[1])
+	if (Cells.size() != static_cast<size_t>(Wide * Wide))
 	{
-		return;
+		return nullptr;
 	}
-	Look.OpenCells = Storm.cells;
 	TArray<FColor> Dots;
 	Dots.SetNum(Wide * Wide);
-	const float Inner = Storm.radius - 0.75f;
-	const float MidX = Storm.x - FMath::Floor(Storm.x) + static_cast<float>(Half);
-	const float MidY = Storm.y - FMath::Floor(Storm.y) + static_cast<float>(Half);
-	for (int32 Y = 0; Y < Wide; ++Y)
+	const float Inner = Radius - 0.75f;
+	const float MidX = X - FMath::Floor(X) + static_cast<float>(Half);
+	const float MidY = Y - FMath::Floor(Y) + static_cast<float>(Half);
+	for (int32 DotY = 0; DotY < Wide; ++DotY)
 	{
-		for (int32 X = 0; X < Wide; ++X)
+		for (int32 DotX = 0; DotX < Wide; ++DotX)
 		{
-			FVector2f Out(static_cast<float>(X) + 0.5f - MidX, static_cast<float>(Y) + 0.5f - MidY);
+			FVector2f Out(static_cast<float>(DotX) + 0.5f - MidX, static_cast<float>(DotY) + 0.5f - MidY);
 			const float Far = Out.Size();
 			if (Far > Inner)
 			{
@@ -407,11 +403,10 @@ void UBlizzardSubsystem::ShowOpen(FLook& Look)
 			}
 			const int32 FromX = FMath::Clamp(FMath::FloorToInt32(MidX + Out.X), 0, Wide - 1);
 			const int32 FromY = FMath::Clamp(FMath::FloorToInt32(MidY + Out.Y), 0, Wide - 1);
-			const uint8 Much = Storm.cells[static_cast<size_t>(FromY * Wide + FromX)] != 0 ? 255 : 0;
-			Dots[Y * Wide + X] = FColor(Much, Much, Much, 255);
+			const uint8 Much = Cells[static_cast<size_t>(FromY * Wide + FromX)] != 0 ? 255 : 0;
+			Dots[DotY * Wide + DotX] = FColor(Much, Much, Much, 255);
 		}
 	}
-	UTexture2D* Picture = Look.Open.Get();
 	if (!Picture || Picture->GetSizeX() != Wide)
 	{
 		Picture = UTexture2D::CreateTransient(Wide, Wide, PF_B8G8R8A8);
@@ -419,7 +414,6 @@ void UBlizzardSubsystem::ShowOpen(FLook& Look)
 		Picture->Filter = TF_Bilinear;
 		Picture->AddressX = TA_Clamp;
 		Picture->AddressY = TA_Clamp;
-		Look.Open.Reset(Picture);
 	}
 	FTexture2DMipMap& Mip = Picture->GetPlatformData()->Mips[0];
 	if (void* Into = Mip.BulkData.Lock(LOCK_READ_WRITE))
@@ -428,10 +422,33 @@ void UBlizzardSubsystem::ShowOpen(FLook& Look)
 	}
 	Mip.BulkData.Unlock();
 	Picture->UpdateResource();
+	OutOpenAt = FLinearColor(MidX, MidY, 1.0f / static_cast<float>(Wide));
+	return Picture;
+}
+
+void UBlizzardSubsystem::ShowOpen(FLook& Look)
+{
+	const colony::Blizzard& Storm = Look.Storm;
+	UMaterialInstanceDynamic* Materials[] = {Look.Material.Get(), Look.GroundMaterial.Get()};
+	if (Storm.cells == Look.OpenCells || !Materials[0] || !Materials[1])
+	{
+		return;
+	}
+	FLinearColor OpenAt;
+	UTexture2D* Picture = PaintOpen(Storm.cells, Storm.half(), Storm.radius, Storm.x, Storm.y, Look.Open.Get(), OpenAt);
+	if (!Picture)
+	{
+		return;
+	}
+	Look.OpenCells = Storm.cells;
+	if (Look.Open.Get() != Picture)
+	{
+		Look.Open.Reset(Picture);
+	}
 	for (UMaterialInstanceDynamic* Material : Materials)
 	{
 		Material->SetTextureParameterValue(TEXT("Open"), Picture);
-		Material->SetVectorParameterValue(TEXT("OpenAt"), FLinearColor(MidX, MidY, 1.0f / static_cast<float>(Wide)));
+		Material->SetVectorParameterValue(TEXT("OpenAt"), OpenAt);
 	}
 }
 

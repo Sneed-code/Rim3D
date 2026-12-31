@@ -21,6 +21,9 @@ namespace SpellFxData
 	inline const TCHAR* const ColdMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellCold.M_SpellCold");
 	/** The living black of a starless maw, and what a knell's pulse, a frostbolt and a blink leave along their way (SpellStreak.ush). */
 	inline const TCHAR* const MiasmaMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellMiasma.M_SpellMiasma");
+	/** Where a shadowbolt breaks, and the cold of a frost nova (LiveGloom, LiveNova). */
+	inline const TCHAR* const GloomMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellGloom.M_SpellGloom");
+	inline const TCHAR* const NovaMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellNova.M_SpellNova");
 	inline const TCHAR* const InkMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellInk.M_SpellInk");
 	inline const TCHAR* const StreakMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellStreak.M_SpellStreak");
 	inline const TCHAR* const IceMaterial = TEXT("/Game/Rim3D/Generated/Spells/M_SpellIce.M_SpellIce");

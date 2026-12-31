@@ -62,6 +62,8 @@ class Ice:
 
 
 if J['shard']: IM = icemat(); SH, ON = Ice(O + 'shard.bin', False), Ice(O + 'ice.bin', True)
+FEET = []
+if J.get('ice'): IM = icemat(); FEET = [(Ice(f'{O}ice_{k}.bin', True), hit) for k, hit in J['ice']]
 BITS = []
 if J.get('bits'):
     # Grit and dead leaves, cut from the ground's own picture.
@@ -91,6 +93,7 @@ def stage(i):
         c = J['shard'][i]; SH.o.hide_render = c[6] <= 0
         if c[6] > 0: SH.o.location = c[:3]; SH.o.scale = (c[6],) * 3; SH.o.rotation_quaternion = Vector(c[3:6]).to_track_quat('X', 'Z') @ Quaternion((1, 0, 0), math.radians(c[7]))
         ON.grow(i / J['fps'] - J['hit'] - .04)
+    for q, hit in FEET: q.grow(i / J['fps'] - hit)
     for k, q in enumerate(BITS):
         b = J['bits'][i][k] if k < len(J['bits'][i]) else None
         for leaf, o in enumerate(q):

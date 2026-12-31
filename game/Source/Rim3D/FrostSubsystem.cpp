@@ -1,9 +1,11 @@
 #include "FrostSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -20,6 +22,8 @@
 
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
+#include "BlastFxSubsystem.h"
+#include "BlizzardSubsystem.h"
 #include "BodySkin.h"
 #include "LooseSubsystem.h"
 #include "PawnActor.h"
@@ -34,11 +38,13 @@
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FireSolids.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -53,6 +59,10 @@ namespace
 	constexpr float FrostMakeAt[] = {0.20f, 0.55f, 1.30f};  // the wind's age when the ice on the place is worked out, each time with all that struck
 	constexpr float FrostMeltsAt = 9.0f;        // the wind's age when the ice on the place begins to melt
 	constexpr float FrostMeltSeconds = 5.0f;
+	constexpr float FrostNovaRime = 0.46f;      // how white the ground gets: frost one still sees it through, no snow
+	constexpr float FrostNovaMeltsAt = 4.0f;    // the ring's age when its rime begins to go
+	constexpr float FrostNovaMelted = 9.0f;
+	constexpr int32 FrostMostNovas = 6;         // whose rime lies at once
 	constexpr int32 FrostMostPieces = 90;       // broken pieces lying about at once
 	constexpr float FrostSkinFat = 0.022f;      // metres: the little balls a body's skin is made of
 	constexpr int32 FrostBitShapes = 4;
@@ -251,6 +261,17 @@ void UFrostSubsystem::Forget()
 	{
 		Gone(Body.Value.Ice);
 	}
+	for (const TPair<uint32, FFeet>& One : Feet)
+	{
+		Gone(One.Value.Ice);
+	}
+	for (const FNova& One : Novas)
+	{
+		if (UDecalComponent* Ground = One.Ground.Get())
+		{
+			Ground->DestroyComponent();
+		}
+	}
 	for (const FBreak& One : Breaks)
 	{
 		Gone(One.Old);
@@ -266,6 +287,8 @@ void UFrostSubsystem::Forget()
 	}
 	Blasts.Reset();
 	Bodies.Reset();
+	Feet.Reset();
+	Novas.Reset();
 	Breaks.Reset();
 	Pieces.Reset();
 	Stiff.Reset();
@@ -280,6 +303,7 @@ bool UFrostSubsystem::EnsureScene()
 		bArtTried = true;
 		IceMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::IceMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		BitMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::IceBitMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		RimeMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::BlizzardGroundMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!IceMaterial || !BitMaterial)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("No %s (art step spell-art): what freezes only stands still"), SpellFxData::IceMaterial);
@@ -389,7 +413,7 @@ void UFrostSubsystem::Tick(float DeltaTime)
 		Forget();
 	}
 	const colony::Snapshot& Now = Source->GetCurrentSnapshot();
-	if (Now.coldBlasts.empty() && Now.frozen.empty() && Blasts.IsEmpty() && Bodies.IsEmpty() && Breaks.IsEmpty() && Pieces.IsEmpty() && Bits.empty())
+	if (Now.coldBlasts.empty() && Now.frozen.empty() && Now.novas.empty() && Now.frozenFeet.empty() && Feet.IsEmpty() && Novas.IsEmpty() && Blasts.IsEmpty() && Bodies.IsEmpty() && Breaks.IsEmpty() && Pieces.IsEmpty() && Bits.empty())
 	{
 		Stiff.Reset();
 		Caught.Reset();
@@ -409,6 +433,8 @@ void UFrostSubsystem::Tick(float DeltaTime)
 	{
 		TickBlasts(*Source, Now, Delta);
 		TickBodies(*Source, Now, Delta);
+		TickNovas(*Source, Now, Delta);
+		TickFeet(*Source, Now, Delta);
 		TickBreaks();
 		TickPieces(Delta);
 		TickBits(*Source, Delta);
@@ -757,6 +783,304 @@ void UFrostSubsystem::TickBodies(const USimSubsystem& Source, const colony::Snap
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Frost nova
+
+void UFrostSubsystem::TickNovas(const USimSubsystem& Source, const colony::Snapshot& Now, float Delta)
+{
+	const FVector Origin = Source.GetWorldOrigin();
+	for (const colony::NovaRing& Ring : Now.novas)
+	{
+		if (Novas.ContainsByPredicate([&Ring](const FNova& One) { return One.Id == Ring.id; }))
+		{
+			continue;
+		}
+		if (Novas.Num() >= FrostMostNovas)
+		{
+			if (UDecalComponent* Oldest = Novas[0].Ground.Get())
+			{
+				Oldest->DestroyComponent();
+			}
+			Novas.RemoveAt(0);
+		}
+		FNova& One = Novas.AddDefaulted_GetRef();
+		One.Id = Ring.id;
+		One.At = Origin + FVector(Ring.x, Ring.y, Ring.z) * 100.0;
+		One.Radius = Ring.radius;
+		One.Speed = FMath::Max(Ring.speed, 1.0f);
+		One.Age = static_cast<float>(Ring.age) / 30.0f;
+		++Stats.Novas;
+		if (USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
+		{
+			Gas->Nova(One.At, One.Radius, One.Speed, Ring.level);
+		}
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			Blast->AddHazeRing(One.At + FVector(0.0, 0.0, 25.0), 40.0f, 100.0f * One.Radius, One.Radius / One.Speed, 0.7f);
+			Blast->AddSlamImpact(One.At, FVector::DownVector, 0.35f, UBlastFxSubsystem::DustOf(Source, Ring.x, Ring.y, Ring.level));
+		}
+		if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
+		{
+			Wind->Blow(One.At + FVector(0.0, 0.0, 30.0), 0.7f * One.Radius, false);
+		}
+		if (RimeMaterial)
+		{
+			UDecalComponent* Ground = NewObject<UDecalComponent>(Holder);
+			Ground->SetMobility(EComponentMobility::Movable);
+			UMaterialInstanceDynamic* Own = UMaterialInstanceDynamic::Create(RimeMaterial, Ground);
+			Ground->SetDecalMaterial(Own);
+			const double Wide = static_cast<double>(One.Radius) * 125.0;
+			Ground->DecalSize = FVector(130.0, Wide, Wide);  // a slope's worth up and down; walls get theirs no higher than the cold runs
+			Ground->SortOrder = 20;
+			Ground->FadeScreenSize = 0.0f;
+			Ground->SetupAttachment(Holder->GetRootComponent());
+			Ground->SetUsingAbsoluteLocation(true);
+			Ground->SetUsingAbsoluteRotation(true);
+			Ground->SetWorldLocationAndRotation(One.At, FRotator(-90.0, 0.0, 0.0));
+			Own->SetVectorParameterValue(TEXT("Middle"), FLinearColor(static_cast<float>(One.At.X), static_cast<float>(One.At.Y), static_cast<float>(One.At.Z)));
+			Own->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(Ring.seed % 977u) / 977.0f);
+			Own->SetScalarParameterValue(TEXT("Rime"), 0.0f);
+			FLinearColor OpenAt;
+			if (UTexture2D* Picture = UBlizzardSubsystem::PaintOpen(Ring.cells, Ring.half(), Ring.radius, Ring.x, Ring.y, nullptr, OpenAt))
+			{
+				One.Open.Reset(Picture);
+				Own->SetTextureParameterValue(TEXT("Open"), Picture);
+				Own->SetVectorParameterValue(TEXT("OpenAt"), OpenAt);
+			}
+			Ground->RegisterComponent();
+			One.Ground = Ground;
+			One.Material = Own;
+		}
+	}
+	for (int32 I = Novas.Num() - 1; I >= 0; --I)
+	{
+		FNova& One = Novas[I];
+		One.Age += Rim3DSlowTime::EffectSeconds(GetWorld(), One.Age, Delta);
+		const float Out = FMath::Min(One.Radius, One.Speed * One.Age);
+		// Splinters fly up off the ground where the ring just is.
+		if (One.Strewn < Out && Out < One.Radius)
+		{
+			const FVector Middle = (One.At - Origin) * 0.01;
+			const colony::NovaRing* Ring = nullptr;
+			for (const colony::NovaRing& Any : Now.novas)
+			{
+				Ring = Any.id == One.Id ? &Any : Ring;
+			}
+			const int32 Spots = FMath::Clamp(FMath::CeilToInt32((Out - One.Strewn) * (3.0f + 2.2f * Out)), 1, 24);
+			for (int32 S = 0; S < Spots; ++S)
+			{
+				const float Turn = Luck.Between(0.0f, UE_TWO_PI);
+				const float Far = Luck.Between(One.Strewn, Out);
+				const float WX = FMath::Cos(Turn);
+				const float WY = FMath::Sin(Turn);
+				const float X = static_cast<float>(Middle.X) + WX * Far;
+				const float Y = static_cast<float>(Middle.Y) + WY * Far;
+				if (Ring)
+				{
+					const int32 Half = Ring->half();
+					const int32 Wide = 2 * Half + 1;
+					const int32 CX = FMath::FloorToInt32(X) - FMath::FloorToInt32(Ring->x) + Half;
+					const int32 CY = FMath::FloorToInt32(Y) - FMath::FloorToInt32(Ring->y) + Half;
+					if (CX < 0 || CY < 0 || CX >= Wide || CY >= Wide || Ring->cells.size() != static_cast<size_t>(Wide * Wide) || Ring->cells[static_cast<size_t>(CY * Wide + CX)] == 0)
+					{
+						continue;  // behind a wall
+					}
+				}
+				frostbits::Burst(Bits, X, Y, static_cast<float>(Middle.Z) + 0.08f, 0.55f * WX, 0.55f * WY, 0.30f, 3.2f, 2, Luck);
+			}
+			One.Strewn = Out;
+		}
+		if (UMaterialInstanceDynamic* Own = One.Material.Get())
+		{
+			const float Gone = FMath::SmoothStep(FrostNovaMeltsAt, FrostNovaMelted, One.Age);
+			Own->SetScalarParameterValue(TEXT("Radius"), FMath::Max(0.3f, 0.95f * Out));
+			Own->SetScalarParameterValue(TEXT("Rime"), FMath::Min(FrostNovaRime, 1.5f * One.Age) * (1.0f - Gone));
+		}
+		// (The sim forgets a ring long before its rime has gone.)
+		if (One.Age > FrostNovaMelted)
+		{
+			if (UDecalComponent* Ground = One.Ground.Get())
+			{
+				Ground->DestroyComponent();
+			}
+			Novas.RemoveAt(I);
+		}
+	}
+}
+
+void UFrostSubsystem::MakeFeet(FFeet& One, const colony::FrozenFeet& View, const AActor& Whose, const USimSubsystem& Source)
+{
+	One.bAsked = true;
+	One.Space = FTransform(Whose.GetActorLocation());
+	const float Fine = Fineness(One.Space.GetLocation());
+	int32 Shown = 0;
+	for (const TPair<uint32, FFeet>& Other : Feet)
+	{
+		Shown += Other.Value.bAsked ? 1 : 0;
+	}
+	if (Fine <= 0.0f || Shown > GFrostMostBodies.GetValueOnGameThread() || Whose.IsHidden())
+	{
+		return;
+	}
+	std::vector<colony::ice::Point> Skin;
+	FrostSkin(Whose, One.Space, Skin);
+	FBox Box(ForceInit);
+	for (const colony::ice::Point& On : Skin)
+	{
+		Box += FrostVector(On.at);
+	}
+	if (Skin.empty())
+	{
+		return;
+	}
+	// As big as its longest side is to a person's height; the ice, its spikes and how finely it is worked out follow.
+	const float Size = FMath::Clamp(static_cast<float>(Box.GetSize().GetMax()) / 1.75f, 0.35f, 4.5f);
+	const float High = 0.36f * Size;
+	const float Low = static_cast<float>(Box.Min.Z);
+	std::erase_if(Skin, [Low, High](const colony::ice::Point& On) { return On.at.z > Low + 1.3f * High; });
+	colony::ice::Numbers Numbers;
+	Numbers.seed = View.seed | 1u;
+	Numbers.cell *= FMath::Max(0.75f, 0.75f * Size) / Fine;
+	if (Numbers.cell > 0.021f)
+	{
+		for (colony::ice::Point& On : Skin)
+		{
+			On.fat = FMath::Max(On.fat, Numbers.cell * 1.05f);
+		}
+	}
+	// The ground there, taken down for the other thread.
+	const colony::Map& Map = Source.GetSim()->map();
+	const FVector Middle = (One.Space.GetLocation() - Source.GetWorldOrigin()) * 0.01;
+	static constexpr int32 Net = 17;
+	const float Room = 0.5f * static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y)) + 0.45f * Size;
+	const FVector2f Corner(static_cast<float>(Box.GetCenter().X) - Room, static_cast<float>(Box.GetCenter().Y) - Room);
+	const float Step = 2.0f * Room / static_cast<float>(Net - 1);
+	std::vector<float> Heights(static_cast<size_t>(Net * Net));
+	for (int32 J = 0; J < Net; ++J)
+	{
+		for (int32 I = 0; I < Net; ++I)
+		{
+			const float X = FMath::Clamp(static_cast<float>(Middle.X) + Corner.X + Step * static_cast<float>(I), 0.05f, static_cast<float>(Map.width()) - 0.05f);
+			const float Y = FMath::Clamp(static_cast<float>(Middle.Y) + Corner.Y + Step * static_cast<float>(J), 0.05f, static_cast<float>(Map.height()) - 0.05f);
+			Heights[static_cast<size_t>(J * Net + I)] = Map.heightAt(X, Y, View.level) - static_cast<float>(Middle.Z);
+		}
+	}
+	const colony::ice::V3 From{-3.0f * View.wayX, -3.0f * View.wayY, 0.0f};
+	One.Making = RimWork::Run([Numbers, Skin = MoveTemp(Skin), Heights = MoveTemp(Heights), From, High, Size, Corner, Step]() -> FMade
+	{
+		const double Start = FPlatformTime::Seconds();
+		const auto Ground = [&Heights, &Corner, Step](float X, float Y)
+		{
+			const float U = FMath::Clamp((X - Corner.X) / Step, 0.0f, static_cast<float>(Net) - 1.001f);
+			const float V = FMath::Clamp((Y - Corner.Y) / Step, 0.0f, static_cast<float>(Net) - 1.001f);
+			const size_t I = static_cast<size_t>(U);
+			const size_t J = static_cast<size_t>(V);
+			const size_t Row = static_cast<size_t>(Net);
+			const float A = FMath::Lerp(Heights[J * Row + I], Heights[J * Row + I + 1], U - static_cast<float>(I));
+			const float B = FMath::Lerp(Heights[(J + 1) * Row + I], Heights[(J + 1) * Row + I + 1], U - static_cast<float>(I));
+			return FMath::Lerp(A, B, V - static_cast<float>(J));
+		};
+		FMade Made = MakeShared<FIceMade, ESPMode::ThreadSafe>();
+		Made->Shape = colony::ice::onFeet(Numbers, Skin, From, High, Size, Ground);
+		FrostConvert(Made->Shape.mesh(), Made->Mesh);
+		Made->Milliseconds = static_cast<float>((FPlatformTime::Seconds() - Start) * 1000.0);
+		return Made;
+	});
+}
+
+void UFrostSubsystem::TickFeet(const USimSubsystem& Source, const colony::Snapshot& Now, float Delta)
+{
+	for (TPair<uint32, FFeet>& Pair : Feet)
+	{
+		Pair.Value.bSeen = false;
+	}
+	bool bRoom = true;  // one body's skin a frame
+	for (const colony::FrozenFeet& View : Now.frozenFeet)
+	{
+		const AActor* Whose = ActorOf(FrostId(View.thing));
+		if (!Whose)
+		{
+			continue;
+		}
+		FFeet& One = Feet.FindOrAdd(FrostId(View.thing));
+		One.bSeen = true;
+		++One.Frames;
+		++Stats.FeetFrames;
+		// (Not before its feet have been set down: they are held from the second frame on.)
+		if (!One.bAsked && One.Frames > 2 && bRoom)
+		{
+			MakeFeet(One, View, *Whose, Source);
+			bRoom = false;
+		}
+		if (UMaterialInstanceDynamic* Own = One.Material.Get())
+		{
+			// Wet and thinner in its last seconds, as the ice of a cone of cold.
+			Own->SetScalarParameterValue(TEXT("Melt"), 0.45f * FMath::Clamp(1.0f - static_cast<float>(View.stepsLeft) / 30.0f / 1.6f, 0.0f, 1.0f));
+		}
+	}
+	for (auto It = Feet.CreateIterator(); It; ++It)
+	{
+		FFeet& One = It.Value();
+		if (One.Making.IsValid() && One.Making.IsReady())
+		{
+			One.Made = One.Making.Consume();
+			if (One.Made.IsValid() && !One.Made->Mesh.Triangles.IsEmpty() && One.bSeen)
+			{
+				UMaterialInstanceDynamic* Own = nullptr;
+				One.Ice = Show(nullptr, One.Made->Mesh, Own, One.Space);
+				One.Material = Own;
+				One.Made->Mesh = FIceMesh();
+				One.Clock = 0.0f;
+				++Stats.FeetIced;
+				Stats.WorstMakeMs = FMath::Max(Stats.WorstMakeMs, One.Made->Milliseconds);
+			}
+		}
+		One.Clock += Rim3DSlowTime::EffectSeconds(GetWorld(), One.Clock, Delta);
+		if (UMaterialInstanceDynamic* Own = One.Material.Get())
+		{
+			Own->SetScalarParameterValue(TEXT("Clock"), One.Clock);
+		}
+		if (!One.bSeen && !One.Making.IsValid())
+		{
+			if (UProceduralMeshComponent* Mesh = One.Ice.Get())
+			{
+				Mesh->DestroyComponent();
+			}
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void UFrostSubsystem::BreakFeet(uint32 Thing, const FVector& Way, float Hard, const USimSubsystem& Source)
+{
+	const FFeet* Known = Feet.Find(Thing);
+	if (!Known || !EnsureScene())
+	{
+		return;
+	}
+	const FVector At = Known->Space.GetLocation() + FVector(0.0, 0.0, 12.0);
+	if (Known->Made.IsValid() && Known->Ice.IsValid())
+	{
+		FBreak One;
+		One.Way = Way;
+		One.Hard = Hard;
+		One.Middle = At;
+		One.Blow = At - Way * 20.0;
+		One.Space = Known->Space;
+		One.Old = Known->Ice;
+		One.Making = RimWork::Run([Made = Known->Made, Blow = FrostPlace(Known->Space.InverseTransformPosition(One.Blow) * 0.01)]() -> FMade
+		{
+			FrostCut(*Made, Blow);
+			return Made;
+		});
+		Breaks.Add(MoveTemp(One));
+	}
+	Feet.Remove(Thing);
+	const FVector From = (At - Source.GetWorldOrigin()) * 0.01;
+	frostbits::Burst(Bits, static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(From.Z), static_cast<float>(Way.X) * 0.4f, static_cast<float>(Way.Y) * 0.4f, 0.25f, 1.2f + 3.5f * Hard, FMath::RoundToInt32(12.0f + 40.0f * Hard), Luck);
+	++Stats.Broken;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Breaking
 
 void UFrostSubsystem::Break(uint32 Thing, const FVector& At, const FVector& Way, float Hard, const USimSubsystem& Source)
@@ -1072,6 +1396,21 @@ void UFrostSubsystem::OnSimEvent(const colony::Event& Event)
 	const bool bFrozen = Event.message == "frozen";
 	const bool bShatter = Event.message == "shatter";
 	const bool bThaw = Event.message == "thaw";
+	const bool bFeetBreak = Event.message == "feetbreak";
+	if (bFeetBreak || Event.message == "feetthaw" || Event.message == "feet")
+	{
+		if (Event.message != "feet")
+		{
+			const colony::ThingView* Hitter = bFeetBreak && Event.thing != colony::kNoEntity ? Source->GetCurrentSnapshot().find(Event.thing) : nullptr;
+			const FVector Away = Hitter ? FVector(static_cast<double>(Event.x - Hitter->x), static_cast<double>(Event.y - Hitter->y), 0.0).GetSafeNormal() : FVector::ZeroVector;
+			BreakFeet(FrostId(Event.target), Away, bFeetBreak ? FMath::Clamp(0.35f + Event.amount / 50.0f, 0.35f, 1.1f) : 0.10f, *Source);
+		}
+		if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
+		{
+			Sounds->PlayCue(Event.message == "feet" ? TEXT("Spell_IceForm") : bFeetBreak ? TEXT("Spell_IceBreak") : TEXT("Spell_IceCrack"), Source->GetWorldOrigin() + FVector(Event.x, Event.y, Event.z) * 100.0);
+		}
+		return;
+	}
 	if (!bFrozen && !bShatter && !bThaw)
 	{
 		return;

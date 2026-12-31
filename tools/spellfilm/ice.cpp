@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace ice = colony::ice;
@@ -16,6 +17,12 @@ static void write(const std::string& path, const ice::Mesh& m) {
 }
 
 int main(int argc, char** argv) {
+    if (argc > 4) {  // ice <skin.txt> <out.bin> <x> <y> [size]: feet frozen to the ground by cold that came from there
+        FILE* f = fopen(argv[1], "r"); if (!f) return 1;
+        std::vector<ice::Point> skin; for (ice::Point p; fscanf(f, "%f %f %f", &p.at.x, &p.at.y, &p.at.z) == 3;) skin.push_back(p);
+        fclose(f); ice::Numbers n; n.seed = uint32_t(skin.size()) | 1u; const float size = argc > 5 ? strtof(argv[5], nullptr) : 1.0f; n.cell *= 0.75f;
+        write(argv[2], ice::onFeet(n, skin, {strtof(argv[3], nullptr), strtof(argv[4], nullptr), 0}, 0.36f * size, size, [](float, float) { return 0.0f; }).mesh()); return 0;
+    }
     if (argc < 3) return 1;
     const std::string out = std::string(argv[2]) + "/";
     const frostshard::FShard s = frostshard::Make(12u);

@@ -31,6 +31,8 @@ enum class ESpellLook : uint8
 	Knell = 7,
 	/** Dimensional door: a cord of threads with a mark at every metre, and the ring it will open in. */
 	Door = 8,
+	/** Shadowbolt: a line of ink that light can't cross, torn at its edges, and a blot where it breaks. */
+	Shadow = 9,
 };
 
 /** One spell's aim this frame. Leave out what it has none of: no Line, no RadiusCm (nothing where it lands), no TargetCm. */

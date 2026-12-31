@@ -743,4 +743,79 @@ Shape pieceOf(const Numbers& numbers, const Place& site, const std::vector<Hit>&
     return Shape::onWorld(numbers, from, to, [&here](const V3& p) { return distance(here, p); }, hits);
 }
 
+Shape onFeet(Numbers numbers, const std::vector<Point>& skin, const V3& from, float high, float size, const std::function<float(float x, float y)>& ground) {
+    const uint32_t seed = numbers.seed;
+    std::vector<Point> under;
+    std::vector<V3> soles;
+    for (const Point& p : skin) {
+        const float over = p.at.z - ground(p.at.x, p.at.y);
+        // How far up it has climbed: here a tongue, there hardly at all.
+        const V3 q{p.at.x * 14.0f / size, p.at.y * 14.0f / size, p.at.z * 3.0f / size};
+        if (over < high * (0.40f + 0.62f * iceLumps(q, seed + 3u))) {
+            under.push_back(p);
+        }
+        if (over < 0.16f * high + p.fat) {
+            soles.push_back(p.at);
+        }
+    }
+    if (under.empty() || soles.empty()) {
+        return Shape();
+    }
+    // The ground round the soles, as far as the sheet goes: its rim is torn.
+    const float wide = 0.20f * size;
+    const float step = std::max(numbers.cell * 1.5f, 0.02f * size);
+    V3 low = soles.front(), top = low;
+    for (const V3& p : soles) {
+        low = V3{std::min(low.x, p.x), std::min(low.y, p.y), 0.0f};
+        top = V3{std::max(top.x, p.x), std::max(top.y, p.y), 0.0f};
+    }
+    std::vector<Hit> hits;
+    const auto away = [&from](const V3& p, float rise) {
+        const V3 o = iceUnit(V3{p.x - from.x, p.y - from.y, 0.0f});
+        return iceUnit(V3{o.x, o.y, rise});
+    };
+    const size_t every = std::max<size_t>(1, soles.size() / 260);
+    int number = 0;
+    for (float y = low.y - wide * 1.5f; y <= top.y + wide * 1.5f; y += step) {
+        for (float x = low.x - wide * 1.5f; x <= top.x + wide * 1.5f; x += step) {
+            float near = 1.0e9f;
+            V3 sole;
+            for (size_t i = 0; i < soles.size(); i += every) {
+                const float dx = x - soles[i].x, dy = y - soles[i].y;
+                if (dx * dx + dy * dy < near) {
+                    near = dx * dx + dy * dy;
+                    sole = soles[i];
+                }
+            }
+            near = std::sqrt(near);
+            const float rim = wide * (0.35f + 1.15f * iceLumps(V3{x * 7.0f / size, y * 7.0f / size, 1.5f}, seed + 9u));
+            if (near > rim) {
+                continue;
+            }
+            Point p;
+            p.at = V3{x, y, ground(x, y) - step * 0.75f};
+            p.fat = step * 0.95f;
+            under.push_back(p);
+            if (iceHash(number++, 1, 5, seed) < 0.16f) {
+                // Out from the foot as much as from where the cold came: a crown round each.
+                const V3 out = iceUnit(V3{x - sole.x, y - sole.y, 0.0f}), on = away(p.at, 0.0f);
+                hits.push_back(Hit{V3{x, y, p.at.z + p.fat}, iceUnit(V3{out.x + 0.8f * on.x, out.y + 0.8f * on.y, 0.75f}), 0.55f + 0.45f * (1.0f - near / rim), 0.10f + 0.20f * near / wide});
+            }
+        }
+    }
+    const size_t climbs = std::max<size_t>(1, skin.size() / 90);
+    for (size_t i = 0; i < under.size(); ++i) {
+        const V3& p = under[i].at;
+        const float over = p.z - ground(p.x, p.y);
+        if (over > 0.0f && iceHash(static_cast<int>(i), 2, 6, seed) < 1.0f / static_cast<float>(climbs)) {
+            const float up = std::clamp(over / high, 0.0f, 1.0f);
+            hits.push_back(Hit{p, away(p, 0.5f), 1.0f - 0.65f * up, 0.05f + 0.32f * up});
+        }
+    }
+    numbers.most *= 1.10f;
+    numbers.spikes = std::min(numbers.spikes, 52);
+    numbers.spikeLong *= 0.72f;
+    return Shape::onBody(numbers, under, hits, away(V3{0.5f * (low.x + top.x), 0.5f * (low.y + top.y), 0.0f}, 0.25f));
+}
+
 }  // namespace colony::ice

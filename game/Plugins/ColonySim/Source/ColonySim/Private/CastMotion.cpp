@@ -80,6 +80,7 @@ constexpr double kRiseAfter = 0.20;
 constexpr double kCrushAfter = 0.32;
 constexpr double kHaltAfter = 0.20;
 constexpr double kShockAfter = 0.24;
+constexpr double kNovaAfter = 0.55;
 constexpr double kRingAfter = 0.22;
 constexpr double kBreathAfter = 0.60;
 constexpr double kStampHigh = 0.38;   // of the leg: the knee comes up to the hip
@@ -114,6 +115,7 @@ double followed(const Input& last) {
         case Kind::Scream: return last.swing > 0.3f ? kScreamAfter : 0.0;
         case Kind::Blizzard: return last.swing > 0.3f ? kBlizzardAfter : 0.0;
         case Kind::Braced: return 0.0;
+        case Kind::Nova: return last.swing > 0.2f ? kNovaAfter : 0.0;
     }
     return 0.0;
 }
@@ -730,6 +732,35 @@ void Motion::ring(const Input& in) {
     drive(0.045 * held * calm, 0.0, -14.0 * held, 17.0);
 }
 
+// A frost nova: both hands go up over the brow with a breath, close there, and are driven down past the knees, palms to the ground, the
+// whole body dropping behind them; the ring leaves as they stop. Then up out of it, the hands last.
+void Motion::nova(const Input& in) {
+    const double run = std::clamp((in.speed - 1.6) / 3.0, 0.0, 1.0);
+    const double calm = 1.0 - 0.45 * run;
+    if (in.on && in.swing < 0.0f) {
+        const double p = std::clamp(static_cast<double>(in.power), 0.0, 1.0);
+        const double up = part(p, 0.0, 0.8);
+        const double strain = part(p, 0.4, 1.0);
+        const V3 shake = mul(noise(21.0, 1), 0.004 + 0.012 * strain);
+        for (int arm = 0; arm < 2; ++arm) {
+            const double own = arm == 1 ? 1.0 : -1.0;
+            const V3 hand = mix({0.52, own * 0.18, -0.20}, {0.34, -own * 0.10, 0.72}, up);
+            aimArm(arm, add(hand, mul(shake, own)), mix({0.4, -own * 0.7, 0.4}, {0.55, -own * 0.75, -0.2}, up), mix({0.8, 0.0, 0.4}, {0.10, -own * 0.15, 0.98}, up), {0.15, own * 0.95, -0.30}, part(for_, 0.0, 0.16), 16.0 + 18.0 * up, 15.0);
+        }
+        trunk(4.0 - 14.0 * up + 1.2 * sway(clock_ * 17.0, 3) * strain, 0.0, 0.0, -14.0 * up, 0.0, 12.0 * up, 12.0 * up, 0.020 * calm, 13.0);
+        drive(-0.030 * up * calm, 0.0, -8.0 * up, 13.0);
+        return;
+    }
+    const double held = in.on ? 1.0 - 0.25 * part(static_cast<double>(in.swing), 0.55, 1.0) : 0.75 * (1.0 - part(since_, 0.0, kNovaAfter));
+    const V3 shake = mul(noise(33.0, 2), 0.012 * held);
+    for (int arm = 0; arm < 2; ++arm) {
+        const double own = arm == 1 ? 1.0 : -1.0;
+        aimArm(arm, add({0.40 - 0.06 * (1.0 - held), own * (0.16 + 0.12 * held), -0.86}, mul(shake, own)), {0.12, own * 0.10, -1.0}, {0.90, own * 0.42, -0.10}, {-0.45, own * 0.85, 0.25}, 1.0, 4.0, 24.0);
+    }
+    trunk(40.0 * held, 0.0, 0.0, 18.0 * held, 0.0, -2.0, -2.0, (0.170 * held + 0.010) * calm, 19.0);
+    drive(-0.060 * held * calm, 0.0, 16.0 * held, 16.0);
+}
+
 // A dragon's breath: the clenched fists come forward as the chest fills and leans back; then a short crouch, the head goes forward and both
 // arms are flung out behind while the fire comes; and one long rise out of it, the arms coming home last.
 void Motion::breath(const Input& in) {
@@ -1015,6 +1046,7 @@ const Pose& Motion::step(const Input& in, float seconds) {
                 case Kind::Scream: scream(now); break;
                 case Kind::Blizzard: blizzard(now); break;
                 case Kind::Braced: braced(now); break;
+                case Kind::Nova: nova(now); break;
             }
         } else {
             rest(5.2);

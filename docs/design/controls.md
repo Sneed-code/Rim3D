@@ -62,12 +62,12 @@ resource stack within 1.5 m of your colonist goes into your bag, as much as fits
 
 sneed, 2026-12-26: what is used with a key sits on a bar whose keys start at 1 2 3 4 5 and can be changed in the settings.
 
-Twenty-nine slots, each with a key of its own. **Settings > Controls**, "Action bar", changes a slot's key and what sits in it.
+Thirty-six slots, each with a key of its own. **Settings > Controls**, "Action bar", changes a slot's key and what sits in it.
 
-| Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] | / | ' | Backspace | Delete | End | Num 4 | Num 5 | Num 6 | Num 7 | Num 8 | Num 9 | Num 1 | Num 2 | Num 3 | Num 0 |
-| Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | steady hand | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision | twister | chain lightning | flight | singularity | psychic scream | time stop | shockwave | blastwave | dragon's breath | entangling roots | meteor | dash | heroic leap | whirlwind | steel wind strike | dimensional door |
+| Slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 to 36 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = | [ | ] | / | ' | Backspace | Delete | End | Num 4 | Num 5 | Num 6 | Num 7 | Num 8 | Num 9 | Num 1 | Num 2 | Num 3 | Num 0 | Num . | Num / | Num * | Num - | Num +, Scroll Lock, Pause |
+| Holds | Overclock | Adrenal Surge | Force Wave | Field Barrier | steady hand | blink | cone of cold | fireball | thunderbolt | telekinesis | knell | frostbolt | starless maw | night vision | twister | chain lightning | flight | singularity | psychic scream | time stop | shockwave | blastwave | dragon's breath | entangling roots | meteor | dash | heroic leap | whirlwind | steel wind strike | dimensional door | blizzard | shadowbolt | frost nova | nothing yet |
 
 - **One key, one job on foot.** A slot never shares a key with another slot or with anything else you do while walking about: give it a
   key that is taken and the two swap. (Keys for riding, free hand mode and the overseer's outlines may be the same: they are read at other times.)

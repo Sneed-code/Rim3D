@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Async/Future.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UObject/StrongObjectPtr.h"
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/IceShape.h"
@@ -13,13 +14,15 @@
 #include "FrostSubsystem.generated.h"
 
 class AActor;
+class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { struct Event; struct ColdBlastView; struct FrozenView; struct Snapshot; }
+class UTexture2D;
+namespace colony { struct Event; struct ColdBlastView; struct FrozenFeet; struct FrozenView; struct Snapshot; }
 
 /** One mesh of ice, worked out on another thread and ready to be shown (cm). */
 struct FIceMesh
@@ -55,6 +58,9 @@ struct FFrostStats
 	int32 Blasts = 0;
 	int32 BodiesIced = 0;
 	int32 WorldIce = 0;       // meshes of ice on ground, walls and things
+	int32 Novas = 0;          // rings of frost
+	int32 FeetIced = 0;       // bodies whose feet stand in ice that was made
+	int32 FeetFrames = 0;     // frames x bodies held by the feet
 	int32 Broken = 0;
 	int32 Pieces = 0;
 	int32 MostBits = 0;       // splinters at once
@@ -71,6 +77,9 @@ struct FFrostStats
  * break, and the ice itself: a real solid shape that grows out of a body's own skin, or out of the walls, things and ground, where they
  * were struck and drawn out the way the wind went. When a blow breaks it, that very ice comes apart along flat cracks, and every piece
  * falls, knocks, slides and is kicked about by the one rule for loose things (ULooseSubsystem). Then it melts. All of it cosmetic.
+ *
+ * A frost nova ("Frost nova" there; colony::FrostNovaSystem) is drawn with the same: the ring of cold (USpellGasSubsystem), rime that runs out
+ * over the ground with it, and ice that grows round lower legs and fastens them to the ground, for any body on any number of legs.
  */
 UCLASS()
 class RIM3D_API UFrostSubsystem : public UTickableWorldSubsystem
@@ -89,6 +98,8 @@ public:
 	bool IsStiff(colony::Entity Thing) const { return Stiff.Contains(static_cast<uint32>(Thing)); }
 	/** The icy wind has it, the ice not yet: it is driven back and staggers. */
 	bool IsCaught(colony::Entity Thing) const { return Caught.Contains(static_cast<uint32>(Thing)); }
+	/** Feet in the ice of a frost nova: they stay where they are; above the knee the body is free. */
+	bool AreFeetHeld(colony::Entity Thing) const { return Feet.Contains(static_cast<uint32>(Thing)); }
 	const FFrostStats& GetStats() const { return Stats; }
 
 protected:
@@ -139,6 +150,32 @@ private:
 		bool bHeld = false;        // stiff in the last frame too
 		bool bSeen = false;
 	};
+	/** Feet frozen to the ground. */
+	struct FFeet
+	{
+		TWeakObjectPtr<UProceduralMeshComponent> Ice;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+		TFuture<FMade> Making;
+		FMade Made;
+		FTransform Space = FTransform::Identity;  // straight up, whichever way the body faces
+		float Clock = 0.0f;
+		int32 Frames = 0;          // it has stood in it
+		bool bAsked = false;
+		bool bSeen = false;
+	};
+	/** A ring of frost, and the rime it leaves on the ground. */
+	struct FNova
+	{
+		uint32 Id = 0;
+		FVector At = FVector::ZeroVector;
+		float Radius = 8.0f;
+		float Speed = 18.0f;
+		float Age = 0.0f;
+		float Strewn = 0.0f;       // metres out its splinters have got
+		TWeakObjectPtr<UDecalComponent> Ground;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+		TStrongObjectPtr<UTexture2D> Open;
+	};
 	/** Ice that breaks: its pieces are being cut. */
 	struct FBreak
 	{
@@ -169,6 +206,10 @@ private:
 	void TakeSite(FBlast& Blast, const USimSubsystem& Source, const colony::ColdBlastView& View) const;
 	void TickBodies(const USimSubsystem& Source, const colony::Snapshot& Now, float Delta);
 	void MakeBody(FBody& Body, uint32 Thing, const AActor& Whose, const USimSubsystem& Source);
+	void TickNovas(const USimSubsystem& Source, const colony::Snapshot& Now, float Delta);
+	void TickFeet(const USimSubsystem& Source, const colony::Snapshot& Now, float Delta);
+	void MakeFeet(FFeet& One, const colony::FrozenFeet& View, const AActor& Whose, const USimSubsystem& Source);
+	void BreakFeet(uint32 Thing, const FVector& Way, float Hard, const USimSubsystem& Source);
 	void Break(uint32 Thing, const FVector& At, const FVector& Way, float Hard, const USimSubsystem& Source);
 	void TickBreaks();
 	void TickPieces(float Delta);
@@ -184,6 +225,8 @@ private:
 	int32 BuiltGeneration = -1;
 	TArray<FBlast> Blasts;
 	TMap<uint32, FBody> Bodies;
+	TMap<uint32, FFeet> Feet;
+	TArray<FNova> Novas;
 	TArray<FBreak> Breaks;
 	TArray<FPieceUp> Pieces;
 	TSet<uint32> Stiff;
@@ -198,6 +241,8 @@ private:
 	TObjectPtr<UMaterialInterface> IceMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> BitMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> RimeMaterial;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> BitShapes;
 	UPROPERTY(Transient)

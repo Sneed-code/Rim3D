@@ -1,4 +1,5 @@
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Attendants.h"
 #include "ColonySim/MechClusters.h"
@@ -5554,7 +5555,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
     { SimLap lap(profile_, "artillery"); artillery_->step(rng_); }
-    { SimLap lap(profile_, "frost"); frost_->step(eventsBefore); roots_->step(); blizzards_->step(rng_); }  // icy wind, and what breaks out of the ice (abilities.md "Cone of cold")
+    { SimLap lap(profile_, "frost"); frost_->step(eventsBefore); roots_->step(); blizzards_->step(rng_); nova_->step(rng_); }  // icy wind, and what breaks out of the ice (abilities.md "Cone of cold")
     raids_->takeFire();  // colonists hurt this step take cover or run (real-time-combat.md phase 3)
     // Artificial limbs blown or hacked off the dead this step land beside the body as items (artificial-limbs.md).
     for (const HealthSystem::DroppedPart& dropped : health_->takeDroppedParts()) {
@@ -8555,6 +8556,7 @@ uint64_t Sim::stateHash() const {
     frost_->hashState(h);
     roots_->hashState(h);
     blizzards_->hashState(h);
+    nova_->hashState(h);
     dread_->hashState(h);
     cyclones_->hashState(h);
     volcano_->hashState(h);
@@ -9291,7 +9293,7 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
-           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * rifts_->moveFactor(pawn) * cyclones_->moveFactor(pawn) * gravity_->moveFactor(pawn) * blizzards_->moveFactor(pawn) *
+           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * rifts_->moveFactor(pawn) * cyclones_->moveFactor(pawn) * gravity_->moveFactor(pawn) * blizzards_->moveFactor(pawn) * nova_->moveFactor(pawn) *
            (reg.valid(pawn) && reg.all_of<SwimFresh>(pawn) && reg.get<SwimFresh>(pawn).until > time_.seconds ? swimPools_->rules().freshMove : 1.0f) *
            (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
 }

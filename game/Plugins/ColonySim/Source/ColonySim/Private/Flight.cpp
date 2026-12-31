@@ -1,4 +1,5 @@
 #include "ColonySim/Flight.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Glide.h"
 
 #include "ColonySim/Animals.h"
@@ -357,7 +358,7 @@ void FlightSystem::tell(Entity pawn, Entity target, const char* what, float amou
 bool FlightSystem::canTakeOff(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     if (!canFly(pawn) || !things_.spawned(pawn) || !reg.all_of<Position, Mover, Posture, Health>(pawn) || health_.incapacitated(pawn) ||
-        reg.any_of<Rider, Mount, Held, Thrown, KnockedDown, Stunned>(pawn)) {
+        reg.any_of<Rider, Mount, Held, Thrown, KnockedDown, Stunned, FeetHeld>(pawn)) {
         return false;
     }
     const Flight* f = reg.try_get<Flight>(pawn);

@@ -80,6 +80,9 @@ struct FSimPawnAnimInputs
 	 *  down and steps after the body when the sim carries it further than the clip does (colony::FootPlant,
 	 *  docs/design/melee-feet.md). */
 	bool bPlantFeet = false;
+	/** Frozen to the ground (docs/design/abilities.md "Frost nova"): neither foot moves or turns at all, whatever plays; the hips
+	 *  stay near enough for the legs to reach them and the body above twists as far as it can. */
+	bool bFeetStuck = false;
 	// --- The hit layer (docs/design/body-health.md part E), on top of whatever animation plays. ---
 	/** Hits since the animation last took them: it empties the list when it has. */
 	TArray<FSimPawnKick, TInlineAllocator<4>> Kicks;

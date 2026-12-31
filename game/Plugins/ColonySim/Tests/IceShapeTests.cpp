@@ -115,3 +115,46 @@ TEST_CASE("ice: round a body, spikes along the wind") {
     CHECK(ahead - 0.19f > -behind - 0.19f);  // drawn out the way the wind went
     CHECK(shape.shatter(V3{-0.2f, 0.0f, 1.2f}).size() >= 8);
 }
+
+TEST_CASE("ice: feet frozen to the ground, on two legs or eight, small or as big as an elephant") {
+    for (const float size : {0.5f, 1.0f, 2.4f}) {
+        for (const int legs : {2, 4, 8}) {
+            std::vector<Point> skin;
+            const float thick = 0.055f * size;
+            for (int leg = 0; leg < legs; ++leg) {
+                const float along = 6.2831853f * static_cast<float>(leg) / static_cast<float>(legs), out = (legs > 2 ? 0.45f : 0.12f) * size;
+                for (int z = 0; z < 40; ++z) {
+                    for (int a = 0; a < 16; ++a) {
+                        const float t = 0.3927f * static_cast<float>(a);
+                        skin.push_back(Point{V3{out * std::cos(along) + thick * std::cos(t), out * std::sin(along) + thick * std::sin(t), 1.0f + 0.02f * size * static_cast<float>(z)}, 0.02f * size});
+                    }
+                }
+            }
+            Numbers numbers;
+            numbers.seed = 7;
+            numbers.cell *= std::max(0.7f, size);
+            const float high = 0.36f * size;
+            const auto ground = [](float, float) { return 1.0f; };
+            const Shape shape = onFeet(numbers, skin, V3{-4.0f, 0.0f, 1.0f}, high, size, ground);
+            ICE_REQUIRE(!shape.empty());
+            const Mesh mesh = shape.mesh();
+            float top = 0.0f, wide = 0.0f, ahead = 0.0f, behind = 0.0f;
+            for (const Vertex& v : mesh.vertices) {
+                top = std::max(top, v.at.z - 1.0f);
+                wide = std::max(wide, std::hypot(v.at.x, v.at.y));
+                ahead = std::max(ahead, v.at.x);
+                behind = std::max(behind, -v.at.x);
+            }
+            CAPTURE(size);
+            CAPTURE(legs);
+            CHECK(top > 0.5f * high);          // it climbs the legs,
+            CHECK(top < 1.9f * high + 0.12f);  // and stays below the knees but for a spike
+            CHECK(wide > (legs > 2 ? 0.5f : 0.2f) * size);
+            CHECK(wide < 1.4f * size + 0.15f);
+            CHECK(ahead > behind - 0.06f * size);  // away from where the cold came from
+            CHECK(shape.shatter(V3{-0.3f * size, 0.0f, 1.0f + 0.2f * size}).size() >= 5);
+            CHECK(onFeet(numbers, skin, V3{-4.0f, 0.0f, 1.0f}, high, size, ground).mesh().vertices.size() == mesh.vertices.size());
+        }
+    }
+    CHECK(onFeet(Numbers{}, {}, V3{}, 0.3f, 1.0f, [](float, float) { return 0.0f; }).empty());
+}

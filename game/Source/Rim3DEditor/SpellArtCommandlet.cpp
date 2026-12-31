@@ -117,6 +117,24 @@ namespace
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
 		"return LiveMiasma(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, High, GroundLow, GroundSpan, Throat, Seed, Grain, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
 
+	// Where a shadowbolt breaks (LiveGloom).
+	const TCHAR* const SpellArtGloomCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = Low + (Eye / 100.0 + 0.5) * Wide;\n"
+		"float3 way = Low + (Out / 100.0 + 0.5) * Wide - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return LiveGloom(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, Heart, Reach, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
+
+	// The cold of a frost nova (LiveNova), in a box as the miasma's.
+	const TCHAR* const SpellArtNovaCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 size = float3(Wide, Wide, GroundSpan + High + 0.6);\n"
+		"float3 low1 = Low + float3(0.0, 0.0, GroundLow - 0.3);\n"
+		"float3 eye = low1 + (Eye / 100.0 + 0.5) * size;\n"
+		"float3 way = low1 + (Out / 100.0 + 0.5) * size - eye;\n"
+		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return LiveNova(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, High, GroundLow, GroundSpan, Front, Runs, Seed, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
+
 	// What a spell leaves along its way (SpellStreak.ush): the cube is BoxSize metres wide each way, its middle at BoxAt as seen from where the way begins.
 	const TCHAR* const SpellArtStreakCode = TEXT(
 		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
@@ -719,6 +737,63 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
 		SpellArtScalar(Material, Custom, TEXT("Steps"), 84.0f);
 		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/** What the ink of a shadowbolt's break and the cold of a frost nova have in common. */
+	UMaterialExpressionCustom* SpellArtLiveOf(UMaterial*& Material, const TCHAR* Asset, const TCHAR* Node, const TCHAR* Code, float Wide)
+	{
+		UTexture* Stand = LoadObject<UTexture>(nullptr, *FString::Printf(TEXT("%s/T_SpellBurst.T_SpellBurst"), SpellFxData::Folder));
+		Material = Stand ? SpellArtNew(Asset, BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return nullptr;
+		}
+		UMaterialExpressionCustom* Custom = SpellArtIncluding(Material, Node, TEXT("/Plugin/LiveGas/Private/LiveGasLook.ush"), Code, CMOT_Float4, 0);
+		SpellArtRay(Material, Custom);
+		SpellArtVolumes(Material, Custom, Stand);
+		SpellArtVector(Material, Custom, TEXT("Low"), FLinearColor(-0.5f * Wide, -0.5f * Wide, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtScalar(Material, Custom, TEXT("Wide"), Wide);
+		SpellArtScalar(Material, Custom, TEXT("Age"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 84.0f);
+		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		return Custom;
+	}
+
+	/** Where a shadowbolt breaks. */
+	bool SpellArtGloom()
+	{
+		UMaterial* Material = nullptr;
+		UMaterialExpressionCustom* Custom = SpellArtLiveOf(Material, TEXT("M_SpellGloom"), TEXT("SpellGloom"), SpellArtGloomCode, 4.32f);
+		if (!Custom)
+		{
+			return false;
+		}
+		SpellArtVector(Material, Custom, TEXT("Heart"), FLinearColor(0.0f, 0.0f, 1.2f));
+		SpellArtScalar(Material, Custom, TEXT("Reach"), 1.6f);
+		SpellArtOut(Material, Custom, true);
+		return SpellArtFinish(Material);
+	}
+
+	/** The cold of a frost nova. */
+	bool SpellArtNova()
+	{
+		UMaterial* Material = nullptr;
+		UMaterialExpressionCustom* Custom = SpellArtLiveOf(Material, TEXT("M_SpellNova"), TEXT("SpellNova"), SpellArtNovaCode, 18.4f);
+		if (!Custom)
+		{
+			return false;
+		}
+		SpellArtScalar(Material, Custom, TEXT("High"), 2.3f);
+		SpellArtScalar(Material, Custom, TEXT("GroundLow"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("GroundSpan"), 0.05f);
+		SpellArtScalar(Material, Custom, TEXT("Front"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Runs"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Seed"), 1.0f);
 		SpellArtOut(Material, Custom, true);
 		return SpellArtFinish(Material);
 	}
@@ -2070,6 +2145,8 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	Failures += SpellArtCold() ? 0 : 1;
 	Failures += SpellArtInk() ? 0 : 1;
 	Failures += SpellArtMiasma() ? 0 : 1;
+	Failures += SpellArtGloom() ? 0 : 1;
+	Failures += SpellArtNova() ? 0 : 1;
 	Failures += SpellArtStreak() ? 0 : 1;
 	Failures += SpellArtIce(TEXT("M_SpellIce"), false) ? 0 : 1;
 	Failures += SpellArtIce(TEXT("M_SpellIceBit"), true) ? 0 : 1;

@@ -90,6 +90,8 @@ void AbilitySystem::readNumbers(const TunedDefs& defs) {
                  : kind == "DragonBreath" ? AbilityKind::DragonBreath
                  : kind == "Meteor"     ? AbilityKind::Meteor
                  : kind == "Blizzard"  ? AbilityKind::Blizzard
+                 : kind == "Shadowbolt" ? AbilityKind::Shadowbolt
+                 : kind == "FrostNova" ? AbilityKind::FrostNova
                  : kind == "Dash"      ? AbilityKind::Dash
                  : kind == "Leap"      ? AbilityKind::Leap
                  : kind == "Whirlwind" ? AbilityKind::Whirlwind
@@ -162,13 +164,17 @@ bool AbilitySystem::grant(Entity pawn, const std::string& ability, std::string& 
         why = "there is no ability called " + ability;
         return false;
     }
+    teach(pawn, ability);
+    return true;
+}
+
+void AbilitySystem::teach(Entity pawn, const std::string& ability) {
     const auto fresh = states_.try_emplace(pawn);
     if (fresh.second) {
         fresh.first->second.mana = rules_.manaMost;
         fresh.first->second.focus = rules_.focusMost;
     }
     fresh.first->second.known.try_emplace(ability, 0);
-    return true;
 }
 
 void AbilitySystem::take(Entity pawn, const std::string& ability) {
@@ -1161,11 +1167,14 @@ void AbilitySystem::forget(Entity pawn) {
 }
 
 void AbilitySystem::hashState(StateHasher& h) const {
-    if (states_.empty() && grips_.empty() && !freeMana && !noWait) {
+    if (states_.empty() && grips_.empty() && !freeMana && !noWait && !foesCast) {
         return;
     }
     h.add(freeMana);
     h.add(noWait);
+    if (foesCast) {
+        h.add(foesCast);
+    }
     for (const auto& [pawn, s] : states_) {
         h.add(static_cast<uint64_t>(entt::to_integral(pawn)));
         h.add(s.mana);
@@ -1208,6 +1217,7 @@ AbilitySystem::Saved AbilitySystem::save() const {
     out.grips = grips_;
     out.freeMana = freeMana;
     out.noWait = noWait;
+    out.foesCast = foesCast;
     return out;
 }
 
@@ -1227,6 +1237,7 @@ void AbilitySystem::restore(const Saved& saved) {
     grips_ = saved.grips;
     freeMana = saved.freeMana;
     noWait = saved.noWait;
+    foesCast = saved.foesCast;
 }
 
 }  // namespace colony

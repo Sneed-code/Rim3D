@@ -21,7 +21,7 @@ def L_beat(seed, age):
 
 
 SPELL, OUT = sys.argv[1], sys.argv[2]; FPS = 24; BEGIN = .5  # seconds into the film the cast begins
-N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228, 'shock': 78, 'blast': 78, 'breath': 78, 'scream': 138}[SPELL]
+N = {'knell': 66, 'frostbolt': 84, 'maw': 144, 'blink': 60, 'chain': 74, 'flight': 228, 'shock': 78, 'blast': 78, 'breath': 78, 'scream': 138, 'shadow': 80, 'nova': 96}[SPELL]
 ease = C.ease
 
 
@@ -170,6 +170,60 @@ elif SPELL == 'frostbolt':
     for p, v in zip(bd['parts'], skin(bd, FD[-1], FX[-1])):
         q = p['f']; t = np.concatenate([q[:, :3], q[:, [0, 2, 3]]]); A, B, C_ = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; n = R.poisson(np.linalg.norm(np.cross(B - A, C_ - A), axis=1) / 2 / .011 ** 2); k = np.repeat(np.arange(len(t)), n); u, z = R.random(len(k)), R.random(len(k)); o = u + z > 1; u[o] = 1 - u[o]; z[o] = 1 - z[o]; pts.append(A[k] + (B[k] - A[k]) * u[:, None] + (C_[k] - A[k]) * z[:, None])
     pts = np.concatenate(pts); pts = pts[np.unique(np.round(pts / .012).astype(int), axis=0, return_index=True)[1]]; np.savetxt(OUT + '/skin.txt', pts, fmt='%.4f', header=' '.join(map(str, info['struck'] + info['way'])), comments='')
+elif SPELL == 'shadow':
+    # Spells.cpp's own numbers: 28 m/s, leaving 9 degrees aside of where it is going and bending back on to it. The burst's smoke is live.cpp's (gas/).
+    D, X = hero('shadow', 'stand'); leaves = BEGIN + .45 + .13; f = int(round(leaves * FPS)); a = palm(D[f], X[f], 'r') + [0, .05, .05]; b = np.array([-.3, 11., 1.3]); P = idle('man', (b[0] - .08, b[1] + .28), 1.); w = b - a; L = float(np.linalg.norm(w)); w /= L; side = np.array([w[1], -w[0], 0]); hits = leaves + L / 28; hf = int(math.ceil(hits * FPS)); info['sky'] = .8
+    on = lambda s: a + w * s + side * (math.tan(math.radians(9)) * s * (1 - s / L)); FD, FX = P[0].copy(), P[1].copy(); VIOLET = (.42, .16, 1.)
+    for i in range(N):
+        t = i / FPS; s = (t - leaves) * 28; q = (t - BEGIN) / .45
+        if 0 < q and t < leaves:
+            r = .04 + .07 * min(1, q); p = palm(D[i], X[i], 'r') + [0, .02, .02 + r]; info['streaks'][i].append([*map(float, p - [.8, 0, 0]), *map(float, p + [.8, 0, 0]), 1., t - BEGIN, 0, r, 7, 3., 1.]); info['glints'][i].append([*map(float, p), *VIOLET, .8 * min(1, q)])
+        elif t >= leaves:
+            s1 = min(s, L); s0 = max(0, s1 - 6.); ta = max(0, t - hits)
+            if ta < 1.1: u = np.clip((ta - .4) / .7, 0, 1); info['streaks'][i].append([*map(float, on(s0)), *map(float, on(s1)), s1, ta, 28, .5, 6, 3., float(1 - u * u * (3 - 2 * u))])
+            if ta == 0: info['glints'][i].append([*map(float, on(s1)), *VIOLET, 2.2])
+            if 0 < ta < .5: info['glints'][i].append([*map(float, b - w * .3), *VIOLET, 5 * (1 - ta / .5) ** 2])
+            if 0 < ta < .3: info['streaks'][i].append([*map(float, b - w * 1.1), *map(float, b + w * 1.1), 2.2, ta, 28, 1.1, 8, 3., 1.])
+        u = (t - hits) / .24
+        if 0 <= u < 1: info['rings'][i].append([*map(float, b), .1 + 1.6 * u, .9 * (1 - u)])
+    # It throws him back on his heels, and he finds his feet again.
+    bd = who('man')
+    for i in range(hf - 1, N):
+        q = i / FPS - hits
+        if q < 0: continue
+        j = float(ease(min(1, q / .09)) * (1 - ease((q - .20) / .55))); D2 = FD[i].copy()
+        for bone, ax, deg in (('spine_01', (1, 0, 0), 12), ('spine_03', (1, 0, 0), 11), ('head', (1, 0, 0), -14), ('upperarm_l', (0, 1, 0), 34), ('upperarm_r', (0, 1, 0), -42), ('lowerarm_l', (1, 0, 0), -30), ('lowerarm_r', (1, 0, 0), -36)): D2[KIDS[I[bone]]] = rot(ax, -deg * j if bone.startswith(('spine', 'head')) else deg * j) @ D2[KIDS[I[bone]]]
+        FD[i] = D2; FX[i] = fk(bd, D2, FX[i][I['pelvis']] + [0, .07 * j, -.02 * j])
+    people['woman'] = D, X; people['man'] = FD, FX; info['gas'] = dict(look='GLOOM', value='0,0,1.3', at=[b[0], b[1], 0.], opens=hits, reach=1.6)
+    info['cam'] = [[(3.0, -3.4, 1.75), (-.1, 4.6, 1.15), 27] if i < f + 5 else [(3.6, 7.6, 1.6), (-.35, 11.1, 1.15), 27] for i in range(N)]
+elif SPELL == 'nova':
+    # FrostNova.cpp's own numbers: 18 m/s out to 8 m. They come at her and stop where it reaches them, held at the feet; the rest of them goes on a little.
+    D, X = hero('nova', 'stand'); people['woman'] = D, X; goes = BEGIN + .45 + .13; info['sky'] = .8; info['ice'] = []
+    for k, at, t0 in (('man', (.2, 4.0), 0.), ('smallwoman', (-3., 5.0), .3)):
+        bd = who(k); T = C.Take(bd, 'walk'); r = math.hypot(*at); hit = goes + r / 18; yaw = math.atan2(at[0], -at[1]) + math.pi; yaw = math.atan2(-at[0], at[1]); hf = int(math.ceil(hit * FPS)); FD, FX = [], []
+        # (the walk faces -y: turned to face her)
+        toward = -np.array([*at, 0.]) / r
+        S_ = C.Take(bd, 'stand')
+        for i in range(N):
+            q = min(i, hf) / FPS; d, x = T.at(t0 + q); d, x = place(np.asarray(d), np.asarray(x), (0, 0, 0), yaw); x = x + np.array([*at, 0.]) - toward * 1.3 * (hf / FPS - q)
+            if i >= hf:
+                u = i / FPS - hit; d = d.copy(); g = 27 * math.exp(-3.2 * u) * math.sin(6.5 * u) + 7 * math.exp(-.35 * u) * math.sin(3.1 * u + 1.) * float(ease(u / .8)); ax = np.cross([0, 0, 1.], toward); hip = x[I['pelvis']].copy()
+                keep = d.copy()
+                for bone, share in (('spine_01', .45), ('spine_03', .40), ('head', -.25)): d[KIDS[I[bone]]] = rot(ax, g * share) @ d[KIDS[I[bone]]]
+                for bone, sg in (('upperarm_l', 1), ('upperarm_r', -1)): d[KIDS[I[bone]]] = rot(toward, sg * 2.0 * abs(g) + 0) @ d[KIDS[I[bone]]]
+                x = fk(bd, d, hip)
+            FD.append(d); FX.append(x)
+        people[k] = np.array(FD), np.array(FX); v = np.concatenate([np.asarray(q) for q in skin(bd, FD[-1], FX[-1])]); tri = []
+        R = np.random.default_rng(3); pts = []
+        for p, vv in zip(bd['parts'], skin(bd, FD[-1], FX[-1])):
+            q = p['f']; t = np.concatenate([q[:, :3], q[:, [0, 2, 3]]]); A, B, C_ = vv[t[:, 0]], vv[t[:, 1]], vv[t[:, 2]]; low = np.minimum(np.minimum(A[:, 2], B[:, 2]), C_[:, 2]) < .5; A, B, C_ = A[low], B[low], C_[low]; n = R.poisson(np.linalg.norm(np.cross(B - A, C_ - A), axis=1) / 2 / .009 ** 2); m = np.repeat(np.arange(len(A)), n); u, z = R.random(len(m)), R.random(len(m)); o = u + z > 1; u[o] = 1 - u[o]; z[o] = 1 - z[o]; pts.append(A[m] + (B[m] - A[m]) * u[:, None] + (C_[m] - A[m]) * z[:, None])
+        pts = np.concatenate(pts); np.savetxt(f'{OUT}/feet_{k}.txt', pts, fmt='%.4f'); info['ice'].append([k, hit])
+    for i in range(N):
+        u = (i / FPS - goes) / .45
+        if 0 <= u < 1: info['rings'][i].append([0, 0, .25, .3 + 7.5 * u, .8 * (1 - u)])
+        if 0 <= i / FPS - goes < .5: info['glints'][i].append([0, .2, .5, .42, .74, 1., 9 * (1 - (i / FPS - goes) / .5) ** 2])
+    info['gas'] = dict(look='NOVA', value='18', at=[0., 0., 0.], opens=goes, reach=8); info['rime'] = [goes, 18, 8]
+    info['cam'] = [[(5.4, -3.4, 2.7), (-.6, 2.2, .75), 24]] * 52 + [[(2.0, 1.6, 1.15), (.1, 4.1, .55), 30]] * (N - 52)
 elif SPELL in ('shock', 'blast', 'breath'):
     # The numbers of data/defs/Abilities, and the sim's own rule for a push (Surge.cpp shove): speed by force and weight.
     DEF = next(d for d in json.load(open(HERE + '/../../data/defs/Abilities/Abilities.json')) if d['defName'] == {'shock': 'Shockwave', 'blast': 'BlastWave', 'breath': 'DragonsBreath'}[SPELL])['spell']; U = DEF['surge']; GOES = BEGIN + DEF['charge']; loses = 1 - U.get('slows', .5)

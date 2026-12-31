@@ -24,6 +24,7 @@ class SurgeSystem;
 class HealthSystem;
 class Map;
 class FlungSystem;
+class FrostNovaSystem;
 class LevitateSystem;
 class PortalSystem;
 class Rng;
@@ -47,6 +48,9 @@ struct TraceHit;
 // The weapon is put away for a cast by the rule in CombatSystem (needHands), and whoever can see it coming gets clear by the
 // rule in FighterSystem (setWarnings).
 // Blizzard (sneed 2026-12-30) is opened on a spot like the maw; what it does is BlizzardSystem's (Blizzard.h).
+// Shadowbolt (sneed 2026-12-31): a bolt of black energy, thrown while they walk on slower. It flies in a slight curve that ends where they
+// aimed and follows nobody; whom it hits takes all of it, whoever is in the mist it bursts into a small share. Frost nova (the same day)
+// bursts out of the ground all round them; what it does is FrostNovaSystem's (FrostNova.h).
 // Psychic scream (sneed 2026-12-27) goes like the cone of cold, out of the head; what it does is DreadSystem's (Dread.h).
 
 // The ones that open on a spot of ground, which is fixed when the cast begins.
@@ -95,6 +99,8 @@ struct SpellNumbers {
     float jumpRange = 10.0f;   // ...how far at most, metres...
     float fade = 1.0f;         // ...and what each leap leaves of the harm
     float windUp = 1.0f;       // of their pace is left to the caster until it goes
+    float curve = 0.0f;        // degrees a straight one leaves the hand beside its way; it swings back on to it
+    float mist = 0.0f;         // of the damage for whoever is only in the burst
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
 
@@ -136,6 +142,8 @@ struct SpellBall {
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     int level = 0;
     int age = 0;
+    float turn = 0.0f;  // radians it swings round each step (a shadowbolt)...
+    int turns = 0;      // ...for so many steps yet
     Entity lock = kNoEntity;  // a knell's pulse bends after whom it is for, also when the one before has thrown them
 };
 
@@ -207,6 +215,7 @@ public:
     // Opens a singularity over the spot of the cast (Gravity.h).
     void setGravity(std::function<void(const SpellCast&, const SpellNumbers&)> gravity) { gravity_ = std::move(gravity); }
     void setRoots(RootSystem* roots) { roots_ = roots; }  // Roots.h
+    void setNova(FrostNovaSystem* nova) { nova_ = nova; }  // FrostNova.h
     // Calls a meteor down on the spot of the cast (Meteors.h), and whether one can be.
     void setMeteor(std::function<void(const SpellCast&, const SpellNumbers&)> meteor, std::function<bool(float x, float y, int& level, float& z, std::string& why)> can) {
         meteor_ = std::move(meteor);
@@ -311,6 +320,7 @@ private:
     bool driftOf(Entity whom, float& vx, float& vy, float& vz) const;  // metres a second, on foot or thrown
     void knock(const SpellBall& ball, const SpellNumbers& n, const TraceHit& met, Rng& rng);     // a pulse lands
     void shatter(const SpellBall& ball, const AbilityDef& a, const SpellNumbers& n, const TraceHit& met, Rng& rng);  // a frostbolt
+    void gloom(const SpellBall& ball, const SpellNumbers& n, const TraceHit& met, Rng& rng);  // a shadowbolt bursts
     void blink(Entity caster, const AbilityDef& ability, const BlinkWay& way);
     void chain(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n, Rng& rng);  // SpellsChain.cpp
     Entity chainFirst(const SpellCast& cast, const AbilityDef& ability, float x, float y, float z) const;
@@ -357,6 +367,7 @@ private:
     PortalSystem* portals_ = nullptr;
     std::function<void(std::vector<DarkBall>&)> moreDarks_;
     RootSystem* roots_ = nullptr;
+    FrostNovaSystem* nova_ = nullptr;
     std::function<void(const SpellCast&, const SpellNumbers&)> meteor_;
     std::function<bool(float, float, int&, float&, std::string&)> canMeteor_;
     std::function<void(const SpellCast&, uint32_t)> blizzard_;

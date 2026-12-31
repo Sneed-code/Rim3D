@@ -31,6 +31,7 @@ RWTexture2D<float4> Out; Texture3D A; Texture3D B; SamplerState S; float4 P; flo
 	o += LiveGas(A, S, B, S, v, normalize(v), 10.0, P.xyz, 9.6, P, 0.08, P.w, 90.0, 0.5, 3.0, Q.xyz, Q.xyz, Q.xyz, Q.xyz, Q.xyz);
 	o += LiveInk(A, S, B, S, v, normalize(v), 10.0, P.xyz, 15.0, 0.1, P.w, 90.0, Q.w, P.x, Q.xyz, Q.xyz, Q.xyz);
 	o += LiveMiasma(A, S, B, S, v, normalize(v), 10.0, P.xyz, 17.0, 2.2, P.x, P.y, 2.0, P.w, 0.05, P.w, 90.0, Q.xyz, Q.xyz, Q.xyz);
+	o += LiveGloom(A, S, B, S, v, normalize(v), 10.0, P.xyz, 4.1, Q.xyz, 1.6, P.w, 90.0, Q.xyz, Q.xyz, Q.xyz) + LiveNova(A, S, B, S, v, normalize(v), 10.0, P.xyz, 18.4, 2.3, P.x, P.y, 6.0, 0.5, P.w, P.x, 90.0, Q.xyz, Q.xyz, Q.xyz);
 	o += SpellStreak(v, normalize(v), 10.0, normalize(Q.xyz), 9.0, P.x, P.y, 60.0, 0.5, P.z, P.w, 1.0, 40.0, Q.xyz, Q.xyz);
 	o += IceBody(v, normalize(v), Q.xyz, P.x, P.y, P.z, P.w) + float4(IceBump(v, Q.xyz, P.x, P.y, P.z), IceRough(v, P.x, P.y)) + float4(IceGrow(v, P.x, P.y, P.z), 1.0);
 	Out[id.xy] = o;

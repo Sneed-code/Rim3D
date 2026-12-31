@@ -10,6 +10,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Gaze.h"
 #include "ColonySim/Gravity.h"
 #include "ColonySim/Health.h"
@@ -77,6 +78,11 @@ void Sim::setUpSpells() {
     roots_->setEventLog(&events_);
     roots_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
     spells_->setRoots(roots_.get());
+    nova_ = std::make_unique<FrostNovaSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
+    nova_->setEventLog(&events_);
+    nova_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
+    spells_->setNova(nova_.get());
+    fighters_->setSpells(abilities_.get(), spells_.get(), nova_.get());
     blizzards_ = std::make_unique<BlizzardSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
     blizzards_->setEventLog(&events_);
     spells_->setBlizzard([this](const SpellCast& cast, uint32_t seed) { blizzards_->open(cast.caster, cast.ability, cast.aimX, cast.aimY, cast.aimZ, cast.level, seed); });
@@ -179,6 +185,16 @@ void Sim::setUpSpells() {
             d.seeZ = g.z;
             out.push_back(d);
         }
+        // A shadowbolt is there to be stepped out of the way of.
+        for (const SpellBall& b : spells_->balls()) {
+            const AbilityDef* a = abilities_->find(b.ability);
+            const SpellNumbers* n = a != nullptr && a->kind == AbilityKind::Shadowbolt ? spells_->numbers(b.ability) : nullptr;
+            if (n != nullptr) {
+                FighterSystem::FlyingThing f{kNoEntity, b.caster, b.x, b.y, b.z, b.vx / kSpellSimSteps, b.vy / kSpellSimSteps, b.vz / kSpellSimSteps, b.level, b.age + n->throwSteps, spells_->ballOf(*n, b.power)};
+                f.falls = false;
+                flying.push_back(f);
+            }
+        }
         for (const FlungBody& b : flung_->bodies()) {
             if (b.held || b.vx * b.vx + b.vy * b.vy < kWarnThrownSpeed * kWarnThrownSpeed) {
                 continue;
@@ -259,7 +275,7 @@ void Sim::writeSpells(Snapshot& out) const {
         const int done = bolt ? c.since : c.step;
         view.phaseT = c.phase == SpellPhase::Hands ? 0.0f : std::clamp(static_cast<float>(done) / static_cast<float>(whole), 0.0f, 1.0f);
         view.secondsLeft = static_cast<float>(std::max(0, whole - done)) / kSpellSimSteps;
-        const bool holds = a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt;
+        const bool holds = a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt || a->kind == AbilityKind::Shadowbolt;
         view.ball = !holds || c.phase == SpellPhase::Hands ? 0.0f : spells_->ballOf(*n, c.power);
         view.shot = c.shot;
         if (a->kind == AbilityKind::Knell && c.phase == SpellPhase::Throw) {
@@ -369,6 +385,8 @@ void Sim::writeSpells(Snapshot& out) const {
     out.rooted = roots_->rooted();
     out.blizzards = blizzards_->storms();
     out.chilled = blizzards_->chilled();
+    out.novas = nova_->rings();
+    out.frozenFeet = nova_->feet();
     out.screams.clear();
     for (const DreadWave& w : dread_->waves()) {
         const AbilityDef* a = abilities_->find(w.ability);

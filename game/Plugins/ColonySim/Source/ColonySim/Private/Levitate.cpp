@@ -1,4 +1,5 @@
 // Flight, the spell (docs/design/abilities.md "Flight").
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Levitate.h"
 
 #include "ColonySim/Abilities.h"
@@ -231,6 +232,10 @@ bool LevitateSystem::canRise(Entity pawn, std::string& why) const {
     }
     if (reg.any_of<Rider, Mount, Held, Thrown, KnockedDown>(pawn) || aloftNow(reg, pawn)) {
         why = "something else carries them";
+        return false;
+    }
+    if (reg.all_of<FeetHeld>(pawn)) {
+        why = "their feet are frozen to the ground";
         return false;
     }
     if (parkour_.busy(pawn)) {

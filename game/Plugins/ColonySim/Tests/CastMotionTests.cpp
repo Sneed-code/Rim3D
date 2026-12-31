@@ -19,7 +19,7 @@ using colony::arm::sub;
 namespace {
 
 constexpr float kCastFrame = 1.0f / 60.0f;
-constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush, Kind::Halt, Kind::Roots, Kind::Bound, Kind::Haul, Kind::Scream, Kind::Blizzard, Kind::Braced};
+constexpr Kind kCastKinds[] = {Kind::Fire, Kind::Storm, Kind::Mind, Kind::Frost, Kind::Knell, Kind::Bolt, Kind::Maw, Kind::Blink, Kind::Chain, Kind::Rise, Kind::Crush, Kind::Halt, Kind::Roots, Kind::Bound, Kind::Haul, Kind::Scream, Kind::Blizzard, Kind::Braced, Kind::Nova};
 
 // The spells' own courses. 1.5 s to full and a throw of a third of a second; two seconds to the strike; half a second's hold, then drawn back.
 Input castCourse(Kind kind, double t) {
@@ -53,6 +53,10 @@ Input castCourse(Kind kind, double t) {
         in.power = static_cast<float>(std::min(1.0, t / 0.9));
         in.swing = t > 0.9 ? static_cast<float>((t - 0.9) / 0.4) : -1.0f;
         in.on = t < 1.3;
+    } else if (kind == Kind::Nova) {
+        in.power = static_cast<float>(std::min(1.0, t / 0.45));
+        in.swing = t > 0.45 ? static_cast<float>((t - 0.45) / 0.467) : -1.0f;
+        in.on = t < 0.917;
     } else if (kind == Kind::Haul || kind == Kind::Blizzard) {
         in.power = static_cast<float>(std::min(1.0, t));
         in.swing = t > 1.0 ? static_cast<float>((t - 1.0) / 0.47) : -1.0f;

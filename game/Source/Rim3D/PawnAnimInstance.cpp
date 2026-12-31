@@ -71,6 +71,13 @@ namespace
 	constexpr float PawnStandStepTimeFast = 0.17f;
 	constexpr float PawnStandStepLift = 5.0f;
 	constexpr float PawnStandTwistMax = 40.0f;
+	// Feet frozen to the ground: how far the body turns over them (hips and waist together), how fast that room comes and goes
+	// (degrees a second), how fast a foot caught in the air comes down and the hips come over the feet (per second), and the share
+	// of a leg the hips sink at most.
+	constexpr float PawnStuckTwistMax = 75.0f;
+	constexpr float PawnStuckTwistRate = 140.0f;
+	constexpr float PawnStuckRate = 14.0f;
+	constexpr double PawnStuckDrop = 0.22;
 	// Turning faster than steps can follow (degrees a second, smoothed), the feet let go and pivot round with the body on
 	// the spot, the way a person spins on the balls of the feet, instead of being held while the hips wring the legs
 	// round; they take hold again once the turn has slowed below PawnStandPivotEnd for PawnStandPivotSettle seconds.
@@ -666,6 +673,11 @@ private:
 	 *  (actor yaw, degrees), each foot's place (world), and the step under way (the foot, its time, where from, the
 	 *  feet's yaw then, and whether it is the first of the two). */
 	bool bWantFootLock = false;
+	/** Frozen to the ground (FSimPawnAnimInputs::bFeetStuck), the twist allowed now, and how far the hips are kept from where the
+	 *  animation has them so that both legs reach (world). */
+	bool bStuck = false;
+	float TwistMost = PawnStandTwistMax;
+	FVector StuckShift = FVector::ZeroVector;
 	/** The fight's feet (docs/design/melee-feet.md): wanted (set in the update; the rule itself is Plant above), and where the ankles
 	 *  were drawn last (world), which it takes hold from. */
 	bool bWantPlant = false;
@@ -2001,14 +2013,16 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 	}
 
 	// Standing feet and turns are worked out in Evaluate, where the feet are known.
-	bWantFootLock = Proxy->bStandingIdleNow && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
-	bWantPlant = In.bPlantFeet;
+	bStuck = In.bFeetStuck && !In.bTeleported;
+	TwistMost = FMath::FInterpConstantTo(TwistMost, bStuck ? PawnStuckTwistMax : PawnStandTwistMax, DeltaTime, PawnStuckTwistRate);
+	bWantFootLock = bStuck || (Proxy->bStandingIdleNow && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting);
+	bWantPlant = In.bPlantFeet && !bStuck;
 	if (In.bTeleported)
 	{
 		Plant.forget();
 		bAnkleShown = false;
 	}
-	bWantWalkLock = In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
+	bWantWalkLock = !bStuck && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
 
 	// The springs, in steps short enough to stay steady on a slow frame.
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(DeltaTime / PawnKickStep), 1, 30);
@@ -2043,6 +2057,17 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 	}
 	WobbleDegrees = FMath::RadiansToDegrees(Most);
 	MaxWobbleDegrees = FMath::Max(MaxWobbleDegrees, WobbleDegrees);
+}
+
+/** Where a bone is on the body standing in its rest pose, soles on the ground (mesh space). */
+static FVector PawnRestPlace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
+{
+	FTransform At = FTransform::Identity;
+	for (FCompactPoseBoneIndex It = Bone; It.GetInt() != INDEX_NONE; It = Pose.GetParentBoneIndex(It))
+	{
+		At = At * Pose.GetRefPose(It);
+	}
+	return At.GetLocation();
 }
 
 void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
@@ -2292,7 +2317,7 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	// How much the standing hold shows: eased, so neither taking hold nor letting go starts or stops a foot at once.
 	float HoldShow = bFootLocked ? PawnSmooth(FootLockWeight) : 0.0f;
 	bool bWant = bWantFootLock && bLegs;
-	if (bFootLocked && FVector::Dist2D(ToWorld.GetLocation(), FootLockCentre) > PawnFootLockDrift)
+	if (bFootLocked && !bStuck && FVector::Dist2D(ToWorld.GetLocation(), FootLockCentre) > PawnFootLockDrift)
 	{
 		bWant = false;  // the body has crept off its spot without the walk taking over: let go, take hold again after
 	}
@@ -2304,8 +2329,8 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		{
 			FootPlant[Side] = bFootLocked ? FMath::Lerp(Shown[Side], FootPlant[Side], static_cast<double>(HoldShow)) : Shown[Side];
 		}
-		FeetYaw = bFootLocked ? FRotator::NormalizeAxis(BodyYaw - FMath::Clamp(FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw), -PawnStandTwistMax,
-			PawnStandTwistMax) * HoldShow) : BodyYaw;
+		FeetYaw = bFootLocked ? FRotator::NormalizeAxis(BodyYaw - FMath::Clamp(FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw), -TwistMost,
+			TwistMost) * HoldShow) : BodyYaw;
 		bFootLocked = true;
 		FootLockWeight = 1.0f;
 		FootLockCentre = ToWorld.GetLocation();
@@ -2328,7 +2353,18 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	{
 		StepLength = FMath::Lerp(PawnStandStepTime, PawnStandStepTimeFast, FMath::Clamp(TurnRate / PawnStandPivotStart, 0.0f, 1.0f));
 	}
-	if (bFootLocked && bWant)
+	if (bFootLocked && bStuck)
+	{
+		// Caught in the middle of a stride: down to the ground there, and no step ever.
+		StepFoot = INDEX_NONE;
+		bSecondStepDue = false;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const double Flat = ToWorld.TransformPosition(FVector(0.0, 0.0, PawnRestPlace(Pose, Foot[Side]).Z)).Z;
+			FootPlant[Side].Z = FMath::FInterpTo(FootPlant[Side].Z, Flat, Dt, PawnStuckRate);
+		}
+	}
+	else if (bFootLocked && bWant)
 	{
 		float Off = FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw);
 		if (StepFoot == INDEX_NONE)
@@ -2389,14 +2425,14 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		}
 		// Never more twist than the waist has.
 		Off = FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw);
-		if (FMath::Abs(Off) > PawnStandTwistMax)
+		if (FMath::Abs(Off) > TwistMost)
 		{
-			FeetYaw = FRotator::NormalizeAxis(BodyYaw - FMath::Sign(Off) * PawnStandTwistMax);
+			FeetYaw = FRotator::NormalizeAxis(BodyYaw - FMath::Sign(Off) * TwistMost);
 		}
 	}
 	// Leaving, the body may turn away fast while the hold fades: the twist stays within the waist's reach then too.
 	HoldShow = bFootLocked ? PawnSmooth(FootLockWeight) : 0.0f;
-	const float Twist = bFootLocked ? FMath::Clamp(FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw), -PawnStandTwistMax, PawnStandTwistMax) * HoldShow : 0.0f;
+	const float Twist = bFootLocked ? FMath::Clamp(FMath::FindDeltaAngleDegrees(FeetYaw, BodyYaw), -TwistMost, TwistMost) * HoldShow : 0.0f;
 	TwistDegrees = Twist;
 	MaxTwistDegrees = FMath::Max(MaxTwistDegrees, FMath::Abs(Twist));
 	FootHold = bFootLocked ? FootLockWeight : 0.0f;
@@ -2415,6 +2451,37 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		{
 			TwistAt[i] = FQuat(FVector::ZAxisVector, Radians * PawnTwistShare[i]);
 		}
+	}
+
+	// Frozen to the ground, a clip that carries the body off (a lunge, a stagger) only takes the hips as far as both legs reach.
+	if (bLegs && (bStuck || !StuckShift.IsNearlyZero(0.05)))
+	{
+		FVector Need = FVector::ZeroVector;
+		if (bStuck && bFootLocked)
+		{
+			double Sink = 0.0;
+			for (int32 Pass = 0; Pass < 3; ++Pass)
+			{
+				for (int32 Side = 0; Side < 2; ++Side)
+				{
+					const FVector Hip = ToWorld.TransformPosition(PawnBonePlace(Pose, Thigh[Side])) + Need;
+					const double Leg = 0.985 * (FVector::Dist(PawnBonePlace(Pose, Thigh[Side]), PawnBonePlace(Pose, Calf[Side])) + FVector::Dist(PawnBonePlace(Pose, Calf[Side]), PawnBonePlace(Pose, Foot[Side])));
+					const FVector Down = FootPlant[Side] - Hip;
+					const double High = FMath::Max(0.0, -Down.Z - PawnStuckDrop * Leg);
+					const double Most = FMath::Sqrt(FMath::Max(0.0, Leg * Leg - High * High));
+					const double Far = Down.Size2D();
+					if (Far > Most && Far > 1.0)
+					{
+						Need += FVector(Down.X, Down.Y, 0.0) * ((Far - Most) / Far);
+					}
+					const double Reach = FMath::Sqrt(FMath::Max(0.0, Leg * Leg - FMath::Square(FMath::Min(Far, Most))));
+					Sink = FMath::Max(Sink, FMath::Min(-Down.Z - Reach, PawnStuckDrop * Leg));
+				}
+			}
+			Need.Z = -Sink;
+		}
+		StuckShift = FMath::VInterpTo(StuckShift, Need, Dt, bStuck ? 2.0f * PawnStuckRate : 0.6f * PawnStuckRate);
+		Pose[Pelvis].AddToTranslation(PawnParentRotation(Pose, Pelvis).UnrotateVector(ToWorld.InverseTransformVector(StuckShift)));
 	}
 
 	// Parents before children: each turn is about the bone's own joint, on top of the turns above it.
@@ -2549,17 +2616,6 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	{
 		AnkleShown[Side] = ToWorld.TransformPosition(PawnBonePlace(Pose, Foot[Side]));
 	}
-}
-
-/** Where a bone is on the body standing in its rest pose, soles on the ground (mesh space). */
-static FVector PawnRestPlace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
-{
-	FTransform At = FTransform::Identity;
-	for (FCompactPoseBoneIndex It = Bone; It.GetInt() != INDEX_NONE; It = Pose.GetParentBoneIndex(It))
-	{
-		At = At * Pose.GetRefPose(It);
-	}
-	return At.GetLocation();
 }
 
 void FSimPawnHitLayerNode::PlantFight(FCompactPose& Pose, const FTransform& ToWorld, float Dt)
