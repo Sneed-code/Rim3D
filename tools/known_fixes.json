@@ -35,5 +35,5 @@
   {"lesson": 93, "what": "the feasts test opened its tab in the same frame as the new game, and the hud closed it at once", "file": "game/Source/Rim3D/SmokeTestFeasts.cpp", "has": "TEXT(\"feasts_camp\")"},
   {"lesson": 94, "what": "the sky reset the view's history without waiting for the renderer and the game crashed (looking down into the insect lair); it also took one long frame or an eye still easing for a stuck one", "file": "game/Source/Rim3D/SkySubsystem.cpp", "has": "SkyExposureMovingEV"},
   {"lesson": 95, "what": "a trade caravan's animals were made on the map's outermost metre, which on some maps nobody can stand on: they never came and the whole load was given up for lost", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/Convoys.cpp", "has": "it comes a step further in"},
-  {"lesson": 96, "what": "the rest test sent the main character to bed, who never tires: no wings packed in bed, the test could never pass (read in the cloud, before any PC test)", "file": "game/Source/Rim3D/SmokeTestRest.cpp", "has": "the main character never tires"}
+  {"lesson": 96, "what": "the rest test sent the main character to bed, who never tires: no wings packed in bed, the test could never pass (read in the cloud, before any PC test)", "file": "game/Source/Rim3D/SmokeTestRest.cpp", "has": "the main character never tires", "if": "rest_sleep"}
 ]
