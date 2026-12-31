@@ -604,6 +604,7 @@ void WaveSystem::warn(std::vector<GrenadeDanger>& out) const {
         d.thrower = w.caster;
         d.charged = true;
         d.mustSee = true;
+        d.rushes = true;
         d.level = w.level;
         d.radius = 0.5f * n->shape.wide;
         d.age = w.age + 8;

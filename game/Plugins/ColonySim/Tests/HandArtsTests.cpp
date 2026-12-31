@@ -19,6 +19,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Thrown.h"
 
 #include <doctest.h>
@@ -380,30 +381,37 @@ TEST_CASE("guard: stops blows and blasts before it, and roots round the legs don
 }
 
 TEST_CASE("guard: a frost nova and a crushing wave from the front stop at it, from behind they don't") {
-    const auto after = [](bool front, bool wave) {
+    const auto after = [](bool front, bool wave, bool own = false) {
         HandArts s;
         s.sim->spares().friends = false;
         const float px = front ? 46.5f : 34.5f;
         const Entity by = s.foe(px, 40.5f);
         s.send(AbilityAction::Cast, "Guard", 60.0f, 40.5f);
-        s.steps(4);
+        s.steps(8);
         CHECK(s.sim->martial().guarding(s.hero));
+        if (own) {
+            s.sim->submit(ControlPawnCommand{s.hero});  // the player holds it where it is
+            s.steps(1);
+        }
         if (wave) {
             CHECK(s.sim->waves().start(by, "CrushingWave", px, 40.5f, front ? -1.0f : 1.0f, 0.0f, 0) != 0);
         } else {
             CHECK(s.sim->nova().burst(by, "FrostNova", px, 40.5f, 0, 9) != 0);
         }
         bool caught = false;
-        for (int i = 0; i < 30 && s.sim->martial().guarding(s.hero); ++i) {
+        int held = 0;
+        for (; held < 60 && s.sim->martial().guarding(s.hero); ++held) {
             s.steps(1);
             caught = caught || s.reg().any_of<FeetHeld, Thrown, KnockedDown>(s.hero) || std::abs(s.x(s.hero) - 40.5f) > 0.5f;
         }
-        return caught;
+        CHECK((!wave || s.sim->waves().wetOf(s.hero) > 0.0f));  // it did reach them
+        return caught || held < 25;  // (thrown off their feet they guard no more)
     };
     CHECK_FALSE(after(true, false));
     CHECK(after(false, false));
     CHECK_FALSE(after(true, true));
-    CHECK(after(false, true));
+    CHECK(after(false, true, true));
+    CHECK_FALSE(after(false, true));  // left to themselves they see it come and turn round to it
 }
 
 TEST_CASE("guard sense: held fast, beset or about to be hit hard, and the way it turns") {

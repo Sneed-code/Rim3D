@@ -202,7 +202,7 @@ void Sim::guardStep() {
         for (GuardWatch& w : watch) {
             const float far = std::hypot(d.x - w.x, d.y - w.y);
             if (d.thrower != w.pawn && d.level == w.level && far < d.radius) {
-                guardAdd(w, d.x, d.y, kGuardBlast * (1.0f - 0.6f * far / std::max(0.1f, d.radius)), static_cast<float>(d.stepsToBlast) / kGuardSteps, d.thrower, true);
+                guardAdd(w, d.rushes ? d.seeX : d.x, d.rushes ? d.seeY : d.y, kGuardBlast * (1.0f - 0.6f * far / std::max(0.1f, d.radius)), static_cast<float>(d.stepsToBlast) / kGuardSteps, d.thrower, true);
             }
         }
     }

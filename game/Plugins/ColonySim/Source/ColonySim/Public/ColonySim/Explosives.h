@@ -107,6 +107,7 @@ struct GrenadeDanger {
     float seeX = 0.0f;
     float seeY = 0.0f;
     float seeZ = 0.0f;
+    bool rushes = false;    // it comes running from (seeX, seeY) over the spot (a wave, a shockwave): a guard is held that way, not at the spot
 };
 
 // Somebody who isn't fighting, on the way out of a charged attack's reach: its work waits. Saved.

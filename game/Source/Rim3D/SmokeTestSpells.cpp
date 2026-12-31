@@ -1457,6 +1457,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 					State->Held = View.id;
 				}
 			}
+			Bridge()->Submit(colony::SetFactionCommand{State->Held, 2});  // friends are spared
 			SpellSmokeHold(Bridge(), State->Held, 60);
 			Spells()->CastForTest(bNova ? 31 : 30, FVector(State->FeetAt.X, State->FeetAt.Y, Me->z + 1.2));
 			if (!bNova)
@@ -1521,6 +1522,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 				{
 					if (View.category == colony::ThingCategory::Pawn && View.id != State->Me && !View.dead && FVector2D::Distance(FVector2D(FMath::FloorToInt32(Me->x) + 10.5, FMath::FloorToInt32(Me->y) + 0.5), FVector2D(View.x, View.y)) < 1.0)
 					{
+						Bridge()->Submit(colony::SetFactionCommand{View.id, 2});  // friends are spared
 						SpellSmokeHold(Bridge(), View.id, 90);  // or they run clear of it
 					}
 				}

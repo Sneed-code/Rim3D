@@ -1,0 +1,34 @@
+commit c1b2999de4ef7c58eeb03955c496dbece2174fe6
+The new phases of the smoke spells, their sim half played in the cloud with this pack's data and its own sim library, 12-31 evening (sim-halves/spells8.cpp).
+First run: the targets of shadowbolt, frost nova and wave belonged to the colony and were spared: nothing would have been seen. The smoke makes them raiders now and holds them.
+seed 42
+ shadowbolt: target 1, thrown 28, burst 46, spell events 6, hurt 1
+ frost nova: target 1, ring at 32, feet held 154 of 190 steps, me downed 0
+ wave: target 1, rose at 35, water till 289 of 290, target swept 4.4 m, me moved 0.00, wet 18 of 18 cells
+ Dash: target 1, begins 0, 27 steps, struck 1
+ HeroicLeap: target 1, begins 0, 44 steps, struck 1
+ Whirlwind: target 1, begins 0, 106 steps, struck 1
+ SteelWindStrike: target 1, begins 0, 51 steps, struck 1
+ Flurry: target 1, begins 0, 51 steps, struck 1
+ Guard: target 1, begins 0, 73 steps, struck 1, shots 60, events 3, me hurt 0
+seed 7
+ shadowbolt: target 1, thrown 28, burst 46, spell events 6, hurt 1
+ frost nova: target 1, ring at 32, feet held 154 of 190 steps, me downed 0
+ wave: target 1, rose at 35, water till 289 of 290, target swept 1.4 m, me moved 0.00, wet 18 of 18 cells
+ Dash: target 1, begins 0, 27 steps, struck 1
+ HeroicLeap: target 1, begins 0, 44 steps, struck 1
+ Whirlwind: target 1, begins 0, 106 steps, struck 1
+ SteelWindStrike: target 1, begins 0, 44 steps, struck 1
+ Flurry: target 1, begins 0, 57 steps, struck 1
+ Guard: target 1, begins 0, 73 steps, struck 1, shots 14, events 8, me hurt 0
+seed 11
+ shadowbolt: target 1, thrown 28, burst 46, spell events 6, hurt 1
+ frost nova: target 1, ring at 32, feet held 154 of 190 steps, me downed 0
+ wave: target 1, rose at 35, water till 289 of 290, target swept 0.0 m, me moved 0.00, wet 18 of 18 cells
+ Dash: target 1, begins 0, 27 steps, struck 1
+ HeroicLeap: target 1, begins 0, 44 steps, struck 1
+ Whirlwind: target 1, begins 0, 106 steps, struck 1
+ SteelWindStrike: target 1, begins 0, 52 steps, struck 1
+ Flurry: target 1, begins 0, 54 steps, struck 1
+ Guard: target 1, begins 0, 73 steps, struck 1, shots 22, events 8, me hurt 0
+exit 0

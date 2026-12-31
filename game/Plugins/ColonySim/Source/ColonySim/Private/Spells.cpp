@@ -1337,6 +1337,7 @@ void SpellSystem::warn(std::vector<GrenadeDanger>& out) const {
                 out.push_back(d);
                 continue;
             }
+            d.rushes = true;
             const bool wave = a->kind == AbilityKind::Wave;
             const float reach = std::min(n->reach, wave ? 16.0f : 12.0f);  // farther off a shockwave only shoves
             d.radius = wave ? 0.5f * n->wide : reach * 0.3f;

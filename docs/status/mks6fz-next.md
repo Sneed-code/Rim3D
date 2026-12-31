@@ -16,6 +16,9 @@ Nobody starts a move in the middle of an execution. Frozen feet: no flurry, dash
 and "breaks" mean different things for these spells, so they have names of their own there (`Guard/least` and so on).
 The wave's and the flurry's sounds were not in `assets/pc_files.txt` and not watched by their art step: both added, and a test says so from now on.
 
+**Found by playing it in the cloud:** the AI turned its guard towards the spot a wave or shockwave would run over, so its back was to the water: it looks to where
+it comes from now (`GrenadeDanger::rushes`). In the smoke the targets of shadowbolt, frost nova and wave belonged to the colony and were spared: raiders now, who hold still.
+
 **PC files:** `ofs4t2/Spell_Sounds_Wave.tar.gz` and `y1j3te/sounds/Martial_Sounds_1.tar.gz` into Rim3D_Codex\_backlog; `Mocap/clean/Flurry`.
 **Art steps:** belt-art, spell-art, mind-art, blizzard-art, wave-art, astra-gun-sounds, and the one that takes in `assets/animations.json`.
 **Smokes to add by hand:** `spells melee gore hud executions`
