@@ -662,6 +662,17 @@ TEST_CASE("Convoys: the developer menu calls goods wagons onto any map") {
     sim.step();
     CONVOY_NEED(!sim.convoys().state().convoys.empty());
     const uint32_t id = sim.convoys().state().convoys.front().visit;
+    // The outermost metre of this map can't be walked on. The animal was to be made there, wasn't, and its whole load
+    // was given up for lost (found by the smoke `convoys`, 2026-12-31).
+    for (int i = 0; i < 300; ++i) {
+        sim.step();
+    }
+    CONVOY_NEED(sim.convoys().find(id) != nullptr);
+    float x = 0.0f;
+    float y = 0.0f;
+    CHECK(sim.convoys().carrierAt(*sim.convoys().find(id), 0, x, y));
+    CHECK(sim.convoys().find(id)->carriers.front().loaded);
+    CHECK(sim.convoys().find(id)->freight != 0);
     int steps = 0;
     for (; steps < 60000 && sim.convoys().find(id) != nullptr; ++steps) {
         sim.step();
