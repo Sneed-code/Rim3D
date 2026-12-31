@@ -95,6 +95,7 @@ private:
 		FVector At = FVector::ZeroVector;
 		float Kelvin = 2700.0f;
 		float Lumens = 800.0f;
+		FLinearColor Colour = FLinearColor::White;  // a neon sign's; everything else has its temperature
 		int32 Beyond = -1;  // in Beyonds, when it stands on a neighbour's tile
 		bool bIndoors = false;  // burns by day too: no sun gets to the back of a shop
 	};

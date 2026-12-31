@@ -67,6 +67,13 @@ def old_material(m, slot, b, night):
     r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = (*[.7 * v for v in col], 1), (*[min(1, 1.15 * v) for v in col], 1)
     links.new(r.outputs[0], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value = row.get("rough", .7) or .7, row.get("metal", 0) or 0
+    if row["kind"] == "ground" and night:  # damp, with puddles, as the game's streets are
+        wet = nodes.new("ShaderNodeMapRange")
+        pools = nodes.new("ShaderNodeTexNoise"); pools.inputs["Scale"].default_value = .4
+        links.new(geo.outputs["Position"], pools.inputs["Vector"]); links.new(pools.outputs[0], wet.inputs[0])
+        for k, v in enumerate((.44, .54, .32, .04)):
+            wet.inputs[k + 1].default_value = v
+        links.new(wet.outputs[0], b.inputs["Roughness"])
     return True
 
 
@@ -107,6 +114,19 @@ def material(slot):
         nm = nodes.new("ShaderNodeNormalMap")
         links.new(nor.outputs[0], nm.inputs["Color"])
         links.new(nm.outputs[0], b.inputs["Normal"])
+    elif slot == "LITWIN" and not a.day:
+        # The city's own room behind the glass, dealt by the copy.
+        import sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import materials
+        bpy.data.materials.remove(m)
+        materials.lit_window("LITWIN", 3.2)
+        m = bpy.data.materials["LITWIN"]
+        m.name = "@LITWIN"
+        for q in m.node_tree.nodes:
+            if q.type == "ATTRIBUTE" and q.attribute_type == "INSTANCER":
+                q.attribute_type = "OBJECT"
+        return m
     elif slot == "LITWIN":
         # A room behind the pane: some dark, some lit warm or cool, brighter towards its ceiling, furniture as blurred shapes.
         uv, info = nodes.new("ShaderNodeUVMap"), nodes.new("ShaderNodeObjectInfo")
@@ -245,11 +265,12 @@ for key, rows in place["pieces"].items():
             missing[name] = missing.get(name, 0) + 1
             break
         if name.startswith(("NC_Screen", "NC_GlassMedia")) and a.screens:
-            parts = advert(name, parts, int(abs(r[0] * 7 + r[1] * 3 + r[2])))
+            parts = advert(name, parts, random.Random("%s %.1f %.1f %.1f" % (name, *r[:3])).randrange(1 << 20))
         for data, own in parts:
             o = bpy.data.objects.new(name, data)
             o.rotation_euler = (math.radians(r[5]), math.radians(r[4]), math.radians(r[3]))
             o.location, o.scale = (r[0], r[1], r[2]), (r[6], r[7], r[8])
+            o["seed"], o["style"], o["lit"], o["tone"], o["wear"] = (float(v) for v in r[9:14])
             bpy.context.view_layer.update() if False else None
             scene.collection.objects.link(o)
             count += 1
@@ -279,8 +300,8 @@ if not a.day:
     near = sorted(place["lights"], key=lambda l: (Vector(l[:3]) - eye).length)[:70]
     for l in near:
         q = bpy.data.lights.new("l", "POINT")
-        q.energy, q.shadow_soft_size = l[4] * 2.2, 0.25
-        q.color = random.choice([(1, .1, .5), (.1, .8, 1), (1, .5, .15), (.5, .2, 1)]) if l[5] == "sign" else (.75, .88, 1) if l[5] == "tube" else (1, .68, .38)
+        q.energy, q.shadow_soft_size = l[4] * (6.0 if l[5] == "neon" else 2.2), 0.25
+        q.color = [(1, .1, .45), (1, .38, .06), (.1, .85, 1), (.5, .14, 1), (1, .08, .06)][min(4, max(0, int((l[3] - 3000) / 1000)))] if l[5] == "neon" else (.75, .88, 1) if l[5] == "tube" else (1, .68, .38)
         o = bpy.data.objects.new("l", q); o.location = l[:3]; scene.collection.objects.link(o)
 
 w = bpy.data.worlds.new("w"); scene.world = w; w.use_nodes = True
@@ -289,7 +310,7 @@ if a.day:
     sky = w.node_tree.nodes.new("ShaderNodeTexSky"); sky.sun_elevation = math.radians(42); sky.sun_rotation = 0.8
     w.node_tree.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 0.12
 else:
-    bg.inputs[0].default_value, bg.inputs[1].default_value = (.018, .03, .055, 1), 1.0
+    bg.inputs[0].default_value, bg.inputs[1].default_value = (.02, .022, .05, 1), .8
 cam = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cam); scene.collection.objects.link(co)
 co.location, co.rotation_euler = eye, look.to_track_quat("-Z", "Y").to_euler()
 cam.angle, cam.clip_end = math.radians(a.fov), 3000
@@ -300,7 +321,7 @@ c.device, c.samples, c.use_denoising, c.max_bounces, c.transparent_max_bounces, 
 c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
 scene.render.threads_mode, scene.render.threads = "FIXED", a.threads
 scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.size.split("x"))
-scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.0 if a.day else 1.2
+scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = 0.0 if a.day else 1.45
 # Haze that grows with distance, and glow round what is bright.
 scene.view_layers[0].use_pass_mist = True
 scene.world.mist_settings.start, scene.world.mist_settings.depth = 15, 420

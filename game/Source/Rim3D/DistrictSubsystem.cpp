@@ -492,6 +492,13 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		Lamp.Beyond = Beyond;
 		Lamp.Kelvin = L.kelvin;
 		Lamp.bIndoors = L.kind == "indoor";
+		if (L.kind == "neon")
+		{
+			// The rules deal a neon sign 3000 to 8000 K at random: here that picks one of the colours the signs burn in.
+			static const FLinearColor Neon[] = {{1.0f, 0.1f, 0.45f}, {1.0f, 0.38f, 0.06f}, {0.1f, 0.85f, 1.0f}, {0.5f, 0.14f, 1.0f}, {1.0f, 0.08f, 0.06f}};
+			Lamp.Colour = Neon[FMath::Clamp(FMath::FloorToInt32((L.kelvin - 3000.0f) / 1000.0f), 0, 4)];
+			Lamp.Kelvin = 6500.0f;
+		}
 		Lamp.Lumens = L.watts * 60.0f;  // the rules give an old bulb's watts scaled up; to be tuned in the first picture
 	}
 	Stats.People += static_cast<int32>(Out.people.size());
@@ -543,6 +550,7 @@ void UDistrictSubsystem::Tick(float DeltaTime)
 	{
 		Lights[I]->SetWorldLocation(Lamps[I].At);
 		Lights[I]->SetTemperature(Lamps[I].Kelvin);
+		Lights[I]->SetLightColor(Lamps[I].Colour);
 		Lights[I]->SetIntensity(Lamps[I].Lumens * (Lamps[I].bIndoors ? 1.0f : Night));
 	}
 	Stats.LitLamps = Lights.Num();
