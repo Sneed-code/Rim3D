@@ -1,7 +1,6 @@
 // Smoke test `joinedwalk` (docs/design/joined-world.md): the player's own colonist runs over the line onto the next tile of one
-// connected world and back. (The ride on a train out of Thalassa over the next line comes with the frontier pack: until its new railway
-// is in, city buildings stand on the line and every train stops short of them.) Nothing may jump or stop: it notes the longest frame
-// round each crossing beside the usual one, and the log names what took it ("stat dumphitches").
+// connected world and back, then takes the train out of Thalassa over the next line. Nothing may jump or stop: it notes the longest
+// frame round each crossing beside the usual one, and the log names what took it ("stat dumphitches").
 #include "SmokeTest.h"
 
 #include "AnimalSubsystem.h"
@@ -408,6 +407,132 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		Phase.Setup = [=]() { Run(State->Yaw + 180.0f); };
 		Phase.OnFrame = Watch;
 		Phase.Verify = [=]() { Judge(TEXT("joinedwalk_home"), -1); };
+		Phases.Add(MoveTemp(Phase));
+	}
+	// 5. On the train out of Thalassa, with the next line a few seconds ahead.
+	{
+		FPhase Phase;
+		Phase.Name = TEXT("joinedwalk_train");
+		Phase.WarmupSeconds = 15.0f;
+		Phase.MeasureSeconds = 1.0f;
+		Phase.Setup = [=, this]()
+		{
+			USimSubsystem* const B = Bridge();
+			UColonyHudSubsystem* const Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+			const int32 City = colony::cityTile(*B->GetColonySim()->world(), B->GetColonySim()->defs());
+			Hud->ToggleDevOption(true);
+			Hud->ToggleDevOption(false);
+			if (City < 0 || !Hud->DevTravelTo(City))
+			{
+				Fail(TEXT("joinedwalk_train: no city, or the travel was refused"));
+				return;
+			}
+			B->StepOnce();
+			// Wait for a train that leaves the city to stand at the platform.
+			colony::TrainSeat Door;
+			std::uint32_t Craft = 0;
+			for (int32 I = 0; I < 20000 && Craft == 0; ++I)
+			{
+				B->StepOnce();
+				const colony::TrainSystem* const Trains = B->GetSim()->trains();
+				if (!Trains)
+				{
+					break;
+				}
+				for (const colony::TrainView& Train : Trains->trains())
+				{
+					if (Train.standing && Train.outward && Trains->seatAt(colony::TrainSystem::craftOf(Train), 14, Door))
+					{
+						Craft = colony::TrainSystem::craftOf(Train);
+					}
+				}
+			}
+			const colony::Entity Me = Prot()->FindProtagonist();
+			if (Craft == 0 || Me == colony::kNoEntity)
+			{
+				Fail(TEXT("joinedwalk_train: no train came, or nobody is there to take it"));
+				return;
+			}
+			colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetSim());
+			Sim->jobs().interrupt(Me, "test");
+			colony::Position& At = Sim->things().registry().get<colony::Position>(Me);
+			At.x = Door.pose.x - Door.pose.dirY * 2.6f;
+			At.y = Door.pose.y + Door.pose.dirX * 2.6f;
+			At.level = 0;
+			if (!Prot()->IsDirectMode() && !Prot()->EnterDirectMode(Me))
+			{
+				Fail(TEXT("joinedwalk_train: could not take the colonist in hand"));
+				return;
+			}
+			colony::RideCommand Ride;
+			Ride.pawn = Me;
+			Ride.craft = Craft;
+			B->Submit(Ride);
+			B->StepOnce();
+			if (!B->GetSim()->riding().of(Me))
+			{
+				Fail(TEXT("joinedwalk_train: the colonist did not get on"));
+			}
+			// The game waits while the city is loaded: in slow frames the train would be over the line before the next phase looks.
+			B->SetSpeed(0);
+		};
+		Phase.Verify = []() {};
+		Phases.Add(MoveTemp(Phase));
+	}
+	// 6. Over the line on the train.
+	{
+		FPhase Phase;
+		Phase.Name = TEXT("joinedwalk_train_over");
+		Phase.WarmupSeconds = 0.5f;
+		Phase.MeasureSeconds = 14.0f;
+		Phase.ScreenshotAt = 12.0f;
+		Phase.Setup = [=, this]()
+		{
+			USimSubsystem* const B = Bridge();
+			State->TrainTo = -1;
+			for (int32 I = 0; I < 6000 && State->TrainTo < 0; ++I)
+			{
+				B->StepOnce();
+				const colony::Rider* const On = B->GetSim()->riding().of(Prot()->GetControlled());
+				colony::TrainSeat Seat;
+				if (!On || !B->GetSim()->trains()->seatAt(On->craft, On->seat, Seat))
+				{
+					break;
+				}
+				const colony::RailRoute& Route = B->GetSim()->railway()->routes[static_cast<size_t>(Seat.route)];
+				const float Left = Seat.speed < 0.0f ? Seat.s : Route.length() - Seat.s;
+				const int32 Dir = Seat.speed < 0.0f ? Route.from : Route.to;
+				if (!Seat.standing && Dir >= 0 && Left < 200.0f)
+				{
+					State->TrainTo = B->GetColonySim()->world()->neighbour(B->GetViewedTile(), Dir);
+				}
+			}
+			if (State->TrainTo < 0)
+			{
+				Fail(TEXT("joinedwalk_train_over: the train never came near the line"));
+				return;
+			}
+			B->SetSpeed(1);
+			State->LandGeneration = B->GetLandGeneration();
+			State->HorizonBuilds = Horizon()->GetStats().Builds;
+			State->Pace = 4000.0;
+			State->Frames.Reset();
+			State->Last = 0.0;
+			State->LastTook = 0.0;
+			State->CrossedAt = 0.0;
+			State->SeenTile = B->GetViewedTile();
+			const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			State->Body = Pawns ? Pawns->FindPawn(Prot()->GetControlled()) : nullptr;
+		};
+		Phase.OnFrame = Watch;
+		Phase.Verify = [=, this]()
+		{
+			Judge(TEXT("joinedwalk_train_over"), State->TrainTo);
+			if (!Bridge()->GetSim()->riding().of(Prot()->GetControlled()))
+			{
+				Fail(TEXT("joinedwalk_train_over: the colonist is no longer on the train"));
+			}
+		};
 		Phases.Add(MoveTemp(Phase));
 	}
 }
