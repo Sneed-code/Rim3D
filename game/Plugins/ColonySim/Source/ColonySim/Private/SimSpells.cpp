@@ -1,6 +1,7 @@
 // Spells, the Sim's side (docs/design/abilities.md): what they borrow from the rest of the game, the snapshot, and the one list of
 // charged attacks people can see coming, whoever makes them.
 #include "ColonySim/Abilities.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Explosives.h"
@@ -92,6 +93,9 @@ void Sim::setUpSpells() {
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
         gaze_->warn(out);
+        if (cityDamage_) {
+            cityDamage_->dangers(out);
+        }
         // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
         for (const CycloneStorm& c : cyclones_->storms()) {
             if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {

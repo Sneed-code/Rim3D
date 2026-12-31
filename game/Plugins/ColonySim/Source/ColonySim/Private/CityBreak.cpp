@@ -379,6 +379,12 @@ bool Breaking::ray(const Vec3& a, const Vec3& b, double& t) const {
     return cross(a, b, t, piece);
 }
 
+bool Breaking::over(double x, double y) const {
+    double t = 0.0;
+    int piece = -1;
+    return houseAt(x, y) >= 0 || cross({x, y, 2.4}, {x, y, 0.3}, t, piece);
+}
+
 bool Breaking::hidden(const Vec3& from, const Vec3& to) const {
     const double len = breakLength({to.x - from.x, to.y - from.y, to.z - from.z});
     if (len < 0.8) {

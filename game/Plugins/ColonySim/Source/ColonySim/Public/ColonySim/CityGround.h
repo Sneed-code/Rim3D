@@ -6,12 +6,14 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Arena.h"
+#include "ColonySim/CityBreak.h"
 #include "ColonySim/CityDistrict.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Railway.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -99,6 +101,7 @@ struct CityGround {
     float originY = 0.0f;
     CellPos arrival;       // where the square opens, under the raised road
     float arrivalYaw = 0.0f;
+    std::shared_ptr<district::Breaking> breaking;  // how it breaks (docs/design/city-breaking.md); null when data/city/breaking.json is no good
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
     std::vector<CrowdPlace> homes;   // where those who live in the open homes eat, sit and sleep

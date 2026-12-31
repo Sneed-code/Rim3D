@@ -337,6 +337,8 @@ enum class EventType : uint8_t {
                 // words, `part` 0 called and on its way, 1 it is here, 2 it can't get here, 3 sent away, 4 it is the player's now, 5 it died
     Volcano,    // docs/design/volcano.md: `message` "restless" (`amount` game hours until it erupts), "erupts" (`amount` its power), "waning", "quiet",
                 // "fissure" (the ground cracks open, `amount` metres long), "bomb" (a glowing rock comes down, `amount` its radius), "splash" or "steam"; (x, y, z) where
+    CityBroke,  // something of the big city broke at (x, y, z) (docs/design/city-breaking.md): `message` what it is made of (data/city/breaking.json
+                // "made"), `amount` how wide it flies; "topple" (`amount` metres tall), "falls" (part of a house gives way) or "down" (it lies; `count` hurt)
 };
 
 // What stopped a projectile (ProjectileHit).

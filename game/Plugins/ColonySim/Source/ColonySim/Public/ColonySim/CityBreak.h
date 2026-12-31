@@ -147,6 +147,9 @@ public:
     void set(const Output& city, const PieceBook& book, const Rules& rules, const BreakRules& how);
     bool ready() const { return !pieces_.empty(); }
     const BreakRules& rules() const { return how_; }
+    const PieceBook& book() const { return book_; }
+    // Something of it that takes damage stands over this spot, from the ground to as high as a man reaches.
+    bool over(double x, double y) const;
 
     // The first thing of the city on the way from a to b; `t` its share of the way.
     bool ray(const Vec3& a, const Vec3& b, double& t) const;

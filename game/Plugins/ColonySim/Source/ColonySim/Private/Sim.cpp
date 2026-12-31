@@ -18,6 +18,7 @@
 #include "ColonySim/Sites.h"
 #include "ColonySim/Arena.h"
 #include "ColonySim/CityGround.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/CityLife.h"
 #include "ColonySim/TownChildren.h"
 #include "ColonySim/TransportPods.h"
@@ -1586,6 +1587,20 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     cityLife_ = std::make_unique<CityLife>(*things_, map_, *trade_, *fighters_, *health_, *defs_, time_);
     cityLife_->setEventLog(&events_);
     trade_->setKept([this](Entity pawn) { return cityLife_->kept(pawn); });
+    if (city_ && city_->breaking) {
+        cityDamage_ = std::make_unique<CityDamage>(map_, *things_, *health_, *defs_, city_->breaking, city_->originX, city_->originY);
+        cityDamage_->setEventLog(&events_);
+        CombatSystem::CityHits hits;
+        CityDamage* city = cityDamage_.get();
+        hits.breakable = [city](CellPos c) { return city->breakable(c); };
+        hits.ray = [city](float ax, float ay, float az, float bx, float by, float bz, float& t) { return city->ray(ax, ay, az, bx, by, bz, t); };
+        hits.hit = [city](float x, float y, float z, float dx, float dy, float dz, float amount) { return city->hit(x, y, z, dx, dy, dz, amount); };
+        hits.blast = [city](float x, float y, float z, float radius, float walls, float things, float edge) { city->blast(x, y, z, radius, walls, things, edge); };
+        hits.press = [city](float x, float y, float radius, float pascals, float dirX, float dirY, float low, float high, int most) {
+            return city->press(x, y, radius, pascals, dirX, dirY, low, high, most);
+        };
+        combat_->setCityHits(std::move(hits));
+    }
     if (city_) {
         cityLife_->setCity(*city_);
         arena_->setSpots(city_->arena);
@@ -5424,6 +5439,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         construction_->respawnGeysers();  // a steam geyser comes back where a geothermal plan or generator is gone
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
+    if (cityDamage_) {
+        SimLap lap(profile_, "cityDamage");
+        cityDamage_->step(time_.steps, time_.seconds, roofCollapse_->numbers(), rng_);  // the city's houses come down (city-breaking.md)
+    }
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
     construction_->stepDeferred();  // plans upstairs waiting for their floor (pre-made blueprints)
     { SimLap lap(profile_, "glassHouses"); glassHouses_->step(time_.steps); }  // glass houses: seals, roofs, irrigation (glass-houses.md)
@@ -8291,6 +8310,9 @@ uint64_t Sim::stateHash() const {
     }
     arena_->hashState(h);
     cityLife_->hashState(h);
+    if (cityDamage_) {
+        cityDamage_->hashState(h);
+    }
     quests_->hashState(h);
     ship_->hashState(h);
     starship_->hashState(h);
