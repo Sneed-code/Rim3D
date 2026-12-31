@@ -1321,7 +1321,8 @@ def unit(mat, base=True):
 
 
 def all_pieces():
-    import commons_kit  # these use this module's Mesh
+    import break_kit  # these use this module's Mesh
+    import commons_kit
     import core_kit
     import estate_far
     import street_kit
@@ -1385,7 +1386,7 @@ def all_pieces():
     LEVELLED.update(estate_far.pieces(Mesh))
     p.update(street_kit.PIECES)
     LEVELLED.update(street_kit.PIECES)
-    for more in (stacks_kit, palace_kit, works_kit, shore_kit, room_kit, home_kit):
+    for more in (break_kit, stacks_kit, palace_kit, works_kit, shore_kit, room_kit, home_kit):
         p.update(more.PIECES)
         LEVELLED.update(more.PIECES)
     p.update(slave_market.PIECES)
