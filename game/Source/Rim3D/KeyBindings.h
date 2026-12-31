@@ -159,6 +159,16 @@ namespace Rim3DKeys
 	/** The timed parry, for everybody (sneed 2026-12-29, docs/design/parry.md); on by default. Sent to the sim the same way. */
 	RIM3D_API bool IsParryEnabled();
 	RIM3D_API void SetParryEnabled(bool bEnabled);
+
+	/** Hitstop (sneed 2026-12-31, docs/design/hitstop.md): both fighters stand still for a few hundredths of a second on a solid melee
+	 *  hit; the strength is a share of the rules' times. And the late jump (parkour.md "The late jump"). USimSubsystem sends both to
+	 *  the sim (SetCombatOptionsCommand). */
+	RIM3D_API bool IsHitStopEnabled();
+	RIM3D_API void SetHitStopEnabled(bool bEnabled);
+	RIM3D_API float GetHitStopStrength();
+	RIM3D_API void SetHitStopStrength(float Strength);
+	RIM3D_API bool IsLateJumpEnabled();
+	RIM3D_API void SetLateJumpEnabled(bool bEnabled);
 	RIM3D_API void SetRecoveryTurnLockEnabled(bool bEnabled);
 	// Off by default: a gun keeps the camera free while locked on; on, the camera locks on the focus as with melee.
 	RIM3D_API bool IsRangedFocusCameraEnabled();

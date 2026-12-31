@@ -131,6 +131,10 @@ private:
 	};
 	TMap<uint32, FWaveBody> WaveBodies;
 	void TickWaves(float DeltaTime);
+	/** The light that ripples gather on the bed: the player's setting and the sun's height, to the water when they change. */
+	void TickCaustics();
+	float CausticsShown = -1.0f;
+	float CausticSunShown = -1.0f;
 	void BuildWaveMask(const colony::Map& Map);
 	void StopWaves();
 	int32 WaveTurn = 0;

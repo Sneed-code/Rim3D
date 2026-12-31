@@ -852,6 +852,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return talents_->statAdded(pawn, "darkVision") > 0.0 ||
                (reg.all_of<Fighter, Thing>(pawn) && !reg.any_of<Colonist, Animal>(pawn) && defs_->get(reg.get<Thing>(pawn).def).flag("race.sightless"));
     });
+    movement_->setHeldStill([this](Entity pawn) { return things_->struckStill(pawn); });
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
     // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
     // a tenth of a big fight's cost).
@@ -3071,6 +3072,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (things_->stopped() && standsStill(command)) {
         return;  // time stands still for them
     }
+    if (const auto* step = std::get_if<DirectMoveCommand>(&command); step != nullptr && things_->struckStill(step->pawn)) {
+        return;  // held by a blow for a few steps (hitstop.md); a jump or a roll pressed now starts when it is over
+    }
     // A colonist in a mental break takes no orders: it isn't the player's to command until it is over.
     Entity ordered = kNoEntity;
     if (const auto* draft = std::get_if<DraftCommand>(&command)) {
@@ -3774,6 +3778,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         combat_->setRecoveryTurnLock(options->recoveryTurnLock);
         combat_->setSwingMove(options->swingMove);
         combat_->setParryAllowed(options->parry);
+        combat_->setHitStop(std::isfinite(options->hitStop) ? std::clamp(options->hitStop, 0.0f, 2.0f) : 1.0f);
+        parkour_->setLateJump(options->lateJump);
         return;
     }
     if (const auto* day = std::get_if<SetDayLengthCommand>(&command)) {
@@ -4435,7 +4441,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* jump = std::get_if<JumpCommand>(&command)) {
         if (!things_->exists(jump->pawn) || !things_->registry().all_of<PlayerControl>(jump->pawn)) {
             commandFailed(id, "that pawn isn't under direct control");
-        } else if (const double high = talents_->statFactor(jump->pawn, "jumpHeight"); jump->charge > 0.0f && high > 1.0) {
+        } else if (const double high = talents_->statFactor(jump->pawn, "jumpHeight"); jump->charge > 0.0f && high > 1.0 && !parkour_->canLateJump(jump->pawn)) {
             const PawnGenes* jumpGenes = genesOf(jump->pawn);
             const float height = parkour_->rules().jumpHeightM * (jumpGenes != nullptr ? jumpGenes->effects.jumpHeight : 1.0f) *
                                  (1.0f + static_cast<float>(high - 1.0) * std::clamp(jump->charge, 0.0f, 1.0f));
@@ -4444,7 +4450,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             } else {
                 coverTaker_->leave(jump->pawn);
             }
-        } else if (!parkour_->jump(jump->pawn, error)) {
+        } else if (const PawnGenes* hopGenes = genesOf(jump->pawn);
+                   !parkour_->jump(jump->pawn, error, parkour_->rules().jumpHeightM * (hopGenes != nullptr ? hopGenes->effects.jumpHeight : 1.0f))) {
             commandFailed(id, error);
         } else {
             coverTaker_->leave(jump->pawn);
@@ -5682,6 +5689,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     personaHears();
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
+    stepHitStop();
     if (eventsHeld > 0) {
         events_.erase(events_.begin() + static_cast<std::ptrdiff_t>(eventsBefore), events_.begin() + static_cast<std::ptrdiff_t>(eventsBefore + eventsHeld));
     }
@@ -6939,6 +6947,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 tv.fx = tr->fx;
                 tv.fy = tr->fy;
                 tv.freeHang = tr->freeHang;
+                tv.lateJump = parkour_->canLateJump(entity);
                 view.z = tr->zNow;
             } else if (const Hang* hang = reg.try_get<Hang>(entity)) {
                 view.hang.on = true;
@@ -7433,6 +7442,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 combat_->rollDirection(entity, view.rollDirX, view.rollDirY);
             }
             view.hitProof = combat_->hitProof(entity);
+            view.struckStill = things_->struckStill(entity);
             if (const BodyMotion* motion = things_->registry().try_get<BodyMotion>(entity)) {
                 view.motionClip = motion->clip;
                 view.motionTime = motion->clip.valid() ? motion->time : 0.0f;
@@ -8421,6 +8431,11 @@ uint64_t Sim::stateHash() const {
         for (const Entity e : things_->loosed()) {
             h.add(entt::to_integral(e));
         }
+    }
+    for (const Things::Struck& s : things_->struck()) {
+        h.add(entt::to_integral(s.who));
+        h.add(static_cast<int64_t>(s.left));
+        h.add(static_cast<int64_t>(s.rest));
     }
     // The map's ground is fixed after generation, so its hash is taken once. Its building layer
     // follows from the buildings' footprints, hashed below. Map layers that change in play

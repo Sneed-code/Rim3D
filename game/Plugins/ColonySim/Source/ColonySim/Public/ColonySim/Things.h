@@ -277,6 +277,7 @@ public:
     // and which hasn't struck anything yet. Every system asks still() before it moves somebody on.
     void stopFor(Entity free) {
         stopped_ = true;
+        struck_.clear();
         free_ = free;
         loosed_.clear();
     }
@@ -287,12 +288,53 @@ public:
     }
     bool stopped() const { return stopped_; }
     Entity freed() const { return free_; }
-    bool still(Entity e) const { return stopped_ && (e == kNoEntity || e != free_); }
+    // Out of the running time: stopped for all but one, or a fighter held for the hitstop of a blow.
+    bool still(Entity e) const { return outOfTime(e) || struckStill(e); }
+    bool outOfTime(Entity e) const { return stopped_ && (e == kNoEntity || e != free_); }
+
+    // Hitstop (docs/design/hitstop.md): one body stands still for `left` steps, then isn't stopped again for `rest` more.
+    struct Struck {
+        Entity who = kNoEntity;
+        int left = 0;
+        int rest = 0;
+    };
+    bool struckStill(Entity e) const {
+        return !struck_.empty() && std::any_of(struck_.begin(), struck_.end(), [e](const Struck& s) { return s.who == e && s.left > 0; });
+    }
+    const std::vector<Struck>& struck() const { return struck_; }
+    void setStruck(std::vector<Struck> list) { struck_ = std::move(list); }
+    void holdStill(Entity e, int steps, int rest) {
+        for (Struck& s : struck_) {
+            if (s.who == e) {
+                if (s.left > 0) {
+                    s.left = std::max(s.left, steps);
+                }
+                return;
+            }
+        }
+        struck_.push_back(Struck{e, steps, rest});
+    }
+    // One step of it is over: `held` is called for each who stood still in it.
+    template <typename Held>
+    void stepStruck(Held held) {
+        for (Struck& s : struck_) {
+            if (s.left > 0) {
+                if (registry_.valid(s.who)) {
+                    held(s.who);
+                }
+                --s.left;
+            } else {
+                --s.rest;
+            }
+        }
+        struck_.erase(std::remove_if(struck_.begin(), struck_.end(), [this](const Struck& s) { return !registry_.valid(s.who) || (s.left <= 0 && s.rest <= 0); }),
+                      struck_.end());
+    }
     // The same for what flies or is held up: it goes on when `free` has let it loose.
     bool hangs(Entity e) const { return still(e) && std::find(loosed_.begin(), loosed_.end(), e) == loosed_.end(); }
     // Takes those it stands still for off a list of who moves this step.
     void dropStill(std::vector<Entity>& list) const {
-        if (stopped_) {
+        if (stopped_ || !struck_.empty()) {
             list.erase(std::remove_if(list.begin(), list.end(), [this](Entity e) { return still(e); }), list.end());
         }
     }
@@ -325,6 +367,7 @@ private:
     bool stopped_ = false;
     Entity free_ = kNoEntity;
     std::vector<Entity> loosed_;
+    std::vector<Struck> struck_;
     mutable std::vector<SolidShape> solidShapes_;   // by def id, made on first use
     mutable std::vector<uint8_t> solidShapeMade_;
 

@@ -449,7 +449,7 @@ void UWeaponDrawSubsystem::OnMeleeHit(const colony::Event& Event)
 			{
 				Fight->NoteExecution(Event.thing, Event.target, At, Direction);
 			}
-			Stop = WeaponHitStopExecute;
+			Stop = WeaponHitStopExecute * FMath::Min(1.0f, Bridge->GetSim() ? Bridge->GetSim()->combat().hitStop() : 1.0f);  // (switched off with the hitstop)
 		}
 	}
 	else if (bDeflected)

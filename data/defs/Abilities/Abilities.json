@@ -244,7 +244,7 @@
     "charges": 2,
     "range": 6.6,
     "breakBlow": 0,
-    "move": {"windUp": 0.13, "seconds": 0.4, "recover": 0.4, "force": 2, "damage": 1.5, "poise": 3, "guard": 1.5, "wind": 7, "wake": 1.6},
+    "move": {"windUp": 0.13, "seconds": 0.4, "recover": 0.4, "force": 2, "damage": 1.5, "poise": 3, "guard": 1.5, "wind": 7, "wake": 1.6, "stop": 0},
     "ours": ["breakBlow", "move"]
   },
   {
@@ -259,7 +259,7 @@
     "focus": 20,
     "range": 11,
     "breakBlow": 0,
-    "move": {"windUp": 0.25, "recover": 0.55, "speed": 12, "rise": 3.5, "radius": 3.5, "landing": 15, "force": 3, "far": 0.35, "damage": 1.6, "poise": 3.5, "guard": 1.6, "around": 6},
+    "move": {"windUp": 0.25, "recover": 0.55, "speed": 12, "rise": 3.5, "radius": 3.5, "landing": 15, "force": 3, "far": 0.35, "damage": 1.6, "poise": 3.5, "guard": 1.6, "around": 6, "stop": 0.09},
     "air": {"kind": "Shock", "reach": 7, "half": 180, "speed": 24, "slows": 0.4, "far": 0.2, "full": 1.5, "push": 6, "lift": 0.15, "fling": 9, "damage": [0, 0], "damageDef": "Blunt", "load": 900},
     "ours": ["range", "breakBlow", "move", "air"]
   },
@@ -275,7 +275,7 @@
     "focus": 30,
     "range": 3,
     "breakBlow": 0,
-    "move": {"windUp": 0.2, "seconds": 3, "recover": 0.35, "turns": 9, "pace": 0.8, "damage": 0.6, "poise": 1.2, "guard": 1, "push": 0.8},
+    "move": {"windUp": 0.2, "seconds": 3, "recover": 0.35, "turns": 9, "pace": 0.8, "damage": 0.6, "poise": 1.2, "guard": 1, "push": 0.8, "stop": 0},
     "ours": ["focus", "range", "breakBlow", "move"]
   },
   {
@@ -290,7 +290,7 @@
     "focus": 50,
     "range": 12,
     "breakBlow": 0,
-    "move": {"windUp": 0.25, "strike": 0.165, "recover": 0.35, "speed": 55, "strikes": 5, "damage": 1.3, "poise": 4, "guard": 2},
+    "move": {"windUp": 0.25, "strike": 0.165, "recover": 0.35, "speed": 55, "strikes": 5, "damage": 1.3, "poise": 4, "guard": 2, "stop": 0},
     "ours": ["range", "breakBlow", "move"]
   },
   {

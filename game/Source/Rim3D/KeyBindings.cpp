@@ -580,6 +580,63 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsHitStopEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("HitStop"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetHitStopEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("HitStop"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	float GetHitStopStrength()
+	{
+		float Strength = 1.0f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(KeyBindSection, TEXT("HitStopStrength"), Strength, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Strength, 0.25f, 2.0f);
+	}
+
+	void SetHitStopStrength(float Strength)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(KeyBindSection, TEXT("HitStopStrength"), FMath::Clamp(Strength, 0.25f, 2.0f), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	bool IsLateJumpEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("LateJump"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetLateJumpEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("LateJump"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsRecoveryTurnLockEnabled()
 	{
 		bool bEnabled = true;
@@ -787,6 +844,28 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Parrying: a press just before a blow lands turns it aside with your melee weapon (you and enemies)", &bParry))
 		{
 			SetParryEnabled(bParry);
+		}
+		bool bHitStop = IsHitStopEnabled();
+		if (ImGui::Checkbox("Hitstop: both fighters freeze for an instant on a heavy melee hit (you, enemies, and others fighting near you)", &bHitStop))
+		{
+			SetHitStopEnabled(bHitStop);
+		}
+		if (bHitStop)
+		{
+			ImGui::Indent();
+			ImGui::PushItemWidth(260.0f * Scale);
+			int32 StopPercent = FMath::RoundToInt32(GetHitStopStrength() * 100.0f);
+			if (ImGui::SliderInt("How long they freeze (100% is about .06 seconds for a two-handed sword)", &StopPercent, 25, 200, "%d%%"))
+			{
+				SetHitStopStrength(static_cast<float>(StopPercent) / 100.0f);
+			}
+			ImGui::PopItemWidth();
+			ImGui::Unindent();
+		}
+		bool bLateJump = IsLateJumpEnabled();
+		if (ImGui::Checkbox("Late jump: the jump key still works for a tenth of a second after you run off an edge", &bLateJump))
+		{
+			SetLateJumpEnabled(bLateJump);
 		}
 		bool bRangedCamera = IsRangedFocusCameraEnabled();
 		if (ImGui::Checkbox("Lock the camera on your focus with a gun in hand too (melee and fists always do)", &bRangedCamera))

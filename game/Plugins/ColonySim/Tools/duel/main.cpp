@@ -8,7 +8,7 @@
 // way a player chains), waitN counts steps with nothing pressed first. --foe-play the same for the other one.
 // Martial arts (docs/design/martial-arts.md): DASH, LEAP, WHIRL, STEEL, each with @x,y for where it is aimed, metres
 // from where the first one began (x the way they face, y to their right); walk@x,y sets off for there under what comes
-// next. --crowd "x,y,weapon;..." puts more enemies in, --wall x,stuff a wall across the way, --loose "x,y,Thing;..." goods that lie about.
+// next. --crowd "x,y,weapon;..." puts more enemies in, --wall x,stuff a wall across the way, --loose "x,y,Thing;..." goods that lie about. --hitstop 0 turns the short stop of heavy blows off.
 #include "ColonySim/Abilities.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
@@ -227,9 +227,10 @@ void write(std::FILE* out, Sim& sim, Entity pawn) {
     if (whirls) {
         std::snprintf(round, sizeof round, "%.4f", static_cast<double>(std::atan2(art->dy, art->dx) + art->angle));
     }
-    char more[128];
+    char more[160];
     const ParryView parry = sim.melee().parryView(pawn);
-    std::snprintf(more, sizeof more, "%.4f,%s,%d,%d,%d,%d", high, round, thrown != nullptr ? thrown->steps + 1 : 0, parry.in, parry.since, parry.part ? 1 : 0);
+    std::snprintf(more, sizeof more, "%.4f,%s,%d,%d,%d,%d,%d", high, round, thrown != nullptr ? thrown->steps + 1 : 0, parry.in, parry.since, parry.part ? 1 : 0,
+                  sim.things().struckStill(pawn) ? 1 : 0);  // the last: stood still for a blow (docs/design/hitstop.md)
     std::fprintf(out, "[%.4f,%.4f,%.4f,%.4f,\"%s\",%.4f,%.4f,%d,%d,%d,%d,%d,%s]", static_cast<double>(at.x), static_cast<double>(at.y),
                  static_cast<double>(way.facingX), static_cast<double>(way.facingY), clip != nullptr ? clip->name.c_str() : (bm != nullptr ? "push" : ""),
                  bm != nullptr ? static_cast<double>(bm->time) : 0.0, bm != nullptr ? static_cast<double>(bm->rate) : 0.0,
@@ -254,6 +255,7 @@ int main(int argc, char** argv) {
     bool noFoe = false;
     std::vector<std::pair<std::string, double>> parryRules;  // --parry name=value, as the tuning menu does
     bool frail = false;
+    float hitStop = 1.0f;
     bool still = false;
     std::string crowd;
     std::string wall;
@@ -299,6 +301,8 @@ int main(int argc, char** argv) {
                 parryRules.emplace_back(rule.substr(0, eq), eq == std::string::npos ? 1.0 : std::atof(rule.c_str() + eq + 1));
             } else if (a == "--steps") {
                 steps = std::atoi(v);
+            } else if (a == "--hitstop") {
+                hitStop = static_cast<float>(std::atof(v));  // times its usual length, 0 none
             } else if (a == "--seed") {
                 seed = std::strtoull(v, nullptr, 10);
             } else {
@@ -320,6 +324,7 @@ int main(int argc, char** argv) {
     settings.flatMap = true;
     Sim sim(settings, defs);
     entt::registry& reg = sim.things().registry();
+    sim.combat().setHitStop(hitStop);
     for (const auto& [name, value] : parryRules) {
         if (!sim.melee().setParryRule(name, value)) {
             std::fprintf(stderr, "no parry number %s\n", name.c_str());

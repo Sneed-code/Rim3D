@@ -1124,6 +1124,7 @@ void ThrowSystem::step(Rng& rng) {
     entt::registry& reg = things_.registry();
     const auto each = [&](auto&& go) {
         std::sort(order_.begin(), order_.end());
+        things_.dropStill(order_);
         const std::vector<Entity> todo = order_;
         for (const Entity e : todo) {
             if (reg.valid(e)) {

@@ -42,6 +42,8 @@ public:
     // Who walks at full pace in the dark besides those born to it (the dark vision talent).
     void setDarkSight(std::function<bool(Entity)> sight) { darkSight_ = std::move(sight); }
     void setSpeedFactor(std::function<float(Entity)> factor) { speedFactor_ = std::move(factor); }
+    // Whoever stands still for a moment, wherever they were going (hitstop.md); nobody if none set.
+    void setHeldStill(std::function<bool(Entity)> held) { heldStill_ = std::move(held); }
     // Rain, snow and the rest slow a pawn under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // How a door moves now (Doors.h DoorDrive); a plain door if none set.
@@ -155,6 +157,7 @@ private:
     const TraitBook* traits_ = nullptr;
     std::function<bool(Entity)> darkSight_;
     std::function<float(Entity)> speedFactor_;
+    std::function<bool(Entity)> heldStill_;
     const Weather* weather_ = nullptr;
     std::function<DoorDrive(Entity)> doorDrive_;
     std::function<float(Entity)> doorBody_;

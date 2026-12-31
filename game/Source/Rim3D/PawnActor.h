@@ -458,6 +458,9 @@ public:
 	/** A parry's lean of the chest in the world, for the next animation update only (WeaponDrawParry.cpp sets it each frame). */
 	void SetParryLean(const FQuat& World) { ParryLean = World; }
 	bool IsHitStopped() const { return HitStopLeft > 0.0f; }
+	/** Standing still in this frame because the sim holds it for a blow (docs/design/hitstop.md). */
+	bool IsStruckStill() const { return bStruckStill; }
+	int32 GetStruckStills() const { return StruckStills; }
 	const FMeleeSwingTrack& GetSwing() const { return Swing; }
 	/** 0 to 1: how far the weapon has come up to block. */
 	float GetBlockBlend() const { return BlockBlend; }
@@ -1009,6 +1012,8 @@ private:
 	float DodgeAge = kDodgeSeconds;
 	float DodgeSide = 1.0f;
 	float HitStopLeft = 0.0f;
+	bool bStruckStill = false;
+	int32 StruckStills = 0;
 	// Real seconds since the last hit-stop ended: the clip catches up on the sim smoothly, no jump to its moment.
 	float SinceHitStop = 99.0f;
 	/** Real seconds the sim's clip has been drawn, and how far (seconds, + = behind) it was off the sim's moment last frame. */

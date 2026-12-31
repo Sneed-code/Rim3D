@@ -32,6 +32,7 @@
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Map.h"
@@ -936,9 +937,12 @@ void USimSubsystem::RunSteps(int64 Steps)
 	const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled();
 	const colony::SwingMove SwingMove = static_cast<colony::SwingMove>(ScriptedSwingMove >= 0 ? ScriptedSwingMove : Rim3DKeys::GetSwingMove());
 	const bool bParry = Rim3DKeys::IsParryEnabled();
-	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove || Sim->combat().parryAllowed() != bParry)
+	const float HitStop = Rim3DKeys::IsHitStopEnabled() ? Rim3DKeys::GetHitStopStrength() : 0.0f;
+	const bool bLateJump = Rim3DKeys::IsLateJumpEnabled();
+	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove || Sim->combat().parryAllowed() != bParry ||
+		Sim->combat().hitStop() != HitStop || Sim->parkour().lateJump() != bLateJump)
 	{
-		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove, bParry});
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove, bParry, HitStop, bLateJump});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	ChooseBeyond();

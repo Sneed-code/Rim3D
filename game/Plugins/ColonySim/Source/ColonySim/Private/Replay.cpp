@@ -263,6 +263,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         if (!options->parry) {
             j["parry"] = false;
         }
+        if (options->hitStop != 1.0f) {
+            j["hitStop"] = options->hitStop;
+        }
+        if (!options->lateJump) {
+            j["lateJump"] = false;
+        }
         return j;
     }
     if (const auto* department = std::get_if<DepartmentCommand>(&logged.command)) {
@@ -3407,7 +3413,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             SetCombatOptionsCommand c;
             int swingMove = 0;
             if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where) || !r.integer(j, "swingMove", swingMove, where) ||
-                !r.flag(j, "parry", c.parry, where)) {
+                !r.flag(j, "parry", c.parry, where) || !r.number(j, "hitStop", c.hitStop, where) || !r.flag(j, "lateJump", c.lateJump, where)) {
                 return false;
             }
             if (swingMove < 0 || swingMove > static_cast<int>(SwingMove::Free)) {
