@@ -1723,6 +1723,9 @@ namespace
 					constexpr int32 GreenEyes = 3;
 					Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), P.bOwnIris || P.bFemale ? 1.0f : 0.0f);
 					Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(P.bOwnIris ? P.Iris : CreatorEyePalette[GreenEyes]));
+					// The white is never brighter than the face around it allows: on deep skin the same white glows, and a real one is warmer there.
+					const float EyeFace = FMath::SmoothStep(0.03f, 0.38f, Linear(P.Skin).GetLuminance());
+					Dynamic->SetVectorParameterValue(TEXT("EyeWhite"), FMath::Lerp(FLinearColor(0.32f, 0.270f, 0.225f), FLinearColor(0.56f, 0.50f, 0.45f), EyeFace));
 				}
 				// An animal's iris fills the eye; its cornea is wide and shallow over it (docs/design/kin.md, Eyes).
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
@@ -1948,7 +1951,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 				TEXT("sg.PostProcessQuality 4"), TEXT("sg.TextureQuality 4"), TEXT("sg.EffectsQuality 4"), TEXT("sg.ShadingQuality 4"),
 				TEXT("sg.AntiAliasingQuality 4"), TEXT("r.ScreenPercentage 100"), TEXT("r.AntiAliasingMethod 4"), TEXT("r.DynamicGlobalIlluminationMethod 1"),
 				TEXT("r.ReflectionMethod 1"), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 8"), TEXT("r.Shadow.Virtual.Enable 1"),
-				TEXT("r.SSS.Quality 1"), TEXT("r.SSS.HalfRes 0"), TEXT("r.SSS.Checkerboard 0"), TEXT("r.ContactShadows 1"), TEXT("Pawns.FullDetail 20"),
+				TEXT("r.SSS.Quality 1"), TEXT("r.SSS.HalfRes 0"), TEXT("r.SSS.Checkerboard 1"), TEXT("r.ContactShadows 1"), TEXT("Pawns.FullDetail 20"),
 				TEXT("Overseer.UI 0"), TEXT("DisableAllScreenMessages"), TEXT("r.SetRes 1920x1080w")})
 			{
 				PC->ConsoleCommand(Command);

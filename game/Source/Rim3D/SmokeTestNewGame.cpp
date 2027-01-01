@@ -1031,7 +1031,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phases.Add(MoveTemp(Phase));
 		}
 	}
-	// Pictures only: the iris goes pale grey, pupil too, seen some 30 degrees from the side. One part of the drawing off per picture tells which makes it.
+	// Pictures only: the iris goes pale grey, pupil too, seen some 30 degrees from the side. Fixed by r.SSS.Checkerboard 1: "all" proves it. The others look for a dark speck inside her left iris.
 	struct FPaleShot
 	{
 		const TCHAR* Name;
@@ -1041,10 +1041,10 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	};
 	static const FPaleShot PaleShots[] = {
 		{TEXT("all"), nullptr, nullptr, nullptr},
-		{TEXT("noscatter"), TEXT("r.SubsurfaceScattering"), TEXT("0"), TEXT("1")},
-		{TEXT("checker"), TEXT("r.SSS.Checkerboard"), TEXT("1"), TEXT("0")},
-		{TEXT("noreflect"), TEXT("r.Lumen.Reflections.Allow"), TEXT("0"), TEXT("1")},
-		{TEXT("nolamps"), TEXT("ShowFlag.RectLights"), TEXT("0"), TEXT("2")},
+		{TEXT("nooutline"), TEXT("Pawns.SmoothOutlineMetres"), TEXT("0"), TEXT("7")},
+		{TEXT("nohair"), TEXT("r.HairStrands.Enable"), TEXT("0"), TEXT("1")},
+		{TEXT("nocontact"), TEXT("r.ContactShadows"), TEXT("0"), TEXT("1")},
+		{TEXT("nolidshade"), TEXT("r.Shadow.Virtual.Enable"), TEXT("0"), TEXT("1")},
 	};
 	for (const FPaleShot& Pale : PaleShots)
 	{
@@ -1084,7 +1084,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Hud()->SetPeopleClothesForTest(true);
 				Hud()->SetPeopleExpressionForTest(0, false);
 				Hud()->SetPeopleDistanceForTest(27.0f);
-				Hud()->SetPeopleOrbitForTest(Turned ? -30.0f : 30.0f);
+				Hud()->SetPeopleOrbitForTest((Turned ? -1.0f : 1.0f) * (Pale.Switch ? 12.0f : 30.0f));
 				Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
 				Hud()->SetPeopleLiftForTest(3.2f);
 			};
@@ -1241,6 +1241,11 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			if (Eyes == 0)
 			{
 				Fail(FString::Printf(TEXT("%s: no eyes found"), *PhaseName));
+			}
+			const IConsoleVariable* Scatter = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SSS.Checkerboard"));
+			if (Scatter && Scatter->GetInt() != 1)
+			{
+				Fail(FString::Printf(TEXT("%s: r.SSS.Checkerboard is %d; anything but 1 turns irises grey from the side (docs/design/eyes.md)"), *PhaseName, Scatter->GetInt()));
 			}
 			SetLifelikeCloseOn(false);
 			LifelikePeople::SetTestFaceOn(false);
