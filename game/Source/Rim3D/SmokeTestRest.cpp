@@ -32,6 +32,7 @@ namespace
 	{
 		TArray<colony::Entity> People;
 		TMap<int32, TArray<FVector>> Last;  // the tail's joints from the hips, a frame ago
+		TMap<int32, double> Yaw;            // and which way its owner looked
 		int32 Sat = 0;       // person-frames sat down or in bed
 		int32 Packed = 0;    // the most wings packed at once
 		int32 Laid = 0;      // the most tails laid at once
@@ -87,15 +88,22 @@ void USmokeTestSubsystem::BuildRestPhases()
 				continue;
 			}
 			Laid += bRests ? 1 : 0;
-			if (Settled > 3.0f)
+			// Into bed takes the clip 6.2 s, from standing beside it on.
+			if (Settled > (Wanted == colony::PawnPosture::Lie ? 7.5f : 3.0f))
 			{
 				State->Deepest = FMath::Max(State->Deepest, Into);
 			}
 			if (const TArray<FVector>* Before = State->Last.Find(I); Before && Before->Num() == Joints.Num() && Seconds > 0.004f && Seconds < 0.1f)
 			{
-				State->Fastest = FMath::Max(State->Fastest, static_cast<float>(FVector::Dist(Before->Last(), Joints.Last())) / Seconds);
+				// Turning round, somebody takes the tail along (720 degrees a second: 10 m/s at its end). A jump is one that is a jump in
+				// the world and for its owner as well.
+				const FRotator Was(0.0, State->Yaw.FindRef(I), 0.0);
+				const double World = FVector::Dist(Before->Last(), Joints.Last());
+				const double Own = FVector::Dist(Was.UnrotateVector(Before->Last()), Actor->GetActorRotation().UnrotateVector(Joints.Last()));
+				State->Fastest = FMath::Max(State->Fastest, static_cast<float>(FMath::Min(World, Own)) / Seconds);
 			}
 			State->Last.Add(I, Joints);
+			State->Yaw.Add(I, Actor->GetActorRotation().Yaw);
 		}
 		State->Packed = FMath::Max(State->Packed, Packed);
 		State->Laid = FMath::Max(State->Laid, Laid);

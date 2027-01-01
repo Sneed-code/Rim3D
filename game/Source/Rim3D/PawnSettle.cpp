@@ -244,7 +244,10 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 	if (Hips.IsValid())
 	{
 		const FVector Hip = ComponentToWorld.TransformPosition(PawnSettleComponent(Pose, Hips).GetTranslation());
-		if (bPlaced)
+		// (A clip's travel taken out of the place is only estimated here too: at a roll's end the estimate missed by 17 cm,
+		// that was taken for a jump and carried, and with the place then made exact the body stood 18 cm off.)
+		const bool bPlaceUnknown = bPlaced || (Inputs && Inputs->bPlaceEstimated);
+		if (bPlaceUnknown)
 		{
 			// The actor moves the mesh after this: where the hips are drawn isn't known here, nor in the frame after it.
 			bHipsKnown = false;
@@ -278,7 +281,7 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 			}
 		}
 		HipsWorldLast = Hip;
-		bHipsKnown = !bPlaced;
+		bHipsKnown = !bPlaceUnknown;
 	}
 
 	// 3. What starts a settle: asked for by the actor, a montage ending with nothing after it, one starting, a jump.

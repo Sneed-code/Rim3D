@@ -1989,7 +1989,7 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 						{
 							for (int32 LodIndex = 0; LodIndex < AuthoredEnd->GetNumLODs(); ++LodIndex)
 							{
-								AuthoredEnd->ShowMaterialSection(Slot, 0, false, LodIndex);
+								AuthoredEnd->ShowMaterialSection(Slot, MAX_int32, false, LodIndex);  // by slot: UpdateSmoothOutline
 							}
 						}
 					}
@@ -2519,7 +2519,7 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 			{
 				for (int32 Lod = 0; Lod < Copy->GetNumLODs(); ++Lod)
 				{
-					Copy->ShowMaterialSection(Material, 0, false, Lod);
+					Copy->ShowMaterialSection(Material, MAX_int32, false, Lod);
 				}
 			}
 		}
@@ -2538,7 +2538,7 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 				{
 					for (int32 Lod = 0; Lod < Copy->GetNumLODs(); ++Lod)
 					{
-						Copy->ShowMaterialSection(Section, 0, true, Lod);
+						Copy->ShowMaterialSection(Section, MAX_int32, true, Lod);
 					}
 				}
 			}
