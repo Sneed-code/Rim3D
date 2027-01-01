@@ -164,7 +164,7 @@
   {"defName": "SmokePiping", "order": 13, "clip": "SmokePipe", "tool": "Pipe", "smokes": "pipe"},
   {"defName": "SmokeShared", "order": 13, "when": "sharing a smoke", "clip": "PairPassJoint", "partner": "PairPassJointB", "apart": 0.878, "leadTurn": 1.0, "partnerTurn": -1.0, "passes": [3.1], "tool": "Joint", "smokes": "joint", "touches": [{"by": "lead", "hand": "right", "on": "Hand", "side": "right", "from": 2.75, "to": 3.45}]},
   {"defName": "SmokeTalking", "order": 13, "when": "sharing a smoke", "clip": "PairTalkSmoke", "partner": "PairTalkSmokeB", "apart": 0.9, "bothHold": true, "tool": "Joint", "smokes": "joint"},
-  {"defName": "SmokeGivenALight", "order": 13, "when": "giving a light", "clip": "PairGiveLight", "partner": "PairGiveLightB", "apart": 0.7, "once": true, "bothHold": true, "tool": "Joint", "smokes": "joint"},
+  {"defName": "SmokeGivenALight", "order": 13, "when": "giving a light", "clip": "PairGiveLight", "partner": "PairGiveLightB", "apart": 0.894, "leadTurn": -12, "partnerTurn": 1.6, "fadeIn": 0.5, "once": true, "bothHold": true, "tool": "Joint", "smokes": "joint"},
   {"defName": "WaterPiping", "order": 12, "jobs": ["Recreate"], "activities": ["SmokeBurnbong"], "clip": "WaterPipe", "forward": 0.35, "tool": "Hose", "smokes": "bong"},
   {"defName": "DrinkSitting", "order": 10, "jobs": ["Ingest"], "uses": ["Drink"], "seated": true, "clip": "DrinkSeated", "anchor": "seat", "enter": "SitDown", "exit": "StandUp", "tool": "Bottle"},
   {"defName": "DrinkOnFeet", "order": 11, "jobs": ["Ingest"], "uses": ["Drink"], "clip": "DrinkStanding", "tool": "Bottle"},

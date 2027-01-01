@@ -2093,6 +2093,33 @@
       "loop": true,
       "comment": "Drinks sitting, two sips (Grok)",
       "source": "project files Mocap/clean/DrinkSeated/DrinkSeated.fbx"
+    },
+    {
+      "name": "AmpedIdle",
+      "fbx": "game/Saved/Mocap/AmpedIdle/AmpedIdle.fbx",
+      "loop": true,
+      "comment": "On go-juice: shakes the arms loose, shadow boxes (Grok)",
+      "source": "project files Mocap/clean/AmpedIdle/AmpedIdle.fbx"
+    },
+    {
+      "name": "HoldHead",
+      "fbx": "game/Saved/Mocap/HoldHead/HoldHead.fbx",
+      "loop": true,
+      "comment": "A hangover: both hands at the temples (Grok)",
+      "source": "project files Mocap/clean/HoldHead/HoldHead.fbx"
+    },
+    {
+      "name": "PairGiveLightB",
+      "fbx": "game/Saved/Mocap/PairGiveLightB/PairGiveLightB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairGiveLight, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairGiveLightPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairGiveLightB/PairGiveLightB.fbx"
+    },
+    {
+      "name": "PairGiveLight",
+      "fbx": "game/Saved/Mocap/PairGiveLight/PairGiveLight.fbx",
+      "comment": "Gives somebody a light, the other hand round the flame; a pair (Grok)",
+      "source": "project files Mocap/clean/PairGiveLight/PairGiveLight.fbx"
     }
   ],
   "sets": [

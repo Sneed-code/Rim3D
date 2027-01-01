@@ -6,6 +6,7 @@
 #include "PawnActor.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Exhale.h"
 #include "ColonySim/PairFit.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -105,6 +106,36 @@ bool FaceHold::Place(const ASimPawnActor& Actor, const FThing& Thing, float Near
 	Out.Thing = FTransform(FRotationMatrix::MakeFromXZ(FaceHoldF(Placed.x), FaceHoldF(Placed.z)).ToQuat(), FaceHoldF(Placed.at));
 	Out.Meets = Out.Thing.TransformPosition(Thing.Meets);
 	Out.Goal = FaceHoldF(Face.goal);
+	return true;
+}
+
+const std::string& FaceHold::ToolOf(const colony::WorkMotion& Motion, const colony::MotionTake& Take)
+{
+	return Take.tool.empty() ? Motion.tool : Take.tool;
+}
+
+float FaceHold::NearOf(const colony::MotionTake& Take, float Time)
+{
+	return Take.lights.to > 0.0f ? Take.lightsNear(Time) : colony::exhale::atLips(Take.draws, Time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds);
+}
+
+bool FaceHold::EndOf(const ASimPawnActor& Actor, const colony::DefDatabase* Defs, const colony::MotionBook& Book, uint32 Who, FVector& Out)
+{
+	const colony::MotionTrack& Track = Actor.GetMotionTrack();
+	const colony::MotionTrack::Frame& Frame = Track.now();
+	const colony::WorkMotion* Motion = Book.find(Track.playing());
+	if (!Motion || Frame.take < 0 || static_cast<size_t>(Frame.take) >= Book.takes.size())
+	{
+		return false;
+	}
+	const colony::MotionTake& Take = Book.takes[static_cast<size_t>(Frame.take)];
+	FThing Thing;
+	FPlaced Placed;
+	if (!Take.inHand(Track.atMain(), Frame.time) || !Of(Defs, RowFor(Defs, ToolOf(*Motion, Take), Who), Thing) || !Place(Actor, Thing, NearOf(Take, Frame.time), Placed))
+	{
+		return false;
+	}
+	Out = Placed.Thing.TransformPosition(Thing.Far);
 	return true;
 }
 

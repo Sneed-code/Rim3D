@@ -42,6 +42,8 @@ drawn before it is lit, `end` when it is dropped. Models by Astra (2027-01-01), 
 A take says what is in the hands and when: `held` (a start or an end that brings it to the mouth has it all through), `litFrom`, `drops` (let go of, it
 falls and lies there to be trodden on), and a second thing in the left hand: `other`, `otherHeld`, `otherAt`. The left hand brings that thing's `meets`
 to the lit or `far` end of the first one, by the same rule as the right hand goes to the lips: the lighter's flame to the joint, the mirror under the tube.
+`tool` and `lights` are for one of a pair who holds something else than the motion's tool: a lighter, which goes under the end of the partner's
+smoke on any two bodies, the other hand along with it round the flame. Who is given a light has the smoke and begins the sharing.
 `OtherHand` is no thing at all: the second hand round the same cup, also away from the face.
 
 The pipe's bowl lies among the fingers as far as they were filmed to close (`holdAmong`): it is moved out of every finger and never goes through one.

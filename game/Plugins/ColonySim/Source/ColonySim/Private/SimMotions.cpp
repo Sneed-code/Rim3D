@@ -479,7 +479,8 @@ void Sim::addMotions(Snapshot& out) const {
                 float sync = static_cast<float>(since) / static_cast<float>(kStepsPerRealSecondAt1x);
                 const uint32_t pick = static_cast<uint32_t>(first->id) * 31u + static_cast<uint32_t>(second->id);
                 const WorkMotion* share = motionBook_.together("giving a light", "sharing a smoke", pick, sync);
-                if (motionBook_.turnAbout(*share, sync)) {
+                // Who is given a light has the smoke, and is the one who begins with it.
+                if (motionBook_.turnAbout(*share, sync) || share->when == "giving a light") {
                     std::swap(first, second);
                 }
                 ThingView& lead = *first;

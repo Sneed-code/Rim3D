@@ -429,7 +429,10 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 		return false;
 	}
 	float TipCm = 0.0f;
-	const std::string Row = FaceHold::RowFor(Bridge->GetDefs().get(), Motion->tool, static_cast<uint32>(entt::to_integral(View.id)));
+	const colony::MotionBook& Book = Pawns->GetMotionBook();
+	const int32 Playing = Actor.GetMotionTrack().now().take;
+	const bool bTake = Playing >= 0 && static_cast<size_t>(Playing) < Book.takes.size();
+	const std::string Row = FaceHold::RowFor(Bridge->GetDefs().get(), bTake ? FaceHold::ToolOf(*Motion, Book.takes[static_cast<size_t>(Playing)]) : Motion->tool, static_cast<uint32>(entt::to_integral(View.id)));
 	OutMesh = MotionToolMesh(Row, TipCm);
 	FTransform Other;
 	if (!OutMesh || !HoldDraw::BladeFrame(Mesh, true, Fist) || !HoldDraw::BladeFrame(Mesh, false, Other))
@@ -443,8 +446,7 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	{
 		// Smoked, drunk or taken: between the fingers or in the fist, and to the face when the clip brings it there.
 		const colony::MotionTrack::Frame& Frame = Actor.GetMotionTrack().now();
-		const colony::MotionBook& Book = Pawns->GetMotionBook();
-		if (Frame.take < 0 || static_cast<size_t>(Frame.take) >= Book.takes.size())
+		if (!bTake)
 		{
 			return false;
 		}
@@ -488,7 +490,7 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 			return false;  // swallowed
 		}
 		FaceHold::FPlaced Placed;
-		if (!FaceHold::Place(Actor, Small, colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds), Placed))
+		if (!FaceHold::Place(Actor, Small, FaceHold::NearOf(Take, Frame.time), Placed))
 		{
 			return false;
 		}

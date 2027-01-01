@@ -6,7 +6,7 @@
 
 class ASimPawnActor;
 class USkeletalMeshComponent;
-namespace colony { class DefDatabase; struct MotionTake; }
+namespace colony { class DefDatabase; struct MotionBook; struct MotionTake; struct WorkMotion; }
 
 /**
  * Small things held that go to the face: a smoke, a pipe, a bottle, a cup, an injector (docs/design/smoking.md). Which way each is
@@ -43,6 +43,15 @@ namespace FaceHold
 	};
 	/** How this body holds it with its right hand now; `Near` 1 at the face, 0 away from it. False without a drawn hand and mouth. */
 	RIM3D_API bool Place(const ASimPawnActor& Actor, const FThing& Thing, float Near, FPlaced& Out, bool bRight = true);
+
+	/** What a take has in the right hand: its own `tool`, else the motion's. */
+	RIM3D_API const std::string& ToolOf(const colony::WorkMotion& Motion, const colony::MotionTake& Take);
+
+	/** 1 while that thing is where it is brought to (the lips, or the partner's smoke for a light), 0 away from it. */
+	RIM3D_API float NearOf(const colony::MotionTake& Take, float Time);
+
+	/** The far end of what this one has in the right hand now: where somebody else's lighter goes. */
+	RIM3D_API bool EndOf(const ASimPawnActor& Actor, const colony::DefDatabase* Defs, const colony::MotionBook& Book, uint32 Who, FVector& Out);
 
 	struct FOther
 	{

@@ -638,6 +638,14 @@ TEST_CASE("Smoking: what is in the hands and when, as the clips were filmed") {
         CHECK(std::abs(near - last) < 0.12f);  // the hand never jumps
         last = near;
     }
+    // A light for somebody: the lighter is at the other's smoke before that one burns.
+    const MotionTake gives = take("PairGiveLight");
+    const MotionTake given = take("PairGiveLightB");
+    CHECK(holds::holdFrom(tools.text(("motionTools." + gives.tool + ".hold").c_str())) != holds::Hold::None);
+    CHECK(gives.lightsNear(given.litFrom) == doctest::Approx(1.0f));
+    CHECK(gives.lightsNear(gives.seconds) == doctest::Approx(0.0f));
+    CHECK(given.lightsNear(given.litFrom) == doctest::Approx(0.0f));
+    CHECK(given.draws.front().from <= given.litFrom);
     for (const MotionTake& t : book.takes) {
         if (!t.other.empty()) {
             CHECK_MESSAGE(holds::holdFrom(tools.text(("motionTools." + t.other + ".hold").c_str())) != holds::Hold::None, t.name);

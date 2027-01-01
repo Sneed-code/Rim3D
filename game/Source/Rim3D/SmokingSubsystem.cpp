@@ -227,14 +227,19 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 			Person.loop = Take.loop;
 			FaceHold::FThing Thing;
 			FaceHold::FPlaced Placed;
-			const std::string Row = FaceHold::RowFor(Defs, Motion->tool, Who);
-			if (View.motionTool && Take.inHand(Track.atMain(), Frame.time) && FaceHold::Of(Defs, Row, Thing) && (Thing.bLit || Thing.bHose) &&
-				FaceHold::Place(*Actor, Thing, colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds), Placed))
+			const std::string Row = FaceHold::RowFor(Defs, FaceHold::ToolOf(*Motion, Take), Who);
+			if (View.motionTool && Take.inHand(Track.atMain(), Frame.time) && FaceHold::Of(Defs, Row, Thing) && (Thing.bLit || Thing.bHose || Thing.bFlame) &&
+				FaceHold::Place(*Actor, Thing, FaceHold::NearOf(Take, Frame.time), Placed))
 			{
 				if (Thing.bHose)
 				{
 					ReadHose(Source, Motion->tool, Placed.Thing.TransformPosition(Thing.Tail), Placed.Thing.GetUnitAxis(EAxis::X), One.FeetZ);
 				}
+			}
+			if (const float Lights = Thing.bFlame && !Placed.Meets.IsZero() ? Take.lightsNear(Frame.time) : 0.0f; Lights > 0.0f)
+			{
+				One.Flame = Placed.Meets;
+				One.Burns = FMath::Min(1.0f, 2.0f * Lights);
 			}
 			FaceHold::FOther Lighter;
 			if (!Placed.Meets.IsZero() && FaceHold::PlaceOther(*Actor, Defs, Take, Frame.time, Who, Thing, Placed, Lighter) && Lighter.Thing.bFlame && Lighter.Near > 0.0f)

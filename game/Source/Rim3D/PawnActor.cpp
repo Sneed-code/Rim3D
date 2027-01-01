@@ -8647,6 +8647,7 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 	// The clip was filmed on somebody else: its hand stops where that mouth was. Moved by what is missing, and only while the
 	// thing is at the face (the takes' `draws`), so the rest of the movement stays as it was filmed.
 	constexpr float ToFaceMostCm = 25.0f;
+	constexpr float ToTheirsMostCm = 40.0f;  // a short one's flame up to a tall one's smoke
 	UMakeHumanAnimInstance* Anim = MakeHumanMesh && (Now.motionTool || bHandToFace) ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
 	if (!Anim)
 	{
@@ -8662,9 +8663,9 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 	float Near = 0.0f;
 	const colony::MotionTake* Take = Motion && static_cast<size_t>(Frame.take) < Book->takes.size() ? &Book->takes[static_cast<size_t>(Frame.take)] : nullptr;
 	const uint32 Who = static_cast<uint32>(entt::to_integral(Now.id));
-	if (Take && Take->inHand(MotionTrack.atMain(), Frame.time) && FaceHold::Of(Bridge.GetDefs().get(), FaceHold::RowFor(Bridge.GetDefs().get(), Motion->tool, Who), Held))
+	if (Take && Take->inHand(MotionTrack.atMain(), Frame.time) && FaceHold::Of(Bridge.GetDefs().get(), FaceHold::RowFor(Bridge.GetDefs().get(), FaceHold::ToolOf(*Motion, *Take), Who), Held))
 	{
-		Near = colony::exhale::atLips(Take->draws, Frame.time, Take->seconds, Take->loop, colony::exhale::kToLipsSeconds);
+		Near = FaceHold::NearOf(*Take, Frame.time);
 	}
 	const bool bDoes = Take && Held.Hold != colony::holds::Hold::None && (Near > 0.0f || Take->otherNear(Frame.time) > 0.0f) && GetFitBody(Drawn) && FaceHold::Place(*this, Held, 1.0f, Placed);
 	if (!bDoes)
@@ -8679,11 +8680,25 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 		return;
 	}
 	bHandToFace = true;
-	LipsRound = Held.Goal == colony::holds::Goal::Lips ? Near : 0.0f;
+	const bool bLights = Take->lights.to > 0.0f;
+	LipsRound = Held.Goal == colony::holds::Goal::Lips && !bLights ? Near : 0.0f;
 	// Where it would be with the hand as the clip has it.
 	colony::pairfit::Body Clip = Drawn;
 	PutClipArms(Clip);
 	const FVector Meets = Placed.Meets + PawnFitF(Clip.wrist[1]) - PawnFitF(Drawn.wrist[1]);
+	if (bLights)
+	{
+		// A light for somebody else: the flame under the end of their smoke, the other hand still round it.
+		const colony::MotionView* View = PawnMotionView(Bridge, Now);
+		const ASimPawnActor* Partner = View ? Pawns->FindPawn(View->with) : nullptr;
+		FVector End = FVector::ZeroVector;
+		const bool bThere = Partner && FaceHold::EndOf(*Partner, Bridge.GetDefs().get(), *Book, static_cast<uint32>(entt::to_integral(View->with)), End);
+		End.Z -= bThere && Held.bFlame ? 1.2 * GetBodyScale() : 0.0;
+		const FVector Along = bThere ? (End - Meets).GetClampedToMaxSize(ToTheirsMostCm) : FVector::ZeroVector;
+		Anim->SetPairShift(true, bThere ? Near : 0.0f, Along);
+		Anim->SetPairShift(false, bThere ? Near : 0.0f, Along);
+		return;
+	}
 	Anim->SetPairShift(true, Near, (Placed.Goal - Meets).GetClampedToMaxSize(ToFaceMostCm));
 	// The lighter to its end, the mirror under the tube, a second hand round the cup: the other hand, the same way.
 	FaceHold::FOther Other;

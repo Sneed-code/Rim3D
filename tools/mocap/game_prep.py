@@ -307,10 +307,7 @@ def register(out):
         if not length:
             raise SystemExit(f"{name}: its length is not known (MOCAP_SECONDS)")
         row = {"defName": name, "seconds": round(length, 3), "loop": bool(rows[name].get("loop"))}
-        if takes.get(name, {}).get("draws"):
-            row["draws"] = takes[name]["draws"]  # tools/mocap/draws.py
-        if takes.get(name, {}).get("breaths"):
-            row["breaths"] = takes[name]["breaths"]  # read off the film (docs/design/smoking.md)
+        row.update({k: v for k, v in takes.get(name, {}).items() if k not in row})  # draws, breaths, what is in the hands: docs/design/smoking.md
         lines.append(json.dumps(row))
     takes_path.parent.mkdir(parents=True, exist_ok=True)
     takes_path.write_text("[\n  " + ",\n  ".join(lines) + "\n]\n", encoding="utf-8")

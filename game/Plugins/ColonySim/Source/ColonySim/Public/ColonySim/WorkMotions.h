@@ -39,10 +39,15 @@ struct COLONY_API MotionTake {
     std::string other;
     Draw otherHeld;
     Draw otherAt;
+    // One of a pair who holds something else than the motion's `tool`, and when it is at the far end of the partner's thing: a lighter
+    // at somebody else's smoke. Its other hand goes along, round the flame.
+    std::string tool;
+    Draw lights;
     bool inHand(bool main, float time) const;
     bool dropped(float time) const { return drops && time > held.to; }
     bool otherInHand(float time) const;
     float otherNear(float time) const;  // 0 by itself, 1 at the first one
+    float lightsNear(float time) const;  // 0 by itself, 1 at the partner's
 };
 
 enum class MotionAnchor : uint8_t {

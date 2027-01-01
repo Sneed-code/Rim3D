@@ -89,6 +89,16 @@ JobType motionJob(const std::string& name) {
     return JobType::None;
 }
 
+// A hand that goes to another thing, stays there over the span and comes back.
+float motionNear(const MotionTake::Draw& span, float time) {
+    constexpr float kThere = 0.45f;  // the hand takes as long to get there as to the mouth
+    if (span.to <= 0.0f) {
+        return 0.0f;
+    }
+    const float t = std::clamp(1.0f - std::max(span.from - time, time - span.to) / kThere, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 }  // namespace
 
 bool MotionTake::inHand(bool main, float time) const {
@@ -99,14 +109,9 @@ bool MotionTake::otherInHand(float time) const {
     return !other.empty() && (otherHeld.to <= 0.0f || (time >= otherHeld.from && time <= otherHeld.to));
 }
 
-float MotionTake::otherNear(float time) const {
-    constexpr float kThere = 0.45f;  // the hand takes as long to get there as to the mouth
-    if (otherAt.to <= 0.0f || !otherInHand(time)) {
-        return 0.0f;
-    }
-    const float t = std::clamp(1.0f - std::max(otherAt.from - time, time - otherAt.to) / kThere, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+float MotionTake::otherNear(float time) const { return otherInHand(time) ? motionNear(otherAt, time) : 0.0f; }
+
+float MotionTake::lightsNear(float time) const { return motionNear(lights, time); }
 
 MotionBook MotionBook::read(const DefDatabase& defs) {
     MotionBook book;
@@ -132,6 +137,8 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         take.other = def.text("other");
         take.otherHeld = span("otherHeld");
         take.otherAt = span("otherAt");
+        take.tool = def.text("tool");
+        take.lights = span("lights");
         if (take.seconds > 0.0f) {
             book.takes.push_back(std::move(take));
         }
