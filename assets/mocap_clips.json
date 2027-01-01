@@ -2624,8 +2624,8 @@
    "pieces": [
     {
      "name": "TakePill",
-     "from": 3.8,
-     "to": 9.9
+     "from": 0.3,
+     "to": 6.4
     }
    ]
   },

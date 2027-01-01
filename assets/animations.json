@@ -2094,6 +2094,20 @@
       "loop": true,
       "comment": "Video mocap (grok_217_smoke_lounge, 7.4 s, 0.1-7.5 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeLounge/SmokeLounge.fbx"
+    },
+    {
+      "name": "SmokePipe",
+      "fbx": "game/Saved/Mocap/SmokePipe/SmokePipe.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_195_pipe, 8.43 s, 0.1-8.53 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokePipe/SmokePipe.fbx"
+    },
+    {
+      "name": "WaterPipe",
+      "fbx": "game/Saved/Mocap/WaterPipe/WaterPipe.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_196_water_pipe, 8.0 s, 0.1-8.1 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaterPipe/WaterPipe.fbx"
     }
   ],
   "sets": [
