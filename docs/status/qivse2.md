@@ -7,10 +7,12 @@ city"), `city-rooms.md` ("Rooms of the story"), `factions.md`. Built and tested 
 
 - **Sim**: `StoryCity.cpp` (the people, F at them, silver, company near the city), `Story.cpp` (goals `Visit`, `Talk`, `Choose`, `Leave`; steps with `if`; `inCity`), `Trade`
   (`openFire`, `ceaseFire`, `placePerson`), city rooms with `cast`, `place`, `late`, `lot`, `apart`. Save sections `storyPeople` (new) and `grudges` 2. Tests `ThalassaTests.cpp`.
-- **Data**: chapter `Story_Signature`, 18 logs (`StoryLogs/Thalassa.json`), scene `TheSeal`, quest item `TallySheet213` (no model yet, only its name), five PawnKinds, Tamsin's 17 lines, three rooms
+- **Data**: chapter `Story_Signature`, 18 logs (`StoryLogs/Thalassa.json`), 15 talk scenes made from them (`tools/story/talks.py`), quest item `TallySheet213` (no model yet, only its name), five PawnKinds, Tamsin's 17 lines, three rooms
   in `data/city/districts.json`. Every other room of the city stays where it was.
 - **Unreal**: `QuestPanelSubsystem` (the question with its answers, walking and in the overseer's window; the marker works on the city's maps), `HandsOnSubsystem` (F at the story's people),
   `ProtagonistPawn` (the wheel goes through the answers).
+- **Holds** the named travel points (3nrc2z) and the scenes that film themselves with the looks between people (k8bd1r, buo47y); their notes name their own smokes.
+- **To do when they are there**: temple (checkpoint on the steps that have `checkpoint`), party (`withCompany` in `StoryCity.cpp` should ask who goes with the player).
 - **No art steps and no PC files.** The morgue's drawers are metal lockers for now.
 - **Smokes**: quests, scenes, handson, devtravel. By hand: walk into the petition hall in the Palatine, pick an answer with the wheel, look at the Count behind her desk and at the morgue.
 - The next chapter: the *Courtesy* takes on ice at Kyrene; the Count reports at first light. Which way was taken and what the Count was told stay in the save.

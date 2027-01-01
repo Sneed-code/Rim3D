@@ -539,6 +539,7 @@ public:
     bool storyPlace(const std::string& key, CrowdPlace& out) const;
     Entity storyPerson(const std::string& key) const;
     bool storyUsable(const QuestSystem& story, Entity pawn, Entity thing, std::string& label, std::string& error) const;
+    bool storyTalk(const std::string& scene, const std::string& who);  // a talk scene with one of them, where they are
     bool storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::string& error);
     bool storyPose(Entity pawn, CityPose& out) const;
     bool chiefMissing(const std::string& faction) const;

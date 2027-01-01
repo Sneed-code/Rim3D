@@ -74,8 +74,15 @@ struct ThalassaGame {
     void run(int seconds) {
         for (int i = 0; i < seconds; ++i) {
             sim->step();
+            for (const Event& e : sim->events()) {
+                if (e.type == EventType::StoryScene) {
+                    scenes.push_back(e.message);
+                }
+            }
         }
     }
+    std::vector<std::string> scenes;  // what was played, in turn
+    bool played(const char* name) const { return std::find(scenes.begin(), scenes.end(), name) != scenes.end(); }
     void god(GodModeAction action, const std::string& text = "") {
         GodModeCommand c;
         c.action = action;
@@ -357,10 +364,23 @@ TEST_CASE("thalassa: every way past the queue leads to the Count, and she gives 
         CHECK(std::any_of(items.begin(), items.end(), [](const auto& i) { return i.name == "TallySheet213"; }));
         CHECK(game.speak("palatine", "malpas"));
         CHECK(game.step() == "leave");
+        for (const char* const key : {"hobday", "malpas", "count"}) {
+            CAPTURE(key);
+            const Sim& city = *game.map("palatine");
+            CrowdPlace place;
+            CHECK(city.storyPlace(key, place));
+            CHECK(cellOf(city.things().registry().get<Position>(ThalassaGame::person(city, key))) == place.cell);
+        }
         game.god(GodModeAction::Travel, std::to_string(game.sim->world()->startTile()));
         game.run(16);
         CHECK(game.step() == "done");
         CHECK(game.chapter()->state == QuestState::Completed);
+        // Every talk was a scene with the person themselves, and nobody left their place for it.
+        for (const char* const scene : {"Thalassa_Clerk", "Thalassa_Search", "Thalassa_Count_1", "Thalassa_First", "Thalassa_Count_2", "Thalassa_Leaving"}) {
+            CAPTURE(scene);
+            CHECK(game.played(scene));
+        }
+        CHECK(game.played("Thalassa_Morgue") == (chosen == "widow"));
         CHECK(game.sim->trade().goodwill("Concord") == doctest::Approx(0.0f));
     }
 }

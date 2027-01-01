@@ -337,6 +337,10 @@ public:
         cityReader_ = std::move(reader);
         silverTaker_ = std::move(silver);
     }
+    // Plays a talk scene (docs/design/scenes.md "Talks") with that person of the city; false when it can't be played now: then the words
+    // are only heard.
+    using Talker = std::function<bool(const std::string& scene, const std::string& who)>;
+    void setTalk(Talker talker) { talker_ = std::move(talker); }
     // Whether the step under way is about that person, and which goal it has ("Talk", "Choose"); empty when it isn't.
     std::string wantsPerson(const std::string& who) const;
     // What the step under way can be answered with; empty when it asks nothing. `asks`: the question.
@@ -457,8 +461,9 @@ private:
     bool isTraveller(const Quest& quest) const;
     int countOrdinary(QuestState state) const;
     bool askSites(const Def& def, bool onlyFromStart) const;
-    void giveLogs(const Def& def, const char* list);
-    void giveLog(const std::string& name);
+    void giveLogs(const Def& def, const char* list, bool played = false);
+    void giveLog(const std::string& name, bool played = false);  // `played`: a scene says it, so nobody reads it out again
+    bool playTalk(const Def& def, const std::string& scenePath, size_t step);
     int stepHave(const Def& def, size_t step) const;
     int stepNeed(const Def& def, size_t step) const;
     void stepStory(Quest& quest);
@@ -507,6 +512,7 @@ private:
     ChiefReader chiefReader_;
     CityReader cityReader_;
     SilverTaker silverTaker_;
+    Talker talker_;
     XpGiver xpGiver_;
     PointGiver pointGiver_;
     std::function<void(const std::string&)> teacher_;

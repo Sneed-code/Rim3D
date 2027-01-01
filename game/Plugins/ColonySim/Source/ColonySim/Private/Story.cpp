@@ -413,7 +413,8 @@ void QuestSystem::completeStep(Quest& quest, const Def& def, size_t step) {
     if (const std::string item = def.text(storyStepPath(step, "gives").c_str()); !item.empty()) {
         giveItem(item);
     }
-    giveLogs(def, storyStepPath(step, "logs").c_str());
+    const bool played = def.text(storyStepPath(step, "goal").c_str()) == "Talk" && playTalk(def, storyStepPath(step, "scene"), step);
+    giveLogs(def, storyStepPath(step, "logs").c_str(), played);
     letter(def, def.text(storyStepPath(step, "doneText").c_str()), static_cast<int>(LetterKind::NeutralEvent), &quest);
 }
 
@@ -560,7 +561,7 @@ bool QuestSystem::chooseStory(Quest& quest, const std::string& option, std::stri
         }
         quest.errand.words.emplace_back(kStoryPick + std::to_string(step), option);
         completeStep(quest, def, step);
-        giveLogs(def, (base + "logs").c_str());
+        giveLogs(def, (base + "logs").c_str(), playTalk(def, base + "scene", step));
         return true;
     }
     error = options.empty() ? "that quest has no choice waiting" : "there is no such answer";
@@ -709,7 +710,7 @@ void QuestSystem::gatherLogs() {
     }
 }
 
-void QuestSystem::giveLog(const std::string& name) {
+void QuestSystem::giveLog(const std::string& name, bool played) {
     const Def* def = defs_.find("StoryLogs", name);
     if (def == nullptr || std::any_of(state_.logs.begin(), state_.logs.end(), [&](const FoundLog& log) { return log.name == name; })) {
         return;
@@ -718,16 +719,22 @@ void QuestSystem::giveLog(const std::string& name) {
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::StoryLogFound;
+        e.count = played ? 1 : 0;
         e.def = defs_.idOf("StoryLogs", name);
         e.message = def->label();
         events_->push_back(std::move(e));
     }
 }
 
-void QuestSystem::giveLogs(const Def& def, const char* list) {
+void QuestSystem::giveLogs(const Def& def, const char* list, bool played) {
     for (size_t i = 0; i < def.count(list); ++i) {
-        giveLog(def.textAt(list, i));
+        giveLog(def.textAt(list, i), played);
     }
+}
+
+bool QuestSystem::playTalk(const Def& def, const std::string& scenePath, size_t step) {
+    const std::string scene = def.text(scenePath.c_str());
+    return !scene.empty() && talker_ && talker_(scene, def.text(storyStepPath(step, "who").c_str()));
 }
 
 bool QuestSystem::readLog(const std::string& name, std::string& error) {

@@ -100,7 +100,7 @@ shown under "Quest items" beside the bag with their own model as the picture. Us
 | `Scene` | she has taken the call: the scene `scene` plays where she stands; `button` is what the quest window says (or F with nothing in front of her) |
 | `Clear` | the place's guards are beaten |
 | `Visit` | the main character is in the city's district `district` |
-| `Talk` | she has spoken to `who` of the chapter's `cast`: F at them |
+| `Talk` | she has spoken to `who` of the chapter's `cast`: F at them; `scene` plays |
 | `Choose` | she has given one of the `options` (`label`, `does`, `silver`, `logs`) standing before `who`, who asks `asks` |
 | `Leave` | she is out of the city |
 | `Use` | the main character has put her hand on the thing `use` there (`uses` of the site); before its chapter the player reads `notYet` |
@@ -129,6 +129,8 @@ a chapter finished out there pays its XP to the main character wherever she is.
 - **The people** (`cast`): key, district, PawnKind, name, age, and the steps `from` and `until` which they are there. Each has a place of their own in a room made for it
   ([city-rooms.md](city-rooms.md) "Rooms of the story"). They come and go only while nobody of the player's is within 30 m, stay at their place, can't be hurt and take no
   part in a fight (`StoryPerson`). F speaks to them from 3.4 m, over a counter. Only the one the step is about answers.
+- **What they say** is a talk scene that films itself ([scenes.md](scenes.md) "Talks"): `scene` on a `Talk` step or on an option. If it can't be played now (an enemy near), the same words
+  from `logs` are heard instead. The words are written once, in `StoryLogs/Thalassa.json`; `tools/story/talks.py` makes the scenes of them, with the moods in `tools/story/thalassa_moods.json`.
 - **Chapter 7's people**: Registrar Lionel Hobday at the counter, Nan Prosser number 3,902 on the bench, Davey Skeel of the city morgue at the docks, Sergeant Bren Malpas at the door,
   and the Count, **Thekla Drummond**, 61, a vassal of the Concord. At 22 she stamped case 213 through because the man before her had refused and was gone.
 - **Four ways in**: wait the night on the bench; 400 silver for the roof fund (from the colony's stores); find Nan Prosser's husband in the morgue and get her place; or show the seal,

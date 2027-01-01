@@ -249,7 +249,7 @@ TalkBody talkBodyOf(const Sim& sim, Entity pawn, const StageFrame& frame, const 
     if (const Job* job = reg.try_get<Job>(pawn); job != nullptr && job->chair != kNoEntity && (job->type == JobType::Ingest || job->type == JobType::Recreate) && job->step + 1 == jobStepCount(job->type)) {
         b.seated = true;
     }
-    if (CityPose pose; sim.cityLife().pose(pawn, pose)) {  // one of the city's, at its post
+    if (CityPose pose; sim.cityLife().pose(pawn, pose) || sim.storyPose(pawn, pose)) {  // one of the city's or the story's, at their post
         b.fixed = true;
         b.seated = pose.seatM > 0.0f;
         at.x = pose.x;

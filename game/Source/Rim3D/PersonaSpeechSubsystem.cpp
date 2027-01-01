@@ -71,8 +71,8 @@ void UPersonaSpeechSubsystem::OnSimEvent(const colony::Event& Event)
 	const colony::Def& Persona = Bridge->GetSim()->defs().get(Event.def);
 	if (!bSpoke)
 	{
-		// A call answered in a scene has been heard already.
-		if (Persona.text("kind") == "call" && !Persona.flag("inScene"))
+		// A call answered in a scene has been heard already, and so have words a talk scene plays (the event counts 1).
+		if (Persona.text("kind") == "call" && !Persona.flag("inScene") && Event.count == 0)
 		{
 			HearCall(Persona.text("text"));
 		}

@@ -15,6 +15,7 @@
 
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
+#include "FilmSubsystem.h"
 #include "HudLayout.h"
 #include "KeyBindings.h"
 #include "OverseerMapSubsystem.h"
@@ -1350,7 +1351,7 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 	const UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
 	const UCrashIntroSubsystem* Film = World->GetSubsystem<UCrashIntroSubsystem>();
 	if (!Protagonist || !Protagonist->IsDirectMode() || Protagonist->IsDeathScreenUp() || Protagonist->IsAsleep() || Protagonist->IsBuildUiOpen() ||
-		(Hud && Hud->IsGameMenuOpen()) || (Film && Film->IsPlaying()))
+		(Hud && Hud->IsGameMenuOpen()) || (Film && Film->IsPlaying()) || UFilmSubsystem::IsFilming(World))
 	{
 		return;
 	}

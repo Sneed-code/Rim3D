@@ -191,6 +191,16 @@ bool Sim::storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::str
     return true;
 }
 
+bool Sim::storyTalk(const std::string& scene, const std::string& who) {
+    for (const OtherMap& m : otherMaps_) {
+        if (const Entity person = m.sim->storyPerson(who); person != kNoEntity) {
+            std::string ignored;
+            return startTalk(scene, {person}, ignored);
+        }
+    }
+    return false;
+}
+
 bool Sim::storyPose(Entity pawn, CityPose& out) const {
     const entt::registry& reg = things_->registry();
     const StoryPerson* person = city_ ? reg.try_get<StoryPerson>(pawn) : nullptr;

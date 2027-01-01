@@ -1520,6 +1520,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                          [this](const StoryVillage& village) { return chiefOf(village); });
     quests_->setCity([this](const std::string& goal, const std::string& who, const std::string& scene) { return storyCity(goal, who, scene); },
                      [this](int count, bool really) { return storySilver(count, really); });
+    quests_->setTalk([this](const std::string& scene, const std::string& who) { return storyTalk(scene, who); });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     starship_ = std::make_unique<StarshipSystem>(*things_, *raids_, *starPorts_, *aircraft_, *defs_, time_);
