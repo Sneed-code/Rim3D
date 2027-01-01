@@ -304,6 +304,9 @@ public:
     // ---- One traveller (Travellers.h) ----
     // One of a faction's people walks in alone, waits near the colony for `hours` and then goes; kNoEntity if nobody can.
     Entity sendTraveller(const std::string& faction, float hours, std::string& error);
+    // The same for somebody who wants to live with the colony (Newcomers.h): dressed as this PawnKinds def, of this lineage.
+    // A `strong` one can fight, and is trained and equipped like its own people's raiders.
+    Entity sendNewcomer(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error);
     // A pawn already on the map becomes a visitor of `faction` by itself for `hours`.
     void hostAlone(const std::string& faction, Entity pawn, float hours);
     // It is in no visit any more; a visit of nobody else is over without a word.
@@ -490,6 +493,8 @@ private:
             std::string stuff;  // what it is made of, for things made of a stuff (a clan warrior's wooden shield)
         };
         std::vector<Wear> apparel;
+        std::string lineage;               // of this race whatever its faction or kind says
+        const Def* trainedBy = nullptr;    // a soldier of this faction (Troops.h), whoever it comes with
     };
 
     int64_t now() const;
@@ -502,6 +507,7 @@ private:
     // After goodwill fell: a faction that is hostile now sends its visits away.
     void sendAwayIfHostile(const std::string& faction);
     float startGoodwill(const std::string& faction) const;
+    Entity sendOne(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error);
     bool readKind(const std::string& kindName, KindInfo& out, std::string& error) const;
     bool pickEntry(const CellPos& target, int edge, CellPos& entry) const;
     // Adds `count` pawn kinds from the faction's `list` (names, or {kind, weight}) to `out`, by weight.

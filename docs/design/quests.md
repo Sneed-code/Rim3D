@@ -19,7 +19,7 @@ one kind. A kind can have an `earliestDay` and `minColonists`, a project that mu
 | Type | Quest def | On accept | Ends |
 | --- | --- | --- | --- |
 | `Refugees` | `RefugeesChased` | 1 to 3 people walk in from a map edge as colonists; a raid (`faction`, `points`) is sent 1 to 3 hours later | `Completed` and paid when the raid is over; `Failed` if every refugee dies or the raid is still on after 24 hours |
-| `Wanderer` | `WandererAsks` | one person walks in as a colonist | `Completed` at once |
+| `Wanderer` | `WandererAsks` (`onlyAsked`: offered by name only, see [newcomers.md](newcomers.md)) | one person walks in as a colonist | `Completed` at once |
 | `Stash` | `SupplyCache` | the rewards land near the colony's middle | `Completed` at once |
 | `Defend` | `HoldTheLine`; `SleeperShardCourier` (pays the Sleeper shard for the ship's core, `sources.md`) | a raid is sent 6 to 12 hours later | `Completed` and paid when the raid is over; `Failed` after 24 hours with it still on |
 

@@ -555,6 +555,19 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			{
 				break;  // the story's chapters begin by themselves: their letter says so
 			}
+			if (Event.def.valid() && Sim.defs().get(Event.def).text("questType") == "Newcomer")
+			{
+				// Somebody who asks to live here is no quest to the player; what comes of it stands in a letter (docs/design/newcomers.md).
+				if (Event.type == colony::EventType::QuestOffered)
+				{
+					AddAlert(TEXT("Wants to join"), TEXT("QuestOffered"), FString::Printf(TEXT("Wants to join: %s. Open Quests to answer."), *What), 0);
+				}
+				else if (Event.type == colony::EventType::QuestExpired)
+				{
+					AddAlert(TEXT("Gone again"), TEXT("QuestLapsed"), FString::Printf(TEXT("Gone again: %s."), *What), 1);
+				}
+				break;
+			}
 			switch (Event.type)
 			{
 				case colony::EventType::QuestOffered: AddAlert(TEXT("Quest offered"), TEXT("QuestOffered"), FString::Printf(TEXT("Quest offered: %s. Open Quests to answer."), *What), 0); break;
@@ -1016,6 +1029,14 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 			if (View->drafted)
 			{
 				ImGui::GetWindowDrawList()->AddRect(Corner, FaceMax, ImGui::GetColorU32(ColonyHud::Bad()), 4.0f * Scale, 2.0f * Scale, 0);
+			}
+			if (View->party != 0)
+			{
+				// In the party: a P in the corner, bright while they are with the player.
+				const ImVec4 PartyColor = View->party == 2 ? ColonyHud::Accent() : ColonyHud::TextDim();
+				const ImVec2 PartyAt(FaceMax.x - 15.0f * Scale, Corner.y + 2.0f * Scale);
+				ImGui::GetWindowDrawList()->AddRectFilled(PartyAt, ImVec2(FaceMax.x - 2.0f * Scale, Corner.y + 18.0f * Scale), IM_COL32(8, 14, 12, 190), 3.0f * Scale);
+				ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), 15.0f * Scale, ImVec2(PartyAt.x + 2.5f * Scale, PartyAt.y), ImGui::GetColorU32(PartyColor), "P");
 			}
 			// Health under the face (sneed 2026-11-24): the worst body part's share, green to amber to red, as the focus bar.
 			{

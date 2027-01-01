@@ -21,6 +21,7 @@ class LandingSystem;
 class FighterSystem;
 class HealthSystem;
 class Map;
+class NewcomerSystem;
 class RaidSystem;
 class Rng;
 class StateHasher;
@@ -279,6 +280,9 @@ public:
     void setErrands(ErrandSystem* errands) { errands_ = errands; }
     // Without it nobody walks up to the colony with a quest of the kind Traveller.
     void setTravellers(TravellerSystem* travellers) { travellers_ = travellers; }
+    void setNewcomers(NewcomerSystem* newcomers) { newcomers_ = newcomers; }
+    // Somebody who asks to live with the colony (Newcomers.h). They have no part in the limits on quests.
+    bool isNewcomer(const Quest& quest) const;
     // Somebody comes to the colony with one of these quests, drawn by chance (Travellers.h); any of the kind when it is empty.
     bool offerTraveller(const std::vector<std::string>& kinds, uint32_t& id, std::string& error);
     // Part of the main line of the story, not a side quest (sneed 2026-12-23: the list shows them apart).
@@ -404,6 +408,7 @@ public:
 private:
     friend class ErrandSystem;  // runs the quests of the kind Errand with the same tools
     friend class TravellerSystem;  // and those of the kind Traveller
+    friend class NewcomerSystem;   // and those of the kind Newcomer
     int64_t now() const;
     Quest* findMutable(uint32_t id);
     void emit(EventType type, const Quest& quest, const char* message) const;
@@ -464,6 +469,7 @@ private:
     JoinMaker joinMaker_;
     LandingSystem* landing_ = nullptr;
     TravellerSystem* travellers_ = nullptr;
+    NewcomerSystem* newcomers_ = nullptr;
     std::function<int(const std::string&)> relation_;
     // Sends the quest's shuttle with that many people; false when it can't land or the def has none.
     bool sendShuttle(const Quest& quest, const Def& def, int people);

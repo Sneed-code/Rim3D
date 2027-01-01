@@ -1,0 +1,33 @@
+[
+ {
+  "defName": "PartyRules",
+  "source": "ours (sneed 2027-01-01: a party that goes along with you and helps by itself; docs/design/party.md)",
+  "thinkEvery": 15,
+  "spacing": 1.6,
+  "behindM": 2.5,
+  "settleM": 7,
+  "settleSeconds": 2,
+  "workRadius": 24,
+  "markRadius": 30,
+  "digRadius": 9,
+  "veinRadius": 18,
+  "treeRadius": 26,
+  "pillarEvery": 6,
+  "copySeconds": 25,
+  "runBehind": 7,
+  "sprintBehind": 22,
+  "sightM": 50,
+  "waitSightM": 30,
+  "attackSeconds": 8,
+  "attackM": 80,
+  "calmSeconds": 5,
+  "fightLeash": 16,
+  "waitLeash": 9,
+  "behindFightM": 16,
+  "mountM": 30,
+  "carryM": 120,
+  "trapM": 45,
+  "ours": ["thinkEvery", "spacing", "behindM", "settleM", "settleSeconds", "workRadius", "markRadius", "digRadius", "veinRadius", "treeRadius", "pillarEvery", "copySeconds", "runBehind", "sprintBehind", "sightM", "waitSightM", "attackSeconds", "attackM", "calmSeconds", "fightLeash", "waitLeash", "behindFightM", "mountM", "carryM", "trapM"],
+  "notes": "RimWorld has no party. Metres and real seconds at 1x; thinkEvery is steps. settleM: how far the player goes before they drop their work and follow. digRadius, veinRadius, treeRadius: how far round what the player digs or cuts they take more of the same by themselves (ore only of its kind); marks the player made count within markRadius. pillarEvery: under a mountain every sixth rock each way stays. sightM: awake enemies this near the player are the party's fight; attackSeconds and attackM: enemies who know of nobody yet are too, just after the player attacked."
+ }
+]

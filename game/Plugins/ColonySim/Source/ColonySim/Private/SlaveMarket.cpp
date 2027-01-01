@@ -170,7 +170,9 @@ int TradeSystem::personPrice(Entity pawn, bool colonyBuys, const Visit& visit, E
     if (visit.kind == VisitKind::Settlement) {
         improvement = std::min(rules_.improvementCap, improvement + rules_.settlementDiscount);
     }
-    const float value = personValue(pawn);
+    // A trader in a hurry asks less for the people it brings (TraderKinds `personPrice`).
+    const Def* seller = defs_.find("TraderKinds", visit.traderKind);
+    const float value = personValue(pawn) * (colonyBuys && seller != nullptr ? static_cast<float>(seller->number("personPrice", 1.0)) : 1.0f);
     return colonyBuys ? static_cast<int>(std::ceil(value * rules_.colonyBuysAt * (1.0f - improvement) - 1e-3f))
                       : static_cast<int>(std::floor(value * rules_.colonySellsAt * (1.0f + improvement) + 1e-3f));
 }

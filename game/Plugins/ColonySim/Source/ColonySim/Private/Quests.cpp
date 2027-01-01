@@ -1,6 +1,8 @@
 // Quests (task Q1, docs/design/quests.md): offers, answers, the four kinds that need no world travel, rewards.
 #include "ColonySim/Quests.h"
 
+#include "ColonySim/Newcomers.h"
+
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Fighters.h"
@@ -221,6 +223,9 @@ void QuestSystem::finish(Quest& quest, QuestState state, const char* message) {
     if (asked && travellers_ != nullptr && isTraveller(quest)) {
         travellers_->turnedAway(quest);
     }
+    if (asked && newcomers_ != nullptr && isNewcomer(quest)) {
+        newcomers_->turnedAway(quest, state == QuestState::Declined);
+    }
     if (const int xp = state == QuestState::Completed && xpGiver_ ? xpOf(quest) : 0; xp > 0) {
         xpGiver_(xp);
     }
@@ -235,6 +240,11 @@ void QuestSystem::finish(Quest& quest, QuestState state, const char* message) {
 bool QuestSystem::isTraveller(const Quest& quest) const {
     const Def* def = defs_.find("Quests", quest.kind);
     return def != nullptr && def->text("questType") == TravellerSystem::kQuestType;
+}
+
+bool QuestSystem::isNewcomer(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    return def != nullptr && def->text("questType") == NewcomerSystem::kQuestType;
 }
 
 bool QuestSystem::isMain(const Quest& quest) const {
@@ -443,7 +453,7 @@ void QuestSystem::shuttleLost(uint32_t id) {
 
 std::vector<std::string> QuestSystem::available() const {
     std::vector<std::string> kinds;
-    if (count(QuestState::Offered) >= maxOffered()) {
+    if (countOrdinary(QuestState::Offered) >= maxOffered()) {
         return kinds;
     }
     int colonists = 0;
@@ -455,8 +465,8 @@ std::vector<std::string> QuestSystem::available() const {
         if (def.flag("story")) {
             continue;  // the main story's: never offered
         }
-        if (def.text("questType") == TravellerSystem::kQuestType) {
-            continue;  // somebody has to walk up with it: offerTraveller
+        if (def.text("questType") == TravellerSystem::kQuestType || def.text("questType") == NewcomerSystem::kQuestType) {
+            continue;  // somebody has to walk up with it: offerTraveller, NewcomerSystem::come
         }
         if (tuned("kind." + def.defName()) <= 0.0f) {
             continue;  // switched off in the tuning menu
@@ -486,12 +496,18 @@ std::string QuestSystem::offerText(const Quest& quest) const {
     if (travellers_ != nullptr && isTraveller(quest)) {
         return travellers_->words(quest, "text");
     }
+    if (newcomers_ != nullptr && isNewcomer(quest)) {
+        return newcomers_->words(quest, "text");
+    }
     return !own.empty() || def == nullptr ? own : def->text("text");
 }
 
 std::string QuestSystem::titleOf(const Quest& quest) const {
     const Def* def = defs_.find("Quests", quest.kind);
     const std::string own = errands_ != nullptr && def != nullptr && def->text("questType") == kErrandQuestType ? errands_->title(quest) : std::string();
+    if (newcomers_ != nullptr && isNewcomer(quest)) {
+        return newcomers_->title(quest);
+    }
     return !own.empty() ? own : def != nullptr ? def->label() : quest.kind;
 }
 
@@ -523,7 +539,7 @@ bool QuestSystem::offerKind(const std::string& kind, const ErrandDue* again, uin
     }
     const std::vector<std::string> kinds = available();
     if (std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) {
-        error = count(QuestState::Offered) >= maxOffered() ? "too many quests are waiting for an answer"
+        error = countOrdinary(QuestState::Offered) >= maxOffered() ? "too many quests are waiting for an answer"
                                                                 : "the quest '" + kind + "' can't be offered now";
         return false;
     }
@@ -537,6 +553,9 @@ bool QuestSystem::offerNow(const std::string& kind, uint32_t& id, std::string& e
     if (def == nullptr || def->flag("story")) {
         error = "there is no side quest '" + kind + "'";
         return false;
+    }
+    if (newcomers_ != nullptr && def->text("questType") == NewcomerSystem::kQuestType) {
+        return newcomers_->come(kind, id, error);
     }
     if (errand && (errands_ == nullptr || !errands_->canOffer(*def))) {
         error = "nobody within reach has work of that kind";
@@ -581,6 +600,9 @@ bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& i
     if (type == TravellerSystem::kQuestType && (travellers_ == nullptr || !travellers_->offer(q, *def, error))) {
         return false;
     }
+    if (type == NewcomerSystem::kQuestType && (newcomers_ == nullptr || !newcomers_->offer(q, *def, error))) {
+        return false;
+    }
     id = q.id;
     state_.quests.push_back(std::move(q));
     emit(EventType::QuestOffered, state_.quests.back(), nullptr);
@@ -598,7 +620,8 @@ bool QuestSystem::offerRandom(uint32_t& id, std::string& error) {
     float total = 0.0f;
     std::vector<float> weights;
     for (const std::string& kind : kinds) {
-        weights.push_back(std::max(0.0f, tuned("kind." + kind)));
+        const Def* def = defs_.find("Quests", kind);
+        weights.push_back(def != nullptr && def->flag("onlyAsked") ? 0.0f : std::max(0.0f, tuned("kind." + kind)));
         total += weights.back();
     }
     if (total <= 0.0f) {
@@ -641,7 +664,7 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         error = "that quest is not waiting for an answer";
         return false;
     }
-    if (countOrdinary(QuestState::Active) >= static_cast<int>(tuned("offers.maxActive", static_cast<float>(rules_.maxActive)))) {
+    if (!isNewcomer(*quest) && countOrdinary(QuestState::Active) >= static_cast<int>(tuned("offers.maxActive", static_cast<float>(rules_.maxActive)))) {
         error = "too many quests are under way";
         return false;
     }
@@ -672,6 +695,10 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         if (travellers_ == nullptr || !travellers_->accept(*quest, *def, error)) {
             return false;
         }
+    } else if (type == NewcomerSystem::kQuestType) {
+        if (newcomers_ == nullptr || !newcomers_->accept(*quest, *def, error)) {
+            return false;
+        }
     }
     quest->state = QuestState::Active;
     quest->acceptedAt = now();
@@ -685,6 +712,8 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         finish(*quest, QuestState::Completed, "joined");
     } else if (type == kQuestStash && !flown) {
         finish(*quest, QuestState::Completed, "delivered");
+    } else if (type == NewcomerSystem::kQuestType && quest->launchAt == 0) {
+        finish(*quest, QuestState::Completed, "joined");
     }
     return true;
 }
@@ -816,6 +845,12 @@ void QuestSystem::step() {
         if (type == TravellerSystem::kQuestType) {
             if (travellers_ != nullptr) {
                 travellers_->step(quest, *def);
+            }
+            continue;
+        }
+        if (type == NewcomerSystem::kQuestType) {
+            if (newcomers_ != nullptr) {
+                newcomers_->step(quest, *def);
             }
             continue;
         }

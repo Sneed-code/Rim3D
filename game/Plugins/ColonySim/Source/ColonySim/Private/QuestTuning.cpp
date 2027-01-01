@@ -99,12 +99,13 @@ QuestTuning::QuestTuning(const DefDatabase& defs) {
     std::vector<const Def*> jobs;
     for (const DefId id : defs.idsOfKind("Quests")) {
         const Def& def = defs.get(id);
-        if (def.flag("story")) {
+        if (def.flag("story") || def.flag("onlyAsked")) {
             continue;
         }
         // Words that are only known once there is somebody to ask ("{guest}") are not for the menu.
         const bool traveller = def.text("questType") == "Traveller";
-        often("kind." + def.defName(), "Kinds of quest", def.label(), traveller ? "The traveller of the first day asks for one of these." : def.text("text"),
+        often("kind." + def.defName(), "Kinds of quest", def.label(), traveller ? "The traveller of the first day asks for one of these."
+                                                                             : def.text("questType") == "Newcomer" ? def.text("help") : def.text("text"),
               static_cast<float>(def.number("weight", 1.0)));
         if (def.text("questType") == "Errand") {
             jobs.push_back(&def);

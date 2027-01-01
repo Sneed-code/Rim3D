@@ -38,6 +38,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "SimPicking.h"
+#include "PartyPanelSubsystem.h"
 #include "PowersPanelSubsystem.h"
 #include "RideDraw.h"
 #include "ShieldBeltText.h"
@@ -1045,12 +1046,13 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
 			const UPowersPanelSubsystem* EscPowers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>();
+			const UPartyPanelSubsystem* EscParty = GetWorld()->GetSubsystem<UPartyPanelSubsystem>();
 			const UConvoySubsystem* EscConvoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
 			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
 				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
 				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()) &&
-				!(EscConvoys && EscConvoys->TakesEscape()))
+				!(EscConvoys && EscConvoys->TakesEscape()) && !(EscParty && EscParty->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);
@@ -1572,6 +1574,7 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 			Line(FString::Printf(TEXT("%s build screen (the bar over this view; %s or Esc back)   %s pick up a gun"), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::EquipWeapon)));
 			Line(FString::Printf(TEXT("%s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::SwitchMode)));
 			Line(FString::Printf(TEXT("%s sleep here (18:00 to 6:00)   %s on a bed: sleep   F5 quicksave"), *KeyOf(ERim3DAction::SleepHere), *KeyOf(ERim3DAction::Interact)));
+			Line(FString::Printf(TEXT("%s at one of your people: into your party or out of it, at nobody: the party window   Shift+%s call the party to you"), *KeyOf(ERim3DAction::Party), *KeyOf(ERim3DAction::Party)));
 			if (Rim3DKeys::IsLockOnFocusEnabled())
 			{
 				Line(FString::Printf(TEXT("%s lock on to the next enemy   %s let go"), *KeyOf(ERim3DAction::FocusNextTarget), *KeyOf(ERim3DAction::EndFocus)));

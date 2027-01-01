@@ -11,7 +11,7 @@
     "defName": "WandererAsks", "source": "ours", "label": "a wanderer asks to join", "questType": "Wanderer",
     "text": "A lone traveller has seen your smoke and wants to know if there's a bunk going.",
     "weight": 1.5, "earliestDay": 0, "minColonists": 1, "offerDays": [1, 3],
-    "notes": "Accepting brings one colonist in at a map edge. Same person the WandererJoin incident would bring, but you can say no."
+    "onlyAsked": true, "notes": "Accepting brings one colonist in at a map edge. Same person the WandererJoin incident would bring, but you can say no. onlyAsked: never by chance any more, people who want to join come through NewcomerRules (docs/design/newcomers.md)."
   },
   {
     "defName": "SupplyCache", "source": "ours", "label": "a supply cache", "questType": "Stash",

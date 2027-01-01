@@ -29,6 +29,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
@@ -685,6 +686,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     const Mover stride = src.get<Mover>(pawn);
     const Posture posture = src.all_of<Posture>(pawn) ? src.get<Posture>(pawn) : Posture{};
     const bool held = src.all_of<PlayerControl>(pawn);
+    partyWalkedOver_ = partyWalkedOver_ || from.party_->lead().pawn == pawn;  // those with him come after him on foot (SimParty.cpp)
     const bool ours = from.fighters_->factionOf(pawn) == kPlayerFaction;
     const Fighter* const fighter = src.try_get<Fighter>(pawn);
     const bool drafted = ours && fighter != nullptr && fighter->drafted;

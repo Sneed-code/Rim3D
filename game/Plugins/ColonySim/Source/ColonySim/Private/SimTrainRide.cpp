@@ -15,8 +15,10 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Railway.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
@@ -36,6 +38,7 @@ namespace {
 
 constexpr float kTrainBoardM = 2.6f;      // from the carriage's side: across a platform's edge
 constexpr float kTrainFriendsM = 30.0f;   // drafted colonists this near get on with the player's own
+constexpr float kTrainPartyM = 60.0f;    // and the player's party from this near
 constexpr int kTrainMountUpSteps = 1800;  // somebody on their way to the train forgets it after this long
 constexpr float kTrainAheadM = 700.0f;    // the next tile's map is made while its line is this far off: half a minute
 constexpr float kTrainHipM = 1.4f;        // beside the carriage, where whoever gets off is put down
@@ -105,10 +108,11 @@ bool Sim::boardTrain(Entity pawn, uint32_t craft, std::string& error) {
     int seat = 0;
     const uint32_t there = pos.level == 0 ? trains_->standingBy(pos.x, pos.y, kTrainBoardM, seat) : 0;
     if (there == 0 || there != craft) {
-        // A drafted colonist walks to it, as to a horse.
+        // A drafted colonist walks to it, as to a horse, and so does one of the player's party.
         const Fighter* f = reg.try_get<Fighter>(pawn);
+        const bool party = partyWith(reg, pawn);
         TrainSeat at;
-        if (reg.all_of<PlayerControl>(pawn) || f == nullptr || !f->drafted || !trains_->seatAt(craft, 1, at) || !at.standing) {
+        if (reg.all_of<PlayerControl>(pawn) || (!party && (f == nullptr || !f->drafted)) || !trains_->seatAt(craft, 1, at) || !at.standing) {
             error = "no train stands here";
             return false;
         }
@@ -123,7 +127,15 @@ bool Sim::boardTrain(Entity pawn, uint32_t craft, std::string& error) {
         }
         const float side = -(pos.x - at.pose.x) * at.pose.dirY + (pos.y - at.pose.y) * at.pose.dirX >= 0.0f ? 1.6f : -1.6f;
         const CellPos beside{static_cast<int>(std::floor(at.pose.x - at.pose.dirY * side)), static_cast<int>(std::floor(at.pose.y + at.pose.dirX * side)), 0};
-        if (!fighters_->orderMove(pawn, beside, error)) {
+        if (party) {
+            reg.get<PartyMember>(pawn).to = beside;
+        }
+        if (party && f == nullptr) {
+            if (!map_.walkable(beside) || !map_.regions().canReach(cellOf(pos), beside)) {
+                error = "the pawn can't get there";
+                return false;
+            }
+        } else if (!fighters_->orderMove(pawn, beside, error)) {
             return false;
         }
         reg.emplace_or_replace<MountUp>(pawn, MountUp{kNoEntity, craft, 255, false, time_.steps + kTrainMountUpSteps});
@@ -169,6 +181,12 @@ bool Sim::takeTrainSeat(Entity pawn, uint32_t craft, int seat, std::string& erro
         for (const auto [e, f, p] : reg.view<const Fighter, const Position>().each()) {
             if (e != pawn && f.drafted && p.level == 0 && std::hypot(p.x - pos.x, p.y - pos.y) <= kTrainFriendsM && reg.all_of<Colonist>(e) &&
                 fighters_->factionOf(e) == kPlayerFaction && !reg.all_of<Rider>(e)) {
+                friends.push_back(e);
+            }
+        }
+        for (const auto [e, m, p] : reg.view<const PartyMember, const Position>().each()) {
+            if (e != pawn && m.in && m.with && m.order == PartyOrder::With && p.level == 0 && std::hypot(p.x - pos.x, p.y - pos.y) <= kTrainPartyM &&
+                reg.all_of<Colonist>(e) && !reg.all_of<Rider>(e) && std::find(friends.begin(), friends.end(), e) == friends.end()) {
                 friends.push_back(e);
             }
         }

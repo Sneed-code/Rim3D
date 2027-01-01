@@ -1161,6 +1161,9 @@ void SocialSystem::roll(Entity pawn, const std::vector<Entity>& pawns) {
                 const float ratio = std::clamp(static_cast<float>(adultWomen_) / static_cast<float>(std::max(1, adultMen_)), 1.0f, 4.0f);
                 weight *= rules_.womanForWomanWeight * ratio;
             }
+            if (seeker_ && interaction.bond == "Lover" && !female(other)) {
+                weight *= seeker_(pawn);
+            }
             if (interaction.bond == "Concubine") {
                 // Single pawns look first, and are looked at first.
                 weight *= (single(pawn) ? 1.0f : rules_.concubinePartneredWeight) * (single(other) ? 1.0f : rules_.concubinePartneredWeight);

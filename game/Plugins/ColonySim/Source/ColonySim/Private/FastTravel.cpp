@@ -6,6 +6,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -15,6 +16,7 @@
 #include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
@@ -22,6 +24,7 @@
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Regions.h"
@@ -39,6 +42,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -64,6 +68,7 @@ FastTravelRules FastTravelRules::read(const DefDatabase& defs) {
         r.enemyRadius = std::max(0.0f, static_cast<float>(d->number("enemyRadius", r.enemyRadius)));
         r.calmSeconds = std::max(0.0f, static_cast<float>(d->number("calmSeconds", r.calmSeconds)));
         r.minDistance = std::max(0.0f, static_cast<float>(d->number("minDistance", r.minDistance)));
+        r.reachMetres = std::max(1.0f, static_cast<float>(d->number("reachMetres", r.reachMetres)));
         r.noteSteps = std::max(1, static_cast<int>(d->integer("noteSteps", r.noteSteps)));
         const auto seconds = [&](const char* key, int& steps) {
             steps = std::max(1, static_cast<int>(std::lround(d->number(key, static_cast<double>(steps) / kStepsPerRealSecondAt1x) * kStepsPerRealSecondAt1x)));
@@ -124,7 +129,7 @@ const TravelPoint* Sim::travelPoint(uint32_t id) const {
     return nullptr;
 }
 
-// Every step, on the colony's sim: whether the character fights, and now and then whether it stands somewhere new.
+// Every step, on the colony's sim: whether the character fights, and now and then whether it has got somewhere new.
 void Sim::stepFastTravel() {
     if (settings_.world.visit) {
         return;  // another map: the colony's sim looks
@@ -144,13 +149,17 @@ void Sim::stepFastTravel() {
     if (time_.steps % fastTravelRules_.noteSteps != 0) {
         return;
     }
-    const CellPos at = cellOf(t.from->things_->registry().get<Position>(t.pawn));
+    const Position& here = t.from->things_->registry().get<Position>(t.pawn);
+    const CellPos at = cellOf(here);
     if (!t.from->map_.inBounds(at)) {
         return;  // still walking in from outside
     }
+    if (const Aircraft* machine = t.from->aircraft_->ridden(t.pawn); machine != nullptr && machine->z > t.from->map_.heightAt(here.x, here.y) + 15.0f) {
+        return;  // flying over a place is not being there
+    }
     const bool home = t.from == this;
     const int tile = home ? -1 : t.tile;
-    const auto add = [&](TravelPointKind kind, CellPos cell, const std::string& name) {
+    const auto add = [&](TravelPointKind kind, CellPos cell, const std::string& name, const std::string& key = std::string()) {
         TravelPoint p;
         p.id = fastTravel_.nextId++;
         p.kind = kind;
@@ -158,6 +167,7 @@ void Sim::stepFastTravel() {
         p.cell = cell;
         p.name = name;
         p.foundAt = time_.seconds;
+        p.key = key;
         Event e;
         e.type = EventType::TravelPointFound;
         e.count = static_cast<int>(p.id);
@@ -166,22 +176,47 @@ void Sim::stepFastTravel() {
         events_.push_back(std::move(e));
         fastTravel_.points.push_back(std::move(p));
     };
-    const auto known = [&](bool site, CellPos cell) {
+    const auto known = [&](TravelPointKind kind, CellPos cell, const std::string& key) {
         return std::any_of(fastTravel_.points.begin(), fastTravel_.points.end(), [&](const TravelPoint& p) {
-            return p.tile == tile && (site ? p.kind == TravelPointKind::Site && p.cell == cell : p.kind != TravelPointKind::Site);
+            return p.tile == tile && p.kind == kind && (kind != TravelPointKind::Site || p.cell == cell) && p.key == key;
         });
     };
-    // A ship's inside goes where the ship goes: no point of its own.
-    if (!home && t.from->shipDeck() == nullptr && !known(false, at)) {
-        add(world_->tile(tile).settlement != kNoSettlement ? TravelPointKind::Town : TravelPointKind::Place, at, placeName(tile));
-    }
     if (t.from->shipDeck() != nullptr) {
-        return;
+        return;  // a ship's inside goes where the ship goes: no point of its own
+    }
+    const float reach = fastTravelRules_.reachMetres;
+    if (const CityGround* city = t.from->city(); city != nullptr) {
+        for (const CityLandmark& mark : city->landmarks) {
+            const bool near = mark.distance(here.x, here.y) <= reach ||
+                              std::hypot(static_cast<float>(mark.cell.x) + 0.5f - here.x, static_cast<float>(mark.cell.y) + 0.5f - here.y) <= reach;
+            if (near && !known(TravelPointKind::Landmark, mark.cell, mark.id)) {
+                add(TravelPointKind::Landmark, mark.cell, mark.name, mark.id);
+            }
+        }
+    } else if (!home && world_->tile(tile).settlement != kNoSettlement && !known(TravelPointKind::Town, at, std::string())) {
+        // Among its houses, not at the far edge of its land. With nobody left to say where it was (razed), anywhere there.
+        bool there = true;
+        for (const Visit& visit : t.from->trade_->state().visits) {
+            if (visit.kind == VisitKind::Settlement && visit.range > 0) {
+                there = std::hypot(static_cast<float>(visit.spot.x) + 0.5f - here.x, static_cast<float>(visit.spot.y) + 0.5f - here.y) <=
+                        static_cast<float>(visit.range) + reach;
+            }
+        }
+        if (there) {
+            add(TravelPointKind::Town, at, placeName(tile));
+        }
+    }
+    if (const InsectLair& lair = t.from->map_.lair(); !lair.empty()) {
+        const CellPos hole = lair.entrance();
+        if (std::hypot(static_cast<float>(hole.x) + 0.5f - here.x, static_cast<float>(hole.y) + 0.5f - here.y) <= reach &&
+            !known(TravelPointKind::Site, hole, std::string())) {
+            add(TravelPointKind::Site, hole, "insect lair");
+        }
     }
     for (const Site& site : t.from->sites_->sites()) {
         const bool inside = site.entered && at.x >= site.rect.minX && at.y >= site.rect.minY && at.x < site.rect.minX + site.rect.sizeX &&
                             at.y < site.rect.minY + site.rect.sizeY;
-        if (inside && !known(true, site.entrance)) {
+        if (inside && !known(TravelPointKind::Site, site.entrance, std::string())) {
             const Def* kind = defs_->find("SiteKinds", site.kind);
             add(TravelPointKind::Site, site.entrance, kind != nullptr ? kind->label() : site.kind);
         }
@@ -299,7 +334,32 @@ CellPos Sim::arrivalWant(const Traveller& t, const TravelPoint* to) const {
             }
         }
     }
+    // The city's own way of saying where it is now, should its plan have changed since.
+    if (to->kind == TravelPointKind::Landmark && map != nullptr && map->city() != nullptr) {
+        for (const CityLandmark& mark : map->city()->landmarks) {
+            if (mark.id == to->key) {
+                return mark.cell;
+            }
+        }
+    }
     return to->cell;
+}
+
+bool Sim::standsClear(CellPos c) const {
+    const float x = static_cast<float>(c.x) + 0.5f;
+    const float y = static_cast<float>(c.y) + 0.5f;
+    if (!map_.inBounds(c) || !map_.walkable(c) || map_.buildingAt(c) != kNoEntity || !pawnFitsAt(map_, x, y, kPawnRadius, c.level) ||
+        waterContactAt(map_, x, y, c.level, kPersonHeightM).swimming()) {
+        return false;
+    }
+    int open = 0;
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{c.x + dx, c.y + dy, c.level};
+            open += (dx != 0 || dy != 0) && map_.inBounds(n) && map_.walkable(n) ? 1 : 0;
+        }
+    }
+    return open >= 2;
 }
 
 // The nearest cell a person can stand on with room to step away: in the same room if `want` is in one (beside a bed, not
@@ -307,22 +367,6 @@ CellPos Sim::arrivalWant(const Traveller& t, const TravelPoint* to) const {
 bool Sim::freeSpotNear(CellPos want, CellPos& spot) {
     want.x = std::clamp(want.x, 0, map_.width() - 1);
     want.y = std::clamp(want.y, 0, map_.height() - 1);
-    const auto clear = [&](CellPos c) {
-        const float x = static_cast<float>(c.x) + 0.5f;
-        const float y = static_cast<float>(c.y) + 0.5f;
-        if (!map_.inBounds(c) || !map_.walkable(c) || map_.buildingAt(c) != kNoEntity || !pawnFitsAt(map_, x, y, kPawnRadius, c.level) ||
-            waterContactAt(map_, x, y, c.level, kPersonHeightM).swimming()) {
-            return false;
-        }
-        int open = 0;
-        for (int dy = -1; dy <= 1; ++dy) {
-            for (int dx = -1; dx <= 1; ++dx) {
-                const CellPos n{c.x + dx, c.y + dy, c.level};
-                open += (dx != 0 || dy != 0) && map_.inBounds(n) && map_.walkable(n) ? 1 : 0;
-            }
-        }
-        return open >= 2;
-    };
     // The nearest by straight distance, ties in row order, among the cells of a ring and the next that could beat it.
     const auto search = [&](int reach, RoomId room) {
         int best = -1;
@@ -332,7 +376,7 @@ bool Sim::freeSpotNear(CellPos want, CellPos& spot) {
                 for (int x = want.x - ring; x <= want.x + ring; x += edgeRow || ring == 0 ? 1 : 2 * ring) {
                     const CellPos c{x, y, want.level};
                     const int d = (x - want.x) * (x - want.x) + (y - want.y) * (y - want.y);
-                    if ((best < 0 || d < best) && clear(c) && (room == kNoRoom || rooms_->roomAt(c) == room)) {
+                    if ((best < 0 || d < best) && standsClear(c) && (room == kNoRoom || rooms_->roomAt(c) == room)) {
                         best = d;
                         spot = c;
                     }
@@ -343,6 +387,28 @@ bool Sim::freeSpotNear(CellPos want, CellPos& spot) {
     };
     const RoomId room = map_.inBounds(want) ? rooms_->roomAt(want) : kNoRoom;
     return (room != kNoRoom && search(30, room)) || search(std::max(map_.width(), map_.height()), kNoRoom);
+}
+
+std::vector<CellPos> Sim::freeSpotsRound(CellPos spot, int count) const {
+    // Step by step outwards, as one walks: a wall or a fence never lies between the first and the last of a party.
+    std::vector<CellPos> spots;
+    std::vector<CellPos> open{spot};
+    std::vector<uint8_t> seen(static_cast<size_t>(map_.width()) * static_cast<size_t>(map_.height()), 0);
+    const auto mark = [&](CellPos c) -> uint8_t& { return seen[static_cast<size_t>(c.y) * static_cast<size_t>(map_.width()) + static_cast<size_t>(c.x)]; };
+    mark(spot) = 1;
+    for (size_t i = 0; i < open.size() && static_cast<int>(spots.size()) < count; ++i) {
+        const CellPos c = open[i];
+        if (c != spot && ((c.x - spot.x) + (c.y - spot.y)) % 2 == 0 && standsClear(c)) {  // every second cell: nobody stands in anybody
+            spots.push_back(c);
+        }
+        for (const CellPos n : {CellPos{c.x + 1, c.y, c.level}, CellPos{c.x - 1, c.y, c.level}, CellPos{c.x, c.y + 1, c.level}, CellPos{c.x, c.y - 1, c.level}}) {
+            if (map_.inBounds(n) && mark(n) == 0 && map_.walkable(n)) {
+                mark(n) = 1;
+                open.push_back(n);
+            }
+        }
+    }
+    return spots;
 }
 
 void Sim::putAt(Entity pawn, CellPos cell) {
@@ -397,6 +463,13 @@ Entity Sim::enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std
     return arrived;
 }
 
+// What to tell the player before they go to a point, or nothing. The Travel panel asks once more when there is something. Main quest
+// chapter seven fills it: the city takes a party for an attack.
+std::string Sim::fastTravelWarning(uint32_t point) const {
+    (void)point;
+    return std::string();
+}
+
 bool Sim::travelToPoint(uint32_t point, std::string& error) {
     error = fastTravelProblem(point);
     if (!error.empty()) {
@@ -437,6 +510,10 @@ bool Sim::travelToPoint(uint32_t point, std::string& error) {
         }
     }
     map->putAt(arrived, spot);
+    // The party follows (SimParty.cpp): over one map at once, to another a step later, as through a door.
+    if (map == t.from) {
+        map->gatherParty(arrived);
+    }
     map->applyCommand(ControlPawnCommand{arrived}, 0);  // the player walks on, in third person
     return true;
 }
@@ -569,11 +646,20 @@ bool Sim::bringEverybody(HomeReturn& way, std::string& error) {
         if (party.empty()) {
             continue;
         }
+        // Those who follow the player (SimParty.cpp) leave behind what they had in mind here.
+        std::vector<Entity> followers;
+        std::copy_if(party.begin(), party.end(), std::back_inserter(followers), [&](Entity pawn) { return from->things_->registry().all_of<PartyMember>(pawn); });
+        partyFree(*from, followers);
         CellPos landed;
         const std::vector<Entity> home = bringAcross(tile, party, homeTile, middle, landed, error);
         if (home.empty()) {
             continue;  // they are where they were
         }
+        std::vector<std::pair<Entity, Entity>> moved;
+        for (size_t i = 0; i < home.size(); ++i) {
+            moved.emplace_back(party[i], home[i]);
+        }
+        partyArrived(*this, moved);
         for (size_t i = 0; i < home.size(); ++i) {
             const Health& health = things_->registry().get<Health>(home[i]);
             const bool person = things_->registry().all_of<Colonist>(home[i]);
@@ -605,6 +691,13 @@ bool Sim::bringEverybody(HomeReturn& way, std::string& error) {
     }
     for (const Entity pawn : lying) {
         putAbout(pawn, middle, 2, taken);
+    }
+    for (const std::vector<Entity>* const group : {&walkers, &lying}) {
+        for (const Entity pawn : *group) {
+            if (PartyMember* m = things_->registry().try_get<PartyMember>(pawn)) {
+                m->post = cellOf(things_->registry().get<Position>(pawn));  // who was told to wait waits here now
+            }
+        }
     }
     Event e;
     e.type = EventType::OtherMapEntered;

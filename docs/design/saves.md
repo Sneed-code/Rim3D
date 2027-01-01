@@ -382,7 +382,7 @@ Every section is version 1 at format 20. A task that changes a section adds a li
 - `gas` 1 (sneed 2026-12-09): new section, every cell's smoke and tox gas density and the count of releases ([gas.md](gas.md)). Older saves load with no gas. `commands` 14: `Explode` gains `projectile` after `penetration`; version 13 files load with none.
 - `fire` 1 (E4): new section, see the table. Commands `Ignite` and `SetHomeArea` by name; the job check now accepts `ExtinguishFire`. Older saves load with no fires and a home area made at the first step.
 - `sites` 5 (the great temple): each site's gates (id, thing, cell, facing, keys, guardian, open) and which gate its guards wait `behind` ([great-temple.md](great-temple.md)). Older saves load with none.
-- `sites` 6: a used thing's `again` and a site's `bare`. `fastTravel` 2: the way home at a quest's end. Older saves load with neither.
+- `sites` 6: a used thing's `again` and a site's `bare`. `fastTravel` 2: a point's `key`, for landmarks; 3: the way home at a quest's end. Older saves load with neither.
 
 ## Why the state hash changed in S6
 

@@ -255,6 +255,7 @@ class DrugSystem;
 class Farming;
 class RepairSystem;
 class FieldCare;
+class PlayerParty;
 class BaseWear;
 class Filth;
 class Fire;
@@ -592,6 +593,7 @@ public:
     // Medics and firefighters on duty while the alarm is on (FieldCareJobs.cpp, docs/design/field-care.md). Without it
     // they work as usual.
     void setFieldCare(FieldCare* fieldCare) { fieldCare_ = fieldCare; }
+    void setParty(PlayerParty* party) { party_ = party; }
 
     // Call before a thing is destroyed: ends the jobs that carry it or are done by it.
     void forget(Entity thing);
@@ -993,6 +995,12 @@ private:
     // A Medic or Firefighter on duty (FieldCareJobs.cpp) instead of the think list: its duty's work on safe targets,
     // else StandBy at its place behind the line; a job it had that isn't its duty ends.
     void dutyStep(Entity pawn, int dutyWork);
+    // One of the party that goes along with the player (FollowJobs.cpp) instead of the think list.
+    void partyStep(Entity pawn);
+    bool thinkPartyWork(Entity pawn, Job& out);
+    bool thinkWorkNear(Entity pawn, Job& out, int workType, bool whatever);
+    bool canDoWork(Entity pawn, int workType) const;
+    StepResult followWork(Entity pawn, Job& job);
     // Every few seconds a pawn on a job it may drop (idling, hauling, cleaning, mining...) looks for emergency work:
     // a patient to tend, a downed colonist to carry to a bed.
     void interruptForEmergency(Entity pawn);
@@ -1489,6 +1497,13 @@ private:
     std::function<void(Entity, const WirePose&)> offPole_;
     SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
+    PlayerParty* party_ = nullptr;  // FollowJobs.cpp
+    struct NearOnly {  // only work within `r` metres of (x, y); 0: anywhere
+        float x = 0.0f;
+        float y = 0.0f;
+        float r = 0.0f;
+    };
+    NearOnly nearOnly_;
     SpoilageSystem* spoilage_ = nullptr;
     DrugSystem* drugs_ = nullptr;
     CraftingSystem* crafting_ = nullptr;

@@ -443,6 +443,8 @@ struct ThingView {
     bool sheltering = false;
     bool fleeing = false;
     uint32_t squad = 0;
+    uint8_t party = 0;         // the player's party (docs/design/party.md): 0 not in it, 1 in it but about its own business, 2 with the player, 3 told to wait
+    uint16_t partyGroups = 0;  // its quick groups, bit 0 for group 1
     uint32_t commandSquad = 0;  // the player's (or a scene's) command squad it is in, 0 for none (docs/design/squads.md)
     // Prisoners (docs/design/prisoners.md): held in a prison bed, what wardens do with it (a PrisonerMode number) and its
     // resistance; a bed marked for prisoners.
@@ -1243,6 +1245,11 @@ struct QuestView {
     std::string scene;
     std::string sceneButton;
     // A quest that uses the world (docs/design/world-quests.md): `label` is its own title and `rewards` what it pays by now.
+    // Somebody who asks to live with the colony (docs/design/newcomers.md): what race they are, and the sound of them saying
+    // `text`, empty while there are no voices.
+    bool newcomer = false;
+    std::string race;
+    std::string voice;
     bool errand = false;
     std::string text;    // the offer
     std::string giver;   // who asks
@@ -2176,6 +2183,7 @@ struct Snapshot {
     std::vector<SquadView> squads;
     // The RTS command layer (docs/design/squads.md): on or off, its squads by id, and control groups 1 to 9 (index 0
     // unused), each the pawns bound to that number key.
+    bool partyCalled = false;  // the party comes to the player at home too
     bool rtsOn = false;
     std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
     std::vector<ArmyView> armies;

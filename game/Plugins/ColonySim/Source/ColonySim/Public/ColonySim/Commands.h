@@ -1822,6 +1822,20 @@ struct SquadCommand {
     int group = 0;
 };
 
+// The player's party (sneed 2027-01-01, docs/design/party.md, PlayerParty.h). `map`: the tile of the other map `pawns` are on,
+// -1 the colony's own. Join, Leave, Wait, Come, SendHome: `pawns` (none: for all but Join, the whole party, on every map).
+// Toggle: all of `pawns` join, or leave when every one of them is in already (the P key). Call: whether the party comes to the
+// player at home too (`on`). SetGroup: `pawns` are quick group `group` (1 to 9) from now on, or come to it as well (`on`);
+// JoinGroup, LeaveGroup: everybody in it, on every map. SendHome: out of the party, and home from another map, walking.
+enum class PartyAction : uint8_t { Join, Leave, Toggle, Call, Wait, Come, SetGroup, JoinGroup, LeaveGroup, SendHome };
+struct PartyCommand {
+    PartyAction action = PartyAction::Toggle;
+    std::vector<Entity> pawns;
+    int map = -1;
+    int group = 0;
+    bool on = false;
+};
+
 // Friendly factions that fight beside the colony (docs/design/allies.md, Allies.h). "ask": `faction` sends fighters against
 // the enemies on the map, for goodwill (`pay` "goodwill", allies only) or for silver ("silver"), a small, usual or large
 // group (`size` 0, 1, 2). "dismiss": those of `faction` here go home. `map` is the tile of the other map (the colony's attack
@@ -1931,7 +1945,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
                               WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand,
-                             AbilityTuningCommand, TrafficCommand>;
+                             AbilityTuningCommand, TrafficCommand, PartyCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.
