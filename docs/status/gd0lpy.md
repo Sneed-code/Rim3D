@@ -21,4 +21,8 @@ the P on small faces; Enter after typing a name must not open the character page
 **Clashes to expect:** `JobSystem.cpp` (step kinds, `pickCandidate`), `Fighters.cpp` draft, `Sim.cpp` step order (party after the commands and before field care),
 the end of `SaveData` and of the command list, `KeyBindings`, `PanelsPawnInspect.cpp` beside Draft. New duties for people must ask `partyWith(reg, pawn)`.
 
+**Tests (Linux, whole build from new, 2027-01-01):** all 50 simulated games and 4218 of 4219 unit
+tests pass. The one: `LooseJointTests` "a heap of limbs stays cheap" took 61 ms where 60 is the limit on this 2.8 GHz cloud machine, each time;
+neither its code nor its data is touched here. 200 members cost about 2 ms a step. Windows: see the online run.
+
 Smokes to add by hand: `panels protagonist`
