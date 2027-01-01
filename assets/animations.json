@@ -2435,6 +2435,80 @@
           -0.909
         ]
       }
+    },
+    {
+      "name": "PairBlessing",
+      "fbx": "game/Saved/Mocap/PairBlessing/PairBlessing.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_184_blessing_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairBlessingPartner starts [-0.387, -0.842] m away.",
+      "source": "project files Mocap/clean/PairBlessing/PairBlessing.fbx",
+      "pair": {
+        "initiator": "PairBlessing",
+        "partner": "PairBlessingPartner",
+        "offset": [
+          -0.387,
+          -0.842
+        ]
+      }
+    },
+    {
+      "name": "PairBlessingPartner",
+      "fbx": "game/Saved/Mocap/PairBlessingPartner/PairBlessingPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_184_blessing_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairBlessing: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairBlessingPartner/PairBlessingPartner.fbx",
+      "pair": {
+        "initiator": "PairBlessing",
+        "partner": "PairBlessingPartner",
+        "offset": [
+          -0.387,
+          -0.842
+        ]
+      }
+    },
+    {
+      "name": "PairGateGuard",
+      "fbx": "game/Saved/Mocap/PairGateGuard/PairGateGuard.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_185_gate_guard_pair, 5.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairGateGuardPartner starts [0.259, -1.823] m away.",
+      "source": "project files Mocap/clean/PairGateGuard/PairGateGuard.fbx",
+      "pair": {
+        "initiator": "PairGateGuard",
+        "partner": "PairGateGuardPartner",
+        "offset": [
+          0.259,
+          -1.823
+        ]
+      }
+    },
+    {
+      "name": "PairGateGuardPartner",
+      "fbx": "game/Saved/Mocap/PairGateGuardPartner/PairGateGuardPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_185_gate_guard_pair, 5.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairGateGuard: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairGateGuardPartner/PairGateGuardPartner.fbx",
+      "pair": {
+        "initiator": "PairGateGuard",
+        "partner": "PairGateGuardPartner",
+        "offset": [
+          0.259,
+          -1.823
+        ]
+      }
+    },
+    {
+      "name": "HangWashing",
+      "fbx": "game/Saved/Mocap/HangWashing/HangWashing.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_170_hang_washing, 9.1 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/HangWashing/HangWashing.fbx"
+    },
+    {
+      "name": "DrawWell",
+      "fbx": "game/Saved/Mocap/DrawWell/DrawWell.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_171_draw_well, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DrawWell/DrawWell.fbx"
     }
   ],
   "sets": [
