@@ -892,10 +892,20 @@
               {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "assets/raw/kin", "game/Saved/Kin"]}]
     },
     {
+      "name": "kin-bare",
+      "what": "Make the groin of the panther-, wolf- and fox-kin's women bare in the kin's own skin colour, as the men's is (docs/design/kin.md)",
+      "inputs": ["tools/kin/bare_skin.py"],
+      "after": ["creator-bodies"],
+      "raw": ["assets/raw/kin"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/Kin/T_KinPantherFur_CreatorFemale.png", "game/Saved/Kin/T_KinWolfFur_CreatorFemale.png", "game/Saved/Kin/T_KinFoxFur_CreatorFemale.png"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/bare_skin.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "assets/raw/kin", "game/Saved/Kin"]}]
+    },
+    {
       "name": "kin-art",
       "what": "Bring the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's coats, parts and fur materials into the game (docs/design/kin.md)",
       "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
-      "after": ["kin-parts", "makehuman-bodies"],
+      "after": ["kin-parts", "kin-bare", "makehuman-bodies"],
       "waitsFor": ["makehuman-garments"],
       "raw": ["assets/raw/kin", "game/Saved/Kin"],
       "makes": ["game/Content/Rim3D/Generated/Kin"],

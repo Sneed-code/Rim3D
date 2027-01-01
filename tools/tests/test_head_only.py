@@ -68,6 +68,13 @@ class HeadOnly(unittest.TestCase):
         self.assertTrue(moved[body[:, 2] > 1.4].all())      # the head itself keeps its shape
         self.assertFalse(moved[body[:, 2] < 1.18].any())
 
+    def test_the_thicker_neck_stays_as_drawn(self):
+        """tools/kin/design.py widens an animal's neck on purpose, out to 16 cm beside the middle and down to its foot: nothing of that is cut."""
+        eye = np.array([0.0, -0.05, 1.45])
+        neck = np.stack(np.meshgrid(np.linspace(-0.16, 0.16, 33), [0.0], np.linspace(1.194, 1.34, 30), indexing="ij"), -1).reshape(-1, 3)
+        self.assertTrue((head_only.held(neck, eye) > 0.999).all())
+        self.assertTrue((head_only.held(np.array([[0.181, 0.0, 1.25], [-0.2, 0.0, 1.3], [0.0, 0.0, 1.18]]), eye) == 0).all())
+
     def test_the_check_sees_a_stray(self):
         _, plain, kin, made = self.kin()
         made["Head"]["Human.body"] = made["Head"]["Human.body"] + np.float32(0.01)

@@ -3,7 +3,7 @@
 sneed, 2026-12-23: "wolf-kin, panther-kin"; "furry all over"; women "very short fur (like a fine texture)" and a shorter muzzle in an
 anime style, men may have a heavier, more animal head; "furries would have underlying different skin tones"; "same bones different
 shell", so motion capture fits; made to be reused in other games. Look only for now: no strengths, weaknesses or behaviour. The groin
-is not touched: it stays the pawn's own body, bare, in the kin's skin colour. Adults only.
+is not touched: it stays the pawn's own body, bare, in the kin's skin colour, on men and women (women: `tools/kin/bare_skin.py`, art step `kin-bare`). Adults only.
 
 ## What a kin is
 
@@ -181,7 +181,7 @@ sneed, 2026-12-23: "do those furries have long tongues? need panting animations 
 1. A free, real animal head (never AI-made), and a row for its tongue in `tongue.py`. Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
    the masks `T_Kin<Kin>Coat.png` (spots or guard hairs, second colour, pale, dark marks) and `T_Kin<Kin>Fur_<Body>.png` (lie, bareness, skin).
 2. A row in `Kins` in `KinArt.h` (with its pupil) and its coats in `PawnKin.cpp`.
-3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `stumps-fit`, `kin-art`.
+3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `kin-bare`, `makehuman-*`, `stumps-fit`, `kin-art`.
 4. Gore (wounds, stumps, limp tail, bursting) comes by rule: [body-health.md](body-health.md), Grown parts. New materials of its own need `GrownMaterials::AddGore`.
 
 **Another game:** the layer needs a body mesh with a known skin sheet and face units; what has to be fitted again is `mh_kin.py` (body

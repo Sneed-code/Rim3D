@@ -48,6 +48,8 @@ def bodyfields(sex,D,P,N,pad,c):
     d=unit(d-(d*N).sum(1)[:,None]*N); bare=np.clip(pad*1.6,0,1)
     if not w: # the pawn's own skin stays skin here
         K=list(D['body_keys']); q=np.linalg.norm(D['body_d'][K.index('GenitalLarge')],axis=1); bare=np.maximum(bare,ss(.05,.25,q/q.max()))
+    else: # and hers by the same rule
+        import bare_skin; K=list(D['body_keys']); bare=np.maximum(bare,bare_skin.bare(D['body_co'].astype(float),{k:D['body_d'][K.index(k)] for k in bare_skin.SLIDERS if k in K}))
     return d,L,bare
 def tail(D,ln,r0,r1,bend,n=64,k=20):
     "along a curve given as turns; starts at the pawn's own first tail bone"

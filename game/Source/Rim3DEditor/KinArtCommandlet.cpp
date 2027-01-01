@@ -325,7 +325,9 @@ int32 UKinArtCommandlet::Main(const FString& Params)
 		for (const TCHAR* Base : KinArtBodies)
 		{
 			const FString Name = KinPartsName(Kin, Base);
-			bGood &= KinArtTexture(Raw / KinFurMapName(Kin, Base) + TEXT(".png"), KinFurMapName(Kin, Base), 0.0f) != nullptr;
+			// A furred woman's coat comes from the kin-bare step: her groin is bare, as a man's is (tools/kin/bare_skin.py).
+			const bool bBared = !Kins[Kin].bScales && FCString::Strcmp(Base, TEXT("CreatorFemale")) == 0;
+			bGood &= KinArtTexture((bBared ? Made : Raw) / KinFurMapName(Kin, Base) + TEXT(".png"), KinFurMapName(Kin, Base), 0.0f) != nullptr;
 			if (Kins[Kin].bScales)
 			{
 				bGood &= KinArtTexture(Raw / KinScalesName(Kin, Base) + TEXT(".png"), KinScalesName(Kin, Base), 0.0f) != nullptr;

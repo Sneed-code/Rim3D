@@ -30,9 +30,11 @@ def share(points, eye):
 
 
 def held(points, eye):
-    """The same for a shape that already ends at the neck (the animal heads): only its last centimetres are eased, the rest stays as made."""
+    """The same for a shape that already ends at the neck (the animal heads). Their thicker neck was drawn on purpose, out to 16 cm from the middle and
+    down to LOW (tools/kin/design.py, "the neck alone: the shoulders at the same height stay"), and stays as made; what is eased off beyond it is only
+    the shorter face, which has no such edge and lifted the shoulders with it."""
     p = np.asarray(points, dtype=np.float64) - np.asarray(eye, dtype=np.float64)
-    return np.clip((p[:, 2] + LOW) / 0.01, 0, 1) * np.where(p[:, 2] < -0.12, np.clip((WIDE - np.abs(p[:, 0])) / 0.03, 0, 1), 1.0)
+    return np.clip((p[:, 2] + LOW) / 0.003, 0, 1) * np.where(p[:, 2] < -0.12, np.clip((WIDE - np.abs(p[:, 0])) / 0.02, 0, 1), 1.0)
 
 
 def body_numbers():
