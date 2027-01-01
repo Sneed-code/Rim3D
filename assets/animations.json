@@ -2593,6 +2593,66 @@
       "loop": false,
       "comment": "Video mocap (msolo_L_lamplighter, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/Lamplighter/Lamplighter.fbx"
+    },
+    {
+      "name": "PairHaggle",
+      "fbx": "game/Saved/Mocap/PairHaggle/PairHaggle.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairHagglePartner starts [0.383, -1.584] m away.",
+      "source": "project files Mocap/clean/PairHaggle/PairHaggle.fbx",
+      "pair": {
+        "initiator": "PairHaggle",
+        "partner": "PairHagglePartner",
+        "offset": [
+          0.383,
+          -1.584
+        ]
+      }
+    },
+    {
+      "name": "PairHagglePartner",
+      "fbx": "game/Saved/Mocap/PairHagglePartner/PairHagglePartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairHaggle: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairHagglePartner/PairHagglePartner.fbx",
+      "pair": {
+        "initiator": "PairHaggle",
+        "partner": "PairHagglePartner",
+        "offset": [
+          0.383,
+          -1.584
+        ]
+      }
+    },
+    {
+      "name": "PairSealDeal",
+      "fbx": "game/Saved/Mocap/PairSealDeal/PairSealDeal.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.53 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairSealDealPartner starts [0.284, -1.593] m away.",
+      "source": "project files Mocap/clean/PairSealDeal/PairSealDeal.fbx",
+      "pair": {
+        "initiator": "PairSealDeal",
+        "partner": "PairSealDealPartner",
+        "offset": [
+          0.284,
+          -1.593
+        ]
+      }
+    },
+    {
+      "name": "PairSealDealPartner",
+      "fbx": "game/Saved/Mocap/PairSealDealPartner/PairSealDealPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.53 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairSealDeal: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairSealDealPartner/PairSealDealPartner.fbx",
+      "pair": {
+        "initiator": "PairSealDeal",
+        "partner": "PairSealDealPartner",
+        "offset": [
+          0.284,
+          -1.593
+        ]
+      }
     }
   ],
   "sets": [
