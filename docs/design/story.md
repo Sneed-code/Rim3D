@@ -117,6 +117,7 @@ shown under "Quest items" beside the bag with their own model as the picture. Us
   for again every hour. What is read at a place before its chapter still counts.
 - `logs` are given at its start, `doneLogs` at its end, `then` starts raids that follow (their size is `points`, or
   `threatShare` of the colony's own raid points if that is more).
+- `held` on a chapter: it isn't finished and never begins by itself; tests and the developer menu can begin it. Take it out with the last text.
 - `talentPoints` gives points at the end; `unlockedBy` in `TalentRules.json` names the chapter that opens the talents page.
 - StoryLogs def: `label`, `kind` (`primer`, `log`, `pad`, `record`, or `call`: heard over the radio, "Speaker: words" with an empty line
   between, shown on the screen one after the other; `inScene`: heard in a scene already), `from`, `date`, `text`.

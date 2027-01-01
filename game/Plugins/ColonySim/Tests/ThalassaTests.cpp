@@ -513,3 +513,27 @@ TEST_CASE("thalassa: only the chapter minds company, and a world without the cit
     const auto& quests = bare.quests().state().quests;
     CHECK(std::none_of(quests.begin(), quests.end(), [](const Quest& q) { return q.kind == kSignature; }));
 }
+
+TEST_CASE("thalassa: a chapter that isn't finished never begins by itself") {
+    SimSettings settings;
+    settings.seed = 42;
+    settings.mapSize = 64;
+    settings.flatMap = true;
+    settings.scenario = "Crashlanded";
+    settings.world.enabled = true;
+    settings.world.generator = World::kHomeGenerator;
+    Sim sim(settings, thalassaDefs());
+    sim.step();
+    std::string error;
+    CHECK(sim.quests().beginStory("Story_OpenEye", error));
+    QuestCommand over;
+    over.action = "advanceStory";
+    sim.submit(over);
+    for (int i = 0; i < 40; ++i) {
+        sim.step();
+    }
+    CHECK(sim.quests().storyDone("Story_OpenEye"));
+    const auto& quests = sim.quests().state().quests;
+    const bool begun = std::any_of(quests.begin(), quests.end(), [](const Quest& q) { return q.kind == kSignature; });
+    CHECK(begun != thalassaDefs()->find("Quests", kSignature)->flag("held"));
+}

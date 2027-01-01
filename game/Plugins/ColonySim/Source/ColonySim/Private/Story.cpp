@@ -920,6 +920,9 @@ void QuestSystem::beginNext() {
     for (const DefId next : defs_.idsOfKind("Quests")) {
         const Def& def = defs_.get(next);
         const std::string after = def.text("after");
+        if (def.flag("held")) {
+            continue;  // not finished: only tests and the developer menu begin it
+        }
         if (def.flag("inCity") && (!cityReader_ || !cityReader_("Visit", std::string(), std::string()).exists)) {
             continue;  // this world has no such city: the story waits
         }
