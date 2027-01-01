@@ -2579,6 +2579,20 @@
       "loop": true,
       "comment": "Video mocap (msolo_J_dozing, 4.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DozeBench/DozeBench.fbx"
+    },
+    {
+      "name": "KneadDough",
+      "fbx": "game/Saved/Mocap/KneadDough/KneadDough.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_K_kneading, 5.2 s, 1.33-6.53 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/KneadDough/KneadDough.fbx"
+    },
+    {
+      "name": "Lamplighter",
+      "fbx": "game/Saved/Mocap/Lamplighter/Lamplighter.fbx",
+      "loop": false,
+      "comment": "Video mocap (msolo_L_lamplighter, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Lamplighter/Lamplighter.fbx"
     }
   ],
   "sets": [
