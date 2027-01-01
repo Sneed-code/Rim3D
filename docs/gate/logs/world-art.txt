@@ -1,4 +1,5 @@
 commit bf21f8c4848c5ee7cdff82e84439891ec5be8d57
+Compared 2027-01-01 with commit 9ebc4e87dcdfa15050f9dacf51dc27eda03767bb: the two steps' entries against the pack below still differ only in "ramGB".
 Art steps whose entry changed against the pack below: only "ramGB" was added (how much memory update.py keeps for them); command, inputs and order are the same:
 diff --git a/tools/art_steps.json b/tools/art_steps.json
 index f6152acbc..0fecf239f 100644

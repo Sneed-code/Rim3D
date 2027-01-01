@@ -1,0 +1,3 @@
+commit d31c230d0113ac90f233f20bba4500b9864b7cd7
+0 missing
+PC, 2027-01-01 about 7:38pm QLD: python tools/pack_files.py in C:\Dev\Rim3D-base733 said "0 missing for HEAD"; the same on 8aaab23f5 at 4:55pm, before the art and after it.

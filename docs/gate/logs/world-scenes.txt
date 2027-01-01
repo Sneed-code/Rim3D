@@ -1,4 +1,5 @@
 commit 034684a45cdd3e50a224e13d12de69cb612ff74e
+Compared 2027-01-01 with commit 9ebc4e87dcdfa15050f9dacf51dc27eda03767bb: no line of the sim, its data or joinedwalk has changed since. Of the smokes only flight has one line of its own here (the jump limit counts the slow frame two back as well); flight passed twice on the PC in the pack below and its arms half was played there.
 Sim half of joinedwalk (joinedwalk.cpp against the pack's own library), played again 2027-01-01 after more's fixes came in. Exit 1 is the old question about a train, which the smoke no longer asks in this pack (its train phases live in frontier).
 start 10.3 s joined size 1000
 lane k 317 way 1 0 tile 5522 at 967.0 184.5
