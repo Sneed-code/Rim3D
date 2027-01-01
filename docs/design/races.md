@@ -101,6 +101,13 @@ hands' and feet's own shapes with their claws (`UpdateRaceCover`).
 Not in it: voices, and face expressions of their own (they use the human ones on their own faces). Hit boxes, reach and eye height follow the drawn
 size (`visual.size` of the lineage, [race-towns.md](race-towns.md)). Cloth for these bodies is fitted by the same `Build`/`Race` shapes; tails come out over trousers, not through a hole in them.
 
+## The head step
+
+A race's or a kin's head, face, eye and ear shapes move the head and the neck it stands on, never the body: below 26 cm under the eyes, and from
+18 cm beside the middle under the jaw, every point stays exactly the original (sneed 2027-01-01: nothing of the body changes unasked). The rule is
+`tools/makehuman/head_only.py`. `tools/tests/test_head_only.py` fails on any shape file that breaks it, and the body build stops if an animal head
+does (`mh_kin.body_moved`). A body that should differ is a shape of its own (`..._body`), asked for and written down.
+
 ## A race fitted to pictures (the orc, sneed 2026-12-29)
 
 sneed: "they're really just humans with green skin and weird tusks", "a full on different race", "different face types too". Nine headshots
