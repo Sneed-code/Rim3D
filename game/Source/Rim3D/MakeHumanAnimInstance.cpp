@@ -1991,6 +1991,10 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	}
 	// The first of these are the gun's own tubes: an arm keeps out of them before its own body (armClipCost).
 	int32 GunTubes = WeaponShape.Num();
+	// A gun on the creator bodies (no spine_05): every hold was fitted there with the chest as the animation has it, the gun
+	// where its place says and the elbows swung round the gun alone. Each of the three was off on these bodies by accident
+	// until their ribcage was found, and with all of them on, three times as many forearms stood in guns (gun range, PC 2027-01-01).
+	const bool bGunFitted = GunTubes > 0 && Spine.BoneName == FName(TEXT("spine_03"));
 	// The torso too, while a gun's shape is given (PC run 7, 2026-11-30: swinging round a short gun's butt at the low
 	// ready, the elbow went out and back and the forearm came forward through the chest): one round capsule from the
 	// waist to the top of the chest, as wide as most of the way out to the shoulder joints. Its own group, so it is
@@ -2008,12 +2012,15 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			ClearBottom = Bottom;
 			ClearTop = Top;
 			ClearRadius = TorsoRadius;
-			const Capsule Torso{MhV(Bottom), MhV(Top), TorsoRadius};
-			if (WeaponGroups.Num() > 0)
+			if (!bGunFitted)
 			{
-				WeaponGroups.Add(ObstacleGroup{Torso, WeaponShape.Num(), 1});
+				const Capsule Torso{MhV(Bottom), MhV(Top), TorsoRadius};
+				if (WeaponGroups.Num() > 0)
+				{
+					WeaponGroups.Add(ObstacleGroup{Torso, WeaponShape.Num(), 1});
+				}
+				WeaponShape.Add(Torso);
 			}
-			WeaponShape.Add(Torso);
 		}
 		// And the breasts (sneed 2026-12-02: "the AK makes the arm go through the body"): the capsule is the ribcage only,
 		// so the forearm of a gun carried before the chest sank into a large bust. A ball on each breast bone, a little
@@ -2022,7 +2029,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		const FVector Ahead = Forward.GetSafeNormal();
 		for (const FBoneReference* Breast : {&BreastL, &BreastR})
 		{
-			if (BreastBall > 1.0 && !Ahead.IsNearlyZero() && Breast->IsValidToEvaluate(Container))
+			if (!bGunFitted && BreastBall > 1.0 && !Ahead.IsNearlyZero() && Breast->IsValidToEvaluate(Container))
 			{
 				const FVector At = Output.Pose.GetComponentSpaceTransform(Breast->GetCompactPoseIndex(Container)).GetLocation() + Ahead * (0.5 * BreastBall);
 				const Capsule Ball{MhV(At), MhV(At), BreastBall};
@@ -2151,9 +2158,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		if (bChestUse[0] || bChestUse[1])
 		{
 			double Best = 0.0, BestCost = ChestCost(0.0);
-			// A gun on the creator bodies: every hold's place was fitted to a chest that stays as the animation has it. Turned to
-			// bring the hands nearer, the shoulder went 11 cm round the gun and the forearm through it (gun range, PC 2027-01-01).
-			const bool bGunFitted = WeaponShape.Num() > 0 && Spine.BoneName == FName(TEXT("spine_03"));
+			// Turned to bring the hands nearer, the shoulder of a fitted hold went 11 cm round the gun and the forearm through it.
 			for (int32 Step = -16; Step <= 16 && !bGunFitted; ++Step)
 			{
 				const double Radians = FMath::DegreesToRadians(2.5 * Step);
@@ -2377,7 +2382,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		TArray<ObstacleGroup> ArmGroups = WeaponGroups;
 		{
 			const bool bGunTorso = ClearRadius > 1.0 && WeaponShape.Num() > 0;
-			for (int32 i = 0; i < BodyTubes.Num(); ++i)
+			for (int32 i = 0; i < BodyTubes.Num() && !bGunFitted; ++i)
 			{
 				const bool bChestOrBreast = i < BodyChestTubes || (BodyBreastFirst != INDEX_NONE && i >= BodyBreastFirst && i < BodyBreastFirst + 2);
 				if (bGunTorso && bChestOrBreast)
@@ -2497,6 +2502,12 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 						if (Best.swivel == SwingTo || armClip(MhV(S), Passing.elbow, Passing.wrist, Shape) <= Best.clip + 1.0)
 						{
 							break;
+						}
+						// The whole way is through the gun: across at once. Held halfway, both sides were as near, it changed its
+						// mind every frame and the arm stayed in the gun (EMP launcher, tech shotgun, PC 2027-01-01).
+						if (Pace == 3)
+						{
+							Best.swivel = SwingTo;
 						}
 					}
 					Best.pole = rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel);
