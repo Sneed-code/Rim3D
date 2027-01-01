@@ -1995,6 +1995,18 @@
       "loop": true,
       "comment": "Squats on the heels and smokes",
       "source": "project files Mocap/clean/SmokeSquat/SmokeSquat.fbx"
+    },
+    {
+      "name": "SmokeStub",
+      "fbx": "game/Saved/Mocap/SmokeStub/SmokeStub.fbx",
+      "comment": "Drops the end of a smoke and treads it out",
+      "source": "project files Mocap/clean/SmokeStub/SmokeStub.fbx"
+    },
+    {
+      "name": "SmokeCough",
+      "fbx": "game/Saved/Mocap/SmokeCough/SmokeCough.fbx",
+      "comment": "Smokes, and it goes down the wrong way: a cough",
+      "source": "project files Mocap/clean/SmokeCough/SmokeCough.fbx"
     }
   ],
   "sets": [
