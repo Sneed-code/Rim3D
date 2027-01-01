@@ -562,7 +562,7 @@ std::vector<TalkShape> talkShapes(const std::vector<TalkBody>& bodies) {
 // ---- Reading ----------------------------------------------------------------------------------------
 
 const TalkMood& TalkRules::mood(const std::string& name) const {
-    static const TalkMood kPlain{"plain", "neutral", 0.0f, false, {}};
+    static const TalkMood kPlain{"plain", "neutral", 0.0f, std::string(), false, {}};
     const auto named = [&](const std::string& n) { return std::find_if(moods.begin(), moods.end(), [&](const TalkMood& m) { return m.name == n; }); };
     auto it = named(name.empty() ? "plain" : name);
     if (it == moods.end()) {

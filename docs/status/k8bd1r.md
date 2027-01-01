@@ -16,3 +16,5 @@ and stopping, models finer than the sim's shapes, seated people.
 
 Holds branch buo47y (people look at each other): a scene tells its people where to look and what to feel, nobody else's looks change.
 No art, no PC files.
+
+Smokes to add by hand: `scenes gaze`
