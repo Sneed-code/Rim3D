@@ -1967,6 +1967,20 @@
       "loop": true,
       "comment": "Arms folded between draws, smokes with the free hand",
       "source": "project files Mocap/clean/SmokeArms/SmokeArms.fbx"
+    },
+    {
+      "name": "SmokeLean",
+      "fbx": "game/Saved/Mocap/SmokeLean/SmokeLean.fbx",
+      "loop": true,
+      "comment": "Leans back against a wall, one long breath out",
+      "source": "project files Mocap/clean/SmokeLean/SmokeLean.fbx"
+    },
+    {
+      "name": "SmokeBench",
+      "fbx": "game/Saved/Mocap/SmokeBench/SmokeBench.fbx",
+      "loop": true,
+      "comment": "Sits and smokes, elbows on the knees",
+      "source": "project files Mocap/clean/SmokeBench/SmokeBench.fbx"
     }
   ],
   "sets": [

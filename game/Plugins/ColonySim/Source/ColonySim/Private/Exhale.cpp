@@ -116,7 +116,7 @@ void Smoker::breathe(const Rules& rules, const Person& person, float seconds, st
         case Way::Ahead: break;
         case Way::Up: way = exAdd(ahead, exMul(over, 0.95f)); speed = 2.1f; break;
         case Way::Aside: way = exAdd(exAdd(ahead, exMul(right, 0.85f * side_)), exMul(over, -0.05f)); speed = 1.8f; break;
-        case Way::Nose: speed = 1.5f; break;
+        case Way::Nose: speed = 1.15f; break;
         case Way::Slow: way = exAdd(ahead, exMul(over, 0.15f)); speed = 0.32f; push = 0.6f + 0.4f * push; break;
         case Way::Rings: speed = 0.5f; break;
         case Way::Cough: speed = 2.3f; push = std::max(0.0f, std::sin(gone * 3.0f * 3.14159f)); break;  // in three bursts
@@ -155,7 +155,7 @@ void Smoker::breathe(const Rules& rules, const Person& person, float seconds, st
     }
     const bool nose = way_ == Way::Nose;
     lips_ = nose ? 0.0f : way_ == Way::Cough ? 0.9f * push : way_ == Way::Slow ? 0.55f : 0.30f + 0.15f * push;
-    owed_ += seconds * rules.perSecond * (nose ? 1.5f : 1.0f) * (0.35f + 0.65f * push);
+    owed_ += seconds * rules.perSecond * (nose ? 3.6f : 1.0f) * (0.35f + 0.65f * push);
     while (owed_ >= 1.0f) {
         owed_ -= 1.0f;
         Puff p;
@@ -167,8 +167,8 @@ void Smoker::breathe(const Rules& rules, const Person& person, float seconds, st
             // Down out of both nostrils, a little apart, a thumb's width over the lips.
             const float s = rng_.unit() < 0.5f ? -1.0f : 1.0f;
             from = exAdd(exAdd(from, exMul(over, 0.024f * size)), exAdd(exMul(right, 0.008f * s * size), exMul(ahead, 0.006f * size)));
-            to = exUnit(exAdd(exAdd(exMul(ahead, 0.55f), exMul(over, -1.0f)), exMul(right, 0.28f * s)), ahead);
-            mouth *= 0.45f;
+            to = exUnit(exAdd(exAdd(exMul(ahead, 0.55f), exMul(over, -1.0f)), exMul(right, 0.16f * s)), ahead);
+            mouth *= 0.55f;
         }
         const V off{rng_.range(-1.0f, 1.0f), rng_.range(-1.0f, 1.0f), rng_.range(-1.0f, 1.0f)};
         to = exUnit(exAdd(to, exMul(off, 0.07f)), to);
@@ -176,7 +176,7 @@ void Smoker::breathe(const Rules& rules, const Person& person, float seconds, st
         p.at = exAdd(from, exMul(to, v * seconds * rng_.unit()));
         p.blown = exMul(to, v);
         p.radius = mouth * rng_.range(0.9f, 1.3f);
-        p.smoke = 0.00060f * amount_ * size * size * rng_.range(0.7f, 1.3f) * (0.3f + 0.7f * push) * (nose ? 0.5f : 1.0f);
+        p.smoke = 0.00060f * amount_ * size * size * rng_.range(0.7f, 1.3f) * (0.3f + 0.7f * push) * (nose ? 0.22f : 1.0f);
         p.heat = 0.45f;
         p.turn = rng_.range(0.0f, kExhaleTwoPi);
         p.spin = rng_.range(-0.9f, 0.9f);
@@ -230,13 +230,17 @@ void Smoker::step(const Rules& rules, const Person& person, float seconds, std::
     // The thread off the ember: thin, blue, straight up a hand's breadth, then it curls.
     if (person.lit && person.close && !stopping_) {
         wispOwed_ += seconds * rules.wispPerSecond;
+        // A hand that moves draws the thread out thin: no row of dots behind it.
+        const V from = tipKnown_ ? tipWas_ : person.tip;
+        const float moved = exLength(exAdd(person.tip, exMul(from, -1.0f))) / std::max(0.001f, seconds);
+        const float thin = 1.0f / (1.0f + std::pow(moved / 0.35f, 2.0f));
         while (wispOwed_ >= 1.0f) {
             wispOwed_ -= 1.0f;
             Puff p;
-            p.at = exAdd(person.tip, V{rng_.range(-0.0015f, 0.0015f), rng_.range(-0.0015f, 0.0015f), 0.14f * seconds * rng_.unit()});
+            p.at = exAdd(exAdd(from, exMul(exAdd(person.tip, exMul(from, -1.0f)), rng_.unit())), V{rng_.range(-0.0015f, 0.0015f), rng_.range(-0.0015f, 0.0015f), 0.14f * seconds * rng_.unit()});
             p.blown = V{0.0f, 0.0f, 0.16f};
             p.radius = 0.0060f;
-            p.smoke = 0.0000085f * rng_.range(0.6f, 1.4f);
+            p.smoke = 0.0000085f * rng_.range(0.6f, 1.4f) * thin;
             p.heat = 1.0f;
             p.warmth = 1;
             p.turn = rng_.range(0.0f, kExhaleTwoPi);
@@ -245,6 +249,8 @@ void Smoker::step(const Rules& rules, const Person& person, float seconds, std::
             out.push_back(p);
         }
     }
+    tipWas_ = person.tip;
+    tipKnown_ = person.lit;
 }
 
 void Cloud::step(const Rules& rules, float seconds, const Air& air, const Floor& floor) {

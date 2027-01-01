@@ -110,6 +110,7 @@ struct WorkMotion {
     int wall = -1;                  // 1 only with a wall right behind it to lean on, 0 only without one
     float backM = 0.0f;             // its middle this far from that wall, metres at 1.80 m
     std::string smokes;             // it breathes smoke after each draw: "joint", "pipe" or "bong" (Exhale.h); empty: none
+    bool bothHold = false;          // of a pair: each has one of these in hand
     std::vector<float> passes;      // of a pair: when the thing in hand goes to the other one, seconds into the clip
     bool older = false;             // no clip of its own: Unreal's older motions play on, but the pawn keeps its seat
     std::vector<int> variants;      // other motions that do as well: one is taken by pawn
@@ -151,6 +152,9 @@ struct COLONY_API MotionBook {
     const WorkMotion* solo(const MotionAsk& ask) const;
     // The motion for a state (WorkMotion::when), or null.
     const WorkMotion* during(const char* when) const;
+    // What two do together who stay at it for a while: `first` once (lighting one for the other), then one of the motions for
+    // `when`, always the same for the same `pick`. `sync`, seconds since they began, is made seconds into that motion. Null if none is filmed.
+    const WorkMotion* together(const char* first, const char* when, uint32_t pick, float& sync) const;
     // Whether `who` is in its moment of a motion played only once in `every` game seconds (always, for one without).
     bool momentOf(const WorkMotion& motion, uint32_t who, int64_t step) const;
     // Which of a pair has the thing in hand at `sync` real seconds: it changes hands at each of `passes`, loop after loop.

@@ -112,6 +112,8 @@ private:
     float amount_ = 0.0f;
     float owed_ = 0.0f;      // parts of parcels not let out yet
     float wispOwed_ = 0.0f;
+    V tipWas_;               // the lit end the frame before, while there was one
+    bool tipKnown_ = false;
     float side_ = 1.0f;
     int rings_ = 0;          // still to blow
     float ringIn_ = 0.0f;

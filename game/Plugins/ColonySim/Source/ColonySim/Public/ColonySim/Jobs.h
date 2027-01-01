@@ -415,6 +415,8 @@ public:
     Dir8Step wallBehind(CellPos cell) const;
     // Who smokes on the next cell, on their feet and with this one; none when there is nobody (each has one mate at most).
     Entity smokesWith(Entity pawn) const;
+    // Game seconds since it began to take what it took, 0 before it has.
+    int64_t takingFor(Entity pawn) const;
     void setRaining(std::function<bool()> raining) { raining_ = std::move(raining); }
     // Called when a pawn has finished a smoke or a drink with others close by who have one too.
     void setShared(std::function<void(Entity, Entity, const std::string&)> shared) { shared_ = std::move(shared); }

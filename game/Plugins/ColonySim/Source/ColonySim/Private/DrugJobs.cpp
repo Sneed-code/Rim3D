@@ -105,6 +105,16 @@ Dir8Step JobSystem::wallBehind(CellPos cell) const {
     return Dir8Step{0, 0};
 }
 
+int64_t JobSystem::takingFor(Entity pawn) const {
+    const Worker* w = things_.registry().try_get<Worker>(pawn);
+    const Thing* thing = w != nullptr && w->job.until > 0 && things_.registry().valid(w->job.thing) ? things_.registry().try_get<Thing>(w->job.thing) : nullptr;
+    if (thing == nullptr || w->job.type != JobType::Ingest) {
+        return 0;
+    }
+    const int64_t whole = std::max<int64_t>(1, static_cast<int64_t>(std::lround(ingestSeconds_[thing->def.value])));
+    return std::clamp<int64_t>(now() - (w->job.until - whole), 0, whole);
+}
+
 Entity JobSystem::smokesWith(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const auto smokes = [&](Entity who) {

@@ -448,3 +448,52 @@ TEST_CASE("Smoking: of two who share one, one has it at a time") {
     }
     CHECK(smokingBook().leadHolds(*shared, 0.0f));
 }
+
+TEST_CASE("Smoking: two together light up once, then keep to one way of it, each pair its own") {
+    MotionBook book;
+    for (const float seconds : {4.0f, 9.0f, 8.0f}) {
+        MotionTake take;
+        take.seconds = seconds;
+        book.takes.push_back(take);
+    }
+    const char* const whens[] = {"giving a light", "sharing a smoke", "sharing a smoke"};
+    for (int i = 0; i < 3; ++i) {
+        WorkMotion m;
+        m.when = whens[i];
+        m.main = i;
+        book.motions.push_back(m);
+    }
+    float sync = 1.5f;
+    CHECK(book.together("giving a light", "sharing a smoke", 7, sync) == &book.motions[0]);
+    CHECK(sync == doctest::Approx(1.5f));
+    bool seen[2] = {false, false};
+    for (uint32_t pick = 0; pick < 20; ++pick) {
+        sync = 6.0f;
+        const WorkMotion* now = book.together("giving a light", "sharing a smoke", pick, sync);
+        CHECK(sync == doctest::Approx(2.0f));
+        SMOKING_REQUIRE(now == &book.motions[1] || now == &book.motions[2]);
+        seen[now - &book.motions[1]] = true;
+        float later = 30.0f;
+        CHECK(book.together("giving a light", "sharing a smoke", pick, later) == now);
+    }
+    CHECK(seen[0]);
+    CHECK(seen[1]);
+    book.motions.erase(book.motions.begin());  // no light filmed: straight to it
+    sync = 1.0f;
+    CHECK(book.together("giving a light", "sharing a smoke", 3, sync) != nullptr);
+    CHECK(sync == doctest::Approx(1.0f));
+}
+
+TEST_CASE("Smoking: how long somebody has been at it is counted from the first draw, not from the walk there") {
+    SmokingFixture f;
+    const Entity pawn = f.bored({30, 30, 0});
+    f.sim.things().spawn("SmokeleafJoint", CellPos{36, 30, 0});
+    f.sim.stepMany(5);
+    SMOKING_REQUIRE(f.untilAtIt(pawn, "Smoke"));
+    f.sim.stepMany(3);
+    const int64_t at = f.sim.jobs().takingFor(pawn);
+    CHECK(at >= 1);
+    CHECK(at < 30);
+    f.sim.stepMany(60);
+    CHECK(f.sim.jobs().takingFor(pawn) == at + 60);
+}

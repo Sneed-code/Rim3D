@@ -123,7 +123,7 @@ void Sim::addMotions(Snapshot& out) const {
         const WorkMotion* motion = motionBook_.find(motionView.def);
         // Of a pair only the one who leads holds the tool.
         v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty() &&
-                       (motionView.side != static_cast<uint8_t>(MotionSide::Partner)) == motionBook_.leadHolds(*motion, motionView.sync);
+                       (motion->bothHold || (motionView.side != static_cast<uint8_t>(MotionSide::Partner)) == motionBook_.leadHolds(*motion, motionView.sync));
         out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
@@ -468,13 +468,16 @@ void Sim::addMotions(Snapshot& out) const {
 
         // Two who smoke side by side on their feet pass one between them (docs/design/smoking.md).
         if (working && !played && v->posture != PawnPosture::Sit && jobs_->drugUse(job) == "Smoke") {
-            const WorkMotion* share = motionBook_.during("sharing a smoke");
-            const Entity mate = share != nullptr ? jobs_->smokesWith(entity) : kNoEntity;
+            const Entity mate = motionBook_.during("sharing a smoke") != nullptr ? jobs_->smokesWith(entity) : kNoEntity;
             ThingView* o = mate != kNoEntity && looksOf(mate) != nullptr ? viewOf(mate) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->posture != PawnPosture::Sit && !reg.all_of<PlayerControl>(mate)) {
                 ThingView& lead = v->id < o->id ? *v : *o;  // the same one leads whoever is asked first
                 ThingView& partner = v->id < o->id ? *o : *v;
                 const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f / motionBook_.bodyHeightM;
+                const int64_t since = std::min(jobs_->takingFor(lead.id), jobs_->takingFor(partner.id));
+                float sync = static_cast<float>(since) / static_cast<float>(kStepsPerRealSecondAt1x);
+                const uint32_t pick = static_cast<uint32_t>(lead.id) * 31u + static_cast<uint32_t>(partner.id);
+                const WorkMotion* share = motionBook_.together("giving a light", "sharing a smoke", pick, sync);
                 const PairPlace place =
                     placePair(*share, lead.x, lead.y, partner.x, partner.y, height, kMotionPairStep, motionGirth(looksOf(lead.id), looksOf(partner.id)));
                 if (place.ok) {
@@ -487,8 +490,7 @@ void Sim::addMotions(Snapshot& out) const {
                     a.y = place.leadY;
                     a.faceX = place.leadFaceX;
                     a.faceY = place.leadFaceY;
-                    const int64_t since = time_.seconds - std::max(reg.get<Worker>(lead.id).job.startedAt, reg.get<Worker>(partner.id).job.startedAt);
-                    a.sync = static_cast<float>(std::max<int64_t>(0, since)) / static_cast<float>(kStepsPerRealSecondAt1x);
+                    a.sync = sync;
                     MotionView b = a;
                     b.with = lead.id;
                     b.side = static_cast<uint8_t>(MotionSide::Partner);

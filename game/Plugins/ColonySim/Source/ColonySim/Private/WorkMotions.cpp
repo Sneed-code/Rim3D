@@ -172,6 +172,7 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.wall = motionTri(def, "wall");
         m.backM = static_cast<float>(def.number("backM", 0.0));
         m.smokes = def.text("smokes");
+        m.bothHold = def.flag("bothHold");
         for (size_t i = 0; i < def.count("passes"); ++i) {
             m.passes.push_back(static_cast<float>(def.numberAt("passes", i, 0.0)));
         }
@@ -305,6 +306,26 @@ const WorkMotion* MotionBook::during(const char* when) const {
         }
     }
     return nullptr;
+}
+
+const WorkMotion* MotionBook::together(const char* first, const char* when, uint32_t pick, float& sync) const {
+    std::vector<const WorkMotion*> fits;
+    for (const WorkMotion& m : motions) {
+        if (m.main >= 0 && m.when == when) {
+            fits.push_back(&m);
+        }
+    }
+    if (fits.empty()) {
+        return nullptr;
+    }
+    if (const WorkMotion* opening = during(first)) {
+        const float seconds = takes[static_cast<size_t>(opening->main)].seconds / opening->rate;
+        if (sync < seconds) {
+            return opening;
+        }
+        sync -= seconds;
+    }
+    return fits[((pick * 2654435761u) >> 8) % fits.size()];
 }
 
 const WorkMotion* MotionBook::pair(DefId talk, DefId at, bool onBed, int side, int turn) const {
