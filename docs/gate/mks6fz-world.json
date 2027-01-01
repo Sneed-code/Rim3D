@@ -13,5 +13,15 @@
   "digest": "21df15c786",
   "answer": "Looked at 12-26 by thread 90pglz: joinedwalk times each picture with the wall clock on purpose, that is what it measures. The camera's way is now judged by the longer of two frames, and a picture that stands still is only written down until it has been good once on the PC (docs/setup/record-only-checks.md).",
   "proof": "commit:5b94bbde3"
+ },
+ "scene": {
+  "digest": "795d871378",
+  "answer": "joinedwalk's sim half run in the cloud with this pack's data: a clear lane over the eastern line (lane 317, tile 5522), a friend is there, the start takes 7 s. Its train phases could never pass (city buildings on the railway, every train waits 8 hours and turns back), so they moved to the frontier pack.",
+  "proof": "log:docs/gate/logs/world-scenes.txt"
+ },
+ "art-run": {
+  "digest": "f30a182afd",
+  "answer": "No step does anything new: scan-skin-bake and kin-parts only say how much memory they take (8 GB, measured on the PC on 12-31), so that update.py doesn't start them beside each other. Command, inputs and order are unchanged.",
+  "proof": "log:docs/gate/logs/world-art.txt"
  }
 }
