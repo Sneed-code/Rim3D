@@ -102,7 +102,7 @@
   {"defName": "SlaveBrace", "seconds": 6.167, "loop": true},
   {"defName": "SlaveKneel", "seconds": 5.967, "loop": false},
   {"defName": "SmithLong", "seconds": 15.333, "loop": true},
-  {"defName": "SmokeArms", "seconds": 0, "loop": false},
+  {"defName": "SmokeArms", "seconds": 8.833, "loop": true, "draws": [0.0, 2.8, 7.03, 8.83], "breaths": [2.9, 5.2]},
   {"defName": "SmokeBench", "seconds": 0, "loop": false},
   {"defName": "SmokeCough", "seconds": 0, "loop": false},
   {"defName": "SmokeEasy", "seconds": 6.567, "loop": true, "draws": [0.27, 1.83]},

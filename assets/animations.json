@@ -1960,6 +1960,13 @@
       "fbx": "game/Saved/Mocap/LightUp/LightUp.fbx",
       "comment": "Lights the joint behind a cupped hand, first long draw, breathes out",
       "source": "project files Mocap/clean/LightUp/LightUp.fbx"
+    },
+    {
+      "name": "SmokeArms",
+      "fbx": "game/Saved/Mocap/SmokeArms/SmokeArms.fbx",
+      "loop": true,
+      "comment": "Arms folded between draws, smokes with the free hand",
+      "source": "project files Mocap/clean/SmokeArms/SmokeArms.fbx"
     }
   ],
   "sets": [
