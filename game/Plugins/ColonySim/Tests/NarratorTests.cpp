@@ -246,6 +246,83 @@ TEST_CASE("Narrator: the player's settings change how often events come, and whi
     CHECK(count({{"incident.Blight", 0.0f}, {"incident.MadAnimal", 0.0f}}, "RaidEnemy") > count({}, "RaidEnemy"));
 }
 
+TEST_CASE("Narrator: monsters have a pot of their own: as many raids as without them, no more trouble altogether, none in a small colony") {
+    // Everything the data has that comes by chance and needs nothing special, 900 days of it in the rainforest.
+    struct Count {
+        double raids = 0.0, big = 0.0, monsters = 0.0, hostile = 0.0, firstMonster = 1e9;  // the first four per 60 days
+    };
+    const auto count = [](const char* narrator, float size, bool without, bool asleep) {
+        std::vector<std::string> kinds;
+        std::map<std::string, std::string> categoryOf;
+        const DefDatabase& defs = *narratorTestDefs();
+        for (const DefId id : defs.idsOfKind("Incidents")) {
+            const Def& def = defs.get(id);
+            const std::string name = def.defName();
+            if (def.number("baseChance") > 0.0 && name != "Infestation" && name != "PrisonBreak" && name != "VolcanoErupts") {
+                kinds.push_back(name);
+                const std::string letter = def.text("letter");
+                const std::string category = def.text("category");
+                categoryOf[name] = category != "Misc" || letter == "ThreatBig" || letter == "NegativeEvent" ? category : "Friendly";
+            }
+        }
+        NarratorTestRun run(kinds, std::make_unique<Sim>(SimSettings{7, 32, 0, 0, true}, narratorTestDefs()));
+        const Entity one = run.sim->things().spawn("Human", CellPos{16, 16, 0});
+        run.sim->things().registry().emplace_or_replace<Colonist>(one);
+        run.sim->raids().setThreatTuning([size](const char* key, float usual) { return std::string(key) == "events.factor" ? size : usual; });
+        run.narrator.setBiome("TropicalRainforest");
+        run.narrator.setTuning([&](const std::string& key, float usual) {
+            const auto it = without && key.rfind("incident.", 0) == 0 ? categoryOf.find(key.substr(9)) : categoryOf.end();
+            return it != categoryOf.end() && it->second == "Monster" ? 0.0f : usual;
+        });
+        if (asleep) {
+            for (const auto& [name, category] : categoryOf) {
+                if (category == "Monster") {
+                    run.narrator.setReady(name, [] { return false; });
+                }
+            }
+        }
+        std::string error;
+        CHECK(run.narrator.setNarrator(narrator, "", error));
+        constexpr double kDays = 900.0;
+        run.run(kDays);
+        Count out;
+        for (const auto& [name, day] : run.came) {
+            const std::string& category = categoryOf[name];
+            const double each = 60.0 / kDays;
+            out.raids += name == "RaidEnemy" ? each : 0.0;
+            out.big += category == "ThreatBig" ? each : 0.0;
+            out.monsters += category == "Monster" ? each : 0.0;
+            out.hostile += category != "Friendly" && category != "FactionArrival" && category != "OrbitalVisitor" ? each : 0.0;
+            out.firstMonster = category == "Monster" ? std::min(out.firstMonster, day) : out.firstMonster;
+        }
+        MESSAGE(narrator, " size ", size, without ? " without monsters" : asleep ? " all asleep" : "", ": raids ", out.raids, ", big threats ", out.big,
+                ", monsters ", out.monsters, ", hostile ", out.hostile, " in 60 days");
+        return out;
+    };
+    for (const char* narrator : {"Orrin", "Maren", "Jinx"}) {
+        const Count none = count(narrator, 20.0f, true, false);
+        const Count with = count(narrator, 20.0f, false, false);
+        CHECK(none.monsters == 0.0);
+        CHECK(with.monsters > 2.0);
+        CHECK(with.monsters < 8.0);
+        CHECK(with.big > none.big * 0.85);
+        CHECK(with.big < none.big * 1.15);
+        CHECK(std::abs(with.hostile - none.hostile) < none.hostile * 0.03 + 0.5);
+        if (std::string(narrator) != "Jinx") {
+            CHECK(with.firstMonster >= 11.0);
+        }
+    }
+    // One that can't come takes nothing from anybody: the very same game as without them.
+    const Count none = count("Orrin", 1.0f, true, false);
+    for (const Count& c : {count("Orrin", 1.0f, false, false), count("Orrin", 20.0f, false, true)}) {
+        CHECK(c.monsters == 0.0);
+        CHECK(c.raids == doctest::Approx(none.raids));
+        CHECK(c.hostile == doctest::Approx(none.hostile));
+    }
+    CHECK(none.raids > 6.0);
+    CHECK(none.raids < 9.0);
+}
+
 TEST_CASE("Narrator: no big raid before day 11 with Orrin and day 13 with Maren, who sends fewer") {
     NarratorTestRun orrin(narratorTestKinds());
     std::string error;

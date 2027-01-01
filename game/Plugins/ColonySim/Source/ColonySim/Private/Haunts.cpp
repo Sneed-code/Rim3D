@@ -56,6 +56,20 @@ std::vector<std::pair<float, float>> hauntPeople(const entt::registry& reg, cons
     return out;
 }
 
+// Where the one nearest the middle of them stands: somewhere a monster can surely walk to.
+CellPos hauntMidmost(const std::vector<std::pair<float, float>>& people) {
+    float mx = 0.0f;
+    float my = 0.0f;
+    for (const auto& [x, y] : people) {
+        mx += x / static_cast<float>(people.size());
+        my += y / static_cast<float>(people.size());
+    }
+    const auto closest = std::min_element(people.begin(), people.end(), [&](const auto& a, const auto& b) {
+        return std::hypot(a.first - mx, a.second - my) < std::hypot(b.first - mx, b.second - my);
+    });
+    return CellPos{static_cast<int>(closest->first), static_cast<int>(closest->second), 0};
+}
+
 }  // namespace
 
 HauntSystem::HauntSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, RaidSystem& raids, const DefDatabase& defs,
@@ -118,6 +132,19 @@ bool HauntSystem::edge(CellPos to, uint64_t pick, int side, CellPos& out) const 
     return true;
 }
 
+bool HauntSystem::ready(const Def& incident) const {
+    const Def* monster = defs_.find("Things", incident.text("haunt.thing"));
+    if (monster == nullptr || !awake(*monster, time_.hourOfDay())) {
+        return false;
+    }
+    const std::vector<std::pair<float, float>> people = hauntPeople(things_.registry(), fighters_);
+    if (people.empty() || monster->has("race.ambush") || monster->text("race.haunt.from") != "water") {
+        return !people.empty();
+    }
+    CellPos from;
+    return waterNear(hauntMidmost(people), kHauntWaterReach, kHauntWaterClear, 1, from);
+}
+
 bool HauntSystem::come(const Def& incident, IncidentFiring& f) {
     const DefId id = defs_.idOf("Things", incident.text("haunt.thing"));
     if (!id.valid()) {
@@ -140,17 +167,7 @@ bool HauntSystem::come(const Def& incident, IncidentFiring& f) {
         f.error = "nobody is outside for it to come for";
         return false;
     }
-    float mx = 0.0f;
-    float my = 0.0f;
-    for (const auto& [x, y] : people) {
-        mx += x / static_cast<float>(people.size());
-        my += y / static_cast<float>(people.size());
-    }
-    // The one nearest the middle of them: somewhere it can surely walk to.
-    const auto closest = std::min_element(people.begin(), people.end(), [&](const auto& a, const auto& b) {
-        return std::hypot(a.first - mx, a.second - my) < std::hypot(b.first - mx, b.second - my);
-    });
-    const CellPos goal{static_cast<int>(closest->first), static_cast<int>(closest->second), 0};
+    const CellPos goal = hauntMidmost(people);
     const uint64_t pick = splitMix64(seed_ ^ 0x6861756E74ULL ^ static_cast<uint64_t>(time_.seconds)) | 1u;
     const SpawnWish* wish = raids_.wish();
     CellPos from;

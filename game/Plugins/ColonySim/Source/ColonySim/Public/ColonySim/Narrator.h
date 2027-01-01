@@ -55,8 +55,9 @@ enum class IncidentCategory : uint8_t {
     FactionArrival,
     OrbitalVisitor,
     Disease,
+    Monster,  // the things of docs/design/haunts.md: a pot of their own, so they never crowd out raids
 };
-inline constexpr int kIncidentCategoryCount = 6;
+inline constexpr int kIncidentCategoryCount = 7;
 
 // One incident about to happen, handed to its worker.
 struct IncidentFiring {
@@ -75,6 +76,8 @@ struct IncidentFiring {
 // Carries an incident out. False, with `error`, if it can't happen now (no hostile faction, no way
 // in); the narrator then tries another of the category. It must not fail half-done.
 using IncidentWorker = std::function<bool(IncidentFiring&)>;
+// Whether an incident could come this moment (its hours, its water). One that couldn't is left out of the draw altogether.
+using IncidentReady = std::function<bool()>;
 
 // The last time an incident happened, for its cooldown.
 struct IncidentFired {
@@ -153,6 +156,7 @@ public:
 
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
     void setWorker(const std::string& incident, IncidentWorker worker);
+    void setReady(const std::string& incident, IncidentReady ready);
     // When and how often quest offers come, as the player tuned it (QuestTuning.h).
     struct Pace {
         float earliestDay = 0.0f;
@@ -219,6 +223,7 @@ private:
         bool hasPoints = false;
         float pointsFactor = 1.0f;
         float pointsMax = 0.0f;  // 0: no cap of its own
+        float pointsLeast = 0.0f;  // a monster's `minPoints`: a smaller colony isn't worth its while
         bool populationScaled = false;
     };
     struct Narrator {
@@ -226,7 +231,7 @@ private:
         std::string name;
         float firstThreatDay = 0.0f;   // no big threat sooner
         // RimWorld's mean days between; a big threat's of a narrator with a cycle is the cycle's. Only how they compare counts.
-        float mtbDays[kIncidentCategoryCount] = {0, 0, 0, 0, 0, 0};  // 0: never
+        float mtbDays[kIncidentCategoryCount] = {0, 0, 0, 0, 0, 0, 0};  // 0: never
         float hostilePace = 1.0f;      // times the days between
         float friendlyPace = 1.0f;
         float spread = 0.25f;          // each wait is this much longer or shorter, by chance
@@ -243,6 +248,8 @@ private:
     float baseWeight(const Incident& incident) const;
     const Incident* incident(const std::string& name) const;
     bool canHappen(const Incident& incident) const;
+    // `points`: the colony's threat points now. False for a monster whose hour it isn't or that finds the colony too small.
+    bool ready(const Incident& incident, float points) const;
     int64_t lastFired(const std::string& name) const;
     static bool isHostile(const Incident& incident);
     // How often a category comes for this narrator, colony and difficulty: once in so many days, as a rate.
@@ -275,6 +282,7 @@ private:
     Pace paceOf(const Incident& inc) const;
     std::vector<Narrator> narrators_;  // in def order
     std::vector<std::pair<std::string, IncidentWorker>> workers_;
+    std::vector<std::pair<std::string, IncidentReady>> ready_;
     float minPoints_ = 35.0f;
     float maxPoints_ = 10000.0f;
     Rng rng_;

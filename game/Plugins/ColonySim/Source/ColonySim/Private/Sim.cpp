@@ -1970,6 +1970,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     for (const DefId id : defs_->idsOfKind("Incidents")) {
         if (defs_->get(id).has("haunt")) {
             narrator_->setWorker(defs_->get(id).defName(), [this, id](IncidentFiring& f) { return haunts_->come(defs_->get(id), f); });
+            narrator_->setReady(defs_->get(id).defName(), [this, id] { return haunts_->ready(defs_->get(id)); });
         }
     }
     rifts_ = std::make_unique<RiftSystem>(*things_, map_, *health_, *fighters_, *raids_, *combat_, *haunts_, *defs_, time_, settings.seed);

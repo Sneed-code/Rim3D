@@ -64,6 +64,7 @@ const char* devGroupOf(IncidentCategory category) {
     switch (category) {
         case IncidentCategory::ThreatBig: return "Attacks and big dangers";
         case IncidentCategory::ThreatSmall: return "Small dangers";
+        case IncidentCategory::Monster: return "Monsters";
         case IncidentCategory::Disease: return "Sickness";
         case IncidentCategory::FactionArrival:
         case IncidentCategory::OrbitalVisitor: return "Traders and visitors";
@@ -123,7 +124,7 @@ std::vector<DevEventInfo> Sim::devEventList() const {
         return out;
     }
     // Under the headings in this order, each in the order of the data.
-    for (const IncidentCategory category : {IncidentCategory::ThreatBig, IncidentCategory::ThreatSmall, IncidentCategory::FactionArrival,
+    for (const IncidentCategory category : {IncidentCategory::ThreatBig, IncidentCategory::Monster, IncidentCategory::ThreatSmall, IncidentCategory::FactionArrival,
                                             IncidentCategory::OrbitalVisitor, IncidentCategory::Misc, IncidentCategory::Disease}) {
         for (const DefId id : defs_->idsOfKind("Incidents")) {
             const Def& def = defs_->get(id);
@@ -135,7 +136,7 @@ std::vector<DevEventInfo> Sim::devEventList() const {
             info.label = def.label();
             info.group = devGroupOf(category);
             info.points = narrator_->usualPoints(def.defName());
-            info.threat = category == IncidentCategory::ThreatBig || category == IncidentCategory::ThreatSmall;
+            info.threat = category == IncidentCategory::ThreatBig || category == IncidentCategory::ThreatSmall || category == IncidentCategory::Monster;
             info.edge = def.flag("choose.edge");
             info.spot = def.flag("choose.spot");
             if (!narrator_->hasWorker(def.defName())) {

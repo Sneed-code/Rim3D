@@ -32,6 +32,16 @@ hostile ones half as rare again, +-40%; Jinx no rhythm, +-90%). If nothing of th
 and Maren: what their `threatCycle` comes to), diseases by the **biome's** `diseaseMtbDays` and the difficulty's `diseaseFrequency`, and
 which disease by the biome's `diseases`. No big threat before `firstThreatDay` (Orrin 11, Maren 13); the first raid has its own days (difficulty.md).
 
+**Monsters have a pot of their own** (sneed 2027-01-01): category `Monster`, every Incidents def with a `haunt` or `rift`. While they shared the big threats'
+pot, 40 of them left only 2 raids in the first 60 days where there had been 7. Now:
+
+- Their rate is `mtbDays.Monster` of the narrator (Orrin and Jinx 18, Maren 27), from `firstThreatDay` on.
+- It comes off bad luck (weather, sickness, mad animals), never off big threats, so raids come as often as if there were no monsters.
+- One that couldn't come now (too few points, not its hours, no water: `ready`) is not in the draw at all.
+- The hostile clock is the same, so there is no more trouble altogether.
+
+Jinx's roll never takes a monster below its `minPoints` once the colony has reached them. A new monster only adds variety, not more attacks.
+
 ### One thing at a time
 
 Both clocks stand still while (`Sim::eventsHeld`):

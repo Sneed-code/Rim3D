@@ -299,6 +299,11 @@ TEST_CASE("Haunts: the Porch Light comes in from the edge at night, and goes hom
     IncidentFiring byDay;
     byDay.points = 600.0f;
     CHECK_FALSE(noon.sim->haunts().come(incident, byDay));
+    CHECK_FALSE(noon.sim->haunts().ready(incident));  // so the narrator doesn't draw it
+    HauntWorld night(23.0f);
+    CHECK_FALSE(night.sim->haunts().ready(incident));  // nobody there
+    night.person(CellPos{64, 64, 0});
+    CHECK(night.sim->haunts().ready(incident));
 }
 
 TEST_CASE("Haunts: the Undertow needs water, comes up out of it, and goes back under") {
@@ -309,6 +314,7 @@ TEST_CASE("Haunts: the Undertow needs water, comes up out of it, and goes back u
     f.points = 600.0f;
     CHECK_FALSE(dry.sim->haunts().come(incident, f));
     CHECK(f.error == "there is no water near the colony for it to come out of");
+    CHECK_FALSE(dry.sim->haunts().ready(incident));
 
     HauntWorld w(4.7f);
     for (int y = 90; y < 104; ++y) {
@@ -318,6 +324,7 @@ TEST_CASE("Haunts: the Undertow needs water, comes up out of it, and goes back u
     }
     w.sim->step();
     const Entity prey = w.person(CellPos{64, 40, 0});
+    CHECK(w.sim->haunts().ready(incident));
     std::string error;
     const bool came = w.sim->narrator().fire("Undertow", 600.0f, error);
     CHECK_MESSAGE(came, error);
