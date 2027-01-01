@@ -55,5 +55,6 @@
   {"lesson": 127, "what": "stepping down off her bed after laying an egg, she fell 60 cm in a fifth of a second (7 m/s): the lift went by the distance walked, and people walk at 3.3 m/s", "file": "game/Source/Rim3D/PawnEgg.cpp", "has": "PawnEggDownCmPerSecond", "if": "PawnEggSinkCm"},
   {"lesson": 129, "what": "a corpse that never slept: it was pulled on towards the last 8 cm of its spot for 8 s, against its own caught limbs", "file": "game/Source/Rim3D/PawnActor.cpp", "has": "bRagdollWasDrawnBack", "if": "TetherLateCm"},
   {"lesson": 130, "what": "guns under the arm were pushed 3 to 30 cm out of the ribcage on the creator bodies, whose holds were fitted without it: forearms through guns", "file": "game/Source/Rim3D/HoldDraw.cpp", "has": "Pushed out of the ribcage", "if": "BodyClearance"},
-  {"lesson": 131, "what": "an elbow limited to 600 degrees a second stayed halfway, in the gun, between two free sides", "file": "game/Source/Rim3D/MakeHumanAnimInstance.cpp", "has": "across at once", "if": "bContinueGrip"}
+  {"lesson": 131, "what": "an elbow limited to 600 degrees a second stayed halfway, in the gun, between two free sides", "file": "game/Source/Rim3D/MakeHumanAnimInstance.cpp", "has": "across at once", "if": "bContinueGrip"},
+  {"lesson": 116, "what": "wet-look refused a material built again by a step that gives it no metal of its own (the lair hide, PC 2027-01-01): the old wrap still hung on that input", "file": "game/Source/Rim3DEditor/WetLookCommandlet.cpp", "has": "what hangs there is the old wrap's"}
 ]
