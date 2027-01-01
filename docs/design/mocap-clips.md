@@ -175,11 +175,11 @@ Right hand holds the thing. Seats 45 cm. Ready only when also in `assets/animati
 | Snort | bends over a table 90 cm high, sniffs along it, head back, rubs the nose | grok_202 |
 | InjectArm | presses an injector into the left elbow, stretches the arm, rolls the shoulders | grok_210 |
 | TakePill | tosses a pill from the right palm into the mouth, swallows, wipes the mouth | grok_204 |
-| TeaSip | bowl in both hands, blows, sips twice | grok_205 |
+| TeaSip | bowl in both hands, blows, sips, lowers it | grok_205 |
 | DreamySway (loop) | high: sways, watches its own hand | grok_206 |
 | WiredIdle (loop) | jittery: looks about, scratches, rubs the nose | grok_207 |
 | NodOff (loop) | on a bench against a wall, head sinks, jerks half awake | grok_208 |
 | Shakes (loop) | withdrawal: hugs itself, shivers, scratches | grok_213 |
 | DrinkSeated (loop) | bottle on the right thigh, two sips | grok_214 |
 | AmpedIdle (loop) | bounces, rolls the shoulders, shakes out the arms | grok_215 |
-| HoldHead | hangover: rubs the temples, hands down with a heavy breath | grok_216 |
+| HoldHead (loop) | hangover: hunched, rubs the temples, sways | grok_216 |

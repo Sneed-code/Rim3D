@@ -2472,7 +2472,9 @@
      "name": "SmokeLean",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 1.1,
+     "autoLoop": false
     }
    ]
   },
@@ -2484,7 +2486,8 @@
      "name": "SmokeBench",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2496,7 +2499,8 @@
      "name": "SmokeGround",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2508,7 +2512,8 @@
      "name": "SmokePipe",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2520,7 +2525,8 @@
      "name": "WaterPipe",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2585,7 +2591,8 @@
      "name": "PairTalkSmoke",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2617,7 +2624,7 @@
    "pieces": [
     {
      "name": "TakePill",
-     "from": 0.1,
+     "from": 3.8,
      "to": 9.9
     }
    ]
@@ -2629,7 +2636,7 @@
     {
      "name": "TeaSip",
      "from": 0.1,
-     "to": 9.9
+     "to": 7.8
     }
    ]
   },
@@ -2641,7 +2648,8 @@
      "name": "DreamySway",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2653,7 +2661,8 @@
      "name": "WiredIdle",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2665,7 +2674,8 @@
      "name": "NodOff",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2677,7 +2687,8 @@
      "name": "SmokeWalk",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2689,7 +2700,8 @@
      "name": "SmokeSquat",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2713,7 +2725,8 @@
      "name": "Shakes",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2725,7 +2738,8 @@
      "name": "DrinkSeated",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2737,7 +2751,8 @@
      "name": "AmpedIdle",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2748,7 +2763,9 @@
     {
      "name": "HoldHead",
      "from": 0.1,
-     "to": 9.9
+     "to": 6.3,
+     "loop": true,
+     "blend": 0.8
     }
    ]
   },
@@ -2760,7 +2777,8 @@
      "name": "SmokeLounge",
      "from": 0.1,
      "to": 9.9,
-     "loop": true
+     "loop": true,
+     "blend": 0.8
     }
    ]
   }

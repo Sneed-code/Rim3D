@@ -2043,8 +2043,29 @@
       "name": "SmokeLean",
       "fbx": "game/Saved/Mocap/SmokeLean/SmokeLean.fbx",
       "loop": true,
-      "comment": "Video mocap (grok_192_smoke_lean, 6.63 s, 0.1-6.73 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "comment": "Video mocap (grok_192_smoke_lean, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeLean/SmokeLean.fbx"
+    },
+    {
+      "name": "SmokeBench",
+      "fbx": "game/Saved/Mocap/SmokeBench/SmokeBench.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_193_smoke_bench, 7.1 s, 0.1-7.2 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeBench/SmokeBench.fbx"
+    },
+    {
+      "name": "SmokeGround",
+      "fbx": "game/Saved/Mocap/SmokeGround/SmokeGround.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_194_smoke_ground, 6.53 s, 0.1-6.63 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeGround/SmokeGround.fbx"
+    },
+    {
+      "name": "SmokeSquat",
+      "fbx": "game/Saved/Mocap/SmokeSquat/SmokeSquat.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_211_smoke_squat, 6.43 s, 0.1-6.53 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeSquat/SmokeSquat.fbx"
     }
   ],
   "sets": [
