@@ -1,6 +1,7 @@
 // Filmed scenes (docs/design/scenes.md): reading a Scenes def, the camera, the tracks, what is said when.
 #include "ColonySim/Defs.h"
 #include "ColonySim/Film.h"
+#include "ColonySim/TalkScene.h"
 
 #include <doctest.h>
 
@@ -35,8 +36,11 @@ TEST_CASE("film: every scene in the data can be played: lines fit, are readable,
     int scenes = 0;
     for (const DefId id : filmDefs().idsOfKind("Scenes")) {
         ++scenes;
-        const Film film = readFilm(filmDefs().get(id));
-        for (const std::string& problem : filmProblems(film)) {
+        const Def& def = filmDefs().get(id);
+        const Film film = readFilm(def);
+        // A talk has no shots of its own: they are made on the spot (TalkSceneTests), so its words and people are looked at here.
+        const bool talk = !def.keys("talk").empty();
+        for (const std::string& problem : talk ? talkProblems(film, readTalk(def), readTalkRules(filmDefs())) : filmProblems(film)) {
             INFO(film.name << ", " << problem);
             CHECK(false);
         }
