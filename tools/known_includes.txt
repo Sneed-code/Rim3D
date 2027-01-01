@@ -51,11 +51,11 @@ Components/HierarchicalInstancedStaticMeshComponent.h
 Components/InputComponent.h
 Components/InstancedStaticMeshComponent.h
 Components/LightComponent.h
+Components/LineBatchComponent.h
 Components/LocalFogVolumeComponent.h
 Components/MeshComponent.h
 Components/PointLightComponent.h
 Components/PoseableMeshComponent.h
-Components/LineBatchComponent.h
 Components/PostProcessComponent.h
 Components/PrimitiveComponent.h
 Components/RectLightComponent.h
@@ -282,6 +282,8 @@ Misc/Crc.h
 Misc/DateTime.h
 Misc/FeedbackContext.h
 Misc/FileHelper.h
+Misc/OutputDevice.h
+Misc/OutputDeviceRedirector.h
 Misc/PackageName.h
 Misc/Parse.h
 Misc/Paths.h
