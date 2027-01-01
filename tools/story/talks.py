@@ -4,7 +4,8 @@
 python3 tools/story/talks.py     reads data/defs/StoryLogs/Thalassa.json and tools/story/thalassa_moods.json, writes data/defs/Scenes/ThalassaTalks.json.
 
 A log reads "Speaker: words", an empty line between one and the next. The moods file gives, for each log, who stands there, the scene's name if it isn't the
-log's, and a letter for the mood of each line that isn't the persona's. Change the words in the log and run this again.
+log's, and a letter for the mood of each line that isn't the persona's, and
+(`answers`, if wanted) one for how the listener takes it. Change the words in the log and run this again.
 """
 import json
 import pathlib
@@ -26,6 +27,9 @@ def talk(log, plan):
     here = plan.get("them", {})
     here = here if isinstance(here, dict) else {here: "them"}     # several people: {name: key}, in the order of the step's `with`
     moods = list(plan["moods"])
+    answers = list(plan.get("answers", "-" * len(moods)))      # how the listener takes each line; - = what goes with the mood
+    if len(answers) != len(moods):
+        raise SystemExit(f"{log['defName']}: {len(moods)} moods, {len(answers)} answers")
     speakers = {"you": {"name": "You", "color": [1.0, 0.95, 0.84]}}
     for (name, key), color in zip(here.items(), COLORS):
         speakers[key] = {"name": name, "color": color}
@@ -38,9 +42,11 @@ def talk(log, plan):
         else:
             if line["who"] == "voice":
                 speakers["voice"] = {"name": name, "color": [0.72, 0.86, 0.95], "machine": True}
-            letter = moods.pop(0)
+            letter, taken = moods.pop(0), answers.pop(0)
             line["mood"] = LETTERS[letter]
-            if letter in ANSWERS:
+            if taken != "-":
+                line["answer"] = LETTERS[taken]
+            elif letter in ANSWERS:
                 line["answer"] = ANSWERS[letter]
         lines.append(line)
     if moods:
