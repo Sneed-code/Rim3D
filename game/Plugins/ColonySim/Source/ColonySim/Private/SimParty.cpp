@@ -318,6 +318,7 @@ void Sim::bringParty(int fromTile, int toTile, Entity lead) {
         late(*m.sim, m.tile);
     }
     const CellPos spot = cellOf(to->things_->registry().get<Position>(lead));
+    std::vector<Entity> all;
     for (const int tile : tiles) {
         Sim* const from = tile == home ? this : otherMap(tile);
         std::vector<Entity> with;
@@ -339,34 +340,32 @@ void Sim::bringParty(int fromTile, int toTile, Entity lead) {
             moved.emplace_back(with[i], arrived[i]);
         }
         partyArrived(*to, moved);
+        all.insert(all.end(), arrived.begin(), arrived.end());
     }
+    placeParty(*to, all, spot);
 }
 
-// Fast travel from one end of the colony's map to the other: whoever is with him stands by him there.
+// Fast travel from one place on this map to another: whoever is with him stands by him there.
 void Sim::gatherParty(Entity lead) {
     std::vector<Entity> with;
     partyTravellers(*this, with);
     entt::registry& reg = things_->registry();
-    std::erase_if(with, [&](Entity e) { return !reg.get<PartyMember>(e).with; });
+    // (who was knocked out beside him isn't "with" him any more, and comes too)
+    std::erase_if(with, [&](Entity e) { return !reg.get<PartyMember>(e).with && !(health_->incapacitated(e) && !party_->lead().home); });
     partyFree(*this, with);
-    const CellPos at = cellOf(reg.get<Position>(lead));
-    int place = 0;
     for (const Entity e : with) {
         jobs_->interrupt(e, "travelled away");
         jobs_->putDown(e);
-        CellPos spot = at;
-        for (; place < 4000; ++place) {
-            const float r = party_->rules().spacing * std::sqrt(static_cast<float>(place) + 1.6f);
-            const float a = static_cast<float>(place) * 2.39996323f;
-            const CellPos c{at.x + static_cast<int>(std::lround(r * std::cos(a))), at.y + static_cast<int>(std::lround(r * std::sin(a))), at.level};
-            if (map_.inBounds(c) && map_.walkable(c) && map_.obstacleDm(c) == 0 && map_.regions().canReach(at, c)) {
-                spot = c;
-                ++place;
-                break;
-            }
-        }
-        putAt(e, spot);
         partyForget(reg.get<PartyMember>(e));
+    }
+    placeParty(*this, with, cellOf(reg.get<Position>(lead)));
+}
+
+// On clear cells round him that one can walk to, never two on one.
+void Sim::placeParty(Sim& map, const std::vector<Entity>& with, CellPos round) {
+    const std::vector<CellPos> spots = map.freeSpotsRound(round, static_cast<int>(with.size()));
+    for (size_t i = 0; i < with.size() && !spots.empty(); ++i) {
+        map.putAt(with[i], spots[i % spots.size()]);
     }
 }
 

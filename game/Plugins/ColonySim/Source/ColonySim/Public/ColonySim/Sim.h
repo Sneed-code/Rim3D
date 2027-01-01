@@ -1019,6 +1019,7 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    std::string fastTravelWarning(uint32_t point) const;  // what the player should know before going there; empty: nothing
     // The player's own mounts and what else they could take, on the colony's sim (docs/design/mount-calls.md).
     std::vector<CallView> mountCalls() const;
     const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
@@ -1545,6 +1546,7 @@ private:
     static void partyFree(Sim& map, const std::vector<Entity>& with);
     void bringParty(int fromTile, int toTile, Entity lead);
     void gatherParty(Entity lead);
+    static void placeParty(Sim& map, const std::vector<Entity>& with, CellPos round);
     static void partyArrived(Sim& map, const std::vector<std::pair<Entity, Entity>>& moved);
     static void partyForget(PartyMember& m);
     bool partyCommand(const PartyCommand& c, std::string& error);
@@ -1553,7 +1555,9 @@ private:
     bool partyWalkedOver_ = false;  // he went over a line between two tiles on his own feet or wheels since then
     std::string travellerFight(const Traveller& t) const;
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
+    bool standsClear(CellPos c) const;  // a person can arrive there, with room to step away
     bool freeSpotNear(CellPos want, CellPos& spot);
+    std::vector<CellPos> freeSpotsRound(CellPos spot, int count) const;  // clear cells one can walk to from `spot`, nearest first
     void putAt(Entity pawn, CellPos cell);
     Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);

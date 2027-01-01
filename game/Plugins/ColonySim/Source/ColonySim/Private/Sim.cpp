@@ -3692,11 +3692,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* point = std::get_if<TravelToPointCommand>(&command)) {
         std::string why;
-        const Entity before = findTraveller().pawn;
         if (!travelToPoint(point->point, why)) {
             commandFailed(id, why);
-        } else if (const Entity after = findTraveller().pawn; after == before && things_->spawned(after)) {
-            gatherParty(after);  // within one map; to another they follow by sharePartyLead
         }
         return;
     }

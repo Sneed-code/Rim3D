@@ -75,10 +75,11 @@ public:
     // commands, so a look between steps (a test, Unreal) can't change what the step decides.
     void invalidate();
 
-    // Runs after the raid system and before the fighters: on-duty colonists who are about to walk into sight drop
-    // the job, those an enemy comes close to fight, and fighters near a downed friend in the open drag it to cover.
     // The player's party is in a fight: its downed are brought to cover, alarm or none.
     void setPartyFights(bool fights) { partyFights_ = fights; }
+
+    // Runs after the raid system and before the fighters: on-duty colonists who are about to walk into sight drop
+    // the job, those an enemy comes close to fight, and fighters near a downed friend in the open drag it to cover.
     void step();
 
     // Counters for tests and simrun: drags started, duty jobs given up because the target came under fire.

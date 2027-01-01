@@ -19,7 +19,7 @@ mining, woodcutting, travelling.
 | window: **send home** | leaves the party; from another place they travel back by themselves |
 | window: **leave / let all go** | out of the party, they stay where they are; groups are kept |
 
-Anybody of yours fits: people and the colony's machines. Not children, prisoners, or you.
+Anybody of yours fits: people and the colony's machines (machines stay on their own map). Not prisoners, guests or you.
 
 ## What they do
 
@@ -43,7 +43,7 @@ Anybody of yours fits: people and the colony's machines. Not children, prisoners
 | You | They |
 |---|---|
 | walk, ride or drive over the line to the next tile | on their own feet, mounts or seats after you, in sight all the way |
-| take a door, ramp, stairs to another place, a city's street | there a step after you |
+| take a door, ramp, stairs to another place, a city's street | there a step after you, on clear ground round you |
 | fast travel (only to places you have reached yourself) | with you, the hurt and the dead too. Not: who was told to wait, has a breakdown, or is on a train |
 | take a train | those within 60 m of you board first; no seat: they walk after you |
 | take a shuttle | party first, within 15 m; no seat: they stay |

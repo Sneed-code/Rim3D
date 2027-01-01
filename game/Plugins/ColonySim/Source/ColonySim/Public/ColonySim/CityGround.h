@@ -93,7 +93,21 @@ struct CityPreset {
     int sizeY = 0;
 };
 
+// A named place of the city one can fast travel to once one has been there (Rules/CityLandmarks.json, docs/design/fast-travel.md).
+struct CityLandmark {
+    std::string id;
+    std::string name;
+    CellPos cell;          // open ground before it, walked to from `arrival`, off the road where there is room
+    float x = 0.0f;        // its own ground, map metres: the middle, half its width and depth, and its turn in degrees
+    float y = 0.0f;
+    float halfWidth = 0.0f;
+    float halfDepth = 0.0f;
+    float yaw = 0.0f;
+    COLONY_API float distance(float px, float py) const;  // from a point to that ground; 0 on it
+};
+
 struct CityGround {
+    std::vector<CityLandmark> landmarks;
     RailLayout rail;       // the railway station's line above the streets; empty without one (docs/design/railway.md)
     district::Links links;  // the world's roads and railways through it; Unreal adds the same before it builds the scene
     std::string scene;

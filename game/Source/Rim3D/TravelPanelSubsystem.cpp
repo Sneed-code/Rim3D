@@ -32,6 +32,7 @@
 #include "ColonySim/World.h"
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 namespace
@@ -164,6 +165,7 @@ void UTravelPanelSubsystem::SyncWithSim()
 		Route.Reset();
 		bPlanDirty = true;
 		FastWhyAt = -1.0;
+		bFastAsk = false;
 	}
 }
 
@@ -1093,13 +1095,14 @@ void UTravelPanelSubsystem::DrawFastTravel(int32 SelectedTile, float Scale)
 	uint32 Go = 0;
 	bool bGo = false;
 	const TCHAR* const Tip = TEXT("Your main character is there at once. No time passes. Your party comes along; the others stay where they are.");
-	// The places, the picked one first; a copy, since going there can unlock another.
+	// A copy, since going there can unlock another. By kind: the city's landmarks, towns, the rest; the picked tile's are lit.
 	const std::vector<colony::TravelPoint> Points = Home->fastTravel().points;
 	const auto IsPicked = [&](const colony::TravelPoint& Point) { return (Point.tile < 0 ? HomeTile() : Point.tile) == SelectedTile; };
 	const auto Name = [this](const colony::TravelPoint& Point)
 	{
 		const FString Own = TvCapital(UTF8_TO_TCHAR(Point.name.c_str()));
-		return Point.kind != colony::TravelPointKind::Site ? Own
+		const bool bWhere = Point.kind == colony::TravelPointKind::Site || Point.kind == colony::TravelPointKind::Landmark;
+		return !bWhere ? Own
 			: Point.tile < 0 ? Own + TEXT(" (near the colony)") : FString::Printf(TEXT("%s (%s)"), *Own, *PlaceName(Point.tile));
 	};
 	const auto Row = [&](uint32 Id, const FString& Label, bool bLit)
@@ -1113,35 +1116,66 @@ void UTravelPanelSubsystem::DrawFastTravel(int32 SelectedTile, float Scale)
 		ImGui::PopID();
 		++Stats.FastPointsListed;
 	};
+	const auto Group = [&](const TCHAR* Title, auto&& Belongs)
+	{
+		bool bFirst = true;
+		for (const colony::TravelPoint& Point : Points)
+		{
+			if (!Belongs(Point.kind))
+			{
+				continue;
+			}
+			if (bFirst)
+			{
+				ColonyHud::TextColored(ColonyHud::TextDim(), Title);
+				bFirst = false;
+			}
+			Row(Point.id, Name(Point), IsPicked(Point));
+		}
+	};
 	ColonyHud::TextColored(ColonyHud::Accent(), TEXT("Fast travel"));
 	Row(colony::kBasePoint, TEXT("Home base"), SelectedTile == HomeTile());
-	for (const colony::TravelPoint& Point : Points)
-	{
-		if (IsPicked(Point))
-		{
-			Row(Point.id, Name(Point), true);
-		}
-	}
+	Group(TEXT("In the city"), [](colony::TravelPointKind Kind) { return Kind == colony::TravelPointKind::Landmark; });
+	Group(TEXT("Towns"), [](colony::TravelPointKind Kind) { return Kind == colony::TravelPointKind::Town; });
+	Group(TEXT("Special places"), [](colony::TravelPointKind Kind) { return Kind == colony::TravelPointKind::Site || Kind == colony::TravelPointKind::Place; });
 	if (Points.empty())
 	{
-		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Visit a town or another place yourself and you can come back to it from here at any time."));
-	}
-	for (const colony::TravelPoint& Point : Points)
-	{
-		if (!IsPicked(Point))
-		{
-			Row(Point.id, Name(Point), false);
-		}
+		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Get to a town, a landmark of the city or a special place yourself once, on foot, mounted, driving or by train. From then on you can go there from here."));
 	}
 	if (const FString& Why = WhyNotFast(colony::kBasePoint); !Why.IsEmpty() && Why != TEXT("You are there already."))
 	{
 		ColonyHud::TextColored(ColonyHud::Warn(), Why);
 	}
+	// Something the player should know first: said here, and the same place has to be asked for again.
+	if (bFastAsk)
+	{
+		ColonyHud::TextColored(ColonyHud::Warn(), FastAskText);
+		if (TvButton(TEXT("Go anyway"), WhyNotFast(FastAsk), FString(), Wide * 0.5f, true))
+		{
+			bFastAsk = false;
+			FastTravel(FastAsk);
+		}
+		ImGui::SameLine();
+		if (TvButton(TEXT("Stay"), FString(), FString(), Wide * 0.45f, false))
+		{
+			bFastAsk = false;
+		}
+	}
 	ImGui::Dummy(ImVec2(1.0f, 4.0f * Scale));
 	ImGui::Separator();
 	if (bGo)
 	{
-		FastTravel(Go);
+		const std::string Warning = Home->fastTravelWarning(Go);
+		bFastAsk = !Warning.empty();
+		if (bFastAsk)
+		{
+			FastAsk = Go;
+			FastAskText = Reason(Warning);
+		}
+		else
+		{
+			FastTravel(Go);
+		}
 	}
 }
 

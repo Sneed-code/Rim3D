@@ -1,6 +1,7 @@
 // Fast travel between places the character has been to, and caravans in real time (sneed 2026-12-23, docs/design/fast-travel.md).
 #include "ColonySim/Areas.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -10,11 +11,14 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -254,8 +258,9 @@ TEST_CASE("Fast travel: with no bed one comes home to the middle of the Home are
     FT_REQUIRE(walls > 4);
     ftGoByDev(sim, wild);
     sim.stepMany(20);
-    FT_REQUIRE(sim.fastTravel().points.size() >= 1);
-    CHECK(sim.fastTravel().points.front().kind == TravelPointKind::Place);
+    for (const TravelPoint& p : sim.fastTravel().points) {
+        CHECK(p.kind == TravelPointKind::Site);  // bare land is no point, a place to explore on it is
+    }
     CHECK(ftTravel(sim, kBasePoint) == "");
     FT_REQUIRE(ftHero(sim) == hero);
     const CellPos at = ftCell(sim, hero);
@@ -269,12 +274,13 @@ TEST_CASE("Fast travel: with no bed one comes home to the middle of the Home are
 TEST_CASE("Fast travel is refused in a fight and for a while after, and works again when it is over") {
     Sim sim(ftSettings(), ftDefs());
     sim.stepMany(5);
-    const int wild = ftEmptyTile(sim);
-    FT_REQUIRE(wild >= 0);
-    ftGoByDev(sim, wild);
+    const int town = ftSettlement(sim, false);
+    FT_REQUIRE(town >= 0);
+    ftGoByDev(sim, town);
     sim.stepMany(20);
-    Sim* map = sim.otherMap(wild);
+    Sim* map = sim.otherMap(town);
     FT_REQUIRE(map != nullptr);
+    FT_REQUIRE(!sim.fastTravel().points.empty());
     const Entity hero = ftHero(*map);
     FT_REQUIRE(hero != kNoEntity);
     CHECK(sim.fastTravelProblem(kBasePoint) == "");
@@ -337,6 +343,106 @@ TEST_CASE("Fast travel: a place to explore on a map is a point of its own") {
     CHECK(found->tile == wild);
     CHECK(found->cell == site.entrance);
     CHECK(found->name == "hidden laboratory");
+}
+
+TEST_CASE("Fast travel: every district of the city has its landmarks, each with clear ground before it") {
+    const CityRules rules = CityRules::read(*ftDefs());
+    std::vector<std::string> scenes{rules.scene};
+    for (const CityRules::District& d : rules.districts) {
+        scenes.push_back(d.scene);
+    }
+    const Def* def = ftDefs()->find("Rules", "CityLandmarks");
+    FT_REQUIRE(def != nullptr);
+    size_t asked = 0;
+    for (const std::string& scene : scenes) {
+        INFO(scene);
+        MapSettings settings;
+        settings.width = rules.mapSize;
+        settings.height = rules.mapSize;
+        settings.flat = true;
+        Map map(settings);
+        CityGround city;
+        std::string error;
+        const bool stamped = stampCity(*ftDefs(), map, city, error, scene);
+        INFO(error);
+        FT_REQUIRE(stamped);
+        size_t here = 0;
+        for (size_t i = 0; i < def->count("landmarks"); ++i) {
+            here += def->text(("landmarks." + std::to_string(i) + ".scene").c_str()) == scene ? 1 : 0;
+        }
+        asked += here;
+        CHECK(here > 0);
+        CHECK(city.landmarks.size() == here);
+        for (const CityLandmark& mark : city.landmarks) {
+            INFO(mark.name);
+            const float off = mark.distance(static_cast<float>(mark.cell.x) + 0.5f, static_cast<float>(mark.cell.y) + 0.5f);
+            MESSAGE(scene << ": " << mark.name << " at " << mark.cell.x << "," << mark.cell.y << ", " << off << " m from its ground");
+            CHECK(off < 20.0f);  // near enough to see what one came to
+            CHECK(map.regions().canReach(city.arrival, mark.cell));
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const CellPos c{mark.cell.x + dx, mark.cell.y + dy, 0};
+                    CHECK(map.walkable(c));
+                    CHECK(map.solids().cellState(c) == SolidCell::Clear);
+                }
+            }
+        }
+    }
+    CHECK(asked == def->count("landmarks"));
+}
+
+TEST_CASE("Fast travel: Thalassa's station opens only once the character has got there, and one arrives before it") {
+    Sim sim(ftSettings(), ftDefs());
+    sim.stepMany(5);
+    const Entity hero = ftHero(sim);
+    const int tile = cityTile(*sim.world(), sim.defs());
+    FT_REQUIRE(hero != kNoEntity);
+    FT_REQUIRE(tile >= 0);
+    ftGoByDev(sim, tile);
+    Sim* map = sim.otherMap(tile);
+    FT_REQUIRE(map != nullptr);
+    FT_REQUIRE(map->city() != nullptr);
+    sim.stepMany(20);
+    const auto station = [&](const Sim& game) {
+        const auto& all = game.fastTravel().points;
+        const auto at = std::find_if(all.begin(), all.end(), [](const TravelPoint& p) { return p.key == "station"; });
+        return at == all.end() ? 0u : at->id;
+    };
+    for (const TravelPoint& p : sim.fastTravel().points) {
+        CHECK(p.kind == TravelPointKind::Landmark);  // the city as a whole is no point
+    }
+    CHECK(station(sim) == 0);
+    const auto& marks = map->city()->landmarks;
+    const auto mark = std::find_if(marks.begin(), marks.end(), [](const CityLandmark& m) { return m.id == "station"; });
+    FT_REQUIRE(mark != marks.end());
+    // On foot to its side wall.
+    const Entity there = ftHero(*map);
+    FT_REQUIRE(there != kNoEntity);
+    Position& pos = map->things().registry().get<Position>(there);
+    pos.x = static_cast<float>(mark->cell.x) + 8.5f;
+    pos.y = static_cast<float>(mark->cell.y) + 0.5f;
+    sim.stepMany(20);
+    const uint32_t id = station(sim);
+    FT_REQUIRE(id != 0);
+    CHECK(sim.fastTravel().points.back().name == "Thalassa Station");
+    sim.stepMany(200);  // only once
+    CHECK(std::count_if(sim.fastTravel().points.begin(), sim.fastTravel().points.end(), [](const TravelPoint& p) { return p.key == "station"; }) == 1);
+    CHECK(ftTravel(sim, kBasePoint) == "");
+    FT_REQUIRE(ftHero(sim) == hero);
+
+    SaveLoadResult loaded = loadSim(saveSim(sim), ftDefs());
+    INFO(loaded.error);
+    FT_REQUIRE(loaded.sim != nullptr);
+    FT_REQUIRE(station(*loaded.sim) == id);
+    CHECK(ftTravel(*loaded.sim, id) == "");
+    Sim* city = loaded.sim->otherMap(tile);
+    FT_REQUIRE(city != nullptr);
+    const Entity back = ftHero(*city);
+    FT_REQUIRE(back != kNoEntity);
+    const CellPos at = ftCell(*city, back);
+    CHECK(std::abs(at.x - mark->cell.x) <= 1);
+    CHECK(std::abs(at.y - mark->cell.y) <= 1);
+    CHECK(city->controlledPawn() == back);
 }
 
 TEST_CASE("Fast travel: the command in replays") {
