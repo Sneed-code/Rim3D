@@ -97,7 +97,7 @@ float lips = 0.0, sheen = 0.0;
       Base *= lerp(1.0, clamp(clear / max(here, 0.001), 1.0, 2.5), heal * 0.8);
     }
     // And under the inner corner, where the scan's own lid line landed on the cheek as a brown smudge. The cheek below sets the tone.
-    float2 inner = (float2(UV.x, face.y * 0.1500 + 0.5166) - float2(0.8515, 0.5400)) / float2(0.0062, 0.0115);
+    float2 inner = (float2(UV.x, face.y * 0.1500 + 0.5166) - float2(0.8495, 0.5385)) / float2(0.0082, 0.0125);
     float mend = saturate(1.25 - dot(inner, inner) * 1.25);
     [branch] if (mend > 0.0)
     {

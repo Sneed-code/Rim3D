@@ -18,6 +18,8 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "MaterialShared.h"
+#include "RHI.h"
 
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
@@ -1086,8 +1088,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				for (int32 Slot = 0; Slot < CloseSlots.Num(); ++Slot)
 				{
 					UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
-					const UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
+					UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
 					bLifeEyes |= Base && Base->GetName() == MakeHumanEyeLifeMaterial;
+					if (Base && (Base->GetName() == MakeHumanEyeLifeMaterial || Base->GetName() == MakeHumanLashLifeMaterial))
+					{
+						// One that doesn't compile is drawn in the engine's plain grey, and every other check here still passes (2027-01-01).
+						const FMaterialResource* Drawn = Base->GetMaterialResource(GMaxRHIShaderPlatform);
+						if (!Drawn || !Drawn->GetGameThreadShaderMap())
+						{
+							Fail(FString::Printf(TEXT("%s: %s did not compile and is drawn grey (art step eye-life)"), *PhaseName, *Base->GetName()));
+						}
+					}
 					bLifeLashes |= Base && Base->GetName() == MakeHumanLashLifeMaterial && Mesh->IsMaterialSectionShown(Slot, 0);
 					float Close = 0.0f;
 					bPores |= Worn && Worn->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SkinClose")), Close) && Close > 0.5f;
