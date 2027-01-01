@@ -263,6 +263,12 @@ float BodyLife::duckOf(Entity id) const {
 }
 
 void BodyLife::choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies) {
+    if (const auto told = directed_.find(me.id); told != directed_.end()) {
+        s.why = told->second.at != kNoEntity ? LookWhy::Talk : LookWhy::Ahead;
+        s.at = told->second.at;
+        s.hold = 1.0f;
+        return;
+    }
     // A bang keeps the head until its time is up; anything stronger than what it looks at now takes it.
     if (s.why == LookWhy::Bang && s.hold > 0.0f) return;
     if (s.why == LookWhy::Glance && s.at == kNoEntity && s.hold > 0.0f && view.talkWith != kNoEntity) return;
@@ -353,7 +359,17 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view,
         yaw = lifeWrapDeg((std::atan2(dy, dx) - me.yaw) * kLifeDeg);
         pitch = std::atan2(z - (me.z + me.eyeM), flat) * kLifeDeg;
     };
-    if (me.aiming) {
+    const auto told = directed_.find(me.id);
+    const bool isTold = told != directed_.end();
+    if (isTold) {
+        s.why = told->second.at != kNoEntity ? LookWhy::Talk : LookWhy::Ahead;
+        s.at = told->second.at;
+        if (const BodyLifeBody* them = lifeBody(bodies, s.at); them != nullptr) {
+            aimAt(them->x, them->y, them->z + them->eyeM);
+            yaw = std::clamp(yaw, -rules_.loseBehind, rules_.loseBehind) * told->second.share;
+            pitch *= told->second.share;
+        }
+    } else if (me.aiming) {
         s.why = LookWhy::Ahead;  // the head is down on the sights: the animation has it
         s.hold = 0.0f;
     } else if (me.hasView) {
@@ -409,7 +425,7 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view,
     // Weapon up, the head belongs to the swing or the sights, but the eyes stay on the enemy through all of it (over a raised guard, a
     // wind-up, a reload); with nobody to fight, the player's own body looks where it aims.
     s.foe = false;
-    if (me.aiming) {
+    if (me.aiming && !isTold) {
         const Entity whom = view.meleePhase != MeleePhase::Ready && view.meleeTarget != kNoEntity ? view.meleeTarget : view.fightTarget;
         const ThingView* them = whom != kNoEntity && whom != me.id ? snap.find(whom) : nullptr;
         if (them != nullptr) {

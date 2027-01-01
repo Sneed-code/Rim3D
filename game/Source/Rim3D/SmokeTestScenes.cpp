@@ -9,6 +9,8 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Film.h"
@@ -351,4 +353,72 @@ void USmokeTestSubsystem::BuildScenesPhases()
 			Fail(TEXT("scenes_held: her hands are still full after the scene"));
 		}
 	}, [=]() { return Film()->IsPlaying(); });
+
+	// 8. A talk films itself (docs/design/scenes.md "Talks"): the sim puts two of the colony face to face, she walks in, and every
+	// shot shows the face it is for. New: it only writes down what it finds (docs/setup/record-only-checks.md).
+	struct FScenesTalk
+	{
+		int32 Frames = 0;
+		int32 Hidden = 0;
+		double Walked = 0.0;
+		FVector2D Last = FVector2D::ZeroVector;
+		bool bAsked = false;
+	};
+	const TSharedRef<FScenesTalk> Talk = MakeShared<FScenesTalk>();
+	AddPhase(TEXT("scenes_talk"), [=, this]()
+	{
+		colony::Sim* Sim = SimOf();
+		const colony::Entity Me = Prot()->GetControlled();
+		auto& Reg = Sim->things().registry();
+		colony::Entity Other = colony::kNoEntity;
+		for (const auto [Who, Person, At] : Reg.view<const colony::Colonist, colony::Position>().each())
+		{
+			if (Who != Me && Other == colony::kNoEntity)
+			{
+				Other = Who;
+				At.x = ScenesSmokeRoom + 3.5f;
+				At.y = ScenesSmokeRoom + 2.5f;
+			}
+		}
+		if (Other == colony::kNoEntity)
+		{
+			Notes.Add(TEXT("TALK CHECK (advisory): there is nobody to talk to"));
+			return;
+		}
+		colony::QuestCommand Command;
+		Command.action = "talk";
+		Command.quest = entt::to_integral(Other);
+		Command.kind = "TalkTrial";
+		Bridge()->Submit(Command);
+		Bridge()->StepOnce();
+		State->Finished = Film()->GetFinished();
+		Talk->bAsked = true;
+	}, [=, this]()
+	{
+		Notes.Add(FString::Printf(TEXT("TALK CHECK (advisory): %d people, planned in %.0f ms, %d shots without a clear view, %d of %d frames with the face hidden, walked %.2f m, %.1f of %.1f s"),
+			Film()->GetCast(), Film()->GetPlanMs(), Film()->GetUnsure(), Talk->Hidden, Talk->Frames, Talk->Walked, Film()->GetSeconds(), Film()->GetLength()));
+		if (Film()->IsPlaying())
+		{
+			Film()->Skip();
+		}
+		if (!Prot()->IsDirectMode() || Film()->HasBody())
+		{
+			Notes.Add(TEXT("TALK CHECK (advisory): the main character is not in hand again after the talk"));
+		}
+	}, [=]() { return !Talk->bAsked || Film()->GetFinished() > State->Finished; });
+	Phases.Last().OnFrame = [=]()
+	{
+		if (!State->bReady || !Talk->bAsked || !Film()->IsPlaying() || !Film()->IsTalk())
+		{
+			return;
+		}
+		++Talk->Frames;
+		Talk->Hidden += Film()->SeesItsFace() ? 0 : 1;
+		if (const colony::Position* At = SimOf()->things().registry().try_get<colony::Position>(Prot()->GetControlled()))
+		{
+			const FVector2D Here(At->x, At->y);
+			Talk->Walked += Talk->Last.IsZero() ? 0.0 : FVector2D::Distance(Here, Talk->Last);
+			Talk->Last = Here;
+		}
+	};
 }

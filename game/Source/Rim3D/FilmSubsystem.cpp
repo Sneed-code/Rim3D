@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "CollisionQueryParams.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -16,6 +17,7 @@
 #include <imgui.h>
 
 #include "BlastFxSubsystem.h"
+#include "BodyLifeSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "FlyModeSubsystem.h"
@@ -31,11 +33,14 @@
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
 
+#include "ColonySim/Clock.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TalkSight.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -86,6 +91,52 @@ namespace
 			default: return FVector(0.0, 1.0, 0.0);
 		}
 	}
+
+	constexpr float FilmFaceAheadCm = 8.0f;     // the eyes, from the joint under the skull
+	constexpr float FilmFaceOverCm = 7.0f;
+	constexpr float FilmTurnSpeed = 6.0f;       // how fast somebody in a talk comes round
+	constexpr float FilmWalkWait = 4.0f;        // the picture waits this long at most for somebody who is late at the mark
+
+	/** What is in a camera's way in a talk: the sim's own shapes, and whatever else of the world has a body here (the city's
+	 *  models, vehicles, wrecks). People are left out: the planner knows them better. */
+	class FFilmSight final : public colony::FilmSight
+	{
+	public:
+		FFilmSight(const UWorld& InWorld, const colony::Sim& Sim, const colony::StageFrame& Frame, const FVector& InOrigin)
+			: World(InWorld), Map(Sim, Frame), Origin(InOrigin), Params(SCENE_QUERY_STAT(FilmSight), false)
+		{
+			if (const USimPawnSubsystem* Pawns = World.GetSubsystem<USimPawnSubsystem>())
+			{
+				for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Pawns->GetPawns())
+				{
+					if (Pair.Value)
+					{
+						Params.AddIgnoredActor(Pair.Value.Get());
+					}
+				}
+			}
+			if (const UProtagonistSubsystem* Protagonist = World.GetSubsystem<UProtagonistSubsystem>(); Protagonist && IsValid(Protagonist->GetBody()))
+			{
+				Params.AddIgnoredActor(Protagonist->GetBody());
+			}
+		}
+		virtual bool blocked(const colony::FilmVec& At, float R) const override
+		{
+			return Map.blocked(At, R) || World.OverlapBlockingTestByChannel(ToWorld(At), FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(FMath::Max(R, 0.01f) * 100.0f), Params);
+		}
+		virtual bool clear(const colony::FilmVec& A, const colony::FilmVec& B, float R) const override
+		{
+			return Map.clear(A, B, R) && !World.LineTraceTestByChannel(ToWorld(A), ToWorld(B), ECC_Camera, Params);
+		}
+
+	private:
+		FVector ToWorld(const colony::FilmVec& At) const { return Origin + FVector(At.x, At.y, At.z) * 100.0; }
+
+		const UWorld& World;
+		colony::TalkMapSight Map;
+		FVector Origin;
+		FCollisionQueryParams Params;
+	};
 
 	/** A model's own space (cm): its front is +y, its left +x. Stage metres are x to the front, y to the left. */
 	FVector FilmToModel(const colony::FilmVec& At)
@@ -215,6 +266,8 @@ void UFilmSubsystem::OnSimEvent(const colony::Event& Event)
 	if (Event.type == colony::EventType::StoryScene)
 	{
 		NextScene = UTF8_TO_TCHAR(Event.message.c_str());
+		const colony::Def* Told = Bridge->GetSim()->defs().find("Scenes", Event.message);
+		bNextTalk = Told && colony::hasTalk(*Told);
 		NextThing = colony::kNoEntity;
 		NextWatcher = Event.thing;
 	}
@@ -227,6 +280,7 @@ void UFilmSubsystem::OnSimEvent(const colony::Event& Event)
 			return;
 		}
 		NextScene = UTF8_TO_TCHAR(Scene.c_str());
+		bNextTalk = false;
 		NextThing = Event.thing;
 		NextWatcher = Event.target;
 	}
@@ -244,7 +298,7 @@ void UFilmSubsystem::OnSimEvent(const colony::Event& Event)
 
 bool UFilmSubsystem::PlayNamed(const FString& Scene)
 {
-	const USimSubsystem* Bridge = BridgeSource.Get();
+	USimSubsystem* Bridge = BridgeSource.Get();
 	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	if (!Bridge || !Bridge->GetSim() || !Protagonist)
 	{
@@ -252,6 +306,16 @@ bool UFilmSubsystem::PlayNamed(const FString& Scene)
 	}
 	const colony::Entity Body = Protagonist->HasBodyInHand() ? Protagonist->GetControlled() : Protagonist->FindProtagonist();
 	const colony::Def* Asked = Scene.IsEmpty() ? nullptr : Bridge->GetSim()->defs().find("Scenes", TCHAR_TO_UTF8(*Scene));
+	if (Asked && colony::hasTalk(*Asked))
+	{
+		// The sim finds the people and puts them in place; the scene starts with its answer.
+		colony::QuestCommand Command;
+		Command.action = "talk";
+		Command.quest = entt::to_integral(colony::kNoEntity);
+		Command.kind = Asked->defName();
+		Bridge->Submit(Command);
+		return true;
+	}
 	if (Asked && Asked->flag("loose"))
 	{
 		return Play(Scene, colony::kNoEntity, Body);
@@ -293,6 +357,15 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 		return false;
 	}
 	Film = colony::readFilm(*Def);
+	bTalk = colony::hasTalk(*Def);
+	bWalking = false;
+	Cast.Reset();
+	Watcher = InWatcher;
+	if (bTalk && !PlanTalk(*Def))
+	{
+		bTalk = false;
+		return false;
+	}
 	if (Film.shots.empty() || Film.seconds <= 0.0f || !Bridge->GetCurrentSnapshot().find(Film.loose ? InWatcher : InThing))
 	{
 		return false;
@@ -302,7 +375,6 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 		UE_LOG(LogFilm, Warning, TEXT("%s: %s"), *Scene, UTF8_TO_TCHAR(Problem.c_str()));
 	}
 	Thing = Film.loose ? colony::kNoEntity : InThing;
-	Watcher = InWatcher;
 	// Tools, windows and the other cameras go first: they belong to the view that is left.
 	if (UFlyModeSubsystem* Fly = World->GetSubsystem<UFlyModeSubsystem>(); Fly && Fly->IsOn())
 	{
@@ -326,7 +398,11 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 	}
 	bPlacesRead = false;
 	Places = colony::FilmPlaces{};
-	if (Film.loose)
+	if (bTalk)
+	{
+		Hidden.Reset();
+	}
+	else if (Film.loose)
 	{
 		ReadGround();
 	}
@@ -353,6 +429,14 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 		Actor->SetBodyHidden(false);  // seen from outside, also if the view was through its eyes
 		Actor->SetPreviewLive(true);
 	}
+	for (const FCast& One : Cast)
+	{
+		const USimPawnSubsystem* Pawns = World->GetSubsystem<USimPawnSubsystem>();
+		if (ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(One.Pawn) : nullptr)
+		{
+			Actor->SetPreviewLive(true);
+		}
+	}
 	SpeedBefore = FMath::Max(1, Bridge->GetSpeed());
 	Generation = Bridge->GetSimGeneration();
 	bPlaying = true;
@@ -368,6 +452,22 @@ bool UFilmSubsystem::Play(const FString& Scene, colony::Entity InThing, colony::
 	LinesShown = 0;
 	Bridge->SetSpeed(0);
 	MovePlayer(0.0f);
+	if (!bTalk)
+	{
+		// Shots set by hand, where somebody has built something into them since: the same rule as for the talks.
+		const bool bLeft = FVector::DotProduct(Side, FVector(-Ahead.Y, Ahead.X, 0.0)) > 0.0;
+		const FVector Foot = (Origin - Bridge->GetWorldOrigin()) / 100.0;
+		const colony::Position* Stands = Bridge->GetSim()->things().registry().try_get<colony::Position>(Watcher);
+		const colony::StageFrame Frame{static_cast<float>(Foot.X), static_cast<float>(Foot.Y), static_cast<float>(Foot.Z), Stands ? Stands->level : 0,
+			static_cast<float>(Ahead.X), static_cast<float>(Ahead.Y), bLeft ? 1.0f : -1.0f};
+		std::vector<colony::Entity> Without(Hidden.GetData(), Hidden.GetData() + Hidden.Num());
+		Without.push_back(Thing);
+		const colony::TalkMapSight Sight(*Bridge->GetSim(), Frame, 10.0f, Without);
+		for (const std::string& Told : colony::mendFilm(Film, Stage, Places, Sight))
+		{
+			UE_LOG(LogFilm, Log, TEXT("%s: %s"), *Scene, UTF8_TO_TCHAR(Told.c_str()));
+		}
+	}
 	MoveCamera();
 	PC->SetViewTarget(Camera);
 	if (PC->PlayerCameraManager)
@@ -626,8 +726,254 @@ ASimPawnActor* UFilmSubsystem::FindWatcher() const
 	return Pawns && Watcher != colony::kNoEntity ? Pawns->FindPawn(Watcher) : nullptr;
 }
 
+UFilmSubsystem::FCast* UFilmSubsystem::FindCast(const std::string& Key)
+{
+	return Cast.FindByPredicate([&](const FCast& One) { return One.Key == Key; });
+}
+
+bool UFilmSubsystem::PlanTalk(const colony::Def& Def)
+{
+	const double Began = FPlatformTime::Seconds();
+	USimSubsystem& Bridge = *BridgeSource;
+	const colony::Sim& Sim = *Bridge.GetSim();
+	const colony::TalkStaging& Staged = Sim.talkStaging();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	if (!Pawns || Staged.scene != Def.defName() || Staged.people.empty() || Staged.people.front().pawn != Watcher)
+	{
+		UE_LOG(LogFilm, Warning, TEXT("%s: the game hasn't put its people in place"), UTF8_TO_TCHAR(Def.defName().c_str()));
+		return false;
+	}
+	const colony::TalkScript Script = colony::readTalk(Def);
+	Rules = colony::readTalkRules(Sim.defs());
+	for (const std::string& Problem : colony::talkProblems(Film, Script, Rules))
+	{
+		UE_LOG(LogFilm, Warning, TEXT("%s: %s"), UTF8_TO_TCHAR(Def.defName().c_str()), UTF8_TO_TCHAR(Problem.c_str()));
+	}
+	// The stage lies as the map does, with its middle at the player's mark.
+	Mark = FVector2D(Staged.markX, Staged.markY);
+	Ahead = FVector::ForwardVector;
+	Side = FVector::RightVector;
+	bMirrored = false;
+	Origin = Bridge.SimToWorld(Staged.markX, Staged.markY, Staged.level);
+	colony::StageFrame Frame;
+	Frame.x = Staged.markX;
+	Frame.y = Staged.markY;
+	Frame.z = static_cast<float>((Origin.Z - Bridge.GetWorldOrigin().Z) / 100.0);
+	Frame.level = Staged.level;
+	std::vector<colony::TalkBody> Bodies;
+	std::vector<colony::Entity> Theirs;
+	const colony::FilmVec* From = nullptr;
+	colony::FilmVec WalksFrom;
+	for (const colony::TalkStaging::Person& Person : Staged.people)
+	{
+		colony::TalkBody Body = colony::talkBodyOf(Sim, Person.pawn, Frame, Person.key);
+		const bool bPlayer = Theirs.empty();
+		if (bPlayer && Staged.walk)
+		{
+			WalksFrom = Body.feet;
+			From = &WalksFrom;
+		}
+		if (bPlayer)
+		{
+			Body.feet = colony::FilmVec{};
+		}
+		Body.toX = Person.toX;
+		Body.toY = Person.toY;
+		colony::poseTalkBody(Body);
+		FCast One;
+		One.Key = Person.key;
+		One.Pawn = Person.pawn;
+		One.Yaw = FMath::RadiansToDegrees(FMath::Atan2(Person.toY, Person.toX));
+		One.bPlayer = bPlayer;
+		One.bSeated = Body.seated;
+		// How high the face really is, and how far in front of the feet, as the body stands now.
+		const ASimPawnActor* Actor = Pawns->FindPawn(Person.pawn);
+		const USkeletalMeshComponent* Mesh = Actor ? (Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody()) : nullptr;
+		if (Mesh && Mesh->DoesSocketExist(TEXT("head")))
+		{
+			const float Scale = Body.height / 1.8f;
+			const float Turned = static_cast<float>(Actor->GetActorRotation().Yaw);
+			const FRotator Round(0.0, One.bSeated ? 0.0 : One.Yaw - Turned, 0.0);
+			if (One.bSeated)
+			{
+				One.Yaw = Turned;
+				Body.toX = FMath::Cos(FMath::DegreesToRadians(Turned));
+				Body.toY = FMath::Sin(FMath::DegreesToRadians(Turned));
+			}
+			const auto Measured = [&](const FVector& At, colony::FilmVec& Out)
+			{
+				const FVector Off = Round.RotateVector(At - Actor->GetActorLocation()) / 100.0;
+				if (Off.Z > 0.35 * Body.height && Off.Z < 1.2 * Body.height && Off.Size2D() < 0.6 * Body.height)
+				{
+					Out = colony::FilmVec{Body.feet.x + static_cast<float>(Off.X), Body.feet.y + static_cast<float>(Off.Y), Body.feet.z + static_cast<float>(Off.Z)};
+				}
+			};
+			const FVector Before = Actor->GetActorForwardVector() * (FilmFaceAheadCm * Scale) + FVector(0.0, 0.0, FilmFaceOverCm * Scale);
+			Measured(Mesh->GetSocketLocation(TEXT("head")) + Before, Body.face);
+			if (Mesh->DoesSocketExist(TEXT("spine_03")))
+			{
+				Measured(Mesh->GetSocketLocation(TEXT("spine_03")), Body.chest);
+			}
+		}
+		Theirs.push_back(Person.pawn);
+		Bodies.push_back(Body);
+		Cast.Add(MoveTemp(One));
+	}
+	for (const colony::TalkBody& Other : colony::talkBystanders(Sim, Frame, Theirs))
+	{
+		Bodies.push_back(Other);
+	}
+	const FFilmSight Sight(*GetWorld(), Sim, Frame, Origin);
+	const colony::TalkPlan Plan = colony::planTalk(Film, Script, Bodies, Sight, Rules, From);
+	Film = Plan.film;
+	Unsure = Plan.unsure;
+	WalkLate = 0.0f;
+	bWalking = Staged.walk;
+	PlanMs = static_cast<float>((FPlatformTime::Seconds() - Began) * 1000.0);
+	for (const std::string& Note : Plan.notes)
+	{
+		UE_LOG(LogFilm, Log, TEXT("%s: %s"), UTF8_TO_TCHAR(Def.defName().c_str()), UTF8_TO_TCHAR(Note.c_str()));
+	}
+	UE_LOG(LogFilm, Log, TEXT("Talk '%s' planned in %.0f ms: %d people, %d others about, %d shots, %d without a clear view%s"), UTF8_TO_TCHAR(Def.defName().c_str()), PlanMs,
+		Cast.Num(), static_cast<int32>(Bodies.size()) - Cast.Num(), static_cast<int32>(Film.shots.size()), Unsure, bWalking ? TEXT(", walks in") : TEXT(""));
+	return true;
+}
+
+void UFilmSubsystem::MoveCast(float DeltaTime, bool bAtOnce)
+{
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	Places.people.clear();
+	for (const FCast& One : Cast)
+	{
+		ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(One.Pawn) : nullptr;
+		if (!Actor)
+		{
+			continue;
+		}
+		const float Want = One.bSeated || (One.bPlayer && bWalking) ? 0.0f : FMath::FindDeltaAngleDegrees(Actor->GetDrawnYaw(), One.Yaw);
+		const float Spun = Actor->GetPreviewSpin();
+		Actor->SetPreviewSpin(bAtOnce ? Want : Spun + FMath::FInterpTo(0.0f, FMath::FindDeltaAngleDegrees(Spun, Want), DeltaTime, FilmTurnSpeed));
+		const USkeletalMeshComponent* Mesh = Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh() : Actor->GetBody();
+		if (!Mesh || !Mesh->DoesSocketExist(TEXT("head")))
+		{
+			continue;
+		}
+		const float Scale = Actor->GetBodyScale();
+		const FVector Head = Mesh->GetSocketLocation(TEXT("head"));
+		const FVector Face = Head + Actor->GetActorForwardVector() * (FilmFaceAheadCm * Scale) + FVector(0.0, 0.0, FilmFaceOverCm * Scale);
+		const FVector Chest = Mesh->DoesSocketExist(TEXT("spine_03")) ? Mesh->GetSocketLocation(TEXT("spine_03")) : Head - FVector(0.0, 0.0, 35.0 * Scale);
+		Places.people.push_back(colony::FilmPerson{One.Key, WorldToStage(Face), WorldToStage(Chest)});
+		if (One.bPlayer)
+		{
+			Places.face = Places.people.back().face;
+			Places.you = Places.people.back().chest;
+		}
+	}
+}
+
+void UFilmSubsystem::DoTalkCue(const colony::FilmCue& Cue)
+{
+	FCast* One = FindCast(Cue.who);
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	ASimPawnActor* Actor = One && Pawns ? Pawns->FindPawn(One->Pawn) : nullptr;
+	if (!Actor)
+	{
+		return;
+	}
+	if (Cue.what == "look")
+	{
+		const FCast* At = FindCast(Cue.value);
+		if (UBodyLifeSubsystem* Life = GetWorld()->GetSubsystem<UBodyLifeSubsystem>())
+		{
+			Life->Direct(One->Pawn, At ? At->Pawn : colony::kNoEntity);
+		}
+		return;
+	}
+	if (Cue.what == "gesture")
+	{
+		Actor->SetSceneGesture(Cue.value.empty() || Cue.value == "none" ? NAME_None : FName(UTF8_TO_TCHAR(Cue.value.c_str())));
+		return;
+	}
+	if (Cue.what == "feel")
+	{
+		const colony::TalkMood& Mood = Rules.mood(Cue.value);
+		One->Face = FName(UTF8_TO_TCHAR(Mood.face.c_str()));
+		One->Amount = Mood.amount;
+	}
+	else if (Cue.what == "talk" || Cue.what == "hush")
+	{
+		One->bTalking = Cue.what == "talk";
+		if (!One->bTalking)
+		{
+			Actor->SetSceneGesture(NAME_None);
+		}
+	}
+	Actor->SetLiveFace(true, One->Face.IsNone() && One->bTalking ? FName(TEXT("neutral")) : One->Face, One->bTalking, One->Amount);
+}
+
+bool UFilmSubsystem::WalkStep(FVector2D& Out)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::Position* At = bPlaying && bTalk && bWalking && Bridge && Bridge->GetSim() ? Bridge->GetSim()->things().registry().try_get<colony::Position>(Watcher) : nullptr;
+	if (!At)
+	{
+		return false;
+	}
+	const FVector2D Here(At->x, At->y);
+	const FVector2D Left = Mark - Here;
+	const double Far = Left.Size();
+	const double Step = Rules.walkSpeed / static_cast<double>(colony::kStepsPerRealSecondAt1x);
+	if (Far <= Step)
+	{
+		bWalking = false;  // there
+	}
+	Out = Far <= Step ? Mark : Here + Left * (Step / Far);
+	return true;
+}
+
+bool UFilmSubsystem::SeesItsFace() const
+{
+	if (!bPlaying || !bTalk || View.shot < 0 || !Camera)
+	{
+		return false;
+	}
+	const std::string& Name = Film.shots[static_cast<size_t>(View.shot)].name;
+	const std::string Key = Name.substr(Name.rfind(' ') + 1);
+	for (const colony::FilmPerson& One : Places.people)
+	{
+		if (One.key != Key)
+		{
+			continue;
+		}
+		const FVector Eye = Camera->GetActorLocation();
+		const FVector Face = StageToWorld(One.face);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(FilmSees), false);
+		if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
+		{
+			for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Pawns->GetPawns())
+			{
+				if (Pair.Value)
+				{
+					Params.AddIgnoredActor(Pair.Value.Get());
+				}
+			}
+		}
+		const FVector Local = Camera->GetActorTransform().InverseTransformPositionNoScale(Face);
+		const double Half = FMath::Tan(FMath::DegreesToRadians(View.fov * 0.5f));
+		const double Tall = Film.aspect > 0.1f ? Half / Film.aspect : Half;
+		return Local.X > 0.0 && FMath::Abs(Local.Y) < Local.X * Half && FMath::Abs(Local.Z) < Local.X * Tall && !GetWorld()->LineTraceTestByChannel(Eye, Face, ECC_Camera, Params);
+	}
+	return false;
+}
+
 void UFilmSubsystem::MovePlayer(float DeltaTime)
 {
+	if (bTalk)
+	{
+		MoveCast(DeltaTime, !bPlacesRead);
+		bPlacesRead = true;
+		return;
+	}
 	ASimPawnActor* Actor = FindWatcher();
 	if (!Actor)
 	{
@@ -659,6 +1005,11 @@ void UFilmSubsystem::MovePlayer(float DeltaTime)
 
 void UFilmSubsystem::DoCue(const colony::FilmCue& Cue)
 {
+	if (bTalk && !Cue.who.empty())
+	{
+		DoTalkCue(Cue);
+		return;
+	}
 	UWorld* World = GetWorld();
 	ASimPawnActor* Actor = FindWatcher();
 	if (Cue.what == "sound")
@@ -873,12 +1224,17 @@ void UFilmSubsystem::Tick(float DeltaTime)
 		Finish(true, false);  // another game was loaded: it has its own view
 		return;
 	}
-	Bridge->SetSpeed(0);  // nothing else starts it while the scene runs
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (!PC || (Hud && (Hud->IsGameMenuOpen() || Hud->IsMainMenuOpen())))
 	{
+		Bridge->SetSpeed(0);
 		return;  // the menu is up: the scene waits under it
+	}
+	const bool bWalks = bWalking && View.shot >= 0 && Film.shots[static_cast<size_t>(View.shot)].walk;
+	if (Bridge->GetSpeed() != (bWalks ? 1 : 0))
+	{
+		Bridge->SetSpeed(bWalks ? 1 : 0);  // nothing else starts it while the scene runs; the player's own steps need it
 	}
 	if (PC->GetViewTarget() != Camera)
 	{
@@ -886,6 +1242,15 @@ void UFilmSubsystem::Tick(float DeltaTime)
 	}
 	const float Step = FMath::Min(DeltaTime, 0.1f);  // a hitch must not swallow a line
 	Seconds += Step;
+	if (bWalks)
+	{
+		const colony::FilmShot& Walk = Film.shots[static_cast<size_t>(View.shot)];
+		WalkLate = Seconds >= Walk.start + Walk.seconds - 0.05f ? WalkLate + Step : 0.0f;
+		if (WalkLate > 0.0f && WalkLate < FilmWalkWait)
+		{
+			Seconds = Walk.start + Walk.seconds - 0.05f;  // a step or two more to the mark
+		}
+	}
 	for (const colony::FilmCue* Cue : colony::filmCues(Film, CuesTo, Seconds))
 	{
 		DoCue(*Cue);
@@ -1004,6 +1369,26 @@ void UFilmSubsystem::Finish(bool bSkipped, bool bGiveBack)
 		Buildings->SetHiddenThings({});
 	}
 	Hidden.Reset();
+	if (bTalk)
+	{
+		const USimPawnSubsystem* Pawns = World->GetSubsystem<USimPawnSubsystem>();
+		for (const FCast& One : Cast)
+		{
+			if (ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(One.Pawn) : nullptr)
+			{
+				Actor->SetPreviewLive(false);
+				Actor->SetPreviewSpin(0.0f);
+				Actor->SetLiveFace(true);
+				Actor->SetSceneGesture(NAME_None);
+			}
+		}
+		if (UBodyLifeSubsystem* Life = World->GetSubsystem<UBodyLifeSubsystem>())
+		{
+			Life->Undirect();
+		}
+		bWalking = false;
+		bNextTalk = false;
+	}
 	if (ASimPawnActor* Actor = FindWatcher())
 	{
 		Actor->SetPreviewLive(false);

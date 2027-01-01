@@ -1174,13 +1174,23 @@ private:
 	bool bMetaHumanRig = false;       // SetMetaHumanRig
 	void ResetFaceShapes();           // the face's morphs back to 0 after a switch of face shapes
 	bool bLiveFaceTalk = false;
+	float LiveFaceAmount = 1.0f;
+	FName SceneGesture;
 	float LipSyncShare = 0.0f;
 	float LipSyncJaw = 0.0f;
 	float LipSyncClose = 0.0f;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
 	 *  instead of the sim's (none: the sim's), talking or not. */
-	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
+	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false, float Amount = 1.0f)
+	{
+		bLiveFaceEnabled = bEnabled;
+		LiveFaceEmotion = Emotion;
+		bLiveFaceTalk = bTalk;
+		LiveFaceAmount = Amount;
+	}
+	/** A scene has it make this gesture of the Social clips (docs/design/scenes.md "Talks"), over and over until NAME_None. */
+	void SetSceneGesture(FName Gesture) { SceneGesture = Gesture; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
 	/** A smoke test moves its eyes and lids by hand (null: its own again). */
 	void SetEyesForTest(const colony::BodyLifePose* Pose)

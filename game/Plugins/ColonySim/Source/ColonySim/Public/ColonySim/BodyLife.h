@@ -218,6 +218,11 @@ public:
     void hear(const Event& event, const Snapshot& snap);
     void bang(float x, float y, float z, float reachM, float strength, Entity by = kNoEntity);
 
+    // A scene tells somebody where to look (docs/design/scenes.md "Talks"): at that person, or straight ahead for kNoEntity, whatever else
+    // goes on round them and wherever the player's view points. `share`: how much of the way. Until undirect().
+    void direct(Entity who, Entity at, float share = 1.0f) { directed_[who] = Told{at, share}; }
+    void undirect() { directed_.clear(); }
+
     // Moves every body on by `seconds` of the time it is drawn in (0 while paused: nothing moves). Bodies left out are
     // forgotten after a few seconds.
     void update(const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds);
@@ -239,6 +244,10 @@ private:
         float x, y, z, reach, strength;
         Entity by;
         float age;
+    };
+    struct Told {
+        Entity at;
+        float share;
     };
     struct Seen {
         Entity who;
@@ -292,6 +301,7 @@ private:
     BodyLifeRules rules_;
     std::unordered_map<Entity, State> states_;
     std::vector<Bang> bangs_;
+    std::unordered_map<Entity, Told> directed_;
 };
 
 }  // namespace colony

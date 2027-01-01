@@ -3660,6 +3660,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		{
 			Emotion = LiveFaceEmotion;
 			bTalking = bLiveFaceTalk;
+			Amount = LiveFaceAmount;
 		}
 		else if (Now.mentalBreak.valid() || Now.socialFight || AngryFace > 0.0f)
 		{
@@ -6509,7 +6510,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 				HoldShare = 1.0f;
 			}
 		}
-		else if (!C.on && !Now.downed && !Now.drafted && !Now.felling)
+		else if (!C.on && !Now.downed && ((!Now.drafted && !Now.felling) || !SceneGesture.IsNone()))
 		{
 			Want = PickEverydayMotion(Bridge, Now, SpeedCm);
 			bEveryday = true;
@@ -6826,6 +6827,11 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	if (Now.job == JobType::BedRest && !Now.asleep && Now.posture == PawnPosture::Lie)
 	{
 		return PickBedPose(Bridge, Now);
+	}
+	// A filmed talk says itself which (UFilmSubsystem).
+	if (!SceneGesture.IsNone() && bStill)
+	{
+		return PawnMixamoClip(TEXT("Social"), Now.posture == PawnPosture::Sit ? TEXT("SittingTalking") : *SceneGesture.ToString());
 	}
 	// A talk: its gestures, by the kind of talk and whether it went well.
 	if (Now.talkDef.valid() && Now.talkSecondsLeft > 0 && bStill && Bridge.GetDefs())

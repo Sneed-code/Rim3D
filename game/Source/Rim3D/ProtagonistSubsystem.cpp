@@ -472,6 +472,16 @@ void UProtagonistSubsystem::OnBeforeStep()
 	{
 		return;
 	}
+	// A talk has the body (docs/design/scenes.md "Talks"): it stands where the sim put it, or walks up to its mark.
+	if (UFilmSubsystem* Films = GetWorld()->GetSubsystem<UFilmSubsystem>(); Films && Films->HasBody())
+	{
+		FVector2D To;
+		if (Films->WalkStep(To))
+		{
+			Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(To.X), static_cast<float>(To.Y)});
+		}
+		return;
+	}
 	// Walked into stairs or a ladder: the sim climbs them (U17). Its DirectMove after this is ignored until the climb is over.
 	FVector2D ClimbDirection;
 	if (Body->TakeClimbRequest(ClimbDirection))
@@ -980,7 +990,9 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		const bool bSoulsSwing = View->meleeKind != 255;
 		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
 		const bool bMartialGoes = UMartialSubsystem::Carries(Bridge->GetCurrentSnapshot(), Controlled);  // a dash, a steel wind strike
-		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
+		const UFilmSubsystem* Films = GetWorld()->GetSubsystem<UFilmSubsystem>();
+		const bool bFilmGoes = Films && Films->HasBody();
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || bFilmGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
 		{
 			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
 			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body

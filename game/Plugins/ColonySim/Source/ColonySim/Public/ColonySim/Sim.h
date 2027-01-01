@@ -71,6 +71,7 @@ class Floors;
 class RoomStats;
 struct Colonist;
 struct PawnLooks;
+struct TalkStaging;
 struct PawnGenes;
 struct GeneEffects;
 class Designations;
@@ -527,6 +528,8 @@ public:
     bool headToTake(const QuestSystem& story, Entity thing) const;
     bool enemyNear(Entity pawn, float metres) const;
     bool startScene(uint32_t quest, std::string& error);
+    bool startTalkHere(const std::string& scene, Entity player, std::vector<Entity> with, Event& told, std::string& error, bool evenAlone = false);  // SimTalk.cpp
+    bool talkHolds(Entity pawn) const;             // it waits while the player walks up to talk with it
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
@@ -621,6 +624,12 @@ public:
 
     // The colonist the player controls directly (ControlPawnCommand), or kNoEntity.
     Entity controlledPawn() const;
+    // Begins a talk (a Scenes def with `talk`, docs/design/scenes.md "Talks") between the player's character and `with`, in the order
+    // of the def's people after the first: everybody is put where they can be seen, face to face, and EventType::StoryScene tells Unreal. Fails,
+    // and moves nobody, when the player's character or one of them is in no state for it, too far off, or enemies are close.
+    bool startTalk(const std::string& scene, const std::vector<Entity>& with, std::string& error);
+    // The talk that was begun last, for whoever films it. Not saved: nothing in the game depends on it.
+    const TalkStaging& talkStaging() const;
     // A protagonist made like the scenario's own (Scenario.cpp) at or near `cell`, for a scene that starts without one
     // (the Debug battle's player); kNoEntity if it can't be placed.
     Entity addProtagonist(CellPos cell, uint64_t seed);
@@ -1850,6 +1859,7 @@ private:
     // Joined tiles nobody is near, by tile, and those still being packed (finishPacking moves them over).
     mutable std::vector<SleepingMap> sleeping_;
     mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
+    std::shared_ptr<TalkStaging> talkStaging_;  // null until the first; not state
     std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
     std::vector<int> held_;  // holdJoinedMap
     std::function<void(int, const Sim&)> madeAhead_;  // setMadeAhead
