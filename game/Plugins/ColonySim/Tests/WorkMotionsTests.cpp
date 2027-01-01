@@ -196,7 +196,7 @@ TEST_CASE("Everyday motions: a sleeper lies along its bed, head on the pillow, a
     CHECK(m->faceY == doctest::Approx(-1.0f));  // the feet to the foot end, the head at the back (+y)
 
     // Not alone, or not asleep yet: it lies there all the same, and never stands in its bed.
-    sim->things().registry().get_or_emplace<Social>(pawn);
+    (void)sim->things().registry().get_or_emplace<Social>(pawn);
     sim->things().registry().emplace<Lovin>(pawn);
     sim->writeSnapshot(snap);
     CHECK(snap.find(pawn)->lovin);
