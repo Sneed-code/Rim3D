@@ -22,6 +22,10 @@ A take (`MotionTakes.json`) with `seconds` 0 is still to be filmed: whatever nee
 
 `tools/mocap/game_prep.py` keeps both when a clip is registered again.
 
+Two who smoke within 1.6 m of each other, both on their feet or both on one couch or bench, share: on their feet one gives a light, then they pass
+one between them or talk with one each; on a seat (`sharing a smoke on a seat`) it goes over and comes back. That clip is the filmed one and then the
+same backwards, so nobody has to change places; `passes` lists every hand-over.
+
 A motion with `hediffs` comes now and then while standing about. With `seated` it comes only on a seat, in free time, with empty hands and nobody
 to talk to: nodding off after too much smokeleaf.
 

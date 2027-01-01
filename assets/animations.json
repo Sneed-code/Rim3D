@@ -2120,6 +2120,34 @@
       "fbx": "game/Saved/Mocap/PairGiveLight/PairGiveLight.fbx",
       "comment": "Gives somebody a light, the other hand round the flame; a pair (Grok)",
       "source": "project files Mocap/clean/PairGiveLight/PairGiveLight.fbx"
+    },
+    {
+      "name": "PairTalkSmoke",
+      "fbx": "game/Saved/Mocap/PairTalkSmoke/PairTalkSmoke.fbx",
+      "loop": true,
+      "comment": "Two who smoke together (Grok)",
+      "source": "project files Mocap/clean/PairTalkSmoke/PairTalkSmoke.fbx"
+    },
+    {
+      "name": "PairTalkSmokeB",
+      "fbx": "game/Saved/Mocap/PairTalkSmokeB/PairTalkSmokeB.fbx",
+      "loop": true,
+      "comment": "Two who smoke together (Grok)",
+      "source": "project files Mocap/clean/PairTalkSmokeB/PairTalkSmokeB.fbx"
+    },
+    {
+      "name": "PairShareBenchA",
+      "fbx": "game/Saved/Mocap/PairShareBenchA/PairShareBenchA.fbx",
+      "loop": true,
+      "comment": "Two on a bench: one draws, hands it over, the other draws; then backwards, so it comes back (Grok)",
+      "source": "project files Mocap/clean/PairShareBenchA/PairShareBenchA.fbx"
+    },
+    {
+      "name": "PairShareBenchB",
+      "fbx": "game/Saved/Mocap/PairShareBenchB/PairShareBenchB.fbx",
+      "loop": true,
+      "comment": "Two on a bench: one draws, hands it over, the other draws; then backwards, so it comes back (Grok)",
+      "source": "project files Mocap/clean/PairShareBenchB/PairShareBenchB.fbx"
     }
   ],
   "sets": [

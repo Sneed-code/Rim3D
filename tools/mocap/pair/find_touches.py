@@ -44,6 +44,9 @@ def found(motion):
     rows = [{"by": ("lead", "partner")[int(t[0])], "hand": side[int(t[1])], "on": SPOTS[int(t[2])], "side": side[int(t[3])],
              "from": round(float(t[4]), 2), "to": round(float(t[5]), 2), **({"slides": True} if t[6] else {})} for t in out[:7 * n].reshape(-1, 7)]
     # What changes hands (`passes`): the tracking keeps the two hands a little apart, and the finder sees nothing. The giver's hand goes to the other's.
+    # Nor do two who share something hold hands otherwise.
+    if motion.get("passes"):
+        rows = [r for r in rows if r["on"] != "Hand" or any(r["from"] - PASSING <= at <= r["to"] + PASSING for at in motion["passes"])]
     for k, at in enumerate(motion.get("passes", [])):
         by = k % 2
         if not any(r["from"] <= at <= r["to"] and r["on"] == "Hand" for r in rows):

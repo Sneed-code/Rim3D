@@ -117,10 +117,8 @@ int64_t JobSystem::takingFor(Entity pawn) const {
 
 Entity JobSystem::smokesWith(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    const auto smokes = [&](Entity who) {
-        const Worker* w = reg.try_get<Worker>(who);
-        return w != nullptr && w->job.chair == kNoEntity && atItsPlace(who) && drugUse(w->job) == "Smoke";
-    };
+    const auto seatOf = [&](Entity who) { return reg.get<Worker>(who).job.chair; };
+    const auto smokes = [&](Entity who) { return reg.all_of<Worker>(who) && atItsPlace(who) && drugUse(reg.get<Worker>(who).job) == "Smoke"; };
     // The nearest one to `who` but for `not`, the lower id on a tie.
     const auto nearest = [&](Entity who) {
         const Position& at = reg.get<Position>(who);
@@ -132,7 +130,7 @@ Entity JobSystem::smokesWith(Entity pawn) const {
             }
             const Position& theirs = reg.get<Position>(other);
             const float d = (theirs.x - at.x) * (theirs.x - at.x) + (theirs.y - at.y) * (theirs.y - at.y);
-            if (theirs.level == at.level && d < bestSq - 0.001f && smokes(other)) {
+            if (theirs.level == at.level && d < bestSq - 0.001f && seatOf(other) == seatOf(who) && smokes(other)) {
                 best = other;
                 bestSq = d;
             }

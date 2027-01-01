@@ -467,16 +467,84 @@ void Sim::addMotions(Snapshot& out) const {
             continue;
         }
 
-        // Two who smoke side by side on their feet pass one between them (docs/design/smoking.md).
-        if (working && !played && v->posture != PawnPosture::Sit && jobs_->drugUse(job) == "Smoke") {
+        // Two on one couch or bench, side by side as this motion has them, facing the way it does. False if they don't sit so.
+        const auto sideBySide = [&](const WorkMotion& motion, ThingView& one, ThingView& other, float sync) {
+            const CellPos mine = cellOf(reg.get<Position>(one.id));
+            const CellPos theirs = cellOf(reg.get<Position>(other.id));
+            const Entity couch = map_.inBounds(mine) ? map_.buildingAt(mine) : kNoEntity;
+            const Footprint* f = couch != kNoEntity && map_.inBounds(theirs) && theirs != mine && map_.buildingAt(theirs) == couch
+                                     ? reg.try_get<Footprint>(couch)
+                                     : nullptr;
+            const Def* seat = f != nullptr ? &defs_->get(defOf(couch)) : nullptr;
+            if (seat != nullptr && seat->flag("building.isSittable")) {
+                const auto placeOf = [&](CellPos c, float& x, float& y) {
+                    float lx = 0.0f;
+                    float ly = 0.0f;
+                    footprintLocal(f->rect(), f->sizeX, f->sizeY, f->rotation, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, lx, ly);
+                    footprintPoint(f->rect(), f->sizeX, f->sizeY, f->rotation, lx, static_cast<float>(f->sizeY) * 0.5f, x, y);
+                };
+                float vx = 0.0f;
+                float vy = 0.0f;
+                float ox = 0.0f;
+                float oy = 0.0f;
+                placeOf(mine, vx, vy);
+                placeOf(theirs, ox, oy);
+                float fx = 0.0f;
+                float fy = 0.0f;
+                motionAlong(*f, 1.0f, fx, fy);
+                const float height = (bodyHeightM(one.id) + bodyHeightM(other.id)) * 0.5f / motionBook_.bodyHeightM;
+                const float girth = motionGirth(looksOf(one.id), looksOf(other.id));
+                // Whichever way round the clip's two look out from the couch.
+                ThingView* lead = &one;
+                ThingView* partner = &other;
+                PairPlace place = placePair(motion, vx, vy, ox, oy, height, kMotionPairStep, girth);
+                if (place.leadFaceX * fx + place.leadFaceY * fy < 0.0f) {
+                    lead = &other;
+                    partner = &one;
+                    place = placePair(motion, ox, oy, vx, vy, height, kMotionPairStep, girth);
+                }
+                if (place.ok) {
+                    MotionView a;
+                    a.def = motion.def;
+                    a.with = partner->id;
+                    a.side = static_cast<uint8_t>(MotionSide::Lead);
+                    a.placed = true;
+                    a.x = place.leadX;
+                    a.y = place.leadY;
+                    a.faceX = place.leadFaceX;
+                    a.faceY = place.leadFaceY;
+                    a.seatM = static_cast<float>(seat->number("visual.seatHeight", static_cast<double>(kMotionSeatM)));
+                    a.sync = sync;
+                    MotionView b = a;
+                    b.with = lead->id;
+                    b.side = static_cast<uint8_t>(MotionSide::Partner);
+                    b.x = place.partnerX;
+                    b.y = place.partnerY;
+                    b.faceX = place.partnerFaceX;
+                    b.faceY = place.partnerFaceY;
+                    add(*lead, a);
+                    add(*partner, b);
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        // Two who smoke side by side pass one between them, on their feet or on a bench (docs/design/smoking.md).
+        if (working && !played && jobs_->drugUse(job) == "Smoke") {
             const Entity mate = motionBook_.during("sharing a smoke") != nullptr ? jobs_->smokesWith(entity) : kNoEntity;
             ThingView* o = mate != kNoEntity && looksOf(mate) != nullptr ? viewOf(mate) : nullptr;
-            if (o != nullptr && o->motion < 0 && motionFree(*o) && o->posture != PawnPosture::Sit && !reg.all_of<PlayerControl>(mate)) {
+            const bool both = o != nullptr && o->motion < 0 && motionFree(*o) && !reg.all_of<PlayerControl>(mate);
+            const float burns = both ? static_cast<float>(std::min(jobs_->takingFor(v->id), jobs_->takingFor(o->id))) / static_cast<float>(kStepsPerRealSecondAt1x) : 0.0f;
+            const WorkMotion* bench = both && job.chair != kNoEntity ? motionBook_.during("sharing a smoke on a seat") : nullptr;
+            if (bench != nullptr && sideBySide(*bench, *v, *o, burns)) {
+                continue;
+            }
+            if (both && job.chair == kNoEntity) {
                 ThingView* first = v->id < o->id ? v : o;  // the same one leads whoever is asked first
                 ThingView* second = v->id < o->id ? o : v;
+                float sync = burns;
                 const float height = (bodyHeightM(first->id) + bodyHeightM(second->id)) * 0.5f / motionBook_.bodyHeightM;
-                const int64_t since = std::min(jobs_->takingFor(first->id), jobs_->takingFor(second->id));
-                float sync = static_cast<float>(since) / static_cast<float>(kStepsPerRealSecondAt1x);
                 const uint32_t pick = static_cast<uint32_t>(first->id) * 31u + static_cast<uint32_t>(second->id);
                 const WorkMotion* share = motionBook_.together("giving a light", "sharing a smoke", pick, sync);
                 // Who is given a light has the smoke, and is the one who begins with it.
@@ -512,71 +580,15 @@ void Sim::addMotions(Snapshot& out) const {
             }
         }
 
-        // Two who are together, side by side on one couch: close, facing the way it does.
+        // Two who are together sit close.
         if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity) {
             const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
             ThingView* o = otherWorker != nullptr && looksOf(v->partner) != nullptr ? viewOf(v->partner) : nullptr;
             const WorkMotion* couple = motionBook_.during("couple");
-            const CellPos mine = cellOf(reg.get<Position>(entity));
             if (couple != nullptr && o != nullptr && o->motion < 0 && motionFree(*o) && otherWorker->job.type == JobType::Recreate &&
-                jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id) && o->level == v->level) {
-                const CellPos theirs = cellOf(reg.get<Position>(o->id));
-                const Entity couch = map_.inBounds(mine) ? map_.buildingAt(mine) : kNoEntity;
-                const Footprint* f = couch != kNoEntity && map_.inBounds(theirs) && theirs != mine && map_.buildingAt(theirs) == couch
-                                         ? reg.try_get<Footprint>(couch)
-                                         : nullptr;
-                const Def* seat = f != nullptr ? &defs_->get(defOf(couch)) : nullptr;
-                if (seat != nullptr && seat->flag("building.isSittable")) {
-                    const auto placeOf = [&](CellPos c, float& x, float& y) {
-                        float lx = 0.0f;
-                        float ly = 0.0f;
-                        footprintLocal(f->rect(), f->sizeX, f->sizeY, f->rotation, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, lx, ly);
-                        footprintPoint(f->rect(), f->sizeX, f->sizeY, f->rotation, lx, static_cast<float>(f->sizeY) * 0.5f, x, y);
-                    };
-                    float vx = 0.0f;
-                    float vy = 0.0f;
-                    float ox = 0.0f;
-                    float oy = 0.0f;
-                    placeOf(mine, vx, vy);
-                    placeOf(theirs, ox, oy);
-                    float fx = 0.0f;
-                    float fy = 0.0f;
-                    motionAlong(*f, 1.0f, fx, fy);
-                    const float height = (bodyHeightM(v->id) + bodyHeightM(o->id)) * 0.5f / motionBook_.bodyHeightM;
-                    const float girth = motionGirth(looksOf(v->id), looksOf(o->id));
-                    // Whichever way round the clip's two look out from the couch.
-                    ThingView* lead = v;
-                    ThingView* partner = o;
-                    PairPlace place = placePair(*couple, vx, vy, ox, oy, height, kMotionPairStep, girth);
-                    if (place.leadFaceX * fx + place.leadFaceY * fy < 0.0f) {
-                        lead = o;
-                        partner = v;
-                        place = placePair(*couple, ox, oy, vx, vy, height, kMotionPairStep, girth);
-                    }
-                    if (place.ok) {
-                        MotionView a;
-                        a.def = couple->def;
-                        a.with = partner->id;
-                        a.side = static_cast<uint8_t>(MotionSide::Lead);
-                        a.placed = true;
-                        a.x = place.leadX;
-                        a.y = place.leadY;
-                        a.faceX = place.leadFaceX;
-                        a.faceY = place.leadFaceY;
-                        a.seatM = static_cast<float>(seat->number("visual.seatHeight", static_cast<double>(kMotionSeatM)));
-                        a.sync = static_cast<float>(time_.steps % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
-                        MotionView b = a;
-                        b.with = lead->id;
-                        b.side = static_cast<uint8_t>(MotionSide::Partner);
-                        b.x = place.partnerX;
-                        b.y = place.partnerY;
-                        b.faceX = place.partnerFaceX;
-                        b.faceY = place.partnerFaceY;
-                        add(*lead, a);
-                        add(*partner, b);
-                        continue;
-                    }
-                }
+                jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id) && o->level == v->level &&
+                sideBySide(*couple, *v, *o, static_cast<float>(time_.steps % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x))) {
+                continue;
             }
         }
 

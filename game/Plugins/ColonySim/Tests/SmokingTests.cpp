@@ -217,6 +217,38 @@ TEST_CASE("Smoking: a smoke is carried to a seat, the hands have it, and the cli
     CHECK(!smokingBook().takes[static_cast<size_t>(motion->main)].draws.empty());
 }
 
+TEST_CASE("Smoking: two on one couch pass it there and back, two on chairs of their own do not") {
+    for (const bool couch : {true, false}) {
+        SmokingFixture f;
+        const Entity one = f.bored(CellPos{10, 10, 0});
+        const Entity two = f.bored(CellPos{11, 10, 0});
+        const Entity left = f.sim.things().spawn(couch ? "Couch" : "Armchair", CellPos{10, 10, 0});
+        const Entity right = couch ? left : f.sim.things().spawn("Armchair", CellPos{11, 10, 0});
+        for (const Entity e : {one, two}) {
+            Job job;
+            job.type = JobType::Ingest;
+            job.step = static_cast<uint8_t>(jobStepCount(job.type) - 1);
+            job.cell = f.cell(e);
+            job.chair = e == one ? left : right;
+            job.thing = f.sim.things().spawn("SmokeleafJoint", job.cell);
+            job.until = f.sim.time().seconds + 900;
+            f.reg().get<Worker>(e).job = job;
+        }
+        CHECK(f.sim.jobs().smokesWith(one) == (couch ? two : kNoEntity));
+        CHECK((f.motion(one) == "SmokeSharedSeated") == couch);
+        CHECK(f.motion(two) == f.motion(one));
+    }
+    for (const WorkMotion& m : smokingBook().motions) {
+        if (m.when == "sharing a smoke on a seat") {  // the joint ends each round where it began
+            float sync = smokingBook().takes[static_cast<size_t>(m.main)].seconds * 1.5f;
+            CHECK_FALSE(smokingBook().turnAbout(m, sync));
+            CHECK(smokingBook().leadHolds(m, 1.5f));
+            CHECK_FALSE(smokingBook().leadHolds(m, 8.0f));
+            CHECK(smokingBook().leadHolds(m, 16.0f));
+        }
+    }
+}
+
 TEST_CASE("Smoking: who has smoked too much nods off on a seat, never on its feet") {
     for (const bool sits : {true, false}) {
         SmokingFixture f;

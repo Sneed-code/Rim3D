@@ -369,7 +369,7 @@ bool MotionBook::turnAbout(const WorkMotion& motion, float& sync) const {
     const float length = std::max(0.1f, takes[static_cast<size_t>(motion.main)].seconds / motion.rate);
     const int rounds = static_cast<int>(std::max(0.0f, sync) / length);
     sync -= static_cast<float>(rounds) * length;
-    return rounds % 2 == 1;
+    return rounds % 2 == 1 && motion.passes.size() % 2 == 1;  // passed there and back again: as it was
 }
 
 const WorkMotion* MotionBook::pair(DefId talk, DefId at, bool onBed, int side, int turn) const {
