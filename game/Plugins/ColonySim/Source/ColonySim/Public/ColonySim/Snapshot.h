@@ -1234,6 +1234,7 @@ struct QuestView {
     int siteTile = -1;
     std::string siteName;
     bool siteHome = false;
+    bool asksHere = false;    // the main character stands before whoever asks: the answers in `options` can be given now
     bool sitePlaced = false;  // a story's place: siteX and siteY are known, on the map of siteTile
     float siteX = 0.0f;
     float siteY = 0.0f;

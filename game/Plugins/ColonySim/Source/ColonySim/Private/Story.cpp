@@ -526,6 +526,7 @@ std::vector<StoryOption> QuestSystem::storyOptions(const Quest& quest, std::stri
         option.label = def->text((base + "label").c_str());
         option.does = def->text((base + "does").c_str());
         const int silver = static_cast<int>(def->integer((base + "silver").c_str(), 0));
+        option.here = city.near;
         if (!city.near) {
             option.whyNot = def->text(storyStepPath(at, "far").c_str(), "You have to stand in front of them.");
         } else if (silver > 0 && (!silverTaker_ || !silverTaker_(silver, false))) {

@@ -28,6 +28,7 @@
 #include "PawnSubsystem.h"
 #include "PortalSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "QuestPanelSubsystem.h"
 #include "RailwaySubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "RideDraw.h"
@@ -1197,6 +1198,12 @@ void AProtagonistPawn::Zoom(float Notches)
 	{
 		if (UHandsOnSubsystem* Hands = World->GetSubsystem<UHandsOnSubsystem>(); Hands && Hands->HandleWheel(Notches))
 		{
+			return;
+		}
+		// Somebody of the story asks something: the wheel goes through the answers (docs/design/story.md "In the city").
+		if (UQuestPanelSubsystem* Quests = World->GetSubsystem<UQuestPanelSubsystem>(); Quests && Quests->IsAsked())
+		{
+			Quests->PickAnswer(Notches > 0.0f ? -1 : 1);
 			return;
 		}
 		// Free hand mode: the wheel reaches further or closer (docs/design/free-hand.md).

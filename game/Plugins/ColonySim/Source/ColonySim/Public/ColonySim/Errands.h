@@ -47,6 +47,9 @@ struct StoryChief {
     bool headTaken = false;  // off the body, by the player's people
 };
 
+// How near she comes to speak to one of them: a counter or a desk may stand between.
+inline constexpr float kStoryTalkM = 3.4f;
+
 // Somebody of the city a chapter of the story is about (`cast` of its Quests def, StoryCity.cpp): they stand where the city keeps a
 // place for them (CityGround::cast), nobody can hurt them, and they have no part in any fight. Saved.
 struct StoryPerson {

@@ -26,7 +26,8 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | 4 | `Story_Stranger` "somebody who knows the ship" | ask Tamsin who might know (topic `radio`); call from the radio in the wreck; 8 to 20 hours later somebody answers; have nine people; get to the village of Bask within three days, or it comes to you; kill Marl Longnoon; take the head; answer the call (scene `TheChip`) | the head becomes the chip; effort 3 |
 | 5 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
 | 6 | `Story_OpenEye` | the old temple nearby, through its bronze door into the great temple: two seals, the tombs, the old Onlooker, the white room under it all ([great-temple.md](great-temple.md)) | effort 4 |
-| 7 to 8 | not built | the listening post; off world | BACKLOG.md |
+| 7 | `Story_Signature` "the count of Thalassa" | some hours after the temple the voice calls: the records carry an imperial seal; go to the Palatine in Thalassa alone; one of four ways past a queue of eleven months; be searched; show the Count the records; answer her; leave | she gives the tally sheet of case 213 (`TallySheet213`) and names the steamer *Courtesy*, taking on ice at Kyrene; she has to report by first light; effort 2 |
+| 8 | not built | the *Courtesy* at Kyrene, or the listening post; off world | BACKLOG.md |
 
 The Vigil comes in bigger numbers each time: scouts, a capture squad, several squads, a siege, an army. It is a faction that
 is `secret` (no goodwill line), holds no towns (`settlements: false`) and is never picked by the narrator (`canRaid: false`).
@@ -98,8 +99,13 @@ shown under "Quest items" beside the bag with their own model as the picture. Us
 | `Head` | the head is taken: F at the body |
 | `Scene` | she has taken the call: the scene `scene` plays where she stands; `button` is what the quest window says (or F with nothing in front of her) |
 | `Clear` | the place's guards are beaten |
+| `Visit` | the main character is in the city's district `district` |
+| `Talk` | she has spoken to `who` of the chapter's `cast`: F at them |
+| `Choose` | she has given one of the `options` (`label`, `does`, `silver`, `logs`) standing before `who`, who asks `asks` |
+| `Leave` | she is out of the city |
 | `Use` | the main character has put her hand on the thing `use` there (`uses` of the site); before its chapter the player reads `notYet` |
 
+- A step with `if` is only there when that option was chosen earlier; the others count as passed and aren't listed.
 - Any step may have `logs` and `doneText` (given when it is done), `gives` (a quest item) and `afterHours` (never sooner after the step before).
 - `sites` are the places it needs, asked of the site system ([explore-sites.md](explore-sites.md), `Sim::askSite`) by `key`: on the home map between two
   distances, or on the world between two hop counts. `fromStart` ones are made with the new game. One that is refused is asked
@@ -114,6 +120,26 @@ Commands (`QuestCommand`): `readLog`; `scene` takes a call; for tests `beginStor
 `Letter` when a chapter begins and ends. Snapshot: `QuestView` (`story`, `chapter`, `steps`, `site...`), `storyPlaces`,
 `storyLogs`. Save section `quests` 2. While you look at another map the quests shown are still the colony's (`Sim::writeQuests`), and
 a chapter finished out there pays its XP to the main character wherever she is.
+
+## In the city (sneed 2027-01-01)
+
+"I can't just barge in, so you gotta think about how that works": the city's lord is a count with a petition hall before her door, and everybody waits.
+`StoryCity.cpp`, `Story.cpp`; data in `Story.json`. A chapter with `inCity` is left out in a world without the big city.
+
+- **The people** (`cast`): key, district, PawnKind, name, age, and the steps `from` and `until` which they are there. Each has a place of their own in a room made for it
+  ([city-rooms.md](city-rooms.md) "Rooms of the story"). They come and go only while nobody of the player's is within 30 m, stay at their place, can't be hurt and take no
+  part in a fight (`StoryPerson`). F speaks to them from 3.4 m, over a counter. Only the one the step is about answers.
+- **Chapter 7's people**: Registrar Lionel Hobday at the counter, Nan Prosser number 3,902 on the bench, Davey Skeel of the city morgue at the docks, Sergeant Bren Malpas at the door,
+  and the Count, **Thekla Drummond**, 61, a vassal of the Concord. At 22 she stamped case 213 through because the man before her had refused and was gone.
+- **Four ways in**: wait the night on the bench; 400 silver for the roof fund (from the colony's stores); find Nan Prosser's husband in the morgue and get her place; or show the seal,
+  which goes in "the other book". All meet again at the sergeant.
+- **Nobody says who was in the crate.** The Count sees it when she moves the lamp, and keeps it to herself. Later chapters may use which way was taken (`QuestSystem::note`, the
+  choice stays in the quest's `errand.words`) and what she was told (`answer`).
+- **Company** (`company`): armed company is taken for an attack. With anybody of the colony within `withM` of the main character next to or in the city the player is told once; still
+  there `graceSeconds` later inside it, the guards of that district shoot. It costs **no reputation**, but `perKill` (-1) for each of theirs who dies. It ends `quietSeconds` after
+  they are gone, and then she can carry on. Only while this chapter runs, and never for a caravan without her. `Sim::companyWarning(tile)` is the same words for whoever travels fast.
+- On screen: the question and its answers stand low in the middle while she is before whoever asks; the wheel or the arrow keys pick, F answers. The overseer's quest window has them too.
+- Tests: `ThalassaTests.cpp`.
 
 ## On screen
 

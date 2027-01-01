@@ -6508,6 +6508,7 @@ void Sim::writeQuests(Snapshot& out) const {
             }
             view.scene = quests_->sceneOf(quest, view.sceneButton);
             for (StoryOption& option : quests_->storyOptions(quest, view.now)) {
+                view.asksHere = option.here;
                 view.options.push_back(QuestView::Option{std::move(option.id), std::move(option.label), std::move(option.does), std::move(option.whyNot)});
             }
             StorySiteState site;

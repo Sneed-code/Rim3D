@@ -211,7 +211,7 @@
      "place": [{"what": "RM_OfficeDesk", "x": 0, "y": -2.5, "yaw": 0}, {"what": "VN_GB_Banner", "x": -1.5, "y": -0.12, "yaw": 0}, {"what": "VN_GB_Banner", "x": 1.5, "y": -0.12, "yaw": 0}],
      "cast": [{"who": "count", "x": 0, "y": -1.68, "yaw": 0, "seat": 0.47, "act": "Type"}]},
     "sign": "RM_SignOffice", "floor": "RM_Floor_parquet", "walls": ["RM_Wall_villa0", "RM_Wall_villa1", "RM_Wall_villa2"], "part": "RM_Part_villa", "watts": 260, "hang": {"RM_HangArt0": 1, "RM_HangArt1": 1, "RM_HangArt3": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}},
-   "morgue": {"wide": 5.2, "deep": 6.2, "late": true, "side": {"RM_GoodsClinic": 1, "": 2}, "middle": [], "guests": [], "sideRow": ["", "RM_GoodsClinic"],
+   "morgue": {"apart": 5.5, "wide": 5.2, "deep": 6.2, "late": true, "side": {"RM_GoodsClinic": 1, "": 2}, "middle": [], "guests": [], "sideRow": ["", "RM_GoodsClinic"],
     "place": [{"what": "VN_GB_Lockers", "x": -1.55, "y": -0.1, "yaw": 0}, {"what": "VN_GB_Lockers", "x": 1.55, "y": -0.1, "yaw": 0}, {"what": "RM_TableLong", "x": -0.6, "y": -2.6, "yaw": 90}],
     "cast": [{"who": "skeel", "x": 0.75, "y": -1.7, "yaw": 30, "act": "Tally"}],
     "sign": "RM_SignClinic", "floor": "RM_Floor_shed", "walls": ["RM_Wall_shed"], "watts": 150}

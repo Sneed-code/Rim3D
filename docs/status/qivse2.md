@@ -1,0 +1,16 @@
+# Main quest seven: the count of Thalassa (2027-01-01)
+
+sneed 2027-01-01: after the temple the voice on the radio says the records carry an imperial signature; go to Thalassa. In a government building there sits its lord, a
+woman. One can't barge in, so there is a process and more than one way through it. She goes alone: coming with a party gets a warning, then the guards shoot, without a loss
+of reputation but 1 for each of theirs killed ("at least atm": numbers in `company` of `Story_Signature`). Text by Neon, edited here. Design: `docs/design/story.md` ("In the
+city"), `city-rooms.md` ("Rooms of the story"), `factions.md`. Built and tested in the cloud, **never compiled in Unreal**. No PR until the line is clear.
+
+- **Sim**: `StoryCity.cpp` (the people, F at them, silver, company near the city), `Story.cpp` (goals `Visit`, `Talk`, `Choose`, `Leave`; steps with `if`; `inCity`), `Trade`
+  (`openFire`, `ceaseFire`, `placePerson`), city rooms with `cast`, `place`, `late`, `lot`, `apart`. Save sections `storyPeople` (new) and `grudges` 2. Tests `ThalassaTests.cpp`.
+- **Data**: chapter `Story_Signature`, 18 logs (`StoryLogs/Thalassa.json`), scene `TheSeal`, quest item `TallySheet213` (no model yet, only its name), five PawnKinds, Tamsin's 17 lines, three rooms
+  in `data/city/districts.json`. Every other room of the city stays where it was.
+- **Unreal**: `QuestPanelSubsystem` (the question with its answers, walking and in the overseer's window; the marker works on the city's maps), `HandsOnSubsystem` (F at the story's people),
+  `ProtagonistPawn` (the wheel goes through the answers).
+- **No art steps and no PC files.** The morgue's drawers are metal lockers for now.
+- **Smokes**: quests, scenes, handson, devtravel. By hand: walk into the petition hall in the Palatine, pick an answer with the wheel, look at the Count behind her desk and at the morgue.
+- The next chapter: the *Courtesy* takes on ice at Kyrene; the Count reports at first light. Which way was taken and what the Count was told stay in the save.

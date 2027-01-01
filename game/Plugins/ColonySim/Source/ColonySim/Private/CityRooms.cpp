@@ -567,7 +567,8 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
     // ---- One room after the other, the most important first ------------------------------------------------------------------------
     std::set<std::pair<std::string, std::size_t>> opened;
     // Its door, and whether it stands clear of the rooms there are.
-    const auto clear = [&](const Room& room) {
+    const auto clear = [&](const Room& room, const RoomTrade& trade) {
+        const double apart = trade.apart > 0.0 ? trade.apart : rules.roomApart;
         const Box box = roomBox(room, kRoomWall);
         const Vec2 way = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front);
         const Vec2 step = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front - 2.5);
@@ -576,7 +577,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
         }
         return std::none_of(out.rooms.begin(), out.rooms.end(), [&](const Room& r) {
             const Vec2 other = Frame(r.x, r.y, r.yaw).at(r.doorX, -r.front);
-            return std::hypot(other.x - way.x, other.y - way.y) < rules.roomApart || roomBox(r, kRoomWall).overlaps(box, 0.1);
+            return std::hypot(other.x - way.x, other.y - way.y) < apart || roomBox(r, kRoomWall).overlaps(box, 0.1);
         });
     };
     const auto fit = [&](const RoomTrade& trade, std::size_t first, Room& room, std::vector<std::size_t>& taken) {
@@ -604,7 +605,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
             room.bare = true;
             Vec2 a;
             Vec2 b;
-            return own.wide >= trade.wide && own.deep >= trade.deep && clear(room) && (own.gang.empty() || roomGang(room, own, out, a, b));
+            return own.wide >= trade.wide && own.deep >= trade.deep && clear(room, trade) && (own.gang.empty() || roomGang(room, own, out, a, b));
         }
         const RoomHouse* const house = houseOf(f.at(0.0, from.front->back + 1.0));
         if (house == nullptr || (trade.lot.empty() ? !toStreet(from) : house->type != trade.lot)) {  // a palace's forecourt is as good as a street
@@ -671,7 +672,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
             const int behind = std::clamp(static_cast<int>(std::lround(trade.behindDeep * ny / room.d)), 1, ny);
             room.split = behind < ny ? room.d * (ny - behind) / ny : 0.0;
         }
-        return clear(room) && roomCoresFit(room, out);
+        return clear(room, trade) && roomCoresFit(room, out);
     };
     std::vector<std::size_t> anyhow(bays.size());  // in no order, for what is spread over the district
     for (std::size_t i = 0; i < anyhow.size(); ++i) {

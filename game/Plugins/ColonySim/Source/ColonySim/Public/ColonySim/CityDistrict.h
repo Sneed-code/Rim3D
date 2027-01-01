@@ -396,6 +396,7 @@ struct RoomTrade : RoomPart {  // what is in one
     bool spread = false;       // all over the district, not the nearest to its square first
     bool late = false;         // opened after all the others, so that they stay where they are without it
     std::string lot;           // only in a house raised by this building rule ("palace"); empty: anywhere
+    double apart = 0.0;        // its door from the next one; 0: as the district's rooms have it
     bool innerDoor = true;     // a door in the back wall leads on into the house
     int from = 8;              // the hours somebody works there
     int to = 20;

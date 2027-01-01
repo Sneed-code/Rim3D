@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
@@ -136,6 +137,13 @@ namespace
 	}
 
 	const ImVec4 QpGrey(0.7f, 0.7f, 0.7f, 1.0f);
+
+	/** The quest's place is known and lies on the map being looked at: the colony's own, or one of the big city's districts. */
+	bool QpOnThisMap(const USimSubsystem& Bridge, const colony::QuestView& Quest)
+	{
+		const int32 Tile = Bridge.GetViewedTile();
+		return Tile < 0 ? Quest.siteHome : (Quest.sitePlaced && Quest.siteTile == Tile);
+	}
 
 	// Whether the list on the right side shows, kept over games in GameUserSettings.ini.
 	constexpr const TCHAR* QpPrefsSection = TEXT("Rim3D.Quests");
@@ -587,7 +595,7 @@ void UQuestPanelSubsystem::DrawListQuest(const USimSubsystem& Bridge, const colo
 {
 	QpTextWrapped(ColonyHud::Accent(), Quest.xp > 0 ? FString::Printf(TEXT("%s  (%d XP)"), *QpCapital(Quest.label), Quest.xp) : QpCapital(Quest.label));
 	++Stats.ListQuests;
-	if (!Quest.options.empty())
+	if (!Quest.options.empty() && !Quest.story)
 	{
 		QpTextWrapped(ColonyHud::Ember(), TEXT("Waits for your answer: open Quests in the overseer view."));
 		return;
@@ -992,7 +1000,13 @@ void UQuestPanelSubsystem::DrawErrand(const colony::QuestView& Quest, int64 Now,
 		}
 		return;
 	}
-	// A choice: the question, and a button for each answer with what comes of it.
+	DrawChoices(Quest, Scale);
+	QpTextColored(QpGrey, FString::Printf(TEXT("Without an answer the first one that can be done is taken in %s."), *QpSpan(FMath::Max<int64>(0, Quest.decideBy - Now))));
+}
+
+// A choice: the question, and a button for each answer with what comes of it.
+void UQuestPanelSubsystem::DrawChoices(const colony::QuestView& Quest, float Scale)
+{
 	ImGui::Dummy(ImVec2(1.0f, 4.0f * Scale));
 	QpTextWrapped(ColonyHud::Ember(), UTF8_TO_TCHAR(Quest.now.c_str()));
 	for (const colony::QuestView::Option& Option : Quest.options)
@@ -1017,7 +1031,6 @@ void UQuestPanelSubsystem::DrawErrand(const colony::QuestView& Quest, int64 Now,
 		ImGui::PopID();
 		++Stats.ChoiceRows;
 	}
-	QpTextColored(QpGrey, FString::Printf(TEXT("Without an answer the first one that can be done is taken in %s."), *QpSpan(FMath::Max<int64>(0, Quest.decideBy - Now))));
 }
 
 void UQuestPanelSubsystem::DrawPlaces(USimSubsystem& Bridge, float Scale)
@@ -1107,7 +1120,7 @@ FString UQuestPanelSubsystem::WhereIs(const USimSubsystem& Bridge, const colony:
 	{
 		return TEXT("near your colony");
 	}
-	if (Chapter.siteHome)
+	if (QpOnThisMap(Bridge, Chapter))
 	{
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		if (IsOverseerActive() || !PC || !PC->PlayerCameraManager)
@@ -1160,6 +1173,11 @@ void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
 		}
 		DrawStart(*Chapter);
 		DrawCall(*Chapter);
+		if (!Chapter->options.empty())
+		{
+			const colony::QuestView Asks = *Chapter;  // a copy: an answer can step the sim and replace the snapshot
+			DrawChoices(Asks, Scale);
+		}
 	}
 	DrawLogBook(Bridge, Scale);
 }
@@ -1209,7 +1227,7 @@ void UQuestPanelSubsystem::DrawLogBook(USimSubsystem& Bridge, float Scale)
 
 void UQuestPanelSubsystem::DrawMarker(const USimSubsystem& Bridge, const colony::QuestView& Chapter, float Scale)
 {
-	if (Chapter.siteHome && Bridge.GetViewedTile() < 0)  // off the home map there is nothing to point at
+	if (QpOnThisMap(Bridge, Chapter))
 	{
 		DrawPlaceMarker(Bridge, Chapter.siteName, Chapter.siteX, Chapter.siteY, Chapter.siteRadius, Scale);
 	}
@@ -1245,8 +1263,88 @@ void UQuestPanelSubsystem::DrawPlaceMarker(const USimSubsystem& Bridge, const st
 	++Stats.MarkerFrames;
 }
 
+void UQuestPanelSubsystem::PickAnswer(int32 By)
+{
+	const colony::QuestView* Chapter = AskedQuest != 0 ? FindQuest(AskedQuest) : nullptr;
+	const int32 Count = Chapter ? static_cast<int32>(Chapter->options.size()) : 0;
+	if (Count > 0)
+	{
+		AskedPick = ((AskedPick + By) % Count + Count) % Count;
+	}
+}
+
+bool UQuestPanelSubsystem::GiveAnswer(FString& OutWhyNot)
+{
+	const colony::QuestView* Chapter = AskedQuest != 0 ? FindQuest(AskedQuest) : nullptr;
+	if (!Chapter || AskedPick < 0 || AskedPick >= static_cast<int32>(Chapter->options.size()))
+	{
+		return false;
+	}
+	const colony::QuestView::Option Option = Chapter->options[AskedPick];  // a copy: the answer can replace the snapshot
+	OutWhyNot = UTF8_TO_TCHAR(Option.whyNot.c_str());
+	return Choose(AskedQuest, Option.id);
+}
+
+void UQuestPanelSubsystem::DrawAsked(const colony::QuestView* Chapter, float Scale)
+{
+	if (!Chapter || Chapter->options.empty() || !Chapter->asksHere)
+	{
+		AskedQuest = 0;
+		return;
+	}
+	if (AskedQuest != Chapter->id || AskedText != Chapter->now)
+	{
+		AskedQuest = Chapter->id;
+		AskedText = Chapter->now;
+		AskedPick = 0;
+	}
+	AskedPick = FMath::Clamp(AskedPick, 0, static_cast<int32>(Chapter->options.size()) - 1);
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		// The wheel does it too: AProtagonistPawn hands it over while somebody asks.
+		PickAnswer((PC->WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (PC->WasInputKeyJustPressed(EKeys::Up) ? 1 : 0));
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	const float Width = FMath::Min(620.0f * Scale, Viewport->Size.x * 0.9f);
+	// Low in the middle: under the face of whoever asks, above the bar and the hand prompt.
+	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.76f), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(Width, 0.0f), ImVec2(Width, Viewport->Size.y * 0.5f));
+	ImGui::SetNextWindowBgAlpha(0.82f);
+	if (ImGui::Begin("##StoryAsked", nullptr, QpFlags() | ImGuiWindowFlags_NoInputs))
+	{
+		QpTextWrapped(ColonyHud::Ember(), UTF8_TO_TCHAR(Chapter->now.c_str()));
+		ImGui::Dummy(ImVec2(1.0f, 3.0f * Scale));
+		int32 Row = 0;
+		for (const colony::QuestView::Option& Option : Chapter->options)
+		{
+			const bool bPicked = Row == AskedPick;
+			const bool bCan = Option.whyNot.empty();
+			QpTextWrapped(!bCan ? QpGrey : bPicked ? ColonyHud::Accent() : ColonyHud::TextMain(),
+				FString::Printf(TEXT("%s %s"), bPicked ? TEXT(">") : TEXT("  "), UTF8_TO_TCHAR(Option.label.c_str())));
+			ImGui::Indent(20.0f * Scale);
+			if (bPicked && !Option.does.empty())
+			{
+				QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Option.does.c_str()));
+			}
+			if (!bCan)
+			{
+				QpTextWrapped(ColonyHud::Bad(), UTF8_TO_TCHAR(Option.whyNot.c_str()));
+			}
+			ImGui::Unindent(20.0f * Scale);
+			++Row;
+		}
+		ImGui::Dummy(ImVec2(1.0f, 3.0f * Scale));
+		QpTextColored(QpGrey, FString::Printf(TEXT("Wheel or up and down: pick   %s: answer"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Interact)));
+		++Stats.AskedFrames;
+	}
+	ImGui::End();
+}
+
 void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 {
+	// Put up again by DrawAsked if somebody still asks: nothing else may take the keys for an answer.
+	const uint32 WasAsked = AskedQuest;
+	AskedQuest = 0;
 	UWorld* World = GetWorld();
 	const UProtagonistSubsystem* Protagonist = World->GetSubsystem<UProtagonistSubsystem>();
 	const UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
@@ -1301,6 +1399,8 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 			}
 		}
 	}
+	AskedQuest = WasAsked;
+	DrawAsked(Chapter, Scale);
 	if (!Page)  // the page she holds up takes the right side while it is there
 	{
 		DrawList(Bridge, true);

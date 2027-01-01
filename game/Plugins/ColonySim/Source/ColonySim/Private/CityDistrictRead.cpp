@@ -188,6 +188,7 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
         t.spread = q.value("spread", t.spread);
         t.late = q.value("late", t.late);
         t.lot = q.value("lot", "");
+        t.apart = q.value("apart", t.apart);
         t.innerDoor = q.value("innerDoor", t.innerDoor);
         t.from = q.value("from", t.from);
         t.to = q.value("to", t.to);

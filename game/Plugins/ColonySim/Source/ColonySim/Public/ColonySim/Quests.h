@@ -192,6 +192,7 @@ struct StoryOption {
     std::string label;
     std::string does;
     std::string whyNot;  // empty when it can be chosen now
+    bool here = false;   // she stands before whoever asks
 };
 
 // Something of the story the player has for good (a QuestItems def). It is no thing on a map: it is never dropped, sold, stolen,

@@ -23,6 +23,7 @@
 #include "OrdersSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "QuestPanelSubsystem.h"
 #include "SimPicking.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
@@ -215,6 +216,8 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 		// A dead animal: F butchers it where it lies (sneed 2026-12-10). A low, wide box round where it fell.
 		// So is somebody's body the story wants something of (docs/design/story.md).
 		const bool bCarcass = View.category == colony::ThingCategory::Pawn && View.dead && (View.lifeStage >= 0 || View.questBody);
+		// Somebody of the story who waits to be spoken to or answered (docs/design/story.md "In the city").
+		const bool bStory = View.category == colony::ThingCategory::Pawn && !View.dead && View.storyWaits;
 		FBox Box;
 		if (bCarcass)
 		{
@@ -226,7 +229,7 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 			const double Half = FMath::Clamp(60.0 * FMath::Sqrt(FMath::Max(View.bodySize, 0.05f)) + 30.0, 40.0, 220.0);
 			Box = FBox(Lies - FVector(Half, Half, 10.0), Lies + FVector(Half, Half, 70.0));
 		}
-		if ((View.category != colony::ThingCategory::Item && !bSite && !bBed && !bCarcass) || (!bCarcass && !SimPicking::ThingBox(Bridge, View, Box)) ||
+		if ((View.category != colony::ThingCategory::Item && !bSite && !bBed && !bCarcass && !bStory) || (!bCarcass && !SimPicking::ThingBox(Bridge, View, Box)) ||
 			!FMath::LineBoxIntersection(Box, Origin, Origin + Reach, Reach))
 		{
 			continue;
@@ -305,7 +308,22 @@ void UHandsOnSubsystem::Interact(USimSubsystem& Bridge, bool bDown)
 	const colony::Entity Pawn = Protagonist ? Protagonist->GetControlled() : colony::kNoEntity;
 	if (bDown && !bWasDown)
 	{
-		if (IsLooseWeapon(Bridge, Target.Thing, Pawn))
+		UQuestPanelSubsystem* Quests = GetWorld()->GetSubsystem<UQuestPanelSubsystem>();
+		const colony::ThingView* Faced = Target.Thing != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Target.Thing) : nullptr;
+		if (Quests && Quests->IsAsked() && (!Faced || Faced->storyWaits))
+		{
+			// Somebody of the story asks, and the box with the answers is up: F gives the one picked in it.
+			FString WhyNot;
+			if (Quests->GiveAnswer(WhyNot))
+			{
+				++Stats.CommandsSent;
+			}
+			else if (!WhyNot.IsEmpty())
+			{
+				Say(WhyNot);
+			}
+		}
+		else if (IsLooseWeapon(Bridge, Target.Thing, Pawn))
 		{
 			// F on a weapon lying in reach picks it up into the hands (sneed 2026-11-17: F is the one interact key). Before
 			// the plain pick-up, which would only carry it like a hauler.
