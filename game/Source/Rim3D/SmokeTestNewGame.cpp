@@ -18,6 +18,8 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "MaterialShared.h"
+#include "RHI.h"
 
 #include "UnrealClient.h"
 
@@ -995,8 +997,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				for (int32 Slot = 0; Slot < CloseSlots.Num(); ++Slot)
 				{
 					UMaterialInterface* Worn = Mesh->GetMaterial(Slot);
-					const UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
+					UMaterial* Base = Worn ? Worn->GetBaseMaterial() : nullptr;
 					bLifeEyes |= Base && Base->GetName() == MakeHumanEyeLifeMaterial;
+					if (Base && (Base->GetName() == MakeHumanEyeLifeMaterial || Base->GetName() == MakeHumanLashLifeMaterial))
+					{
+						// One that doesn't compile is drawn in the engine's plain grey, and every other check here still passes (2027-01-01).
+						const FMaterialResource* Drawn = Base->GetMaterialResource(GMaxRHIShaderPlatform);
+						if (!Drawn || !Drawn->GetGameThreadShaderMap())
+						{
+							Fail(FString::Printf(TEXT("%s: %s did not compile and is drawn grey (art step eye-life)"), *PhaseName, *Base->GetName()));
+						}
+					}
 					bLifeLashes |= Base && Base->GetName() == MakeHumanLashLifeMaterial && Mesh->IsMaterialSectionShown(Slot, 0);
 					float Close = 0.0f;
 					bPores |= Worn && Worn->GetScalarParameterValue(FMaterialParameterInfo(TEXT("SkinClose")), Close) && Close > 0.5f;
@@ -1090,12 +1101,20 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Hud()->SetPeopleLiftForTest(3.2f);
 				if (FCString::Strcmp(Pale.Name, TEXT("stomach")) == 0)
 				{
-					// The bare stomach alone, waist to ribs: is the navel there under the new skin (sneed 2027-01-01)?
-					Hud()->SetPeopleClothesForTest(false);
-					Hud()->SetPeopleDistanceForTest(45.0f);
-					Hud()->SetPeopleOrbitForTest(Turned ? -25.0f : 10.0f);
-					Hud()->SetPeopleBoneForTest(TEXT("spine_01"), 0.0f);
-					Hud()->SetPeopleLiftForTest(3.0f);
+					// The bare stomach alone, navel to ribs: is the navel there under the new skin (sneed 2027-01-01)? The frame is about 16 cm high and its
+					// middle 4 cm over the navel, which lies at 0.647 of the way from the ankle to the head's joint on this body.
+					const ASimPawnActor* Stood = Pawns()->FindPawn(People[0]);
+					const USkeletalMeshComponent* Body = Stood ? Stood->GetMakeHumanMesh() : nullptr;
+					const float HeadZ = Body ? static_cast<float>(Body->GetBoneLocation(TEXT("head")).Z) : 0.0f;
+					const float AnkleZ = Body ? static_cast<float>(Body->GetBoneLocation(TEXT("foot_l")).Z) : 0.0f;
+					if (HeadZ - AnkleZ > 90.0f)
+					{
+						Hud()->SetPeopleClothesForTest(false);
+						Hud()->SetPeopleDistanceForTest(38.0f);
+						Hud()->SetPeopleOrbitForTest(Turned ? -25.0f : 10.0f);
+						Hud()->SetPeopleLiftForTest((AnkleZ - HeadZ) * 0.353f + 4.0f);
+					}
+					UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: head joint %.1f, ankle %.1f"), *PhaseName, HeadZ, AnkleZ);
 				}
 			};
 			Phase.Verify = [=, this]()

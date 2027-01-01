@@ -53,3 +53,9 @@ Only code, `assets/eye_life/lash.png` and `DefaultEngine.ini` changed (`r.SSS.Ch
 ```
 powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_stomach+newgame_close_pale_left_stomach+newgame_close_pale_right_nooutline+newgame_close_pale_right_nohair+newgame_close_pale_right_nocontact+newgame_close_pale_right_nolidshade+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_eyecolour_lively_blue+newgame_eyecolour_lively_brown+newgame_close_woman_film -EyesFilm"
 ```
+
+## Fourth run (about 7 minutes): same as the third
+
+Compile, `SkinRules`, `EyeLife` (must say "made" for both; if it exits 1, stop and send the log: the eyes would be grey), then the third run's command without the
+four speck stills (`_nooutline`, `_nohair`, `_nocontact`, `_nolidshade`) only if time is short. The stomach stills are now framed from her own height, from about 4 cm under
+the navel up to the ribs; look at them first and leave out any that reaches lower.
