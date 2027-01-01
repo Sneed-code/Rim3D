@@ -428,6 +428,9 @@ TEST_CASE("thalassa: only the chapter minds company, and a world without the cit
         THALASSA_NEED(game.begun);
         CHECK(game.sim->companyWarning(game.tile("palatine")) != "");
         CHECK(game.sim->companyWarning(game.sim->world()->startTile()).empty());
+        // Told by the travel panel: the words aren't said again when she gets there.
+        game.sim->companyTold();
+        CHECK(game.sim->quests().note(*game.chapter(), "company") == "told");
         game.chapter()->state = QuestState::Completed;
         CHECK(game.sim->companyWarning(game.tile("palatine")).empty());
         // Nobody can go there by fast travel who hasn't been there.
