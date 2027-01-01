@@ -497,3 +497,21 @@ TEST_CASE("Smoking: how long somebody has been at it is counted from the first d
     f.sim.stepMany(60);
     CHECK(f.sim.jobs().takingFor(pawn) == at + 60);
 }
+
+TEST_CASE("Smoking: what is noted of a clip lies inside it, in order") {
+    for (const MotionTake& take : smokingBook().takes) {
+        float last = 0.0f;
+        for (const MotionTake::Draw& draw : take.draws) {
+            CHECK(draw.from >= last);
+            CHECK(draw.to > draw.from);
+            last = draw.to;
+        }
+        CHECK(last <= take.seconds + 0.05f);
+        last = 0.0f;
+        for (const float breath : take.breaths) {
+            CHECK(breath > last);
+            last = breath;
+        }
+        CHECK(last < take.seconds + 0.001f);
+    }
+}

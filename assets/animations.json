@@ -1981,6 +1981,13 @@
       "loop": true,
       "comment": "Sits and smokes, elbows on the knees",
       "source": "project files Mocap/clean/SmokeBench/SmokeBench.fbx"
+    },
+    {
+      "name": "SmokeGround",
+      "fbx": "game/Saved/Mocap/SmokeGround/SmokeGround.fbx",
+      "loop": true,
+      "comment": "Sits on the ground and smokes",
+      "source": "project files Mocap/clean/SmokeGround/SmokeGround.fbx"
     }
   ],
   "sets": [

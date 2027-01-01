@@ -110,7 +110,7 @@
   {"defName": "SmokeBench", "seconds": 7.067, "loop": true, "draws": [0.0, 2.97, 6.4, 7.07]},
   {"defName": "SmokeCough", "seconds": 0, "loop": false},
   {"defName": "SmokeEasy", "seconds": 6.567, "loop": true, "draws": [0.27, 1.83]},
-  {"defName": "SmokeGround", "seconds": 0, "loop": false},
+  {"defName": "SmokeGround", "seconds": 6.5, "loop": true, "draws": [0.0, 0.67, 5.23, 6.5], "breaths": [2.9]},
   {"defName": "SmokeLean", "seconds": 9.767, "loop": true, "draws": [0.0, 3.0], "breaths": [3.7]},
   {"defName": "SmokeLounge", "seconds": 0, "loop": true},
   {"defName": "SmokePipe", "seconds": 0, "loop": false},
