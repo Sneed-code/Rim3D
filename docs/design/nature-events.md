@@ -22,6 +22,8 @@ the letter's text. `FireIncidentCommand` makes any of them happen at once.
 | `Aurora` | Open ground never gets darker than `nightGlow` (0.4) for `durationHours` (6 to 12). Only the light on open ground: solar power is not helped. |
 | `BerryBloom`, `HealrootBloom` | 8 to 14 plants (`Plant_Berry`, `Plant_Healroot`) sprout at half growth within 5 m of a spot 15 to 45 m from the colony. |
 
+`WandererJoin` and `RefugeePodCrash` no longer come by chance: people who want to join come through [newcomers.md](newcomers.md).
+
 The four spells (cold snap, heat wave, eclipse, aurora) are kept by `NatureEvents` as
 `NatureCondition`s (incident, start, end); one of a kind at a time. `Weather::setConditions` takes the
 temperature offset and the sky factor, `Lights::setSkyFloor` the aurora's floor, all wired in `Sim`.

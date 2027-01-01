@@ -408,7 +408,7 @@ TEST_CASE("Narrator: the population pushes wanderers and survivors") {
     // Six colonists from day 10: 1 + (0.7 - 1) on the wiki's curve between 5 (1.0) and 9 (0.4).
     CHECK(run.narrator.populationFactor() == doctest::Approx(0.85f));
     run.narrator.setWorker("WandererJoin", [](IncidentFiring&) { return true; });
-    CHECK(run.narrator.weight("WandererJoin") == doctest::Approx(0.85f));
+    CHECK(run.narrator.weight("WandererJoin") == doctest::Approx(0.0f));  // people who want to join come another way (newcomers.md)
     CHECK(run.narrator.weight("ResourcePodCrash") == doctest::Approx(0.0f));  // no worker yet
 }
 

@@ -369,6 +369,8 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Told who missed somebody who has just died, before their marriage ends (Burials.h).
     void setBurials(Burials* burials) { burials_ = burials; }
+    // How much more often somebody who is looking for a mate asks a man (Newcomers.h); 1 for everybody else.
+    void setSeeker(std::function<float(Entity)> seeker) { seeker_ = std::move(seeker); }
     // Asked when two agree to marry: true when they will wait for their wedding (Gatherings.h), false to marry them on the spot.
     // `promised`: those two are waiting for theirs, so nobody asks again.
     void setWedding(std::function<bool(Entity, Entity)> waits, std::function<bool(Entity, Entity)> promised) {
@@ -491,6 +493,7 @@ private:
     std::vector<Event>* events_ = nullptr;
     Burials* burials_ = nullptr;
     std::function<bool(Entity, Entity)> weddingWaits_;
+    std::function<float(Entity)> seeker_;
     std::function<bool(Entity, Entity)> promised_;
     std::vector<DefId> highs_;               // the hediffs of being drunk or drugged
     std::vector<Candidate> candidates_;      // scratch

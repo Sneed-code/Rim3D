@@ -40,6 +40,15 @@
     "notes": "Prisoners (a healthy one is worth about 1000 silver, an injured one down toward 100), weapons, body parts, medicine, drugs. The free hold's own kind of caller."
   },
   {
+    "defName": "PassingSlaver", "source": "ours", "label": "slaver in a hurry",
+    "silver": [300, 700],
+    "stock": [ { "thing": "MedicineIndustrial", "count": [1, 4] }, { "thing": "Gun_Revolver", "count": [0, 1] } ],
+    "buys": ["Weapons", "Medicine", "Drugs"], "sells": ["Prisoners", "Weapons", "Medicine", "Drugs"],
+    "personPrice": 0.45, "peopleOfAnyRace": true,
+    "ours": ["everything"],
+    "notes": "Passes a colony that is still small and sells up to three people of any race for about half of what a slaver asks (docs/design/newcomers.md). Buys none, so nobody can sell his bargains back to him."
+  },
+  {
     "defName": "WarMerchant", "source": "RimWorld wiki", "label": "war merchant",
     "silver": [400, 900],
     "stock": [ { "thing": "Melee_Spear", "count": [2, 4] }, { "thing": "Melee_Club", "count": [2, 4] }, { "thing": "Melee_Mace", "count": [1, 2] }, { "thing": "Melee_Ikwa", "count": [1, 3] }, { "thing": "Melee_Axe", "count": [1, 2] }, { "thing": "Melee_Warhammer", "count": [0, 2] }, { "thing": "Apparel_Shadecone", "count": [0, 3] }, { "thing": "Apparel_Tribalwear", "count": [2, 5] } ],

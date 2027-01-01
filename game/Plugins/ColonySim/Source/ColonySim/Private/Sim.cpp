@@ -1877,6 +1877,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     quests_->setBusy([this] { return homeBusy(); });
     raids_->setBusy([this] { return homeBusy(); });
     travellers_ = std::make_unique<TravellerSystem>(*this);
+    newcomers_ = std::make_unique<NewcomerSystem>(*this, splitMix64(settings.seed ^ 0x6E6577636F6DULL));
+    quests_->setNewcomers(newcomers_.get());
     gatherings_ = std::make_unique<GatheringSystem>(*this);
     jobs_->setGatherings(gatherings_.get());
     quests_->setTravellers(travellers_.get());
@@ -2105,6 +2107,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     social_ = std::make_unique<SocialSystem>(*things_, *rooms_, *health_, *melee_, *mood_, *jobs_, *defs_, time_,
                                              splitMix64(settings.seed ^ 0x736F6369616CULL));
+    social_->setSeeker([this](Entity pawn) { return newcomers_->seeking(pawn) ? newcomers_->seekFactor() : 1.0f; });
     wireFacilities();
     social_->setEventLog(&events_);
     attendants_ = std::make_unique<AttendantSystem>(*things_, *social_, *health_, *mood_, *jobs_, *defs_, time_,
@@ -5474,7 +5477,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         if (time_.seconds % 60 == 0) {
             stepQuestPlaces();
         }
-        { SimLap lap(profile_, "quests"); quests_->step(); }
+        { SimLap lap(profile_, "quests"); quests_->step(); newcomers_->step(); }
         { SimLap lap(profile_, "ship"); ship_->step(); starship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }
         { SimLap lap(profile_, "drugs"); drugs_->step(time_.seconds); }
@@ -6449,6 +6452,18 @@ void Sim::writeQuests(Snapshot& out) const {
                 view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.done ? 1 : 0, 1});
             }
             if (travellers_->place(quest, view.siteX, view.siteY, view.siteName)) {
+                view.siteHome = true;
+                view.siteRadius = 4.0f;
+            }
+        }
+        if (quests_->isNewcomer(quest)) {
+            view.newcomer = true;
+            view.people = static_cast<int>(quest.people.size());
+            view.label = quests_->titleOf(quest);
+            view.text = quests_->offerText(quest);
+            view.race = newcomers_->race(quest);
+            view.voice = newcomers_->voice(quest);
+            if (newcomers_->place(quest, view.siteX, view.siteY, view.siteName)) {
                 view.siteHome = true;
                 view.siteRadius = 4.0f;
             }
@@ -8563,6 +8578,7 @@ uint64_t Sim::stateHash() const {
         cityDamage_->hashState(h);
     }
     quests_->hashState(h);
+    newcomers_->hashState(h);
     ship_->hashState(h);
     starship_->hashState(h);
     caravans_->hashState(h);

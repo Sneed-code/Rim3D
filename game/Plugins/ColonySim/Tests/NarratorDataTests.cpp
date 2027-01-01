@@ -64,7 +64,8 @@ TEST_CASE("narrator data: incidents have a category, chance and earliest day") {
         CHECK_MESSAGE(d != nullptr, name);
         if (d == nullptr) continue;
         CHECK_MESSAGE(!d->text("category").empty(), name);
-        CHECK_MESSAGE(d->number("baseChance") > 0, name);
+        const bool newcomer = std::string(name) == "WandererJoin" || std::string(name) == "RefugeePodCrash";  // newcomers.md: not by chance
+        CHECK_MESSAGE((d->number("baseChance") > 0) != newcomer, name);
         CHECK_MESSAGE(d->number("earliestDay", -1) >= 0, name);
     }
     // Trouble waits until the colony has had time to settle.

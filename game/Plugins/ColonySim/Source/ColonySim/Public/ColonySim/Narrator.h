@@ -202,6 +202,9 @@ public:
     bool restore(NarratorState state, std::string& error);
     void hashState(StateHasher& h) const;
 
+    // Whether anything comes by itself in this game.
+    bool running() const { return narrator() != nullptr; }
+
 private:
     struct Incident {
         DefId def;
