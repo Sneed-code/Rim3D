@@ -1282,6 +1282,11 @@ private:
 	FVector MoveLoopFull = FVector::ZeroVector;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopFadeMontage;
 	FVector MoveLoopFadeFull = FVector::ZeroVector;
+	/** On a seat or a bed: the same way (across the ground) in the world's axes, so that turning about the sim's spot doesn't swing the body round it. */
+	FVector MoveLoopPlace = FVector::ZeroVector;
+	FVector MoveLoopFadePlace = FVector::ZeroVector;
+	bool bMoveLoopPlaced = false;
+	bool bMoveLoopFadePlaced = false;
 	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
 	/** The last loop's travel, weighted as it blends out (nought once it has). */
 	FVector MoveLoopFadeOffsetNow();
