@@ -1044,6 +1044,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{TEXT("nooutline"), TEXT("Pawns.SmoothOutlineMetres"), TEXT("0"), TEXT("7")},
 		{TEXT("nohair"), TEXT("r.HairStrands.Enable"), TEXT("0"), TEXT("1")},
 		{TEXT("nocontact"), TEXT("r.ContactShadows"), TEXT("0"), TEXT("1")},
+		{TEXT("stomach"), nullptr, nullptr, nullptr},
 		{TEXT("nolidshade"), TEXT("r.Shadow.Virtual.Enable"), TEXT("0"), TEXT("1")},
 	};
 	for (const FPaleShot& Pale : PaleShots)
@@ -1087,6 +1088,15 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Hud()->SetPeopleOrbitForTest((Turned ? -1.0f : 1.0f) * (Pale.Switch ? 12.0f : 30.0f));
 				Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
 				Hud()->SetPeopleLiftForTest(3.2f);
+				if (FCString::Strcmp(Pale.Name, TEXT("stomach")) == 0)
+				{
+					// The bare stomach alone, waist to ribs: is the navel there under the new skin (sneed 2027-01-01)?
+					Hud()->SetPeopleClothesForTest(false);
+					Hud()->SetPeopleDistanceForTest(45.0f);
+					Hud()->SetPeopleOrbitForTest(Turned ? -25.0f : 10.0f);
+					Hud()->SetPeopleBoneForTest(TEXT("spine_01"), 0.0f);
+					Hud()->SetPeopleLiftForTest(3.0f);
+				}
 			};
 			Phase.Verify = [=, this]()
 			{

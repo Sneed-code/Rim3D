@@ -44,10 +44,12 @@ The `const` in front of `UMaterialInterface* Worn` is gone here too: undo the sa
 powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_old+newgame_close_woman_front_new+newgame_close_woman_turned_old+newgame_close_woman_turned_new+newgame_close_woman_eyes_old+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_noscatter+newgame_close_pale_left_noscatter+newgame_close_pale_right_checker+newgame_close_pale_left_checker+newgame_close_pale_right_noreflect+newgame_close_pale_left_noreflect+newgame_close_pale_right_nolamps+newgame_close_pale_left_nolamps+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_eyecolour_life_far+newgame_eyecolour_before_blue+newgame_eyecolour_before_far+newgame_eyecolour_metahuman_blue+newgame_eyecolour_metahuman_far+newgame_eyecolour_lively_blue+newgame_eyecolour_lively_brown+newgame_close_woman_film -EyesFilm"
 ```
 
-## Third run (about 8 minutes of game and the compile): no art step
+## Third run (compile, two short art steps, then about 6 minutes of game)
 
-Only code and `DefaultEngine.ini` changed (`r.SSS.Checkerboard=1`). Proves the clear iris, in motion too, and looks for a dark speck in her left iris.
+After the compile: `CMD -run=SkinRules -nullrhi` (2 min, the smudge under the inner eye corner) and `CMD -run=EyeLife -nullrhi` (1 min, thinner lashes). If one fails, go on all the same.
+`stomach`: the bare stomach alone, for the navel. The brows here are the old pack's drawing; the hair-by-hair ones come with arcana.
+Only code, `assets/eye_life/lash.png` and `DefaultEngine.ini` changed (`r.SSS.Checkerboard=1`). Proves the clear iris, in motion too, and looks for a dark speck in her left iris.
 
 ```
-powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_nooutline+newgame_close_pale_right_nohair+newgame_close_pale_right_nocontact+newgame_close_pale_right_nolidshade+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_eyecolour_lively_blue+newgame_eyecolour_lively_brown+newgame_close_woman_film -EyesFilm"
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_stomach+newgame_close_pale_left_stomach+newgame_close_pale_right_nooutline+newgame_close_pale_right_nohair+newgame_close_pale_right_nocontact+newgame_close_pale_right_nolidshade+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_eyecolour_lively_blue+newgame_eyecolour_lively_brown+newgame_close_woman_film -EyesFilm"
 ```
