@@ -9,6 +9,8 @@ houses, not at its tile's edge; the insect lair's hole is a point; save section 
 **Two doors for other threads,** both in `FastTravel.cpp` and empty: `travelCompanions` + `companionsTravelled` (the party), `fastTravelWarning` (main quest
 chapter seven, coming to Thalassa with a party).
 
+**Tested in the cloud** (Linux, -O1, 2027-01-01): all unit tests, all 50 simulated games, `check_defs`, `uecheck`. No Windows build, no online run yet.
+
 **Never compiled or run in Unreal.** Smokes: `devtravel` (new phases `cityhome`, `landmark`), `screens`, load, hud, saves. Look at: the list with many places in it;
 that one stands before the building named, not in traffic (cars and trams are only drawn, the rules know roads and rails).
 
