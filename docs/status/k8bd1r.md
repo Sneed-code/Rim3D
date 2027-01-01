@@ -6,6 +6,9 @@ moves people to a clear spot, and has them look, gesture and make faces. Format,
 - **Sim**: `TalkScene.h/.cpp` (rules), `TalkSight.h/.cpp` (the map as it stands), `SimTalk.cpp` (`Sim::startTalk`, command `QuestCommand` "talk",
   the others held still while she walks in), `mendFilm` in `Film.cpp` (the same test over shots made by hand), `BodyLife::direct/undirect` (a scene says
   whom somebody looks at). Data: `Rules/TalkScenes.json`, `Scenes/TalkTrial.json` (only for the checks). Nothing new in the save.
+- **Camera techniques** (sneed 1-1-2027): 15 ways to film a moment (creep in on a secret, from below on a threat, leaning for unease, the listener's face after a
+  blow ...) as data in `Rules/TalkScenes.json`, chosen by the lines and moods alone: `docs/design/scenes.md` "Camera techniques". Only `TalkScene.h/.cpp`, its data, tests
+  and `check_defs.py` changed for it; no Unreal code.
 - **Unreal**: `UFilmSubsystem` plans and plays it, `APawnActor::SetSceneGesture`, `SetLiveFace` with an amount, `UProtagonistSubsystem` gives the
   body away while she walks in.
 - **Existing scenes** keep their shots; one is only turned when something stands in front of it.
