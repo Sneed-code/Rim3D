@@ -2173,6 +2173,27 @@
       "loop": true,
       "comment": "Video mocap (grok_206_dreamy_sway, 9.6 s, 0.1-9.7 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DreamySway/DreamySway.fbx"
+    },
+    {
+      "name": "WiredIdle",
+      "fbx": "game/Saved/Mocap/WiredIdle/WiredIdle.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_207_wired, 9.77 s, 0.1-9.87 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WiredIdle/WiredIdle.fbx"
+    },
+    {
+      "name": "NodOff",
+      "fbx": "game/Saved/Mocap/NodOff/NodOff.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_208_nod_off, 6.47 s, 0.1-6.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/NodOff/NodOff.fbx"
+    },
+    {
+      "name": "Shakes",
+      "fbx": "game/Saved/Mocap/Shakes/Shakes.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_213_shakes, 6.33 s, 0.33-6.67 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Shakes/Shakes.fbx"
     }
   ],
   "sets": [
