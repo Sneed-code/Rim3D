@@ -104,6 +104,7 @@ struct SwivelChoice {
     double swivel = 0.0;  // degrees from basePole
     double excess = 0.0;  // degrees past the limits left at the chosen swivel (summed over twist, bend, sideways bend)
     double clip = 0.0;    // cm the arm still sinks into the obstacles at the chosen swivel (armClip)
+    double clipCost = 0.0;  // what that and the arm's own body cost the choice (armClipCost)
 };
 
 // ---- Arms clear of the weapon (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30: "see how the arm
@@ -143,11 +144,18 @@ struct ArmObstacles {
     double handFree = 8.0;
     double shoulderFree = 0.0;  // the upper arm's first cm from the shoulder joint left out too (the shoulder's ball)
     double skin = 1.0;
+    int bodyFirst = -1;  // the items from here on are the owner's own body, not the thing held (-1: all count alike)
 };
 
 // How deep the arm shoulder-elbow-wrist sinks into the obstacles: the deepest overlap of the upper arm, plus the
-// deepest of the forearm (cm, 0 when clear).
-COLONY_API double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles);
+// deepest of the forearm (cm, 0 when clear). With `bodyFirst` set only the thing held counts here; the same measure for the
+// owner's body goes to `outBody`.
+COLONY_API double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles, double* outBody = nullptr);
+
+// What an arm there costs the choice of an elbow's swing: the held thing first (kArmClipCost a cm), its own body after it
+// (kArmBodyCost a cm past a touch). Weighed alike, an elbow that could not clear both stood in the gun as often as in the
+// hip (PC gun range 2027-01-01: three times the arms in guns).
+COLONY_API double armClipCost(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles, double* outClip = nullptr);
 
 COLONY_API SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLength, const V3& target,
                                      const V3& basePole, const HandFrame& hand, const V3& up, const V3& forward,
@@ -158,6 +166,8 @@ COLONY_API SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, dou
 // What one cm of an arm inside a weapon costs in chooseSwivel, against a degree of wrist past its limits (4) and a degree
 // of swing (0.1): an elbow swings well round (or the wrist gives a little) before an arm goes through a gun.
 inline constexpr double kArmClipCost = 12.0;
+inline constexpr double kArmBodyCost = 2.0;
+inline constexpr double kArmBodyTouch = 1.5;  // cm an arm may press into its own body for nothing
 
 // ---- Arms clear of their own body (sneed 2026-12-10: "make it so the body never clips the body ... as a universal rule";
 // docs/design/weapon-hold.md "Arms clear of the body"). Every animation, every person: after the clip and the grips, an arm

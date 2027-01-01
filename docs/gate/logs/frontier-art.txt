@@ -1,4 +1,4 @@
-commit bf45a64a44692ffde09294df636820d4ed199090
+commit cd873dcd5810311528bd60164f11d3e38c587e27
 Frontier's new and changed art steps, looked at and run in the cloud, 12-31.
 
 --- temple-kit-models: the whole step with the real raw files (fkwbfi/temple_raw.zip), exit 0
@@ -25,4 +25,4 @@ astra-gun-sounds: two more folders, both in assets/pc_files.txt file by file. bu
 district-art: three shader lines (a light over 1.5 counts as always on). solid-shapes, breakables: only stand behind temple-kit-art now.
 lair-kit-models, lair-kit-art: only an input more. The other steps are named because tools/codex_prep.py changed.
 
-1-1, at commit bf45a64a4: since 7794fb784 one step more changed, wet-look (read, not run): a metal or normal input that still hangs on an old wrap is let go when the material was built again under it (the lair hide on the PC, 1-1). The other steps' inputs are the same. First run on the PC.
+1-1, at commit cd873dcd5: since 7794fb784 one step more changed, wet-look (read, not run). A material built again under its old wrap (the lair's hide and film on the PC, 1-1) has the leftovers taken out and is wrapped afresh; a wrap that something still reads is left as before. lair-hide-art now brings wet-look with it (build-look follows). The other steps' inputs are the same. First run on the PC.

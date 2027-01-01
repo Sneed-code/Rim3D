@@ -20,8 +20,8 @@
     "proof": "commit:ee5671b29"
   },
   "art-run": {
-    "digest": "12d7997305",
-    "answer": "The temple's step was run whole in the cloud 12-31 (92 of 92 pieces, every sheet), the preset pieces' step and the changed model step on real models, also with models missing: it stops and names them. This showed that the 47 models of buildings 19 to 21 and the hospital's second outside were on no PC list; they are on it now. The commandlets (temple-kit-art and the others in Unreal) were only read and are first run on the PC. 1-1: wet-look got a small change for materials built again under their old wrap (the lair hide); read, not run.",
+    "digest": "b29c5a6ffe",
+    "answer": "The temple's step was run whole in the cloud 12-31 (92 of 92 pieces, every sheet), the preset pieces' step and the changed model step on real models, also with models missing: it stops and names them. This showed that the 47 models of buildings 19 to 21 and the hospital's second outside were on no PC list; they are on it now. The commandlets (temple-kit-art and the others in Unreal) were only read and are first run on the PC. 1-1: wet-look got a small change for materials built again under their old wrap (the lair's hide and film), and lair-hide-art brings it along; read, not run.",
     "proof": "log:docs/gate/logs/frontier-art.txt"
   },
   "scene": {

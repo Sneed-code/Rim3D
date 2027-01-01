@@ -48,7 +48,7 @@ namespace
 	TAutoConsoleVariable<float> GFrostMetres(
 		TEXT("Spells.IceMetres"), 80.0f, TEXT("Metres from the eye past which no ice is made."), ECVF_Default);
 
-	constexpr float FrostCatchSeconds = 0.45f;  // the wind drives them back for that long (the sim's push) before the ice holds them stiff
+	constexpr float FrostCatchSeconds = 0.55f;  // the wind drives them back (the sim's push, 14 steps, and the one the body is drawn behind it) before the ice holds them stiff
 	constexpr float FrostSettles = 0.16f;       // seconds the ice lags behind the wind: it is worked out meanwhile
 	constexpr float FrostMakeAt[] = {0.20f, 0.55f, 1.30f};  // the wind's age when the ice on the place is worked out, each time with all that struck
 	constexpr float FrostMeltsAt = 9.0f;        // the wind's age when the ice on the place begins to melt
