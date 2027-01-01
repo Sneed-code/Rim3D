@@ -2,8 +2,10 @@
 // of theirs in the air (bodies in the flight pose, wings open), their attack from it, and a Serpentrix carrying somebody in its arms.
 #include "SmokeTest.h"
 
+#include "BodyCarrySubsystem.h"
 #include "BodyTubes.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "HoldDraw.h"
 #include "KinArt.h"
 #include "KinHead.h"
 #include "NestSubsystem.h"
@@ -13,6 +15,7 @@
 #include "SkyRocksSubsystem.h"
 #include "SkySubsystem.h"
 
+#include "ColonySim/ArmsHold.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
@@ -57,6 +60,11 @@ namespace
 		float LastPassed = 0.0f;  // the frame before: a pose seen now was made with its length
 		bool bLast = false;
 		double HeadSize = 0.0;  // the carrier's head as drawn, times its art
+		FString WorstAt;  // the frame of the worst jump and the one before it, in numbers
+		FString LastAt;
+		float LastSeatYaw = 0.0f;   // the carrying chest, and how far it turned in the frame before
+		float LastSeatTurn = 0.0f;
+		int32 Shakes = 0;           // frames in which it turned back what it had just turned, both more than 8 degrees
 	};
 
 	/** Somebody put on the map as a bare thing has no looks: no body of its own is drawn, and it can't become another people. */
@@ -491,11 +499,33 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		const FVector Eye = Chest + Ahead * 300.0 + FVector(-Ahead.Y, Ahead.X, 0.0) * 240.0 + FVector(0.0, 0.0, 40.0);
 		ViewFrom(Eye, Look(Eye, Chest - FVector(0.0, 0.0, 40.0)));
 		++Front->HeldFrames;
+		// Where everything is, frame by frame: a jump without these numbers could not be told from a slow frame (2027-01-01).
+		float HeldShare = 0.0f;
+		const UBodyCarrySubsystem* Carries = GetWorld()->GetSubsystem<UBodyCarrySubsystem>();
+		const colony::HoldFrom* Lay = Carries ? Carries->FindArms(entt::to_integral(Prey->id), HeldShare) : nullptr;
+		const USkeletalMeshComponent* Shown = HoldDraw::VisibleMesh(*Bearer);
+		const FTransform Seat = Shown ? Shown->GetSocketTransform(TEXT("spine_03")) : FTransform::Identity;
+		const FVector Stands = Bearer->GetActorLocation();
+		const FString At = FString::Printf(TEXT("frame %d, %.0f ms, step %lld, phase %d share %.2f shown %.2f eased %d, hips %.0f %.0f %.0f, seat %.0f %.0f %.0f turned %.0f %.0f %.0f, bearer %.0f %.0f %.0f yaw %.0f, off its spot %.0f"),
+			Front->HeldFrames, Passed * 1000.0f, static_cast<long long>(Bridge()->GetSteps()), static_cast<int32>(By->carryPhase), By->carryShare, HeldShare, Lay && Lay->eased ? 1 : 0, Hips.X, Hips.Y, Hips.Z,
+			Seat.GetLocation().X, Seat.GetLocation().Y, Seat.GetLocation().Z, Seat.Rotator().Pitch, Seat.Rotator().Yaw, Seat.Rotator().Roll, Stands.X, Stands.Y, Stands.Z, Bearer->GetActorRotation().Yaw, Borne->GetRagdollOffSpot());
+		UE_LOG(LogTemp, Display, TEXT("flight_front %s"), *At);
 		if (Front->bLast)
 		{
 			// Over the ground: as fast as a walk and a lift together, no faster.
-			Front->WorstJump = FMath::Max(Front->WorstJump, static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * FMath::Max(Passed, Front->LastPassed)));
+			const float Over = static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * FMath::Max(Passed, Front->LastPassed));
+			if (Over > Front->WorstJump)
+			{
+				Front->WorstJump = Over;
+				Front->WorstAt = Front->LastAt + TEXT(" | ") + At;
+			}
 		}
+		const float SeatYaw = static_cast<float>(Seat.Rotator().Yaw);
+		const float SeatTurn = Front->bLast ? static_cast<float>(FMath::FindDeltaAngleDegrees(Front->LastSeatYaw, SeatYaw)) : 0.0f;
+		Front->Shakes += FMath::Abs(SeatTurn) > 8.0f && FMath::Abs(Front->LastSeatTurn) > 8.0f && SeatTurn * Front->LastSeatTurn < 0.0f ? 1 : 0;
+		Front->LastSeatYaw = SeatYaw;
+		Front->LastSeatTurn = SeatTurn;
+		Front->LastAt = At;
 		Front->LastApart = Hips;
 		Front->LastPassed = Passed;
 		Front->bLast = true;
@@ -511,6 +541,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		PhaseNumbers.Add(TEXT("frontWalking"), Front->AloftFrames);
 		PhaseNumbers.Add(TEXT("frontFarthestCm"), Front->Farthest);
 		PhaseNumbers.Add(TEXT("frontWorstJumpCm"), Front->WorstJump);
+		PhaseNumbers.Add(TEXT("frontShakes"), Front->Shakes);
 		if (Front->HeldFrames == 0 || Front->AloftFrames == 0)
 		{
 			Fail(FString::Printf(TEXT("flight_front: in both arms for %d frames, %d of them walking"), Front->HeldFrames, Front->AloftFrames));
@@ -521,7 +552,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		}
 		if (Front->WorstJump > 0.0f)
 		{
-			Fail(FString::Printf(TEXT("flight_front: whom they carry jumped %.0f cm more in a frame than it may"), Front->WorstJump));
+			Fail(FString::Printf(TEXT("flight_front: whom they carry jumped %.0f cm more in a frame than it may (%s)"), Front->WorstJump, *Front->WorstAt));
 		}
 	};
 	Phases.Add(Rescue);

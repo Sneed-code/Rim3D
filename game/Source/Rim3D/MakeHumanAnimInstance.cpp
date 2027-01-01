@@ -2142,7 +2142,9 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		{
 			const FArm& A = Arms[Side];
 			FTransform GoalT;
-			if (!A.bValid || Goals[Side].Alpha <= 0.0f || !GoalInComponent(Goals[Side], GoalT))
+			// A hand under somebody who is laid against this very chest (BodyCarryArms.cpp) never turns it: they turn along, the hand
+			// is as far off as before, and the chest swung to and fro 25 degrees a frame with them (carrying in both arms, PC 2027-01-01).
+			if (!A.bValid || Goals[Side].bFlatHand || Goals[Side].Alpha <= 0.0f || !GoalInComponent(Goals[Side], GoalT))
 			{
 				continue;
 			}
