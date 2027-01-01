@@ -2215,6 +2215,96 @@
       "loop": true,
       "comment": "Video mocap (grok_216_hold_head, 4.97 s, 0.1-5.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/HoldHead/HoldHead.fbx"
+    },
+    {
+      "name": "PairGiveLight",
+      "fbx": "game/Saved/Mocap/PairGiveLight/PairGiveLight.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_199_give_light_pair, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairGiveLightPartner starts [0.084, -0.9] m away.",
+      "source": "project files Mocap/clean/PairGiveLight/PairGiveLight.fbx",
+      "pair": {
+        "initiator": "PairGiveLight",
+        "partner": "PairGiveLightPartner",
+        "offset": [
+          0.084,
+          -0.9
+        ]
+      }
+    },
+    {
+      "name": "PairGiveLightPartner",
+      "fbx": "game/Saved/Mocap/PairGiveLightPartner/PairGiveLightPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_199_give_light_pair, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairGiveLight: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairGiveLightPartner/PairGiveLightPartner.fbx",
+      "pair": {
+        "initiator": "PairGiveLight",
+        "partner": "PairGiveLightPartner",
+        "offset": [
+          0.084,
+          -0.9
+        ]
+      }
+    },
+    {
+      "name": "PairShareBench",
+      "fbx": "game/Saved/Mocap/PairShareBench/PairShareBench.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_200_share_bench_pair, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairShareBenchPartner starts [-0.872, -0.548] m away.",
+      "source": "project files Mocap/clean/PairShareBench/PairShareBench.fbx",
+      "pair": {
+        "initiator": "PairShareBench",
+        "partner": "PairShareBenchPartner",
+        "offset": [
+          -0.872,
+          -0.548
+        ]
+      }
+    },
+    {
+      "name": "PairShareBenchPartner",
+      "fbx": "game/Saved/Mocap/PairShareBenchPartner/PairShareBenchPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_200_share_bench_pair, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairShareBench: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairShareBenchPartner/PairShareBenchPartner.fbx",
+      "pair": {
+        "initiator": "PairShareBench",
+        "partner": "PairShareBenchPartner",
+        "offset": [
+          -0.872,
+          -0.548
+        ]
+      }
+    },
+    {
+      "name": "PairTalkSmoke",
+      "fbx": "game/Saved/Mocap/PairTalkSmoke/PairTalkSmoke.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_201_talk_smoke_pair, 6.7 s, 0.1-6.8 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairTalkSmokePartner starts [-0.061, -1.836] m away.",
+      "source": "project files Mocap/clean/PairTalkSmoke/PairTalkSmoke.fbx",
+      "pair": {
+        "initiator": "PairTalkSmoke",
+        "partner": "PairTalkSmokePartner",
+        "offset": [
+          -0.061,
+          -1.836
+        ]
+      }
+    },
+    {
+      "name": "PairTalkSmokePartner",
+      "fbx": "game/Saved/Mocap/PairTalkSmokePartner/PairTalkSmokePartner.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_201_talk_smoke_pair, 6.7 s, 0.1-6.8 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairTalkSmoke: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairTalkSmokePartner/PairTalkSmokePartner.fbx",
+      "pair": {
+        "initiator": "PairTalkSmoke",
+        "partner": "PairTalkSmokePartner",
+        "offset": [
+          -0.061,
+          -1.836
+        ]
+      }
     }
   ],
   "sets": [
