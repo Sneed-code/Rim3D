@@ -195,6 +195,14 @@ TEST_CASE("Everyday motions: a sleeper lies along its bed, head on the pillow, a
     CHECK(m->y == doctest::Approx(21.0f));
     CHECK(m->faceY == doctest::Approx(-1.0f));  // the feet to the foot end, the head at the back (+y)
 
+    // Not alone, or not asleep yet: it lies there all the same, and never stands in its bed.
+    (void)sim->things().registry().get_or_emplace<Social>(pawn);
+    sim->things().registry().emplace<Lovin>(pawn);
+    sim->writeSnapshot(snap);
+    CHECK(snap.find(pawn)->lovin);
+    CHECK(motionName(motionOf(snap, pawn)) == "GoToBed");
+    sim->things().registry().remove<Lovin>(pawn);
+
     // Facing -y, its right is +... the side it comes from: something standing there leaves no room.
     for (int y = 20; y < 22; ++y) {
         sim->things().spawn("Wall", CellPos{19, y, 0});

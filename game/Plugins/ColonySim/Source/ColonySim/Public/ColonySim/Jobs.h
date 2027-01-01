@@ -68,7 +68,8 @@ struct Job {
                                // HarvestPlant: the rock or plant's cell
     int count = 0;             // HaulToCell, Ingest, DeliverResources: how many to carry; WearApparel: 1 takes off
                                // the worn piece in `thing`, 0 puts on the clothes lying there; BuildFrame: the pawn's
-                               // place among the frame's builders (0 the first)
+                               // place among the frame's builders (0 the first); Rescue, CapturePrisoner: 1 once it carries them in both arms before the
+                               // chest, not on the back
     Entity chair = kNoEntity;  // Ingest: the chair at a table it eats in, or none (it eats where the food lay)
     Entity site = kNoEntity;   // DeliverResources: the blueprint or frame it brings materials to; DoBill: the
                                // building that holds the bill; TameAnimal, TrainAnimal, SlaughterAnimal, FeedAnimal, GatherAnimal:
@@ -268,6 +269,8 @@ class MedicineSystem;
 class SurgerySystem;
 class RoomStats;
 class AttendantSystem;
+class TownLife;
+class EggLaying;
 class PrisonerSystem;
 class Areas;
 class Husbandry;
@@ -428,6 +431,8 @@ public:
     Entity carryingPawn(Entity pawn) const;
     // How far a rescue or capture is through lifting or laying its body (for Unreal's carry animation).
     CarryView carryView(Entity pawn) const;
+    // Whether this rescue or capture, about to lift them now, is carried in both arms (docs/design/pawn-carry.md).
+    bool carriesInFront(Entity pawn, const Job& job) const;
     // Puts down what the pawn carries on the nearest free cell. Used when the player lets a colonist go.
     void putDown(Entity pawn) { dropCarried(pawn); }
     // Ends the job of any pawn mining, cutting or picking at this cell, as interrupted: the mark was
@@ -461,6 +466,8 @@ public:
     bool assignBed(Entity bed, Entity pawn, std::string& error);
     // The bed a pawn owns, or kNoEntity.
     Entity bedOf(Entity pawn) const;
+    // Where in it the pawn sleeps; false: not in this bed, or it can't be slept in now.
+    bool bedSlotCell(Entity bed, Entity pawn, CellPos& out) const;
     // Overseeing a slave on the player's order (docs/design/overseeing.md).
     bool startOversee(Entity pawn, Entity slave, std::string& error);
     // Every step: takes the dead and the gone off the beds they owned.
@@ -540,6 +547,11 @@ public:
     // beds are ordinary beds.
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
     // The concubine role and its work (Attendants.h).
+    void setTownLife(TownLife* townLife) { townLife_ = townLife; }  // what a town's people do beside their work (TownLife.h)
+    TownLife* townLife() const { return townLife_; }
+    void setEggLaying(EggLaying* eggs) { eggs_ = eggs; }  // the races whose women lay eggs (EggLaying.h)
+    EggLaying* eggLaying() const { return eggs_; }
+    bool dangerAt(const Position& at) const { return dangerNear_ && dangerNear_(at); }  // enemies about
     void setAttendants(AttendantSystem* attendants) { attendants_ = attendants; }
     AttendantSystem* attendants() const { return attendants_; }
     // A massage between two who get on (AttendantService::casual): whether it could be now, with a seat or bed for it, and its start.
@@ -550,8 +562,17 @@ public:
     // Steps a rescue or capture takes to lift the downed pawn onto the back and to lay it down (PawnCarrier's, so every
     // carry looks the same, docs/design/pawn-carry.md); 0 (the default) lifts and lays at once.
     void setLiftTimes(int liftSteps, int laySteps) {
-        liftSteps_ = liftSteps;
-        laySteps_ = laySteps;
+        liftSteps_ = frontLiftSteps_ = liftSteps;
+        laySteps_ = frontLaySteps_ = laySteps;
+    }
+    // The same for a carry in both arms before the chest, and who takes one (PawnCarryRules): rescuing with no enemy near,
+    // rescuing in a fight, capturing.
+    void setFrontCarry(int liftSteps, int laySteps, bool rescue, bool inDanger, bool capture) {
+        frontLiftSteps_ = liftSteps;
+        frontLaySteps_ = laySteps;
+        frontRescue_ = rescue;
+        frontInDanger_ = inDanger;
+        frontCapture_ = capture;
     }
     PrisonerSystem* prisoners() const { return prisoners_; }
     // Medics and firefighters on duty while the alarm is on (FieldCareJobs.cpp, docs/design/field-care.md). Without it
@@ -961,6 +982,14 @@ private:
     bool stepOffWire(Entity pawn);
     bool onLiveWire(const Job& job) const;
     bool liveWireAt(const JobTarget& target) const;
+    // A town's people (TownLife.cpp): their own trade before the work there always is, and something to do when there is none.
+    bool thinkTownFirst(Entity pawn, Job& out);
+    bool thinkTownAfter(Entity pawn, Job& out);
+    StepResult townChoreWork(Entity pawn, Job& job);
+    // Eggs (EggLaying.cpp): after getting up, and before lying down; then the way to the store with it.
+    bool thinkEggs(Entity pawn, Job& out);
+    bool goToBed(Entity pawn, Job& out);
+    StepResult eggWork(Entity pawn, Job& job);
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.
@@ -992,7 +1021,6 @@ private:
     Entity findChair(Entity pawn, CellPos from, CellPos& cell) const;
     bool makeSleepJob(Entity pawn, Job& out);
     bool findBed(Entity pawn, Entity& bed, CellPos& cell);
-    bool bedSlotCell(Entity bed, Entity pawn, CellPos& out) const;
     StepResult eat(Entity pawn, Job& job, std::string& why);
     StepResult lie(Entity pawn, Job& job, std::string& why);
     StepResult rise(Entity pawn, Job& job);
@@ -1282,8 +1310,15 @@ private:
     RoomStats* roomStats_ = nullptr;
     PrisonerSystem* prisoners_ = nullptr;
     AttendantSystem* attendants_ = nullptr;
+    TownLife* townLife_ = nullptr;
+    EggLaying* eggs_ = nullptr;
     int liftSteps_ = 0;
     int laySteps_ = 0;
+    int frontLiftSteps_ = 0;
+    int frontLaySteps_ = 0;
+    bool frontRescue_ = false;
+    bool frontInDanger_ = false;
+    bool frontCapture_ = false;
     Husbandry* husbandry_ = nullptr;
     const Areas* areas_ = nullptr;
     Breeding* breeding_ = nullptr;

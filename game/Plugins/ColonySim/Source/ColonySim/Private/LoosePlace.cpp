@@ -56,14 +56,15 @@ int placeLevel(const Map& map, float x, float y, float z, float& floor) {
 
 }  // namespace
 
-Place mapPlace(const Map& map, std::function<float(float, float)> raise, std::function<bool(Entity)> thin) {
+Place mapPlace(const Map& map, std::function<float(float, float)> raise, std::function<bool(Entity)> thin,
+               std::function<float(Entity, float, float)> soft) {
     Place place;
     place.ground = [&map, raise](float x, float y, float z) {
         float floor = 0.0f;
         const int level = placeLevel(map, x, y, z, floor);
         return level == 0 && raise ? floor + raise(x, y) : floor;
     };
-    place.blocks = [&map, thin](float minX, float minY, float maxX, float maxY, float z, std::vector<Block>& out) {
+    place.blocks = [&map, thin, soft](float minX, float minY, float maxX, float maxY, float z, std::vector<Block>& out) {
         float floorHere = 0.0f;
         const int level = placeLevel(map, (minX + maxX) * 0.5f, (minY + maxY) * 0.5f, z, floorHere);
         const int x0 = std::max(static_cast<int>(std::floor(minX)), 0);
@@ -96,6 +97,21 @@ Place mapPlace(const Map& map, std::function<float(float, float)> raise, std::fu
                     trunk.high = floorHere + kPlaceTreeHighM;
                     out.push_back(std::move(trunk));
                 }
+                const Entity building = map.buildingAt(c);
+                if (building != kNoEntity && soft && soft(building, x + 0.5f, y + 0.5f) >= 0.0f) {
+                    // Bedding: a quarter of a metre at a time, each as high as it is there.
+                    for (int part = 0; part < 16; ++part) {
+                        const float px = x + 0.25f * static_cast<float>(part % 4);
+                        const float py = y + 0.25f * static_cast<float>(part / 4);
+                        if (px < maxX && px + 0.25f > minX && py < maxY && py + 0.25f > minY) {
+                            const float top = soft(building, px + 0.125f, py + 0.125f);
+                            if (top > 0.01f) {
+                                out.push_back(placeBox(px, py, px + 0.25f, py + 0.25f, floorHere - 0.5f, floorHere + top));
+                            }
+                        }
+                    }
+                    continue;
+                }
                 const std::vector<int>& here = map.solids().platesInCell(c);
                 for (const int index : here) {
                     if (std::find(plates.begin(), plates.end(), index) != plates.end()) continue;
@@ -109,7 +125,6 @@ Place mapPlace(const Map& map, std::function<float(float, float)> raise, std::fu
                     block.high = foot + plate.zMax;
                     out.push_back(std::move(block));
                 }
-                const Entity building = map.buildingAt(c);
                 if (building == kNoEntity || !here.empty()) continue;
                 const Passage passage = map.passage(c);
                 const float tall = static_cast<float>(map.obstacleDm(c)) * 0.1f;

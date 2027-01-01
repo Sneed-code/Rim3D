@@ -84,6 +84,8 @@ struct PawnLooks {
 // plain defaults (an average body, mid skin) and returns false with the reason in `error`.
 // Whether a lineage has women only (Lineages `womenOnly`).
 COLONY_API bool womenOnlyLineage(const DefDatabase& defs, const std::string& lineage);
+// The lineage of a faction's person: the pawn kind's own `lineage`, else the faction's (a people of one race), else none.
+COLONY_API std::string troopLineage(const DefDatabase& defs, const std::string& faction, const Def* kind);
 
 // A lineage with `womenOnly` makes no men: a man who would be one is a Baseline human.
 COLONY_API bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const std::string& lineage,

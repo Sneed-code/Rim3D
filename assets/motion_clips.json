@@ -53,13 +53,13 @@
     {
       "defName": "Motion_StaggerLeft",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight",
-      "from": 0.05,
+      "from": 0.066667,
       "to": 0.9
     },
     {
       "defName": "Motion_StaggerRight",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft",
-      "from": 0.05,
+      "from": 0.066667,
       "to": 0.9
     },
     {
@@ -77,14 +77,14 @@
     {
       "defName": "Motion_FlinchLeft",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromRight",
-      "from": 0.05,
-      "to": 0.35
+      "from": 0.066667,
+      "to": 0.366667
     },
     {
       "defName": "Motion_FlinchRight",
       "anim": "Mixamo/Magic/A_ProMagicStandingReactLargeFromLeft",
-      "from": 0.05,
-      "to": 0.35
+      "from": 0.066667,
+      "to": 0.366667
     },
     {
       "defName": "Motion_KnockdownBack",
@@ -148,22 +148,8 @@
       "to": 1.3,
       "hitSeconds": 0.83
     },
-    {
-      "defName": "Motion_Club_Horizontal",
-      "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeAttackHorizontal",
-      "kind": "Attack",
-      "from": 0.4,
-      "to": 1.8,
-      "hitSeconds": 0.97
-    },
-    {
-      "defName": "Motion_Club_Backhand",
-      "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeAttackBackhand",
-      "kind": "Attack",
-      "from": 0.5,
-      "to": 2.0,
-      "hitSeconds": 1.03
-    },
+    {"defName": "Motion_Club_Horizontal", "kind": "Attack", "anim": "Mixamo/Melee/A_ClubSweep", "from": 0.566667, "hitSeconds": 0.966667, "to": 2.133333, "note": "Finish the return to guard."},
+    {"defName": "Motion_Club_Backhand", "kind": "Attack", "anim": "Mixamo/Melee/A_ClubReturn", "from": 0.6, "hitSeconds": 1.033333, "to": 2.2, "note": "Keep the arm on the slower part of the recovery."},
     {
       "defName": "Motion_OneHand_Slash1",
       "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash",
@@ -172,14 +158,7 @@
       "to": 1.5,
       "hitSeconds": 0.6
     },
-    {
-      "defName": "Motion_OneHand_Slash3",
-      "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash3",
-      "kind": "Attack",
-      "from": 0.2,
-      "to": 1.5,
-      "hitSeconds": 0.83
-    },
+    {"defName": "Motion_OneHand_Slash3", "kind": "Attack", "anim": "Mixamo/Melee/A_BladeSweep", "from": 0.2, "hitSeconds": 0.833333, "to": 1.5, "note": "Foot clearance on ProSwordAndShieldSwordAndShieldSlash3."},
     {
       "defName": "Motion_OneHand_Slash5",
       "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash5",
@@ -192,50 +171,19 @@
       "kind": "Attack",
       "hitSeconds": 0.63
     },
-    {
-      "defName": "Motion_TwoHand_Slash1",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
-      "kind": "Attack",
-      "hitSeconds": 0.57
-    },
-    {
-      "defName": "Motion_TwoHand_Slash2",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2",
-      "kind": "Attack",
-      "from": 0.1,
-      "to": 1.2,
-      "hitSeconds": 0.7
-    },
-    {
-      "defName": "Motion_TwoHand_Slash3",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash3",
-      "kind": "Attack",
-      "from": 0.2,
-      "to": 1.7,
-      "hitSeconds": 0.8
-    },
-    {
-      "defName": "Motion_TwoHand_Attack",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordAttack",
-      "kind": "Attack",
-      "hitSeconds": 0.47
-    },
+    {"defName": "Motion_TwoHand_Slash1", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.666667, "to": 1.266667, "note": "Foot clearance on GreatSwordGreatSwordSlash."},
+    {"defName": "Motion_TwoHand_Slash2", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordCuts", "from": 0.1, "hitSeconds": 0.833333, "to": 1.2, "note": "Foot clearance on GreatSwordGreatSwordSlash2."},
+    {"defName": "Motion_TwoHand_Slash3", "kind": "Attack", "anim": "Mixamo/Melee/A_LowSweep", "from": 0.233333, "hitSeconds": 0.933333, "to": 1.833333, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
+    {"defName": "Motion_TwoHand_Attack", "kind": "Attack", "anim": "Mixamo/Melee/A_GuardChop", "from": 0.0, "hitSeconds": 0.5, "to": 0.833333, "note": "Great sword overhead with the arms rising from the preceding cut's guard."},
     {
       "defName": "Motion_Unarmed_Jab",
-      "anim": "Mixamo/Fighting/A_LeadJab",
+      "anim": "Mixamo/Fighting/A_LeadJabInPlace",
       "kind": "Attack",
       "from": 0.1,
       "to": 0.9,
       "hitSeconds": 0.47
     },
-    {
-      "defName": "Motion_Unarmed_Cross",
-      "anim": "Mixamo/Fighting/A_CrossPunch",
-      "kind": "Attack",
-      "from": 0.65,
-      "to": 1.45,
-      "hitSeconds": 1.02
-    },
+    {"defName": "Motion_Unarmed_Cross", "kind": "Attack", "anim": "Mixamo/Fighting/A_CrossPunch", "from": 0.633333, "hitSeconds": 1.033333, "to": 1.466667},
     {
       "defName": "Motion_Unarmed_Hook",
       "anim": "Mixamo/Fighting/A_HookPunch",
@@ -244,14 +192,7 @@
       "to": 1.5,
       "hitSeconds": 1.02
     },
-    {
-      "defName": "Motion_Knife_Stab_Low",
-      "anim": "Mixamo/Fighting/A_KnifeStabLow",
-      "kind": "Attack",
-      "from": 0.6,
-      "to": 2.0,
-      "hitSeconds": 1.35
-    },
+    {"defName": "Motion_Knife_Stab_Low", "kind": "Attack", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash5", "from": 0.0, "hitSeconds": 0.6, "to": 1.366667, "note": "A low right-hand cut instead of a high sideways stab."},
     {
       "defName": "Motion_Knife_Kneel",
       "anim": "Mixamo/Farming/A_FarmingPlantAPlant",
@@ -261,23 +202,8 @@
       "kind": "Attack",
       "comment": "The knife finisher (sneed 2026-11-22): down on both knees, both hands driven down into the body on the ground. Mixamo Farming 'Plant A Plant': the hands rise to the chest and push down to the ground; blow when they pass the body's top."
     },
-    {
-      "defName": "Motion_Spear_Stab_Low",
-      "anim": "Mixamo/Fighting/A_SpearStabLow",
-      "kind": "Attack",
-      "from": 0.5,
-      "to": 2.1,
-      "hitSeconds": 1.25
-    },
-    {
-      "defName": "Motion_Spear_Stab",
-      "anim": "Mixamo/Fighting/A_SpearStab",
-      "kind": "Attack",
-      "from": 0.35,
-      "to": 1.85,
-      "hitSeconds": 1.08,
-      "note": "the spear's thrust at a standing target: Mixamo 'Bayonet Stab' with Height 85 (chest; the low one, Height 0, is Motion_Spear_Stab_Low), downloaded 2026-11-19. Wind-up 0.27-0.73 s, both hands drive forward 0.80-1.27 s (fastest 1.0-1.07 s, full stretch 1.2-1.33 s), pull-back to 2.0 s; the hips go 0.43 m forward and under 0.1 m sideways, so it faces ahead"
-    },
+    {"defName": "Motion_Spear_Stab_Low", "kind": "Attack", "anim": "Mixamo/Melee/A_SpearStep", "from": 0.5, "hitSeconds": 1.266667, "to": 2.1, "note": "Foot clearance on SpearStabLow."},
+    {"defName": "Motion_Spear_Stab", "kind": "Attack", "anim": "Mixamo/Melee/A_SpearStep", "from": 0.5, "hitSeconds": 1.3, "to": 2.1, "note": "Bayonet thrust on the shared rig. The separate standing asset is absent."},
     {
       "defName": "Motion_Spear_Thrust",
       "anim": "FencingAttacks/A_FencingAttacks",
@@ -296,22 +222,8 @@
       "hitSeconds": 0.63,
       "note": "NOT USED: side-on like the fencing clip (travels 0.54 m to the right). Spear lunge (mocap clip 13): the first lunge, 0.1-1.4 s, blow at 0.63 s (front hand fastest; -Trace=A_SwordLunge, 2026-11-19); hips 0.6 m at most"
     },
-    {
-      "defName": "Motion_OneHand_Hack_Low",
-      "anim": "Mixamo/Fighting/A_OneHandHackLow",
-      "kind": "Attack",
-      "from": 0.0,
-      "to": 1.4,
-      "hitSeconds": 0.6
-    },
-    {
-      "defName": "Motion_TwoHand_Hack_Low",
-      "anim": "Mixamo/Fighting/A_TwoHandHackLow",
-      "kind": "Attack",
-      "from": 0.0,
-      "to": 1.25,
-      "hitSeconds": 0.57
-    },
+    {"defName": "Motion_OneHand_Hack_Low", "kind": "Attack", "anim": "Mixamo/Fighting/A_OneHandHackLow", "from": 0.0, "hitSeconds": 0.6, "to": 1.5},
+    {"defName": "Motion_TwoHand_Hack_Low", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.733333, "to": 1.266667, "note": "Same diagonal as the downward cut with the returning shoe lifted."},
     {
       "defName": "Motion_Unarmed_Stomp",
       "anim": "Mixamo/Fighting/A_UnarmedStomp",
@@ -328,14 +240,7 @@
       "to": 1.03,
       "hitSeconds": 0.43
     },
-    {
-      "defName": "Motion_SS_Attack3",
-      "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldAttack3",
-      "kind": "Attack",
-      "from": 0.1,
-      "to": 1.7,
-      "hitSeconds": 0.77
-    },
+    {"defName": "Motion_SS_Attack3", "kind": "Attack", "anim": "Mixamo/Melee/A_RunCut", "from": 0.1, "hitSeconds": 0.77, "to": 1.7, "note": "Foot clearance on ProSwordAndShieldSwordAndShieldAttack3."},
     {
       "defName": "Motion_SS_Jump",
       "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldJump",
@@ -344,14 +249,7 @@
       "to": 0.87,
       "hitSeconds": 0.7
     },
-    {
-      "defName": "Motion_SS_JumpHeavy",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordJumpAttack",
-      "kind": "Attack",
-      "from": 0.4,
-      "to": 2.1,
-      "hitSeconds": 1.2
-    },
+    {"defName": "Motion_SS_JumpHeavy", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordLanding", "from": 0.4, "hitSeconds": 1.133333, "to": 2.1, "note": "Foot clearance on GreatSwordGreatSwordJumpAttack."},
     {
       "defName": "Motion_SS_Overhead",
       "kind": "Attack",
@@ -368,15 +266,7 @@
       "to": 2.0,
       "hitSeconds": 1.3
     },
-    {
-      "defName": "Motion_SS_Riposte",
-      "kind": "Attack",
-      "anim": "SwordLunge/A_SwordLunge",
-      "straight": true,
-      "from": 0.1,
-      "to": 1.6,
-      "hitSeconds": 0.63
-    },
+    {"defName": "Motion_SS_Riposte", "kind": "Attack", "anim": "Mixamo/Melee/A_SpearStep", "from": 0.733333, "hitSeconds": 1.266667, "to": 2.233333, "note": "Both hands drive forward and withdraw along the thrust."},
     {
       "defName": "Motion_Hammer_GroundSlam",
       "kind": "Attack",
@@ -402,60 +292,12 @@
       "to": 2.3,
       "hitSeconds": 1.25
     },
-    {
-      "defName": "Motion_Hammer_Sweep",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash4",
-      "kind": "Attack",
-      "from": 0.0,
-      "to": 0.95,
-      "hitSeconds": 0.76,
-      "note": "zeushammer light 1 (sneed 2026-12-01): the great sword's chest-high sweep from the left, the first half of Slash4 (it ends with the hammer up for light 2)"
-    },
-    {
-      "defName": "Motion_Hammer_Overhead",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash4",
-      "kind": "Attack",
-      "from": 0.95,
-      "to": 1.8,
-      "hitSeconds": 1.48,
-      "note": "zeushammer light 2: the second half of Slash4, the overhead smash that follows the sweep with no break"
-    },
-    {
-      "defName": "Motion_Hammer_LowSweep",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash3",
-      "kind": "Attack",
-      "from": 0.1,
-      "to": 1.85,
-      "hitSeconds": 0.92,
-      "note": "zeushammer light 3: up overhead behind, then a low crouched sweep at hip height"
-    },
-    {
-      "defName": "Motion_Hammer_Heavy",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
-      "kind": "Attack",
-      "from": 0.0,
-      "to": 1.27,
-      "hitSeconds": 0.64,
-      "note": "zeushammer heavy: back low, up over the head and a diagonal smash; plays straight through (no charge hold)"
-    },
-    {
-      "defName": "Motion_Hammer_LeapSlam",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordJumpAttack",
-      "kind": "Attack",
-      "from": 0.2,
-      "to": 2.17,
-      "hitSeconds": 1.1,
-      "note": "zeushammer running heavy: the great sword's jump attack, a leap of 1.4 m into an overhead slam"
-    },
-    {
-      "defName": "Motion_Hammer_JumpSlam",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordJumpAttack",
-      "kind": "Attack",
-      "from": 0.75,
-      "to": 2.17,
-      "hitSeconds": 1.1,
-      "note": "zeushammer jump attacks: the jump attack from the top of its leap"
-    },
+    {"defName": "Motion_Hammer_Sweep", "anim": "Mixamo/Melee/A_RisingCut", "kind": "Attack", "from": 0.0, "to": 0.9333, "hitSeconds": 0.76, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
+    {"defName": "Motion_Hammer_Overhead", "kind": "Attack", "anim": "Mixamo/Melee/A_RisingCut", "from": 0.933333, "hitSeconds": 1.466667, "to": 1.8, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
+    {"defName": "Motion_Hammer_LowSweep", "anim": "Mixamo/Melee/A_LowSweep", "kind": "Attack", "from": 0.1, "to": 1.8333, "hitSeconds": 0.92, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
+    {"defName": "Motion_Hammer_Heavy", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.666667, "to": 1.266667, "note": "Foot clearance on GreatSwordGreatSwordSlash."},
+    {"defName": "Motion_Hammer_LeapSlam", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordLanding", "from": 0.2, "hitSeconds": 1.133333, "to": 2.166667, "note": "Foot clearance on GreatSwordGreatSwordJumpAttack."},
+    {"defName": "Motion_Hammer_JumpSlam", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordLanding", "from": 0.733333, "hitSeconds": 1.133333, "to": 2.166667, "note": "Foot clearance on GreatSwordGreatSwordJumpAttack."},
     {
       "defName": "Motion_Hammer_ExecuteSpin",
       "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordHighSpinAttack",
@@ -465,25 +307,12 @@
       "hitSeconds": 1.11,
       "note": "zeushammer execution from 2.6-3.8 m: a stepping full spin into a diagonal blow at head height (the blow 2.0 m on)"
     },
-    {
-      "defName": "Motion_Hammer_ExecuteOverhead",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
-      "kind": "Attack",
-      "from": 0.0,
-      "to": 1.27,
-      "hitSeconds": 0.63,
-      "note": "zeushammer execution close in: the overhead diagonal smash through the head"
-    },
-    {
-      "defName": "Motion_Hammer_DownSmash",
-      "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash",
-      "kind": "Attack",
-      "from": 0.0,
-      "to": 1.27,
-      "hitSeconds": 0.72,
-      "note": "zeushammer at the downed: the overhead smash, its head down at 0.72 s 0.4 m off the ground, turned onto the head (finisher aim)"
-    },
-    {"defName": "Motion_Hammer_SledgeSlam", "anim": "Mixamo/Melee/A_HammerSledgeSlam", "kind": "Attack", "from": 0.0, "to": 2.0, "hitSeconds": 1.0, "note": "zeushammer heavy (sneed 2026-12-08: it 'slams the hammer in the ground stupidly and jankily doing the top of the hammer and not aiming forward or stepping forward'): a sledgehammer blow, up over the right shoulder and high behind the head, the lead foot stepping a long stride in, over the top in one vertical arc and down far ahead, the hands at the knees and the haft sloping so the face lands flat; then drawn back up as the rear foot steps in (hand-keyed on the clip rig by tools/makehuman/melee_clips.py)"},
+    {"defName": "Motion_Hammer_ExecuteOverhead", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.633333, "to": 1.266667, "note": "Foot clearance on GreatSwordGreatSwordSlash."},
+    {"defName": "Motion_Hammer_DownSmash", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.733333, "to": 1.266667, "note": "Foot clearance on GreatSwordGreatSwordSlash."},
+    {"defName": "Motion_Heavy_OneHand", "kind": "Attack", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash", "from": 0.1, "hitSeconds": 0.6, "to": 1.5, "note": "High diagonal through the target and back to guard."},
+    {"defName": "Motion_Heavy_TwoHand", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.166667, "hitSeconds": 0.666667, "to": 1.266667, "note": "Both hands take the diagonal from above the right shoulder."},
+    {"defName": "Motion_Heavy_Dual", "kind": "Attack", "anim": "Mixamo/Melee/A_DualClap", "from": 0.133333, "hitSeconds": 0.633333, "to": 1.866667, "note": "Mirrored diagonal closing into the two-handed axe landing."},
+    {"defName": "Motion_Hammer_SledgeSlam", "kind": "Attack", "anim": "Mixamo/Melee/A_StepSlam", "from": 0.0, "hitSeconds": 1.066667, "to": 2.8, "note": "Stepping great sword wind-up joined to the axe landing. Contact at ground level."},
     {
       "defName": "Motion_Executed",
       "anim": "Mixamo/Injured/A_DizzyIdle",
@@ -492,32 +321,32 @@
       "to": 4.27,
       "note": "the executed, held on its feet: dazed, swaying, until the blow"
     },
-    {"defName": "Motion_TwoHand_ComboA1", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2", "kind": "Attack", "from": 0.0, "to": 1.33, "hitSeconds": 0.73, "note": "two-handed light string 1, blow 1 (sneed 2026-12-01, Witcher style fast attacks): the first third of the great sword's three-cut lunging combo, a high cut down and across stepping in 0.9 m; cut where the hands are slowest between blows"},
-    {"defName": "Motion_TwoHand_ComboA2", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2", "kind": "Attack", "from": 1.33, "to": 2.27, "hitSeconds": 1.67, "note": "string 1, blow 2: the backhand cut from the left, stepping on 1.25 m"},
-    {"defName": "Motion_TwoHand_ComboA3", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash2", "kind": "Attack", "from": 2.27, "to": 3.5, "hitSeconds": 2.53, "note": "string 1, blow 3: the forehand cut from the right that ends the combo, stepping on 0.7 m"},
-    {"defName": "Motion_TwoHand_LowCut", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordSlash5", "kind": "Attack", "from": 0.0, "to": 1.4, "hitSeconds": 0.4, "note": "string 2, blow 3: a crouched forehand cut at the legs (the blade 0.4 m off the ground), a half-metre lunge"},
+    {"defName": "Motion_TwoHand_ComboA1", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordCuts", "from": 0.0, "hitSeconds": 0.833333, "to": 1.333333, "note": "Foot clearance on GreatSwordGreatSwordSlash2."},
+    {"defName": "Motion_TwoHand_ComboA2", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordCuts", "from": 1.333333, "hitSeconds": 1.766667, "to": 2.233333, "note": "Foot clearance on GreatSwordGreatSwordSlash2."},
+    {"defName": "Motion_TwoHand_ComboA3", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordCuts", "from": 2.233333, "hitSeconds": 2.633333, "to": 3.533333, "note": "Foot clearance on GreatSwordGreatSwordSlash2."},
+    {"defName": "Motion_TwoHand_LowCut", "kind": "Attack", "anim": "Mixamo/Melee/A_LowCut", "from": 0.0, "hitSeconds": 0.5, "to": 1.433333, "note": "Foot clearance on GreatSwordGreatSwordSlash5."},
     {"defName": "Motion_FlinchForehand", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingReactLargeFromLeft", "kind": "Clip", "from": 0.0, "to": 0.95, "note": "hit reaction (sneed 2026-12-01): a sweep from the attacker's right strikes the left side; the body bends away to its right and comes back"},
     {"defName": "Motion_FlinchBackhand", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingReactLargeFromRight", "kind": "Clip", "from": 0.0, "to": 1.1, "note": "hit reaction: a backhand sweep strikes the right side; the body twists away to its left"},
     {"defName": "Motion_FlinchOverhead", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordImpact2", "kind": "Clip", "from": 0.0, "to": 1.15, "note": "hit reaction: a blow coming down; the knees buckle 0.18 m and the head goes down and forward, then it rises"},
     {"defName": "Motion_FlinchRising", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordImpact3", "kind": "Clip", "from": 0.0, "to": 1.1, "note": "hit reaction: a rising cut; the head and chest snap back (0.6 m lean) and come forward again"},
     {"defName": "Motion_FlinchThrust", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingReactLargeGut", "kind": "Clip", "from": 0.0, "to": 1.25, "note": "hit reaction: a thrust to the body; it doubles over the gut"},
     {"defName": "Motion_FlinchLow", "anim": "Mixamo/Injured/A_HitReaction1", "kind": "Clip", "from": 0.2, "to": 1.4, "note": "hit reaction: a cut at the legs; it folds forward and down over them"},
-    {"defName": "Motion_OneHand_ComboA1", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeComboAttackVer2", "kind": "Attack", "from": 0.25, "to": 1.27, "hitSeconds": 0.92, "note": "one-handed light string 1, blow 1 (sneed 2026-12-04, a one-hand Witcher style quick combo): the first third of the axe pack's three-blow combo, a forehand cut from the right across; cut where the hand is slowest between blows"},
-    {"defName": "Motion_OneHand_ComboA2", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeComboAttackVer2", "kind": "Attack", "from": 1.27, "to": 2.07, "hitSeconds": 1.65, "note": "string 1, blow 2: the backhand cut back from the left"},
-    {"defName": "Motion_OneHand_ComboA3", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeComboAttackVer2", "kind": "Attack", "from": 2.07, "to": 3.6, "hitSeconds": 2.6, "note": "string 1, blow 3: the overhead chop down that ends the combo, and the weapon coming back up to the guard"},
-    {"defName": "Motion_OneHand_ComboB1", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash2", "kind": "Attack", "from": 0.2, "to": 0.9, "hitSeconds": 0.63, "note": "one-handed light string 2, blow 1: the sword-and-shield three-cut combo's first third, a high cut down and across stepping in"},
-    {"defName": "Motion_OneHand_ComboB2", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash2", "kind": "Attack", "from": 0.9, "to": 2.07, "hitSeconds": 1.2, "note": "string 2, blow 2: the rising backhand cut, stepping on, and the blade going up for the last"},
-    {"defName": "Motion_OneHand_ComboB3", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash2", "kind": "Attack", "from": 2.07, "to": 3.3, "hitSeconds": 2.4, "note": "string 2, blow 3: the overhead cut down that ends it"},
-    {"defName": "Motion_OneHand_HeavyDiagonal", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash", "kind": "Attack", "from": 0.0, "to": 1.5, "hitSeconds": 0.6, "note": "one-handed strong attack (sneed 2026-12-04: 'a strong diagonal swipe'): the sword-and-shield slash, a big cut from high on the right down to low on the left, the fastest hand of all the sword clips (13 m/s)"},
-    {"defName": "Motion_Pila_Throw", "anim": "Mixamo/Interact/A_ThrowObject", "kind": "Attack", "from": 1.85, "to": 3.25, "hitSeconds": 2.4, "note": "the pila throw (sneed 2026-12-04, a GIF of a javelin throw): the overhand part of Throw Object, the arm drawn back behind the shoulder with the other arm out at the target, a step in and the whip over; it leaves the hand at hitSeconds, the hand ahead of the head at 8 m/s"},
-    {"defName": "Motion_Pila_Draw", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeUnarmedEquipOverShoulder", "kind": "Clip", "from": 0.0, "to": 1.7, "hitSeconds": 0.85, "note": "the next pila off the back (sneed 2026-12-04): the hand goes up over the right shoulder, takes it at hitSeconds and brings it down to the side"},
-    {"defName": "Motion_Lunge_TwoHandBlunt", "anim": "Mixamo/Melee/A_LungeTwoHandBlunt", "kind": "Attack", "from": 0.0, "to": 1.9, "hitSeconds": 0.86, "note": "the two-handed blunt lunge (sneed 2026-12-08, 2hcluntlunge.gif; every two-handed blunt weapon and polearm but the spear): sink, a long leap with the hammer cocked overhead, over and down into the ground a long step ahead as the lead foot lands in a deep lunge, then up into the guard (hand-keyed on the clip rig by tools/makehuman/melee_clips.py)"},
-    {"defName": "Motion_Lunge_TwoHandSharp", "anim": "Mixamo/GreatSword/A_GreatSwordGreatSwordJumpAttack", "kind": "Attack", "from": 0.0, "to": 2.1, "hitSeconds": 1.12, "note": "the two-handed sharp lunge (sneed 2026-12-10: the hand-keyed one looked wrong, arms bent, no crouch; real motion capture instead): Mixamo's great sword jump attack, a crouch, a leap of about 1.5 m with the blade cocked overhead, down onto the target as it lands, and up into the guard where it landed"},
-    {"defName": "Motion_Lunge_OneHandBlunt", "anim": "Mixamo/Melee/A_LungeOneHandBlunt", "kind": "Attack", "from": 0.0, "to": 1.7, "hitSeconds": 0.78, "note": "the one-handed blunt lunge (sneed 2026-12-08, club1hlunge.gif; maces, clubs, warhammers): a leap with the club cocked high behind the head and the free arm ahead, a big overhand blow down as the lead foot lands (hand-keyed on the clip rig by tools/makehuman/melee_clips.py)"},
-    {"defName": "Motion_Lunge_OneHandSharp", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeRunJumpAttack", "kind": "Attack", "from": 0.5, "to": 3.3, "hitSeconds": 1.23, "note": "the one-handed sharp lunge (sneed 2026-12-10: the hand-keyed one looked wrong, arms bent; real motion capture instead): Mixamo's axe run-jump attack from its gather, a deep crouch, a high leap with the weapon cocked behind the head and the free arm out, an overhand blow down as it lands low, a beat, then up into the guard a step back"},
-    {"defName": "Motion_Lunge_DualWield", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeRunJumpAttack", "kind": "Attack", "from": 0.5, "to": 3.3, "hitSeconds": 1.23, "note": "the dual-wield lunge (sneed 2026-12-10: real motion capture instead of the hand-keyed one): Mixamo's axe run-jump attack, both hands raised overhead in the leap and brought down together as it lands low, then up into the guard"},
-    {"defName": "Motion_Dual_Combo1", "anim": "Mixamo/Melee/A_DualCombo1", "kind": "Attack", "from": 0.0, "to": 1.0, "hitSeconds": 0.42, "note": "dual wielding's quick combo, blow 1 (sneed 2026-12-08): the right hand's diagonal cut from high right to low left, stepping in; ends with the left hand raised for blow 2 (hand-keyed on the clip rig by tools/makehuman/melee_clips.py)"},
-    {"defName": "Motion_Dual_Combo2", "anim": "Mixamo/Melee/A_DualCombo2", "kind": "Attack", "from": 0.0, "to": 0.95, "hitSeconds": 0.38, "note": "dual wielding's quick combo, blow 2: the left hand's diagonal cut from high left to low right, stepping in; ends with both hands up for blow 3 (hand-keyed on the clip rig by tools/makehuman/melee_clips.py)"},
-    {"defName": "Motion_Dual_Combo3", "anim": "Mixamo/Melee/A_DualCombo3", "kind": "Attack", "from": 0.0, "to": 1.25, "hitSeconds": 0.55, "note": "dual wielding's quick combo, blow 3: both weapons raised overhead and swept down together, a long step in; ends in the guard (hand-keyed on the clip rig by tools/makehuman/melee_clips.py)"}
+    {"defName": "Motion_OneHand_ComboA1", "kind": "Attack", "anim": "Mixamo/Melee/A_AxeCuts", "from": 0.233333, "hitSeconds": 1.033333, "to": 1.266667, "note": "Foot clearance on ProMeleeAxeStandingMeleeComboAttackVer2."},
+    {"defName": "Motion_OneHand_ComboA2", "kind": "Attack", "anim": "Mixamo/Melee/A_AxeCuts", "from": 1.266667, "hitSeconds": 1.633333, "to": 2.233333, "note": "Foot clearance on ProMeleeAxeStandingMeleeComboAttackVer2."},
+    {"defName": "Motion_OneHand_ComboA3", "kind": "Attack", "anim": "Mixamo/Melee/A_AxeCuts", "from": 2.233333, "hitSeconds": 2.633333, "to": 3.833333, "note": "Foot clearance on ProMeleeAxeStandingMeleeComboAttackVer2."},
+    {"defName": "Motion_OneHand_ComboB1", "kind": "Attack", "anim": "Mixamo/Melee/A_BladeCuts", "from": 0.2, "hitSeconds": 0.7, "to": 0.9, "note": "Foot clearance on ProSwordAndShieldSwordAndShieldSlash2."},
+    {"defName": "Motion_OneHand_ComboB2", "kind": "Attack", "anim": "Mixamo/Melee/A_BladeCuts", "from": 0.9, "hitSeconds": 1.233333, "to": 2.1, "note": "Foot clearance on ProSwordAndShieldSwordAndShieldSlash2."},
+    {"defName": "Motion_OneHand_ComboB3", "kind": "Attack", "anim": "Mixamo/Melee/A_BladeCuts", "from": 2.1, "hitSeconds": 2.466667, "to": 3.533333, "note": "Foot clearance on ProSwordAndShieldSwordAndShieldSlash2."},
+    {"defName": "Motion_OneHand_HeavyDiagonal", "kind": "Attack", "anim": "Mixamo/SwordandShield/A_ProSwordAndShieldSwordAndShieldSlash", "from": 0.0, "hitSeconds": 0.6, "to": 1.5},
+    {"defName": "Motion_Pila_Throw", "kind": "Attack", "anim": "Mixamo/Interact/A_ThrowObject", "from": 1.833333, "hitSeconds": 2.433333, "to": 3.266667, "note": "Release over the shoulder as the hand passes the head."},
+    {"defName": "Motion_Pila_Draw", "kind": "Clip", "anim": "Mixamo/MeleeAxe/A_ProMeleeAxeUnarmedEquipOverShoulder", "from": 0.0, "hitSeconds": 0.866667, "to": 1.666667, "note": "Stop on the last actual frame."},
+    {"defName": "Motion_Lunge_TwoHandBlunt", "kind": "Attack", "anim": "Mixamo/Melee/A_AxeLeap", "from": 0.566667, "hitSeconds": 1.833333, "to": 3.133333, "note": "Run-jump overhead with the fast takeoff and landing retimed."},
+    {"defName": "Motion_Lunge_TwoHandSharp", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordLanding", "from": 0.0, "hitSeconds": 1.133333, "to": 2.1, "note": "Foot clearance on GreatSwordGreatSwordJumpAttack."},
+    {"defName": "Motion_Lunge_OneHandBlunt", "kind": "Attack", "anim": "Mixamo/Melee/A_AxeLeap", "from": 0.566667, "hitSeconds": 1.766667, "to": 3.133333, "note": "Run-jump overhead with the fast takeoff and landing retimed."},
+    {"defName": "Motion_Lunge_OneHandSharp", "kind": "Attack", "anim": "Mixamo/Melee/A_RunCut", "from": 0.0, "hitSeconds": 0.766667, "to": 1.733333, "note": "Low sword-and-shield lunge with the other arm free."},
+    {"defName": "Motion_Lunge_DualWield", "kind": "Attack", "anim": "Mixamo/Melee/A_AxeLeap", "from": 0.566667, "hitSeconds": 1.766667, "to": 3.133333, "note": "Run-jump overhead with the fast takeoff and landing retimed."},
+    {"defName": "Motion_Dual_Combo1", "kind": "Attack", "anim": "Mixamo/Melee/A_DualString", "from": 0.0, "hitSeconds": 0.7, "to": 0.933333, "note": "Opening right cut."},
+    {"defName": "Motion_Dual_Combo2", "kind": "Attack", "anim": "Mixamo/Melee/A_DualString", "from": 0.933333, "hitSeconds": 1.466667, "to": 1.6, "note": "Mirrored left cut."},
+    {"defName": "Motion_Dual_Combo3", "kind": "Attack", "anim": "Mixamo/Melee/A_DualString", "from": 1.6, "hitSeconds": 2.133333, "to": 3.433333, "note": "Both hands down together."}
   ]
 }

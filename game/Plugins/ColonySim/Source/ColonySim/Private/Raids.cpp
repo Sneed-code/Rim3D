@@ -1044,6 +1044,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         found = true;
     } else {
         found = pickWayIn(faction, std::max(edge, -1), target, entry);
+        if (const Def* from = defs_.find("Factions", faction); !found && from != nullptr && from->flag("homes.air")) {
+            found = pickEntry(edge, target, false, entry);  // all of them fly (docs/design/sky-towns.md): no way on foot is no matter
+        }
         if (!found && (strategy == RaidStrategy::Sappers || strategy == RaidStrategy::Siege || strategy == RaidStrategy::Saboteurs ||
                        strategy == RaidStrategy::Frenzy || strategy == RaidStrategy::Scouts)) {
             found = pickEntry(edge, target, false, entry);
@@ -1255,7 +1258,7 @@ Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad
     // A whole person, made like a colonist; raiders who won't fight are made again.
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
     const Def* kindDef = defs_.find("PawnKinds", kind);
-    const std::string lineage = kindDef != nullptr ? kindDef->text("lineage") : std::string();
+    const std::string lineage = troopLineage(defs_, squad.faction, kindDef);
     Colonist person;
     for (uint64_t tries = 0; tries < 20; ++tries) {
         std::string ignored;

@@ -1,0 +1,1282 @@
+[
+ {
+  "defName": "TP_Well",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Well/SM_TP_Well.SM_TP_Well",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "well",
+  "description": "Dug by hand, lined with field stones, roofed against leaves. The bucket knocks on the way down.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_WaterTower",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_WaterTower/SM_TP_WaterTower.SM_TP_WaterTower",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "water tower",
+  "description": "A tank of staves on four legs. It leaks a little at the third hoop and always has.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 500,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_WindPump",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_WindPump/SM_TP_WindPump.SM_TP_WindPump",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "wind pump",
+  "description": "Eighteen vanes when it was new. It lifts water whenever the wind is up.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 350,
+   "flammability": 0.1
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Stall_A",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Stall_A/SM_TP_Stall_A.SM_TP_Stall_A",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "greengrocer's stall",
+  "description": "Fruit, roots and eggs, and scales that everybody checks twice.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Stall_B",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Stall_B/SM_TP_Stall_B.SM_TP_Stall_B",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "cloth stall",
+  "description": "Bolts of cloth and shirts that somebody else wore first.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 1.2
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Stall_C",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Stall_C/SM_TP_Stall_C.SM_TP_Stall_C",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "ironmonger's stall",
+  "description": "Pans, knives, hinges, nails by the handful.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 0.9
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Stall_D",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Stall_D/SM_TP_Stall_D.SM_TP_Stall_D",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "market stall",
+  "description": "Mats on poles, baskets of roots, skins, fish on a cord. Everything has a price in something else.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 1.2
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Trough",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Trough/SM_TP_Trough.SM_TP_Trough",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "trough",
+  "description": "Hewn from one trunk, filled before breakfast.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_HayRick",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_HayRick/SM_TP_HayRick.SM_TP_HayRick",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hayrick",
+  "description": "Hay built up round a pole, roped down with stones.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 1.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Coop",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Coop/SM_TP_Coop.SM_TP_Coop",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hen house",
+  "description": "Six hens and a door that has to be shut at dusk.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 110,
+   "flammability": 1.1
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Hive",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Hive/SM_TP_Hive.SM_TP_Hive",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "beehive",
+  "description": "A straw skep under a hood. Best left alone before noon.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 50,
+   "flammability": 1.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Cart",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Cart/SM_TP_Cart.SM_TP_Cart",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hand cart",
+  "description": "Two wheels, two shafts, and a load somebody means to finish unloading.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   3
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_HitchRail",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_HitchRail/SM_TP_HitchRail.SM_TP_HitchRail",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hitching rail",
+  "description": "Tie up here. The ground says others have.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.9
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Anvil",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Anvil/SM_TP_Anvil.SM_TP_Anvil",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "anvil",
+  "description": "On a stump cut to the smith's height, the tub beside it still warm.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 250,
+   "flammability": 0.1
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Grindstone",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Grindstone/SM_TP_Grindstone.SM_TP_Grindstone",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "grindstone",
+  "description": "Water drips on it from a can. Every knife in the town has been over it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 0.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Lumber",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Lumber/SM_TP_Lumber.SM_TP_Lumber",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "stacked boards",
+  "description": "Sawn, laid on laths and left to dry a season.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.2
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_SawHorse",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_SawHorse/SM_TP_SawHorse.SM_TP_SawHorse",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "sawhorse",
+  "description": "A trunk half sawn through, and a saw that needs two people who agree.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Vats",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Vats/SM_TP_Vats.SM_TP_Vats",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "tanning vats",
+  "description": "Bark liquor, hides, and the reason the tannery stands at the edge of town.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 180,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Kiln",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Kiln/SM_TP_Kiln.SM_TP_Kiln",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "kiln",
+  "description": "Loaded, walled up, fired for two days and left alone for three.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.9,
+  "stats": {
+   "maxHitPoints": 350,
+   "flammability": 0.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Oven",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Oven/SM_TP_Oven.SM_TP_Oven",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "bread oven",
+  "description": "Heated with brushwood, raked out, and full of loaves before anybody else is up.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 0.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_PotterWheel",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_PotterWheel/SM_TP_PotterWheel.SM_TP_PotterWheel",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "potter's wheel",
+  "description": "Kicked round by foot. The pot on it is the third try.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 90,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_WashTub",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_WashTub/SM_TP_WashTub.SM_TP_WashTub",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "washtub",
+  "description": "Lye soap, a board, and yesterday's shirts.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.35,
+  "stats": {
+   "maxHitPoints": 70,
+   "flammability": 0.7
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Barrels",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Barrels/SM_TP_Barrels.SM_TP_Barrels",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "barrels",
+  "description": "One for beer, one for pickles, one for rain.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.55,
+  "stats": {
+   "maxHitPoints": 110,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Sacks",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Sacks/SM_TP_Sacks.SM_TP_Sacks",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "sacks",
+  "description": "Meal and seed corn, tied and counted.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 70,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Millstone",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Millstone/SM_TP_Millstone.SM_TP_Millstone",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "millstones",
+  "description": "Two stones, a hopper, and flour over all of it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.7,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Butt",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Butt/SM_TP_Butt.SM_TP_Butt",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "archery butt",
+  "description": "Packed straw with rings painted on. Most of the holes are near the edge.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 1.2
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_DrillPost",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_DrillPost/SM_TP_DrillPost.SM_TP_DrillPost",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "drill post",
+  "description": "It has been stabbed every morning since the snow went.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Grave_A",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Grave_A/SM_TP_Grave_A.SM_TP_Grave_A",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "grave with a headstone",
+  "description": "Three lines cut in slate, a jar with something green in it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 0.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Grave_B",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Grave_B/SM_TP_Grave_B.SM_TP_Grave_B",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "grave with a carved post",
+  "description": "A mound, a post, a string of beads and a bowl.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_Grave_C",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_Grave_C/SM_TP_Grave_C.SM_TP_Grave_C",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "cairn",
+  "description": "Field stones, and a board with a notch for every year.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 0.2
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_SolarRack",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_SolarRack/SM_TP_SolarRack.SM_TP_SolarRack",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "panels on a rack",
+  "description": "Six panels, wiped on the first of the month.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 0.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_PostWood",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_PostWood/SM_TP_PostWood.SM_TP_PostWood",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "roof post",
+  "description": "A squared trunk on a stone, with knees to carry the beam.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_PostWoodLow",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_PostWoodLow/SM_TP_PostWoodLow.SM_TP_PostWoodLow",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "lean-to post",
+  "description": "A short post under the low side of a roof.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_PostSteel",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_PostSteel/SM_TP_PostSteel.SM_TP_PostSteel",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "steel roof post",
+  "description": "A rolled girder bolted to its foot.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_PostSteelLow",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_PostSteelLow/SM_TP_PostSteelLow.SM_TP_PostSteelLow",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "short steel post",
+  "description": "A short girder under the low side of a roof.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 240,
+   "flammability": 0.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceWattle",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceWattle/SM_TP_FenceWattle.SM_TP_FenceWattle",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "wattle fence",
+  "description": "Split rods worked in and out between stakes.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 1.2
+  },
+  "building": {
+   "fence": true
+  },
+  "pathCost": 80,
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceWattleCorner",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceWattleCorner/SM_TP_FenceWattleCorner.SM_TP_FenceWattleCorner",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "wattle fence corner",
+  "description": "Split rods worked in and out between stakes.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 1.2
+  },
+  "building": {
+   "fence": true
+  },
+  "pathCost": 80,
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceWattleGate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceWattleGate/SM_TP_FenceWattleGate.SM_TP_FenceWattleGate",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "wattle fence gate",
+  "description": "People open it. Animals don't.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 1.2
+  },
+  "building": {
+   "fence": true,
+   "gate": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceRail",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceRail/SM_TP_FenceRail.SM_TP_FenceRail",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "rail fence",
+  "description": "Three rails and a post, silvered by the weather.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0
+  },
+  "building": {
+   "fence": true
+  },
+  "pathCost": 80,
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceRailCorner",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceRailCorner/SM_TP_FenceRailCorner.SM_TP_FenceRailCorner",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "rail fence corner",
+  "description": "Three rails and a post, silvered by the weather.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0
+  },
+  "building": {
+   "fence": true
+  },
+  "pathCost": 80,
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceRailGate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceRailGate/SM_TP_FenceRailGate.SM_TP_FenceRailGate",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "rail fence gate",
+  "description": "People open it. Animals don't.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0
+  },
+  "building": {
+   "fence": true,
+   "gate": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceSteel",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceSteel/SM_TP_FenceSteel.SM_TP_FenceSteel",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "railing",
+  "description": "Upright bars in a frame, bolted down.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.0
+  },
+  "building": {
+   "fence": true
+  },
+  "pathCost": 80,
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceSteelCorner",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceSteelCorner/SM_TP_FenceSteelCorner.SM_TP_FenceSteelCorner",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "railing corner",
+  "description": "Upright bars in a frame, bolted down.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.0
+  },
+  "building": {
+   "fence": true
+  },
+  "pathCost": 80,
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TP_FenceSteelGate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TP_FenceSteelGate/SM_TP_FenceSteelGate.SM_TP_FenceSteelGate",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "railing gate",
+  "description": "People open it. Animals don't.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.0
+  },
+  "building": {
+   "fence": true,
+   "gate": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ }
+]

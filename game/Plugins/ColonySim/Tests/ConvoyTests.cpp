@@ -65,8 +65,8 @@ struct ConvoyScene {
     std::vector<Entity> people;  // the colony's
 };
 
-// `tech`: of the faction that sends it, empty for any. `call`: the colony lives beside the road, not on it. `shore`: a tile by the sea will do.
-ConvoyScene convoyScene(const std::string& tech, bool call = false, bool hostile = false, bool shore = false) {
+// `tech`: of the faction that sends it, empty for any. `call`: the colony lives beside the road, not on it.
+ConvoyScene convoyScene(const std::string& tech, bool call = false, bool hostile = false) {
     ConvoyScene out;
     const World& w = convoyWorld();
     const Economy plan(w, *convoyDefs(), 42, 0);
@@ -94,7 +94,7 @@ ConvoyScene convoyScene(const std::string& tech, bool call = false, bool hostile
                 }
             }
             if (tile < 0 || !w.canStartAt(tile) || w.tile(tile).hilliness != Hilliness::Flat ||
-                w.siteFor(tile).river != RiverSize::None || (!shore && w.siteFor(tile).waterEdges != std::array<bool, 8>{})) {
+                w.siteFor(tile).river != RiverSize::None || w.siteFor(tile).waterEdges != std::array<bool, 8>{}) {
                 continue;
             }
             const int64_t many = static_cast<int64_t>(f.goods.size());
@@ -553,9 +553,6 @@ TEST_CASE("Convoys: robbers come for it, and its people fight on the colony's si
 
 TEST_CASE("Convoys: robbers who can't catch a truck go home") {
     ConvoyScene scene = convoyScene("Spacer");
-    if (scene.sim == nullptr) {
-        scene = convoyScene("Spacer", false, false, true);  // every load of theirs goes along the coast on this world
-    }
     CONVOY_NEED(scene.sim != nullptr);
     Sim& sim = *scene.sim;
     const uint32_t id = convoyBring(scene);

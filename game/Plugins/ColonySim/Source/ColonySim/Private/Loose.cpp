@@ -13,6 +13,8 @@ namespace {
 constexpr float kG = 9.81f;
 constexpr float kFullStep = 1.0f / 120.0f;
 constexpr int kMostSteps = 24;        // in one frame: slower than that it runs slow, never wild
+constexpr int kFirstCorners = 14;      // of a hull, found by direction; the rest go where the model still sticks out of it
+constexpr float kSticksOut = 0.003f;  // metres it may
 constexpr float kSlop = 0.0015f;      // metres two things may sink into each other before they are pushed apart
 constexpr float kQuietSpeed = 0.08f;  // metres a second
 constexpr float kQuietSpin = 0.8f;    // radians a second
@@ -105,7 +107,7 @@ std::vector<V3> standOut(const V3* points, size_t count) {
         for (const V3& k : kept) {
             if (dot(k - p, k - p) < close * close) return;
         }
-        if (static_cast<int>(kept.size()) < kMaxCorners) kept.push_back(p);
+        if (static_cast<int>(kept.size()) < kFirstCorners) kept.push_back(p);
     };
     const auto farthest = [points, count](const V3& way) {
         size_t best = 0;
@@ -414,10 +416,56 @@ static void weighHull(Shape& s, const V3* own) {
     s.inner = std::clamp(s.inner, 0.0f, s.reach);
 }
 
+namespace {
+
+// What still sticks out through its flat sides becomes corners too, the farthest first: a cheek or a knuckle between two corners
+// would lie in the ground.
+void closeIn(Shape& s, const V3* points, size_t count) {
+    constexpr size_t kEach = 5;
+    constexpr int kRounds = 7;
+    const size_t room = static_cast<size_t>(kMaxCorners);
+    std::vector<size_t> outside(count);  // what is in once stays in: the hull only grows
+    for (size_t i = 0; i < count; ++i) outside[i] = i;
+    for (int round = 0; round < kRounds && s.corners.size() < room; ++round) {
+        std::vector<std::pair<float, size_t>> out;
+        for (const Shape::Face& f : s.faces) {
+            float most = kSticksOut;
+            size_t best = count;
+            for (const size_t i : outside) {
+                const float d = dot(f.out, points[i]) - f.at;
+                if (d > most) {
+                    most = d;
+                    best = i;
+                }
+            }
+            if (best < count) out.emplace_back(most, best);
+        }
+        if (out.empty()) return;
+        outside.erase(std::remove_if(outside.begin(), outside.end(), [&](size_t i) {
+            return std::none_of(s.faces.begin(), s.faces.end(), [&](const Shape::Face& f) { return dot(f.out, points[i]) - f.at > kSticksOut; });
+        }), outside.end());
+        std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+        // (One bump shows through several sides: once.)
+        std::vector<V3> added;
+        for (const auto& o : out) {
+            const V3 p = points[o.second];
+            const bool same = std::any_of(added.begin(), added.end(), [&](const V3& q) { return dot(q - p, q - p) < o.first * o.first * 9.0f; });
+            if (added.size() >= kEach || s.corners.size() + added.size() >= room) break;
+            if (same) continue;
+            added.push_back(p);
+        }
+        s.corners.insert(s.corners.end(), added.begin(), added.end());
+        sides(s.corners, s.faces);
+    }
+}
+
+}  // namespace
+
 Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_t indices) {
     Shape s;
     s.corners = standOut(points, count);
     sides(s.corners, s.faces);
+    closeIn(s, points, count);
     V3 in;
     for (const V3& p : s.corners) in += p * (1.0f / static_cast<float>(s.corners.size()));
     // The model's own weight, where its skin is closed: a hammer's hull is even, the hammer is not. An open one: its skin's middle.
@@ -522,6 +570,7 @@ Rules readRules(const DefDatabase& defs) {
         read("friction", s.friction);
         read("bounce", s.bounce);
         read("rolls", s.rolls);
+        read("grips", s.grips);
         read("density", s.density);
         read("squash", s.squash);
         read("wobbleHz", s.wobbleHz);
@@ -555,6 +604,26 @@ Rules readRules(const DefDatabase& defs) {
         kind.twist = static_cast<float>(def->number((base + "twist").c_str(), 15.0)) * 0.01745329f;
         for (size_t k = 0; k < def->count((base + "words").c_str()); ++k) kind.words.push_back(def->textAt((base + "words").c_str(), k));
         r.joints.push_back(std::move(kind));
+    }
+    for (size_t i = 0; i < def->count("hangs"); ++i) {
+        const std::string base = "hangs." + std::to_string(i) + ".";
+        HangKind kind;
+        kind.name = def->text((base + "name").c_str(), "");
+        kind.on = def->text((base + "on").c_str(), "");
+        for (size_t w = 0; w < def->count((base + "ways").c_str()); ++w) {
+            const std::string at = base + "ways." + std::to_string(w) + ".";
+            HangKind::Way way;
+            const auto part = [def, &at](const char* name, float& to) { to = static_cast<float>(def->number((at + name).c_str(), static_cast<double>(to))); };
+            for (size_t k = 0; k < def->count((at + "words").c_str()); ++k) way.words.push_back(def->textAt((at + "words").c_str(), k));
+            part("low", way.low);
+            part("high", way.high);
+            part("rest", way.rest);
+            part("hold", way.hold);
+            part("fade", way.fade);
+            part("needs", way.needs);
+            kind.ways.push_back(std::move(way));
+        }
+        r.hangs.push_back(std::move(kind));
     }
     return r;
 }
@@ -670,6 +739,16 @@ struct LooseWorld::Body {
     V3 soft{0.0f, 0.0f, 1.0f};
     float give = 0.0f, giveSpeed = 0.0f;
     V3 flop, flopSpeed;
+    // What hangs on it, and how each of its ways stands and swings now.
+    struct Hung {
+        Hang hang;
+        std::vector<float> on, speed;
+        V3 rootSpeed, rootAt;
+    };
+    std::vector<Hung> hung;
+    bool swinging = false;  // it lies still, what hangs on it does not yet
+    float hungStill = 0.0f, hungFor = 0.0f;
+    V3 spinWas;
     float struck = 0.0f;
     V3 struckAt;
     uint64_t since = 0;    // when it was last knocked, for what is forgotten first
@@ -1204,6 +1283,150 @@ void LooseWorld::soften(Body& body, float seconds) const {
     }
 }
 
+void LooseWorld::hang(Id id, std::vector<Hang> hangs) {
+    Body* first = find(id);
+    if (first == nullptr) return;
+    const size_t parts = first->whole ? first->whole->parts.size() : 1;
+    // All on one part each: a tongue goes where its jaw is.
+    for (size_t i = 0; i < hangs.size(); ++i) {
+        Hang& h = hangs[i];
+        h.on = h.on >= 0 && h.on < static_cast<int>(i) ? h.on : -1;
+        h.part = h.on >= 0 ? hangs[static_cast<size_t>(h.on)].part : std::clamp(h.part, 0, static_cast<int>(parts) - 1);
+    }
+    for (size_t p = 0; p < parts; ++p) {
+        Body& body = first->whole ? *first->whole->parts[p] : *first;
+        body.hung.clear();
+        for (const Hang& h : hangs) {
+            // (Every part knows them all by their numbers, and moves its own.)
+            Body::Hung one;
+            one.hang = h;
+            for (const Hang::Way& w : h.ways) one.on.push_back(std::clamp(w.kind.rest, w.kind.low, w.kind.high));
+            one.speed.assign(h.ways.size(), 0.0f);
+            one.rootSpeed = body.pointSpeed(body.at + turn(body.turned, h.tip - body.shape->centre));
+            one.rootAt = body.at + turn(body.turned, h.tip - body.shape->centre);
+            body.hung.push_back(std::move(one));
+        }
+        body.spinWas = body.spin;
+        body.swinging = !body.hung.empty();
+    }
+}
+
+bool LooseWorld::hung(Id id, size_t which, size_t way, float& on) const {
+    const Body* body = find(id);
+    if (body == nullptr || which >= body->hung.size()) return false;
+    if (body->whole) body = body->whole->parts[static_cast<size_t>(body->hung[which].hang.part)];
+    const Body::Hung& one = body->hung[which];
+    if (way >= one.on.size()) return false;
+    on = one.on[way];
+    return true;
+}
+
+// Each way is a pendulum of its own along the line it takes the tip: pulled by gravity less what the thing itself does (so in a free
+// fall nothing hangs), jerked on by every knock, held back by its own flesh, and stopped by the ground.
+void LooseWorld::swing(Body& body, float seconds) const {
+    const V3 turned = body.spin - body.spinWas;
+    body.spinWas = body.spin;
+    const int steps = std::clamp(static_cast<int>(std::ceil(seconds * 120.0f)), 1, 12);
+    const float h = std::min(seconds, 0.1f) / static_cast<float>(steps);
+    const V3 spin = unturn(body.turned, body.spin);
+    const V3 up = unturn(body.turned, body.groundUp);
+    const V3 lies = body.at - body.lookedAt;
+    // The ground was measured under where it was last looked at.
+    const float ground = body.looked ? body.groundZ - (lies.x * body.groundUp.x + lies.y * body.groundUp.y) / std::max(body.groundUp.z, 0.2f)
+                                     : place_.ground(body.at.x, body.at.y, body.at.z);
+    const float high = (body.at.z - ground) * body.groundUp.z;
+    float busy = 0.0f;
+    // What still quivers a while after the thing itself lies dies away faster and faster, and then it is over.
+    body.hungFor = body.how == How::Rest ? body.hungFor + seconds : 0.0f;
+    const float tired = 1.0f + 3.0f * body.hungFor * body.hungFor;
+    const auto tipOf = [&body](const Body::Hung& one) {
+        V3 tip = one.hang.tip - body.shape->centre;
+        for (size_t w = 0; w < one.on.size(); ++w) tip += one.hang.ways[w].moves * one.on[w];
+        if (one.hang.on >= 0) tip += one.hang.carried * body.hung[static_cast<size_t>(one.hang.on)].on[0];
+        return tip;
+    };
+    // How far the deepest of it is under the ground, and where its first way takes that point.
+    const auto deepOf = [high, &up, &tipOf, &body](const Body::Hung& one, V3* moves = nullptr) {
+        float deep = 0.002f - (high + dot(tipOf(one), up));
+        for (const auto& edge : one.hang.edges) {
+            const float d = 0.002f - (high + dot(edge[0] - body.shape->centre + edge[1] * one.on[0], up));
+            if (d <= deep) continue;
+            deep = d;
+            if (moves != nullptr) *moves = edge[1];
+        }
+        return deep;
+    };
+    for (size_t i = 0; i < body.hung.size(); ++i) {
+        Body::Hung& one = body.hung[i];
+        if (one.hang.part != body.part) continue;
+        const std::vector<float> was = one.on;
+        const V3 root = one.hang.tip - body.shape->centre;
+        const V3 rootAt = body.at + turn(body.turned, root);
+        // (On a flight worked out whole nothing keeps its speed: from where it was.)
+        const V3 now = body.how == How::Arc ? (rootAt - one.rootAt) * (1.0f / seconds) : body.pointSpeed(rootAt);
+        one.rootAt = rootAt;
+        // What it feels: how its root's speed changed, less a fall's.
+        const V3 jerk = most(unturn(body.turned, (now - one.rootSpeed) * -1.0f - V3{0.0f, 0.0f, kG * seconds}), 7.0f);
+        const V3 lag = cross(unturn(body.turned, turned) * -1.0f, root) * 0.35f;
+        one.rootSpeed = now;
+        for (int step = 0; step < steps; ++step) {
+            const V3 flung = cross(cross(spin, root), spin);
+            for (size_t w = 0; w < one.on.size(); ++w) {
+                const Hang::Way& way = one.hang.ways[w];
+                const float far = std::max(dot(way.moves, way.moves), 1e-6f);
+                const float omega = 6.2831853f * way.kind.hold;
+                float& on = one.on[w];
+                float& speed = one.speed[w];
+                speed += dot((jerk + lag) * (1.0f / static_cast<float>(steps)) + flung * h, way.moves) / far;
+                speed = (speed + omega * omega * (way.kind.rest - on) * h) / (1.0f + 2.0f * way.kind.fade * tired * h);
+                speed = std::clamp(speed, -30.0f, 30.0f);
+                on += speed * h;
+                if (on < way.kind.low || on > way.kind.high) {
+                    // Against its end: flesh doesn't bounce much.
+                    on = std::clamp(on, way.kind.low, way.kind.high);
+                    speed *= -0.15f;
+                }
+            }
+            // Its tip on the ground, not in it: back along the ways that lift it.
+            for (int again = 0; again < 2; ++again) {
+                V3 first = one.hang.ways[0].moves;
+                const float deep = deepOf(one, &first);
+                if (deep <= 0.0f) break;
+                const auto lifts = [&](size_t w) { return dot(w == 0 ? first : one.hang.ways[w].moves, up); };
+                float all = 0.0f;
+                for (size_t w = 0; w < one.on.size(); ++w) all += lifts(w) * lifts(w);
+                if (all < 1e-8f) break;
+                for (size_t w = 0; w < one.on.size(); ++w) {
+                    const Hang::Way& way = one.hang.ways[w];
+                    const float lift = lifts(w);
+                    one.on[w] = std::clamp(one.on[w] + deep * lift / all, way.kind.low, way.kind.high);
+                    if (one.speed[w] * lift < 0.0f) one.speed[w] = 0.0f;
+                }
+            }
+            // Between the teeth: they stand open for it, or it goes back.
+            if (one.hang.on >= 0) {
+                Body::Hung& under = body.hung[static_cast<size_t>(one.hang.on)];
+                float needs = 0.0f;
+                for (size_t w = 0; w < one.on.size(); ++w) needs += std::max(one.on[w], 0.0f) * one.hang.ways[w].kind.needs;
+                if (needs > under.on[0]) {
+                    const float stood = under.on[0];
+                    under.on[0] = needs;
+                    if (deepOf(under) > 0.0f) {
+                        under.on[0] = stood;
+                        for (size_t w = 0; w < one.on.size(); ++w) {
+                            const HangKind::Way& kind = one.hang.ways[w].kind;
+                            if (kind.needs > 0.0f && one.on[w] > 0.0f) one.on[w] = std::max(one.on[w] * std::max(stood, 0.0f) / needs, kind.low);
+                        }
+                    }
+                }
+            }
+        }
+        for (size_t w = 0; w < one.on.size(); ++w) busy = std::max(busy, std::fabs(one.on[w] - was[w]) / seconds);
+    }
+    body.hungStill = busy > 0.05f ? 0.0f : body.hungStill + seconds;
+    body.swinging = body.hungStill < 0.3f && body.hungFor < 3.0f;
+}
+
 void LooseWorld::look(Body& body) const {
     const float step = std::max(0.06f, body.shape->reach * 0.35f);
     if (body.looked && dot(body.at - body.lookedAt, body.at - body.lookedAt) < step * step) return;
@@ -1486,7 +1709,15 @@ void LooseWorld::advance(const std::vector<Body*>& live, const std::vector<Pushe
         }
         b->spin = most(b->spin, 40.0f);
         b->speed = most(b->speed, rules_.maxSpeed * 1.5f);
-        if (b->grounded || b->leaning) b->spin = b->spin * std::max(0.0f, 1.0f - stuff.rolls * h);
+        if (b->grounded || b->leaning) {
+            b->spin = b->spin * std::max(0.0f, 1.0f - stuff.rolls * h);
+            // The flat it presses into itself holds against rolling, the same however slow it goes.
+            const float turning = length(b->spin);
+            if (stuff.grips > 0.0f && turning > 1e-5f) {
+                const float held = 2.5f * kG * stuff.grips * h / std::max(b->shape->reach, 0.02f);
+                b->spin = b->spin * std::max(0.0f, 1.0f - held / turning);
+            }
+        }
         b->at += b->speed * h + b->shift;
         b->turned = turnedBy(b->turned, b->spin * h);
         b->flown += h;
@@ -2040,6 +2271,12 @@ void LooseWorld::step(float seconds, const std::vector<Pusher>& pushers) {
         }
         if (b->how != How::Rest) {
             soften(*b, seconds);
+            b->swinging = !b->hung.empty();
+            b->hungStill = 0.0f;
+            awake.push_back(b->id);
+        }
+        if (b->swinging) {
+            swing(*b, seconds);
             awake.push_back(b->id);
         }
     }

@@ -20,3 +20,6 @@ game/Content/Rim3D/Sounds/**/*.wav -filter -diff -merge binary
 
 # Ideas lists: threads only add lines, so a merge keeps both sides (the PC queue merges PRs locally)
 BACKLOG.md merge=union
+
+# The spells' simulated gas (tools/spellfx/gas.cpp)
+*.gas binary

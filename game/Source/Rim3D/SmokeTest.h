@@ -62,6 +62,7 @@ namespace colony { class Map; }
  * feasts (2026-12-24: every button of the Feasts page while paused, then a feast with poles, bunting, lanterns and plates).
  * scenes (2026-12-24: the story scenes' player, whatever scene there is: it starts, waits under the menu, is skipped, ends).
  * insectlair (2026-12-24: the great lair drawn whole, looked into from above, dug and broken, and the ground back).
+ * rest (2026-12-24: a harpy, a lizard-kin and a panther-kin on a chair, an armchair and a stool, then in bed).
  * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
@@ -101,6 +102,11 @@ private:
 		/** Optional: the warmup lasts until this is true, for at most kReadyWait more real seconds (then Verify says what
 		 *  is missing). For something made some frames later, such as a picture. */
 		TFunction<bool()> Ready;
+		/** The no-pop rule (docs/design/body-motion.md, sneed 2026-12-14: "fluid motion, no resets ... make a rule that
+		 *  forces this"): every frame of the measuring, the controlled colonist's drawn hips, head and feet are checked
+		 *  for a one-frame pop (FSmokePopMeter::Allowed), in every smoke test; a pop fails the phase. A phase that moves
+		 *  the body on purpose (a test teleport, a ragdoll shot) turns it off with the reason in PopGuardOff. */
+		FString PopGuardOff;
 	};
 	static constexpr double kReadyWait = 60.0;
 
@@ -166,6 +172,7 @@ private:
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildProfilePhases();      // SmokeTestProfile.cpp
 	void BuildMindPhases();         // SmokeTestMind.cpp
+	void BuildSpellsPhases();       // SmokeTestSpells.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp
@@ -206,6 +213,7 @@ private:
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildRestPhases();         // SmokeTestRest.cpp (wings and tails out of the way on seats and in beds, docs/design/wings-tails-rest.md)
 	void BuildFlightPhases();       // SmokeTestFlight.cpp (harpies in the air and their nests, docs/design/flight.md)
 	void BuildGliderPhases();       // SmokeTestGliders.cpp (gliders, parachutes and paratroopers, docs/design/gliders.md)
 	void BuildSkyRocksPhases();     // SmokeTestSkyRocks.cpp (floating rocks over the tropics, docs/design/sky-rocks.md)
@@ -217,6 +225,10 @@ private:
 	void FinishPhase();
 	void WriteResultsAndQuit();
 	void Fail(const FString& Message);
+	/** A break of a rule about how fluid a body moves (the no-pop rule) that no run on the PC has passed yet: written down as
+	 *  "NO-POP CHECK" with its numbers, and a fail only with Smoke.PopsFail 1. Turn that on once every smoke's numbers are
+	 *  known and good. What never moved, landed or got up is Fail's. */
+	void FailFluid(const FString& Message);
 
 	/** Smoke switches (docs/setup/smoke-switches.md): on/off switches for the slow-frame allowances and the battle fps
 	 *  compare, read once per run from %LOCALAPPDATA%\\Rim3D\\SmokeSwitches.json (every copy on the PC shares it). A
@@ -269,6 +281,15 @@ private:
 	TArray<TSharedPtr<FJsonValue>> Results;
 	/** Extra numbers a phase's Verify reports; written into that phase's result, then cleared. */
 	TMap<FString, double> PhaseNumbers;
+	/** The no-pop rule's meter for the controlled colonist (FPhase::PopGuardOff), per phase. */
+	TSharedPtr<struct FSmokePopMeter> PopGuard;
+	TSharedPtr<struct FSmokeReactionMeter> ReactionMeter;
+	FVector PopGuardActorLast = FVector::ZeroVector;
+	/** The frame before's length: a smoke ticks before the frame's pose is made, so the step it reads was made in that one. */
+	float PopGuardLastDelta = 0.0f;
+	bool bPopGuardActorKnown = false;
+	void PopGuardFrame(float DeltaTime);
+	void PopGuardVerify();
 	TArray<FString> Notes;
 	TArray<FString> Errors;
 	double StartSeconds = 0.0;

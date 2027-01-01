@@ -69,7 +69,7 @@ enum class EventType : uint8_t {
     TalentMoveUsed,  // she used a talent move: `def` the Talents def, `amount` its reach in metres (0 for none), `count` steps it lasts
     AnimalMated,     // a male mated with a female (docs/design/breeding.md)
     AnimalBorn,      // a tame animal was born to a mother, or hatched
-    EggLaid,         // a hen laid an egg
+    EggLaid,         // a hen, or a woman of a race that does, laid an egg
     EggHatched,      // a fertilized egg hatched into a young animal
     AnimalGathered,  // a colonist milked or sheared an animal
     TrapSprung,      // a pawn set off a trap (docs/design/defense.md)
@@ -315,6 +315,13 @@ enum class EventType : uint8_t {
                      // still), `part` what it is made of (FlungStuff)
     ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
                      // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
+    ShieldShoved,  // `thing` leans its raised shield into `target` and drives it back: once when they meet, not again while they stay pressed
+    Spell,           // a spell at work (docs/design/abilities.md "Spells"): `thing` who, `def` the ability, (x, y, z) where, `message` "cast" (`amount`
+                     // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
+                     // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "blast" (icy wind goes, `amount` its reach), "out" (thought better of it) or "broken" (concentration
+                     // lost). Freezing (Frost.h): "frozen", "shatter" (harm broke the ice, `amount` of it, `thing` whose blow) and "thaw", all with
+                     // `target` and `def` what is in the ice
+    EggStrain,  // `thing` bears down on an egg at `cell`, for the `amount`th time (docs/design/egg-laying.md)
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -487,7 +494,8 @@ struct Event {
     // `thing` and `def`; `target` the pawn struck (or the one aimed at if none was), `hit` Pawn, Armor
     // (deflected), Building or None, `part` and `amount` as for ProjectileHit, (x, y, z) where the
     // strike ended. Health events follow a hit. MeleeSwing `count`: 1 a heavy blow, 2 an execution (sneed 2026-12-01),
-    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off).
+    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off), 4: a critical blow (a riposte, a backstab, a
+    // stab at one on the ground) or one that downed or killed whom it struck.
     // RaidArrived: `squad` its id, `message` the Factions def, `count` its pawns, `amount` its raid
     // points, `cell` where it walked in. SquadChanged: `squad`, `message` the new state ("Advance",
     // "Hold", "FallBack", "Rout", or "gave up" for a rout because time ran out), `count` its pawns.

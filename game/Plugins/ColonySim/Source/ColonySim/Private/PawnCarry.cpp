@@ -55,6 +55,14 @@ PawnCarryRules pawnCarryRulesFrom(const DefDatabase& defs) {
     num("reachM", r.reachM);
     num("bedReachM", r.bedReachM);
     num("moveFactor", r.moveFactor);
+    r.frontRescue = def->flag("frontRescue", r.frontRescue);
+    r.frontInDanger = def->flag("frontInDanger", r.frontInDanger);
+    r.frontCapture = def->flag("frontCapture", r.frontCapture);
+    r.frontPlayer = def->flag("frontPlayer", r.frontPlayer);
+    num("frontLiftSeconds", r.frontLiftSeconds);
+    num("frontLaySeconds", r.frontLaySeconds);
+    r.frontLiftSeconds = std::clamp(r.frontLiftSeconds, 0.1f, 10.0f);
+    r.frontLaySeconds = std::clamp(r.frontLaySeconds, 0.1f, 10.0f);
     r.liftSeconds = std::clamp(r.liftSeconds, 0.1f, 10.0f);
     r.laySeconds = std::clamp(r.laySeconds, 0.1f, 10.0f);
     r.moveFactor = std::clamp(r.moveFactor, 0.05f, 1.0f);
@@ -63,8 +71,8 @@ PawnCarryRules pawnCarryRulesFrom(const DefDatabase& defs) {
 
 PawnCarrier::PawnCarrier(Things& things, HealthSystem& health, JobSystem& jobs) : things_(things), health_(health), jobs_(jobs) {}
 
-int PawnCarrier::liftSteps() const { return pawnCarrySteps(rules_.liftSeconds); }
-int PawnCarrier::laySteps() const { return pawnCarrySteps(rules_.laySeconds); }
+int PawnCarrier::liftSteps(bool front) const { return pawnCarrySteps(front ? rules_.frontLiftSeconds : rules_.liftSeconds); }
+int PawnCarrier::laySteps(bool front) const { return pawnCarrySteps(front ? rules_.frontLaySeconds : rules_.laySeconds); }
 
 bool PawnCarrier::canCarry(Entity pawn, Entity target, std::string& error) const {
     const entt::registry& reg = things_.registry();
@@ -201,7 +209,7 @@ bool PawnCarrier::pickUp(Entity pawn, Entity target, std::string& error) {
     HandCarry c;
     c.carried = target;
     c.phase = CarryPhase::Lift;
-    c.left = liftSteps();
+    c.left = liftSteps(rules_.frontPlayer);
     reg.emplace_or_replace<HandCarry>(pawn, c);
     reg.emplace_or_replace<HandCarried>(target, HandCarried{pawn});
     return true;
@@ -256,7 +264,7 @@ bool PawnCarrier::putDown(Entity pawn, std::string& error) {
     c->bed = bed;
     c->cell = bed != kNoEntity ? slot : cellOf(reg.get<Position>(pawn));
     c->phase = CarryPhase::Lay;
-    c->left = laySteps();
+    c->left = laySteps(rules_.frontPlayer);
     if (Mover* own = reg.try_get<Mover>(pawn)) {
         own->vx = 0.0f;
         own->vy = 0.0f;
@@ -305,10 +313,11 @@ CarryView PawnCarrier::view(Entity pawn) const {
         return v;
     }
     v.phase = c->phase;
+    v.front = rules_.frontPlayer;
     if (c->phase == CarryPhase::Carry) {
         v.share = 1.0f;
     } else {
-        const int total = c->phase == CarryPhase::Lift ? liftSteps() : laySteps();
+        const int total = c->phase == CarryPhase::Lift ? liftSteps(rules_.frontPlayer) : laySteps(rules_.frontPlayer);
         v.share = std::clamp(1.0f - static_cast<float>(c->left) / static_cast<float>(total), 0.0f, 1.0f);
     }
     if (c->phase == CarryPhase::Lay) {

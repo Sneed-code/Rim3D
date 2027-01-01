@@ -467,6 +467,7 @@ const char* eventTypeName(EventType type) {
         case EventType::BodyImpact: return "BodyImpact";
         case EventType::Mind: return "Mind";
         case EventType::ThingImpact: return "ThingImpact";
+        case EventType::Spell: return "Spell";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";
@@ -529,6 +530,7 @@ const char* eventTypeName(EventType type) {
         case EventType::AnimalMated: return "AnimalMated";
         case EventType::AnimalBorn: return "AnimalBorn";
         case EventType::EggLaid: return "EggLaid";
+        case EventType::EggStrain: return "EggStrain";
         case EventType::EggHatched: return "EggHatched";
         case EventType::AnimalGathered: return "AnimalGathered";
         case EventType::TrapSprung: return "TrapSprung";
@@ -652,6 +654,7 @@ const char* eventTypeName(EventType type) {
         case EventType::MoundNews: return "MoundNews";
         case EventType::WildlifeNews: return "WildlifeNews";
         case EventType::ConvoyNews: return "ConvoyNews";
+        case EventType::ShieldShoved: return "ShieldShoved";
     }
     return "?";
 }

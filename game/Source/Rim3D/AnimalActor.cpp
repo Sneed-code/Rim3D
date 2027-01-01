@@ -32,6 +32,7 @@
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
+#include "FrostSubsystem.h"
 #include "LooseSubsystem.h"
 #include "GoreGibActor.h"
 #include "GoreCutShapes.h"
@@ -426,6 +427,19 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	FVector Location;
 	if (!Bridge.GetBlendedLocation(Thing, Location))
 	{
+		return;
+	}
+	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
+	// enough. Their clips stand still too, so they go on from there when it breaks.
+	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
+	const bool bIced = Frost && Frost->IsStiff(Thing) && bPlaced && !Now.dead && !Now.downed && !bCarcass && !bWreckRagdoll;
+	if (bIced != IceHold.bOn)
+	{
+		IceHold.Set(*this, bIced, GetActorLocation() - Location);
+	}
+	if (bIced)
+	{
+		SetActorLocation(Location + IceHold.Off);
 		return;
 	}
 	const bool bTeleported = !bPlaced || FVector::Dist(Location, GetActorLocation()) > AnimalTeleportDistance;

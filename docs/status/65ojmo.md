@@ -16,10 +16,21 @@ Branch on top of `claude/project-thread-mks6fz-bodies` (49b91b59); no PR until t
 - **Third pass** (sneed: "its kinda low res and clean cut", "pelvis is preserved", "edges of clothes are sharp ... frayed torn"): clothes tear by material
   (cloth, knit, leather, armour) on bursts and lost limbs; organs and guts got per-pixel detail; hips stay one heavy piece on all 12 bodies measured.
   **Fixed a build stopper** in the second pass (5157a0ad): `GoreSliceTorso` used an undeclared `Up`.
+- **Fourth pass** (2026-12-25, sneed: "buteos, serptentrix etc ... both have gore etc same deal"): now on top of `claude/project-thread-4b78f7`. Scales, snake head,
+  tail and both kinds of wing follow the shared rules already. New for all winged races: a hurt wing shows it (holes and rips in leather, gaps shot in feathers), and
+  mends ([flight.md](../design/flight.md), "A hurt wing"). Checked with the remade
+  Serpentrix head. Fixed: a broken wing never mended once all other wounds had closed; severed kin heads were hollow (now cut with their neck).
+  Two CTest runs fail: `simrun_visit` ("the caravan never came home"; the same hash with this pass's sim change taken out) and `townplan_sound` (two PartyLine
+  size 3 towns have no room for a machine shop; this pass touches no town code).
+- **Fifth pass** (2026-12-25, sneed: "angled with a gap and doesn't rest on the ground ... mouth should be open ... with tongue"): the gap in the picture was a pose set by
+  hand, but the game had faults of its own: kin heads and big or slim builds were measured as a plain human, a wolf's fur and whiskers would have held its head up, the torn end wasn't
+  counted. All loose parts now lie on their real skin, on slopes too; jaw, tongue and ears hang and swing by one rule ([loose-things.md](../design/loose-things.md), "What hangs").
+  `gore` smoke (headoff) now fails on a shut jaw or a missing tongue and notes a head more than 2 cm above bare ground. **Look at:** a human, wolf-kin, Serpentrix and a real
+  animal's head up close: jaw, tongue, ears; a head on a slope; ten heads at once (frame rate).
 - **Checked:** pictures drawn in Blender with the game's own shader code and cut maths; `uecheck`, defs and tool tests. **Never compiled in Unreal.**
 - **Needs on the PC:** art steps `stumps-fit` (needs `assets/raw/kin`), makehuman-bodies, makehuman-garments, kin-art, harpy-art, blood-art; run them
   with the bodies group's own art run. Smokes: `gore`, `flight`, `clothes`.
-- **Look at first in Unreal:** a cut arm's stump up close (does the torn face sit on the skin collar, is the old wound hidden), a harpy losing a wing, the frame
+- **Look at first in Unreal:** a cut arm's stump up close (does the torn face sit on the skin collar, is the old wound hidden), a harpy losing a wing, a wing at half its hit points (holes, gaps), the frame
   rate with ten bursts at once, blood on a kin's face, a cut arm on a giant kin, a kin and a harpy burst by a blast (limp tail, wings), cost of the extra materials, a torn sleeve
   on a living pawn (does the cuff sit on the cloth), torn trousers and a leather or flak vest on a burst.
 - **Shared code touched:** `SkinBloodMaterial.h` (blood stays the top layer), `SeveredPieceActor`, `GoreTorso`, `GrimeSubsystem`, `mh_stumps.py`.

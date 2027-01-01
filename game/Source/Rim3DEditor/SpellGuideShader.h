@@ -9,7 +9,7 @@
  * floats, float2/3/4, and one function a line start, or it can't read it.
  *
  * Part 0 the way (P.x metres from the hand, P.y -1..1 across), 1 where it lands (P from -1 to 1), 2 round a person (the same).
- * Look 0 the mind, 1 fire, 2 storm. Colours are premultiplied: rgb is added, a is how much of what lies behind goes.
+ * Look 0 the mind, 1 fire, 2 storm, 3 a plain throw (grenades). Colours are premultiplied: rgb is added, a is how much of what lies behind goes.
  */
 inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"float Hash(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, float3(q.y, q.z, q.x) + 33.33); return frac((q.x + q.y) * q.z); }\n"
@@ -121,11 +121,27 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"  float glow = exp(-r * r * 5.0) * (0.10 + 0.5 * Charge * Charge) * round; c += blue * glow; cover += 0.28 * smoothstep(0.95, 0.2, r) * Cloud(p * 4.0 + 2.0);\n"
 	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.88, r);\n"
 	"}\n"
+	// A thing thrown by hand or lobbed from a gun, no magic in it: dashes of chalk along the way, rubbed thin here and there.
+	"float4 ThrowWay(float u, float v, float share, float T, float Charge) {\n"
+	"  float g = u * 2.1 - T * 0.9; float cell = floor(g); float x = frac(g); float along = smoothstep(0.02, 0.10, x) * smoothstep(0.64, 0.52, x);\n"
+	"  float grain = Soft(float2(u * 60.0, v * 5.0 + cell)); float rub = Soft(float2(u * 13.0, v * 2.0 + 7.0)); float w = max(0.21 - 0.05 * rub, Px * 1.2); float d = abs(v + 0.05 * (rub - 0.5)) / w;\n"
+	"  float core = smoothstep(1.0, 0.55, d) * along; float wear = lerp(1.0, 0.45 + 0.55 * smoothstep(0.18, 0.62, grain), saturate(1.2 - Px * 4.0)); float shade = smoothstep(2.9, 0.7, d) * smoothstep(0.0, 0.08, x) * smoothstep(0.70, 0.52, x);\n"
+	"  return float4(float3(1.0, 0.93, 0.80) * core * wear * 1.15, saturate(core * wear * 0.9 + shade * 0.38));\n"
+	"}\n"
+	// Where it goes off: a ring scuffed onto the ground as wide as the blast reaches, short strokes inward, a small cross in the middle.
+	"float4 ThrowSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float a = atan2(p.y, p.x) * 0.15915; float rub = Cloud(p * 6.0 + 3.0); float grain = Soft(p * 90.0); float wear = lerp(1.0, 0.35 + 0.65 * smoothstep(0.2, 0.65, grain), saturate(1.2 - Px * 60.0)) * lerp(0.6, 1.0, smoothstep(0.30, 0.55, rub));\n"
+	"  float w = max(0.017, Px * 0.8); float rim = smoothstep(w * 1.6, w * 0.6, abs(r - 0.90 - 0.012 * (rub - 0.47)));\n"
+	"  float turn = frac(a * 24.0 + T * 0.10) - 0.5; float stroke = smoothstep(max(0.013, Px * 0.7) * 1.5, max(0.013, Px * 0.7) * 0.5, abs(turn) * r * 0.2618) * smoothstep(0.77, 0.79, r) * smoothstep(0.86, 0.84, r) * round;\n"
+	"  float bar = max(0.012, Px * 0.7); float mid = max(smoothstep(bar * 1.5, bar * 0.5, abs(p.x)) * step(abs(p.y), 0.09), smoothstep(bar * 1.5, bar * 0.5, abs(p.y)) * step(abs(p.x), 0.09)) * round;\n"
+	"  float on = max(rim, max(stroke * 0.8, mid)) * wear; float dark = 0.30 * smoothstep(w * 6.0, w, abs(r - 0.90)) + 0.10 * smoothstep(0.90, 0.80, r) * (0.7 + 0.6 * rub) * round;\n"
+	"  return float4(float3(1.0, 0.93, 0.80) * on * 1.05, saturate(on * 0.85 + dark)) * smoothstep(1.0, 0.98, r);\n"
+	"}\n"
 	"float4 Draw(float Part, float Look, float2 P, float Share, float T, float Charge, float Reach, float Fade) {\n"
 	"  float4 o = float4(0.0, 0.0, 0.0, 0.0);\n"
-	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else { o = StormWay(P.x, v, Share, T, Charge); }\n"
+	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else if (Look < 2.5) { o = StormWay(P.x, v, Share, T, Charge); } else { o = ThrowWay(P.x, v, Share, T, Charge); }\n"
 	"    o *= smoothstep(1.0, 0.72, abs(v)) * smoothstep(0.0, 0.7, P.x) * lerp(0.55, 1.0, Share) * smoothstep(1.0, 0.93, Share + 0.05 * abs(v)); }\n"
-	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else { o = StormSeal(P, T, Charge, round); } }\n"
+	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else if (Look < 2.5) { o = StormSeal(P, T, Charge, round); } else { o = ThrowSeal(P, T, Charge, round); } }\n"
 	// Out of reach: the colour goes out of it and it gutters.
 	"  float grey = dot(o.xyz, float3(0.3, 0.5, 0.2)); float3 dead = grey * float3(1.0, 0.22, 0.16); o.xyz = lerp(dead * (0.45 + 0.3 * Soft(float2(T * 9.0, 1.0))), o.xyz, Reach);\n"
 	"  return o * Fade;\n"

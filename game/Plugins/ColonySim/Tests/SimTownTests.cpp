@@ -124,10 +124,9 @@ TEST_CASE("a town is stamped on the map: wall, buildings, beds, roads, fields an
         ++pawns;
         const Entity e = simTownEntity(r.pawn);
         CHECK(sim->things().spawned(e));
-        // Workers take real jobs (towns step 3); guards, the trader and the leader walk the brain's plan.
+        // Everybody takes real jobs (towns step 3), the guards, the trader and the leader their chores (TownLife.h).
         const bool worker = sim->things().registry().all_of<TownWorker, Worker>(e);
-        CHECK(worker == (sim->towns()->rules().roleWork.count(townRoleName(r.role)) != 0));
-        CHECK((worker || sim->things().registry().all_of<Fighter>(e)));
+        CHECK(worker);
         workers += worker ? 1 : 0;
     }
     CHECK(pawns == t.alive());
@@ -138,7 +137,7 @@ TEST_CASE("a town is stamped on the map: wall, buildings, beds, roads, fields an
     CHECK(static_cast<int>(v->members.size()) == t.alive());
 }
 
-TEST_CASE("town people walk to their plans; the trader sells from the town's stores") {
+TEST_CASE("town people are at work; the trader sells from the town's stores") {
     auto sim = simTownMap();
     uint32_t id = 0;
     std::string error;
@@ -148,20 +147,17 @@ TEST_CASE("town people walk to their plans; the trader sells from the town's sto
     }
     const Town& t = *sim->towns()->town(id);
     const entt::registry& reg = sim->things().registry();
-    int inPlace = 0, pawns = 0;
+    int busy = 0, pawns = 0;
     for (const TownResident& r : t.residents) {
         if (!r.alive || r.pawn == 0) continue;
         const Entity e = simTownEntity(r.pawn);
-        const Fighter* f = reg.try_get<Fighter>(e);
-        const TownSite* s = t.site(r.now.site);
-        if (f == nullptr || s == nullptr) continue;
         ++pawns;
         CHECK(r.shownActivity == r.now.activity);
-        const CellRect rect{t.mapX + s->x, t.mapY + s->y, s->w, s->h, 0};
-        inPlace += f->hasGoal && rect.contains(f->goal) ? 1 : 0;
+        CHECK(!reg.all_of<Fighter>(e));  // the guards too: they walk their posts (TownLife.h)
+        busy += reg.get<Worker>(e).job.type != JobType::None ? 1 : 0;
     }
-    CHECK(pawns >= 5);
-    CHECK(inPlace == pawns);  // each brain-run pawn heads into its plan's site
+    CHECK(pawns >= 20);
+    CHECK(busy * 10 >= pawns * 9);
 
     // The next hour the trader's stock is the town's spare goods; buying from it takes them out of the stores.
     while (sim->time().seconds % kSecondsPerHour != 0) sim->step();
@@ -278,6 +274,8 @@ TEST_CASE("town people do real jobs inside their town: cook, farm, haul, sleep i
     for (const Entity e : meals) sim->things().destroy(e);
     const uint64_t sownBefore = sim->farming().stats().sown + sim->farming().stats().harvested;
     std::set<JobType> seen;
+    // A guard's round goes along the outside of the wall too.
+    const CellRect around{area.minX - 2, area.minY - 2, area.sizeX + 4, area.sizeY + 4, 0};
     int samples = 0, inside = 0;
     for (int i = 0; i < 12 * kSecondsPerHour; ++i) {
         sim->step();
@@ -285,7 +283,7 @@ TEST_CASE("town people do real jobs inside their town: cook, farm, haul, sleep i
         for (const Entity e : workers) {
             if (!reg.valid(e) || !sim->things().spawned(e)) continue;
             ++samples;
-            inside += area.contains(cellOf(reg.get<Position>(e))) ? 1 : 0;
+            inside += around.contains(cellOf(reg.get<Position>(e))) ? 1 : 0;
             seen.insert(reg.get<Worker>(e).job.type);
         }
     }

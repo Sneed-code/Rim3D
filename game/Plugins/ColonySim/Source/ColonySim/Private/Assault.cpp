@@ -548,7 +548,7 @@ void Sim::stepAssault() {
 
     if (assault_.phase != AssaultPhase::UnderAttack) {
         // A settlement at war with the colony is under attack as soon as the colony's people stand on its map.
-        if (settlement != nullptr && settlement->phase == VisitPhase::Defending && ableColonists > 0) {
+        if (settlement != nullptr && settlement->phase == VisitPhase::Defending && ableColonists > 0 && !townUnaware(settlement->id)) {
             startAssault(*settlement, rules);
         }
         return;

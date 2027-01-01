@@ -22,6 +22,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -127,7 +128,9 @@ TEST_CASE("Souls: the rules come from the data, and the sword has a moveset") {
     const Entity swordsman = soulsTestPawn(*sim, 20.5f, 20.5f, "Melee_Gladius");
     const Entity spearman = soulsTestPawn(*sim, 24.5f, 20.5f, "Melee_Spear");
     CHECK(sim->melee().hasMoveset(swordsman));
-    CHECK_FALSE(sim->melee().hasMoveset(spearman));  // one weapon first (sneed): the rest swing as before, for stamina
+    CHECK(sim->melee().hasMoveset(spearman));  // its own string of thrusts since 2026-12-24
+    const Entity unarmed = soulsTestPawn(*sim, 28.5f, 20.5f, nullptr);
+    CHECK(sim->melee().hasMoveset(unarmed));  // bare fists too: jab, cross, hook
     CHECK(sim->melee().staminaShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseShare(swordsman) == doctest::Approx(1.0f));
     CHECK(sim->melee().poiseMax(swordsman) == doctest::Approx(r.personPoise));
@@ -502,6 +505,7 @@ TEST_CASE("Souls: a light press at a man reeling from a broken guard is a ripost
             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit") {
                 hit = true;
                 amount = e.amount;
+                CHECK(e.count == 4);  // told as a critical blow, for the roar that goes with it (docs/design/voices.md)
             }
         }
     }
@@ -915,10 +919,33 @@ TEST_CASE("Souls (tactical): the impale turns the victim to meet it, holds it st
     int hitAt = -1;
     int staggerAt = -1;
     int thrustHeld = 0;
+    std::unique_ptr<Sim> resumed;
     for (int s = 0; s < 120 && staggerAt < 0; ++s) {
         sim->step();
+        if (resumed) {
+            resumed->step();
+            CHECK(resumed->stateHash() == sim->stateHash());
+        }
         if (const BodyMotion* thrust = reg.try_get<BodyMotion>(hero); hitAt >= 0 && thrust != nullptr && thrust->clip.valid() && thrust->rate == 0.0f) {
             ++thrustHeld;  // the blade stays in while it stands on it
+            if (!resumed) {
+                SaveLoadResult result = loadSim(saveSim(*sim), soulsTestDefs());
+                SOULS_REQUIRE(result.sim != nullptr);
+                resumed = std::move(result.sim);
+                CHECK(resumed->stateHash() == sim->stateHash());
+            }
+            if (thrustHeld == 1) {
+                SaveLoadResult saved = loadSim(saveSim(*sim), soulsTestDefs());
+                SOULS_REQUIRE(saved.sim != nullptr);
+                CHECK(saved.sim->stateHash() == sim->stateHash());
+                const Position start = saved.sim->things().registry().get<Position>(foe);
+                saved.sim->stepMany(sim->melee().souls().impaleHoldSteps - 2);
+                const Position& held = saved.sim->things().registry().get<Position>(foe);
+                CHECK(held.x == doctest::Approx(start.x));
+                CHECK(held.y == doctest::Approx(start.y));
+                saved.sim->stepMany(3);
+                CHECK(saved.sim->combat().staggeredFor(foe) > 0);
+            }
         }
         for (const Event& e : sim->events()) {
             if (e.type == EventType::MeleeHit && e.thing == hero && e.message == "hit" && hitAt < 0) {
@@ -998,9 +1025,11 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
     float lastGap = 0.5f;
     float worstJump = 0.0f;
+    int shoves = 0;
     for (int s = 0; s < 40; ++s) {
         sim->submit(ShieldCommand{hero, true, true, 1.0f, 0.0f});
         sim->step();
+        for (const Event& e : sim->events()) shoves += e.type == EventType::ShieldShoved && e.thing == hero && e.target == foe ? 1 : 0;
         const Position& a = reg.get<Position>(hero);
         const Position& b = reg.get<Position>(foe);
         const float gap = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
@@ -1012,6 +1041,7 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     CHECK(lastGap >= sim->melee().souls().shieldRoom - 0.02f);
     CHECK(worstJump <= 2.0f * sim->melee().souls().shieldPushPerStep + 0.05f);  // plus the walkers' own step apart
     CHECK(sim->melee().shieldPushes() > 0);
+    CHECK(shoves == 1);  // told once for the whole push, for its grunt
     // Behind the shield bearer nothing is pushed.
     const Entity friendBehind = soulsTestPawn(*sim, reg.get<Position>(hero).x - 0.55f, 30.5f, nullptr);
     const float bx = reg.get<Position>(friendBehind).x;

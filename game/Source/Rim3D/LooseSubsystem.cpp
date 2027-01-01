@@ -36,6 +36,7 @@
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "ClothSubsystem.h"
 #include "IsmDiff.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -298,7 +299,15 @@ void ULooseSubsystem::Rebuild()
 		const colony::Thing* Standing = Sim->things().exists(Building) ? Sim->things().registry().try_get<colony::Thing>(Building) : nullptr;
 		return Standing && Sim->defs().get(Standing->def).has("visual.link");
 	};
-	Rule->setPlace(colony::loose::mapPlace(Sim->map(), Raise, Thin));
+	// A bed's bedding is what things lie on there, not the outline of its frame.
+	const TWeakObjectPtr<UBuildingSubsystem> Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
+	const auto Soft = [Buildings](colony::Entity Building, float X, float Y) -> float
+	{
+		float Top = 0.0f;
+		float Roof = 0.0f;
+		return Buildings.IsValid() && Buildings->GetBedding(Building, X, Y, 0.08f, Top, Roof) ? Top : -1.0f;
+	};
+	Rule->setPlace(colony::loose::mapPlace(Sim->map(), Raise, Thin, Soft));
 }
 
 colony::loose::V3 ULooseSubsystem::ToRule(const FVector& World) const
@@ -357,7 +366,7 @@ std::shared_ptr<const colony::loose::Shape> ULooseSubsystem::MeasureActor(const 
 	Thing.GetComponents(Drawn);
 	for (const UPrimitiveComponent* Part : Drawn)
 	{
-		if (!Part || !Part->IsVisible())
+		if (!Part || !Part->IsVisible() || Part->ComponentHasTag(HangsTag))
 		{
 			continue;
 		}
@@ -444,6 +453,21 @@ uint32 ULooseSubsystem::Take(AActor* Thing, colony::loose::Kind Kind, float Kg, 
 	return Id;
 }
 
+uint32 ULooseSubsystem::TakeShape(USceneComponent* Moves, const TArray<FVector>& PointsCm, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FVector& Spin)
+{
+	const std::shared_ptr<const colony::loose::Shape> Shape = Rule && Moves ? LooseMakeShape(PointsCm, TArray<uint32>()) : nullptr;
+	if (!Shape)
+	{
+		return 0;
+	}
+	const uint32 Id = AddBody(Shape, Kind, Kg, Moves->GetComponentTransform(), Moves);
+	if (Id != 0)
+	{
+		Rule->fling(Id, LooseVector(Velocity * 0.01), LooseVector(Spin));
+	}
+	return Id;
+}
+
 uint32 ULooseSubsystem::TakeJointed(AActor* Thing, const std::vector<colony::loose::Bone>& Bones, colony::loose::Kind Kind, float Kg, const FVector& Velocity,
 	const FRotator& Spin, TArray<int32>& OutPartOf)
 {
@@ -506,6 +530,22 @@ bool ULooseSubsystem::GetPartMove(uint32 Id, int32 Part, FTransform& Out) const
 	}
 	Out = Out.GetRelativeTransform(First);
 	return true;
+}
+
+const FName ULooseSubsystem::HangsTag(TEXT("LooseHangs"));
+
+void ULooseSubsystem::Hang(uint32 Id, const colony::loose::Hangs& What)
+{
+	if (Rule && !What.hangs.empty())
+	{
+		Rule->hang(Id, What.hangs);
+	}
+}
+
+float ULooseSubsystem::GetHung(uint32 Id, const std::array<int, 2>& Of, float Without) const
+{
+	float On = Without;
+	return Rule && Of[0] >= 0 && Rule->hung(Id, static_cast<size_t>(Of[0]), static_cast<size_t>(Of[1]), On) ? On : Without;
 }
 
 bool ULooseSubsystem::TakeLimp(USkeletalMeshComponent* Mesh, colony::loose::Kind Kind, float Kg, const FVector2D& Home)
@@ -988,6 +1028,28 @@ bool ULooseSubsystem::FlingItem(const colony::ThingView& View, const FVector& Ve
 	return true;
 }
 
+bool ULooseSubsystem::DropItem(const colony::ThingView& View, const FVector& From, const FVector& Velocity, const FVector& Spin)
+{
+	const FItem* Item = IsCurrent() ? TouchItem(View) : nullptr;
+	if (!Item)
+	{
+		return false;
+	}
+	const FVector At = (From - Origin) * 0.01;
+	for (const FItemPiece& Piece : Item->Pieces)
+	{
+		colony::loose::Pose Lies;
+		if (!Rule->pose(Piece.Id, Lies))
+		{
+			continue;
+		}
+		const FVector2D Side = FVector2D(At.X - Lies.at.x, At.Y - Lies.at.y).GetClampedToMaxSize(Rules.leash * 0.6f);
+		Rule->lift(Piece.Id, LooseVector(FVector(Side.X, Side.Y, FMath::Max(0.0, At.Z - Lies.at.z))));
+		Rule->fling(Piece.Id, LooseVector(Velocity * 0.01), LooseVector(Spin));
+	}
+	return true;
+}
+
 bool ULooseSubsystem::Shot(const FVector& From, const FVector& To, float Damage)
 {
 	const USimSubsystem* Source = Bridge.Get();
@@ -1443,7 +1505,17 @@ void ULooseSubsystem::Tick(float DeltaTime)
 	std::vector<colony::loose::Pusher> Pushers;
 	Pushers.swap(ExtraPushers);
 	Walkers(Snapshot, Pushers);
+	const size_t OnFoot = Pushers.size();
 	Vehicles(Snapshot, Pushers);
+	// Flags, awnings and clothes feel them go by too.
+	if (UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>())
+	{
+		for (size_t N = OnFoot; N < Pushers.size(); ++N)
+		{
+			const colony::loose::Pusher& Big = Pushers[N];
+			Cloth->Passing(ToWorld(Big.at), FVector(Big.speed.x, Big.speed.y, Big.speed.z) * 100.0, Big.facing, Big.half * 100.0f, Big.wide * 100.0f, Big.high * 100.0f);
+		}
+	}
 	Swings(Snapshot);
 	Rule->step(Seconds, Pushers);
 	Rule->moved([this](colony::loose::Id Id) { Follow(Id); });

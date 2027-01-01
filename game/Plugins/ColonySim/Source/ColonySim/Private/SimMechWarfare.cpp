@@ -163,7 +163,7 @@ void Sim::collapseShield(Entity pawn) {
     events_.push_back(e);
 }
 
-int Sim::empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction) {
+int Sim::empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet) {
     entt::registry& reg = things_->registry();
     const bool anyFaction = source == kNoEntity;  // a shell or grenade stuns every machine in reach, friend or foe
     std::vector<Entity> hit;
@@ -196,6 +196,9 @@ int Sim::empBurst(float x, float y, float z, int level, float radius, int stunSt
         Stunned& s = reg.get_or_emplace<Stunned>(e);
         s.stepsLeft = std::max(s.stepsLeft, stunSteps);
         collapseShield(e);
+    }
+    if (quiet) {
+        return static_cast<int>(hit.size());  // the lightning that did it is loud enough
     }
     Event ev;
     ev.type = EventType::EmpBlast;

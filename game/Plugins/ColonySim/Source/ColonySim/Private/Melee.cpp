@@ -492,7 +492,7 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
                 }
                 continue;
             }
-            if (named || (styled && set.moveset < 0)) {
+            if (named || ((styled || (person && ms.unarmed)) && set.moveset < 0)) {
                 set.moveset = static_cast<int>(i);
             }
         }
@@ -1946,7 +1946,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     }
     // As far as the aimed point and a little past it, but never further than the reach. The player's swing doesn't
     // step the body in (its feet are the player's), so its blow reaches as far as the clip's step would have taken it.
-    float strikeReach = reach(pawn);
+    // A blow struck with the arms well out lands further off than the weapon's plain reach (its room: melee-feet.md).
+    float strikeReach = std::max(reach(pawn), soulsBlowRoom(pawn, m) + souls_.idealInset);
     // A big body's arms start at its flank, not its middle (the breacher: engageDistance).
     strikeReach += std::max(0.0f, combat_.motion().bodyRadius(pawn) - combat_.motion().rules().bodyRadius);
     if (meleeFreeFeet(m)) {
@@ -2172,6 +2173,13 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         const Entity victim = hit.thing;
         const MeleePulledBlow pulled(health_, pulled_ && pulled_(pawn, victim));
         Melee* vm = reg.try_get<Melee>(victim);
+        const auto struckDown = [&](Entity who) {
+            return health_.tracks(who) && (reg.get<Health>(who).dead || reg.get<Health>(who).downed);
+        };
+        const auto struckDead = [&](Entity who) { return health_.tracks(who) && reg.get<Health>(who).dead; };
+        const bool wasDown = struckDown(victim);
+        const bool wasDead = struckDead(victim);
+        const auto felled = [&]() { return (!wasDown && struckDown(victim)) || (!wasDead && struckDead(victim)); };
         const Position& vp = reg.get<Position>(victim);
         const Posture& vpost = reg.get<Posture>(victim);
         const bool facing = vpost.facingX * (pos.x - vp.x) + vpost.facingY * (pos.y - vp.y) > 0.0f;
@@ -2225,6 +2233,9 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             health_.applyDamage(victim, tool->damageType, power, -1, rng);
             e.message = "hit";
             e.amount = power;
+            if (soulsCriticalKind(m.kind) || felled()) {
+                e.count = 4;
+            }
             ++hits_;
             combat_.noteHurt(victim, pawn);
             if (souls_.enabled) {
@@ -2256,6 +2267,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
                 e.amount = result.amount;
                 ++hits_;
             }
+            const size_t told = events_ != nullptr ? events_->size() : 0;
             if (events_ != nullptr) {
                 events_->push_back(e);
             }
@@ -2297,6 +2309,11 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
                 if (souls_.executeSevers && hit.part >= 0) {
                     health_.severAt(victim, hit.part);
                 }
+            }
+            // The event went out before the harm it did: now it is known whether the blow felled whom it struck.
+            if (events_ != nullptr && e.count == 0 && e.message == "hit" &&
+                (soulsCriticalKind(m.kind) || felled())) {
+                (*events_)[told].count = 4;
             }
             combat_.wearApparel(victim, result);
             if (!result.deflected && !corpse) {

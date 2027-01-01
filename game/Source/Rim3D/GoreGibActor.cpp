@@ -47,6 +47,15 @@ AGoreGibActor::AGoreGibActor()
 	SetRootComponent(Root);
 }
 
+void AGoreGibActor::SetSlack(TUniquePtr<FGoreSlack> InSlack)
+{
+	Slack = MoveTemp(InSlack);
+	if (Slack && Chunk)
+	{
+		Slack->Lay(*Chunk);
+	}
+}
+
 void AGoreGibActor::Throw(const FVector& InVelocity, const FRotator& InSpin, float InRadius, bool bInSplat)
 {
 	Velocity = InVelocity;
@@ -172,7 +181,15 @@ bool AGoreGibActor::FollowLoose()
 		}
 		if (!bAtRest)
 		{
+			if (Slack && Chunk)
+			{
+				Slack->Lay(*Chunk);
+			}
 			LooseId = Loose->Take(this, MadeOf, Kg, Velocity, Spin);
+			if (Slack && LooseId != 0)
+			{
+				Slack->Hang(*Loose, LooseId);
+			}
 		}
 		if (LooseId == 0)
 		{
@@ -195,7 +212,26 @@ bool AGoreGibActor::FollowLoose()
 		}
 	}
 	bAtRest = Loose->IsStill(LooseId);
+	if (Slack && Chunk)
+	{
+		Slack->Follow(*Loose, LooseId, *Chunk);
+	}
 	return true;
+}
+
+void AGoreGibActor::TickRag(float DeltaSeconds)
+{
+	const USimSubsystem* Source = Rag && GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector Metres = (GetActorLocation() - Source->GetWorldOrigin()) / 100.0;
+	const double Ground = Source->SimToWorld(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 0).Z;
+	if (!Rag->Tick(*this, DeltaSeconds, bAtRest, Ground))
+	{
+		Rag.Reset();
+	}
 }
 
 void AGoreGibActor::Tick(float DeltaSeconds)
@@ -221,6 +257,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 		SetActorScale3D(FVector(FMath::Max(Left, 0.01f)));
 		return;
 	}
+	TickRag(DeltaSeconds);
 	if (FollowLoose() || bAtRest)
 	{
 		return;

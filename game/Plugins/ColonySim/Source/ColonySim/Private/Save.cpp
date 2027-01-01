@@ -21,6 +21,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Bills.h"
+#include "ColonySim/EggLaying.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Colonist.h"
@@ -76,6 +77,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Wildlife.h"
 #include "ColonySim/Convoys.h"
@@ -116,7 +118,9 @@
 #include "ColonySim/Social.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -464,6 +468,7 @@ struct SaveApparel {
     Dressing dressing;
     bool hasBlocking = false;    // section version 4 on (docs/design/shields.md)
     Blocking blocking;
+    std::vector<ClothMark> marks;  // section version 6 on (docs/design/cloth.md)
 };
 
 // What the repair system keeps on an item: the repair mark, the upgrade part ordered fitted and the parts fitted, by
@@ -583,6 +588,7 @@ struct SaveEntity {
     std::optional<Thrown> thrown;           // section "thrown" (thrown-bodies.md)
     std::optional<Held> held;               // section "thrown"
     std::optional<Grab> grab;               // section "thrown"
+    std::optional<EggClock> eggClock;       // section "eggLaying" (egg-laying.md)
     std::optional<Flight> flight;           // section "flight" (flight.md)
     std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<CraftFare> fare;          // section "workFlights"
@@ -602,6 +608,8 @@ struct SaveEntity {
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
     std::optional<WeaponSwitch> weaponSwitch;   // section "weapons"
+    std::optional<HandsFree> handsFree;         // section "spells"
+    std::optional<GettingClear> gettingClear;   // section "spells"
     std::optional<Entity> offhand;              // section "weapons" 2 (dual wielding): Gear::offhand
     std::optional<std::vector<Entity>> inventory;  // section "inventory": Gear::inventory (docs/design/inventory.md)
     std::optional<Turret> turret;           // section "defense" (F11)
@@ -832,6 +840,7 @@ struct SaveData {
     bool insectLair = false;          // section "lair" (docs/design/insect-lair.md); older saves have none
     CellPos lairAt{-1, -1, 0};
     LairState lair;
+    std::string skyTown;               // section "skyTown": the town scene whose mountain island is part of this map (docs/design/sky-towns.md)
     MoundState mounds;                   // section "mounds" (docs/design/monsters.md)
     SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
@@ -894,6 +903,8 @@ struct SaveData {
     std::vector<std::pair<Entity, double>> powerWatts;  // section "powerWatts": what each generator gives and consumer draws now
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
+    SpellSystem::Saved spells;        // section "spells"
+    FrostSystem::Saved frost;         // section "frost"
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1354,7 +1365,7 @@ template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, AbilityCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AbilityAction::Drag), "the save file has a bad ability command");
+        ar.require(abilityActionOk(static_cast<int>(c.action)), "the save file has a bad ability command");
         ar.value("pawn", c.pawn);
         ar.text("key", c.key);
         ar.value("target", c.target);
@@ -2766,6 +2777,16 @@ void saveApparelPart(Ar& ar, SaveApparel& a) {
         ar.value("blockingHasDir", a.blocking.hasDir);
         ar.value("blockingDirX", a.blocking.dirX);
         ar.value("blockingDirY", a.blocking.dirY);
+    }
+    if (ar.sectionVersion() >= 6) {
+        ar.list("marks", a.marks, [&](ClothMark& m) {
+            ar.value("kind", m.kind);
+            ar.value("place", m.place);
+            ar.value("size", m.size);
+            ar.value("seed", m.seed);
+            ar.require(m.kind <= ClothMarkKind::Last && m.place <= ClothPlace::Last, "the save file has a bad mark on a garment");
+        });
+        ar.require(a.marks.size() <= kClothMarksMost, "the save file has too many marks on a garment");
     }
 }
 
@@ -5501,7 +5522,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("apparel", 5, [&] {
+    ar.section("apparel", 6, [&] {
         saveParts(ar, "apparel", e, &SaveEntity::apparel, [&](SaveApparel& a) { saveApparelPart(ar, a); });
         ar.value("nextOutfitId", d.nextOutfitId);
         ar.list("outfits", d.outfits, [&](OutfitPolicy& o) { saveOutfitPolicy(ar, o); });
@@ -6463,6 +6484,108 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad flung thing");
         });
     });
+    ar.section("frost", 1, [&] {  // what is in ice, and icy wind on its way (docs/design/abilities.md "Cone of cold")
+        const auto place = [&](const char* x, const char* y, const char* z, cold::Vec& v) {
+            ar.value(x, v.x);
+            ar.value(y, v.y);
+            ar.value(z, v.z);
+            ar.require(std::isfinite(v.x + v.y + v.z), "the save file has a bad blast of cold");
+        };
+        ar.list("frozen", d.frost.frozen, [&](Frozen& f) {
+            ar.value("thing", f.thing);
+            ar.value("dose", f.dose);
+            ar.value("stepsLeft", f.stepsLeft);
+            ar.value("stepsMost", f.stepsMost);
+            ar.value("wayX", f.wayX);
+            ar.value("wayY", f.wayY);
+            ar.value("wayZ", f.wayZ);
+            ar.value("x", f.x);
+            ar.value("y", f.y);
+            ar.value("z", f.z);
+            ar.value("health", f.health);
+            ar.value("seed", f.seed);
+            ar.value("pushed", f.pushed);
+            ar.require(std::isfinite(f.dose + f.wayX + f.wayY + f.wayZ + f.x + f.y + f.z + f.health) && f.stepsLeft >= 0 && f.stepsMost >= 0, "the save file has something badly frozen");
+        });
+        ar.list("blasts", d.frost.blasts, [&](FrostSystem::SavedBlast& b) {
+            ar.value("id", b.id);
+            ar.value("caster", b.caster);
+            ar.text("ability", b.ability);
+            ar.value("level", b.level);
+            ar.value("age", b.age);
+            ar.value("flung", b.flung);
+            ar.value("blowing", b.blowing);
+            place("mouthX", "mouthY", "mouthZ", b.mouth);
+            place("startX", "startY", "startZ", b.stream.start);
+            place("goesX", "goesY", "goesZ", b.stream.way);
+            ar.value("seed", b.stream.seed);
+            ar.value("seconds", b.stream.age);
+            ar.value("out", b.stream.out);
+            ar.value("stopped", b.stream.stopped);
+            ar.list("parcels", b.stream.parcels, [&](cold::Parcel& p) {
+                place("x", "y", "z", p.at);
+                place("vx", "vy", "vz", p.speed);
+                ar.value("cold", p.cold);
+                ar.value("gone", p.gone);
+                ar.value("knocks", p.knocks);
+                ar.value("last", p.last);
+            });
+            ar.require(b.level >= 0 && b.level < Map::kAllLevels && b.age >= 0 && b.stream.out >= 0 && std::isfinite(b.stream.age), "the save file has a bad blast of cold");
+        });
+        ar.value("nextBlast", d.frost.nextBlast);
+    });
+    ar.section("spells", 2, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
+        ar.list("casts", d.spells.casts, [&](SpellCast& c) {
+            ar.value("caster", c.caster);
+            ar.text("ability", c.ability);
+            ar.value("phase", c.phase);
+            ar.value("step", c.step);
+            ar.value("since", c.since);
+            ar.value("power", c.power);
+            ar.value("go", c.go);
+            ar.value("aimX", c.aimX);
+            ar.value("aimY", c.aimY);
+            ar.value("aimZ", c.aimZ);
+            ar.value("open", c.open);
+            ar.value("lock", c.lock);
+            ar.value("level", c.level);
+            ar.value("steady", c.steady);
+            ar.value("heldX", c.heldX);
+            ar.value("heldY", c.heldY);
+            ar.value("health", c.health);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("blast", c.blast);
+            }
+            ar.require(static_cast<int>(c.phase) <= static_cast<int>(SpellPhase::Throw) && c.power >= 0.0f && c.power <= 1.0f && c.level >= 0 && c.level < Map::kAllLevels &&
+                           std::isfinite(c.aimX + c.aimY + c.aimZ + c.heldX + c.heldY + c.health),
+                       "the save file has a bad spell");
+        });
+        ar.list("balls", d.spells.balls, [&](SpellBall& b) {
+            ar.value("id", b.id);
+            ar.value("caster", b.caster);
+            ar.text("ability", b.ability);
+            ar.value("power", b.power);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("vx", b.vx);
+            ar.value("vy", b.vy);
+            ar.value("vz", b.vz);
+            ar.value("level", b.level);
+            ar.value("age", b.age);
+            ar.require(b.power >= 0.0f && b.power <= 1.0f && b.level >= 0 && b.level < Map::kAllLevels && std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz),
+                       "the save file has a bad fireball");
+        });
+        ar.value("nextBall", d.spells.nextBall);
+        saveParts(ar, "hands", e, &SaveEntity::handsFree, [&](HandsFree& h) {
+            ar.value("weapon", h.weapon);
+            ar.value("putLeft", h.putLeft);
+            ar.value("putFrom", h.putFrom);
+            ar.value("keep", h.keep);
+            ar.require(h.putLeft >= 0 && h.keep >= 0, "the save file has bad free hands");
+        });
+        saveParts(ar, "clear", e, &SaveEntity::gettingClear, [&](GettingClear& g) { ar.value("stepsLeft", g.stepsLeft); });
+    });
     ar.section("burials", 1, [&] {  // graves, funerals, what to do with a body (docs/design/burials.md)
         const auto mourners = [&](std::vector<Mourner>& all) {
             ar.list("mourners", all, [&](Mourner& m) {
@@ -6653,7 +6776,15 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(c.keep) && c.keep >= 0.0f, "the save file has a bad pace");
         });
     });
-    ar.section("flight", 2, [&] {  // creatures on their own wings (docs/design/flight.md)
+    ar.section("eggLaying", 1, [&] {  // women who lay eggs (docs/design/egg-laying.md)
+        saveParts(ar, "eggClocks", e, &SaveEntity::eggClock, [&](EggClock& c) {
+            ar.value("laidAt", c.laidAt);
+            ar.value("wokeAt", c.wokeAt);
+            ar.value("tryAt", c.tryAt);
+            ar.value("egg", c.egg);
+        });
+    });
+    ar.section("flight", 3, [&] {  // creatures on their own wings (docs/design/flight.md)
         saveParts(ar, "flight", e, &SaveEntity::flight, [&](Flight& f) {
             ar.value("phase", f.phase);
             ar.value("step", f.step);
@@ -6691,6 +6822,9 @@ void saveSections(Ar& ar, SaveData& d) {
             if (ar.sectionVersion() >= 2) {  // the second it takes to get a hold, and the slow climb after it
                 ar.value("gripUntil", f.gripUntil);
                 ar.value("heavyUntil", f.heavyUntil);
+            }
+            if (ar.sectionVersion() >= 3) {
+                ar.value("layAt", f.layAt);  // putting down whom it carries in its arms
             }
             ar.value("stones", f.stones);
             ar.value("falter", f.falter);
@@ -7204,6 +7338,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("again", t.again);
         });
     });
+    ar.section("skyTown", 1, [&] { ar.text("style", d.skyTown); });
     ar.section("lair", 1, [&] {  // the great insect lair: whether this map has one, and who lives in it (docs/design/insect-lair.md)
         LairState& s = d.lair;
         ar.value("on", d.insectLair);
@@ -7509,6 +7644,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
     settings.wildAnimals = data.wildAnimals;  // saved in the animals section, not the sim section
     settings.insectLair = data.insectLair;
     settings.lairAt = data.lairAt;
+    settings.town = data.skyTown;
     settings.world = data.world;              // and the world in its own
     auto sim = std::unique_ptr<Sim>(new Sim(settings, std::move(defs), Sim::EmptyStart{}));
     if (sim->worldHash_ != data.worldHash) {
@@ -7748,8 +7884,10 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
         const Durability* durability = reg.try_get<Durability>(e);
         const Dressing* dressing = reg.try_get<Dressing>(e);
         const Blocking* blocking = reg.try_get<Blocking>(e);
+        const ClothMarks* torn = reg.try_get<ClothMarks>(e);
         if (made != nullptr || quality != nullptr || outfit != nullptr || durability != nullptr || reg.all_of<Tainted>(e) ||
-            reg.all_of<StripMark>(e) || reg.all_of<HideGear>(e) || dressing != nullptr || blocking != nullptr) {
+            reg.all_of<StripMark>(e) || reg.all_of<HideGear>(e) || dressing != nullptr || blocking != nullptr ||
+            torn != nullptr) {
             SaveApparel a;
             a.stuff = made != nullptr && made->stuff.valid() ? sim.defs_->get(made->stuff).defName() : std::string();
             a.quality = quality != nullptr ? static_cast<int>(quality->level) : -1;
@@ -7768,6 +7906,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
             a.hasBlocking = blocking != nullptr;
             if (blocking != nullptr) {
                 a.blocking = *blocking;
+            }
+            if (torn != nullptr) {
+                a.marks = torn->marks;
             }
             out.apparel = std::move(a);
         }
@@ -7958,6 +8099,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const WeaponSwitch* change = reg.try_get<WeaponSwitch>(e)) {
         out.weaponSwitch = *change;
     }
+    if (const HandsFree* hands = reg.try_get<HandsFree>(e)) {
+        out.handsFree = *hands;
+    }
+    if (const GettingClear* clear = reg.try_get<GettingClear>(e)) {
+        out.gettingClear = *clear;
+    }
     if (const Animal* animal = reg.try_get<Animal>(e)) {
         out.animal = *animal;
     }
@@ -8067,6 +8214,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Thrown* thrown = reg.try_get<Thrown>(e)) {
         out.thrown = *thrown;
+    }
+    if (const EggClock* eggClock = reg.try_get<EggClock>(e)) {
+        out.eggClock = *eggClock;
     }
     if (const Held* held = reg.try_get<Held>(e)) {
         out.held = *held;
@@ -8454,6 +8604,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
         if (a.hasBlocking) {
             reg.emplace<Blocking>(entity, a.blocking);
         }
+        if (!a.marks.empty()) {
+            reg.emplace<ClothMarks>(entity, ClothMarks{a.marks});
+        }
     }
     if (e.looks) {
         reg.emplace<PawnLooks>(entity, std::move(*e.looks));
@@ -8772,7 +8925,23 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.motion) {
         // A clip this game no longer has ends the motion where the body is.
         BodyMotion m = e.motion->m;
+        // Only the two deliberate holds have a stopped clock and a way to restart it.
+        if (m.rate == 0.0f && (e.motion->clip.empty() || !e.melee ||
+            !((e.melee->impaleResumeAt > 0 && e.melee->impaleRate > 0.0f && std::isfinite(e.melee->impaleRate)) ||
+              (e.melee->chargeSteps >= 0 && e.melee->chargeRate > 0.0f && std::isfinite(e.melee->chargeRate))))) {
+            error = "the save has a stopped motion with no way to resume";
+            return false;
+        }
         m.clip = e.motion->clip.empty() ? DefId{} : sim.defs_->idOf("MotionClips", e.motion->clip);
+        if (m.rate == 0.0f) {
+            const bool impale = e.melee && e.melee->impaleResumeAt > 0 && std::isfinite(e.melee->impaleRate) && e.melee->impaleRate > 0.0f;
+            const bool charging = e.melee && e.melee->kind == SoulsAttack::Heavy && e.melee->chargeSteps >= 0 &&
+                                  std::isfinite(e.melee->chargeRate) && e.melee->chargeRate > 0.0f;
+            if (e.motion->clip.empty() || (!impale && !charging)) {
+                error = "the save file has a paused body motion without a held attack";
+                return false;
+            }
+        }
         if (e.motion->clip.empty() || m.clip.valid()) {
             reg.emplace<BodyMotion>(entity, m);
         }
@@ -8800,6 +8969,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.weaponSwitch) {
         reg.emplace<WeaponSwitch>(entity, *e.weaponSwitch);
+    }
+    if (e.handsFree) {
+        reg.emplace<HandsFree>(entity, *e.handsFree);
+    }
+    if (e.gettingClear) {
+        reg.emplace<GettingClear>(entity, *e.gettingClear);
     }
     if (e.joy) {
         reg.emplace<Joy>(entity, e.joy->joy);
@@ -8958,6 +9133,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.thrown) {
         reg.emplace<Thrown>(entity, *e.thrown);
+    }
+    if (e.eggClock) {
+        reg.emplace<EggClock>(entity, *e.eggClock);
     }
     if (e.held) {
         reg.emplace<Held>(entity, *e.held);
@@ -9283,6 +9461,8 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.drugs_->states().erase(e);
         from.talents_->states().erase(e);
         from.abilities_->forget(e);
+        from.spells_->forget(e);
+        from.frost_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -9517,6 +9697,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     std::sort(d.powerWatts.begin(), d.powerWatts.end());
     d.wires = sim.wires_->save();
     d.abilities = sim.abilities_->save();
+    d.spells = sim.spells_->save();
+    d.frost = sim.frost_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -9603,6 +9785,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.mounds = sim.mounds_->state();
     d.insectLair = sim.settings_.insectLair;
     d.lairAt = sim.settings_.lairAt;
+    d.skyTown = sim.map_.skyRocks().townIsland() != nullptr ? sim.settings_.town : std::string();
     d.lair = sim.lair_->state();
     d.quests = sim.quests_->state();
     d.sites = sim.sites_->state();
@@ -10061,11 +10244,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     for (Visit& visit : d.trade.visits) {
+        // Walked off the map just before the save: games up to 2026-12-24 kept the name a while.
+        visit.members.erase(std::remove_if(visit.members.begin(), visit.members.end(), [&](Entity m) { return !reg.valid(m); }), visit.members.end());
         for (const Entity m : visit.members) {
             // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
             const bool fighting = visit.phase == VisitPhase::Defending;
-            if (!reg.valid(m) || (!fighting && !reg.all_of<Visitor>(m))) {
-                error = "the save has a visit with a pawn that isn't there";
+            if (!fighting && !reg.all_of<Visitor>(m)) {
+                error = "the save has a visit of " + visit.faction + " with a pawn that is no visitor (stage " + std::to_string(static_cast<int>(visit.phase)) + ")";
                 return false;
             }
         }
@@ -10327,6 +10512,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.flung_->restore(d.flung);
     sim.abilities_->restore(d.abilities);
+    sim.frost_->restore(d.frost);
+    sim.spells_->restore(d.spells);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }
@@ -10365,6 +10552,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.rooms_->update();
+    // Finding the rooms marks closed ones for a roof, some of them (wide gaps between rocks) only when a wall changes: back to
+    // the saved marks, so that a loaded game has the same work as the one that was saved.
+    if (!sim.rooms_->restoreRoofMarks(d.roofMarks)) {
+        error = "the save has a roof area off the map";
+        return false;
+    }
     // Finding the rooms plans their floors anew, which the saved game had yet to do (it does when a wall changes, and
     // furniture put in since may have levelled its own spot): put the saved bases and digging back.
     if (!sim.map_.restoreLevelState(d.levelled) || !sim.map_.restoreEarthState(d.earth)) {

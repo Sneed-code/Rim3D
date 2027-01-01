@@ -4,7 +4,7 @@ from scipy.spatial import cKDTree
 from hum import faces,scene
 import os
 KIN=os.environ.get('KIN','panther')            # which kin the scripts are making: panther, wolf
-SRC={'panther':'leo','wolf':'wolf','fox':'fox','lizard':'liz'}[KIN]
+SRC={'panther':'leo','wolf':'wolf','fox':'fox','lizard':'liz','snake':'snk'}[KIN]
 
 def tps(src,dst,lam=1e-4):
     n=len(src); K=np.linalg.norm(src[:,None]-src[None],axis=2); P=np.c_[np.ones(n),src]

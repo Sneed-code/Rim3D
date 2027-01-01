@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "InsectLairSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -82,6 +83,7 @@ void UDarkSightSubsystem::MakeParts()
 	{
 		return;
 	}
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("DarkSightRoot"));
 	Holder->SetRootComponent(Root);
 	Root->RegisterComponent();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/ClothMarks.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"

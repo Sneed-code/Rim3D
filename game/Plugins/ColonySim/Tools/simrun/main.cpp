@@ -1594,7 +1594,7 @@ int main(int argc, char** argv) {
     for (int64_t i = 0; i < steps; ++i) {
         feeder.submitDue(sim);
         if (options.caravan && sim.time().seconds == 60 && sim.world() != nullptr) {
-            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away.
+            // Two colonists (not the protagonist) and the survival meals set out for the nearest settlement 4 or more tiles away that is no enemy's.
             const colony::World& world = *sim.world();
             const int home = world.startTile();
             int best = -1;
@@ -1603,7 +1603,7 @@ int main(int argc, char** argv) {
                 int dx = std::abs(world.tileX(s.tile) - world.tileX(home));
                 dx = std::min(dx, world.width() - dx);
                 const int dist = std::max(dx, std::abs(world.tileY(s.tile) - world.tileY(home)));
-                if (dist >= 4 && dist < bestDist && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
+                if (dist >= 4 && dist < bestDist && !sim.trade().hostile(s.faction) && !sim.caravans().findPath(home, s.tile, sim.time().season()).empty()) {
                     bestDist = dist;
                     best = s.tile;
                 }

@@ -104,6 +104,7 @@ struct SwivelChoice {
     double swivel = 0.0;  // degrees from basePole
     double excess = 0.0;  // degrees past the limits left at the chosen swivel (summed over twist, bend, sideways bend)
     double clip = 0.0;    // cm the arm still sinks into the obstacles at the chosen swivel (armClip)
+    double clipCost = 0.0;  // what that and the arm's own body cost the choice (armClipCost)
 };
 
 // ---- Arms clear of the weapon (docs/design/weapon-hold.md, "Arms clear of the gun"; sneed 2026-11-30: "see how the arm
@@ -143,11 +144,18 @@ struct ArmObstacles {
     double handFree = 8.0;
     double shoulderFree = 0.0;  // the upper arm's first cm from the shoulder joint left out too (the shoulder's ball)
     double skin = 1.0;
+    int bodyFirst = -1;  // the items from here on are the owner's own body, not the thing held (-1: all count alike)
 };
 
 // How deep the arm shoulder-elbow-wrist sinks into the obstacles: the deepest overlap of the upper arm, plus the
-// deepest of the forearm (cm, 0 when clear).
-COLONY_API double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles);
+// deepest of the forearm (cm, 0 when clear). With `bodyFirst` set only the thing held counts here; the same measure for the
+// owner's body goes to `outBody`.
+COLONY_API double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles, double* outBody = nullptr);
+
+// What an arm there costs the choice of an elbow's swing: the held thing first (kArmClipCost a cm), its own body after it
+// (kArmBodyCost a cm past a touch). Weighed alike, an elbow that could not clear both stood in the gun as often as in the
+// hip (PC gun range 2027-01-01: three times the arms in guns).
+COLONY_API double armClipCost(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles, double* outClip = nullptr);
 
 COLONY_API SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLength, const V3& target,
                                      const V3& basePole, const HandFrame& hand, const V3& up, const V3& forward,
@@ -158,5 +166,66 @@ COLONY_API SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, dou
 // What one cm of an arm inside a weapon costs in chooseSwivel, against a degree of wrist past its limits (4) and a degree
 // of swing (0.1): an elbow swings well round (or the wrist gives a little) before an arm goes through a gun.
 inline constexpr double kArmClipCost = 12.0;
+inline constexpr double kArmBodyCost = 2.0;
+inline constexpr double kArmBodyTouch = 1.5;  // cm an arm may press into its own body for nothing
+
+// ---- Arms clear of their own body (sneed 2026-12-10: "make it so the body never clips the body ... as a universal rule";
+// docs/design/weapon-hold.md "Arms clear of the body"). Every animation, every person: after the clip and the grips, an arm
+// that sinks into its own torso, head, hips, thighs, breasts or a worn pack swings its elbow round the shoulder-wrist line
+// (the hand stays exactly where the clip put it, so a held weapon doesn't move) to the least swing that clears; only an
+// arm no swing can clear has its hand moved out. An arm that doesn't clip is left exactly as animated.
+
+// The body's own bones (any space, one unit throughout; Unreal passes component space, cm).
+struct BodyBones {
+    V3 waist;       // the bottom of the spine (spine_01)
+    V3 chest;       // the top of the ribcage (spine_05)
+    V3 neck;        // neck_01
+    V3 head;        // the head bone (the skull's base)
+    V3 shoulderL;   // the arms' shoulder joints (upperarm_l/r)
+    V3 shoulderR;
+    V3 hipL;        // the thighs' hip joints (thigh_l/r)
+    V3 hipR;
+    V3 kneeL;       // calf_l/r
+    V3 kneeR;
+    bool bLegs = false;
+    V3 breastL;     // optional breast balls (centre and radius; radius 0 for none)
+    V3 breastR;
+    double breastRadius = 0.0;
+};
+
+// Shares of the shoulder width (joint to joint) that size the body's tubes: a chest wider than deep (two tubes side by
+// side), the neck, the skull, the hips between the hip joints, the thighs. Measured on the MakeHuman bodies, a little
+// inside the skin so an arm resting on the body is not "in" it.
+inline constexpr double kBodyChestRadius = 0.27;
+inline constexpr double kBodyChestSplit = 0.08;  // each chest tube's offset to its side
+inline constexpr double kBodyNeckRadius = 0.15;
+inline constexpr double kBodyHeadRadius = 0.27;
+inline constexpr double kBodyHeadUp = 0.30;      // the skull's middle above the head bone, along the neck
+inline constexpr double kBodyHipRadius = 0.21;
+inline constexpr double kBodyThighRadius = 0.18;
+inline constexpr int kBodyMaxCapsules = 16;
+
+// The body's tubes from its bones into `out` (at most kBodyMaxCapsules); returns how many.
+COLONY_API int bodyCapsules(const BodyBones& bones, Capsule* out, int maxCount);
+
+struct BodyClear {
+    V3 elbow;
+    V3 wrist;
+    double clipBefore = 0.0;  // cm the arm (and the hand's ball) sank into the body as given
+    double clipAfter = 0.0;   // ...and after the fix
+    double swivel = 0.0;      // degrees the elbow swung round the shoulder-wrist line
+    double pushed = 0.0;      // cm the wrist moved (only when no swing cleared it)
+    bool changed = false;
+};
+
+// How deep an arm (and a ball of `handRadius` at its wrist) sinks into the body tubes, past the obstacles' skin.
+COLONY_API double bodyClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& body, double handRadius);
+
+// The fix for one arm (above). `previousSwivel` is last frame's: the swing eases back to none by at most `relaxStep`
+// degrees a frame once the arm is clear, rather than snapping. `deadband` cm of clipping is let be (a touch, not a
+// clip). `bHandFixed` (a hand on a grip) never moves the wrist, only the elbow.
+COLONY_API BodyClear clearArmOfBody(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& body,
+                                    double previousSwivel = 0.0, double handRadius = 4.0, double deadband = 1.5,
+                                    double relaxStep = 12.0, bool bHandFixed = false);
 
 }  // namespace colony::arm

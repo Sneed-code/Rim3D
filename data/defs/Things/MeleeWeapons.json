@@ -284,7 +284,7 @@
   ]
  },
  {
-  "defName": "Melee_BreachAxe", "hold": {"style": "Hold_TwoHandBlade", "main": [5, 0, 0], "off": [-24, 0, 0]},
+  "defName": "Melee_BreachAxe", "hold": {"style": "Hold_TwoHandBlade", "main": [5, 0, 0], "off": [-24, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [38, 10, -15], "turn": [55, 8, 180]}, "block": {"anchor": "Chest", "at": [37, 21, 0], "turn": [50, 45, 215]}}},
   "parent": "MeleeWeaponBase",
   "label": "breach axe",
   "visual": {"sound": {"swing": "Swing_Heavy"}, "parts": [{"shape": "box", "size": [1.10, 0.04, 0.04], "at": [0.25, 0, -0.02], "color": [0.36, 0.23, 0.12]}, {"shape": "box", "size": [0.14, 0.03, 0.22], "at": [0.76, 0, -0.11], "color": [0.30, 0.31, 0.34]}]},

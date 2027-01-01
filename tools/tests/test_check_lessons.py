@@ -87,6 +87,24 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tFlushRenderingCommands();\n" + call + "}\n")
         self.assertEqual(self.codes(), [("A.cpp", 3, "view-reset")])
 
+    def test_hidden_eye(self):  # the black insect lair, 2026-12-31
+        made = "void F()\n{\n\tHolder = World->SpawnActor<AActor>(AActor::StaticClass());\n\tPicture = NewObject<UPostProcessComponent>(Holder);\n"
+        self.write("game/Source/Rim3D/A.cpp", made + "}\n")
+        self.write("game/Source/Rim3D/B.cpp", made + "\tUInsectLairSubsystem::KeepWithLair(Holder);\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 4, "hidden-eye")])
+
+    def test_member_faults(self):  # more's first PC build, 2026-12-31
+        self.write("game/Source/Rim3D/A.cpp", "struct FState\n{\n\tFPops Pops;\n\tfloat Age = 0.0f;\n\tFPops Pops;\n};\n")
+        self.write("game/Source/Rim3D/B.cpp", "struct FNode\n{\n\tint32 Open = 0;\n\tvoid F() { Plant.go(); }\nprivate:\n\tcolony::FootPlant Plant;\n};\n"
+            "void FNode::G()\n{\n\tFNode Other;\n\tOther.Plant.go();\n}\nstruct FProxy\n{\n\tFNode Layer;\n\tint32 Read() { return Layer.Open + Layer.Plant.steps(); }\n};\n")
+        self.assertEqual(self.codes(), [("A.cpp", 5, "twice-member"), ("B.cpp", 16, "private-member")])
+
+    def test_folded_max(self):  # PawnRest.cpp, 2026-12-31
+        rest = "\tfor (int32 I = 0; I < N; ++I) { Least = 1.0; }\n\tAdd(static_cast<float>(Least));\n}\n"
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tdouble Least = TNumericLimits<double>::Max();\n" + rest)
+        self.write("game/Source/Rim3D/B.cpp", "void F()\n{\n\tdouble Least = static_cast<double>(TNumericLimits<float>::Max());\n" + rest)
+        self.assertEqual(self.codes(), [("A.cpp", 3, "folded-max")])
+
     def test_world_subsystem(self):
         self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"

@@ -120,13 +120,8 @@
     "secondsBetweenBurstShots": 4
    }
   ],
-  "recoilPerShot": 0.01,
-  "recoilKicks": [
-   {
-    "up": 0.5,
-    "side": 0.05
-   }
-  ],
+  "recoilPerShot": 0.0048,
+  "recoilKicks": [{"up": 0.5, "side": 0.05}, {"up": 0.4, "side": -0.08}, {"up": 0.32, "side": 0.05}, {"up": 0.22, "side": -0.02}, {"up": 0.1, "side": 0}, {"up": 0.025, "side": 0}],
   "magazineSize": 120,
   "reloadTime": 165,
   "reloadTactical": 150,

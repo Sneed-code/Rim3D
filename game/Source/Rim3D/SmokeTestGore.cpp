@@ -513,8 +513,9 @@ void USmokeTestSubsystem::BuildGorePhases()
 			if (const ASimPawnActor* Actor = ActorOf())
 			{
 				State->bRagdoll |= Actor->IsRagdoll();
-				UE_LOG(LogTemp, Display, TEXT("GORETRACE corpse t=%.2f ragdoll=%d fastest=%.1f asleep=%d sleeps=%d"), PhaseTime, Actor->IsRagdoll() ? 1 : 0,
-					Actor->GetRagdollFastest(), Actor->IsRagdollAsleep() ? 1 : 0, Actor->GetRagdollSleeps());
+				UE_LOG(LogTemp, Display, TEXT("GORETRACE corpse t=%.2f ragdoll=%d fastest=%.1f asleep=%d sleeps=%d part=%s offSpot=%.0f pulls=%d unsunk=%d"), PhaseTime, Actor->IsRagdoll() ? 1 : 0,
+					Actor->GetRagdollFastest(), Actor->IsRagdollAsleep() ? 1 : 0, Actor->GetRagdollSleeps(), *Actor->GetRagdollFastestPart().ToString(),
+					Actor->GetRagdollOffSpot(), Actor->GetRagdollTethers(), Actor->GetRagdollUnsunk());
 			}
 		};
 		Phase.Verify = [=, this]()
@@ -602,6 +603,30 @@ void USmokeTestSubsystem::BuildGorePhases()
 			else if (PieceCm > 58.0f * Tall)
 			{
 				Fail(FString::Printf(TEXT("headoff: the severed head's skin is drawn out %.0f cm long (58 at most: head and neck): skin still tied to the body"), PieceCm));
+			}
+			// Slack: its mouth hangs open, its tongue is there, and what it lies on is on the ground (sneed 2026-12-25).
+			PhaseNumbers.Add(TEXT("headJawOpen"), HeadPiece->GetJawOpen());
+			PhaseNumbers.Add(TEXT("headTongue"), HeadPiece->HasTongue() ? 1 : 0);
+			if (HeadPiece->GetJawOpen() < 0.0f)
+			{
+				Notes.Add(TEXT("headoff: this head has no jaw to hang open (a body without face shapes?); look at the picture"));
+			}
+			else if (HeadPiece->GetJawOpen() < 0.5f || !HeadPiece->HasTongue())
+			{
+				Fail(FString::Printf(TEXT("headoff: the severed head's jaw hangs %.2f open (0.55 at least), tongue %d (expected)"), HeadPiece->GetJawOpen(), HeadPiece->HasTongue() ? 1 : 0));
+			}
+			TArray<FVector> Skin;
+			HeadPiece->GetSkinPoints(Skin, 1);
+			double Gap = static_cast<double>(TNumericLimits<float>::Max());
+			for (const FVector& P : Skin)
+			{
+				const FVector Here = (P - Bridge()->GetWorldOrigin()) / 100.0;
+				Gap = FMath::Min(Gap, P.Z - Bridge()->SimToWorld(static_cast<float>(Here.X), static_cast<float>(Here.Y), 0).Z);
+			}
+			PhaseNumbers.Add(TEXT("headGapCm"), Skin.IsEmpty() ? -100.0f : static_cast<float>(Gap));
+			if (HeadPiece->IsAtRest() && !Skin.IsEmpty() && Gap > 2.0)
+			{
+				Notes.Add(FString::Printf(TEXT("headoff: the head rests %.1f cm above the bare ground: right only if it lies on something; look at the picture"), Gap));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));

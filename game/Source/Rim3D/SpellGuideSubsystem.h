@@ -19,6 +19,8 @@ enum class ESpellLook : uint8
 	Fire = 1,
 	/** Thunderbolt: thin leaders that never strike the same way twice, sparks creeping over the ground; the ring closes with Charge. */
 	Storm = 2,
+	/** No spell: anything thrown or lobbed by hand or gun (UFightSubsystem::DrawThrowPath). Plain chalk dashes, a scuffed ring. */
+	Throw = 3,
 };
 
 /** One spell's aim this frame. Leave out what it has none of: no Line, no RadiusCm (nothing where it lands), no TargetCm. */

@@ -45,6 +45,7 @@ REFERENCES = [
     ("Things", "race.milk.thing", "Things"),
     ("Things", "race.wool.thing", "Things"),
     ("Things", "race.eggs.unfertilizedThing", "Things"),
+    ("Genes", "eggs.thing", "Things"),
     ("Things", "race.eggs.fertilizedThing", "Things"),
     ("Things", "hatches.into", "Things"),
     ("Things", "verbs[].defaultProjectile", "Projectiles"),
@@ -259,6 +260,9 @@ def mech_sound_cues():
 EVENT_CUES = {
     # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
     "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
+    # Fireball, Thunderbolt and Cone of cold (USpellSubsystem and UFrostSubsystem play these, docs/design/abilities.md); lightning by the sim (Sound.cpp)
+    "Spell_FireCharge", "Spell_FireFull", "Spell_FireHold", "Spell_FireThrow", "Spell_FireFly", "Spell_BoltCall", "Spell_BoltHold",
+    "Spell_BoltAir", "Spell_Fizzle", "Spell_ColdBreath", "Spell_ColdBlast", "Spell_IceForm", "Spell_IceBreak", "Spell_IceCrack", "Lightning_Strike",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
@@ -459,12 +463,16 @@ def check_sound_cues(defs_by_kind):
     # The voices of the races (docs/design/voices.md, soundRaceCue): a Voices def has its lineage's name, and its cues follow
     # from both. The Guess's cues wait for the Guess (docs/design/party-line.md).
     lineages = defs_by_kind.get("Lineages", {})
-    for name, (file, entry) in defs_by_kind.get("Voices", {}).items():
+    voices = defs_by_kind.get("Voices", {})
+    variants = {v for _, entry in voices.values() for v in entry.get("variants", [])}
+    for v in sorted(variants - set(voices)):
+        problems.append(f"Voices: variants name unknown Voices def '{v}'")
+    for name, (file, entry) in voices.items():
         if entry.get("abstract"):
             continue
-        if name not in lineages:
-            problems.append(f"{file}: Voices '{name}' is not the name of a Lineages def")
-        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Effort|Anger|Fear)", cue))
+        if name not in lineages and name not in variants:
+            problems.append(f"{file}: Voices '{name}' is neither the name of a Lineages def nor a variant of one that is")
+        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Anger|Fear|Attack|Strong|Vicious|Block|Plead|Last|Strain|Relief)", cue))
     for name, (file, entry) in lineages.items():
         if entry.get("voice") is not None and entry["voice"] not in defs_by_kind.get("Voices", {}):
             problems.append(f"{file}: Lineages '{name}' voice names unknown Voices def '{entry['voice']}'")

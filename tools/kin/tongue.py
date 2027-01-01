@@ -3,7 +3,7 @@ moved between: Reach (flat, just over the lip), Hang (panting, long over the lip
 Every pose is made on that head's own open mouth, over its own teeth and lip."""
 from face import *
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
-SHAPE=dict(panther=dict(out=5.2,wide=2.7,rough=1.),wolf=dict(out=5.7,wide=2.75,rough=.35,even=True),fox=dict(out=6.0,wide=2.3,rough=.35),lizard=dict(out=7.0,wide=1.35,rough=.2,fork=True))   # cm past the lip, how wide out there; a cat's is rougher; even: as broad behind the lip as past it, a wolf's or a dog's
+SHAPE=dict(panther=dict(out=5.2,wide=2.7,rough=1.),wolf=dict(out=5.7,wide=2.75,rough=.35,even=True),fox=dict(out=6.0,wide=2.3,rough=.35),lizard=dict(out=7.0,wide=1.35,rough=.2,fork=True),snake=dict(out=8.5,wide=1.0,rough=.1,fork=True))   # cm past the lip, how wide out there; a cat's is rougher; even: as broad behind the lip as past it, a wolf's or a dog's
 JAW=dict(Reach=.46,Hang=.62,Up=.34)   # how far the jaw is open in each (KinArt.h has the same numbers)
 RINGS,ROUND,BEHIND=44,28,.46             # BEHIND: the part of the tongue that stays behind the lip
 def curve(P,n=400):

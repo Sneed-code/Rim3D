@@ -103,9 +103,12 @@ AFeatherSprayActor* AFeatherSprayActor::Spray(UWorld* World, const USkeletalMesh
 		Mesh->SetCastShadow(bWingOff);
 		Mesh->bUseAsyncCooking = false;
 		Mesh->RegisterComponent();
-		for (int32 I = 0; I < Data.Num() && I <= HarpyWingRaggedIndex; ++I)
+		for (int32 I = 0; I < Data.Num() && I < HarpyWingMoreIndex + HarpyWingMoreCount; ++I)
 		{
-			Mesh->SetCustomPrimitiveDataFloat(I, Data[I]);
+			if (I <= HarpyWingRaggedIndex || I >= HarpyWingMoreIndex)  // not how hurt the wing is
+			{
+				Mesh->SetCustomPrimitiveDataFloat(I, Data[I]);
+			}
 		}
 		if (Which == 1)
 		{

@@ -11,6 +11,7 @@ class AGoreGibActor;
 class UProceduralMeshComponent;
 class USkinnedMeshComponent;
 class UMaterialInterface;
+namespace goreshape { struct Mesh; }
 
 /** The organs and bones a burst trunk throws out (GoreOrganShapes.h draws them). */
 enum class EGoreOrgan : uint8
@@ -35,6 +36,9 @@ enum class EGoreOrgan : uint8
  * own frame (it comes to rest with this axis up or down). Cosmetic.
  */
 UProceduralMeshComponent* GoreMakeOrganMesh(AActor* Owner, USceneComponent* Parent, EGoreOrgan Kind, float Scale, int32 Seed, float& OutRest, FVector& OutRestAxis);
+
+/** Any soft tissue drawn as the organs are, as it was made (cm). `Tissue`: GoreOrganShader.h's K. */
+UProceduralMeshComponent* GoreMakeTissueMesh(AActor* Owner, USceneComponent* Parent, const goreshape::Mesh& Shape, float Tissue, int32 Seed);
 
 /** M_Organ, else M_Gore, else M_BloodDrop (whichever is there). */
 UMaterialInterface* GoreOrganMaterial();

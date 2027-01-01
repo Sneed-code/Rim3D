@@ -1,0 +1,3716 @@
+[
+ {
+  "defName": "TownPurposes",
+  "source": "ours (docs/design/faction-towns.md \"What a town is made of\"); sneed 2026-12-24: a town has buildings of varied purpose and function, colony things too where its craft allows",
+  "note": "Every building any people's town can have. A level's own block says that towns of that craft have it and how many by tier (`count`, 14, 24, 38 and 60 buildings) and how often more (`share`), and can change anything else. $Names are the style's own things (TownStyles `words`).",
+  "levels": {
+   "Tribal": "clans: fire, clay, hides, no wires",
+   "Industrial": "smoke, belts, oil, first wires",
+   "Spacer": "the Concord"
+  },
+  "purposes": [
+   {
+    "id": "home_small",
+    "label": "small home",
+    "kind": "Housing",
+    "beds": 2,
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     5,
+     6
+    ],
+    "ring": 0.75,
+    "off": 4,
+    "steep": [
+     0.8,
+     1.3
+    ],
+    "buildWork": 7000,
+    "wood": 120,
+    "yard": {
+     "chance": 0.6,
+     "deep": [
+      3,
+      4
+     ],
+     "things": [
+      {
+       "things": [
+        "$Heap",
+        "$Jar",
+        "$Crate"
+       ],
+       "count": [
+        2,
+        3
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_WashTub",
+        "TW_DryingRack",
+        "TP_SawHorse",
+        "TP_Barrels",
+        "TP_Hive"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "furnish": [
+     "$Lamp",
+     "$Seat",
+     "$Crate",
+     "$Jar"
+    ],
+    "Tribal": {
+     "count": [
+      3,
+      4,
+      6,
+      8
+     ],
+     "share": 8
+    },
+    "Industrial": {
+     "count": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "share": 6
+    },
+    "Spacer": {
+     "count": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "share": 4
+    }
+   },
+   {
+    "id": "home",
+    "label": "home",
+    "kind": "Housing",
+    "beds": 3,
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     6,
+     8
+    ],
+    "ring": 0.65,
+    "off": 4,
+    "steep": [
+     0.8,
+     1.25
+    ],
+    "yard": {
+     "chance": 0.65,
+     "deep": [
+      4,
+      5
+     ],
+     "fence": "$Fence",
+     "garden": true
+    },
+    "lean": {
+     "chance": 0.35,
+     "things": [
+      {
+       "things": [
+        "$Heap"
+       ],
+       "count": [
+        2,
+        3
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "$Crate",
+        "TP_WashTub"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "furnish": [
+     "$Lamp",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Crate",
+     "$Jar",
+     "$Shelf"
+    ],
+    "Tribal": {
+     "count": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "share": 8
+    },
+    "Industrial": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ],
+     "share": 7
+    },
+    "Spacer": {
+     "count": [
+      2,
+      3,
+      5,
+      7
+     ],
+     "share": 7
+    }
+   },
+   {
+    "id": "home_long",
+    "label": "long family house",
+    "kind": "Housing",
+    "beds": 5,
+    "frontage": [
+     12,
+     14
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.6,
+    "off": 5,
+    "roof": "Gable",
+    "steep": [
+     0.85,
+     1.1
+    ],
+    "crown": [
+     {
+      "pieces": [
+       "$Smoke"
+      ]
+     }
+    ],
+    "yard": {
+     "chance": 0.7,
+     "deep": [
+      4,
+      6
+     ],
+     "fence": "$Fence",
+     "garden": true
+    },
+    "furnish": [
+     "$Lamp",
+     "$Stove",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Crate",
+     "$Jar",
+     "$Jar",
+     "$Shelf",
+     "$Lamp"
+    ],
+    "buildWork": 15000,
+    "wood": 260,
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      2,
+      4
+     ],
+     "share": 3
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ],
+     "share": 2
+    },
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "share": 3
+    }
+   },
+   {
+    "id": "home_tall",
+    "label": "house of two floors",
+    "kind": "Housing",
+    "beds": 4,
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.35,
+    "off": 3,
+    "storeys": 2,
+    "steep": [
+     0.9,
+     1.3
+    ],
+    "crown": [
+     {
+      "pieces": [
+       "$Chimney"
+      ]
+     }
+    ],
+    "buildWork": 16000,
+    "wood": 260,
+    "steel": 30,
+    "yard": {
+     "chance": 0.4,
+     "deep": [
+      3,
+      4
+     ],
+     "things": [
+      {
+       "things": [
+        "TP_WashTub",
+        "$Crate"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "furnish": [
+     "$Lamp",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "Dresser",
+     "$Shelf",
+     "$Crate"
+    ],
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      4
+     ],
+     "share": 5
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      2,
+      4
+     ],
+     "share": 4
+    }
+   },
+   {
+    "id": "home_yard",
+    "label": "smallholding",
+    "kind": "Housing",
+    "beds": 3,
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.9,
+    "off": 8,
+    "roof": "Hip",
+    "steep": [
+     0.8,
+     1.1
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "TP_HayRick",
+        "$Heap"
+       ],
+       "count": 2,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "$Crate"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      6,
+      7
+     ],
+     "fence": "$Fence",
+     "animals": {
+      "kinds": [
+       "$Fowl"
+      ],
+      "count": [
+       2,
+       3
+      ]
+     },
+     "things": [
+      {
+       "things": [
+        "TP_Coop"
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_Trough"
+       ]
+      },
+      {
+       "things": [
+        "TP_Hive"
+       ],
+       "count": [
+        1,
+        2
+       ],
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Straw"
+     ],
+     "chance": 0.25
+    },
+    "furnish": [
+     "$Lamp",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Crate",
+     "$Jar",
+     "$Crate"
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      2,
+      3
+     ],
+     "share": 3
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      2
+     ],
+     "share": 2
+    }
+   },
+   {
+    "id": "market",
+    "label": "market",
+    "kind": "Trade",
+    "open": true,
+    "frontage": [
+     12,
+     12
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.0,
+    "along": 0.5,
+    "off": 2,
+    "roof": "Gable",
+    "steep": [
+     0.55,
+     0.7
+    ],
+    "buildWork": 9000,
+    "things": [
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "count": 4,
+      "where": "Rows",
+      "row": [
+       3,
+       3
+      ]
+     },
+     {
+      "things": [
+       "$Crate"
+      ],
+      "count": 2
+     }
+    ],
+    "strew": {
+     "pieces": [
+      "TP_G_Straw"
+     ],
+     "chance": 0.3
+    },
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "things": [
+      {
+       "things": [
+        "TP_Stall_D"
+       ],
+       "count": 4,
+       "where": "Rows",
+       "row": [
+        3,
+        3
+       ]
+      },
+      {
+       "things": [
+        "$Crate",
+        "$Jar"
+       ],
+       "count": 3
+      }
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "trader",
+    "label": "trading house",
+    "kind": "Trade",
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     8
+    ],
+    "ring": 0.1,
+    "along": 0.42,
+    "off": 2,
+    "sign": "TP_Sign_Scales",
+    "under": [
+     {
+      "pieces": [
+       "TP_Shop_Counter"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "windowEvery": 2,
+    "lean": {
+     "chance": 0.6,
+     "things": [
+      {
+       "things": [
+        "$Crate"
+       ],
+       "count": [
+        2,
+        3
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_Barrels"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "furnish": [
+     "$Lamp",
+     "$Table",
+     "$Seat",
+     "$Shelf",
+     "$Shelf",
+     "$Shelf",
+     "$Crate",
+     "$Crate"
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "storeys": 2,
+     "crown": [
+      {
+       "pieces": [
+        "$Chimney"
+       ]
+      }
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "store_general",
+    "label": "general store",
+    "kind": "Storage",
+    "frontage": [
+     8,
+     10
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.15,
+    "along": 0.55,
+    "off": 2,
+    "sign": "TP_Sign_Bag",
+    "under": [
+     {
+      "pieces": [
+       "TP_Shop_Counter"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "windowEvery": 2,
+    "awning": [
+     {
+      "pieces": [
+       "$Awning"
+      ]
+     }
+    ],
+    "furnish": [
+     "$Lamp",
+     "$Table",
+     "$Shelf",
+     "$Shelf",
+     "$Shelf",
+     "$Shelf",
+     "$Crate",
+     "$Crate",
+     "TP_Barrels"
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "tailor",
+    "label": "tailor's",
+    "kind": "Workshop",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.2,
+    "along": 0.5,
+    "off": 2,
+    "sign": "TP_Sign_Shears",
+    "hang": [
+     {
+      "pieces": [
+       "TP_Hang_Cloth"
+      ],
+      "chance": 0.7
+     }
+    ],
+    "orders": [
+     {
+      "thing": "Apparel_Pants",
+      "recipe": "Make_Apparel_Pants",
+      "keep": 2
+     }
+    ],
+    "furnish": [
+     "TailorBenchHand",
+     "$Shelf",
+     "$Seat",
+     "$Lamp",
+     "Dresser"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "furnish": [
+      "CraftingSpot",
+      "TW_SkinFrame",
+      "$Seat",
+      "$Lamp",
+      "$Crate"
+     ],
+     "orders": []
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "storeys": 2
+    },
+    "Spacer": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "butcher",
+    "label": "butcher's",
+    "kind": "Workshop",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.3,
+    "along": 0.6,
+    "off": 2,
+    "sign": "TP_Sign_Cleaver",
+    "hang": [
+     {
+      "pieces": [
+       "TP_Hang_Meat"
+      ],
+      "chance": 0.75
+     }
+    ],
+    "yard": {
+     "deep": [
+      4,
+      5
+     ],
+     "fence": "$Fence",
+     "things": [
+      {
+       "things": [
+        "TW_SmokeRack"
+       ],
+       "count": 2,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_Trough"
+       ]
+      },
+      {
+       "things": [
+        "TP_Barrels"
+       ]
+      }
+     ]
+    },
+    "furnish": [
+     "ButcherTable",
+     "$Shelf",
+     "TP_Barrels",
+     "$Lamp"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "bakery",
+    "label": "bakehouse",
+    "kind": "Mess",
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.3,
+    "along": 0.58,
+    "off": 2,
+    "built": "Stone",
+    "sign": "TP_Sign_Loaf",
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Chimney_Brick"
+      ]
+     }
+    ],
+    "steep": [
+     0.8,
+     1.0
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "$Heap"
+       ],
+       "count": 3,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "$Crate"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      4,
+      4
+     ],
+     "things": [
+      {
+       "things": [
+        "TP_Oven"
+       ],
+       "where": "Middle"
+      },
+      {
+       "things": [
+        "$Crate"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "furnish": [
+     "FueledStove",
+     "$Shelf",
+     "$Shelf",
+     "TP_Barrels",
+     "$Table",
+     "$Lamp"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "cookhouse",
+    "kind": "Mess",
+    "frontage": [
+     10,
+     12
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.2,
+    "along": 0.5,
+    "off": 3,
+    "sign": "TP_Sign_Pot",
+    "crown": [
+     {
+      "pieces": [
+       "$Smoke"
+      ]
+     }
+    ],
+    "hang": [
+     {
+      "pieces": [
+       "TP_Hang_Pans"
+      ],
+      "chance": 0.5
+     }
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "$Heap"
+       ],
+       "count": 2,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_Barrels",
+        "$Jar"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      4,
+      5
+     ],
+     "fence": "$Fence",
+     "garden": true
+    },
+    "furnish": [
+     "$Lamp",
+     "$Stove",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Shelf",
+     "$Crate",
+     "$Jar"
+    ],
+    "buildWork": 14000,
+    "wood": 250,
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "tavern",
+    "label": "tavern",
+    "kind": "Recreation",
+    "frontage": [
+     10,
+     10
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.05,
+    "along": 0.46,
+    "off": 2,
+    "sign": "TP_Sign_Mug",
+    "roof": "Gable",
+    "steep": [
+     1.0,
+     1.2
+    ],
+    "beside": [
+     {
+      "pieces": [
+       "TP_Beside_Bench"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "TP_Barrels"
+       ],
+       "count": [
+        3,
+        4
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "$Seat"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      5,
+      6
+     ],
+     "things": [
+      {
+       "things": [
+        "TW_LogBench"
+       ],
+       "count": 3
+      },
+      {
+       "things": [
+        "TP_Barrels"
+       ],
+       "count": 1,
+       "where": "Rim"
+      }
+     ],
+     "trodden": true
+    },
+    "furnish": [
+     "$Lamp",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "FermentingBarrel",
+     "FermentingBarrel",
+     "$Shelf",
+     "$Lamp"
+    ],
+    "buildWork": 16000,
+    "wood": 300,
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "built": "Boards"
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "storeys": 2,
+     "crown": [
+      {
+       "pieces": [
+        "$Chimney"
+       ]
+      }
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "storeys": 2
+    }
+   },
+   {
+    "id": "washhouse",
+    "label": "washhouse",
+    "kind": "Shed",
+    "open": true,
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     4,
+     4
+    ],
+    "ring": 0.3,
+    "along": 0.6,
+    "off": 3,
+    "steep": [
+     0.8,
+     0.8
+    ],
+    "things": [
+     {
+      "things": [
+       "TP_WashTub"
+      ],
+      "count": 3,
+      "where": "Rows",
+      "row": [
+       2,
+       2
+      ]
+     },
+     {
+      "things": [
+       "$Jar",
+       "$Crate"
+      ],
+      "count": 1
+     }
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "smithy",
+    "label": "smithy",
+    "kind": "Workshop",
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     8
+    ],
+    "ring": 0.45,
+    "along": 0.3,
+    "off": 4,
+    "built": "Stone",
+    "sign": "TP_Sign_Anvil",
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Chimney_Stone"
+      ]
+     }
+    ],
+    "windowEvery": 3,
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "TP_Anvil"
+       ],
+       "where": "Middle"
+      },
+      {
+       "things": [
+        "TP_Grindstone"
+       ]
+      },
+      {
+       "things": [
+        "$Fuel"
+       ],
+       "count": 1,
+       "where": "Rim"
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      4,
+      4
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TW_CoalHeap"
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TW_OreTub",
+        "TW_ScrapHeap"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Cinders",
+      "TP_G_Scrap"
+     ],
+     "chance": 0.35
+    },
+    "hang": [
+     {
+      "pieces": [
+       "TP_Hang_Tools"
+      ],
+      "chance": 0.7
+     }
+    ],
+    "furnish": [
+     "FueledSmithy",
+     "TP_Anvil",
+     "TW_ToolRack",
+     "TP_Barrels",
+     "$Lamp",
+     "$Seat"
+    ],
+    "orders": [
+     {
+      "thing": "Melee_Knife",
+      "recipe": "MakeKnife",
+      "keep": 3
+     }
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "joiner",
+    "label": "joiner's yard",
+    "kind": "Workshop",
+    "frontage": [
+     10,
+     10
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.65,
+    "along": 0.7,
+    "off": 5,
+    "built": "Boards",
+    "sign": "TP_Sign_Saw",
+    "roof": "Shed",
+    "yard": {
+     "deep": [
+      6,
+      7
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TP_Lumber"
+       ],
+       "count": [
+        3,
+        4
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_SawHorse"
+       ],
+       "count": 2
+      },
+      {
+       "things": [
+        "TW_WoodPile"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Shavings"
+     ],
+     "chance": 0.45
+    },
+    "hang": [
+     {
+      "pieces": [
+       "TP_Hang_Tools"
+      ],
+      "chance": 0.6
+     }
+    ],
+    "foot": [
+     {
+      "pieces": [
+       "TP_Foot_Planks"
+      ],
+      "chance": 0.7
+     }
+    ],
+    "furnish": [
+     "CraftingSpot",
+     "$Bench",
+     "TP_SawHorse",
+     "$Shelf",
+     "$Lamp",
+     "$Crate"
+    ],
+    "orders": [
+     {
+      "thing": "Melee_Club",
+      "recipe": "MakeClub",
+      "keep": 2
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "tannery",
+    "label": "tannery",
+    "kind": "Workshop",
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.95,
+    "along": 0.12,
+    "off": 9,
+    "built": "Boards",
+    "windowEvery": 0,
+    "yard": {
+     "deep": [
+      6,
+      7
+     ],
+     "fence": "$Fence",
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TP_Vats"
+       ],
+       "count": 2,
+       "where": "Middle"
+      },
+      {
+       "things": [
+        "TW_SkinFrame"
+       ],
+       "count": [
+        2,
+        3
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TW_DryingRack"
+       ],
+       "count": 1,
+       "where": "Rim"
+      }
+     ]
+    },
+    "furnish": [
+     "CraftingSpot",
+     "TW_SkinFrame",
+     "TP_Barrels",
+     "$Shelf",
+     "$Lamp"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "potter",
+    "label": "pottery",
+    "kind": "Workshop",
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.75,
+    "along": 0.82,
+    "off": 6,
+    "sign": "TP_Sign_Jug",
+    "yard": {
+     "deep": [
+      6,
+      6
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TP_Kiln"
+       ],
+       "where": "Middle"
+      },
+      {
+       "things": [
+        "TW_WoodPile"
+       ],
+       "count": 2,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TW_Jars"
+       ],
+       "count": [
+        3,
+        4
+       ],
+       "where": "Rim"
+      }
+     ]
+    },
+    "foot": [
+     {
+      "pieces": [
+       "TP_Foot_Pots"
+      ],
+      "chance": 0.8
+     }
+    ],
+    "furnish": [
+     "CraftingSpot",
+     "TP_PotterWheel",
+     "$Shelf",
+     "$Shelf",
+     "TW_Jars",
+     "TW_Jars",
+     "$Seat",
+     "$Lamp"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "machine_shop",
+    "label": "machine shop",
+    "kind": "Workshop",
+    "frontage": [
+     14,
+     14
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.7,
+    "along": 0.25,
+    "off": 5,
+    "built": "Boards",
+    "roof": "Gable",
+    "steep": [
+     0.7,
+     0.8
+    ],
+    "sign": "TP_Sign_Cog",
+    "beside": [
+     {
+      "pieces": [
+       "TP_Beside_BarnDoor"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "windowEvery": 2,
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Louvre"
+      ]
+     }
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "TW_OilDrums"
+       ],
+       "count": 2,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TW_CrateStack"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      6,
+      7
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "$Wreck"
+       ],
+       "where": "Middle"
+      },
+      {
+       "things": [
+        "TW_ScrapHeap",
+        "TW_TyreStack"
+       ],
+       "count": [
+        2,
+        3
+       ],
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "PR_G_Oil",
+      "TP_G_Scrap"
+     ],
+     "chance": 0.25
+    },
+    "buildWork": 22000,
+    "steel": 250,
+    "furnish": [
+     "MachiningTable",
+     "ElectricSmithy",
+     "$Bench",
+     "ToolCabinet",
+     "$Shelf",
+     "TW_CrateStack",
+     "TW_OilDrums",
+     "$Lamp",
+     "$Lamp"
+    ],
+    "orders": [
+     {
+      "thing": "ComponentIndustrial",
+      "recipe": "MakeComponentIndustrial",
+      "keep": 8
+     }
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ],
+     "furnish": [
+      "FabricationBench",
+      "MachiningTable",
+      "ToolCabinet",
+      "$Shelf",
+      "$Shelf",
+      "$Lamp",
+      "$Lamp"
+     ]
+    }
+   },
+   {
+    "id": "mill",
+    "label": "mill",
+    "kind": "Storage",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.95,
+    "along": 0.9,
+    "off": 8,
+    "storeys": 3,
+    "built": "Stone",
+    "roof": "Hip",
+    "steep": [
+     1.0,
+     1.0
+    ],
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Sails"
+      ]
+     }
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "TP_Sacks"
+       ],
+       "count": [
+        2,
+        3
+       ],
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_Cart"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Straw"
+     ],
+     "chance": 0.3
+    },
+    "furnish": [
+     "TP_Millstone",
+     "TP_Sacks",
+     "TP_Sacks",
+     "$Shelf",
+     "$Lamp"
+    ],
+    "buildWork": 20000,
+    "wood": 280,
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "warehouse",
+    "label": "warehouse",
+    "kind": "Storage",
+    "frontage": [
+     12,
+     14
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.6,
+    "along": 0.8,
+    "off": 5,
+    "built": "Boards",
+    "roof": "Gable",
+    "steep": [
+     0.75,
+     0.9
+    ],
+    "beside": [
+     {
+      "pieces": [
+       "TP_Beside_BarnDoor"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "windowEvery": 0,
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "$Crate",
+        "TW_CrateStack"
+       ],
+       "count": [
+        3,
+        4
+       ],
+       "where": "Rim"
+      }
+     ]
+    },
+    "yard": {
+     "chance": 0.6,
+     "deep": [
+      4,
+      5
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TP_Cart"
+       ]
+      },
+      {
+       "things": [
+        "$Crate"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "furnish": [
+     "Shelf",
+     "Shelf",
+     "Shelf",
+     "Shelf",
+     "$Crate",
+     "$Crate",
+     "$Crate",
+     "TP_Barrels",
+     "TP_Sacks",
+     "$Lamp"
+    ],
+    "buildWork": 20000,
+    "wood": 300,
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "frontage": [
+      8,
+      10
+     ],
+     "depth": [
+      6,
+      6
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      2,
+      2
+     ]
+    }
+   },
+   {
+    "id": "granary",
+    "label": "granary",
+    "kind": "Storage",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.8,
+    "along": 0.7,
+    "off": 6,
+    "built": "Boards",
+    "storeys": 2,
+    "steep": [
+     1.1,
+     1.3
+    ],
+    "windowEvery": 0,
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Louvre"
+      ]
+     }
+    ],
+    "foot": [
+     {
+      "pieces": [
+       "TP_Foot_Staddle"
+      ],
+      "chance": 0.8
+     }
+    ],
+    "yard": {
+     "chance": 0.5,
+     "deep": [
+      3,
+      4
+     ],
+     "things": [
+      {
+       "things": [
+        "TP_Cart"
+       ]
+      },
+      {
+       "things": [
+        "TP_Sacks"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Straw"
+     ],
+     "chance": 0.4
+    },
+    "furnish": [
+     "TP_Sacks",
+     "TP_Sacks",
+     "TP_Sacks",
+     "$Jar",
+     "$Jar",
+     "Shelf"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "coldstore",
+    "label": "cold store",
+    "kind": "ColdStore",
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.6,
+    "along": 0.75,
+    "off": 5,
+    "built": "Stone",
+    "windowEvery": 0,
+    "steep": [
+     0.6,
+     0.7
+    ],
+    "foot": [
+     {
+      "pieces": [
+       "TP_Foot_Turf"
+      ],
+      "chance": 0.9
+     }
+    ],
+    "furnish": [
+     "Shelf",
+     "Shelf",
+     "Shelf",
+     "TP_Barrels",
+     "$Lamp"
+    ],
+    "steel": 80,
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "built": null,
+     "foot": null
+    }
+   },
+   {
+    "id": "barn",
+    "label": "barn",
+    "kind": "Barn",
+    "frontage": [
+     10,
+     12
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 1.0,
+    "along": 0.92,
+    "off": 10,
+    "built": "Boards",
+    "roof": "Gable",
+    "steep": [
+     1.05,
+     1.25
+    ],
+    "storeys": 1,
+    "windowEvery": 0,
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Vane"
+      ]
+     }
+    ],
+    "beside": [
+     {
+      "pieces": [
+       "TP_Beside_BarnDoor"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "lean": {
+     "things": [
+      {
+       "things": [
+        "TP_Cart"
+       ]
+      },
+      {
+       "things": [
+        "TP_HayRick"
+       ],
+       "count": 1,
+       "where": "Rim"
+      }
+     ]
+    },
+    "yard": {
+     "deep": [
+      8,
+      9
+     ],
+     "fence": "$Fence",
+     "animals": {
+      "kinds": [
+       "$Herd"
+      ],
+      "count": [
+       2,
+       4
+      ]
+     },
+     "things": [
+      {
+       "things": [
+        "TP_Trough"
+       ],
+       "count": 2
+      },
+      {
+       "things": [
+        "TP_HayRick"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Straw"
+     ],
+     "chance": 0.6
+    },
+    "furnish": [
+     "AnimalSleepingBox",
+     "AnimalSleepingBox",
+     "AnimalSleepingBox",
+     "TP_HayRick",
+     "TP_Trough",
+     "TP_Sacks"
+    ],
+    "buildWork": 16000,
+    "wood": 350,
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ],
+     "frontage": [
+      8,
+      10
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ],
+     "storeys": 2
+    }
+   },
+   {
+    "id": "stable",
+    "label": "stable",
+    "kind": "Barn",
+    "frontage": [
+     12,
+     12
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.85,
+    "along": 0.15,
+    "off": 6,
+    "built": "Boards",
+    "roof": "Shed",
+    "sign": "TP_Sign_Horseshoe",
+    "windowEvery": 3,
+    "beside": [
+     {
+      "pieces": [
+       "TP_Beside_BarnDoor"
+      ],
+      "chance": 1.0
+     }
+    ],
+    "yard": {
+     "deep": [
+      5,
+      6
+     ],
+     "fence": "$Fence",
+     "trodden": true,
+     "animals": {
+      "kinds": [
+       "$Mount"
+      ],
+      "count": [
+       1,
+       3
+      ]
+     },
+     "things": [
+      {
+       "things": [
+        "TP_Trough"
+       ],
+       "count": 1
+      },
+      {
+       "things": [
+        "TP_HitchRail"
+       ],
+       "count": 2,
+       "where": "Rim"
+      }
+     ]
+    },
+    "strew": {
+     "pieces": [
+      "TP_G_Straw"
+     ],
+     "chance": 0.4
+    },
+    "furnish": [
+     "AnimalSleepingBox",
+     "AnimalSleepingBox",
+     "AnimalSleepingBox",
+     "TP_HayRick",
+     "$Lamp"
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "pens",
+    "label": "pens",
+    "kind": "Barn",
+    "bare": true,
+    "animals": {
+     "kinds": [
+      "$Herd",
+      "$Fowl"
+     ],
+     "count": [
+      2,
+      3
+     ]
+    },
+    "frontage": [
+     8,
+     10
+    ],
+    "depth": [
+     6,
+     8
+    ],
+    "ring": 1.0,
+    "along": 0.95,
+    "off": 10,
+    "fence": "$Fence",
+    "things": [
+     {
+      "things": [
+       "TP_Trough"
+      ],
+      "count": 1
+     },
+     {
+      "things": [
+       "TP_HayRick"
+      ],
+      "count": 1,
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TP_Coop"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "timber_shed",
+    "label": "timber shed",
+    "kind": "Shed",
+    "open": true,
+    "frontage": [
+     10,
+     10
+    ],
+    "depth": [
+     4,
+     4
+    ],
+    "ring": 0.85,
+    "along": 0.68,
+    "off": 6,
+    "roof": "Shed",
+    "steep": [
+     0.6,
+     0.7
+    ],
+    "things": [
+     {
+      "things": [
+       "TP_Lumber"
+      ],
+      "count": [
+       4,
+       6
+      ],
+      "where": "Rows",
+      "row": [
+       2,
+       1
+      ]
+     },
+     {
+      "things": [
+       "TW_WoodPile"
+      ],
+      "count": 2,
+      "where": "Rim"
+     }
+    ],
+    "strew": {
+     "pieces": [
+      "TP_G_Shavings"
+     ],
+     "chance": 0.3
+    },
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "greenhouse",
+    "label": "growing hall",
+    "kind": "Hydroponics",
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     12,
+     12
+    ],
+    "ring": 0.7,
+    "furnish": [
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "HydroponicsBasin",
+     "SunLamp"
+    ],
+    "crown": [
+     {
+      "pieces": [
+       "CR_Top_Glass"
+      ]
+     }
+    ],
+    "steel": 350,
+    "buildWork": 22000,
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "id": "clinic",
+    "label": "healer's house",
+    "kind": "Clinic",
+    "beds": 0,
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     8
+    ],
+    "ring": 0.35,
+    "along": 0.62,
+    "off": 3,
+    "sign": "TP_Sign_Healer",
+    "yard": {
+     "deep": [
+      4,
+      4
+     ],
+     "fence": "$Fence",
+     "garden": true
+    },
+    "furnish": [
+     "HospitalBed",
+     "HospitalBed",
+     "$Shelf",
+     "$Shelf",
+     "$Table",
+     "$Seat",
+     "$Lamp"
+    ],
+    "steel": 60,
+    "orders": [
+     {
+      "thing": "MedicineIndustrial",
+      "recipe": "MakeMedicine",
+      "keep": 6
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "furnish": [
+      "$Bed",
+      "AltarSmall",
+      "$Jar",
+      "$Jar",
+      "$Shelf",
+      "$Seat",
+      "$Lamp"
+     ],
+     "orders": [],
+     "crown": [
+      {
+       "pieces": [
+        "$Smoke"
+       ]
+      }
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "crown": [
+      {
+       "pieces": [
+        "$Chimney"
+       ]
+      }
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "frontage": [
+      10,
+      12
+     ],
+     "furnish": [
+      "HospitalBed",
+      "HospitalBed",
+      "HospitalBed",
+      "VitalsMonitor",
+      "$Shelf",
+      "$Shelf",
+      "$Table",
+      "$Seat",
+      "$Lamp"
+     ]
+    }
+   },
+   {
+    "id": "barracks",
+    "label": "barracks",
+    "kind": "Barracks",
+    "beds": 6,
+    "frontage": [
+     12,
+     12
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.8,
+    "along": 0.08,
+    "off": 4,
+    "sign": "TP_Sign_Shield",
+    "roof": "Gable",
+    "steep": [
+     0.8,
+     0.95
+    ],
+    "yard": {
+     "deep": [
+      6,
+      7
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TP_Butt"
+       ],
+       "count": 2,
+       "where": "Rim",
+       "facing": true
+      },
+      {
+       "things": [
+        "TP_DrillPost"
+       ],
+       "count": 2
+      },
+      {
+       "things": [
+        "TW_LogBench"
+       ]
+      }
+     ]
+    },
+    "furnish": [
+     "$Rack",
+     "$Rack",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Lamp",
+     "$Crate"
+    ],
+    "buildWork": 14000,
+    "wood": 260,
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "beds": 4
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      2,
+      2,
+      3
+     ],
+     "furnish": [
+      "$Table",
+      "$Seat",
+      "$Seat",
+      "$Crate",
+      "$Lamp"
+     ]
+    }
+   },
+   {
+    "id": "guardhouse",
+    "label": "guardhouse",
+    "kind": "Barracks",
+    "beds": 1,
+    "guardPosts": 1,
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     4,
+     4
+    ],
+    "ring": 1.0,
+    "along": 0.0,
+    "off": 2,
+    "built": "Stone",
+    "sign": "TP_Sign_Shield",
+    "furnish": [
+     "$Rack",
+     "$Seat"
+    ],
+    "buildWork": 8000,
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "storeys": 2,
+     "crown": [
+      {
+       "pieces": [
+        "TP_Crown_Bell"
+       ]
+      }
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "prison",
+    "label": "lockup",
+    "kind": "Barracks",
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.75,
+    "along": 0.18,
+    "off": 5,
+    "built": "Stone",
+    "sign": "TP_Sign_Key",
+    "bars": "TP_Win_Bars",
+    "windowEvery": 2,
+    "roof": "Hip",
+    "steep": [
+     0.6,
+     0.7
+    ],
+    "yard": {
+     "deep": [
+      4,
+      4
+     ],
+     "fence": "$Fence",
+     "things": [
+      {
+       "things": [
+        "TP_Trough"
+       ]
+      }
+     ]
+    },
+    "furnish": [
+     "$Bed",
+     "$Bed",
+     "$Seat",
+     "$Lamp"
+    ],
+    "steel": 100,
+    "buildWork": 15000,
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "shrine",
+    "label": "meeting house of the dead",
+    "kind": "Recreation",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     10,
+     10
+    ],
+    "ring": 0.85,
+    "along": 0.88,
+    "off": 7,
+    "roof": "Gable",
+    "yard": {
+     "deep": [
+      7,
+      8
+     ],
+     "fence": "$Fence",
+     "things": [
+      {
+       "things": [
+        "TP_Grave_A",
+        "TP_Grave_B",
+        "TP_Grave_C"
+       ],
+       "count": [
+        5,
+        8
+       ],
+       "where": "Rows",
+       "row": [
+        2,
+        3
+       ]
+      }
+     ]
+    },
+    "furnish": [
+     "$Lamp",
+     "$Lamp",
+     "AltarSmall",
+     "TW_LogBench",
+     "TW_LogBench",
+     "TW_LogBench",
+     "TW_LogBench"
+    ],
+    "buildWork": 15000,
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "steep": [
+      1.3,
+      1.3
+     ],
+     "frontage": [
+      8,
+      8
+     ],
+     "depth": [
+      8,
+      8
+     ],
+     "roof": "Hip"
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "built": "Stone",
+     "steep": [
+      1.7,
+      1.7
+     ],
+     "crown": [
+      {
+       "pieces": [
+        "TP_Crown_Bell"
+       ]
+      }
+     ],
+     "furnish": [
+      "$Lamp",
+      "$Lamp",
+      "Lectern",
+      "Pew",
+      "Pew",
+      "Pew",
+      "Pew"
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "furnish": [
+      "$Lamp",
+      "$Lamp",
+      "Lectern",
+      "Pew",
+      "Pew",
+      "Pew"
+     ]
+    }
+   },
+   {
+    "id": "allotment",
+    "label": "allotment",
+    "kind": "Shed",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "garden": true,
+    "frontage": [
+     6,
+     12
+    ],
+    "depth": [
+     5,
+     8
+    ],
+    "things": [
+     {
+      "things": [
+       "TP_Butt",
+       "$Jar",
+       "TP_Barrels"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TW_Baskets",
+       "TP_Hive",
+       "TP_Sacks"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      2,
+      4,
+      7,
+      12
+     ]
+    },
+    "Industrial": {
+     "count": [
+      2,
+      3,
+      4,
+      7
+     ]
+    },
+    "Spacer": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ]
+    }
+   },
+   {
+    "id": "paddock",
+    "label": "paddock",
+    "kind": "Barn",
+    "bare": true,
+    "animals": {
+     "kinds": [
+      "$Herd"
+     ],
+     "count": [
+      2,
+      3
+     ]
+    },
+    "gap": true,
+    "relax": false,
+    "frontage": [
+     10,
+     16
+    ],
+    "depth": [
+     8,
+     11
+    ],
+    "fence": "$Fence",
+    "things": [
+     {
+      "things": [
+       "TP_Trough"
+      ],
+      "count": 1
+     },
+     {
+      "things": [
+       "TP_HayRick"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TP_Coop",
+       "TP_Sacks"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      1,
+      2,
+      4
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "wood_yard",
+    "label": "wood yard",
+    "kind": "Shed",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "trodden": true,
+    "frontage": [
+     6,
+     10
+    ],
+    "depth": [
+     5,
+     7
+    ],
+    "things": [
+     {
+      "things": [
+       "TP_Lumber"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TW_WoodPile"
+      ],
+      "count": [
+       2,
+       3
+      ],
+      "where": "Rim"
+     },
+     {
+      "things": [
+       "TP_SawHorse"
+      ],
+      "count": 1
+     },
+     {
+      "things": [
+       "$Heap"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      2,
+      4
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ]
+    }
+   },
+   {
+    "id": "drying_ground",
+    "label": "drying ground",
+    "kind": "Shed",
+    "bare": true,
+    "gap": true,
+    "relax": false,
+    "trodden": true,
+    "frontage": [
+     6,
+     8
+    ],
+    "depth": [
+     5,
+     6
+    ],
+    "things": [
+     {
+      "things": [
+       "TW_DryingRack"
+      ],
+      "count": [
+       2,
+       3
+      ]
+     },
+     {
+      "things": [
+       "TP_WashTub",
+       "TW_Baskets"
+      ],
+      "count": [
+       1,
+       2
+      ],
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      2,
+      3,
+      5
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "id": "graveyard",
+    "label": "graveyard",
+    "kind": "Shed",
+    "bare": true,
+    "relax": false,
+    "frontage": [
+     10,
+     12
+    ],
+    "depth": [
+     8,
+     9
+    ],
+    "ring": 1.0,
+    "along": 1.0,
+    "off": 10,
+    "fence": "$Fence",
+    "things": [
+     {
+      "things": [
+       "TP_Grave_A",
+       "TP_Grave_B",
+       "TP_Grave_C"
+      ],
+      "count": [
+       7,
+       11
+      ],
+      "where": "Rows",
+      "row": [
+       2,
+       3
+      ]
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "school",
+    "label": "schoolroom",
+    "kind": "Lab",
+    "frontage": [
+     10,
+     10
+    ],
+    "depth": [
+     6,
+     8
+    ],
+    "ring": 0.4,
+    "along": 0.65,
+    "off": 4,
+    "windowEvery": 2,
+    "sign": "TP_Sign_Book",
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Bell"
+      ]
+     }
+    ],
+    "yard": {
+     "deep": [
+      4,
+      5
+     ],
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "TW_LogBench"
+       ],
+       "count": 2
+      }
+     ]
+    },
+    "furnish": [
+     "SimpleResearchBench",
+     "Bookcase",
+     "Bookcase",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "Lectern",
+     "$Lamp"
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "laboratory",
+    "label": "laboratory",
+    "kind": "Lab",
+    "frontage": [
+     12,
+     12
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.5,
+    "storeys": 2,
+    "furnish": [
+     "HiTechResearchBench",
+     "MultiAnalyzer",
+     "DrugLab",
+     "ServerRack",
+     "ServerRack",
+     "$Shelf",
+     "$Seat",
+     "$Lamp"
+    ],
+    "steel": 300,
+    "buildWork": 24000,
+    "orders": [
+     {
+      "thing": "MedicineIndustrial",
+      "recipe": "MakeMedicine",
+      "keep": 12
+     }
+    ],
+    "crown": [
+     {
+      "pieces": [
+       "CR_Top_Dish"
+      ]
+     }
+    ],
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "elder",
+    "label": "store of the old things",
+    "kind": "Seat",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.5,
+    "steep": [
+     1.5,
+     1.6
+    ],
+    "roof": "Hip",
+    "built": "Stone",
+    "windowEvery": 0,
+    "crown": [
+     {
+      "pieces": [
+       "TR_Crown_Horns"
+      ]
+     }
+    ],
+    "furnish": [
+     "SculptureSmall",
+     "AltarSmall",
+     "$Jar",
+     "$Shelf",
+     "$Lamp"
+    ],
+    "Tribal": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "well",
+    "label": "well",
+    "kind": "Shed",
+    "bare": true,
+    "relax": false,
+    "frontage": [
+     4,
+     4
+    ],
+    "depth": [
+     4,
+     4
+    ],
+    "ring": 0.05,
+    "along": 0.52,
+    "off": 2,
+    "trodden": true,
+    "things": [
+     {
+      "things": [
+       "TP_Well"
+      ],
+      "where": "Middle"
+     },
+     {
+      "things": [
+       "$Jar"
+      ],
+      "count": 2,
+      "where": "Rim"
+     }
+    ],
+    "Tribal": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    },
+    "Industrial": {
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "id": "waterworks",
+    "label": "water tower",
+    "kind": "Shed",
+    "bare": true,
+    "relax": false,
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.8,
+    "along": 0.85,
+    "off": 5,
+    "fence": "$Fence",
+    "things": [
+     {
+      "things": [
+       "TP_WaterTower"
+      ],
+      "where": "Middle"
+     }
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "things": [
+      {
+       "things": [
+        "Cistern"
+       ],
+       "where": "Middle"
+      }
+     ]
+    }
+   },
+   {
+    "id": "windpump",
+    "label": "wind pump",
+    "kind": "Shed",
+    "bare": true,
+    "relax": false,
+    "frontage": [
+     4,
+     4
+    ],
+    "depth": [
+     4,
+     4
+    ],
+    "ring": 1.0,
+    "along": 0.95,
+    "off": 9,
+    "things": [
+     {
+      "things": [
+       "TP_WindPump"
+      ],
+      "where": "Middle"
+     },
+     {
+      "things": [
+       "TP_Trough"
+      ],
+      "count": 1,
+      "where": "Rim"
+     }
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "powerhouse",
+    "label": "power house",
+    "kind": "Power",
+    "frontage": [
+     8,
+     8
+    ],
+    "depth": [
+     6,
+     6
+    ],
+    "ring": 0.85,
+    "along": 0.22,
+    "off": 6,
+    "built": "Stone",
+    "sign": "TP_Sign_Bolt",
+    "windowEvery": 3,
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Chimney_Brick"
+      ]
+     }
+    ],
+    "yard": {
+     "deep": [
+      6,
+      6
+     ],
+     "fence": "$Fence",
+     "trodden": true,
+     "things": [
+      {
+       "things": [
+        "WoodFiredGenerator"
+       ],
+       "count": 1,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "TW_WoodPile"
+       ],
+       "count": 3,
+       "where": "Rim"
+      },
+      {
+       "things": [
+        "UtilityPole"
+       ],
+       "count": 1
+      }
+     ]
+    },
+    "furnish": [
+     "ChemfuelGenerator",
+     "Battery",
+     "Battery",
+     "Battery",
+     "TW_OilDrums",
+     "ToolCabinet",
+     "$Lamp"
+    ],
+    "steel": 200,
+    "buildWork": 18000,
+    "strew": {
+     "pieces": [
+      "TP_G_Cinders"
+     ],
+     "chance": 0.3
+    },
+    "Industrial": {
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "solar_field",
+    "label": "solar field",
+    "kind": "Power",
+    "bare": true,
+    "relax": false,
+    "frontage": [
+     12,
+     12
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 1.0,
+    "along": 1.0,
+    "off": 10,
+    "fence": "$Fence",
+    "things": [
+     {
+      "things": [
+       "TP_SolarRack"
+      ],
+      "count": [
+       8,
+       10
+      ],
+      "where": "Rows",
+      "row": [
+       3,
+       3
+      ]
+     },
+     {
+      "things": [
+       "TW_OilDrums"
+      ],
+      "count": 0
+     }
+    ],
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    },
+    "Spacer": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "radio_hut",
+    "label": "radio hut",
+    "kind": "Lab",
+    "frontage": [
+     6,
+     6
+    ],
+    "depth": [
+     4,
+     4
+    ],
+    "ring": 0.6,
+    "along": 0.35,
+    "off": 5,
+    "windowEvery": 3,
+    "crown": [
+     {
+      "pieces": [
+       "TP_Crown_Mast"
+      ],
+      "room": 4
+     }
+    ],
+    "furnish": [
+     "CommsConsole",
+     "$Seat"
+    ],
+    "steel": 80,
+    "Industrial": {
+     "count": [
+      0,
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "id": "gym",
+    "label": "exercise hall",
+    "kind": "Recreation",
+    "frontage": [
+     10,
+     10
+    ],
+    "depth": [
+     8,
+     8
+    ],
+    "ring": 0.6,
+    "furnish": [
+     "BilliardsTable",
+     "$Table",
+     "$Seat",
+     "$Seat",
+     "$Seat",
+     "FlatscreenTelevision",
+     "$Lamp"
+    ],
+    "Spacer": {
+     "count": [
+      0,
+      0,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "id": "lean",
+    "label": "lean-to",
+    "kind": "Shed",
+    "open": true,
+    "lean": true,
+    "part": true,
+    "buildWork": 2500,
+    "wood": 40,
+    "Tribal": {},
+    "Industrial": {},
+    "Spacer": {}
+   }
+  ]
+ }
+]

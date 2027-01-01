@@ -176,6 +176,9 @@ void AirdropSystem::step() {
         if (pawn == kNoEntity) {
             continue;
         }
+        if (launch_ && launch_(pawn, x, y, run.z - 1.0f, run.dirX * run.speed * 0.8f, run.dirY * run.speed * 0.8f)) {
+            continue;  // one with wings needs nothing on its back: it opens them
+        }
         const Entity pack = things_.spawn(defs_.idOf("Things", run.gear), zone);
         if (pack != kNoEntity) {
             things_.despawn(pack);

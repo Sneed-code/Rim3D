@@ -16,6 +16,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionSceneTexture.h"
+#include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -82,7 +83,8 @@ namespace
 		"FMind Mind;\n"
 		"float3 c = normalize(Eye);\n"
 		"float deep = saturate(dot(normalize(Out), c));\n"
-		"float body = smoothstep(0.02, 0.55, deep);\n"
+		// Only what lies behind it is bent, the more the farther: the thing held in the middle stays sharp.
+		"float body = smoothstep(0.02, 0.55, deep) * smoothstep(1.4, 3.6, Behind / max(Radius, 1.0));\n"
 		"float3 p = (World - Middle) / max(Radius, 1.0) * Fine;\n"
 		"float turn = T * 0.55;\n"
 		"p.xy = float2(p.x * cos(turn) - p.y * sin(turn), p.x * sin(turn) + p.y * cos(turn));\n"
@@ -219,6 +221,10 @@ namespace
 		MindArtInput(Normal, TEXT("Radius"), MindArtScalar(Material, TEXT("Radius"), 100.0f, 250));
 		MindArtInput(Normal, TEXT("Fine"), MindArtScalar(Material, TEXT("Fine"), 2.6f, 330));
 		MindArtInput(Normal, TEXT("Strength"), MindArtScalar(Material, TEXT("Strength"), 0.0f, 410));
+		auto* Behind = MindArtNode<UMaterialExpressionSubtract>(Material, -900, 490);
+		Behind->A.Connect(0, MindArtNode<UMaterialExpressionSceneDepth>(Material, -1150, 490));
+		Behind->B.Connect(0, MindArtNode<UMaterialExpressionPixelDepth>(Material, -1150, 570));
+		MindArtInput(Normal, TEXT("Behind"), Behind);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Normal, TEXT(""), MP_Normal);
 		for (const EMaterialProperty Property : {MP_BaseColor, MP_Opacity, MP_Specular})
 		{
@@ -227,7 +233,7 @@ namespace
 			UMaterialEditingLibrary::ConnectMaterialProperty(None, TEXT(""), Property);
 		}
 		auto* Index = MindArtNode<UMaterialExpressionConstant>(Material, -300, 460);
-		Index->R = 1.14f;
+		Index->R = 1.07f;
 		UMaterialEditingLibrary::ConnectMaterialProperty(Index, TEXT(""), MP_Refraction);
 		return MindArtFinish(Material);
 	}

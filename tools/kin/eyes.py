@@ -2,7 +2,7 @@
 change both. Points q in iris radii from the iris's middle, x across and y up."""
 import numpy as np
 # inner: the iris next to the pupil; outer: towards its rim; pupil: half height, half width (the same = round). Linear colours.
-EYES=dict(panther=dict(pupil=(.34,.34)),wolf=dict(pupil=(.33,.33)),fox=dict(pupil=(.66,.17)),lizard=dict(pupil=(.74,.13)))
+EYES=dict(panther=dict(pupil=(.34,.34)),wolf=dict(pupil=(.33,.33)),fox=dict(pupil=(.66,.17)),lizard=dict(pupil=(.74,.13)),skink=dict(pupil=(.74,.13)),snake=dict(pupil=(.80,.10)))
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
 def _h(x,y): v=np.sin(x*12.9898+y*78.233)*43758.5453; return v-np.floor(v)
 def fibre(ang,t,n,m):
@@ -18,6 +18,8 @@ def iris(q,inner,outer,pupil):
     c=c*(1+.45*np.exp(-((t-.30-.16*(f3-.5))/.07)**2)*f1)[...,None]                         # the ruff where the two layers of fibres meet
     c=c*(1-.55*ss(.36,.14,fibre(a,t,19,3.1))*ss(.22,.36,t)*ss(.80,.55,t))[...,None]        # dark gaps between bundles
     c=c*(.25+.75*ss(.0,.10,t))[...,None]; c=c*(1-.93*ss(.74+.05*(f1-.5),1.0,r)**1.3)[...,None]  # a dark edge at the pupil, a wide dark rim
+    if h>.77:      # a snake's (the longest slit): no fibres but fine metal grains, palest round the pupil, one dark line at the rim
+        g=fibre(a,t,90,12)*.55+fibre(a,t,190,27)*.45; k=ss(.12,.95,t+(f3-.5)*.18)[...,None]; c=(np.array(inner)*(1-k)+np.array(outer)*k)*(.50+.95*ss(.15,.85,g))[...,None]*(1+.55*ss(.16,.0,t))[...,None]*(1-.92*ss(.86,1.0,r))[...,None]
     c=c*np.array([.80,.76,.72])
     return c*ss(p-.012,p+.018,r)[...,None]+.0012
 def build(mid,R,yaw,look,kin,flat=.83):

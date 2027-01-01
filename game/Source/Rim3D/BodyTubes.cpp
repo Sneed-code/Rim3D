@@ -139,7 +139,8 @@ namespace
 		Goes.SetNum(Ref.GetNum());
 		for (int32 B = 0; B < Goes.Num(); ++B)
 		{
-			Goes[B] = bPerson ? BodyTubesFold(Ref, B) : B;
+			// A person's tail is no part of the hips' shape: it moves about by itself (docs/design/wings-tails-rest.md).
+			Goes[B] = !bPerson ? B : Ref.GetBoneName(B).ToString().StartsWith(TEXT("tail_")) ? INDEX_NONE : BodyTubesFold(Ref, B);
 		}
 		const uint32 Step = FMath::Max(1u, Count / BodyTubesMostPoints);
 		const uint32 Influences = Weights.GetMaxBoneInfluences();
@@ -164,7 +165,7 @@ namespace
 						Bone = Section.BoneMap[Local];
 					}
 				}
-				if (Goes.IsValidIndex(Bone))
+				if (Goes.IsValidIndex(Bone) && Goes[Bone] != INDEX_NONE)
 				{
 					Out.push_back(Skin{BodyTubes::V(FVector(Shaped[I])), Goes[Bone]});
 				}

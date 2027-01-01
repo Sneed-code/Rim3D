@@ -7,7 +7,7 @@ from mathutils import Vector
 import detail as D
 from detail import flutes, orbits
 from clan import basket, jar, thatch
-from kit import (BARK, BONE, BOX, BURNT, CANE, CLAY, CLOTH, CONCRETE, DARK, FIRE, FADED, GLASS, GOLD, GREEN, GREY, HIDE, IRON, LEAF, LOG, MARBLE, MAT, MUD, OCHRE, PEEL, RED, REED, ROPE, RUBBER, RUST, SLATE, STONE, TARP, TREAD, WARM, WHITE, WOOD, ZINC, K,
+from kit import (BARK, BONE, BOX, BURNT, CANE, CLAY, CLOTH, CONCRETE, DARK, DYE_BLACK, DYE_OCHRE, DYE_RED, DYE_WHITE, FIRE, FADED, GLASS, GOLD, GREEN, GREY, HIDE, IRON, LEAF, LOG, MARBLE, MAT, MUD, OCHRE, PEEL, RED, REED, ROPE, RUBBER, RUST, SLATE, STONE, TARP, TREAD, WARM, WHITE, WOOD, ZINC, K,
                  kit, rx, ry, rz)
 
 
@@ -43,21 +43,60 @@ def TW_Totem_B():
     D.carved(k, 0, 0.02, 1.0, 1.95, 0.14, 33, bands=("scale", "groove"))
     D.mask(k, (0, -0.08, 1.48), 0.4, 0.95, 0.16, 47, fierce=0.3)
     D.carved(k, 0, 0, 1.95, 2.7, 0.15, 25, taper=0.1)
-    k.lump((0, 0.02, 2.88), (0.15, 0.27, 0.19), LOG, 0.1, 1, 3)
-    k.lump((0, -0.27, 3.08), (0.09, 0.12, 0.1), CLAY, 0.06, 2, 3)
-    k.tube([(0, -0.33 - 0.36 * t, 3.08 - 0.14 * t * t) for t in (0, 0.2, 0.4, 0.6, 0.8, 1)], 0.042, BONE, 10, True)
-    k.tube([(0, -0.24 - 0.26 * t, 3.19 + 0.05 * math.sin(t * 3)) for t in (0, 0.33, 0.67, 1)], 0.036, RED, 9, True)
+    # The bird, cut from one log: body, neck and head run into each other, the bill bent, the casque on it.
+    spine = [(0.30, 2.74, 0.05), (0.20, 2.80, 0.12), (0.06, 2.86, 0.155), (-0.07, 2.92, 0.145), (-0.16, 3.00, 0.105), (-0.21, 3.09, 0.088), (-0.27, 3.15, 0.092), (-0.33, 3.15, 0.078), (-0.38, 3.12, 0.045)]
+
+    def body(i, j):
+        t = min(j / 28 * 8, 7.999)
+        n, f = int(t), t - int(t)
+        f = f * f * (3 - 2 * f)
+        y, z, rad = (spine[n][x] * (1 - f) + spine[n + 1][x] * f for x in range(3))
+        y2, z2 = spine[min(8, n + 1)][0] - spine[max(0, n - 1)][0], spine[min(8, n + 1)][1] - spine[max(0, n - 1)][1]
+        long = math.hypot(y2, z2)
+        a = math.tau * i / 30
+        rad *= 1 + 0.045 * math.sin(j * 1.9 + 3 * abs(math.sin(a / 2))) * (1 if j < 17 else 0.2)       # rows of cut feathers
+        return Vector((math.cos(a) * rad, y - z2 / long * math.sin(a) * rad, z + y2 / long * math.sin(a) * rad * -1))
+
+    def coat(i, j):
+        if not D.paint_there(i * 0.02, 1, j * 0.03, 5, 0.8):
+            return LOG
+        return DYE_BLACK if j > 18 else DYE_WHITE if 14.5 < j < 18 + 0.6 * math.sin(i * 1.3) else LOG
+    k.grid(body, 30, 28, coat, True, fine=True)
+    for s, sheet, rad, pts in ((0, DYE_OCHRE, 0.05, [(0, -0.34 - 0.36 * t, 3.13 - 0.17 * t * t) for t in (0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1)]), (1, DYE_RED, 0.036, [(0, -0.25 - 0.27 * t, 3.235 + 0.045 * math.sin(t * 3)) for t in (0, 0.2, 0.4, 0.6, 0.8, 1)])):
+        n = len(pts) - 1
+
+        def bill(i, j, pts=pts, n=n, rad=rad):
+            p, a, w = Vector(pts[j]), math.tau * i / 16, rad * (1 - 0.86 * (j / n) ** 1.7)
+            return p + Vector((math.cos(a) * w * 0.8, 0, math.sin(a) * w * 1.15))
+        k.grid(lambda i, j, bill=bill: bill(-i, j), 16, n, lambda i, j, s=s, sheet=sheet: LOG if not D.paint_there(i * 0.02, s * 3, j * 0.07, 11, 0.8) else DYE_BLACK if s == 0 and abs(i % 8 - 0.0) < 0.35 else sheet, True, fine=True)
     for s in (-1, 1):
-        k.disc((s * 0.085, -0.31, 3.11), (s, -0.3, 0), 0.022, 0.012, BONE, 12)
-        for row in range(2):
-            for i in range(9):
-                a = Vector((s * (0.1 + 0.02 * i), 0.1 - 0.03 * row, 2.98 - i * 0.035))
-                long = (0.95 - 0.07 * i) * (1 - 0.45 * row)
-                w = Vector((s, 0.12, 0.34 - i * 0.14)).normalized()
-                side = Vector((-w.z * s, 0, w.x * s)) * 0.045
-                k.plate([a - side * 0.6, a + w * long * 0.8 - side, a + w * long, a + w * long * 0.8 + side, a + side * 0.6][::int(s)], 0.014, (LOG, CLAY, LOG, BONE)[(i + row) % 4])
-    for i in range(6):
-        k.blade((0, 0.2, 2.8), (math.sin((i - 2.5) * 0.25), 1, -0.5), 0.55, 0.07, LOG, 0.2, 3)
+        k.disc((s * 0.088, -0.285, 3.165), (s, -0.25, 0), 0.026, 0.010, BONE, 16)
+        k.disc((s * 0.093, -0.286, 3.165), (s, -0.25, 0), 0.013, 0.010, DYE_BLACK, 12)
+        for row in range(3):  # the wings: one feather over the next, each with its quill and cut barbs
+            for i in range(10 - row):
+                a = Vector((s * (0.08 + 0.02 * i), 0.10 - 0.028 * row, 2.97 - i * 0.031))
+                long = (0.98 - 0.06 * i) * (1, 0.62, 0.36)[row]
+                w = Vector((s, 0.12, 0.36 - i * 0.135)).normalized()
+                side = Vector((-w.z * s, 0, w.x * s)).normalized()
+                wide = (0.052, 0.048, 0.044)[row]
+
+                def feather(u, v, a=a, w=w, side=side, long=long, wide=wide, row=row, i=i):
+                    t, x = v / 14, u / 4 - 1
+                    half = wide * min(1, 0.45 + t * 2.2) * (1 - max(0, (t - 0.72) / 0.28) ** 2.2 * 0.93) * (1 + 0.05 * math.sin(v * 2.4 + i))
+                    out = -0.012 - 0.013 * (1 - abs(x) ** 0.7) - 0.004 * math.sin((t * 26 + abs(x) * 2.5)) * (abs(x) > 0.2) - 0.05 * t * t
+                    return a + w * long * t + side * half * x + Vector((0, out if 0 < u < 8 else -0.05 * t * t, 0))
+
+                def tone(u, v, i=i, row=row, long=long):
+                    if not D.paint_there(u * 0.012 + i, row, v / 14 * long, 7, 0.74):
+                        return LOG
+                    t = v / 14
+                    return DYE_WHITE if t > 0.80 and row == 0 or row == 2 and i % 2 else DYE_BLACK if row != 1 or t > 0.55 else DYE_RED
+                k.grid(lambda u, v, feather=feather, s=s: feather(u if s > 0 else 8 - u, v), 8, 14, lambda u, v, tone=tone, s=s: tone(u if s > 0 else 7 - u, v), fine=True)
+                k.grid(lambda u, v, feather=feather, s=s: feather(8 - u if s > 0 else u, v) + Vector((0, 0.016 if 0 < u < 8 else 0, 0)), 8, 14, LOG)
+    for i in range(7):
+        w = Vector((math.sin((i - 3) * 0.2), 1, -0.42)).normalized()
+        a, side = Vector((0, 0.22, 2.77)), w.cross(Vector((0, 0, 1))).normalized()
+        k.plate([a - side * 0.02, a + w * 0.5 - side * 0.045, a + w * (0.60 - 0.02 * abs(i - 3)), a + w * 0.5 + side * 0.045, a + side * 0.02], 0.016, (DYE_BLACK, LOG, DYE_WHITE)[i % 3])
     for i in range(8):
         D.stone(k, (math.cos(i * 0.8) * 0.28, math.sin(i * 0.8) * 0.28, 0.02), 0.08 + 0.03 * (i % 3), i + 20)
     k.done()

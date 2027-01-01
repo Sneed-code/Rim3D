@@ -97,9 +97,7 @@
   },
   "keepBurst": true,
   "twoHanded": true,
-  "hold": {
-   "style": "Hold_Magnet"
-  },
+  "hold": {"style": "Hold_Magnet"},
   "magnet": {
    "arcs": true
   },

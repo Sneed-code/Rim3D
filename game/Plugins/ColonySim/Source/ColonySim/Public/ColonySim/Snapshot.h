@@ -10,6 +10,7 @@
 #include "ColonySim/Cover.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/BillMode.h"
+#include "ColonySim/ClothMarks.h"
 #include "ColonySim/CorpseStage.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
@@ -320,6 +321,13 @@ struct ThingView {
     // then is Unreal's to add). No nudity and no sex animation.
     bool lovin = false;
     int lovinPose = 0;          // 3: self-lovin, alone under the covers
+    // Laying an egg (docs/design/egg-laying.md): an EggPhase (0: not at it), how far through it (0 to 1), and the egg once it is
+    // out. `eggBare`: what she wears on her legs alone isn't drawn just then, as if she had it off; it stays hers and worn.
+    uint8_t eggPhase = 0;
+    bool eggBare = false;
+    float eggShare = 0.0f;
+    Entity egg = kNoEntity;
+    Entity eggBed = kNoEntity;  // the bed she lays it on, from the walk there on; kNoEntity: on the ground
     // Libido, 0 to 1 (sneed 2026-12-04, docs/design/lovin.md "Libido"); below 0: this pawn has none.
     float libido = -1.0f;
     // Recreation, comfort and outdoors needs (docs/design/recreation.md): 0 empty to 1 full, else -1.
@@ -384,6 +392,8 @@ struct ThingView {
     int carriedQuality[3] = {-1, -1, -1};
     uint8_t switchSlot = 255;
     int switchStepsLeft = 0;
+    uint8_t hands = 0;            // for casting (abilities.md "Free hands"): 1 the weapon is being put away, 2 the hands are free
+    int handsStepsLeft = 0;       // of putting it away
     // Pawns (docs/design/explosives.md): grenades on the belt, steps until the next throw can start
     // (0: ready), and whether a blast has thrown the pawn to the ground (it lies prone meanwhile).
     int grenades = 0;
@@ -447,6 +457,7 @@ struct ThingView {
     float carryToX = 0.0f;
     float carryToY = 0.0f;
     bool carryToBed = false;
+    bool carryFront = false;  // in both arms before the chest, not on the back
     Entity carryPickable = kNoEntity;
     // The player's colonist: the dead machine whose core F would take now (sneed 2026-12-10), or kNoEntity.
     Entity coreLootable = kNoEntity;
@@ -538,6 +549,8 @@ struct ThingView {
         uint8_t blow = 0;       // FlightAttack: its last blow...
         int sinceBlow = -1;     // ...and the steps since; -1 when that is long ago
         Entity prey = kNoEntity;
+        bool arms = false;      // whom it carries is in its arms, not its feet...
+        float held = 0.0f;      // ...and this far up from the ground into them, 0 to 1
     };
     Flying flying;
     // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
@@ -583,6 +596,7 @@ struct ThingView {
     float mechMoveX = 0.0f;
     float mechMoveY = 0.0f;
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
+    uint8_t wingHurt[2] = {0, 0};  // how hurt its left and right wing are, 0 whole to 100 broken or gone (Health.h Wings)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
     // and a bit per slot (1 << slot) for one broken at 0 hit points: Unreal draws the fitted limb, and a broken one hangs limp.
@@ -766,6 +780,8 @@ struct ApparelView {
     float hitPointShare = 1.0f;  // 0 to 1
     float durability = 1.0f;     // 0 to 1, capped by hitPointShare; 0 is tattered (docs/design/apparel-durability.md)
     bool tainted = false;
+    uint32_t firstMark = 0;  // its holes, slashes and burns in Snapshot::clothMarks
+    uint32_t markCount = 0;
 };
 
 // One item in a pawn's bag (docs/design/inventory.md).
@@ -1582,6 +1598,64 @@ struct MindGripView {
     float dragSpeed = 0.0f;  // how fast it can be dragged, metres a second
 };
 
+// Somebody casting a spell now (docs/design/abilities.md "Spells").
+struct SpellCastView {
+    Entity caster = kNoEntity;
+    DefId ability;
+    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt, 3 cone of cold
+    uint8_t phase = 0;       // SpellPhase: 0 hands not free yet, 1 swelling (or calling), 2 full, 3 the arm swings
+    float phaseT = 0.0f;     // 0 to 1 through the phase
+    float power = 0.0f;      // 0 to 1: a fireball's size, how near the lightning is
+    float secondsLeft = 0.0f;  // until it is full, goes by itself, or strikes
+    float ball = 0.0f;       // metres, half as wide as the fire in the hand
+    float radius = 0.0f;     // metres it would burst or strike over
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the hand
+    float spotX = 0.0f, spotY = 0.0f, spotZ = 0.0f;  // where the lightning comes down
+};
+
+// A fireball in the air.
+struct SpellBallView {
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float power = 0.0f;
+    float ball = 0.0f;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float age = 0.0f;                       // real seconds at 1x
+};
+
+// A blast of icy wind (docs/design/abilities.md "Cone of cold"), from when it goes until a while after it is spent. Where its parcels
+// struck is where ice grows; the list only gets longer.
+struct ColdBlastView {
+    struct Strike {
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        float nx = 0.0f, ny = 0.0f, nz = 1.0f;  // the way the surface faces
+        float wx = 1.0f, wy = 0.0f, wz = 0.0f;  // the way the wind came
+        float cold = 0.0f;                      // 0 to 1
+        float hard = 0.0f;                      // m/s into it
+        Entity thing = kNoEntity;
+        bool pawn = false;
+    };
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float age = 0.0f;  // real seconds at 1x
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the hands now...
+    float dx = 1.0f, dy = 0.0f, dz = 0.0f;  // ...and the way it goes
+    float reach = 0.0f, mouth = 0.0f, wide = 0.0f, speed = 0.0f, seconds = 0.0f;
+    bool blowing = false;
+    std::vector<Strike> strikes;
+};
+
+// Something shut in ice (Frost.h).
+struct FrozenView {
+    Entity thing = kNoEntity;
+    float left = 0.0f, most = 0.0f;  // real seconds at 1x
+    float wx = 1.0f, wy = 0.0f, wz = 0.0f;  // the wind that did it
+    uint32_t seed = 0;
+};
+
 // What a person can do with a key (docs/design/abilities.md), for the bar.
 struct AbilityView {
     struct One {
@@ -1786,6 +1860,10 @@ struct Snapshot {
     std::vector<ResearchView> research;    // every project, in def order
     std::vector<TalentView> talents;       // see TalentView
     std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
+    std::vector<SpellCastView> spellCasts;
+    std::vector<SpellBallView> spellBalls;
+    std::vector<ColdBlastView> coldBlasts;
+    std::vector<FrozenView> frozen;        // by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind
     bool freePsy = false;                  // developer: abilities cost nothing...
@@ -1841,6 +1919,7 @@ struct Snapshot {
     std::vector<StoryLogView> storyLogs;   // in the order they were found
     PersonaView persona;
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
+    std::vector<ClothMark> clothMarks;     // see ApparelView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView
     std::vector<OutfitView> outfits;       // the outfit policies, by id

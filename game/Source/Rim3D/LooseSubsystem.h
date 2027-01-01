@@ -6,6 +6,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Loose.h"
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -49,6 +50,9 @@ public:
 	 * this frame (too many at once, nothing to measure): the caller goes on as it was and asks again.
 	 */
 	uint32 Take(AActor* Thing, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FRotator& Spin);
+	/** Something made while the game runs (a piece of ice), as wide as `PointsCm` reach (its own space, few are enough). `Spin` in radians a second about
+	 *  the world's axes. It costs no measuring, so all the pieces of what breaks can come in one frame. 0: there is no room. */
+	uint32 TakeShape(USceneComponent* Moves, const TArray<FVector>& PointsCm, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FVector& Spin);
 	/** One mesh that Unreal's physics has just been given: taken over with the speed, spin and weight it has. False: left to it. */
 	bool TakePart(UStaticMeshComponent* Part, colony::loose::Kind Kind);
 	/** A whole actor that bends at its joints: `Bones`, its skeleton with the skin on each (metres, the actor's own space). The rule
@@ -58,6 +62,12 @@ public:
 		const FRotator& Spin, TArray<int32>& OutPartOf);
 	/** How a part has moved against the first one since it was taken in, in the actor's own space (cm). */
 	bool GetPartMove(uint32 Id, int32 Part, FTransform& Out) const;
+	/** What hangs limp on it from now on: its jaw, its tongue, its ears (colony::loose::readHangs). */
+	void Hang(uint32 Id, const colony::loose::Hangs& What);
+	/** How far one of them is on now (`Of`: from Hangs::of), else `Without`. */
+	float GetHung(uint32 Id, const std::array<int, 2>& Of, float Without) const;
+	/** A component with this tag hangs on its actor and is no part of the shape it lies on. */
+	static const FName HangsTag;
 	/**
 	 * A body that lies limp on Unreal's physics bodies (the dead and the downed, animals, machine wrecks), taken over in the pose it
 	 * has: from now on the rule moves those physics bodies, until it has lain still for a while and is handed back. A wheel, a boot
@@ -91,6 +101,8 @@ public:
 	 *  it tumbles to rest near its place, never past the leash (flying to another place is the sim's to do). False: not drawn
 	 *  near enough, or on a shelf. */
 	bool FlingItem(const colony::ThingView& View, const FVector& Velocity, const FVector& Spin);
+	/** The same from a point in the world (its middle; as near that as the leash allows): something let fall just there. */
+	bool DropItem(const colony::ThingView& View, const FVector& From, const FVector& Velocity, const FVector& Spin);
 	/** Something heavy that moves by its own rules, in this frame only (call each frame while it moves): it shoves whatever
 	 *  loose thing it meets, by both weights. In the rule's metres (world minus the map's origin, over 100). */
 	void PushWith(const colony::loose::Pusher& Moving) { ExtraPushers.push_back(Moving); }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Clock.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
@@ -364,6 +365,11 @@ public:
     // Lets go from height z over (x, y): the fall a ledge drop starts (tests and scripted falls).
     bool dropFrom(Entity pawn, float x, float y, float z, float ux, float uy, int64_t now) {
         return startDrop(pawn, x, y, z, 0, ux, uy, 0.0f, now, true);
+    }
+    // Runs off height z over (x, y) at mps metres a second the way (ux, uy) goes: the fall a run off a ledge starts, which
+    // lands in a roll when it is fast and high enough (tests of every landing, docs/design/parkour.md).
+    bool runOffFrom(Entity pawn, float x, float y, float z, float ux, float uy, float mps, int64_t now) {
+        return startDrop(pawn, x, y, z, 0, ux, uy, mps / static_cast<float>(kStepsPerRealSecondAt1x), now, false);
     }
 
 private:

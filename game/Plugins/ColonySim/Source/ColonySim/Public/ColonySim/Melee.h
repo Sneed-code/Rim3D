@@ -527,6 +527,9 @@ public:
     // plus the part of a big target's body that sticks out towards it (a man's body is already counted), plus the step
     // forward its attack clips take before the blow.
     float engageDistance(Entity pawn, Entity target, bool fists = false) const;
+    // How far from its target its first light blow wants to land (docs/design/melee-feet.md "Room for the blow"): the
+    // fighter AI starts its blows from no nearer than that. 0 without a moveset.
+    float firstBlowRoom(Entity pawn) const;
     // The target's centre is within the pawn's engage distance (plus reachSlack).
     bool inReach(Entity pawn, Entity target, bool fists = false) const;
     // The farthest any target's centre can be and still be inReach (the biggest body any target may have): a crowd
@@ -685,6 +688,8 @@ private:
     void soulsPushBack(Entity attacker, Melee& m, Entity victim);
     void soulsShoves();
     float soulsAdvanceRoom(Entity pawn, const Melee& m) const;
+    // How far apart two people's middles are when this pawn's blow under way lands well; 0 with no measured clip.
+    float soulsBlowRoom(Entity pawn, const Melee& m) const;
     float soulsWindupSeconds(Entity pawn, SoulsAttack kind, const MotionClip& clip) const;
     bool soulsLowTarget(Entity pawn, Entity target, bool player) const;
     bool soulsStart(Entity pawn, Entity target, bool player, SoulsAttack kind, bool hold, std::string* why);
@@ -757,6 +762,9 @@ private:
     uint64_t blocks_ = 0;
     uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;
+    // When each shield last pushed somebody (only for telling a new shove from the same one going on: not saved).
+    static constexpr int64_t kShoveApartSteps = 30;
+    std::unordered_map<Entity, int64_t> shoving_;
     uint64_t shieldPushes_ = 0;
     uint64_t fightPushes_ = 0;
     uint64_t ripostes_ = 0;

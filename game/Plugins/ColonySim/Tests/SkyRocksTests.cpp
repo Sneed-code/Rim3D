@@ -503,7 +503,7 @@ TEST_CASE("sky rocks: a rider flies up from the ground, is stopped by a rock's s
             sim->step();
             a = sim->aircraft().find(id);
             if (a != nullptr) {
-                CHECK_FALSE(sky.solidAt(a->x, a->y, a->z + 0.5f));
+                CHECK_FALSE(sky.solidAt(a->x, a->y, a->z + 0.4f));  // the height the machine itself feels for rock at
             }
         }
     };

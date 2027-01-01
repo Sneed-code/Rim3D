@@ -1,6 +1,7 @@
 #include "ColonySim/Health.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
@@ -1691,6 +1692,18 @@ void HealthSystem::recompute(Entity pawn, Health& health, bool announce) {
         if (announce && shouldBeDown != wasDowned) {
             emit(shouldBeDown ? EventType::PawnDowned : EventType::PawnGotUp, pawn);
         }
+        // Up from lying downed (sneed 2026-12-10: "no matter what happens a pawn's animation never resets ... sitting,
+        // upside down, getting up, knocked over"): never stood up in a frame. It lies a moment and then gets up with the
+        // get-up clip as a knocked-down pawn does (CombatSystem's KnockedDown, side unknown here: Unreal picks the get-up
+        // that matches the way the body really lies, docs/design/body-motion.md "Settling").
+        entt::registry& reg = things_.registry();
+        if (wasDowned && !shouldBeDown && !restoring_ && !kind->mechanical && things_.spawned(pawn) && !reg.all_of<KnockedDown>(pawn)) {
+            Posture* posture = reg.try_get<Posture>(pawn);
+            if (posture != nullptr) {
+                reg.emplace<KnockedDown>(pawn, KnockedDown{1, Stance::Standing, false, -1});
+                posture->stance = Stance::Prone;
+            }
+        }
     }
     health.movingFactor = 0.0f;
     if (!health.incapacitated()) {
@@ -2474,6 +2487,21 @@ float HealthSystem::wingHitPoints(Entity pawn) const {
         sum -= std::min(model_->wingHitPoints, wings->hurt[side]);
     }
     return sum;
+}
+
+float HealthSystem::wingHurt(Entity pawn, int side) const {
+    const entt::registry& reg = things_.registry();
+    const Wings* wings = reg.valid(pawn) ? reg.try_get<Wings>(pawn) : nullptr;
+    if (wings == nullptr || side < 0 || side > 1) {
+        return 0.0f;
+    }
+    if (wings->lost[side]) {
+        return 1.0f;
+    }
+    const Health* health = reg.try_get<Health>(pawn);
+    const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
+    const float factor = kind != nullptr && health != nullptr ? healthHpFactor(*model_, model_->bodies[static_cast<size_t>(kind->body)], *health) : 1.0f;
+    return std::clamp(wings->hurt[side] / std::max(1.0f, model_->wingHitPoints * factor), 0.0f, 1.0f);
 }
 
 void HealthSystem::hashWings(Entity pawn, StateHasher& h) const {
@@ -3433,10 +3461,15 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
         const int64_t life = static_cast<int64_t>(model_->pieceDecayDays * static_cast<float>(kSecondsPerDay));
         std::erase_if(severedPieces_.pieces, [&](const SeveredPiece& p) { return seconds - p.at >= life; });
     }
+    // A hurt wing mends by itself, whether or not anything else is wrong.
+    const auto mendingWing = [&](Entity pawn) {
+        const Wings* const wings = wingShare_ ? reg.try_get<Wings>(pawn) : nullptr;
+        return wings != nullptr && ((!wings->lost[0] && wings->hurt[0] > 0.0f) || (!wings->lost[1] && wings->hurt[1] > 0.0f));
+    };
     active_.clear();
     for (const auto [entity, health] : reg.view<Health>().each()) {
         if (!health.dead && (health.dirty || !health.injuries.empty() || !health.missing.empty() || health.bloodLoss > 0.0f ||
-                             !health.diseases.empty())) {
+                             !health.diseases.empty() || mendingWing(entity))) {
             active_.push_back(entity);
         }
     }

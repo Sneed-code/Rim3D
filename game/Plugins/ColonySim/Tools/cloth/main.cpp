@@ -6,7 +6,9 @@
 //   cloth --dress <model> <in> <out> [detail]
 //                                      a model's cloth as the game dresses it (assets/cloth_pieces.json); files as readModel has them
 //   cloth --crease <size> <out.bin>    the tile of small creases, floats
-//   cloth --shader <out.hlsl>          the text of the cloth materials' point node, for tools/cloth/check_shader.py
+//   cloth --shader <out.hlsl>          the text of the cloth materials' nodes, for tools/cloth/check_shader.py
+//   cloth --people, --torn, --damage <scene.json> <out.bin>
+//                                      clothes on people, cloth on torn pieces, holes and wear (worn.cpp), for tools/cloth/people.py
 //   cloth --scene <scene.json> <film.bin> <out>
 //                                      dressed models and worn cloth moving in the wind, for tools/cloth/film.py: the models as
 //                                      <out>.<n>, the points of their cloth and of what is worn, frame by frame, as <out>
@@ -32,6 +34,8 @@
 #include "../../Source/ColonySim/Private/ProcgenJson.h"
 
 using namespace colony::cloth;
+
+int runWornTool(const std::string& what, const Rules& rules, const char* sceneFile, const char* outFile);  // worn.cpp
 
 namespace {
 
@@ -256,7 +260,15 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
         // As UWindSubsystem: the gusts roll on faster in a stronger wind.
         weather.gustPhase += weather.strength * kWindMetres * weather.gustWave / fps;
         const auto start = std::chrono::steady_clock::now();
-        live.update(wants, bodies, weather, 1.0f / fps, substeps, toolSpread);
+        Stir stir;
+        for (const ToolJson& one : scene.value("gusts", ToolJson::array())) {  // a blast: its air fades out over "lasts" seconds
+            const float since = t - one["at_time"].get<float>(), lasts = one["lasts"].get<float>();
+            if (since >= 0.0f && since < lasts) {
+                const float share = (1.0f - since / lasts) * (1.0f - since / lasts);
+                stir.gusts.push_back({toolVec(one["at"]), {}, one["out"].get<float>() * share, one["radius"].get<float>()});
+            }
+        }
+        live.update(wants, bodies, weather, 1.0f / fps, substeps, toolSpread, stir);
         Shapes shapes;
         shapes.capsules = bodies;
         toolSpread(static_cast<int>(worn.size()), [&](int n) {
@@ -459,7 +471,12 @@ int main(int argc, char** argv) {
         std::ofstream out(argv[2], std::ios::binary);
         out << vertexCode(rules, shape, file("ClothShader.hlsl"), file("ClothVertex.hlsl"));
         std::ofstream(std::string(argv[2]) + ".worn", std::ios::binary) << wornCode(shape, file("ClothWorn.hlsl"));
+        std::ofstream(std::string(argv[2]) + ".damage", std::ios::binary) << damageCode(file("ClothDamage.hlsl"));
+        std::ofstream(std::string(argv[2]) + ".wrinkle", std::ios::binary) << wrinkleCode(shape, file("ClothDamage.hlsl"), file("ClothFolds.hlsl"), file("ClothWrinkle.hlsl"));
         return 0;
+    }
+    if ((what == "--people" || what == "--torn" || what == "--damage") && argc > 3) {
+        return runWornTool(what, rules, argv[2], argv[3]);
     }
     if (what == "--sail" && argc > 3) {
         return runSail(rules, argv[2], argv[3]);

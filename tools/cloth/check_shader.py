@@ -1,4 +1,4 @@
-"""Compiles the cloth materials' two nodes the way Unreal wraps them, without Unreal (docs/design/cloth.md).
+"""Compiles the cloth materials' nodes the way Unreal wraps them, without Unreal (docs/design/cloth.md).
 
     python3 tools/cloth/check_shader.py <the cloth tool> <dxc>
 
@@ -44,6 +44,8 @@ def main():
         subprocess.run([tool, "--shader", path], check=True)
         vertex = open(path).read()
         worn = open(path + ".worn").read()
+        damage = open(path + ".damage").read()
+        wrinkle = open(path + ".wrinkle").read()
     good = compile_text(dxc, "points", "vs_6_6", COMMON + "float3 Node(" + VERTEX_INPUTS + ")\n{\n" + vertex + """
 }
 void main(float2 C1 : TEXCOORD1, float2 C2 : TEXCOORD2, float2 C3 : TEXCOORD3, float3 P : POSITION, out float4 Out : SV_Position, out float3 Turn : TEXCOORD0)
@@ -60,6 +62,22 @@ void main(float3 P : POSITION, out float4 Out : SV_Position, out float3 Turn : T
     float3 T = 0;
     Out = float4(Node(X.w, P, Y.w, Near, S, T), 1);
     Turn = T;
+}
+""")
+    good &= compile_text(dxc, "holes and frays of what is worn", "ps_6_6", COMMON + "float4 Node(float Slot, float3 Rest, float3 Base, float Rough, float Tear, Texture2D Marks, SamplerState MarksSampler)\n{\n" + damage + """
+}
+void main(float3 P : POSITION, out float4 C : SV_Target0) { C = Node(X.w, P, A.xyz, B.x, B.y, Near, S); }
+""")
+    good &= compile_text(dxc, "wrinkles of what is worn", "ps_6_6", COMMON + "float3 Node(FMaterialParameters Parameters, float Slot, float3 Rest, float3 P, float3 Nrm, float3 Turn, Texture2D Near, SamplerState NearSampler, inout float Shade)\n{\n" + wrinkle + """
+}
+void main(float3 P : POSITION, float3 Rest : TEXCOORD0, float3 Turn : TEXCOORD1, out float4 C : SV_Target0)
+{
+    FMaterialParameters Parameters;
+    Parameters.TangentToWorld = float3x3(X.xyz, Y.xyz, Z.xyz);
+    Parameters.TwoSidedSign = X.w;
+    float Shade = 1;
+    C.xyz = Node(Parameters, X.w, Rest, P, A.xyz, Turn, Near, S, Shade);
+    C.w = Shade;
 }
 """)
     pixel = open(PIXEL).read()

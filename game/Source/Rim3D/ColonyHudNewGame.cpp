@@ -2043,6 +2043,18 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		{
 			continue;
 		}
+		const int32 Animal = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("kin"), 0.0f)), 0, KinCount - 1);
+		if (Animal > 0 && !bBodyGroup)
+		{
+			for (const FKinSlider& Part : KinSliders)  // an animal's head has sliders of its own
+			{
+				if (Part.Shape && KinSliderShows(Animal, Part))
+				{
+					Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+				}
+			}
+			continue;
+		}
 		for (int32 FaceIndex = 0; FaceIndex < CreatorPeople::FaceShapeCount(); ++FaceIndex)
 		{
 			if (CreatorPeople::FaceShapeIsBody(FaceIndex) != bBodyGroup)
@@ -2053,26 +2065,122 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			Slider(*CreatorPeople::FaceShapeLabel(FaceIndex), *FaceKey, -1.0f, 1.0f);
 		}
 	}
-	// A harpy is this same woman with wings, bird legs and swept ears (docs/design/harpies.md): every slider here still applies.
-	if (Look.bFemale && ImGui::CollapsingHeader("Harpy"))
+	// A harpy is this same woman with wings, bird legs and swept ears (docs/design/harpies.md); a Buteos has the wings and her own
+	// feet and ears (docs/design/buteos.md); a Serpentrix's leather ones come with its scales, below. Every slider here still applies.
+	const bool bWinged = Full.Get(TEXT("harpy"), 0.0f) > 0.5f;
+	const bool bLeather = bWinged && Full.Get(HarpyLeatherKey, 0.0f) > 0.5f;
+	if ((Look.bFemale || bLeather) && ImGui::CollapsingHeader("Wings"))
 	{
-		bool bHarpy = Full.Get(TEXT("harpy"), 0.0f) > 0.5f;
-		if (ImGui::Checkbox("Wings, talons and long ears", &bHarpy))
+		const bool bBirdLegs = bWinged && !bLeather && Full.Get(HarpyLegsKey, 1.0f) > 0.5f;
+		const auto Wings = [&Look, &bLive, &bSend](bool bOn, bool bLegs)
 		{
-			Look.Values.Add(TEXT("harpy"), bHarpy ? 1.0f : 0.0f);
-			bLive = bSend = true;
-		}
-		if (bHarpy)
-		{
+			TArray<FString> Own;  // the last kind's settings go: the next has its own
 			for (const FHarpySlider& Part : HarpySliders)
 			{
+				Own.Add(Part.Key);
+			}
+			for (const FHarpyColour& Part : HarpyColours)
+			{
+				for (const TCHAR* Channel : {TEXT("R"), TEXT("G"), TEXT("B")})
+				{
+					Own.Add(FString(Part.Key) + Channel);
+				}
+			}
+			for (const FString& Key : Own)
+			{
+				Look.Values.Remove(Key);
+			}
+			Look.Values.Add(TEXT("harpy"), bOn ? 1.0f : 0.0f);
+			Look.Values.Add(HarpyLegsKey, bLegs ? 1.0f : 0.0f);
+			Look.Values.Add(HarpyLeatherKey, 0.0f);
+			bLive = bSend = true;
+		};
+		if (!bLeather)
+		{
+			if (ImGui::RadioButton("None", !bWinged) && bWinged)
+			{
+				Wings(false, true);
+			}
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Harpy: talons, long ears", bBirdLegs) && !bBirdLegs)
+			{
+				Wings(true, true);
+			}
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Buteos: her own feet", bWinged && !bBirdLegs) && (!bWinged || bBirdLegs))
+			{
+				Wings(true, false);
+			}
+		}
+		if (bWinged)
+		{
+			FHarpyLook Has;
+			Has.bBirdLegs = bBirdLegs;
+			Has.bLeather = bLeather;
+			if (bLeather)
+			{
+				if (NgButton(TEXT("Wings like the scales"), false, ImVec2(0.0f, 0.0f)))
+				{
+					for (const FHarpyColour& Part : HarpyColours)  // unsaid, they follow the scales
+					{
+						for (const TCHAR* Channel : {TEXT("R"), TEXT("G"), TEXT("B")})
+						{
+							Look.Values.Remove(FString(Part.Key) + Channel);
+						}
+					}
+					bLive = bSend = true;
+				}
+			}
+			else if (NgButton(TEXT("Feathers like the hair"), false, ImVec2(0.0f, 0.0f)))
+			{
+				FHarpyLook Feathers;
+				HarpyFeathersLikeHair(Feathers, FLinearColor(Full.Get(TEXT("hairR"), 0.2f), Full.Get(TEXT("hairG"), 0.15f), Full.Get(TEXT("hairB"), 0.1f)), FMath::Rand());
+				for (const FHarpyColour& Part : HarpyColours)
+				{
+					if (Part.Part == EHarpyPart::Any)
+					{
+						const FLinearColor& Value = Feathers.*Part.Value;
+						const float Colour[3] = {Value.R, Value.G, Value.B};
+						NgSetColour(Look, Part.Key, Colour);
+					}
+				}
+				bLive = bSend = true;
+			}
+			if (!bLeather)
+			{
+				ImGui::SameLine(0.0f, Gap);
+				if (NgButton(TEXT("Another pattern"), false, ImVec2(0.0f, 0.0f)))
+				{
+					FHarpyLook Feathers;
+					Feathers.bBirdLegs = bBirdLegs;
+					HarpyRollPattern(Feathers, FMath::Rand());
+					for (const FHarpySlider& Part : HarpySliders)
+					{
+						if (Part.bPattern)
+						{
+							Look.Values.Add(Part.Key, Feathers.*Part.Value);
+						}
+					}
+					bLive = bSend = true;
+				}
+			}
+			for (const FHarpySlider& Part : HarpySliders)
+			{
+				if (!HarpyShows(Has, Part.Part))
+				{
+					continue;
+				}
 				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
 			}
 			for (const FHarpyColour& Part : HarpyColours)
 			{
+				if (!HarpyShows(Has, Part.Part))
+				{
+					continue;
+				}
 				const FString Prefix(Part.Key);
 				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};
-				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
+				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(bLeather && Part.LeatherLabel ? Part.LeatherLabel : Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
 				{
 					NgSetColour(Look, Part.Key, Colour);
 					bLive = true;
@@ -2086,11 +2194,16 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	{
 		const int32 Now = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("race"), 0.0f)), 0, RaceCount - 1);
 		const bool bCat = Full.Get(TEXT("cat"), 0.0f) > 0.5f;
-		const auto Pick = [&Look, &bLive, &bSend](int32 Race, bool bAsCat)
+		const auto Pick = [&Look, &bLive, &bSend, bLeather](int32 Race, bool bAsCat)
 		{
 			Look.Values.Add(TEXT("race"), static_cast<float>(Race));
 			Look.Values.Add(TEXT("cat"), bAsCat ? 1.0f : 0.0f);
 			Look.Values.Add(TEXT("kin"), 0.0f);
+			if (bLeather)
+			{
+				Look.Values.Add(TEXT("harpy"), 0.0f);
+				Look.Values.Add(HarpyLeatherKey, 0.0f);
+			}
 			// The race brings its own of these; the sliders change them again.
 			for (const TCHAR* Key : {TEXT("height"), TEXT("weight"), TEXT("muscle"), TEXT("frame"), TEXT("skinR"), TEXT("skinG"), TEXT("skinB"),
 				TEXT("hairR"), TEXT("hairG"), TEXT("hairB"), TEXT("irisR"), TEXT("irisG"), TEXT("irisB")})
@@ -2139,7 +2252,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		{
 			for (const FKinSlider& Part : KinSliders)
 			{
-				Look.Values.Add(Part.Key, Coat.*Part.Value);
+				if (!Part.Shape)  // a coat changes nothing of the face
+				{
+					Look.Values.Add(Part.Key, Coat.*Part.Value);
+				}
 			}
 			for (const FKinColour& Part : KinColours)
 			{
@@ -2147,17 +2263,36 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 				const float Colour[3] = {Value.R, Value.G, Value.B};
 				NgSetColour(Look, Part.Key, Colour);
 			}
+			if (Coat.Kin == KinSerpentrix)
+			{
+				// Its wings, in the colours of its scales: not said here, so that they go on following them (LeatherWingsFor).
+				Look.Values.Add(TEXT("harpy"), 1.0f);
+				Look.Values.Add(HarpyLegsKey, 0.0f);
+				Look.Values.Add(HarpyLeatherKey, 1.0f);
+				for (const FHarpyColour& Part : HarpyColours)
+				{
+					for (const TCHAR* Channel : {TEXT("R"), TEXT("G"), TEXT("B")})
+					{
+						Look.Values.Remove(FString(Part.Key) + Channel);
+					}
+				}
+			}
 			bLive = bSend = true;
 		};
 		for (int32 Kind = 0; Kind < KinCount; ++Kind)
 		{
-			if (Kind > 0)
+			if (Kind % 3 != 0)  // three to a line: the names are long
 			{
 				ImGui::SameLine();
 			}
 			if (ImGui::RadioButton(TCHAR_TO_UTF8(Kins[Kind].Label), Now == Kind) && Now != Kind)
 			{
 				Look.Values.Add(TEXT("kin"), static_cast<float>(Kind));
+				if (Now == KinSerpentrix)
+				{
+					Look.Values.Add(TEXT("harpy"), 0.0f);  // its wings go with its scales
+					Look.Values.Add(HarpyLeatherKey, 0.0f);
+				}
 				Look.Values.Remove(TEXT("hairStyle"));  // a kin starts with its coat alone, a human with hair again
 				if (Kind > 0)
 				{
@@ -2170,7 +2305,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		{
 			for (int32 Coat = 0; Coat < KinColouringCount(Now); ++Coat)
 			{
-				if (Coat > 0)
+				if (Coat % 4 != 0)
 				{
 					ImGui::SameLine();
 				}
@@ -2181,7 +2316,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 			for (const FKinSlider& Part : KinSliders)
 			{
-				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+				if (!Part.Shape)  // those of the face are under "Face in detail"
+				{
+					Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+				}
 			}
 			for (const FKinColour& Part : KinColours)
 			{

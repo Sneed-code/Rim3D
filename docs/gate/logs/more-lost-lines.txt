@@ -1,0 +1,168 @@
+commit ed48e84b3a12015491b05d8bafb40571b9b0c40c
+commit d31c230d0113ac90f233f20bba4500b9864b7cd7: the same 593 lines, compared one by one with the list of ed48e84b3, no difference.
+Lines of main (c09e12f1d) that more no longer has, 2027-01-01. Which ordinary commit took each out (count, file, commit, title), and for the rest which joined branch still holds the line at its own ti
+
+15 Abilities.cpp aa371a9f7 Fireball and Thunderbolt: sim, drawing, sounds and a practice test
+1 Abilities.h aa371a9f7 Fireball and Thunderbolt: sim, drawing, sounds and a practice test
+75 AbilitySubsystem.cpp 6b92b1867 Casting motion laid on bodies in the game, for both spells and telekin
+3 AbilitySubsystem.cpp aa371a9f7 Fireball and Thunderbolt: sim, drawing, sounds and a practice test
+5 AbilitySubsystem.h 6b92b1867 Casting motion laid on bodies in the game, for both spells and telekin
+1 BlastFxSubsystem.cpp 1262eb214 Live fire joined to the game: bursts shaped by walls and people; blast
+1 DamageTypesMore.json d69cd50cf Fireball as simulated fire with cinders, thunderbolt with column and p
+1 FlightPose.cpp b7f7e48af Winged people: strengths and weaknesses, nothing on the back, carrying
+1 GearRelics.json b7f7e48af Winged people: strengths and weaknesses, nothing on the back, carrying
+1 JobType.h 35d7a11ba Towns you can watch: people at work, repairs from the stores, towns as
+7 Lineages.json 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+2 Loose.cpp d6803f0bf Loose heads and limbs lie on their real skin; jaw, tongue and ears han
+1 Loose.h d6803f0bf Loose heads and limbs lie on their real skin; jaw, tongue and ears han
+1 Loose.h f0f187ccf Eggs on the bed: only on waking or bedtime, held until then, and wet
+2 LoosePlace.cpp f0f187ccf Eggs on the bed: only on waking or bedtime, held until then, and wet
+2 LooseRules.json d6803f0bf Loose heads and limbs lie on their real skin; jaw, tongue and ears han
+1 LooseSubsystem.cpp d6803f0bf Loose heads and limbs lie on their real skin; jaw, tongue and ears han
+1 LooseSubsystem.cpp f0f187ccf Eggs on the bed: only on waking or bedtime, held until then, and wet
+1 MindArtCommandlet.cpp c2732e0e2 Cone of cold: the whole body pushes it out, standing and running; bent
+2 PawnActor.cpp aa371a9f7 Fireball and Thunderbolt: sim, drawing, sounds and a practice test
+1 Sim.cpp aa371a9f7 Fireball and Thunderbolt: sim, drawing, sounds and a practice test
+3 SimMotions.cpp 35d7a11ba Towns you can watch: people at work, repairs from the stores, towns as
+2 SimTowns.cpp 013026db5 Towns in the air: mountain islands, the Pantiles (Serpentrix) and the 
+1 SimTowns.cpp 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+1 SiteDressSubsystem.cpp 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+1 Solids.json 35d7a11ba Towns you can watch: people at work, repairs from the stores, towns as
+5 Solids.json c2f190fcf Towns: people start inside the wall, goods trains load at the end of a
+5 Sound.cpp 8aa3f71ac Race voices, final pass: no words, one throat for the kin, four harpy 
+25 Sound.cpp a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+1 Sound.h 8aa3f71ac Race voices, final pass: no words, one throat for the kin, four harpy 
+1 Sound.h a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+3 SoundSubsystem.cpp a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+2 SoundSubsystem.h a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+15 SoundTests.cpp a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+2 SpellGuideShader.h 528b56c18 One path rule for every grenade and grenade launcher: hold to see it, 
+2 TownGen.cpp 013026db5 Towns in the air: mountain islands, the Pantiles (Serpentrix) and the 
+3 TownGen.cpp 975b800e1 Towns of varied purpose: 45 kinds of building by level of craft, yards
+2 TownGenTests.cpp 975b800e1 Towns of varied purpose: 45 kinds of building by level of craft, yards
+1 TownStyles.json 975b800e1 Towns of varied purpose: 45 kinds of building by level of craft, yards
+5 Voices.json 8aa3f71ac Race voices, final pass: no words, one throat for the kin, four harpy 
+30 Voices.json a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+15 World.cpp 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+3 art_steps.json ef2b20026 The wagons' packs fit the muffalo's and the yak's own bodies
+2 check_defs.py 8aa3f71ac Race voices, final pass: no words, one throat for the kin, four harpy 
+1 check_defs.py a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+1 kit.py 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+3 list_art.py 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+2 lizd.py 80264ca57 Softer snake heads, a sleeker woman; hands of whoever is carried lie o
+1 preview.py 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+2 sheets.py 9ab3672fe Race towns: eight peoples with a race, relations, raids and a 60-house
+1 sound_voices.json 5c0380627 Voices: women's cries only from women's recordings; feminine egg layin
+9 sound_voices.json 8aa3f71ac Race voices, final pass: no words, one throat for the kin, four harpy 
+6 sound_voices.json a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+2 voices.py 8aa3f71ac Race voices, final pass: no words, one throat for the kin, four harpy 
+74 voices.py a7143df50 Race voices, second round: whole endings, fuller tone, grunts at blows
+--- no commit found:
+
+No ordinary commit: a join wrote the line anew
+3 tips
+   861f3339a Merge branch 'claude/project-thread-qimiaf' of https://github.com/snee
+   38e3e42bb Merge claude/project-thread-uvqf7f (skin stretch, newest egg laying)
+   c2732e0e2 Merge commit 'c2732e0e2e46ed1b624d62e3d328ca7a3096d8f5' into HEAD
+1 AnimalRules.json 861f3339a,38e3e42bb,c2732e0e2
+1 Animals.cpp c09e12f1d
+1 Animals.cpp gone at all tips
+1 Animals.json 861f3339a,38e3e42bb,c2732e0e2
+1 Animals.json gone at all tips
+1 Batch16.json c09e12f1d
+1 Batch16.json gone at all tips
+1 Batch20.json gone at all tips
+2 BlastFxSubsystem.cpp 38e3e42bb
+1 ClothSubsystem.cpp gone at all tips
+1 ColonyHudSubsystem.cpp 861f3339a,38e3e42bb,c2732e0e2
+1 Commands.h c09e12f1d
+2 Commands.h gone at all tips
+3 ConvoyTests.cpp c09e12f1d
+1 DamageTypesMore.json 38e3e42bb
+3 DamageTypesMore.json gone at all tips
+1 EggLaying.cpp 38e3e42bb
+1 EggLaying.cpp 861f3339a,c2732e0e2
+4 FlightPose.cpp gone at all tips
+2 FlightPose.h gone at all tips
+1 GoreOrgans.cpp gone at all tips
+1 GoreOrgans.h gone at all tips
+6 GoreTorso.cpp gone at all tips
+2 InsectLairSubsystem.cpp gone at all tips
+1 JobSystem.cpp 38e3e42bb
+1 JobSystem.cpp c09e12f1d
+4 KinArtCommandlet.cpp gone at all tips
+2 KinMaterials.h gone at all tips
+2 LairGrowth.cpp gone at all tips
+4 LairHideCommandlet.cpp gone at all tips
+5 LairMesh.cpp gone at all tips
+1 Lovin.cpp gone at all tips
+1 MakeHumanAnimInstance.cpp 861f3339a,c2732e0e2
+1 MakeHumanAnimInstance.cpp c09e12f1d
+1 MotionTakes.json gone at all tips
+2 Motions.json gone at all tips
+1 OrdersSubsystem.cpp gone at all tips
+1 PawnActor.cpp c09e12f1d
+8 PawnActor.cpp gone at all tips
+1 PawnHarpy.cpp gone at all tips
+1 PawnKin.cpp gone at all tips
+1 PawnRest.cpp 38e3e42bb
+1 PawnRest.cpp gone at all tips
+1 PrisonerJobs.cpp 38e3e42bb
+1 PrisonerJobs.cpp gone at all tips
+1 RaceGenes.json 38e3e42bb
+1 RaceGenes.json gone at all tips
+1 Replay.cpp c09e12f1d
+1 RestPose.json 38e3e42bb
+1 Save.cpp c09e12f1d
+2 Sim.cpp gone at all tips
+1 SimMotions.cpp gone at all tips
+1 SkinBloodMaterial.h gone at all tips
+6 SmokePopMeter.h gone at all tips
+1 SmokeTest.cpp gone at all tips
+1 SmokeTestGunRange.cpp c09e12f1d
+2 SmokeTestGunRange.cpp gone at all tips
+6 SmokeTestJump.cpp gone at all tips
+2 Social.cpp gone at all tips
+1 SocialTests.cpp gone at all tips
+2 TerrainSubsystem.cpp 861f3339a,38e3e42bb,c2732e0e2
+3 TerrainSubsystem.cpp gone at all tips
+9 TownGen.cpp c2732e0e2
+1 Trains.cpp 38e3e42bb
+1 Trains.cpp gone at all tips
+1 Trains.h gone at all tips
+1 WeaponDrawSubsystem.cpp 861f3339a,38e3e42bb,c2732e0e2
+2 WeaponDrawSubsystem.cpp 861f3339a,c2732e0e2
+3 WeaponDrawSubsystem.cpp c09e12f1d
+3 WeaponDrawSubsystem.cpp gone at all tips
+2 WeaponsMore.json 861f3339a,38e3e42bb,c2732e0e2
+4 WeaponsMore.json c09e12f1d
+6 WeaponsMore.json gone at all tips
+2 animal_art.json 38e3e42bb
+1 animal_art.json 861f3339a,38e3e42bb,c2732e0e2
+3 animal_art.json gone at all tips
+1 art_steps.json 38e3e42bb
+1 art_steps.json 861f3339a
+1 art_steps.json c09e12f1d
+2 art_steps.json gone at all tips
+1 body.py gone at all tips
+2 build_parts.py 38e3e42bb
+3 build_parts.py gone at all tips
+20 codex_art.json c09e12f1d
+1 eyes.py 38e3e42bb
+1 eyes.py gone at all tips
+1 gameview.py 38e3e42bb
+1 gameview.py gone at all tips
+10 guns.json gone at all tips
+1 gv_blend.py 38e3e42bb
+2 gv_blend.py gone at all tips
+3 lair_scene.py gone at all tips
+6 lairkit.py gone at all tips
+2 lizard.py 38e3e42bb
+18 lizard.py gone at all tips
+1 mh_kin.py 38e3e42bb
+1 mh_kin.py gone at all tips
+1 smoke_map.json 861f3339a
+1 smoke_map.json gone at all tips
+2 tongue_film.py gone at all tips
+=== still at a tip
+Asset lists compared entry by entry with main: codex_art 1714 of 1714 there, guns 17 of 17, animal_art 85 of 85, art_steps 123 of 123; only melee-clips makes fewer clips (the hand-keyed ones, mocap no

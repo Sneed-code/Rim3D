@@ -38,6 +38,8 @@ climb to 40 m over the highest rock on such a map (the skyrider's own ceiling is
 **The edge.** A walk stops at it, a run goes over. The fall is a real one by the one rule of `falls.md`: from 50 m up it
 kills, over deep water it doesn't. Shot down or flung off is the same rule (`Thrown`).
 
+**A town's island** (`SkyRockPlan::townRadius`): one rock with a flat top wide enough for a whole town of a flying people ([sky-towns.md](sky-towns.md)).
+
 ## Building on the tops
 
 Everything that stands on the ground can be built on a top, but no upper storeys and no stairs. `Construction::whyNotOnTop`

@@ -173,7 +173,7 @@ TEST_CASE("railway: every world has one from the city to its towns, one of them 
     CHECK(shut <= 3);
 }
 
-TEST_CASE("railway: roads join all the towns on the same land") {
+TEST_CASE("railway: roads join all the towns that stand on the same land") {
     for (const World& w : railWorlds()) {
         CAPTURE(w.seed());
         std::vector<int> net(static_cast<size_t>(w.tileCount()));
@@ -193,6 +193,7 @@ TEST_CASE("railway: roads join all the towns on the same land") {
         std::map<int, int> first;
         int apart = 0;
         for (const WorldSettlement& s : w.settlements()) {
+            if (s.faction == "Pantiles" || s.faction == "WeatherOffice") continue;  // towns in the air (docs/design/sky-towns.md)
             const auto at = first.emplace(land[static_cast<size_t>(s.tile)], s.tile);
             apart += root(at.first->second) == root(s.tile) ? 0 : 1;
         }

@@ -106,8 +106,13 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
+#include "ColonySim/Frost.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/EggLaying.h"
+#include "ColonySim/TownLife.h"
+#include "ColonySim/TownGen.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Troops.h"
@@ -332,8 +337,9 @@ void simCoast(MapSettings& map, const SimSettings& settings, const std::optional
 
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
                            Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules, const LairRules& lairRules,
-                           const std::optional<WorldSite>& site) {
+                           const std::optional<WorldSite>& site, float skyTown) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
+    map.skyTown = skyTown;
     simCoast(map, settings, site, rules);
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
@@ -369,6 +375,22 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         }
     }
     return map;
+}
+
+// The round ground a town in the air needs on this map (docs/design/sky-towns.md), 0 where there is none: a visited
+// settlement's, or the one of the Debug page's town scene.
+float simSkyTown(const SimSettings& settings, const DefDatabase& defs, const World* world) {
+    TownPlan plan;
+    if (settings.world.visit && world != nullptr) {
+        const int tile = settings.world.startTile;
+        if (tile >= 0 && tile < world->tileCount() && world->tile(tile).settlement != kNoSettlement &&
+            townInTheAir(defs, townStyleOf(defs, world->settlements()[static_cast<size_t>(world->tile(tile).settlement)].faction))) {
+            plan = townPlanFor(*world, defs, static_cast<int>(world->tile(tile).settlement), settings.mapSize - 2 * 8);
+        }
+    } else if (!settings.town.empty() && townInTheAir(defs, settings.town)) {
+        plan = planTown(defs, settings.town, townTiers(defs, settings.town) - 1, townDebugSeed(settings.seed));
+    }
+    return plan.island;
 }
 
 // A height that is over every storey and under every floating rock at a point: to ask for the highest thing on the land.
@@ -537,7 +559,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_, simSkyTown(settings, *defs_, world_.get()))),
       railway_(makeRailway()),
       terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
@@ -1092,7 +1114,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });
-    trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, "Baseline"); });
+    trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female, const std::string& lineage) {
+        giveLooks(pawn, seed, female, lineage.empty() ? "Baseline" : lineage);
+    });
     raids_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     trade_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     raids_->setTraitPoints(scenarioTraitPoints());
@@ -1542,6 +1566,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return false;
     });
     jobs_->setLiftTimes(pawnCarrier_->liftSteps(), pawnCarrier_->laySteps());
+    const PawnCarryRules& carries = pawnCarrier_->rules();
+    jobs_->setFrontCarry(pawnCarrier_->liftSteps(true), pawnCarrier_->laySteps(true), carries.frontRescue, carries.frontInDanger, carries.frontCapture);
     fighters_->setSeed(splitMix64(settings.seed ^ 0x7EA3ULL));  // each fighter's temper (team play)
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
@@ -1902,6 +1928,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                                     splitMix64(settings.seed ^ 0x617474656E64ULL));
     attendants_->setEventLog(&events_);
     jobs_->setAttendants(attendants_.get());
+    wireTownLife(settings.seed);
+    eggLaying_ = std::make_unique<EggLaying>(*things_, map_, *jobs_, *mood_, *rooms_, *defs_, time_, splitMix64(settings.seed ^ 0x65676773ULL));
+    eggLaying_->setEventLog(&events_);
+    jobs_->setEggLaying(eggLaying_.get());
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
     jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
@@ -1975,7 +2005,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     patches_ = std::make_unique<PatchSystem>(*things_, map_, *health_, *fighters_, time_);
     patches_->setEventLog(&events_);
-    jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn); });
+    jobs_->setPauseGate([this](Entity pawn) { 
+        const GettingClear* clear = things_->registry().try_get<GettingClear>(pawn);  // running from a charged attack
+        return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn) || (clear != nullptr && clear->stepsLeft > 0);
+    });
     combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
                                   float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
     artillery_->setSkyShield([this](const std::array<float, 3>& a, const std::array<float, 3>& b, Entity launcher, DefId shell, float& t) {
@@ -2384,6 +2417,7 @@ void Sim::giveGenes(Entity pawn) {
         }
     }
     reg.emplace_or_replace<PawnGenes>(pawn, std::move(genes));
+    combat_->shedFromWings(pawn);
 }
 
 const PawnGenes* Sim::genesOf(Entity pawn) const {
@@ -2453,6 +2487,49 @@ Entity Sim::controlledPawn() const {
 
 const Colonist* Sim::colonistOf(Entity pawn) const {
     return things_->exists(pawn) ? things_->registry().try_get<Colonist>(pawn) : nullptr;
+}
+
+// A town's beast tamed away, or killed by one of the colony's: theft, and its people think less of the colony for it. Either
+// way the town owns it no more. (docs/design/faction-towns.md "Beasts")
+static void simTownBeasts(Things& things, const DefDatabase& defs, TownBrain* towns, const FighterSystem& fighters,
+                          TradeSystem& trade, const std::vector<Event>& events) {
+    if (towns == nullptr) {
+        return;
+    }
+    entt::registry& reg = things.registry();
+    struct Loss {
+        std::string faction;
+        bool stolen;
+    };
+    std::vector<Loss> losses;  // told after the loop: a change of goodwill writes events of its own
+    std::vector<std::pair<Entity, bool>> gone;
+    for (const auto [e, animal, owned] : reg.view<const Animal, const TownOwned>().each()) {
+        const Health* health = reg.try_get<Health>(e);
+        if (!animal.wild || (health != nullptr && health->dead)) {
+            gone.push_back({e, !animal.wild});
+        }
+    }
+    std::sort(gone.begin(), gone.end());
+    for (const auto& [e, stolen] : gone) {
+        const bool byColony = stolen || std::any_of(events.begin(), events.end(), [&](const Event& event) {
+            return event.type == EventType::PawnDied && event.thing == e && event.target != kNoEntity && reg.valid(event.target) &&
+                   fighters.factionOf(event.target) == kPlayerFaction;
+        });
+        if (const Town* town = towns->town(reg.get<TownOwned>(e).town); town != nullptr && byColony) {
+            losses.push_back({town->faction, stolen});
+        }
+        towns->release(static_cast<uint64_t>(static_cast<std::underlying_type_t<Entity>>(e)));
+        reg.remove<TownOwned>(e);
+        if (AnimalCare* care = reg.try_get<AnimalCare>(e)) {
+            care->name.clear();
+        }
+    }
+    const Def* rules = defs.find("Rules", "FactionRules");
+    for (const Loss& loss : losses) {
+        std::string ignored;
+        const double change = rules != nullptr ? rules->number(loss.stolen ? "goodwillChanges.townAnimalStolen" : "goodwillChanges.townAnimalKilled", 0.0) : 0.0;
+        trade.adjustGoodwill(loss.faction, static_cast<float>(change), ignored, loss.stolen ? "an animal of theirs stolen" : "an animal of theirs killed");
+    }
 }
 
 void Sim::creditKills() {
@@ -5009,7 +5086,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             SimLap lap(profile_, "economy");
             std::vector<int> live{world_->startTile()};
             for (const OtherMap& m : otherMaps_) {
-                live.push_back(m.tile);
+                if (!m.sim->townsAsleep()) {
+                    live.push_back(m.tile);
+                }
             }
             ConvoySystem::freeStranded(*economy_, live);
             economy_->step(time_.day(), razedTiles_, std::any_of(otherMaps_.begin(), otherMaps_.end(), [](const OtherMap& m) {
@@ -5062,7 +5141,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
-    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); }  // what minds hold up (abilities.md)
+    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); }  // what minds hold up, and spells (abilities.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -5091,6 +5170,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
     { SimLap lap(profile_, "artillery"); artillery_->step(rng_); }
+    { SimLap lap(profile_, "frost"); frost_->step(eventsBefore); }  // icy wind, and what breaks out of the ice (abilities.md "Cone of cold")
     raids_->takeFire();  // colonists hurt this step take cover or run (real-time-combat.md phase 3)
     // Artificial limbs blown or hacked off the dead this step land beside the body as items (artificial-limbs.md).
     for (const HealthSystem::DroppedPart& dropped : health_->takeDroppedParts()) {
@@ -5192,6 +5272,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    simTownBeasts(*things_, *defs_, towns_.get(), *fighters_, *trade_, events_);
+    townsHurt(firstEvent);
     for (const Event& event : events_) {  // her talents count for a moment after killing an enemy
         if (event.type == EventType::PawnDied && event.target != kNoEntity && talents_->state(event.target) != nullptr &&
             killSideOf(event.thing) == KillSide::Enemy) {
@@ -6074,6 +6156,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     writeStarship(out.starship);
     out.apparel.clear();
+    out.clothMarks.clear();
     out.inventory.clear();
     out.fittedParts.clear();
     out.outfits.clear();
@@ -6121,6 +6204,12 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.x = pos.x;
         view.y = pos.y;
         view.z = map_.heightAt(pos.x, pos.y, pos.level);
+        if (thing.category == ThingCategory::Item) {
+            // On a bed it lies on the mattress, not under it.
+            if (const Entity under = map_.buildingAt(cellOf(pos)); under != kNoEntity && reg.all_of<Bed, Thing>(under) && !reg.all_of<Toppled>(under)) {
+                view.z += mattressTop(defs_->get(reg.get<Thing>(under).def));
+            }
+        }
         view.level = pos.level;
         view.outside = OutlandSystem::offMap(map_, pos.x, pos.y);
         if (const Outing* outing = reg.try_get<Outing>(entity)) {
@@ -6435,6 +6524,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.downedAwake = health_->downedAwake(entity);
             view.crawling = health->downed && health->crawls;
             view.severed = health->missing.empty() && !reg.all_of<Wings>(entity) ? uint16_t{0} : health_->severed(entity);
+            if (reg.all_of<Wings>(entity)) {
+                for (int side = 0; side < 2; ++side) {
+                    view.wingHurt[side] = static_cast<uint8_t>(std::lround(health_->wingHurt(entity, side) * 100.0f));
+                }
+            }
             if (!health->added.empty()) {
                 for (int slot = 0; slot < kLimbSlots; ++slot) {
                     float share = 1.0f;
@@ -6533,6 +6627,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.carryToX = carry.toX;
                 view.carryToY = carry.toY;
                 view.carryToBed = carry.toBed;
+                view.carryFront = carry.front;
             }
         }
         // Lugging a downed pawn by hand (pawn-carry.md): the body on the back, how far up or down it is, and for the
@@ -6545,6 +6640,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.carryToX = carry.toX;
             view.carryToY = carry.toY;
             view.carryToBed = carry.toBed;
+            view.carryFront = carry.front;
         } else if (reg.all_of<PlayerControl>(entity)) {
             view.carryPickable = pawnCarrier_->pickable(entity);
             view.coreLootable = pawnCarrier_->coreLootable(entity);
@@ -6600,6 +6696,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
                        job.step + 1 == jobStepCount(job.type)) {
                 view.posture = PawnPosture::Sit;
                 view.seat = job.chair;
+            } else if (job.type == JobType::LayEgg) {
+                view.eggPhase = static_cast<uint8_t>(eggLaying_->phase(job, view.eggShare));
+                view.eggBare = eggBare(static_cast<EggPhase>(view.eggPhase), view.eggShare);
+                view.egg = job.thing;
+                view.eggBed = job.site;
             }
         }
         if (const Talking* talk = social_->talking(entity)) {
@@ -6655,6 +6756,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                                                                        cellOf(reg.get<Position>(entity)) == place->cell) {
                 view.facingX = place->faceX;
                 view.facingY = place->faceY;
+            }
+            if (const Worker* lays = view.eggPhase != 0 ? reg.try_get<Worker>(entity) : nullptr) {
+                (void)eggLaying_->faces(lays->job, view.facingX, view.facingY);
             }
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);
@@ -6716,6 +6820,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.switchSlot = static_cast<uint8_t>(target);
                 view.switchStepsLeft = combat_->switchStepsLeft(entity);
             }
+            if (const HandsFree* hands = reg.try_get<HandsFree>(entity)) {
+                view.hands = hands->putLeft > 0 ? 1 : 2;
+                view.handsStepsLeft = hands->putLeft;
+            }
         }
         if (const Gear* gear = reg.try_get<Gear>(entity)) {
             view.firstApparel = static_cast<uint32_t>(out.apparel.size());
@@ -6730,6 +6838,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 worn.hitPointShare = ApparelStats::hitPointShare(reg, piece);
                 worn.durability = ApparelStats::condition(reg, piece);
                 worn.tainted = reg.all_of<Tainted>(piece);
+                worn.firstMark = static_cast<uint32_t>(out.clothMarks.size());
+                if (const ClothMarks* torn = reg.try_get<ClothMarks>(piece)) {
+                    out.clothMarks.insert(out.clothMarks.end(), torn->marks.begin(), torn->marks.end());
+                }
+                worn.markCount = static_cast<uint32_t>(out.clothMarks.size()) - worn.firstMark;
                 out.apparel.push_back(worn);
             }
             view.apparelCount = static_cast<uint32_t>(out.apparel.size()) - view.firstApparel;
@@ -7328,6 +7441,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     showNests(out);
     writeAbilities(out);
+    writeSpells(out);
     wires_->views(out.wires);
     for (const WireHandView& hand : out.wireHands) {
         for (WireView& w : out.wires) {
@@ -7706,6 +7820,8 @@ uint64_t Sim::stateHash() const {
     wires_->hashState(h);
     flung_->hashState(h);
     abilities_->hashState(h);
+    spells_->hashState(h);
+    frost_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);
@@ -8202,6 +8318,7 @@ uint64_t Sim::stateHash() const {
         trade_->hashThing(e, h);
         husbandry_->hashThing(e, h);
         breeding_->hashThing(e, h);
+        eggLaying_->hashThing(e, h);
         fire_->hashThing(e, h);
         melee_->hashThing(e, h);
         social_->hashThing(e, h);

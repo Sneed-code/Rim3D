@@ -52,8 +52,7 @@ anything `TownOwned` (`JobSystem::avoiding`). Stand-in buildings give way to the
 The town's people are a trade settlement's visitors (`TradeSystem::startSettlement`, held in place by
 `townControl`), one pawn per resident, the trader pawn being the trader resident. This is the plan's fallback: the
 brain works out the economy, and the pawns walk its plans. Each hour (`Sim::stepTowns`) a resident whose plan changed
-is sent to it: to their bed for Sleep, otherwise to a free cell in the planned site (guards, the trader and the
-leader; the rest take real jobs, below). Every `hostileCheckSeconds`
+is sent to it (everybody takes real jobs and chores, below; only on the alarm do they walk to posts and shelter). Every `hostileCheckSeconds`
 the map reports deaths, attacks by the colony and hostiles near the town to the brain; on the alarm the guards (and
 everyone, if the colony attacked) stop being visitors and fight round their post, the rest shelter. Newcomers walk
 in at the gate. The trader's goods are the town's stores: what the colony buys or sells comes off or goes into them.
@@ -94,7 +93,7 @@ ownership list on load.
 
 ## Still to do (later steps)
 
-- Guards, the trader and the leader are still brain-run walkers (guards could do real jobs off shift); a town's
+- A town's
   bills and growing zones are the colony's kinds, so they show in the colony's lists until the UI hides other
   factions' ones; the colony's "until you have" bills count goods in towns too. Unreal shows the stand-in
   buildings until the preset blueprints land. The world map doesn't mark towns yet.
@@ -109,6 +108,46 @@ of the gatehouse and every wall tower as the outer line, the town hall as the ke
 is the commander's own. Its people are already the settlement's defenders. While the assault is on the commander places
 everyone who has a post and `stepTowns` leaves them there; when it ends, the brain's plan takes over again. Deaths reach
 the brain through its own check of the map.
-An enemy's town is at war from the moment it is made: everyone in it, workers too, is one of its defenders. When the faction makes
+An enemy's town goes about its day until it finds out: somebody of the colony within `sightMetres` (35) of its edge, a shot of
+the colony's within twice that, one of its people hurt or a piece of it broken. Then everyone in it, workers too, is one of its
+defenders, and only then does the assault begin (`Sim::townUnaware`). It doesn't stand down while the assault lasts. When the faction makes
 peace the town downs arms at once (`TownBrain::reportPeace`), its workers go back to work and a styled town's guns fall silent.
 Fighters know whose side a gun is on (`Rigged::side`): they shoot at the other side's working guns, never their own, and leave silent ones.
+
+## A town you can watch (`TownLife.h`, `TownLife.cpp`)
+
+sneed, 2026-12-24: "it just has to have the real-feel while im there and they act rationally". A full town has 60 people, its
+smaller sizes 42, 26 and 14 (`people` in TownStyles, one number a size). Everybody has a job in the job system, the guards, the
+trader and the leader too. Real work (sowing, cooking, benches, hauling, building) comes from the colony's own work givers;
+the hours it leaves are filled with **chores** from `data/defs/Rules/TownLife.json`: 77 things somebody can be seen doing, each
+a line with who, where (at one of these things, on a seat, before their own door, in a field, at a beast, at a guard post, with
+another person), in which buildings, the motion, how long, which hours, how often and how many at once. A new thing to see is a
+new line; its motion is a `Motions` def with `jobs: ["TownChore"]` and `acts`, all from recorded clips.
+
+- A chore makes and uses up nothing. `tradeFirst` says how often somebody's own trade goes before the carrying and cleaning
+  there always is; with something broken the builders look for that first (`buildersFirst`).
+- Two who talk use the colony's pair talk: the other keeps at their chore until it is over.
+- A town that dislikes the colony (goodwill below `wary.below`) without being at war sends a guard along with a visitor.
+- `hoursLater`: a people that lives by night (the Third Shift, 8 hours): its whole timetable, shifts and chores move.
+- With nobody of the colony within `farMetres` a chore lasts four times as long, so fewer people think.
+- Nothing of it is saved but the job: every pick is a pure function of the town, the person and the second.
+
+## Repairs (`SimTownLife.cpp`)
+
+Damage is mended by the town's builders with the colony's own repair job. What is gone (shot, burnt, taken down) is written
+into `Town::lost` as it goes. Once a minute, when all is calm, `townRebuild` plans the lost pieces again, house by house and
+walls first, as many at a time as there are builders (`sitesPerBuilder`, at most `sitesMost`), and only what the stores can pay
+for. They are ordinary construction sites, so the goods are carried there and the build stages show. A piece only that people
+can make (a palisade, a totem) costs by how much it stands (`hitPointsPerUnit` of the stuff it is made of, `workPerHitPoint`).
+A town opens with the goods for a few walls of each kind it has standing (`spareWalls`, `townWallGoods`).
+What the stores lack becomes the town's `needs`: the trader wants it, and once a day it is bought with `buyShare` of the silver.
+A poor or half-empty town therefore mends slowly or not at all.
+
+## While you are away
+
+On a settlement's own map, an hour after the last of the colony has left and with nothing going on (no alarm, fire, raid, convoy,
+shuttle), the town falls asleep: that map takes no steps, only its clock and weather go on, and it costs next to nothing. When
+somebody is about to come (`Sim::makeOtherMap`) it wakes: the brain lives the missed hours (food, work, newcomers, deaths), the
+builders' hours mend damage and put lost pieces back with goods from the stores or bought ones, the stores on the map are set to
+the brain's, the wounded are healed, the dead buried, the fields at another age, and everybody stands where the hour has them.
+Tests: `Tests/TownLifeTests.cpp`.

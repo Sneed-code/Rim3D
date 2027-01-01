@@ -62,10 +62,7 @@ movements are made there from the model's own bones: grazing (the neck bows unti
 for the rat, anteater, ostrich and green lizard, the walk. The polar bear is the brown bear recoloured (its own free
 model has no skeleton). It prints the walking speeds for `walkCm` and `gallopCm`.
 
-Still stand-ins (`stand_in`): muffalo, yak and musk ox (one buffalo), cougar (lioness), squirrel
-(small rat), caribou (elk), gazelle (small sable antelope), sheep (bighorn), chicken (guinea fowl), cassowary (dark
-ostrich), iguana (green anole). Turned down: the free donkey (its 117 clips look copied from a paid pack), the ostrich
-ripped from another game, sheep with broken feet, cartoon squirrel and hare, Komodo and Sketchfab polar bear (no bones).
+No animal wears another's body any more: the eleven that did have their own ("Bodies made by rule" below).
 
 New wild animals: alligator (RimWorld's numbers), giant anteater, honey badger, warthog, pheasant (ours); the tortoise is
 back now that it has a model. Frogs, geckos, turtle, toucan, lovebirds, butterfly and snake are downloaded for later
@@ -92,3 +89,39 @@ In the game an idle pet with a `Sit` clip sits down for a while and gets up agai
 
 Turned down: the hairless sphynx cat we had (marked AI-made), a husky that looks AI-made, a pit bull and a black and
 white cat whose skin tears when they sit, a ragged long-haired cat, a plastic-looking malamute, a border collie with no bones.
+
+## Bodies made by rule (2026-12-24)
+
+Muffalo, yak, musk ox, caribou, sheep, gazelle, cougar, cassowary, chicken (hen and rooster), iguana and squirrel used to wear
+another animal's body. `tools/animals/kind.py` makes each its own, from a free model of a close relative (or of the animal
+itself), without Blender or Unreal and without any image AI:
+
+1. The skin moves with a table of joint places and girths, so the proportions are the real animal's, in metres.
+2. New bones and weights, one skeleton each for four-legged animals, birds and lizards.
+3. A new 4K coat: colour patches by place, single hairs that lie the way the bones run, relief, wet nose, hoofs. Eyes with a
+   real pupil (slot or round), set in the lids. Horns and antlers as tubes along measured lines.
+4. Hair, wool and feathers as thousands of small cards laid along the skin.
+5. Movements: the Elk's own, carried over with the feet planted, for hoofed animals (`carried`); the cougar walks and runs as the
+   Leopard does and the squirrel bounds as a raccoon does (`followed`); the rest, birds and the lizard by rule. Standing feet do
+   not slide; `walkCm` and `gallopCm` are measured from the standing feet.
+6. Skin over moving shoulders and hips, for every four-legged one, all in `kind_rig.py`: the bones' shares run softly into each
+   other over trunk, shoulders and haunches (`loose`), a bone that turns only half as far sits between trunk and upper leg
+   (`halfway`), and the shoulder blades rise as their leg takes the weight (`blades`). Muscles are raised from the bones' places
+   (`flesh` in `kinds_hoofed.py`).
+7. Even steps (`evened`): right does what left does half a cycle later, every swinging foot lifts, every standing one touches the
+   ground. Without it the oxen dragged their front feet, hidden under the long hair. A hind foot waits until the
+   forefoot ahead of it is out of its way. Check each foot's height and the gaps between legs per frame, not only pictures.
+
+| Files | What |
+|---|---|
+| `kind.py` | the command, moving the skin to the new joints |
+| `kind_kit.py`, `kind_coat.py`, `kind_rig.py`, `kind_move.py` | shared: noise and pictures; coat, eyes, horns, hair; bones and GLB; movements |
+| `kinds_hoofed.py`, `kinds_birds.py`, `kinds_small.py` | one function per animal, mostly numbers |
+| `kind_extract.py` | reads a downloaded model with Blender into plain arrays |
+
+**A further animal** = one function: joints, girths, coat colours, eyes, horns, hair. Build it with
+`python3 tools/animals/kind.py <Animal> --from <extracted models> --out <folder> --donors <folder with Elk.glb, Leopard.glb, Raccoon.glb>` (about 70 s;
+`--fast` for a quarter-size look), then add it to `assets/animal_art.json`. The finished GLBs are not in Git: they are in the
+project files (`ise5x4/animals/`) and listed in `assets/pc_files.txt`. They are no art step, because the sources are not all on the PC.
+
+A body reshaped from a model for private use only stays private (`shareable: false`): muffalo, yak, musk ox, sheep, cassowary. So does one that moves by a private-use clip: cougar, squirrel.

@@ -58,7 +58,8 @@ public:
             // With a gap to the next bed as long as there is room, then side by side.
             if (!wall(bed, 1) && !wall(bed, 0)) break;
         }
-        const TownRoomJson& list = townRoomAt(townRoomAt(style_, "furnish"), ask_.kind.c_str());
+        const TownRoomJson& own = townRoomAt(townRoomAt(style_, "furnish"), ask_.purpose.c_str());
+        const TownRoomJson& list = own.is_array() ? own : townRoomAt(townRoomAt(style_, "furnish"), ask_.kind.c_str());
         // Lamps first, while there are corners.
         for (const bool lamps : {true, false}) {
             for (size_t i = 0; list.is_array() && i < list.size(); ++i) {

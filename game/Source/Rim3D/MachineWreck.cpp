@@ -8,6 +8,7 @@
 #include "Rendering/SkeletalMeshRenderData.h"
 
 #include "GoreGibActor.h"
+#include "GoreSlack.h"
 
 namespace
 {
@@ -578,6 +579,107 @@ FBox FSimMachineWreck::RestBox(const USkinnedMeshComponent& Mesh, const FTransfo
 	return Box;
 }
 
+namespace
+{
+	/** A bone that hangs limp once its creature's head is off, with all that is on it. */
+	struct FMachineWreckFlap
+	{
+		int32 Bone = INDEX_NONE;
+		bool bJaw = false;
+		FVector Hinge = FVector::ZeroVector;
+		TArray<bool> On;  // by bone
+	};
+
+	/** The jaw and the ears among the bones of a piece, by their names, as the rule for joints knows them (LooseRules.json). The jaw first. */
+	void MachineWreckFlaps(const FReferenceSkeleton& Ref, const TArray<bool>& Mask, TFunctionRef<FVector(int32)> At, TArray<FMachineWreckFlap>& Out)
+	{
+		int32 Ears = 0;
+		for (int32 B = 0; B < Ref.GetNum() && B < Mask.Num(); ++B)
+		{
+			const FString Name = Ref.GetBoneName(B).ToString();
+			const FString Lower = Name.ToLower();
+			const int32 Ear = Lower.Find(TEXT("ear"));
+			const bool bJaw = Lower.Contains(TEXT("jaw")) && !Lower.Contains(TEXT("upper"));
+			// ("ear" alone, not the end of another word: a bear's bones all have it.)
+			const bool bEar = Ear != INDEX_NONE && (Ear == 0 || !FChar::IsAlpha(Name[Ear - 1]) || (FChar::IsUpper(Name[Ear]) && FChar::IsLower(Name[Ear - 1]))) &&
+				(Ear + 3 >= Name.Len() || !FChar::IsLower(Name[Ear + 3]));
+			if (!Mask[B] || (!bJaw && !(bEar && Ears < 2)) || (bJaw && Out.Num() > 0 && Out[0].bJaw) ||
+				Out.ContainsByPredicate([B](const FMachineWreckFlap& Flap) { return Flap.On[B]; }))
+			{
+				continue;
+			}
+			FMachineWreckFlap Flap;
+			Flap.Bone = B;
+			Flap.bJaw = bJaw;
+			Flap.Hinge = At(B);
+			Flap.On.Init(false, Ref.GetNum());
+			for (int32 Under = B; Under < Ref.GetNum(); ++Under)
+			{
+				Flap.On[Under] = Under == B || Ref.BoneIsChildOf(Under, B);
+			}
+			Ears += bJaw ? 0 : 1;
+			Out.Insert(MoveTemp(Flap), bJaw ? 0 : Out.Num());
+		}
+	}
+
+	/** How far a jaw drops open and an ear turns, fully on. */
+	constexpr float MachineWreckJawDeg = 28.0f;
+	constexpr float MachineWreckEarDeg = 40.0f;
+
+	TUniquePtr<FGoreSlack> MachineWreckSlack(AActor& Piece, const TArray<FMachineWreckFlap>& Flaps, TArray<TArray<FVector>>&& Points, const TArray<TArray<int32>>& Bones)
+	{
+		// Where the head's own flesh is, and each flap's.
+		TArray<FVector> Middle;
+		Middle.Init(FVector::ZeroVector, Flaps.Num() + 1);
+		TArray<int32> Count;
+		Count.Init(0, Flaps.Num() + 1);
+		for (int32 S = 0; S < Points.Num(); ++S)
+		{
+			for (int32 V = 0; V < Points[S].Num(); ++V)
+			{
+				const int32 Bone = Bones[S][V];
+				const int32 Found = Flaps.IndexOfByPredicate([Bone](const FMachineWreckFlap& Flap) { return Flap.On.IsValidIndex(Bone) && Flap.On[Bone]; });
+				const int32 Of = Found == INDEX_NONE ? Flaps.Num() : Found;
+				Middle[Of] += Points[S][V];
+				++Count[Of];
+			}
+		}
+		for (int32 I = 0; I < Middle.Num(); ++I)
+		{
+			Middle[I] /= static_cast<double>(FMath::Max(Count[I], 1));
+		}
+		const auto Metres = [](const FVector& V) { return colony::loose::V3{static_cast<float>(V.X * 0.01), static_cast<float>(V.Y * 0.01), static_cast<float>(V.Z * 0.01)}; };
+		TUniquePtr<FGoreSlack> Slack = MakeUnique<FGoreSlack>(MoveTemp(Points));
+		FVector JawAxis = FVector::ZeroVector;
+		int32 Ears = 0;
+		for (int32 F = 0; F < Flaps.Num(); ++F)
+		{
+			const FMachineWreckFlap& Flap = Flaps[F];
+			const auto Has = [&](int32 S, int32 V) { return Flap.On.IsValidIndex(Bones[S][V]) && Flap.On[Bones[S][V]]; };
+			const colony::loose::V3 Opens = colony::loose::openingAxis(Metres(Flap.Hinge), Metres(Middle[F]), Metres(Middle.Last()));
+			if (Flap.bJaw)
+			{
+				const FVector Axis(Opens.x, Opens.y, Opens.z);
+				if (Slack->AddFlap("jawOpen", Flap.Hinge, Axis, MachineWreckJawDeg, 0.55f, Has))
+				{
+					JawAxis = Axis;
+					Slack->AddTongue(&Piece, Flap.Hinge, Axis, static_cast<int32>(Piece.GetUniqueID()));
+				}
+			}
+			else if (!JawAxis.IsZero())
+			{
+				// Backwards: the way the jaw opens takes what stands on the head forwards, so the other way round.
+				Slack->AddFlap(Ears++ == 0 ? "earBackL" : "earBackR", Flap.Hinge, -JawAxis, MachineWreckEarDeg, 1.0f, Has);
+			}
+		}
+		if (Slack->IsEmpty())
+		{
+			Slack.Reset();
+		}
+		return Slack;
+	}
+}
+
 bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, const TArray<int32>& Bones, const FVector& Velocity, FVector& OutAt, float TumbleScale, AGoreGibActor** OutFlesh)
 {
 	TArray<bool> Mask;
@@ -600,6 +702,7 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, c
 		TArray<FVector2D> UV0;
 		TArray<int32> Triangles;
 		TMap<uint32, int32> Remap;
+		TArray<int32> Bone;  // each point's own
 	};
 	TArray<FPiece> Pieces;
 	FBox Box(ForceInit);
@@ -627,6 +730,7 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, c
 					Piece.Positions.Add(P);
 					Piece.Normals.Add(FVector(Skin[VB].TransformVector(RefNormal[V])).GetSafeNormal());
 					Piece.UV0.Add(FVector2D(UV[V]));
+					Piece.Bone.Add(VB);
 					Box += P;
 					Found = Piece.Remap.Find(V);
 				}
@@ -637,6 +741,12 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, c
 		{
 			Pieces.Add(MoveTemp(Piece));
 		}
+	}
+	// The joints of what will hang limp on it, before its bones are hidden.
+	TArray<FMachineWreckFlap> Flaps;
+	if (const USkeletalMesh* Asset = OutFlesh ? Cast<USkeletalMesh>(Posed.GetSkinnedAsset()) : nullptr)
+	{
+		MachineWreckFlaps(Asset->GetRefSkeleton(), Mask, [&](int32 B) { return Posed.GetBoneTransform(B).GetLocation(); }, Flaps);
 	}
 	UPoseableMeshComponent* AsPosed = Cast<UPoseableMeshComponent>(&Posed);
 	USkeletalMeshComponent* AsBody = Cast<USkeletalMeshComponent>(&Posed);
@@ -674,12 +784,19 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, c
 	Chunk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Chunk->SetCastShadow(true);
 	Chunk->bReceivesDecals = false;
+	TArray<TArray<FVector>> Points;
+	TArray<TArray<int32>> PointBones;
 	for (int32 S = 0; S < Pieces.Num(); ++S)
 	{
 		FPiece& Piece = Pieces[S];
 		for (FVector& P : Piece.Positions)
 		{
 			P -= OutAt;  // around the piece's middle, which tumbles
+		}
+		if (!Flaps.IsEmpty())
+		{
+			Points.Add(Piece.Positions);
+			PointBones.Add(Piece.Bone);
 		}
 		Chunk->CreateMeshSection(S, Piece.Positions, Piece.Triangles, Piece.Normals, Piece.UV0, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
 		Chunk->SetMaterial(S, Posed.GetMaterial(Piece.MaterialIndex));
@@ -690,6 +807,14 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, c
 	if (OutFlesh)
 	{
 		Gib->SetWet(true);
+		if (!Flaps.IsEmpty())
+		{
+			for (FMachineWreckFlap& Flap : Flaps)
+			{
+				Flap.Hinge -= OutAt;
+			}
+			Gib->SetSlack(MachineWreckSlack(*Gib, Flaps, MoveTemp(Points), PointBones));
+		}
 		*OutFlesh = Gib;
 	}
 	const FVector Half = Box.GetExtent();

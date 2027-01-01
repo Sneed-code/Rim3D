@@ -235,6 +235,7 @@ void USmokeTestSubsystem::BuildMindPhases()
 			}
 			const FAbilityStats& Stats = Mind()->GetStats();
 			PhaseNumbers.Add(TEXT("gripFrames"), Stats.GripFrames);
+			PhaseNumbers.Add(TEXT("fieldFrames"), Stats.FieldFrames);
 			PhaseNumbers.Add(TEXT("dragged"), State->DragWent);
 			PhaseNumbers.Add(TEXT("impacts"), Stats.Impacts - State->ImpactsBefore);
 			if (!State->bHung)
@@ -244,6 +245,10 @@ void USmokeTestSubsystem::BuildMindPhases()
 			else if (!State->bThrown)
 			{
 				Fail(FString::Printf(TEXT("%s: it was never thrown"), bPerson ? TEXT("mind_person") : TEXT("mind_slam")));
+			}
+			else if (Stats.FieldFrames * 10 < Stats.GripFrames * 9)
+			{
+				Fail(FString::Printf(TEXT("mind: the bent air was drawn in %d of the %d frames something was held"), Stats.FieldFrames, Stats.GripFrames));
 			}
 			else if (bPerson && State->DragWent < 0.5f)
 			{

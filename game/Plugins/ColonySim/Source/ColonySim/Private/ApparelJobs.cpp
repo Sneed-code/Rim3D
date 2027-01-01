@@ -265,7 +265,7 @@ bool JobSystem::findLooseTool(Entity pawn, Job& out) {
 // who has one already takes another only when that goes twice as far.
 bool JobSystem::findLooseGlider(Entity pawn, Job& out) {
     entt::registry& reg = things_.registry();
-    if (glide_ == nullptr || !jobsOwnColonist(reg, pawn) || health_.incapacitated(pawn)) {
+    if (glide_ == nullptr || !jobsOwnColonist(reg, pawn) || health_.incapacitated(pawn) || (combat_ != nullptr && combat_->winged(pawn))) {
         return false;
     }
     const float mine = glide_->ratioOf(glide_->gliderOf(pawn));

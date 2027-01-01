@@ -1,5 +1,19 @@
 # Gun range
 
+## Checking holds and spray (2026-12-14)
+
+Use `-SmokeTest=gunrange -GunRangeScript` with one of the following filters.
+
+- `-GunRangeOnly=holds` runs the third-person tour. Check `fixed_grip_frames`, `fixed_grip_misses` and the
+  largest elbow step. The settled palm must stay within 4 cm of its fixed grip on at least 99% of the measured
+  hand frames. The check covers pistol support, the minigun handle and both magnet cuffs. A cuff surrounds
+  the forearm, so its palm check replaces the solid-gun overlap test there. Ordinary guns keep the 2.5 cm
+  arm check. `ELBOW JUMP` notes identify sharp turns during raising and lowering.
+- `-GunRangeOnly=spray -GunRangeMinutes=0.5` holds a fixed view on empty ground beside the targets and fires
+  twelve minigun shots. The smoke pairs each shot and impact by projectile ID. All twelve must arrive,
+  at least eleven within 75 cm of the traced point on the ground, with measurable spread and no upward kick.
+  It releases aim, waits out the cooldown and requires both an intermediate lowering frame and the ready pose.
+
 **Third person only since 2026-11-22** (`docs/decisions/0012-third-person-only.md`): the first-person arms below are no
 longer drawn; the range is played over the shoulder, the bolt-action rifle's scope is the one view from the eyes, and the
 range opens inside the running game (Debug > Gun range, `docs/design/new-game.md`). The first-person notes below are history.

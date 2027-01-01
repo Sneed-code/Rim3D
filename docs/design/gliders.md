@@ -45,6 +45,7 @@ A wing without a motor flies through the *air*: its own speed ahead, its own sin
 
 ## 4. Colonists
 
+- Nobody with wings takes one: nothing goes on a winged back ([flight.md](flight.md)).
 - Each takes a glider from a stockpile when there is one to spare, the best first.
 - `GlideWay` is one of the ways over (`WayOver.h`, shared with wings and craft): from a floating top to anywhere below within its
   glide; off a cliff when that saves at least 6 s of walking. It checks the whole path for ground, roofs and rock first.

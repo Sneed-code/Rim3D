@@ -536,6 +536,24 @@
       "reinstall": "unzip harpy_pack.zip at the repo root, or run tools/harpy/scraps.py and nest.py again"
     },
     {
+      "name": "Snake head for the Serpentrix (scan)",
+      "source": "\"Test snake head\" by jbrown07, sketchfab.com, as Objaverse 117ff7a039304984af4d48337b15b556",
+      "licence": "CC BY 4.0; credit needed",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "assets/raw/kin (kin_snake_*.npz, T_KinSnake*.png: the pawn's own head laid on it; not in Git, in the project files 4b78f7/serpentrix_pack.zip), then the creator-bodies, makehuman-garments, kin-parts and kin-art steps",
+      "usedFor": "docs/design/serpentrix.md",
+      "reinstall": "unzip serpentrix_pack.zip at the repo root"
+    },
+    {
+      "name": "Leather wings of the Serpentrix (our own model)",
+      "source": "tools/serpentrix/leather.py, leather_paint.py, build_leather.py",
+      "licence": "ours",
+      "version": "2026-12-24",
+      "installedTo": "assets/raw/serpentrix (LeatherWings*.fbx, T_Leather*.png, T_SerpentScale*.png; not in Git, in the same pack), then the harpy-art step",
+      "usedFor": "docs/design/serpentrix.md",
+      "reinstall": "unzip serpentrix_pack.zip at the repo root, or run leather_paint.py and build_leather.py again"
+    },
+    {
       "name": "CMU motion capture: a front kick and a sword cut",
       "source": "mocap.cs.cmu.edu, subject 135 take 04 and subject 02 take 08",
       "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",

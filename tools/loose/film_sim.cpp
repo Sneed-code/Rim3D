@@ -11,9 +11,11 @@
 //   blast <t> x y z <metres>
 //   push <t0> <t1> x y z  vx vy vz <facing> <half> <wide> <high> <kg> <newtons>     a moving foot, wheel or bumper
 //   bones <name> <count>                a skeleton instead of a shape: for each bone "name parent x y z points" and its skin
+//   slack <shape> <count>               what hangs limp on it: lines "name bone x y z  mx my mz points" (the shape's name, the bone's number, its tip, where that goes), then its points the same way
 //   car <kg> <half> <wide> <under> <high> <wheel radius> <wheel half width> <wheels> then "x y" for each
 //   drive <t0> <t1> <x> <y> <speed>     where the take's car is, along +x
-// Out: "name frame at turn swell flop still", for a thing with joints one line a part ("name.2"), "car frame x y rise pitch roll lifts".
+// Out: "name frame at turn swell flop still", for a thing with joints one line a part ("name.2"), "car frame x y rise pitch roll lifts",
+// "hung name frame" and how far on each of its slack shapes is, in their order.
 #include "ColonySim/Defs.h"
 #include "ColonySim/Loose.h"
 
@@ -46,6 +48,7 @@ struct Take {
     float seconds = 0.0f, fps = 24.0f;
     std::vector<std::string> names;
     std::vector<Id> ids;
+    std::vector<Hangs> hangs;
     std::vector<Happening> happenings;
     std::vector<Mover> movers;
     struct Drive {
@@ -116,6 +119,15 @@ void run(LooseWorld& world, Take& take, std::ostream& out) {
             out << "\n";
         }
         for (size_t i = 0; i < take.ids.size(); ++i) {
+            if (!take.hangs[i].of.empty()) {
+                out << "hung " << take.names[i] << " " << frame;
+                for (const auto& of : take.hangs[i].of) {
+                    float on = 0.0f;
+                    if (of[0] >= 0) world.hung(take.ids[i], static_cast<size_t>(of[0]), static_cast<size_t>(of[1]), on);
+                    out << " " << on;
+                }
+                out << "\n";
+            }
             Pose p;
             const int parts = world.parts(take.ids[i]);
             for (int part = 0; part < parts; ++part) {
@@ -142,6 +154,7 @@ int main(int argc, char** argv) {
     std::ofstream out(argv[3]);
     std::map<std::string, std::shared_ptr<const Shape>> shapes;
     std::map<std::string, Limbs> skeletons;
+    std::map<std::string, std::vector<ShapeMove>> slack;
     std::unique_ptr<LooseWorld> world;
     Take take;
     std::string line;
@@ -188,6 +201,20 @@ int main(int argc, char** argv) {
                 std::printf("  part %zu on %d: axis %.2f %.2f %.2f, %.0f to %.0f degrees, leans %.0f:%s\n", i, j.parent, static_cast<double>(j.axis.x), static_cast<double>(j.axis.y), static_cast<double>(j.axis.z), static_cast<double>(j.low * 57.3f), static_cast<double>(j.high * 57.3f), static_cast<double>(j.swing * 57.3f), of.c_str());
             }
             skeletons[name] = limbs;
+        } else if (word == "slack") {
+            std::string name;
+            size_t count = 0;
+            s >> name >> count;
+            std::vector<ShapeMove>& shapesOf = slack[name];
+            shapesOf.resize(count);
+            for (ShapeMove& m : shapesOf) {
+                size_t bone = 0, points = 0;
+                in >> m.name >> bone >> m.tip.x >> m.tip.y >> m.tip.z >> m.moves.x >> m.moves.y >> m.moves.z >> points;
+                m.skin.resize(points);
+                for (auto& p : m.skin) in >> p[0].x >> p[0].y >> p[0].z >> p[1].x >> p[1].y >> p[1].z;
+                m.part = skeletons.count(name) != 0 ? skeletons[name].partOf[bone] : 0;
+            }
+            if (count > 0) std::getline(in, line);
         } else if (word == "car") {
             size_t wheels = 0;
             s >> take.ride.kg >> take.half >> take.wide >> take.under >> take.high >> take.radius >> take.tyre >> wheels;
@@ -207,9 +234,14 @@ int main(int argc, char** argv) {
             Lump lump;
             s >> name >> shape >> kind >> lump.kg >> lump.at.x >> lump.at.y >> lump.at.z >> lump.turned.x >> lump.turned.y >> lump.turned.z >> lump.turned.w;
             lump.kind = kindFromName(kind);
+            const auto hang = [&](Id id) {
+                take.hangs.push_back(slack.count(shape) != 0 ? readHangs(slack[shape], rules) : Hangs{});
+                if (!take.hangs.back().hangs.empty()) world->hang(id, take.hangs.back().hangs);
+            };
             if (skeletons.count(shape) != 0) {
                 take.names.push_back(name);
                 take.ids.push_back(world->addJointed(skeletons[shape].parts, lump));
+                hang(take.ids.back());
                 continue;
             }
             lump.shape = shapes[shape];
@@ -217,6 +249,7 @@ int main(int argc, char** argv) {
             std::printf("%s %s: %.1f kg\n", take.name.c_str(), name.c_str(), static_cast<double>(lump.kg));
             take.names.push_back(name);
             take.ids.push_back(world->add(lump));
+            hang(take.ids.back());
         } else if (word == "fling") {
             std::string name;
             float t = 0.0f;

@@ -128,6 +128,14 @@ SkyRockRules SkyRockRules::read(const DefDatabase& defs) {
     r.fragPer100Ha = num("fragments.per100Ha", r.fragPer100Ha);
     r.fragRadiusMin = num("fragments.radiusMinM", r.fragRadiusMin);
     r.fragRadiusMax = num("fragments.radiusMaxM", r.fragRadiusMax);
+    r.townRimM = num("town.rimM", r.townRimM);
+    r.townHeightMin = num("town.heightMin", r.townHeightMin);
+    r.townHeightMax = num("town.heightMax", r.townHeightMax);
+    r.townClearMin = num("town.clearMinM", r.townClearMin);
+    r.townClearMax = num("town.clearMaxM", r.townClearMax);
+    r.townAway = num("town.awayM", r.townAway);
+    r.townFalls = whole("town.falls", r.townFalls);
+    r.townCrags = whole("town.crags", r.townCrags);
     r.farCount = whole("distant.count", r.farCount);
     r.farNear = num("distant.nearM", r.farNear);
     r.farFar = num("distant.farM", r.farFar);
@@ -151,7 +159,7 @@ SkyRockRules SkyRockRules::read(const DefDatabase& defs) {
 // ---- The shape ------------------------------------------------------------------------------------------------------
 
 // `height` is the whole of it, top to lowest tooth, about.
-SkyRocks::Shape SkyRocks::makeShape(uint64_t seed, float x, float y, float radius, float height, SkyRockKind kind) const {
+SkyRocks::Shape SkyRocks::makeShape(uint64_t seed, float x, float y, float radius, float height, SkyRockKind kind, float plateau, int crags) const {
     Shape s;
     s.seed = seed;
     s.size = radius;
@@ -182,6 +190,29 @@ SkyRocks::Shape SkyRocks::makeShape(uint64_t seed, float x, float y, float radiu
     s.under = height * rng.range(0.58f, 0.72f);
     s.top = height;
     s.belt = s.under;
+    if (plateau > 0.0f) {
+        // An island for a town: one broad table, with spurs out past it, some of them crags that look over the roofs.
+        s.plateau = plateau;
+        s.dome = 0.0f;
+        s.tiers.clear();
+        s.lobes.assign(1, {x, y, radius});
+        s.blend = radius * 0.2f;
+        std::array<float, 2> dir = skyDirection(rng);
+        const int spurs = crags + 3;
+        for (int i = 0; i < spurs; ++i) {
+            // Each a good way round from the last: two fifths of a turn and a bit, by turning the direction.
+            const float r = radius * rng.range(0.24f, 0.36f);
+            const float out = radius * rng.range(0.86f, 1.0f);
+            s.lobes.push_back({x + dir[0] * out, y + dir[1] * out, r});
+            if (i < crags) {
+                s.tiers.push_back({x + dir[0] * (plateau + r * 0.75f), y + dir[1] * (plateau + r * 0.75f), r * 0.95f, radius * rng.range(0.16f, 0.3f), rng.range(3.0f, 6.0f) * scale});
+            }
+            const float c = -0.809f + rng.range(-0.08f, 0.08f);
+            const float n = std::sqrt(1.0f - c * c);
+            dir = {dir[0] * c - dir[1] * n, dir[0] * n + dir[1] * c};
+        }
+        return s;
+    }
     if (big || (kind == SkyRockKind::Isle && rng.unit() < 0.5f)) {
         // Higher ground on part of the top, behind a step of cliff.
         const int tiers = big ? 1 + static_cast<int>(rng.below(2)) : 1;
@@ -206,13 +237,15 @@ SkyRocks::Column SkyRocks::column(int id, float x, float y) const {
         const float h = std::max(0.0f, s.blend - std::abs(d - to)) / s.blend;  // a soft union
         d = std::min(d, to) - h * h * s.blend * 0.25f;
     }
+    const float middle = s.plateau > 0.0f ? skyDist(x, y, s.lobes[0].x, s.lobes[0].y) : 0.0f;
     if (d > s.size * 0.7f) {
         c.in = -d;
         c.plateau = s.top;
         return c;
     }
-    d -= (skyNoise2(s.seed ^ 1u, x, y, s.size * 0.62f) - 0.5f) * s.size * 0.34f;
-    d -= (skyNoise2(s.seed ^ 2u, x, y, s.size * 0.21f) - 0.5f) * s.size * 0.13f;
+    const float ragged = s.plateau > 0.0f ? 0.55f : 1.0f;
+    d -= (skyNoise2(s.seed ^ 1u, x, y, s.size * 0.62f) - 0.5f) * s.size * 0.34f * ragged;
+    d -= (skyNoise2(s.seed ^ 2u, x, y, s.size * 0.21f) - 0.5f) * s.size * 0.13f * ragged;
     // Upright joints split the rock in blocks: each stands out, drops at the brow and hangs down by its own amount.
     // Three sizes of them, so the face has buttresses, ribs and cracks.
     float block = 0.0f;
@@ -271,6 +304,12 @@ SkyRocks::Column SkyRocks::column(int id, float x, float y) const {
     for (const Tier& tier : s.tiers) {
         const float edge = tier.r + (skyNoise2(s.seed ^ 6u, x, y, tier.r * 0.5f) - 0.5f) * tier.r * 0.7f - skyDist(x, y, tier.x, tier.y) + block * 0.5f - cleft * 1.2f;
         plateau += tier.h * skySmooth(skyClamp01(edge / tier.edge));
+    }
+    if (s.plateau > 0.0f) {
+        // The town's ground: level to a finger's breadth, so that nothing on it hangs or sinks, and rock enough under all of it whatever the joints do.
+        c.in = std::max(c.in, s.plateau + s.brow + 1.5f - middle);
+        const float flat = s.top + (skyNoise2(s.seed ^ 15u, x, y, 19.0f) - 0.5f) * 0.04f;
+        plateau = skyMix(flat, plateau, skySmooth(skyClamp01((middle - s.plateau - 0.5f) / 9.0f)));
     }
     for (const Groove& g : s.grooves) {
         const float to = skyToPath(g.path, x, y);
@@ -500,7 +539,8 @@ void SkyRocks::addLumps(int id) {
 void SkyRocks::addStream(int id, uint64_t seed, const SkyRockRules& rules) {
     const SkyRock r = rock(id);
     const bool main = r.kind == SkyRockKind::Main;
-    const int want = main ? rules.mainFalls : (shapes_[static_cast<size_t>(id)].size > 17.0f && skyUnit(splitMix64(seed ^ 0xFA11u)) < 0.6f ? 1 : 0);
+    const float table = shapes_[static_cast<size_t>(id)].plateau;
+    const int want = table > 0.0f ? rules.townFalls : main ? rules.mainFalls : (shapes_[static_cast<size_t>(id)].size > 17.0f && skyUnit(splitMix64(seed ^ 0xFA11u)) < 0.6f ? 1 : 0);
     Rng rng(splitMix64(seed ^ 0xFA11u), 13);
     std::vector<std::array<float, 2>> dirs;
     for (int attempt = 0; attempt < 24 && static_cast<int>(dirs.size()) < want; ++attempt) {
@@ -514,12 +554,14 @@ void SkyRocks::addStream(int id, uint64_t seed, const SkyRockRules& rules) {
         g.pool = g.half * rng.range(1.8f, 2.6f);
         const float bend = rng.range(-0.35f, 0.35f);
         // From a third of the way out, wandering, to the edge.
-        for (float at = s.size * rng.range(0.2f, 0.38f); at < s.size * 1.4f; at += 2.5f) {
-            const float side = (skyNoise2(seed ^ 77u, at, static_cast<float>(attempt) * 31.0f, 14.0f) - 0.5f) * 9.0f + bend * at;
+        // (On a town's island it rises just outside the town.)
+        const float start = table > 0.0f ? table + g.pool + 2.0f : s.size * rng.range(0.2f, 0.38f);
+        for (float at = start; at < s.size * 1.4f; at += 2.5f) {
+            const float side = (skyNoise2(seed ^ 77u, at, static_cast<float>(attempt) * 31.0f, 14.0f) - 0.5f) * 9.0f + bend * (table > 0.0f ? at - start : at);
             const float x = r.x + dir[0] * at - dir[1] * side;
             const float y = r.y + dir[1] * at + dir[0] * side;
             const Column c = column(id, x, y);
-            if (g.path.empty() && c.in < s.brow * 1.3f) {
+            if (g.path.empty() && c.in < s.brow * (table > 0.0f ? 0.7f : 1.3f)) {
                 break;
             }
             g.path.push_back({x, y});
@@ -548,6 +590,7 @@ void SkyRocks::layTops(const SkyRockRules& rules, uint64_t seed, Tops& tops) {
         }
         const Shape& s = shapes_[static_cast<size_t>(r.id)];
         Rng rng(splitMix64(s.seed ^ 0x7095u ^ (seed & 1u)), 17);
+        const bool town = s.plateau > 0.0f;
         const int x0 = std::max(0, static_cast<int>(r.x - r.radiusM) - 1);
         const int y0 = std::max(0, static_cast<int>(r.y - r.radiusM) - 1);
         const int x1 = std::min(w - 2, static_cast<int>(r.x + r.radiusM) + 1);
@@ -617,6 +660,13 @@ void SkyRocks::layTops(const SkyRockRules& rules, uint64_t seed, Tops& tops) {
             }
         }
         r.walkable = walk > 0;
+        for (int y = y0; town && y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                if (skyDist(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, r.x, r.y) < s.plateau) {
+                    kept[at(x, y)] = 1;  // the town's own ground
+                }
+            }
+        }
         if (!r.walkable) {
             continue;
         }
@@ -659,7 +709,7 @@ void SkyRocks::layTops(const SkyRockRules& rules, uint64_t seed, Tops& tops) {
         float sy = 0.0f;
         const bool main = r.kind == SkyRockKind::Main;
         // A clearing a craft can come down in.
-        for (float need = main ? kSkyLandingM : 5.5f, done = 0.0f; need >= 4.0f && done == 0.0f; need -= 1.0f) {
+        for (float need = main ? kSkyLandingM : 5.5f, done = town ? 1.0f : 0.0f; need >= 4.0f && done == 0.0f; need -= 1.0f) {
             for (int i = 0; i < 500; ++i) {
                 if (spot(sx, sy) && clear(sx, sy, need, need * 0.28f)) {
                     keep(sx, sy, need);
@@ -669,7 +719,7 @@ void SkyRocks::layTops(const SkyRockRules& rules, uint64_t seed, Tops& tops) {
             }
         }
         // Nests like the rim, where one looks out and drops into the air.
-        const int nests = main ? rules.mainNests : s.size > 14.0f ? 1 : 0;
+        const int nests = town ? 0 : main ? rules.mainNests : s.size > 14.0f ? 1 : 0;
         for (int n = 0; n < nests; ++n) {
             float need = main ? (n == 0 ? 6.0f : rng.range(3.5f, 5.0f)) : rng.range(2.5f, 3.5f);
             float bestX = 0.0f;
@@ -893,7 +943,7 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
     const float w = static_cast<float>(mapWidth);
     const float h = static_cast<float>(mapHeight);
     const float side = std::min(w, h);
-    if (!rules.on || std::min(mapWidth, mapHeight) < rules.minMap) {
+    if (!rules.on || (std::min(mapWidth, mapHeight) < rules.minMap && !(plan.townRadius > 0.0f))) {  // a town's own island hangs over any map
         return;
     }
     Rng rng(splitMix64(seed ^ 0x5C71A0D5ULL), 7);
@@ -910,9 +960,10 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
         }
         return high;
     };
-    const auto place = [&](float x, float y, float radius, float height, float clear, float least, SkyRockKind kind) {
+    const auto place = [&](float x, float y, float radius, float height, float clear, float least, SkyRockKind kind, float plateau = 0.0f) {
         // Built at height 0 first, then hung so its lowest tooth is clear of everything under it.
-        const int id = addRock(makeShape(rng.next() | (static_cast<uint64_t>(rng.next()) << 32), x, y, radius, height, kind), kind);
+        const int id = addRock(makeShape(rng.next() | (static_cast<uint64_t>(rng.next()) << 32), x, y, radius, height, kind, plateau, rules.townCrags), kind);
+        (kind == SkyRockKind::Distant ? distant_.back() : rocks_.back()).plateauM = plateau;
         SkyRock& r = kind == SkyRockKind::Distant ? distant_.back() : rocks_.back();
         const float lift = std::max(least, (kind == SkyRockKind::Distant ? 0.0f : land(x, y, r.radiusM)) + clear) - r.bottomM;
         r.topM += lift;
@@ -944,8 +995,20 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
     };
 
     // The biggest: off the map's middle, where a colony lands, over low land.
-    const float mainRadius = std::clamp(rules.mainPerMap * side, rules.mainMin, rules.mainMax) * rng.range(0.92f, 1.06f);
-    {
+    const float wild = std::clamp(rules.mainPerMap * side, rules.mainMin, rules.mainMax) * rng.range(0.92f, 1.06f);
+    // A town's island is as large as its town asks: the flat ground, a rim, and the brow where the rock bends down.
+    const bool island = plan.townRadius > 0.0f;
+    const float mainRadius = island ? (plan.townRadius + rules.townRimM) * 1.17f : wild;
+    if (island) {
+        float x = w * 0.5f;
+        float y = h * 0.5f;
+        const float room = std::max(0.0f, std::min(rules.townAway, side * 0.5f - mainRadius * 1.35f));
+        const std::array<float, 2> dir = skyDirection(rng);
+        x += dir[0] * room;
+        y += dir[1] * room;
+        place(x, y, mainRadius, mainRadius * rng.range(rules.townHeightMin, rules.townHeightMax), rng.range(rules.townClearMin, rules.townClearMax), 0.0f, SkyRockKind::Main,
+              plan.townRadius);
+    } else {
         const float away = std::min(1.0f, side / 700.0f);
         float bestX = w * 0.5f;
         float bestY = h * 0.5f + side * 0.25f;

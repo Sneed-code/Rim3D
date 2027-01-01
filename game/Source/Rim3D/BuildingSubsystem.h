@@ -20,7 +20,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class USimSubsystem;
 class UStaticMesh;
-namespace colony { class Sim; }
+namespace colony { class SeatShape; class Sim; }
 
 /** What the building subsystem draws and what it cost (smoke test `buildings`, docs/design/building-draw.md). */
 struct FBuildingStats
@@ -158,6 +158,11 @@ public:
 	FTransform GetArtOffset(colony::DefId Def) const;
 	/** How much bigger than its file the def's own model is drawn (visual.scale; 1 without a model). */
 	float GetArtScale(colony::DefId Def) const;
+	/** A building's model from above, in the frame it is placed in (metres). Read once a model; empty without one. */
+	const colony::SeatShape& GetShapeFromAbove(colony::DefId Def, colony::DefId Stuff);
+	/** The bedding of a bed at a place on the map (sim metres), as its model has it: how high over the floor, and what hangs over it
+	 *  (0: nothing). False: that isn't a bed that stands. */
+	bool GetBedding(colony::Entity Building, float X, float Y, float RadiusM, float& OutTopM, float& OutRoofM);
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */

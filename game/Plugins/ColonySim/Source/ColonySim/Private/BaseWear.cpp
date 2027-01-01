@@ -723,7 +723,7 @@ BaseWearState BaseWear::state() const {
 }
 
 bool BaseWear::restore(const BaseWearState& s, std::string& error) {
-    const int cells = map_.width() * map_.height() * Map::kLevels;
+    const int cells = map_.width() * map_.height() * (Map::kSkyLevel + 1);  // buildings on the floating tops wear too
     const auto bad = [&](int key) { return key < 0 || key >= cells; };
     std::map<int, WearMarks> pieces;
     std::map<int, GroundWear> ground;

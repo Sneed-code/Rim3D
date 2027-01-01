@@ -146,6 +146,25 @@ namespace
 		float StepTime = 0.0f;
 		int32 Gun = 0;
 		int32 Shots = 0;
+		// A fixed view of the empty ground beside the range. Pair shots with impacts by projectile ID.
+		bool bOnlySpray = false;
+		int32 SprayGun = INDEX_NONE;
+		FVector SprayAim = FVector::ZeroVector;
+		TMap<colony::Entity, FVector> SprayPending;
+		int32 SprayFired = 0;
+		int32 SprayLanded = 0;
+		int32 SprayNear = 0;
+		double SprayWorst = 0.0;
+		float SprayLift = 0.0f;
+		bool bSawLowering = false;
+		bool bBackAtReady = false;
+		int32 FixedGripFrames = 0;
+		int32 ElbowGun[2] = {INDEX_NONE, INDEX_NONE};
+		FVector LastElbow[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		double WorstElbowStep = 0.0;
+		bool bExpectFixedGrip = false;
+		int32 FixedGripMisses = 0;
+		double FixedGripWorst = 0.0;
 		bool bFiringPicture = false;
 		int32 Pictures = 0;
 		// A picture a moment after the first react clip of each gun (the flinch and the blood).
@@ -589,6 +608,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			State->bOnlyPila = Only.Contains(TEXT("pila"));
 			State->bOnlyWreck = Only.Contains(TEXT("wreck"));
 			State->bOnlyHolds = Only.Contains(TEXT("holds"));
+			State->bOnlySpray = Only.Contains(TEXT("spray"));
 		}
 		State->bGuards = FParse::Param(FCommandLine::Get(), TEXT("GunRangeGuards"));
 		State->bMachines = FParse::Param(FCommandLine::Get(), TEXT("GunRangeMachines"));
@@ -642,6 +662,25 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			B->OnSimEvent.AddLambda([Weak](const colony::Event& Event)
 			{
 				const TSharedPtr<FGunRangeState> Shared = Weak.Pin();
+				if (Shared && Shared->Step == 34)
+				{
+					if (Event.type == colony::EventType::ShotFired && Event.thing == Shared->Player)
+					{
+						Shared->SprayPending.Add(Event.target, Shared->SprayAim);
+						++Shared->SprayFired;
+					}
+					if (Event.type == colony::EventType::ProjectileHit)
+					{
+						FVector Expected;
+						if (Shared->SprayPending.RemoveAndCopyValue(Event.thing, Expected))
+						{
+							const double Miss = FVector::Dist(Expected, FVector(Event.x, Event.y, Event.z));
+							Shared->SprayWorst = FMath::Max(Shared->SprayWorst, Miss);
+							++Shared->SprayLanded;
+							Shared->SprayNear += Miss < 0.75 ? 1 : 0;
+						}
+					}
+				}
 				const bool bStruck = Event.hit == colony::ProjectileHitKind::Pawn || Event.hit == colony::ProjectileHitKind::Armor;
 				if (Shared && bStruck && (Event.type == colony::EventType::ProjectileHit || Event.type == colony::EventType::MeleeHit))
 				{
@@ -1067,7 +1106,59 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					const UStaticMeshComponent* GunNow = nullptr;
 					FTransform GunT;
 					const bool bGunDrawn = Draw && Draw->GetDrawnGun(State->Player, GunNow, GunT);
-					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && bGunDrawn && GunNow->IsVisible())
+					const bool bRackGun = FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && bGunDrawn && GunNow->IsVisible();
+					if (bRackGun)
+					{
+						const FGunRangeGun& HeldArt = G->GetGuns()[HeldNow];
+						const bool bSleeves = HeldArt.Def == TEXT("Gun_MagnetGauntlets");
+						// Check the palm against the actual model. A reachable wrist alone misses a hand that has
+						// turned away or slid along a fixed grip. Gauntlets enclose both forearms by design.
+						if (State->Step == 16 && HeldNow == State->GunTour && State->StepTime > 1.6f && State->StepTime < 5.4f)
+						{
+							const int32 ArmIndex = bRight ? 1 : 0;
+							const FVector ElbowLocal = Mesh->GetComponentTransform().InverseTransformPosition(
+								Mesh->GetSocketLocation(bRight ? TEXT("lowerarm_r") : TEXT("lowerarm_l")));
+							if (State->ElbowGun[ArmIndex] == HeldNow && Dt > 0.0f)
+							{
+								const double StepCm = FVector::Dist(ElbowLocal, State->LastElbow[ArmIndex]);
+								State->WorstElbowStep = FMath::Max(State->WorstElbowStep, StepCm);
+								if (StepCm > 12.0 + 300.0 * Dt)
+								{
+									Notes.Add(FString::Printf(TEXT("gunrange: ELBOW JUMP %s %.1f cm in %.3f s"), *Key, StepCm, Dt));
+								}
+							}
+							State->ElbowGun[ArmIndex] = HeldNow;
+							State->LastElbow[ArmIndex] = ElbowLocal;
+							const bool bSettled = State->StepTime < 2.2f || (State->StepTime > 3.2f && State->StepTime < 4.8f);
+							colony::WeaponHold HeldStyle;
+							if (bSettled && PlayerView && PlayerView->weapon.valid() && B->GetDefs() &&
+								colony::holdFor(*B->GetDefs(), PlayerView->weapon, HeldStyle) && (HeldStyle.hasSupport || HeldStyle.offRollFree >= 0.0f))
+							{
+								FTransform PalmFrame;
+								const bool bFrame = (bRight || bSleeves) ? HoldDraw::GunFrame(Mesh, bRight, HeldArt.Rake, PalmFrame) : HoldDraw::FistFrame(Mesh, false, PalmFrame);
+								FVector LocalGrip = bRight ? HeldArt.Grip : HeldArt.OffHand;
+								if (!bRight && HeldStyle.hasSupport)
+								{
+									LocalGrip = HeldArt.Grip + FVector(HeldStyle.support.x, HeldStyle.support.y, HeldStyle.support.z);
+								}
+								if (!bFrame)
+								{
+									Notes.Add(FString::Printf(TEXT("ASTRA CHECK (advisory): gunrange: no palm frame on %s"), *Key));
+								}
+								else
+								{
+									const double PalmMiss = FVector::Dist(PalmFrame.GetLocation(), GunT.TransformPosition(LocalGrip));
+									++State->FixedGripFrames;
+									State->FixedGripWorst = FMath::Max(State->FixedGripWorst, PalmMiss);
+									if (PalmMiss > 4.0 && ++State->FixedGripMisses <= 4)
+									{
+										Notes.Add(FString::Printf(TEXT("gunrange: PALM OFF FIXED GRIP %s %.1f cm"), *Key, PalmMiss));
+									}
+								}
+							}
+						}
+					}
+					if (bRackGun && G->GetGuns()[HeldNow].Def != TEXT("Gun_MagnetGauntlets"))
 					{
 						const FMakeHumanShape& GunShape = HoldDraw::WeaponShape(GunNow);
 						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunT, GunShape);
@@ -1243,6 +1334,19 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		switch (State->Step)
 		{
 			case 0:  // pick the gun, look at the field
+				if (State->bOnlySpray)
+				{
+					State->SprayGun = G->GetGuns().IndexOfByPredicate([](const FGunRangeGun& Item) { return Item.Def == TEXT("Gun_Minigun"); });
+					if (State->SprayGun == INDEX_NONE)
+					{
+						Fail(TEXT("gunrange: missing minigun for spray test"));
+						Next(99);
+						break;
+					}
+					G->SelectGun(State->SprayGun);
+					Next(34);
+					break;
+				}
 				if (State->Gun == 0 && State->bOnlyPila && !State->bOnlyHit && !State->bOnlyBows)
 				{
 					for (int32 i = 0; i < GunCount; ++i)
@@ -1583,6 +1687,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				const FGunRangeGun* TourGun = G->GetGuns().IsValidIndex(State->GunTour) ? &G->GetGuns()[State->GunTour] : nullptr;
 				const FString Name = TourGun ? TourGun->Label.Replace(TEXT(" "), TEXT("")) : TEXT("gun");
 				const bool bScopedGun = TourGun && TourGun->ScopeFov > 0.0f && G->HasModel(State->GunTour);
+				if (TourGun && (TourGun->Def == TEXT("Gun_Minigun") || TourGun->Def == TEXT("Gun_MagnetGauntlets") ||
+					TourGun->Def.Contains(TEXT("Pistol")) || TourGun->Def == TEXT("Gun_Revolver")))
+				{
+					State->bExpectFixedGrip = true;
+				}
 				const float T = State->StepTime;
 				const auto At = [T, Dt](float When) { return T >= When && T - Dt < When; };
 				// Aimed from 2.2 s to 4.8 s; then at the ready again for the ready close-ups (sneed 2026-11-30: the arm went
@@ -2282,6 +2391,46 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				break;
 			}
+			case 34:  // -GunRangeOnly=spray. Aim down at the flat ground, clear of the targets along +X.
+			{
+				Body->SetScriptedAim(true);
+				Body->Look(FRotator::NormalizeAxis(90.0f - Body->GetYaw()), -14.0f - Body->GetPitch());
+				if (State->StepTime > 2.0f && G->GetHeldRackIndex() == State->SprayGun && PlayerView)
+				{
+					State->SprayLift = FMath::Max(State->SprayLift, FMath::Abs(PlayerView->kickUp));
+					FVector AimWorld;
+					if (State->SprayFired < 12 && Fight->ComputeAimPoint(AimWorld) && Fight->Fire())
+					{
+						State->SprayAim = (AimWorld - B->GetWorldOrigin()) / 100.0;
+					}
+				}
+				if (State->SprayLanded >= 12 || State->StepTime > 9.0f)
+				{
+					Picture(TEXT("spray_minigun"));
+					Body->SetScriptedAim(false);
+					Next(35);
+				}
+				break;
+			}
+			case 35:  // The camera is down well before the store refills. The gun must still lower over several frames.
+			{
+				const UWeaponDrawSubsystem* SprayDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
+				if (SprayDraw && PlayerView && PlayerView->refillLeft == 0 && G->GetHeldRackIndex() == State->SprayGun)
+				{
+					const float Raise = SprayDraw->GetWeaponAim(State->Player);
+					if (Raise > 0.01f && Raise < 0.99f && !State->bSawLowering)
+					{
+						State->bSawLowering = true;
+						Picture(TEXT("spray_lowering"));
+					}
+					if (Raise <= 0.01f)
+					{
+						State->bBackAtReady = true;
+						Next(99);
+					}
+				}
+				break;
+			}
 			case 33:  // a centroid killed beside you, then lifted with X: only its head piece rides on your back
 			{
 				const float T = State->StepTime;
@@ -2451,6 +2600,34 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						}
 					}
 				}
+			}
+		}
+		Notes.Add(FString::Printf(TEXT("gunrange: largest elbow step during the hold tour %.1f cm"), State->WorstElbowStep));
+		if (State->bExpectFixedGrip && State->FixedGripFrames == 0)
+		{
+			Notes.Add(TEXT("ASTRA CHECK (advisory): gunrange: no settled hands measured on the fixed grips"));
+		}
+		PhaseNumbers.Add(TEXT("fixed_grip_frames"), State->FixedGripFrames);
+		PhaseNumbers.Add(TEXT("fixed_grip_misses"), State->FixedGripMisses);
+		Notes.Add(FString::Printf(TEXT("gunrange: worst fixed grip gap %.1f cm in %d hands"), State->FixedGripWorst, State->FixedGripFrames));
+		if (State->FixedGripMisses * 100 > State->FixedGripFrames)
+		{
+			Notes.Add(TEXT("ASTRA CHECK (advisory): gunrange: more than 1% of settled palms off a fixed grip"));
+		}
+		if (State->bOnlySpray)
+		{
+			PhaseNumbers.Add(TEXT("spray_fired"), State->SprayFired);
+			PhaseNumbers.Add(TEXT("spray_landed"), State->SprayLanded);
+			PhaseNumbers.Add(TEXT("spray_near"), State->SprayNear);
+			if (!State->bSawLowering || !State->bBackAtReady)
+			{
+				Fail(TEXT("gunrange: the minigun skipped lowering or never returned to ready after refill"));
+			}
+			Notes.Add(FString::Printf(TEXT("gunrange: spray %d fired, %d landed, %d near aim, worst %.3f m, kick %.2f deg"),
+				State->SprayFired, State->SprayLanded, State->SprayNear, State->SprayWorst, State->SprayLift));
+			if (State->SprayFired != 12 || State->SprayLanded != 12 || State->SprayNear < 11 || State->SprayLift > 0.001f || State->SprayWorst < 0.001)
+			{
+				Fail(TEXT("gunrange: minigun spray missing, collapsed or off the crosshair"));
 			}
 		}
 		PhaseNumbers.Add(TEXT("arm_limit_fails"), State->ArmFails);

@@ -19,7 +19,8 @@ import numpy as np
 HAIRLINE = [(0, 22), (30, 20), (55, 15), (75, 4), (90, 6), (105, -4), (125, -22), (150, -36), (180, -42)]
 # Morphs left as they are: ears (pointed, large, sticking out; the cat head's no-ears).
 KEEP = ("ImpEars", "ElfEars", "ShapeEarsLo", "ShapeEarsHi", "ShapeEarsOutLo", "ShapeEarsOutHi", "CatHead", "HarpyEars")
-KEEP_PREFIX = ()
+# An animal kin's face (mh_kin_faces.py): none of its sliders reaches the crown.
+KEEP_PREFIX = tuple("Kin%sLook" % k for k in ("Panther", "Wolf", "Fox", "Lizard", "Snake", "Skink"))
 # Live facial expression units (the faceunits Face_AK_ and MetaHuman Face_MH_ shapes) never move the scalp at all: the
 # game doesn't move the hair with them (StrandHair leaves Face_ morphs out, so the hair can't pulse with a face), and
 # their brow raises lifted the whole forehead and crown up to 4 mm (faceunits more) out through the hair (sneed

@@ -172,7 +172,12 @@ bool Sim::buildSettlement(std::string& error) {
     if (const TownPlan plan = townPlanOf(world_->tile(tile).settlement); plan.size > 0) {
         uint32_t town = 0;
         const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
-        return stampTown(plan.layout, home.faction, townSquare(plan.size, plan.size, 8), townSeed, town, error);
+        const CellPos at = plan.island > 0.0f ? islandCorner(plan.size) : townSquare(plan.size, plan.size, 8);
+        if (at.x < 0) {
+            error = "there is no island over this map for the town";
+            return false;
+        }
+        return stampTown(plan.layout, home.faction, at, townSeed, town, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.

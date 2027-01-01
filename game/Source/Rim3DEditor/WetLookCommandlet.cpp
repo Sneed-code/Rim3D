@@ -57,7 +57,8 @@ namespace
 	// sides a little less, undersides almost dry.
 	const TCHAR* const WetLookAmountCode = TEXT(
 		"float w = saturate(Wet);\n"
-		"if (w <= 0.0) { return 0.0; }\n"
+		"float own = saturate(Own);\n"  // wet by itself (WetnessShared::OwnDataIndex)
+		"if (w <= 0.0) { return own; }\n"
 		"float3 n = normalize(N);\n"
 		"float2 cell = (P.xy - Map.xy) * 0.01 + n.xy * 0.55;\n"
 		"float2 uv = (floor(cell) + 0.5) * Map.w;\n"
@@ -69,7 +70,7 @@ namespace
 		"    dry = z < top - 0.15 ? 1.0 : 0.0;\n"
 		"}\n"
 		"float facing = lerp(0.6, 1.0, saturate(n.z)) * (1.0 - 0.85 * saturate(-n.z));\n"
-		"return w * (1.0 - dry) * facing;\n");
+		"return max(own, w * (1.0 - dry) * facing);\n");
 
 	// The same without the facing, for a material that draws its own wet look from a `Wetness` parameter (the ground).
 	const TCHAR* const WetLookCoverCode = TEXT(
@@ -668,6 +669,12 @@ namespace
 			Wet->ParameterName = WetnessShared::WetnessParam;
 			Wet->ParameterId = Collection->GetParameterId(WetnessShared::WetnessParam);
 			WetLookInputNode(Amount, TEXT("Wet"), Wet);
+			auto* Own = Cast<UMaterialExpressionScalarParameter>(WetLookNode(Material, UMaterialExpressionScalarParameter::StaticClass(), -1300, 1540));
+			Own->ParameterName = TEXT("OwnWetness");
+			Own->DefaultValue = 0.0f;
+			Own->bUseCustomPrimitiveData = true;
+			Own->PrimitiveDataIndex = WetnessShared::OwnDataIndex;
+			WetLookInputNode(Amount, TEXT("Own"), Own);
 		}
 		else
 		{
@@ -1070,6 +1077,10 @@ namespace
 		if (bWorn)
 		{
 			return true;
+		}
+		if (Amount->Code != WetLookAmountCode)
+		{
+			return false;
 		}
 		// Without scans whatever wear is there stays.
 		const UMaterialExpressionCustom* Worn = WetLookFind(Material, TEXT("Wear"));

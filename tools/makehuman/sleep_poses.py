@@ -60,10 +60,16 @@ LEGS_STRAIGHT = {"LeftUpLeg": V(-0.1, 0, -1), "LeftLeg": V(-0.1, -0.02, -1)}
 CURL = {"Spine": V(0, 0.25, 1), "Spine1": V(0, 0.3, 1), "Spine2": V(0, 0.3, 1), "Neck": V(0, 0.45, 1)}
 
 
-def fetal():
+def on_side(thigh, calf, under=0.12):
+    """Lying on the left side, asleep: nothing held up in the air (sneed 2026-12-24: the legs looked "just in a seated
+    position"). The upper leg comes over in front and lies down on the bed from the knee on, the lower one lies under it, and
+    the upper arm falls forward until its hand is on the bed. `thigh`: how far the upper thigh comes forward; `calf`: how far
+    the knee folds; `under`: the same for the lower thigh."""
     s = dict(CURL)
-    s.update(sym({"LeftUpLeg": V(-0.1, 1, -0.35), "LeftLeg": V(-0.05, -0.25, -1),
-                  "LeftArm": V(-0.2, 0.7, -0.6), "LeftForeArm": V(0.15, 0.9, 0.45)}))
+    s.update({"RightUpLeg": V(-0.62 * math.hypot(thigh, 0.85), thigh, -0.85), "RightLeg": V(-0.03, -calf, -1),
+              "LeftUpLeg": V(-0.06, under, -1), "LeftLeg": V(0.0, -calf * 0.8 - 0.1, -1),
+              "RightArm": V(-0.42, 0.75, -0.45), "RightForeArm": V(-0.62, 0.7, 0.3),
+              "LeftArm": V(0.08, 0.8, -0.1), "LeftForeArm": V(0.05, 0.45, 0.9)})
     return s
 
 
@@ -77,15 +83,11 @@ POSES = [
                                "RightUpLeg": V(0.12, 0, -1), "RightLeg": V(0.05, 0.02, -1)}),
     ("Sleep04", "back", 0.09, {**sym(ARMS_SIDE), "LeftUpLeg": V(-0.1, 0, -1), "LeftLeg": V(-0.1, 0, -1),
                                "RightUpLeg": V(0.12, 0.7, -0.7), "RightLeg": V(0.05, -0.65, -0.8)}),
-    ("Sleep05", "left", 0.10, fetal()),
-    ("Sleep06", "right", 0.10, fetal()),
-    ("Sleep07", "left", 0.10, {"LeftUpLeg": V(-0.05, 0.1, -1), "LeftLeg": V(-0.05, 0, -1),
-                               "RightUpLeg": V(0.2, 0.9, -0.45), "RightLeg": V(0.1, -0.3, -1),
-                               "RightArm": V(0.1, 0.9, -0.35), "RightForeArm": V(0.0, 0.75, 0.5),
-                               "LeftArm": V(-0.2, 0.85, 0.2), "LeftForeArm": V(0.2, 0.6, 0.65),
-                               "Spine1": V(0, 0.1, 1), "Neck": V(0, 0.2, 1)}),
-    ("Sleep08", "right", 0.10, {**sym({"LeftArm": V(-0.15, 0.15, -1), "LeftForeArm": V(-0.05, 0.35, -1),
-                                       "LeftUpLeg": V(-0.05, 0.25, -1), "LeftLeg": V(-0.03, -0.15, -1)})}),
+    ("Sleep05", "left", 0.10, on_side(1.35, 0.55, 0.16)),
+    ("Sleep06", "right", 0.10, mirror(on_side(1.1, 0.5, 0.08))),
+    ("Sleep07", "left", 0.10, {**on_side(0.8, 0.35, 0.05), "Spine1": V(0, 0.1, 1), "Neck": V(0, 0.2, 1)}),
+    ("Sleep08", "right", 0.10, {**mirror(on_side(0.75, 0.3, 0.02)), "LeftArm": V(0.1, 0.45, -0.9),
+                                "LeftForeArm": V(1.0, 0.45, -0.4), "Spine1": V(0, 0.08, 1), "Neck": V(0, 0.15, 1)}),
     ("Sleep09", "front", 0.13, {**sym({"LeftArm": V(-1, 0, 0.35), "LeftForeArm": V(0.3, 0.1, 1),
                                        "LeftUpLeg": V(-0.15, 0, -1), "LeftLeg": V(-0.12, -0.05, -1)})}),
     ("Sleep10", "front", 0.13, {"LeftUpLeg": V(-0.7, 0, -0.7), "LeftLeg": V(-0.1, -0.1, -1),
@@ -94,9 +96,7 @@ POSES = [
                                 "RightArm": V(0.3, -0.1, -1), "RightForeArm": V(0.2, -0.2, -1)}),
     ("Sleep11", "back", 0.09, {**sym({"LeftArm": V(-1, 0, 0.3), "LeftForeArm": V(-1, 0.1, 0.55),
                                        "LeftUpLeg": V(-0.45, 0, -1), "LeftLeg": V(-0.4, 0, -1)})}),
-    ("Sleep12", "left", 0.10, {"LeftArm": V(-0.1, 0.3, 1), "LeftForeArm": V(0.6, 0.6, 0.35),
-                               "RightArm": V(0.15, 0.6, -0.7), "RightForeArm": V(0.0, 0.9, 0.2),
-                               **sym({"LeftUpLeg": V(-0.05, 0.5, -0.9), "LeftLeg": V(-0.05, -0.45, -0.9)}),
+    ("Sleep12", "left", 0.10, {**on_side(0.95, 0.6, 0.1), "LeftArm": V(-0.1, 0.3, 1), "LeftForeArm": V(0.1, 0.8, 0.35),
                                "Neck": V(0, 0.15, 1)}),
 ]
 

@@ -537,7 +537,7 @@ TEST_CASE("paratroopers: a faction's craft flies over, everybody jumps, and they
 TEST_CASE("glider: a colonist up on a floating rock goes home by it, and never without one") {
     std::unique_ptr<Sim> sim;
     CellPos top{-1, -1, 0};
-    for (uint64_t seed = 3; seed < 12 && top.x < 0; ++seed) {
+    for (uint64_t seed = 12; seed < 24 && top.x < 0; ++seed) {
         SimSettings settings{seed, 384, 0, 0, false};
         settings.scenario = "TitleBackdrop";
         settings.world.enabled = true;

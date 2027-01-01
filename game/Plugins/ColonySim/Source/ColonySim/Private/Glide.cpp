@@ -230,7 +230,7 @@ Entity GlideSystem::gliderOf(Entity pawn) const {
     const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
     Entity best = kNoEntity;
     float far = 0.0f;
-    if (gear != nullptr && !specs_.empty()) {
+    if (gear != nullptr && !specs_.empty() && !(winged_ && winged_(pawn))) {
         for (const Entity item : gear->inventory) {
             if (!reg.valid(item) || !reg.all_of<Thing>(item) || spec(reg.get<Thing>(item).def) == nullptr || tornOf(item) >= kGlideTorn) {
                 continue;

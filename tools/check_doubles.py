@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Finds faces that lie in one another: two surfaces in the same plane, looking the same way, flicker in the game and come out
+black in pictures (docs/design/micro-surfaces.md).
+
+  python3 tools/check_doubles.py <model.glb or folder> [...]
+
+Says how many square centimetres of a model lie double. The town kit mends its own (tools/towns/kit.py, `apart`); anything
+over 4 cm2 that shows is a fault.
+"""
+import json
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+NEAR = 0.0004  # metres: closer than this the game can't tell which is in front
+LIMIT = 0.0004  # square metres
+
+
+def clip_area(p, q):
+    """The area two flat triangles share."""
+    def side(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    if side(*q) < 0:
+        q = q[::-1]
+    out = [tuple(v) for v in p]
+    for i in range(3):
+        a, b, had, out = q[i], q[(i + 1) % 3], out, []
+        for j, v in enumerate(had):
+            w = had[j - 1]
+            sv, sw = side(a, b, v), side(a, b, w)
+            if (sv >= 0) != (sw >= 0):
+                t = sw / (sw - sv)
+                out.append((w[0] + (v[0] - w[0]) * t, w[1] + (v[1] - w[1]) * t))
+            if sv >= 0:
+                out.append(v)
+        if len(out) < 3:
+            return 0.0
+    return abs(sum(out[i - 1][0] * out[i][1] - out[i][0] * out[i - 1][1] for i in range(len(out)))) / 2
+
+
+def doubles(tris):
+    """tris (n, 3, 3): [(triangle, triangle, shared area)] of those in one plane, looking the same way."""
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    good = np.nonzero(size > 2e-6)[0]
+    n = n[good] / size[good, None]
+    d = np.einsum("ij,ij->i", n, tris[good].mean(axis=1))
+    groups = {}
+    for shift in (0.0, 0.5):  # two rasters, so that no pair falls between two boxes
+        key = np.column_stack([np.floor(n * 60 + shift + 0.23), np.floor(d / (2.5 * NEAR) + shift + 0.23)]).astype(np.int64)
+        order = np.lexsort(key.T)
+        cut = np.nonzero(np.any(np.diff(key[order], axis=0) != 0, axis=1))[0] + 1
+        for g in np.split(order, cut):
+            if len(g) > 1:
+                groups[tuple(sorted(g.tolist()))] = g
+    seen, found = set(), []
+    for g in groups.values():
+        ax = np.argmax(np.abs(n[g[0]]))
+        flat = np.delete(tris[good[g]], ax, axis=2)
+        lo, hi = flat.min(axis=1), flat.max(axis=1)
+        for a in range(len(g) - 1):
+            near = np.nonzero(np.all(lo[a + 1:] < hi[a] - 1e-4, axis=1) & np.all(hi[a + 1:] > lo[a] + 1e-4, axis=1))[0] + a + 1
+            for b in near:
+                i, j = int(good[g[a]]), int(good[g[b]])
+                if (i, j) in seen or n[g[a]] @ n[g[b]] < 0.9995 or np.abs((tris[j] - tris[i][0]) @ n[g[a]]).max() > NEAR:
+                    continue
+                seen.add((i, j))
+                area = clip_area(flat[a].tolist(), flat[b].tolist()) / abs(n[g[0]][ax])
+                if area > 1e-6:
+                    found.append((i, j, area))
+    return found
+
+
+def read(path):
+    raw = path.read_bytes()
+    size = struct.unpack("<I", raw[12:16])[0]
+    j, blob = json.loads(raw[20:20 + size]), raw[28 + size:]
+
+    def get(i):
+        a = j["accessors"][i]
+        v = j["bufferViews"][a["bufferView"]]
+        kind = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}[a["componentType"]]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
+        return np.frombuffer(blob, kind, a["count"] * width, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, width)
+    out = []
+    for m in j.get("meshes", []):
+        for p in m["primitives"]:
+            if "indices" in p:
+                out.append(get(p["attributes"]["POSITION"])[get(p["indices"]).reshape(-1)].reshape(-1, 3, 3).astype(np.float64))
+    return np.concatenate(out) if out else np.zeros((0, 3, 3))
+
+
+def main():
+    bad = 0
+    files = [f for a in sys.argv[1:] for f in ([Path(a)] if a.endswith(".glb") else sorted(Path(a).rglob("*.glb")))]
+    for f in files:
+        t = read(f)
+        area = sum(d[2] for d in doubles(t)) if len(t) else 0
+        if area > LIMIT:
+            bad += 1
+            print(f"{f.stem}: {area * 1e4:.0f} cm2 lie double")
+    print(f"{bad} of {len(files)} models have faces lying in one another")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -7,6 +7,38 @@ guard (hyperarmour), all built for every creature, not only people. Damage numbe
 Numbers: `data/defs/Rules/SoulsRules.json`. Code: `Souls.h`, `Souls.cpp` (in `MeleeSystem`), hooks in `Melee.cpp`,
 `Combat.cpp` (roll and guard gates), `Fighters.cpp` (AI). Tests: `Tests/SoulsTests.cpp`.
 
+## Melee motion pass (2026-12-14)
+
+This replaces the earlier descriptions of keyed lunges, strings and heavies below. Every attack now comes from
+motion capture. The `melee-clips` art step reads the prepared takes and the shared rig, then imports the changed
+versions under Mixamo/Melee. The attack names in saves and the moveset lists stay the same.
+
+- The one-hand heavy uses the sword-and-shield diagonal and the two-hand heavy uses the great sword diagonal.
+  The dual heavy mirrors the striking arm so both hands close together. All three hit at 0.5 seconds before pace modifiers.
+  The zeushammer steps in with the great sword wind-up and finishes with the landing of the axe overhead.
+- Dual light blows share one take. A right cut flows into its mirror, then into a double overhead. The mirror lines
+  up on the planted left ankle. Blending the last join relative to the chest keeps the elbows outside the ribs.
+  Dual wield remains off in normal play.
+- The wheel thrust uses a low sword-and-shield lunge for one-handed blades, a great sword leap for two-handed
+  blades and the retimed axe leap for blunt weapons and dual wield. The hammer's ground contact comes two frames
+  after the passing blow. The spear and the impale use the available bayonet take, which drives both hands ahead
+  and draws them back. The former standing spear file was missing. Fists keep the planted lead jab.
+- On the rig the low knife stab swung high to the side. It now cuts from a crouch. The kneeling finisher keeps
+  its own take and separate target alignment. The pila release is on the forward pass above the shoulder.
+
+The paths are the pelvis sampled every 1/30 second, forward and right from the first frame of **each** window.
+The prepared rig needs a factor of 1.1633 to match the commandlet's metre paths. A foot passing low over the
+floor gets a small lift from two-bone IK when the opposite foot is supporting the body. The hips, hands and
+impact time stay put. `assets/motion_clips.json` records the contact in the **source** timeline and
+`MotionClips.json` records it relative to the cut.
+
+An added step or a ground correction keeps the clip's whole body, on planted feet that step (2026-12-24,
+`melee-feet.md`; it was walking legs under the attack). A running carry still runs. The sim still owns the feet. A blocked step cannot turn into player movement. On a light string the
+next clip starts advancing on the tick that started it, before the new countdown. Include that tick when fitting
+contact, then fit the remaining frames to the recovery steps. Extra wind-up for a crossfade used to slow the
+recovery too, leaving part of the swing unplayed. A save during a held impale or charge can restore the paused
+clip if the melee state has a valid way to resume it. No new saved fields.
+
 ## The switch
 
 `SoulsRules.enabled` false turns all of it off: melee is exactly what it was before (the parry, jolts, auto-repeat
@@ -158,7 +190,7 @@ melee power). Each hit takes the weapon's `weaponPoise` times the kind's `poise`
   `doubleBreakSteps`; then `knockdownImmuneSteps` of no knockdowns (no chained knockdowns). Bodies of
   `noKnockdownBodySize` or more never fall (big creatures stagger only).
 - **Hyperarmour** (Heavy, Charged, JumpHeavy, GuardCounter): during the windup hits take half poise
-  (`hyperArmorTaken`) and don't interrupt unless poise breaks.
+  (`hyperArmorTaken`) and leave the blow playing, even if the meter just reached zero (see Reactions and recovery).
 
 ## Guard
 
@@ -336,10 +368,10 @@ hits as you move, a larger area for a more organic attack." Numbers: `SoulsRules
   the recovery. So the legs do the footwork the clip has, the upper body does the swing, and the extra few centimetres a
   step are carried, never snapped. The player's grounded attacks no longer stay put (`playerStaysPut` off): they step
   like everyone else's. A body driven back is moved by the sim the same way: standing or guarding with nothing playing,
-  a plain eased push (drawn where the sim has it, so the legs step back); in a clip of its own (its swing, a flinch, a
-  stagger), the push is laid over that clip step by step. The top keeps doing what it was doing: a raised shield stays
-  up, a swing goes on.
-- **Never into a body.** The step stops at the target's fighting room (`fightRoom`, plus a bigger body's girth); what it
+  a plain eased push. During a swing or flinch the planted feet step after the push (`melee-feet.md`). A full stagger
+  uses only its own step.
+  A raised shield stays up and a swing goes on.
+- **Never into a body.** The step stops at the room its blow needs (`melee-feet.md`), at least `fightRoom`, plus a bigger body's girth; what it
   couldn't go is kept, so when the blow drives the target back the attacker follows it in. The clip's own step is held
   at that room too. A big body (body size over `pushMaxBodySize`, 1.6: an elephant, a rhino, a T-rex, a centipede) isn't
   pushed at all, so the attacker ends its step against it.
@@ -515,12 +547,8 @@ polearm weapons (not spear) ... one for other two handers (two hand swords etc) 
 sharp lunge (mace vs short etc use the appropriate model based on weapon) ... ensure all motion are fluid including lead
 up recovery and that there's no jankiness snapping or resetting and the movement is captured as they move forward."
 
-- **Hand-keyed clips.** No free mocap matched the gifs, so `tools/makehuman/melee_clips.py` keys them on the Mixamo clip
-  rig in Blender with a full-body IK solve (hips, lean, chest, two-bone arms with the grip and blade direction, legs with
-  heel-up, ground-fixed feet): eased keys (monotone cubic, zero end speed) so nothing snaps, each clip starts and ends in
-  its weapon's guard, and the hips travel the whole way forward (the root the sim moves the body along). The art step
-  `melee-clips` exports them as FBX and imports `Mixamo/Melee/A_*`; the root paths in `MotionClips.json` come from the same
-  script (`--root`), so no PC measuring run is needed.
+- **Current captures.** See the motion pass above for the source takes and footwork. The separate attack IDs
+  keep their own timing even when two moves share a take.
 - **Which lunge** (`SoulsMoveset::lungeClass`, matched in `MeleeSystem` when the tool sets are built): a weapon is Blunt
   when its hardest-hitting tool is blunt or it is held like a polearm (`Hold_Spear` and not a named spear), else Sharp.
   `TwoHandBluntLunge` (zeushammer, breach axe: a crouch, a leap with the hammer high behind, the head brought down onto
@@ -529,21 +557,9 @@ up recovery and that there's no jankiness snapping or resetting and the movement
   cocked behind the head, an overhand blow as the lead foot lands), `OneHandSharpLunge` (gladius, knife, axe, plasmasword:
   a long low leap, the arm whipping through to full stretch). Spears (spear, ikwa) keep the impale. A shield on the arm
   changes nothing. Full movesets no longer carry their own `Thrust`, so the lunge set gives it.
-- **The zeushammer's strong attack** is redone the same way (`Motion_Hammer_SledgeSlam`): the hammer up over the right
-  shoulder and high behind the head as the weight rocks back, a long stride in, one vertical arc over the top and down far
-  ahead, the haft sloping so the face meets the ground flat, a beat, then drawn back up as the rear foot steps in. The
-  drawing's landing (`WeaponDrawSubsystem::ImpaleAim`) now only settles the last 18% before the blow, and only a haft
-  already within 25 to 60 degrees of its landing line: it used to pull the haft to the ground from 60% of the wind-up,
-  with the hammer still behind the head, and flipped it over.
-
-- **Mocap for the sharp lunges (sneed 2026-12-10: "the lunging attacks are bad for 1 hand / 2 hand (non hammer) they
-  reset at the end and the arms all bent").** The hand-keyed sharp lunges were replaced by real Mixamo mocap already
-  imported on the PC: `Motion_Lunge_TwoHandSharp` is the great sword jump attack (`Mixamo/GreatSword/
-  A_GreatSwordGreatSwordJumpAttack`, 2.1 s, blow 1.12 s, 2.9 m), `Motion_Lunge_OneHandSharp` and `Motion_Lunge_DualWield`
-  the axe run-jump attack (`Mixamo/MeleeAxe/A_ProMeleeAxeStandingMeleeRunJumpAttack` from 0.5 s, 2.8 s, blow 1.23 s: a
-  deep gather, a high leap, both hands down together, low a beat, a short step back as it rises). Their roots were
-  measured from the FBX hips (bpy, 1.2466 x the raw hips travel, as `Motion_Hammer_LeapSlam`). The hammer and mace keep
-  their hand-keyed clips (sneed: OK).
+- **Sledge landing.** The zeushammer shares the axe landing between the standing slam and the leaping thrust.
+  The drawing settles only the last 18% of the wind-up when the haft is already within 25 to 60 degrees of
+  its landing line. Turning it while still behind the head used to flip it over.
 - **No reset at the end** (found with the recorder, PC 2026-12-10): (1) the player's colonist sent the sim a walk every
   step while a clip carried it, because the local body is drawn between steps a few centimetres behind the sim; so every
   attack was cut at its cancel point (75% of the recovery) and blended to the stance even standing still. With no key
@@ -574,11 +590,11 @@ using a shield offhand isn't a weapon and uses the 1 hand attack animation still
   `stepOffhands` lets go otherwise (a two-hander or a gun taken in hand, the weapon dropped). A worn shield is slung
   meanwhile. Saved in `weapons` 2; the snapshot's `offhand`/`offhandItem` draws it in the left fist
   (`UpdateOffHandWeapon`, the left hand's `BladeFrame`), its belt copy hidden.
-- **The moveset** (`DualWield`, chosen over the weapon's own while dual wielding): light strings of three hand-keyed
+- **The moveset** (`DualWield`, chosen over the weapon's own while dual wielding): light strings of three captured
   blows, `Motion_Dual_Combo1` the right hand's forehand, `Motion_Dual_Combo2` the left hand's backhand (struck with the
   off-hand weapon's tools, quality and sounds: `Melee::offhandBlow`, melee section 15), `Motion_Dual_Combo3` both weapons
   over the head and down together (`stringLastDamage` 1.5). Each blow ends in the pose the next starts from, so the
-  string needs no blend; the heavy is the both-hands blow at the heavy pace. The thrust is `DualWieldLunge`
+  string needs no extra wind-up. The heavy closes both arms at once. The thrust is `DualWieldLunge`
   (`Motion_Lunge_DualWield`: sink with both weapons low, spring up with both overhead, both down together as it lands).
 
 - **Picking one up dual wields** (sneed 2026-12-10: "i cant even equip dual wield"): F or E on a one-handed weapon while
@@ -594,25 +610,36 @@ up as they pull back (.3-.4 sec approx) then a strong fast swipe and two steps f
 attack should be both arms go wide and they bring them with the weapons facing outwards like a clap. also ensure for other
 two hand strong weapons the sharp / weapon face faces the direction of swing."
 
-- Three hand-keyed clips (`tools/makehuman/melee_clips.py`, art step `melee-clips`): `Motion_Heavy_OneHand`,
-  `Motion_Heavy_Dual`, `Motion_Heavy_TwoHand`, each 1.3-1.35 s with the hit at 0.5 s: pull back over 0.35 s, a fast
-  high-right to low-left swipe, the lead foot stepping at 0.18-0.36 s and the rear foot passing at 0.36-0.56 s (about a
-  metre of travel), recovery to the guard. The dual clip spreads both arms wide and claps them in, blades facing out.
-- The edge: new clip channels `re`/`le` (edge direction) and `ew` (how strongly the hand frame turns the blade's edge,
-  the fingers' direction, onto it) keep the edge leading through the swing; the two-handed clip leads with the axe's bit.
-- `SoulsRules.json`: `OneHand`, `DualWield` and `TwoHand` heavies play these with `noCharge` (never held in the air) and
-  `heavyPace 1` (the clip at its own pace, so the wind-up stays 0.35 s). Hammers and maces keep their slams.
-- Cloud check: `melee_clips.py --preview <dir>` draws a stick-figure contact sheet of a clip (side, front, top).
+- `Motion_Heavy_OneHand`, `Motion_Heavy_Dual` and `Motion_Heavy_TwoHand` all reach contact at 0.5 s.
+  The movesets keep `noCharge` and `heavyPace 1`. The step lengths, stamina and poise are unchanged.
+- The great sword's second and third cuts and the rising and low sweeps used to turn the broad side towards
+  the blow. The art step rolls the grip towards travel by up to 0.48 radians, easing in and out around contact.
+  The wrist point and the weapon axis stay fixed. The runtime guard against the weapon crossing the body still applies.
+- `tools/makehuman/melee_clips.py -- game/Saved/Mocap/MixamoNew --root paths.json` (through headless Blender)
+  exports the captures and optionally writes the full paths. Subtract the first sample of a cut from its samples.
 
 ## Hit reactions by swing (sneed 2026-12-01)
 
 Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing
 in `clipSwings` (forehand, backhand, overhead, rising, thrust, low); attacks without a clip fall back on their kind
-(`kindSwing`). A blow from in front (`flinchFrontCos`) that does not break poise plays a short upper-body flinch for that
-swing (`flinchClip`: struck from the left, from the right, crushed down, knocked up, doubled over the gut, folding over the
-legs) and stuns for `flinchStunSteps` (12, 0.4 s) as a guard stun, so it never opens a riposte; the push-back still moves the feet. A blow that breaks poise plays the
-whole-body stagger for its swing (`staggerClip`: forehand staggers right, backhand left, the rest back). Blows from the side
-or behind, hyper-armour wind-ups, rolls and finishers keep the older directional reactions.
+(`kindSwing`). From in front, an idle fighter who keeps poise takes a short upper-body reaction. One step of
+push uses the swing's flinch. Two steps use its larger stagger, on planted feet that step after the push. Both end within the existing
+12-step stun. The legs follow only the shove, so the hips never take a second step back to the old pose.
+Side and rear hits follow their incoming direction.
+
+## Reactions and recovery (2026-12-14)
+
+During a swing or recovery a hit that leaves poise intact only adds a kick to the struck part and a bend at the
+waist. It leaves the attack clock and queued press alone. Hyper armour takes the usual half poise in wind-up.
+If that uses the last poise, the meter stays at zero until the next unprotected hit or normal refill. A real
+knockdown, downing or death still wins. A bullet can slow a fighter without replacing its attack.
+
+A broken guard or poise plays the full travelling stagger. Its own steps supply the push. Another shove on top
+used to move both planted feet 60 or 120 cm. A new stagger clears any unfinished shove and a cancelled swing's
+advance. The pursuit code ignores the speed of the reaction, so it cannot mistake a stagger for someone running
+away and cut the follow-through. A thrust can still drag someone, but a delayed stagger cannot take over a
+surviving swing. On a riposte the caught fighter stops where caught, bends over planted legs for the hold,
+then takes the full step off the blade. A saved hold can resume with its original timing.
 
 ## Still to do
 

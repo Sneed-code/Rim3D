@@ -34,6 +34,13 @@ First run (2026-12-23, 325 models in cloud storage; the older ones on the PC are
 biosculpter pod's shell (40 pixels a metre), the concrete ceilings, and the robotics kit's rubber, plastic and graphite, whose
 bump maps were too weak to see. The tunneler mech failed at 69 pixels a metre and was painted again (482 now, `tools/worker_mechs/repaint.py`).
 
+`python3 tools/check_edges.py <models>` finds a second fault: paint, holes or carving that end in square steps, because each square
+of a grid chose its own material. Never choose a material by the square: `K.grid` in `tools/towns/kit.py` cuts the squares along the line.
+
+`python3 tools/check_doubles.py <models>` finds a third: two faces lying in one another. They flicker in the game and come out black in
+pictures. The town kit mends its own on the way out (`apart` in `tools/towns/kit.py`): what was drawn twice goes, and a side that lies in
+another part's side comes out of it by a millimetre. Call it from any other kit too.
+
 ## Looking at it
 
 `tools/micro_preview/preview.js` draws any GLB with and without, using the game's own shader text (how to run it: top of the
