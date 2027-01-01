@@ -96,6 +96,12 @@ public:
 	static UStaticMesh* MakeSplinter(UObject* Outer, UMaterialInterface* Material, int32 Which);
 	/** Shut in ice now: its body stands as it was caught. */
 	bool IsStiff(colony::Entity Thing) const { return Stiff.Contains(static_cast<uint32>(Thing)); }
+	/** Its own ice is made and drawn round it. */
+	bool HasIce(colony::Entity Thing) const
+	{
+		const FBody* Body = Bodies.Find(static_cast<uint32>(Thing));
+		return Body && Body->Ice.IsValid();
+	}
 	/** The icy wind has it, the ice not yet: it is driven back and staggers. */
 	bool IsCaught(colony::Entity Thing) const { return Caught.Contains(static_cast<uint32>(Thing)); }
 	/** Feet in the ice of a frost nova: they stay where they are; above the knee the body is free. */

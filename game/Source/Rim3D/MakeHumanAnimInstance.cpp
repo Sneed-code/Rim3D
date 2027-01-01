@@ -2124,6 +2124,8 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			}
 		}
 	}
+	// The first of these are the gun's own tubes: an arm keeps out of them before its own body (armClipCost).
+	int32 GunTubes = WeaponShape.Num();
 	// The torso too, while a gun's shape is given (PC run 7, 2026-11-30: swinging round a short gun's butt at the low
 	// ready, the elbow went out and back and the forearm came forward through the chest): one round capsule from the
 	// waist to the top of the chest, as wide as most of the way out to the shoulder joints. Its own group, so it is
@@ -2404,6 +2406,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 					WeaponGroups.Add(ObstacleGroup{Capsule{MhV(OtherHand.TransformPosition(G.Bound.A)), MhV(OtherHand.TransformPosition(G.Bound.B)),
 						static_cast<double>(G.Bound.Radius)}, G.First, G.Count});
 				}
+				GunTubes = WeaponShape.Num();
 			}
 		}
 		else if (Goal.Space == EMakeHumanGoalSpace::Shifted)
@@ -2530,6 +2533,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		Shape.count = ArmTubes.Num();
 		Shape.groups = ArmGroups.GetData();
 		Shape.groupCount = ArmGroups.Num();
+		Shape.bodyFirst = GunTubes > 0 ? GunTubes : -1;
 		ClipTubes[Side] = Shape.count;
 		if (WeaponShape.Num() > 0)
 		{
@@ -2601,7 +2605,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 						GripPole(Rolled.GetLocation()),
 						HandFrame{MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Fingers0))), MhV(RolledRot.RotateVector(AnimatedInv.RotateVector(Palm0)))},
 						BodyUp, BodyForward, BodyRight, bRight, Human, Arm.NeutralFlex, Arm.NeutralDeviation, 100.0, Arm.LastSwivel, Shape);
-					const double Cost = Swing.excess * 4.0 + Swing.clip * kArmClipCost + FMath::Abs(Swing.swivel) * 0.1 +
+					const double Cost = Swing.excess * 4.0 + Swing.clipCost + FMath::Abs(Swing.swivel) * 0.1 +
 						FMath::Abs(Swing.swivel - Arm.LastSwivel) * 0.06 + FMath::Abs(Roll) * 0.05 + FMath::Abs(Roll - Arm.LastRoll) * 0.04;
 					if (Cost < BestCost - 1e-9)
 					{
@@ -2623,9 +2627,20 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 				// shoulder-wrist line to the new one, so the wrist stays on the moving grip.
 				if (bContinueGrip)
 				{
-					const double TurnStep = 600.0 * GripDelta;
-					Best.swivel = FMath::Clamp(Best.swivel, Arm.LastSwivel - TurnStep, Arm.LastSwivel + TurnStep);
+					// It goes round quicker while the way there leads through the gun.
 					const V3 GripAxis = normal(sub(MhV(Target.GetLocation()), MhV(S)));
+					const double SwingTo = Best.swivel;
+					for (int32 Pace = 1; Pace <= 3; ++Pace)
+					{
+						const double TurnStep = 600.0 * Pace * GripDelta;
+						Best.swivel = FMath::Clamp(SwingTo, Arm.LastSwivel - TurnStep, Arm.LastSwivel + TurnStep);
+						const ArmSolve Passing = solveArm(MhV(S), UpperLen, LowerLen, MhV(Target.GetLocation()),
+							rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel), Human);
+						if (Best.swivel == SwingTo || armClip(MhV(S), Passing.elbow, Passing.wrist, Shape) <= Best.clip + 1.0)
+						{
+							break;
+						}
+					}
 					Best.pole = rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel);
 				}
 				Pole = Best.pole;
@@ -2643,8 +2658,9 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			const auto SwingCost = [&](double Degrees, double& OutClip)
 			{
 				const ArmSolve Try = solveArm(MhV(S), UpperLen, LowerLen, MhV(Target.GetLocation()), rotate(Pole, Axis, Degrees), Human);
-				OutClip = armClip(MhV(S), Try.elbow, Try.wrist, Shape);
-				return OutClip * kArmClipCost + FMath::Abs(Degrees) * 0.1 + FMath::Abs(Degrees - Arm.LastSwivel) * 0.06;
+				const double ClipCost = armClipCost(MhV(S), Try.elbow, Try.wrist, Shape, nullptr);
+				OutClip = ClipCost;
+				return ClipCost + FMath::Abs(Degrees) * 0.1 + FMath::Abs(Degrees - Arm.LastSwivel) * 0.06;
 			};
 			double ClipHere = 0.0;
 			double BestCost = SwingCost(0.0, ClipHere);

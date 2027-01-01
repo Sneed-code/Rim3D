@@ -1,3 +1,5 @@
+commit bf21f8c4848c5ee7cdff82e84439891ec5be8d57
+The pack's lost lines, each beside the closest line that stands there today (difflib). Read one by one, 12-31.
 0.76 Mineables.cpp
    - const CellPos c = map_.cellAt(static_cast<int>(cell));
    + const CellPos c = map_.cellAt(i);

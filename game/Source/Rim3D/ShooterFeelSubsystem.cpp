@@ -1024,10 +1024,13 @@ void UShooterFeelSubsystem::Advance(float DeltaTime)
 	// Shake: the sum of the live shakes, each a few sines at its own pitch that die away over its time.
 	FRotator Shake = FRotator::ZeroRotator;
 	FVector ShakeMove = FVector::ZeroVector;
+	float Strength = 0.0f;
 	for (int32 I = Shakes.Num() - 1; I >= 0; --I)
 	{
 		FShake& S = Shakes[I];
-		S.Age += DeltaTime;
+		// A new shake is seen from near its start, however long the frame it came in took (a shot's whole shake is 0.13 s), and
+		// one frozen frame (a blast's first use of its effects) no longer swallows a whole blast's jolt.
+		S.Age += FMath::Min(DeltaTime, S.Age <= 0.0f ? 1.0f / 60.0f : 0.1f);
 		if (S.Age >= S.Duration)
 		{
 			Shakes.RemoveAtSwap(I);
@@ -1036,6 +1039,7 @@ void UShooterFeelSubsystem::Advance(float DeltaTime)
 		const float Envelope = FMath::Square(1.0f - S.Age / S.Duration);
 		const float T = S.Age * S.Frequency + S.Seed;
 		const float Amount = S.Degrees * Envelope;
+		Strength += Amount;
 		Shake.Pitch += Amount * (0.65f * FMath::Sin(T) + 0.35f * FMath::Sin(T * 2.3f + 1.7f));
 		Shake.Yaw += Amount * (0.65f * FMath::Sin(T * 0.83f + 2.1f) + 0.35f * FMath::Sin(T * 1.9f));
 		Shake.Roll += Amount * 0.5f * FMath::Sin(T * 1.27f + 0.6f);
@@ -1046,6 +1050,7 @@ void UShooterFeelSubsystem::Advance(float DeltaTime)
 	ShakeMove *= ShakeScale;
 	ShakeNow = FMath::Max3(FMath::Abs(Shake.Pitch), FMath::Abs(Shake.Yaw), FMath::Abs(Shake.Roll));
 	LargestShake = FMath::Max(LargestShake, ShakeNow);
+	ShakeStrength = Strength * ShakeScale;
 
 	Feel.Rotation = FRotator(KickPitch + Shake.Pitch - RollDip * 9.0f, KickYaw + Shake.Yaw, Shake.Roll);
 	Feel.Location = ShakeMove + FVector(0.0, 0.0, -RollDip * 55.0f);

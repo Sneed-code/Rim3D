@@ -80,6 +80,7 @@ namespace
 		bool bFightSetUp = false;
 		int64 HitStep = -1;  // the step at which a bullet was seen to hit
 		float TracerDistanceAtPause = 0.0f;
+		int32 PausedFrames = -1;  // frames drawn since the pause, until the shot was measured standing (-1: not counting)
 		int32 TracersAtPause = 0;
 		int32 ParticlesAtPause = 0;
 		int32 BloodAtPause = 0;
@@ -740,11 +741,19 @@ void USmokeTestSubsystem::BuildFightsPhases()
 	{
 		USimSubsystem* B = Bridge();
 		UFightSubsystem* F = Fight();
+		const TArray<FFightTracer>& Tracers = F->GetTracers();
+		if (State->bPaused && State->PausedFrames >= 0 && ++State->PausedFrames == 2)
+		{
+			// A pause draws everything at the newest step (USimSubsystem::SetSpeed), so a shot goes its last part of a step on
+			// with the first paused frame, like the bodies. From here on it must stand still.
+			State->TracersAtPause = F->GetActiveTracers();
+			State->TracerDistanceAtPause = Tracers.Num() > 0 ? Tracers[0].Distance : 0.0f;
+			State->PausedFrames = -1;
+		}
 		if (State->bPaused || !Prot()->IsDirectMode())
 		{
 			return;
 		}
-		const TArray<FFightTracer>& Tracers = F->GetTracers();
 		if (F->GetShotsSeen() > State->ShotsAtStart && F->GetActiveTracers() > 0 && Tracers.Num() > 0 && Tracers[0].Distance > 60.0f)
 		{
 			const UGunFlashSubsystem* Flash = GetWorld()->GetSubsystem<UGunFlashSubsystem>();
@@ -753,6 +762,7 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			State->TracersAtPause = F->GetActiveTracers();
 			State->ParticlesAtPause = F->GetActiveParticles();
 			State->TracerDistanceAtPause = Tracers[0].Distance;
+			State->PausedFrames = 0;
 			B->SetSpeed(0);
 			return;
 		}
@@ -775,7 +785,8 @@ void USmokeTestSubsystem::BuildFightsPhases()
 		{
 			if (F->GetActiveTracers() != State->TracersAtPause || F->GetTracers().Num() < 1 || F->GetTracers()[0].Distance != State->TracerDistanceAtPause)
 			{
-				Fail(TEXT("frozen_shot: the tracer moved while the game was paused"));
+				Fail(FString::Printf(TEXT("frozen_shot: the tracer moved while the game was paused (%d tracers then, %d now; %.1f cm out then, %.1f now)"), State->TracersAtPause,
+					F->GetActiveTracers(), State->TracerDistanceAtPause, F->GetTracers().Num() > 0 ? F->GetTracers()[0].Distance : 0.0f));
 			}
 			if (!State->bFlashAtPause)
 			{
