@@ -22,6 +22,7 @@
 #include "KeyBindings.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
+#include "PartyPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "ShieldBeltText.h"
 #include "SimSubsystem.h"
@@ -737,6 +738,19 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 					Orders->SetDraft(View.id, !View.drafted);
 				}
 				ColonyHud::Tip(View.drafted ? TEXT("Stand down (R). Drafted: right click to move, or on an enemy to attack.") : TEXT("Draft (R): under your orders, weapon ready."));
+				ImGui::SameLine();
+			}
+			UPartyPanelSubsystem* Party = World->GetSubsystem<UPartyPanelSubsystem>();
+			const bool bPartyMe = Bridge.GetSim() && Bridge.GetSim()->controlledPawn() == View.id;
+			if (Party && !bPartyMe)
+			{
+				const bool bInParty = View.party != 0;
+				const FString PartyKeyName = Rim3DKeys::GetKeyLabel(ERim3DAction::Party);
+				if (PiGizmo("##PawnParty", nullptr, FString::Printf(TEXT("%s\nparty\n(%s)"), bInParty ? TEXT("Leave") : TEXT("Join"), *PartyKeyName), bInParty, Big, Scale))
+				{
+					Party->ToggleMembers({View.id});
+				}
+				ColonyHud::Tip(FString::Printf(TEXT("In your party they come along wherever you go and help by themselves: fight, dig, carry, look after the hurt. Not drafting. %s with nobody selected opens the party window."), *PartyKeyName));
 				ImGui::SameLine();
 			}
 			if (!View.downed && PiGizmo("##PawnTakeControl", nullptr, FString::Printf(TEXT("Take\ncontrol\n(%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)), false, Big, Scale))

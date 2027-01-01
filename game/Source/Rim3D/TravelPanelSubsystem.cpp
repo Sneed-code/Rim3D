@@ -518,6 +518,17 @@ bool UTravelPanelSubsystem::OpenPlanner(int32 Tile)
 		return false;
 	}
 	bPlaceWindow = bPlaceWindow || !bPlanner;
+	if (!bPlanner && People.IsEmpty() && GetBridge())
+	{
+		// The party is who goes unless another pick is made (docs/design/party.md).
+		for (const colony::ThingView& View : GetBridge()->GetCurrentSnapshot().things)
+		{
+			if (View.party != 0 && !View.dead && !View.downed)
+			{
+				People.Add(View.id);
+			}
+		}
+	}
 	bPlanner = true;
 	Target = Tile;
 	// The window goes where the map's picked tile is, so that has to be this one.
@@ -1083,7 +1094,7 @@ void UTravelPanelSubsystem::DrawFastTravel(int32 SelectedTile, float Scale)
 	const float Wide = ImGui::GetContentRegionAvail().x;
 	uint32 Go = 0;
 	bool bGo = false;
-	const TCHAR* const Tip = TEXT("Your main character is there at once. No time passes. The others stay where they are.");
+	const TCHAR* const Tip = TEXT("Your main character is there at once. No time passes. Your party comes along; the others stay where they are.");
 	// A copy, since going there can unlock another. By kind: the city's landmarks, towns, the rest; the picked tile's are lit.
 	const std::vector<colony::TravelPoint> Points = Home->fastTravel().points;
 	const auto IsPicked = [&](const colony::TravelPoint& Point) { return (Point.tile < 0 ? HomeTile() : Point.tile) == SelectedTile; };

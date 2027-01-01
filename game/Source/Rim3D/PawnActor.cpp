@@ -6939,6 +6939,7 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 		case JobType::None:
 		case JobType::Wait:
 		case JobType::StandBy:
+		case JobType::FollowPlayer:
 		{
 			// Standing about: now and then a yawn (tired), or a swat at the bugs and a wipe of the brow (the tropics).
 			// Never on the body you play, nor on anyone with a weapon out or a fight on (sneed 2026-12-01: "sometimes

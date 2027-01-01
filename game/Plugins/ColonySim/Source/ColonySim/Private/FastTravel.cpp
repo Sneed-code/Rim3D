@@ -24,6 +24,7 @@
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Regions.h"
@@ -43,6 +44,7 @@
 #include <cmath>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace colony {
 
@@ -466,62 +468,13 @@ Entity Sim::enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std
 std::string Sim::fastTravelWarning(uint32_t point) const {
     const TravelPoint* const to = point == kBasePoint ? nullptr : travelPoint(point);
     std::string warning = to != nullptr && to->tile >= 0 && !settings_.world.visit ? companyWarning(to->tile) : std::string();
-    if (!warning.empty()) {
-        std::vector<Traveller> with;
-        travelCompanions(const_cast<Sim*>(this)->findTraveller(), with);  // looking changes nothing
-        if (with.empty()) {
-            warning.clear();
-        }
-    }
-    return warning;
+    return warning.empty() || partyComes() ? warning : std::string();
 }
 
-// Who comes along: the party fills it. Each with the map it stands on; whoever can't be got off a mount or a machine stays behind.
-void Sim::travelCompanions(const Traveller& t, std::vector<Traveller>& with) const {
-    (void)t;
-    (void)with;
-}
-
-// They have another number on another map: whoever keeps a list of them learns it here.
-void Sim::companionsTravelled(const std::vector<std::pair<Entity, Entity>>& moved) { (void)moved; }
-
-// Those who come along, on clear ground round the character at `spot`.
-void Sim::bringCompanions(const std::vector<Traveller>& with, Sim& map, int toTile, CellPos spot, std::vector<std::pair<Entity, Entity>>& moved) {
-    std::vector<Traveller> left;
-    for (const Traveller& w : with) {
-        std::string ignored;
-        if (w.from != nullptr && w.from->things_->spawned(w.pawn) && !w.from->health_->incapacitated(w.pawn) && w.from->freeTraveller(w, ignored)) {
-            left.push_back(w);
-        }
-    }
-    const std::vector<CellPos> spots = map.freeSpotsRound(spot, static_cast<int>(left.size()));
-    size_t next = 0;
-    while (!left.empty()) {  // all from one map at once
-        const Traveller first = left.front();
-        std::vector<Entity> group;
-        for (const Traveller& w : left) {
-            if (w.from == first.from) {
-                group.push_back(w.pawn);
-            }
-        }
-        std::erase_if(left, [&](const Traveller& w) { return w.from == first.from; });
-        std::vector<Entity> arrived = group;
-        if (first.from == &map) {
-            for (const Entity pawn : group) {
-                map.jobs_->interrupt(pawn, "travelled away");
-                map.jobs_->putDown(pawn);
-            }
-        } else {
-            CellPos landed;
-            std::string ignored;
-            arrived = bringAcross(first.tile, group, toTile, spot, landed, ignored);
-        }
-        for (size_t i = 0; i < arrived.size(); ++i) {
-            map.putAt(arrived[i], next < spots.size() ? spots[next] : spot);
-            moved.emplace_back(group[i], arrived[i]);
-            ++next;
-        }
-    }
+// Somebody of the party goes where the character goes.
+bool Sim::partyComes() const {
+    const std::vector<PartyPerson> people = party();
+    return std::any_of(people.begin(), people.end(), [](const PartyPerson& p) { return p.sameMap && p.with && !p.downed && !p.dead; });
 }
 
 bool Sim::travelToPoint(uint32_t point, std::string& error) {
@@ -552,8 +505,7 @@ bool Sim::travelToPoint(uint32_t point, std::string& error) {
         error = "there is nowhere to stand there";
         return false;
     }
-    std::vector<Traveller> with;  // before the character leaves: they are who follows it there
-    travelCompanions(t, with);
+    const bool others = partyComes();
     Entity arrived = t.pawn;
     t.from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
     if (map == t.from) {
@@ -566,11 +518,12 @@ bool Sim::travelToPoint(uint32_t point, std::string& error) {
         }
     }
     map->putAt(arrived, spot);
-    std::vector<std::pair<Entity, Entity>> moved{{t.pawn, arrived}};
-    bringCompanions(with, *map, toTile, spot, moved);
-    companionsTravelled(moved);
-    if (!with.empty() && !companyWarning(toTile).empty()) {
+    if (others && !companyWarning(toTile).empty()) {
         companyTold();  // the panel has said it
+    }
+    // The party follows (SimParty.cpp): over one map at once, to another a step later, as through a door.
+    if (map == t.from) {
+        map->gatherParty(arrived);
     }
     map->applyCommand(ControlPawnCommand{arrived}, 0);  // the player walks on, in third person
     return true;

@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Errands.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -311,6 +312,8 @@ TEST_CASE("thalassa: every way past the queue leads to the Count, and she gives 
         CAPTURE(way);
         ThalassaGame game;
         THALASSA_NEED(game.begun);
+        std::vector<std::string> kept;  // what one can go back to
+        game.sim->setSaveKeeper([&](const Sim&, const std::string& text) { kept.push_back(text); });
         game.toTheCounter();
         THALASSA_NEED(game.step() == "clerk");
         THALASSA_NEED(game.speak("palatine", "hobday"));
@@ -383,6 +386,10 @@ TEST_CASE("thalassa: every way past the queue leads to the Count, and she gives 
         game.run(16);
         CHECK(game.step() == "done");
         CHECK(game.chapter()->state == QuestState::Completed);
+        for (const char* const text : {"before you answer the registrar", "before you go in to the Count"}) {
+            CAPTURE(text);
+            CHECK(std::count(kept.begin(), kept.end(), std::string(text)) == 1);
+        }
         // Every talk was a scene with the person themselves, and nobody left their place for it.
         for (const char* const scene : {"Thalassa_Clerk", "Thalassa_Search", "Thalassa_Count_1", "Thalassa_First", "Thalassa_Count_2", "Thalassa_Leaving"}) {
             CAPTURE(scene);
@@ -407,7 +414,27 @@ TEST_CASE("thalassa: who comes with company is told, then shot at, and only the 
     THALASSA_NEED(other != kNoEntity);
     std::string error;
     CHECK((city->fighters().factionOf(other) == kPlayerFaction || city->fighters().setFaction(other, kPlayerFaction, error)));
+    // The travel panel says it beforehand, of every point in the city: only to her who has somebody of her party with her.
+    const auto warned = [&] {
+        int points = 0;
+        int words = 0;
+        for (const TravelPoint& p : game.sim->fastTravel().points) {
+            if (p.tile >= 0 && cityDistrictAt(*game.sim->world(), *thalassaDefs(), p.tile).any()) {
+                ++points;
+                words += game.sim->fastTravelWarning(p.id).empty() ? 0 : 1;
+            }
+        }
+        CHECK(points > 0);
+        return points > 0 && words == points;
+    };
+    CHECK_FALSE(warned());
+    PartyCommand join;
+    join.action = PartyAction::Join;
+    join.pawns = {other};
+    join.map = game.tile("palatine");
+    game.sim->submit(join);
     game.run(31);
+    CHECK(warned());
     CHECK(game.log("Thalassa_Warning"));
     CHECK_FALSE(city->trade().hostile("Concord"));
     game.run(600);
