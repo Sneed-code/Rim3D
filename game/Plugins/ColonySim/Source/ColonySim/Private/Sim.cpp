@@ -82,6 +82,7 @@
 #include "ColonySim/Allies.h"
 #include "ColonySim/Commander.h"
 #include "ColonySim/Haunts.h"
+#include "ColonySim/Hunter.h"
 #include "ColonySim/Rifts.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
@@ -1833,6 +1834,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_->setEventLog(&events_);
     narrator_->setBiome(biome_);
     narrator_->setHold([this] { return eventsHeld(); });
+    narrator_->setFight([this] { return homeFought(); });
     narrator_->setTuning([this](const std::string& key, float usual) { return quests_->tuned(key, usual); });
     letters_ = std::make_unique<LetterSystem>(*things_, *defs_, time_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
@@ -1982,6 +1984,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     for (const DefId id : defs_->idsOfKind("Incidents")) {
         if (defs_->get(id).has("haunt")) {
             narrator_->setWorker(defs_->get(id).defName(), [this, id](IncidentFiring& f) { return haunts_->come(defs_->get(id), f); });
+            narrator_->setReady(defs_->get(id).defName(), [this, id] { return haunts_->ready(defs_->get(id)); });
         }
     }
     rifts_ = std::make_unique<RiftSystem>(*things_, map_, *health_, *fighters_, *raids_, *combat_, *haunts_, *defs_, time_, settings.seed);
@@ -6004,6 +6007,29 @@ bool Sim::homeAttacked() const {
     return std::any_of(squads.begin(), squads.end(), [&](const Squad& s) { return !s.standDown && !fighters_->alliedWithPlayer(s.side); });
 }
 
+// Only what is after the colony now: a machine asleep or at its post, a mound's calm insects and what lies in wait hold nothing.
+bool Sim::homeFought() const {
+    const entt::registry& reg = things_->registry();
+    for (const auto [e, animal, pos] : reg.view<const Animal, const Position>().each()) {
+        (void)pos;
+        if (animal.temper == AnimalTemper::Manhunter && killSideOf(e) == KillSide::Enemy && !health_->incapacitated(e)) {
+            return true;
+        }
+    }
+    for (const auto [e, fighter, pos] : reg.view<const Fighter, const Position>(entt::exclude<Animal, Lurker>).each()) {
+        (void)pos;
+        if (fighter.squad != 0 || fighter.mode == FightMode::Flee || killSideOf(e) != KillSide::Enemy || clusterAsleep(reg, e) ||
+            health_->incapacitated(e)) {
+            continue;  // a raid's people are homeAttacked's
+        }
+        if (reg.all_of<Hunter>(e) || (fighter.advances && fighter.hasGoal) ||
+            std::any_of(fighter.known.begin(), fighter.known.end(), [this](const KnownEnemy& k) { return killSideOf(k.pawn) == KillSide::Friendly; })) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Sim::mainAway() const {
     const entt::registry& reg = things_->registry();
     for (const auto [pawn, person] : reg.view<const Colonist>().each()) {
@@ -6132,6 +6158,9 @@ bool Sim::underWay(std::string* why) const {
     };
     if (homeAttacked()) {
         return because("enemies are at the colony");
+    }
+    if (narrator_->fightHolds()) {
+        return because("the colony is fighting something off");
     }
     if (mainAway()) {
         return because("the main character is away");

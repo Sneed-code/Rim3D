@@ -245,6 +245,7 @@ TEST_CASE("Monsters: a Remnant cluster walks in armed and fights the colony") {
         armed = armed || sim->things().registry().all_of<Gear>(m);
     }
     CHECK(armed);
+    CHECK(sim->homeFought());
     const Position start = sim->things().registry().get<Position>(mechs[0]);
     sim->stepMany(1200);
     const Position now = sim->things().registry().get<Position>(mechs[0]);

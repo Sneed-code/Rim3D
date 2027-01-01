@@ -217,6 +217,7 @@ TEST_CASE("Clusters: it falls piece by piece, sleeps, and the colony goes on wit
     }
     CHECK_FALSE(sim->raids().state().alarm);
     CHECK_FALSE(clusterPieces(*sim, ClusterRole::Turret).empty());
+    CHECK_FALSE(sim->homeFought());  // other events go on coming
     CHECK(sim->clusters().unsafe(sim->clusters().clusters()[0].centre));
     sim->writeSnapshot(shot);
     CHECK(shot.clusters.size() == 1);
@@ -259,6 +260,7 @@ TEST_CASE("Clusters: hurting any part wakes all of it, its machines keep to thei
     clusterRun(*sim, 60, &seen);
     CHECK(sim->clusters().clusters()[0].phase == ClusterPhase::Assault);
     clusterRun(*sim, 1500, &seen);
+    CHECK(sim->homeFought());
     CHECK(sim->raids().state().alarm);
 }
 

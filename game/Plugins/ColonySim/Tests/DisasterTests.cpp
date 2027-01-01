@@ -439,6 +439,8 @@ TEST_CASE("Disasters: a manhunter pack comes in at the edge with a target and th
     const uint64_t came = sim->animals().stats().manhunters - before;
     CHECK(came >= 1);
     CHECK(came <= 30);
+    CHECK(sim->homeFought());  // nothing else comes while they are about
+    CHECK(sim->underWay());
 
     const auto big = disasterSim(100, 128);
     const uint64_t b0 = big->animals().stats().manhunters;

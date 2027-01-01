@@ -43,6 +43,8 @@ public:
 
     // The incident's worker. False, with `f.error`, by day (unless it is forced), with too few points, or with no way in.
     bool come(const Def& incident, IncidentFiring& f);
+    // Whether it could come this moment: its hours, somebody out there, water if it lives in some.
+    bool ready(const Def& incident) const;
     // Once a game second: those that lie in wait look about, those whose hours are over go home, and what comes apart when it
     // is killed (`race.splits`) does so for the deaths in `events` from `from` on.
     void step(const std::vector<Event>& events, size_t from);
