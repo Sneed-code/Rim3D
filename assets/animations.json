@@ -2087,6 +2087,13 @@
       "loop": true,
       "comment": "Video mocap (grok_209_smoke_walk, 5.33 s, 2.57-7.9 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeWalk/SmokeWalk.fbx"
+    },
+    {
+      "name": "SmokeLounge",
+      "fbx": "game/Saved/Mocap/SmokeLounge/SmokeLounge.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_217_smoke_lounge, 7.4 s, 0.1-7.5 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeLounge/SmokeLounge.fbx"
     }
   ],
   "sets": [
