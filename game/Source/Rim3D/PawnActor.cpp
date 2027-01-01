@@ -3733,6 +3733,31 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			Library.AddNamedCurves(PawnExpressionAsleep, 0.7f * EggFace.relief, Curves);  // a long breath with the eyes closed
 		}
 	}
+	// What it makes of whoever it looks at (docs/design/looks-between-people.md): over the captured face, which steps back for it.
+	if (!bPreview && !Now.dead && !Now.asleep && !bKissingNow)
+	{
+		float Felt = 0.0f;
+		for (const float Share : EyeLife.feel)
+		{
+			Felt += Share;
+		}
+		if (Felt > 0.0f)
+		{
+			const float Under = 1.0f - 0.5f * FMath::Min(Felt, 1.0f);
+			for (float& Curve : Curves)
+			{
+				Curve *= Under;
+			}
+			for (float& Control : RigExtra)
+			{
+				Control *= Under;
+			}
+			for (int32 Feel = 0; Feel < colony::kLookFeels; ++Feel)
+			{
+				Library.AddNamedCurves(PawnFeelCurves(static_cast<colony::LookFeel>(Feel)), EyeLife.feel[Feel], Curves);
+			}
+		}
+	}
 	// The fight faces on top (pain wins over anger), with the capture under them turned down as they come in.
 	const float Pain = bPreview ? 0.0f : PainFace;
 	const float Angry = bPreview ? 0.0f : AngryFace * (1.0f - PainFace);

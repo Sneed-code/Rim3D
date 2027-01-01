@@ -40,6 +40,7 @@ struct TalkMood {
     std::string name;
     std::string face;            // one of the face's feelings
     float amount = 0.5f;
+    std::string feel;            // what it makes of the other one (lookFeelName in BodyLife.h); empty: nothing
     bool strong = false;         // goes close
     std::vector<std::string> gestures;
 };

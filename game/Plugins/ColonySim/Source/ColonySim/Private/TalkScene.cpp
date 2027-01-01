@@ -632,6 +632,7 @@ TalkRules readTalkRules(const DefDatabase& defs) {
         m.name = name;
         m.face = def->text((at + "face").c_str(), "neutral");
         m.amount = static_cast<float>(def->number((at + "amount").c_str(), 0.5));
+        m.feel = def->text((at + "feel").c_str());
         m.strong = def->flag((at + "strong").c_str());
         for (size_t i = 0; i < def->count((at + "gestures").c_str()); ++i) {
             m.gestures.push_back(def->text((at + "gestures." + std::to_string(i)).c_str()));

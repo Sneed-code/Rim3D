@@ -5,6 +5,7 @@
 #include "ColonySim/PlantTouch.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TalkScene.h"
 #include "ColonySim/ThingJolt.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
@@ -184,6 +185,26 @@ TEST_CASE("BodyLife: two who talk look at each other most of the time") {
     }
     CHECK(talk > frames * 5 / 10);
     CHECK(talk < frames * 97 / 100);
+}
+
+TEST_CASE("BodyLife: what a talk's moods feel is something a face can show, and goes when the talk is over") {
+    for (const TalkMood& mood : readTalkRules(*livelyDefs()).moods) {
+        bool known = mood.feel.empty();
+        for (size_t i = 0; i < static_cast<size_t>(LookFeel::Count); ++i) {
+            known = known || mood.feel == lookFeelName(static_cast<LookFeel>(i));
+        }
+        CHECK_MESSAGE(known, mood.name, ": ", mood.feel);
+    }
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t them = f.add(22.0f, 20.5f);
+    f.life.direct(f.bodies[me].id, f.bodies[them].id);
+    f.life.feelsNow(f.bodies[me].id, LookFeel::Dislike, 0.6f);
+    f.run(3.0f);
+    CHECK(f.life.feelOf(f.bodies[me].id) == LookFeel::Dislike);
+    f.life.undirect();
+    f.run(4.0f);
+    CHECK(f.life.feelOf(f.bodies[me].id) != LookFeel::Dislike);
 }
 
 TEST_CASE("BodyLife: in a filmed talk each looks where the scene says, whatever the player's view or a bang wants") {

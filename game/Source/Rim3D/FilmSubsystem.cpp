@@ -899,6 +899,20 @@ void UFilmSubsystem::DoTalkCue(const colony::FilmCue& Cue)
 		const colony::TalkMood& Mood = Rules.mood(Cue.value);
 		One->Face = FName(UTF8_TO_TCHAR(Mood.face.c_str()));
 		One->Amount = Mood.amount;
+		// What the eyes and brows say to the other one lies over it, a little weaker. No feel: none, not one of their own.
+		colony::LookFeel Feel = colony::LookFeel::Count;
+		for (int32 Index = 0; Index < static_cast<int32>(colony::LookFeel::Count); ++Index)
+		{
+			if (Mood.feel == colony::lookFeelName(static_cast<colony::LookFeel>(Index)))
+			{
+				Feel = static_cast<colony::LookFeel>(Index);
+			}
+		}
+		if (UBodyLifeSubsystem* Life = GetWorld()->GetSubsystem<UBodyLifeSubsystem>())
+		{
+			const bool bFeels = Feel != colony::LookFeel::Count;
+			Life->FeelsNow(One->Pawn, bFeels ? Feel : colony::LookFeel::Warm, bFeels ? 0.6f * Mood.amount : 0.0f);
+		}
 	}
 	else if (Cue.what == "talk" || Cue.what == "hush")
 	{

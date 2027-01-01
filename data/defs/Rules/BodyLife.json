@@ -32,6 +32,23 @@
       "blinkWithTurn": 0.55, "blinkTurn": 20, "blinkAiming": 2.6,
       "lidDown": 0.52, "lidUp": 0.55, "lidFear": 0.45, "fearSeconds": 4, "foeTall": 0.88, "squintAiming": 0.45, "squintSeconds": 0.18, "hitWide": 0.75, "hitSeconds": 0.45, "hitAgain": 0.6
     },
+    "people": {
+      "notice": 0.78, "noticeWalking": 0.6, "noticeBusy": 0.14, "busyM": 2.5,
+      "passSeconds": [0.75, 1.55], "passBusy": 0.5, "standOut": 1.6, "headFullM": 3, "headNoneM": 5,
+      "metSeconds": [0.35, 0.8], "averseSeconds": [0.6, 1.3], "lookBack": [0.4, 1.1],
+      "watch": {
+        "m": 3.6, "degrees": 20, "speed": 1.2, "notice": [0.5, 1.5], "busy": 2.5, "look": [3, 7], "rest": [1.6, 4.5],
+        "busyLook": [0.8, 1.8], "busyRest": [6, 14], "tire": [20, 40], "bored": 45, "forget": 6
+      },
+      "uneasy": { "from": 6, "friend": 15, "rival": 2.5, "over": 7, "nearM": 1.3, "near": 1.5 },
+      "companyM": 7, "company": 0.75, "companyWalking": 0.25, "companySeconds": [0.9, 2.3],
+      "nod": { "friend": 0.45, "own": 0.16, "stranger": 0.06, "m": 4.5, "degrees": 11, "seconds": 0.6 },
+      "face": {
+        "in": 0.18, "out": 0.75, "after": [0.12, 0.35], "hold": 2.5, "stays": 0.4, "glance": 0.6,
+        "love": 0.8, "warm": 0.7, "warmOwn": 0.22, "curious": 0.35, "dislike": 0.6, "afraid": 0.85, "disgust": 0.7, "concern": 0.75, "uneasy": 0.75,
+        "likes": 20, "bloodFrom": 0.3, "bloodFull": 0.75, "hardened": 0.25
+      }
+    },
     "ears": { "cross": 0.85, "afraid": 1.0, "sad": 0.55, "keen": -0.45, "seconds": 0.16, "flick": [5, 22] },
     "frill": { "cross": 1.0, "afraid": 0.9, "startled": 0.8, "keen": 0.32, "openSeconds": 0.11, "foldSeconds": 0.75, "quiver": 0.05, "quiverHz": 7 }
   }

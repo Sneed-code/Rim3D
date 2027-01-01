@@ -14,6 +14,5 @@ moves people to a clear spot, and has them look, gesture and make faces. Format,
 **Never compiled or played in Unreal.** Smoke `scenes`, new phase `scenes_talk`, records only. Look at on the PC: faces and gesture clips, light, walking in
 and stopping, models finer than the sim's shapes, seated people.
 
-**For the merge**: the gaze branch (buo47y) also changes `BodyLife::choose()`; `directed_` stays first in it. Afterwards each mood's `feel` in
-`TalkScenes.json` can be given to its `feelsNow`.
+Holds branch buo47y (people look at each other): a scene tells its people where to look and what to feel, nobody else's looks change.
 No art, no PC files.
