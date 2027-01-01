@@ -555,6 +555,19 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			{
 				break;  // the story's chapters begin by themselves: their letter says so
 			}
+			if (Event.def.valid() && Sim.defs().get(Event.def).text("questType") == "Newcomer")
+			{
+				// Somebody who asks to live here is no quest to the player; what comes of it stands in a letter (docs/design/newcomers.md).
+				if (Event.type == colony::EventType::QuestOffered)
+				{
+					AddAlert(TEXT("Wants to join"), TEXT("QuestOffered"), FString::Printf(TEXT("Wants to join: %s. Open Quests to answer."), *What), 0);
+				}
+				else if (Event.type == colony::EventType::QuestExpired)
+				{
+					AddAlert(TEXT("Gone again"), TEXT("QuestLapsed"), FString::Printf(TEXT("Gone again: %s."), *What), 1);
+				}
+				break;
+			}
 			switch (Event.type)
 			{
 				case colony::EventType::QuestOffered: AddAlert(TEXT("Quest offered"), TEXT("QuestOffered"), FString::Printf(TEXT("Quest offered: %s. Open Quests to answer."), *What), 0); break;

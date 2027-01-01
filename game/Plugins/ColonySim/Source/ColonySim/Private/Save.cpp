@@ -1037,6 +1037,7 @@ struct SaveData {
     std::vector<std::pair<Entity, TrainFolk>> trainFolk;  // section "trainFolk" (railway.md)
     std::vector<std::pair<uint32_t, int64_t>> trainPeopled;
     std::vector<std::pair<uint32_t, int>> trainStood;
+    NewcomerState newcomers;           // section "newcomers" (newcomers.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -8812,6 +8813,18 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("tile", p.second);
         });
     });
+    ar.section("newcomers", 1, [&] {  // who asks to live with the colony (docs/design/newcomers.md)
+        ar.value("lastDay", d.newcomers.lastDay);
+        ar.list("tales", d.newcomers.tales, [&](NewcomerState::Tale& t) {
+            ar.value("quest", t.quest);
+            ar.text("tale", t.tale);
+        });
+        ar.list("told", d.newcomers.told, [&](std::string& told) { ar.text("tale", told); });
+        ar.list("seekers", d.newcomers.seekers, [&](NewcomerState::Seeker& s) {
+            ar.value("pawn", s.pawn);
+            ar.value("dueAt", s.dueAt);
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -11204,6 +11217,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.skyTown = sim.map_.skyRocks().townIsland() != nullptr ? sim.settings_.town : std::string();
     d.lair = sim.lair_->state();
     d.quests = sim.quests_->state();
+    d.newcomers = sim.newcomers_->state();
+    std::erase_if(d.newcomers.seekers, [&](const NewcomerState::Seeker& s) { return !sim.things_->registry().valid(s.pawn); });
     d.sites = sim.sites_->state();
     d.clusters = sim.clusters_->state();
     for (const SkyFall& f : d.clusters.falls) {
@@ -11730,6 +11745,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     // A quest keeps the ids of people who are gone (a butchered or burned body) as the running game does; dropping them here made a
     // loaded game hash differently from the one it was saved from. The quest checks each one is alive before using it.
     sim.quests_->state() = std::move(d.quests);
+    for (const NewcomerState::Seeker& s : d.newcomers.seekers) {
+        if (!sim.things_->registry().valid(s.pawn)) {
+            error = "the save file has a bad newcomer";
+            return false;
+        }
+    }
+    sim.newcomers_->state() = std::move(d.newcomers);
     if (!sim.starship_->restore(std::move(d.starship), error)) {
         return false;
     }

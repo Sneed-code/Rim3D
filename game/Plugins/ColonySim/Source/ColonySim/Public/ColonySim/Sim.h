@@ -24,6 +24,7 @@
 #include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/Newcomers.h"
 #include "ColonySim/Travellers.h"
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
@@ -835,6 +836,8 @@ public:
     // The narrator, incidents and threat points (docs/design/narrator.md).
     NatureEvents& nature() { return *nature_; }
     const NatureEvents& nature() const { return *nature_; }
+    NewcomerSystem& newcomers() { return *newcomers_; }
+    const NewcomerSystem& newcomers() const { return *newcomers_; }
     NarratorSystem& narrator() { return *narrator_; }
     const NarratorSystem& narrator() const { return *narrator_; }
     // Loot tables: what raiders drop, cargo pods, ancient stashes (docs/design/loot.md).
@@ -1274,6 +1277,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    friend class NewcomerSystem;   // somebody who wants to live with the colony (Newcomers.h)
     friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
     friend class CustomsSystem;  // what each faction likes, says and keeps (Customs.h)
@@ -1837,6 +1841,7 @@ private:
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::unique_ptr<TravellerSystem> travellers_;
+    std::unique_ptr<NewcomerSystem> newcomers_;
     std::unique_ptr<GatheringSystem> gatherings_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with

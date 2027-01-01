@@ -1,0 +1,32 @@
+[
+ {
+  "defName": "NewcomerRules",
+  "source": "ours (sneed 2027-01-01)",
+  "label": "people who want to join",
+  "cap": 25,
+  "chance": {"base": 0.35, "perMissing": 0.08, "most": 0.9},
+  "hours": [8, 18],
+  "latestHour": 21,
+  "hosts": ["Survivors", "FrayCompact", "ClanGentle"],
+  "mate": {"days": 7, "more": [1, 2], "asksMore": 4},
+  "races": [
+   {"lineage": "Baseline", "weight": 3, "kinds": ["SurvivorSettler", "SurvivorSettler", "FrayVillager", "ClanVillager"], "strong": ["LedgerOperator", "LedgerMarksman", "BreakawayRifleman", "ValeKnight"]},
+   {"lineage": "Drow", "weight": 1, "kinds": ["ShiftMiner"], "strong": ["ShiftForeman", "ShiftLampman"]},
+   {"lineage": "Orcoid", "weight": 1, "kinds": ["DockHand"], "strong": ["DockBreaker", "DockWinchman"]},
+   {"lineage": "Emberkin", "weight": 1, "kinds": ["StokeTender"], "strong": ["StokeChief", "StokeFireman"]},
+   {"lineage": "CatStrain", "weight": 1, "kinds": ["RopeSplicer"], "strong": ["RopeTopman", "RopeRigger"]},
+   {"lineage": "PantherKin", "weight": 1, "kinds": ["KeeperTenant"], "strong": ["KeeperHead", "KeeperRifle"]},
+   {"lineage": "WolfKin", "weight": 1, "kinds": ["PostSorter"], "strong": ["PostGuard", "PostRunner"]},
+   {"lineage": "FoxKin", "weight": 1, "kinds": ["FairHand"], "strong": ["FairGallery", "FairKnife"]},
+   {"lineage": "LizardKin", "weight": 1, "kinds": ["SluiceKeeper"], "strong": ["SluiceGateman", "SluiceBow"]},
+   {"lineage": "Serpentrix", "weight": 1, "kinds": ["TileGlazier"], "strong": ["TileGunner", "TileCutter"]},
+   {"lineage": "Buteos", "weight": 1, "kinds": ["WeatherObserver"], "strong": ["WeatherForecaster", "WeatherRifle"]},
+   {"lineage": "Harpy", "weight": 1, "kinds": ["HarpySpear", "HarpyBow"], "strong": ["HarpySpear", "HarpyBow"]},
+   {"lineage": "Frostkin", "weight": 0.7, "kinds": ["SurvivorSettler", "ClanVillager"], "strong": []},
+   {"lineage": "Warbred", "weight": 0.7, "kinds": ["SurvivorSettler"], "strong": ["LedgerBreacher", "LedgerGunner"]},
+   {"lineage": "Ashborn", "weight": 0.7, "kinds": ["SurvivorSettler", "ClanVillager"], "strong": []},
+   {"lineage": "Delver", "weight": 0.7, "kinds": ["SurvivorSettler", "ShiftMiner"], "strong": []}
+  ],
+  "notes": "docs/design/newcomers.md. cap: each day that passes adds one to how many people the colony could have, up to this. chance: on a day it is smaller, by how many are missing. hours: when in the day; while something else is going on they wait, until latestHour. hosts: whose side they stand on until they are the colony's own. mate: a harpy who came for a man and has one brings more after so many days, as many as `more`; asksMore: how much more often she courts one. races: weight, what they wear (PawnKinds), and who comes when it is somebody dangerous."
+ }
+]

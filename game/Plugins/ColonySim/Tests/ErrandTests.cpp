@@ -858,7 +858,7 @@ TEST_CASE("quest tuning: every quest, twist, enemy, place and ending has a knob,
         CHECK(k.usual <= k.high);
         CHECK(k.step > 0.0f);
     }
-    for (const char* kind : {"kind.Errand_Rescue", "kind.WandererAsks", "kind.SupplyCache", "kind.HoldTheLine", "kind.RefugeesChased",
+    for (const char* kind : {"kind.Errand_Rescue", "kind.Newcomer_Joins", "newcomers.chance", "newcomers.cap", "kind.SupplyCache", "kind.HoldTheLine", "kind.RefugeesChased",
                              "kind.ArchotechRelicArm", "kind.ArchotechRelicLeg", "twist.Deserter", "foe.Pirate", "place.Bunker", "ending.Errand_Rescue.keep"}) {
         INFO(kind);
         CHECK(keys.count(kind) == 1);
@@ -953,11 +953,17 @@ TEST_CASE("quest tuning: the settings do what they say") {
             only.push_back({k.key, 0.0f});
         }
     }
+    // Those that come only when something asks for them by name have no setting: they are never drawn.
+    const auto drawn = [&] {
+        std::vector<std::string> kinds = sim.quests().available();
+        std::erase_if(kinds, [&](const std::string& kind) { return sim.defs().find("Quests", kind)->flag("onlyAsked"); });
+        return kinds;
+    };
     tune(only);
-    CHECK(sim.quests().available() == std::vector<std::string>{"Errand_Hunt"});
+    CHECK(drawn() == std::vector<std::string>{"Errand_Hunt"});
     only.push_back({"kind.Errand_Hunt", 0.0f});
     tune(only);
-    CHECK(sim.quests().available().empty());
+    CHECK(drawn().empty());
     // "Offer one now" works for a kind that is switched off and too early.
     uint32_t id = 0;
     std::string error;
