@@ -1508,9 +1508,9 @@ namespace
 	// turns the dither into clear glass. Nearly nothing from the front, a shine from the side.
 	const TCHAR* const DistrictArtGlassCode = TEXT(
 		"float side = 1.0 - abs(dot(normalize(Normal), normalize(View)));\n"
-		"float cover = 0.07 + 0.55 * pow(saturate(side), 4.0);\n"
+		"float cover = max(0.07, Solid) + 0.55 * pow(saturate(side), 4.0);\n"
 		"float grain = frac(52.9829189 * frac(dot(Pixel.xy + 5.588238 * Frame, float2(0.06711056, 0.00583715))));\n"
-		"OutColour = float3(0.06, 0.065, 0.063);\n"
+		"OutColour = Tint.rgb;\n"
 		"return cover - grain;\n");
 
 	UMaterial* DistrictArtGlassMaster()
@@ -1538,6 +1538,8 @@ namespace
 		Frame->Code = TEXT("return (float)View.StateFrameIndexMod8;");
 		Frame->Inputs.Reset();
 		Code.Add(TEXT("Frame"), Frame);
+		Code.Vector(TEXT("Tint"), FLinearColor(0.06f, 0.065f, 0.063f));
+		Code.Scalar(TEXT("Solid"), 0.0f);  // coloured glass: that share of it shows its own colour
 		Code.Output(TEXT("OutColour"), CMOT_Float3);
 		Code.Finish();
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_OpacityMask);
@@ -1699,6 +1701,11 @@ namespace
 		else if (bGlass)
 		{
 			Set(TEXT("Roughness"), DistrictArtNumberField(Row, TEXT("rough"), 0.06f));
+			if (const float Solid = DistrictArtNumberField(Row, TEXT("solid"), 0.0f); Solid > 0.0f)
+			{
+				Set(TEXT("Solid"), Solid);
+				Paint(TEXT("Tint"), DistrictArtColourField(Row, TEXT("tint"), FLinearColor::White));
+			}
 		}
 		else if (bLacquer)
 		{

@@ -310,3 +310,86 @@ TEST_CASE("under traffic lights the road is painted, each bar whole on its road,
     CHECK(painted > 100);
     CHECK(colours.size() == 10);  // no two streets full of the same car
 }
+
+// docs/design/city-districts.md "Stalls of the other races".
+TEST_CASE("a race's stall has its own lamp and a keeper of that race behind it, and nothing that stood there before gives way to it") {
+    const std::string text = furnitureText("districts.json");
+    std::set<std::string> races;
+    for (const char* name : {"docks", "drowned_coast", "lanterns"}) {
+        CAPTURE(name);
+        Input in;
+        Rules rules;
+        std::uint64_t seed = 0;
+        FURNITURE_NEED(readScene(furnitureText("scenes/" + std::string(name) + ".json"), in, rules, seed) && readDistricts(text, rules));
+        addLinks(in, rules, planLinks(in, rules, LinkAsk{}, furnitureBook()));
+        const Output with = build(in, rules, seed);
+        const auto stall = [](const Dressing& t) { return !t.what.empty() && t.what.front().name.rfind("RS_", 0) == 0; };
+        std::erase_if(rules.furniture, stall);
+        std::erase_if(rules.character.things, stall);
+        const Output without = build(in, rules, seed);
+        for (const auto& [mesh, list] : without.pieces) {
+            if (mesh != "DX_Steam") {
+                CAPTURE(mesh);
+                CHECK((with.pieces.count(mesh) == 1 && with.pieces.at(mesh).size() == list.size()));
+            }
+        }
+        int stalls = 0;
+        std::size_t keepers = 0;
+        for (const Person& p : with.people) {
+            keepers += p.race.empty() ? 0 : 1;
+        }
+        for (const auto& [mesh, list] : with.pieces) {
+            if (mesh.rfind("RS_", 0) != 0 || mesh.rfind("RS_Goods_", 0) == 0) {
+                continue;
+            }
+            CAPTURE(mesh);
+            FURNITURE_NEED(rules.keepers.count(mesh) == 1);
+            const StallKeeper& own = rules.keepers.at(mesh);
+            races.insert(own.race);
+            for (const Instance& i : list) {
+                ++stalls;
+                const double c = std::cos(static_cast<double>(i.yaw) / 57.29577951308232);
+                const double s = std::sin(static_cast<double>(i.yaw) / 57.29577951308232);
+                const double x = static_cast<double>(i.x) + own.at.x * c - own.at.y * s;
+                const double y = static_cast<double>(i.y) + own.at.x * s + own.at.y * c;
+                CHECK(std::count_if(with.people.begin(), with.people.end(), [&](const Person& p) {
+                          return p.race == own.race && p.action == "keeper" && std::hypot(static_cast<double>(p.x) - x, static_cast<double>(p.y) - y) < 0.05;
+                      }) == 1);
+                CHECK(std::any_of(with.lights.begin(), with.lights.end(), [&](const Light& l) {
+                    return std::hypot(static_cast<double>(l.x - i.x), static_cast<double>(l.y - i.y)) < 1.7 && l.z > i.z + 1.5f && l.z < i.z + 2.3f;
+                }));
+            }
+        }
+        CHECK(stalls >= 4);
+        CHECK(keepers == static_cast<std::size_t>(stalls));
+    }
+    CHECK(races.count("Orcoid") == 1);
+    CHECK(races.count("LizardKin") == 1);
+    CHECK(races.count("Drow") == 1);
+    CHECK(races.count("CatStrain") == 1);
+}
+
+TEST_CASE("some counters of the night market have other races' goods, sold by one of them") {
+    const FurnitureScene* market = nullptr;
+    for (const FurnitureScene& s : furnitureScenes()) {
+        market = s.name == "harbourside" ? &s : market;
+    }
+    FURNITURE_NEED(market != nullptr && market->good);
+    std::set<std::string> races;
+    int sellers = 0;
+    for (const Person& p : market->out.people) {
+        if (!p.race.empty()) {
+            ++sellers;
+            races.insert(p.race);
+            bool goods = false;
+            for (const auto& [mesh, list] : market->out.pieces) {
+                goods = goods || (mesh.rfind("RS_Goods_", 0) == 0 && std::any_of(list.begin(), list.end(), [&](const Instance& i) { return std::hypot(i.x - p.x, i.y - p.y) < 2.2f; }));
+            }
+            CHECK(goods);
+        }
+    }
+    MESSAGE(sellers << " sellers of " << races.size() << " other races at the night market");
+    CHECK(sellers >= 6);
+    CHECK(races.size() >= 2);
+    CHECK(furnitureCount(market->out, "DX_ProduceBox") > 10 * sellers);  // and most sell what they always did
+}

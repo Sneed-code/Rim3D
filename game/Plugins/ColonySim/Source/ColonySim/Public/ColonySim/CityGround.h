@@ -96,6 +96,7 @@ struct CrowdPlace {
     int from = 0;        // the hours it is somebody's place; both the same: always
     int to = 0;
     int room = -1;       // in CityGround::rooms
+    std::string race;    // the Lineages def whoever has this place must be of (a race's own stall); empty: anybody
 };
 
 // A pre-made building of the game that stands in the city as a real one (Venue::preset): the Sim raises it (Sim::raiseCityPresets).
@@ -119,6 +120,7 @@ struct CityGround {
     std::shared_ptr<district::Breaking> breaking;  // how it breaks (docs/design/city-breaking.md); null when data/city/breaking.json is no good
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
+    std::vector<CrowdPlace> stalls;  // where the keepers of the other races' stalls stand, behind them (district::Rules::keepers)
     std::vector<CrowdPlace> homes;   // where those who live in the open homes eat, sit and sleep
     std::vector<CrowdPlace> garrison;  // the garrison's posts and quarters, by `action` (docs/design/garrison.md): post, patrol, mess, drill, rest, bunk
     std::vector<district::GuardedArea> guarded;  // in map metres

@@ -12,6 +12,8 @@ constexpr int kCarPaints = 7;  // materials.py, CARS
 const char* const kFruit[] = {"food_apple_01", "food_lime_01", "lemon", "food_avocado_01", "food_pomegranate_01",
                               "sweet_potato", "yellow_onion", "food_kiwi_01", "food_lime_01", "food_lychee_01", "bananas"};
 
+constexpr double kGoodsWide = 1.02;  // metres of counter one set of loose goods takes (rs_set.py)
+
 // Goods on a counter. Local stall frame: x along the lane, -y towards the walkway, counter top at `top`.
 void fillCounter(Emit& e, const std::string& trade, double x, double w, double top, Rng& rng) {
     if (trade == "fish") {
@@ -56,9 +58,38 @@ void fillCounter(Emit& e, const std::string& trade, double x, double w, double t
     }
 }
 
+// The goods of another race on this counter, if it is one of those (Rules::traders): one row of sets along it, whose race keeps the stall. Drawn from
+// where the stall stands, so that every other stall is as it was.
+const StallKeeper* raceTrader(Emit& e, const Rules* rules, double w, double y, double top) {
+    if (rules == nullptr || rules->traders.what.empty()) {
+        return nullptr;
+    }
+    const Vec2 o = e.frame().at(0.0, 0.0);
+    Rng own(seedFor(6650, "trader" + std::to_string(std::lround(o.x * 4.0)) + "." + std::to_string(std::lround(o.y * 4.0))));
+    if (!chance(own, rules->traders.share)) {
+        return nullptr;
+    }
+    const auto keeper = rules->keepers.find(choose(rules->traders.what, own));
+    if (keeper == rules->keepers.end()) {
+        return nullptr;
+    }
+    std::vector<std::string> sets;
+    for (const Choice& c : rules->traders.what) {
+        if (const auto other = rules->keepers.find(c.name); other != rules->keepers.end() && other->second.race == keeper->second.race) {
+            sets.push_back(c.name);
+        }
+    }
+    const int count = std::max(1, static_cast<int>(w * 0.94 / kGoodsWide));
+    const double step = w * 0.94 / count;
+    for (int i = 0; i < count; ++i) {
+        e.piece(sets[static_cast<std::size_t>(i) % sets.size()], (i - 0.5 * (count - 1)) * step, y, top, own, 0.0);
+    }
+    return &keeper->second;
+}
+
 }  // namespace
 
-void marketStall(Emit& e, double w, double depth, int index, Rng& rng) {
+void marketStall(Emit& e, double w, double depth, int index, Rng& rng, const Rules* rules) {
     const char* const trades[] = {"fish", "produce", "noodle", "produce", "pots", "noodle", "cloth", "fish"};
     const std::string trade = trades[(index + pick(rng, 3)) % 8];
     const double back = depth;
@@ -71,7 +102,9 @@ void marketStall(Emit& e, double w, double depth, int index, Rng& rng) {
     const double top = bar ? 0.98 : 0.80;
     e.piece(bar ? "DX_Bar" : trade == "fish" ? "DX_MetalTable" : "DX_PlankTable", 0.0, counterY, 0.0, rng, 0, w / 3.0 * 0.95);
     const Vec2 at = e.frame().at(0.0, counterY);
-    Emit counter(e, Frame(at.x, at.y, e.frame().yaw));
+    const StallKeeper* const other = bar ? nullptr : raceTrader(e, rules, w, counterY, top);
+    Output unused;  // its own goods are drawn all the same, so that the draws after them stay as they were
+    Emit counter = other != nullptr ? Emit(unused, Frame(at.x, at.y, e.frame().yaw)) : Emit(e, Frame(at.x, at.y, e.frame().yaw));
     fillCounter(counter, trade, 0.0, w * 0.92, top, rng);
     if (bar) {
         for (double u = -w * 0.5 + 0.45; u < w * 0.5 - 0.2; u += 0.72) {
@@ -83,7 +116,13 @@ void marketStall(Emit& e, double w, double depth, int index, Rng& rng) {
         }
         e.person("cook", -0.3 + 0.6 * rng.unit(), 1.25, 0.0, 0.0, rng);
     } else {
-        e.person("vendor", -0.6 + 1.2 * rng.unit(), 1.12, 0.0, -15 + 30 * rng.unit(), rng);
+        Person& seller = e.person("vendor", -0.6 + 1.2 * rng.unit(), 1.12, 0.0, -15 + 30 * rng.unit(), rng);
+        if (other != nullptr) {
+            seller.action = "keeper";
+            seller.race = other->race;
+            seller.from = other->from;
+            seller.to = other->to;
+        }
         const int buyers = pick(rng, 3);
         for (int i = 0; i < buyers; ++i) {
             e.person("browse", -w * 0.35 + w * 0.35 * i + 0.4 * rng.unit(), -0.38 - 0.15 * rng.unit(), 0.0, 180.0 - 25 + 50 * rng.unit(), rng);
@@ -163,7 +202,7 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
             // Stall frame: -y faces the walkway.
             const Vec2 o = e.frame().at(s + w * 0.5, side * walk);
             Emit st(out, Frame(o.x, o.y, side > 0 ? yaw : yaw + 180.0));
-            marketStall(st, w, rules.marketStallDepth, index++, rng);
+            marketStall(st, w, rules.marketStallDepth, index++, rng, &rules);
             s += w + (chance(rng, 0.16) ? 1.5 : 0.12);
         }
     }
@@ -244,7 +283,7 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
 }
 
 // The commons under the raised road: stalls gather in its shade, palms and lamps line the open part, people cross.
-void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t seed) {
+void dressCommons(const Commons& g, const Input& in, const Rules& rules, Output& out, std::uint64_t seed) {
     Emit e(out, Frame(g.x, g.y, g.yaw));  // x ahead, +y left
     Rng rng(seedFor(seed, g.id));
     const auto cover = [&](double x, double y) {  // is this spot under a deck?
@@ -277,7 +316,7 @@ void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t 
                 if (chance(rng, shade ? 0.92 : row > 12.0 ? 0.6 : 0.12)) {
                     const Vec2 o = e.frame().at(x, side * row);
                     Emit st(out, Frame(o.x, o.y, side > 0 ? g.yaw : g.yaw + 180.0));
-                    marketStall(st, w, 2.5, index++, rng);
+                    marketStall(st, w, 2.5, index++, rng, &rules);
                 }
             }
             s += w + (chance(rng, 0.2) ? 2.0 : 0.3);

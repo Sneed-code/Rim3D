@@ -351,8 +351,9 @@ public:
     // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
     void townControl(uint32_t id);
     // One more person for a settlement visit (a town's newcomer) at `cell`: a guard or a villager of the faction's kinds.
-    // `kind`: a PawnKinds def of its own instead (the village's chief).
-    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind = std::string());
+    // `kind`: a PawnKinds def of its own instead (the village's chief). `lineage`: of this race, where the kind doesn't say (a race's own stall).
+    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind = std::string(),
+                               const std::string& lineage = std::string());
     // Whether a settlement of this faction is to have its chief in it (Sim::shareStory).
     void setChiefWanted(std::function<bool(const std::string& faction)> wanted) { chiefWanted_ = std::move(wanted); }
     // A visit's trader stock and silver, set from outside (a town's offers).

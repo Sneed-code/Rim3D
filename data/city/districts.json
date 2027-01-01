@@ -245,6 +245,25 @@
   {"what": [""], "every": [4, 12], "at": 5.4, "room": 0.4, "people": ["walk"], "on": "land"},
   {"what": [""], "every": [5, 14], "at": 14.6, "room": 0.4, "people": ["walk", "walk"], "on": "land"}
  ],
+ "keepers": {
+  "RS_Cat_Cloth": {"race": "CatStrain", "at": [0, 0.638], "lamp": [0.26, -0.575, 1.911], "hours": [8, 1]},
+  "RS_Cat_Ropes": {"race": "CatStrain", "at": [0, 0.638], "lamp": [0, -0.568, 1.926], "hours": [8, 1]},
+  "RS_Drow_Lamps": {"race": "Drow", "at": [0, 0.638], "lamp": [-0.605, -0.59, 1.823], "hours": [8, 1]},
+  "RS_Drow_Mushrooms": {"race": "Drow", "at": [0, 0.638], "lamp": [0.811, -0.6, 1.878], "hours": [8, 1], "steam": [0.637, -0.565, 1.14]},
+  "RS_Goods_Cat_1": {"race": "CatStrain"},
+  "RS_Goods_Cat_2": {"race": "CatStrain"},
+  "RS_Goods_Drow_1": {"race": "Drow"},
+  "RS_Goods_Drow_2": {"race": "Drow"},
+  "RS_Goods_Lizard": {"race": "LizardKin"},
+  "RS_Goods_Orc": {"race": "Orcoid"},
+  "RS_Lizard_Rice": {"race": "LizardKin", "at": [0, 0.685], "lamp": [1.35, -0.642, 1.9], "hours": [8, 1], "steam": [1.117, -0.486, 1.445]},
+  "RS_Lizard_Warmstones": {"race": "LizardKin", "at": [0, 0.685], "lamp": [-1.411, -0.55, 1.9], "hours": [8, 1]},
+  "RS_Orc_Breaker": {"race": "Orcoid", "at": [0, 0.685], "lamp": [-1.343, -0.791, 1.9], "hours": [8, 1]},
+  "RS_Orc_Smokehouse": {"race": "Orcoid", "at": [0, 0.685], "lamp": [1.36, -0.803, 1.9], "hours": [8, 1], "steam": [-0.92, -0.28, 2.896]}
+ },
+ "marketTraders": [
+  {"what": {"RS_Goods_Cat_1": 3, "RS_Goods_Cat_2": 3, "RS_Goods_Drow_1": 1.5, "RS_Goods_Drow_2": 1.5, "RS_Goods_Orc": 2, "RS_Goods_Lizard": 2}, "share": 0.14, "in": ["harbourside"]}
+ ],
  "better": [
   {"old": ["DX_StreetLamp"], "by": "RD_StreetLight_Single", "above": 2.0},
   {"old": ["DX_StreetLamp", "ST_Lamp"], "by": "RD_StreetLight_Old"},
@@ -279,7 +298,12 @@
   {"what": ["RD_Pallet_Stack"], "every": [40, 90], "from": "wall", "at": 0.7, "room": 0.8, "in": ["harbourside", "furnace", "docks"]},
   {"what": ["RD_Crates_Market"], "every": [30, 70], "from": "wall", "at": 0.6, "room": 0.8, "in": ["harbourside", "stacks", "docks"]},
   {"what": ["RD_Trash_Bags"], "every": [22, 50], "from": "wall", "at": 0.65, "room": 0.7, "in": ["harbourside", "stacks", "furnace", "docks"]},
-  {"what": ["RD_Litter_Scatter"], "every": [18, 60], "at": 1.0, "room": 0.3, "spin": true, "in": ["harbourside", "stacks", "furnace", "docks"]}
+  {"what": ["RD_Litter_Scatter"], "every": [18, 60], "at": 1.0, "room": 0.3, "spin": true, "in": ["harbourside", "stacks", "furnace", "docks"]},
+  {"what": {"RS_Orc_Breaker": 3, "RS_Orc_Smokehouse": 2}, "every": [35, 80], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["docks"]},
+  {"what": {"RS_Drow_Lamps": 1, "RS_Drow_Mushrooms": 1}, "every": [70, 150], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["lanterns"]},
+  {"what": {"RS_Cat_Ropes": 1, "RS_Cat_Cloth": 1}, "every": [90, 190], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["lanterns"]},
+  {"what": {"RS_Cat_Ropes": 1, "RS_Lizard_Warmstones": 1, "RS_Orc_Smokehouse": 1}, "every": [30, 70], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["stacks"]},
+  {"what": {"RS_Orc_Smokehouse": 2, "RS_Orc_Breaker": 1}, "every": [90, 180], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["furnace"]}
  ],
  "mainSigns": {"about": "Signs of the tower centre's kit on the main streets of the older districts whose scene has `mainSigns` (city-layers.md).", "streets": ["Boulevard"], "fade": 90, "side": 0.35, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.12, "low": 3.3, "high": 3.6, "out": 0.02}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.28, "low": 4.0, "high": 5.6, "out": 0.05, "edge": true}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_04", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.12, "low": 8.2, "high": 11.5, "out": 0.05, "edge": true}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.12, "low": 3.9, "high": 4.2, "out": 0.05}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 6.6, "high": 7.2, "out": 0.05, "light": "sign", "watts": 25}]},
  "characters": {
@@ -686,7 +710,8 @@
     {"what": ["DC_Nets"], "every": [16, 40], "at": 2.0, "room": 3, "turn": 180, "people": ["stand"]},
     {"what": ["ST_Stall0"], "every": [30, 60], "at": 1.6, "room": 1.6, "turn": 180, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor"]},
     {"what": {"SM_Mangrove_grown_0": 3, "SM_CoconutPalm_grown_1": 1}, "spin": true, "size": [0.8, 1.2], "every": [9, 22], "at": 6, "room": 2.4},
-    {"what": {"SM_MangroveArch_grown_0": 2, "SM_Mangrove_grown_1": 2}, "spin": true, "size": [0.8, 1.2], "every": [12, 26], "at": 13, "room": 3}
+    {"what": {"SM_MangroveArch_grown_0": 2, "SM_Mangrove_grown_1": 2}, "spin": true, "size": [0.8, 1.2], "every": [12, 26], "at": 13, "room": 3},
+    {"what": {"RS_Lizard_Rice": 1, "RS_Lizard_Warmstones": 1}, "every": [35, 80], "at": 1.75, "room": 1.7, "turn": 180, "lit": true}
    ],
    "shore": [
     {"what": {"DC_SeaWall0": 3, "DC_SeaWall1": 2}, "every": 6.0, "at": 1.5, "room": 2.98, "share": 0.78, "reach": 1.3},

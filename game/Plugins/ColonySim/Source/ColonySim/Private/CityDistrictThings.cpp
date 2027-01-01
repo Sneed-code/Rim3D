@@ -19,12 +19,36 @@ bool dressStands(const Dressing& t, const Packer& packer, const Vec2& p) { retur
 
 }  // namespace
 
-void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng) {
+// The lamp and the steam of a stall that belongs to one race, and its keeper, each at the spot its model has for it.
+void keepStall(Emit& e, const StallKeeper& own, double x, double y, double z, double way, Rng& rng) {
+    const double c = std::cos(way / kDeg);
+    const double s = std::sin(way / kDeg);
+    const auto at = [&](double px, double py) { return Vec2{x + px * c - py * s, y + px * s + py * c}; };
+    if (own.lamp[2] > 0.0) {
+        const Vec2 p = at(own.lamp[0], own.lamp[1]);
+        e.light("bulb", p.x, p.y, z + own.lamp[2], 2500, 34);
+    }
+    if (own.steam[2] > 0.0) {
+        const Vec2 p = at(own.steam[0], own.steam[1]);
+        e.piece("DX_Steam", p.x, p.y, z + own.steam[2], rng);
+    }
+    const Vec2 p = at(own.at.x, own.at.y);
+    Person& keeper = e.person("keeper", p.x, p.y, z, way, rng);
+    keeper.race = own.race;
+    keeper.from = own.from;
+    keeper.to = own.to;
+}
+
+void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng, const Rules& rules) {
     const std::string what = choose(t.what, rng);
     const double way = t.spin ? 360.0 * rng.unit() : turn + t.turn;
     if (!what.empty()) {
         const double size = dressBetween(rng, t.small, t.large);
         e.piece(what, x, y, z + t.z, rng, way, size, size, size).lit = t.lit ? 1.0f : 0.0f;
+    }
+    if (const auto own = rules.keepers.find(what); own != rules.keepers.end() && own->second.lamp[2] > 0.0) {
+        keepStall(e, own->second, x, y, z, way, rng);
+        return;
     }
     const double fx = std::sin(turn / kDeg);
     const double fy = -std::cos(turn / kDeg);
@@ -83,7 +107,7 @@ void dressThings(const Street& street, std::size_t k, const std::vector<Dressing
                 if (!under) {
                     taken.push_back({s, y, t.room});
                 }
-                dressPut(e, t, s, y, track || middle ? 0.0 : kDressPavement, side > 0.0 ? 0.0 : 180.0, rng);
+                dressPut(e, t, s, y, track || middle ? 0.0 : kDressPavement, side > 0.0 ? 0.0 : 180.0, rng, rules);
             }
         }
     }
@@ -120,7 +144,7 @@ void dressGround(const Plot& plot, const GroundRule& rule, const Input& in, cons
         }
         taken.push_back({x, y, t.room});
         if (!t.lit || detailAway(rules, plot.x, plot.y) < rules.detailRadius * 1.5) {
-            dressPut(e, t, x, y, kDressGround, turn, rng);
+            dressPut(e, t, x, y, kDressGround, turn, rng, rules);
         }
     };
     for (const Dressing& t : rule.set) {
@@ -227,7 +251,7 @@ void dressShore(const Input& in, const Rules& rules, const Packer& packer, Outpu
                     if (!under) {
                         taken.push_back({p, t.room});
                     }
-                    dressPut(e, t, s, t.at, kDressGround, 0.0, rng);
+                    dressPut(e, t, s, t.at, kDressGround, 0.0, rng, rules);
                 }
             }
         }

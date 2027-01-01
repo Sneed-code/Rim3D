@@ -757,7 +757,7 @@ void Furniture::kerbs() {
                         Dressing mine = t;
                         mine.what = {{what, 1.0}};
                         ground_.take(box);
-                        dressPut(e, mine, at, y, kFurnTop, turn, rng);
+                        dressPut(e, mine, at, y, kFurnTop, turn, rng, rules_);
                     }
                 }
             }

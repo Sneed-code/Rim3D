@@ -44,10 +44,11 @@ public:
                                static_cast<float>(sag), static_cast<float>(radius)});
     }
 
-    void person(const std::string& action, double lx, double ly, double z, double yaw, Rng& rng) {
+    Person& person(const std::string& action, double lx, double ly, double z, double yaw, Rng& rng) {
         const Vec2 p = f_.at(lx, ly);
         out_.people.push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(z),
                                static_cast<float>(f_.yaw + yaw), action, rng.next()});
+        return out_.people.back();
     }
 
     void light(const std::string& kind, double lx, double ly, double z, double kelvin, double watts) {
@@ -91,6 +92,7 @@ int estateCourses(const BuildingRule& rule, int storeys);  // of the ring that t
 // The last look round before the rooms open (CityDistrictTidy.cpp): nothing hangs in a window or stands in something else or before a
 // door, and every yard has a way in. After that what belongs to no building gets a condition of its own.
 void tidyDistrict(const Input& in, const Rules& rules, Output& out);
+void tidyKeepers(Output& out);
 void ageThings(const Rules& rules, Output& out);
 // The second floor over the streets (CityDistrictLayers.cpp); when everything else stands.
 void hangMainSigns(const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
@@ -98,7 +100,7 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
 // Buildings by rule (CityDistrictEstates.cpp).
 void raiseBuilding(const Site& site, Output& out, std::uint64_t seed);
 // One thing with its lamp and whoever uses it. `turn`: the way its front looks (CityDistrictThings.cpp).
-void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng);
+void dressPut(Emit& e, const Dressing& t, double x, double y, double z, double turn, Rng& rng, const Rules& rules);
 // Better pieces for old ones, signs and lights where streets meet, boulevards, roadworks, the kerbs (CityDistrictFurniture.cpp).
 void furnishStreets(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 // Opens some of the ground floors (CityRooms.cpp); on the finished district, last of all.
@@ -125,9 +127,10 @@ void dressShore(const Input& in, const Rules& rules, const Packer& packer, Outpu
 void layWater(const Input& in, const Rules& rules, Output& out, int& order);
 void bridgeSites(const std::vector<Site>& sites, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void dressSquare(const Plot& plot, const std::string& kind, const Input& in, const Rules& rules, Output& out, std::uint64_t seed, int& order);
-void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
+void dressCommons(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
-void marketStall(Emit& e, double width, double depth, int index, Rng& rng);
+void marketStall(Emit& e, double width, double depth, int index, Rng& rng, const Rules* rules = nullptr);  // rules: some of its counters are other races' (Rules::traders)
+void keepStall(Emit& e, const StallKeeper& own, double x, double y, double z, double way, Rng& rng);
 // A hanging or climbing plant from the jungle plant library (SM_*), `length` metres long.
 void hangingPlant(Emit& e, double x, double y, double z, double yaw, double length, Rng& rng);
 // The green of the streets (CityDistrictGreen.cpp). overgrowLots gives up a few old houses before the fronts are composed;

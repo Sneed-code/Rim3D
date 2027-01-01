@@ -349,7 +349,7 @@ void layRaisedFloor(const Input& in, const Rules& rules, Output& out, std::uint6
         if (lain.hits(ground, -1, 0.0)) {
             return false;
         }
-        dressPut(e, t, p.x, p.y, kRaisedZ, turn, rng);
+        dressPut(e, t, p.x, p.y, kRaisedZ, turn, rng, rules);
         if (t.tree > 0.0 && !rules.character.trees.empty()) {
             e.piece(rules.character.trees[static_cast<std::size_t>(pick(rng, static_cast<int>(rules.character.trees.size())))], p.x, p.y, kRaisedZ + t.tree, rng, 360.0 * rng.unit(), 0.8, 0.8, 0.8);
         }
