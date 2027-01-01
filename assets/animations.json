@@ -2072,6 +2072,18 @@
       "loop": true,
       "comment": "Wired: fidgets, steps about, looks round (Grok)",
       "source": "project files Mocap/clean/WiredIdle/WiredIdle.fbx"
+    },
+    {
+      "name": "NodOff",
+      "fbx": "game/Saved/Mocap/NodOff/NodOff.fbx",
+      "comment": "Smoked too much: the head sinks, jerks up (Grok)",
+      "source": "project files Mocap/clean/NodOff/NodOff.fbx"
+    },
+    {
+      "name": "Shakes",
+      "fbx": "game/Saved/Mocap/Shakes/Shakes.fbx",
+      "comment": "Going without: shivers, rubs the arms (Grok)",
+      "source": "project files Mocap/clean/Shakes/Shakes.fbx"
     }
   ],
   "sets": [
