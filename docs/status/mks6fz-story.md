@@ -1,18 +1,18 @@
-# Combined branch 2 of 5, story: profile, screens, places, main story, side quests, travel (2026-12-22)
+# Packed group "story" (2027-01-01)
 
-In it: `c8ivgi` (character profile), `v48lmi` (gear, bill and drug screens), `6ul6be` (travel and mortar screens), `80c2db` (places
-to explore), `g4wdww` (main story), `xziuoc` (side quests, tuning menu), `dugvkj` (developer travel), `qkc8rh`
-(lab and grave models, bodies seen in the vat). Needs `colony`.
+Branch `claude/project-thread-mks6fz-story`, on top of `mks6fz-next` (36fd6b61e). No PR until the packs before it are in. **Never compiled in Unreal.**
 
-- **Files for the PC first** (project files): the 93 folders in `80c2db/models/` (`SX_*`, `ST_*`) to `Rim3D_Codex\<Name>\<Name>.glb`.
-  The 37 folders in `qkc8rh/models/` the same way (`GrowthVat` replaces the file there).
-  Without them those buildings draw as placeholders. Art steps: `prop-detail` (new, downloads), `codex-models`, `codex-art`, `power-art`.
-- **Smokes:** load, profile, quests, buildings, holes, breakage, newgame, orders, hud, devtravel, screens, saves, binders. By hand: `panels`.
-- **Merged on purpose:** healing speed multiplies serum, talents and meals; melee damage multiplies serum and talents; an event's
-  chance keeps both biome diseases and the quest tuning. Added here: a map made by developer travel is kept when a quest or
-  a claimed place needs it (`Sim::dropDevMaps`, with a test).
+**Holds:** `qivse2` b8d0a9712 (main quest chapter seven; with it `3nrc2z` named travel points, `k8bd1r` talk scenes, `fkwbfi` the temple's ending and
+checkpoints, `gd0lpy` the player's party), `88lzn5` bf3fe3315 (monsters have their own pot of events), `0a33ef` 9b340e764 (Thalassa's people of all
+races), `buo47y` f875f6a9e (people look at each other). Each has its own note here.
 
-These combined branches replace the separate ones: open no PR from a branch named here. Each group holds the one before
-it, so they go in one at a time in this order: PR 723, `colony`, `story`, `war`, `bases`, `land`, `empire` (all named
-`claude/project-thread-mks6fz-<group>`). The original branches are untouched; every merge is a merge commit, so git knows
-they are in. **Nothing here has been compiled or seen in Unreal.**
+**Joined up:** git joined all four by itself but for one table row in docs/setup/record-only-checks.md. check_defs, uecheck and simcheck of the 28
+changed Unreal files are clean. `TradeSystem::placePerson` still calls `readKind`. Save: narrator 3, sites 6, fastTravel 2.
+
+**On the PC:** no new files. Art step spell-art again (M_SpellMiasma's input Glow).
+
+**Smokes to add by hand:** temple spells saves protagonist quests scenes handson devtravel district panels screens load hud devevents; new and only
+recording: party, gaze. `handson` needs a pass on main first (pr-lessons 43).
+
+**Look at on the PC:** wings and tails in chairs and doorways of the city's rooms, janissary helmets on horns and long ears, frame time in the Night
+Market square.
