@@ -197,7 +197,7 @@
     "inCity": true,
     "chapter": 7,
     "after": "Story_OpenEye",
-    "weight": 0,
+    "held": true, "weight": 0,
     "inOrder": true,
     "effort": 2,
     "party": [1, 1],
