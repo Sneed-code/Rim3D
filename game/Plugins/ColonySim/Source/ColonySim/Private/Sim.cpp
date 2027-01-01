@@ -1200,6 +1200,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         trade_->setCrowdPlaces(std::move(places));
         trade_->setMarketSpots(city_->market);
+        trade_->setTownRace([races = cityRaces(*defs_, city_->scene)](uint64_t roll) { return cityRace(races, roll); });
     }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });

@@ -5,11 +5,13 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Prisoners.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
@@ -87,7 +89,79 @@ const Visit* cityPeople(const Sim& map) {
     return nullptr;
 }
 
+const std::vector<std::string>& cityScenes() {
+    static const std::vector<std::string> scenes = [] {
+        const CityRules rules = CityRules::read(*cityDefs());
+        std::vector<std::string> all{rules.scene};
+        for (const CityRules::District& d : rules.districts) {
+            all.push_back(d.scene);
+        }
+        return all;
+    }();
+    return scenes;
+}
+
+// The races of those who live on a city map, by Lineages defName.
+std::map<std::string, int> cityRacesSeen(const Sim& map) {
+    std::map<std::string, int> seen;
+    for (const Visit& v : map.trade().state().visits) {
+        for (const Entity m : v.members) {
+            if (v.kind == VisitKind::Settlement) {
+                ++seen[map.things().registry().get<PawnLooks>(m).lineage];
+            }
+        }
+    }
+    return seen;
+}
+
 }  // namespace
+
+TEST_CASE("the city is mostly human, each district in its own measure, and every other race lives somewhere in it") {
+    const CityRules rules = CityRules::read(*cityDefs());
+    std::map<std::string, double> humans;
+    std::map<std::string, int> others;
+    double mean = 0.0;
+    for (const std::string& scene : cityScenes()) {
+        CAPTURE(scene);
+        const CityRules::Races races = cityRaces(*cityDefs(), scene);
+        int plain = 0;
+        constexpr int kDrawn = 20000;
+        for (int i = 0; i < kDrawn; ++i) {
+            const std::string& race = cityRace(races, splitMix64(static_cast<uint64_t>(i)));
+            plain += race == "Baseline" ? 1 : 0;
+            others[race] += race == "Baseline" ? 0 : 1;
+        }
+        humans[scene] = static_cast<double>(plain) / kDrawn;
+        CHECK(humans[scene] == doctest::Approx(races.human).epsilon(0.03));
+        CHECK(humans[scene] > 0.6);
+        mean += humans[scene] / static_cast<double>(cityScenes().size());
+    }
+    MESSAGE(mean * 100.0 << " % of the whole city are human");
+    CHECK(mean > 0.75);
+    CHECK(mean < 0.8);
+    CHECK(humans["docks"] < mean);
+    CHECK(humans["palatine"] > mean + 0.1);
+    for (const DefId id : cityDefs()->idsOfKind("Lineages")) {
+        const std::string& race = cityDefs()->get(id).defName();
+        CAPTURE(race);
+        CHECK((race == "Baseline" || others[race] > 0));
+    }
+}
+
+TEST_CASE("a race made later lives in the city by itself, and a weight of 0 keeps one out") {
+    DefDatabase defs;
+    std::vector<std::string> errors;
+    const std::string lineages = R"([{"defName": "Baseline"}, {"defName": "Drow"}, {"defName": "Brandnew"}, {"defName": "Recluse"}])";
+    const std::string rules = R"([{"defName": "CityRules", "scene": "a", "races": {"human": 0.5, "weights": {"Recluse": 0}, "moreByDistrict": {"b": {"Drow": 3}}}}])";
+    CITY_NEED(DefDatabase::build({{"Lineages", "l", lineages}, {"Rules", "r", rules}}, "", defs, errors));
+    const CityRules::Races a = cityRaces(defs, "a");
+    CITY_NEED(a.others.size() == 2);
+    CHECK(a.others[1].lineage == "Brandnew");
+    CHECK(a.others[1].weight == doctest::Approx(1.0));
+    CHECK(cityRaces(defs, "b").others[0].weight == doctest::Approx(3.0));
+    DefDatabase none;
+    CHECK(cityRace(cityRaces(none, "a"), 7) == "Baseline");  // without the rule everybody is human
+}
 
 TEST_CASE("every world has one town that is the big city, on the coast, and no enemy's") {
     for (const uint64_t seed : {1u, 42u, 77u, 1234u}) {
@@ -213,6 +287,18 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     CHECK(people->phase == VisitPhase::Staying);
     const size_t everybody = 60 + static_cast<size_t>(map->cityLife().rules().workers);  // in the streets, and in the open rooms
     CHECK(people->members.size() == everybody);
+    // Mostly humans, and others among them: in the streets and rooms, at the market, in the garrison.
+    const std::map<std::string, int> races = cityRacesSeen(*map);
+    int residents = 0;
+    for (const auto& [race, n] : races) {
+        (void)race;
+        residents += n;
+    }
+    const double human = static_cast<double>(races.count("Baseline") > 0 ? races.at("Baseline") : 0) / residents;
+    MESSAGE(human * 100.0 << " % of " << residents << " people here are human, with " << races.size() - 1 << " other races");
+    CHECK(human > 0.6);
+    CHECK(human < 0.88);
+    CHECK(races.size() >= 6);
 
     // The slave market is open: ten people in their stalls, a dealer who sells them to the colony on this map.
     const uint32_t market = map->trade().marketVisit();

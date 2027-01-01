@@ -337,6 +337,9 @@ public:
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
     // Whom of its people somebody else sends about just now (CityLife.h): they don't wander.
     void setKept(std::function<bool(Entity)> kept) { kept_ = std::move(kept); }
+    // What race somebody who lives in this city is (cityRace), from a drawn number; for its people, guards, fighters and those for sale
+    // whose faction or kind doesn't say. Never somebody the story names. Unset: their faction's own.
+    void setTownRace(std::function<std::string(uint64_t)> race) { townRace_ = std::move(race); }
     void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
@@ -509,6 +512,8 @@ private:
     float startGoodwill(const std::string& faction) const;
     Entity sendOne(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error);
     bool readKind(const std::string& kindName, KindInfo& out, std::string& error) const;
+    // The same for somebody who lives here, of `faction`: in the city with a race of their own (setTownRace).
+    bool readTownKind(const std::string& faction, const std::string& kindName, KindInfo& out, std::string& error) const;
     bool pickEntry(const CellPos& target, int edge, CellPos& entry) const;
     // Adds `count` pawn kinds from the faction's `list` (names, or {kind, weight}) to `out`, by weight.
     bool pickKinds(const Def& faction, const char* list, VisitorRole role, int count, std::vector<std::pair<std::string, VisitorRole>>& out,
@@ -570,6 +575,7 @@ private:
     uint64_t seed_;
     std::vector<CellPos> crowdPlaces_;
     std::function<bool(Entity)> kept_;
+    std::function<std::string(uint64_t)> townRace_;
     TradeRules rules_;
     SlaveMarketRules marketRules_;
     SlaveMarketSpots market_;
