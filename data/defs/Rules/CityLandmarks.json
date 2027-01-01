@@ -1,0 +1,26 @@
+[
+ {
+  "defName": "CityLandmarks",
+  "source": "ours (sneed 2027-01-01: the train station in Thalassa and other landmarks; docs/design/fast-travel.md)",
+  "landmarks": [
+   {"id": "station", "scene": "harbourside", "name": "Thalassa Station", "venue": "station"},
+   {"id": "night_market", "scene": "harbourside", "name": "Night Market", "square": true, "reach": 26},
+   {"id": "harbour_bowl", "scene": "harbourside", "name": "Harbour Bowl", "venue": "harbour_bowl"},
+   {"id": "commons", "scene": "crown_centre", "name": "Commons Square", "plot": "B3.CC.L08.p0"},
+   {"id": "exchange", "scene": "crown_centre", "name": "Guild Exchange", "plot": "C3.CC.L10.p0"},
+   {"id": "hospital", "scene": "crown_centre", "name": "Crown Hospital", "venue": "hospital"},
+   {"id": "palace", "scene": "palatine", "name": "Palace Forecourt", "plot": "A3.PA.L01.p0"},
+   {"id": "chapel", "scene": "palatine", "name": "Chapel of Resonance", "plot": "A3.PA.L05.p0"},
+   {"id": "envoys_row", "scene": "highgarden", "name": "Envoys' Row", "plot": "C3.HG.L25.p0"},
+   {"id": "stacks_square", "scene": "stacks", "name": "Stacks Square", "square": true, "reach": 30},
+   {"id": "sunhouse", "scene": "furnace", "name": "Sunhouse Gate", "plot": "D1.FU.L36.p0"},
+   {"id": "boat_market", "scene": "drowned_coast", "name": "Boat Market", "plot": "B2.DC.L45.p0"},
+   {"id": "container_port", "scene": "docks", "name": "Container Port", "plot": "B5.NA.L17.p0"},
+   {"id": "hangar", "scene": "docks", "name": "Harbour Hangar", "venue": "hangar"},
+   {"id": "farms", "scene": "greenbelt", "name": "Greenbelt Farms", "plot": "E4.GB.b29-31.p0"},
+   {"id": "lantern_cross", "scene": "lanterns", "name": "Lantern Cross", "square": true, "reach": 30}
+  ],
+  "ours": ["landmarks"],
+  "notes": "Named places of Thalassa one can fast travel to after getting there once. `scene`: the district (CityRules). Where: `venue` or `plot` is one of the scene file's (data/city/scenes), one arrives before its front; `square`: the district's own square, `reach` metres wide either way. A landmark the scene or an old save's smaller map lacks is left out. Ids are in saves: never rename one."
+ }
+]

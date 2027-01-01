@@ -212,6 +212,10 @@ private:
 
 	TMap<uint32, FString> FastWhy;
 	double FastWhyAt = -1.0;
+	/** A place whose warning (Sim::fastTravelWarning) waits for the player's answer. */
+	bool bFastAsk = false;
+	uint32 FastAsk = 0;
+	FString FastAskText;
 
 	TArray<FTravelPlace> Places;
 	/** The game they belong to: looking at another map of the same game keeps them. */
