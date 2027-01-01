@@ -9,7 +9,7 @@ Sits on the frontier pack. Joined 12-30 and 12-31, every branch whole. Not one l
 | kbs340, 6kkwun | timed parry; martial arts with focus, the menu of ability numbers |
 | h89diy, dqobqy (hold oci0ou, rjaht2, kk0xs1, vkx5yl) | all new monsters, golems, elementals, troll, lich, wraith, mimic, spiders |
 | 0xse71 | executions on downed people |
-| rlwv6x, h25p5u | orcs as a race of their own; human eyes, lids and skin up close |
+| rlwv6x, h25p5u (b620f0d33) | orcs as a race of their own; human eyes, lids and skin up close |
 | yvjma9, kxne0t, 9uah0v | first person second round; shooting slows you down; more sounds |
 | 7ow4b9 | test scenes off the title, fights in the developer options |
 

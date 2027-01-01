@@ -50,6 +50,7 @@ EKeys
 ELevelTick
 ELightUnits
 ELinearConstraintMotion
+ELogVerbosity
 EMapType
 EMaterialExposedViewProperty
 EMaterialProperty
@@ -295,6 +296,7 @@ FNiagaraVariableWithOffset
 FOVAngle
 FObjectKey
 FOnBoneTransformsFinalizedMultiCast
+FOutputDevice
 FOverlapResult
 FPackageName
 FParse
