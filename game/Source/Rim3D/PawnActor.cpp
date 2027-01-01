@@ -8666,7 +8666,7 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 	{
 		Near = colony::exhale::atLips(Take->draws, Frame.time, Take->seconds, Take->loop, colony::exhale::kToLipsSeconds);
 	}
-	const bool bDoes = Near > 0.0f && GetFitBody(Drawn) && FaceHold::Place(*this, Held, 1.0f, Placed);
+	const bool bDoes = Take && Held.Hold != colony::holds::Hold::None && (Near > 0.0f || Take->otherNear(Frame.time) > 0.0f) && GetFitBody(Drawn) && FaceHold::Place(*this, Held, 1.0f, Placed);
 	if (!bDoes)
 	{
 		if (bHandToFace && !bPairFitOn)
@@ -8685,13 +8685,14 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 	PutClipArms(Clip);
 	const FVector Meets = Placed.Meets + PawnFitF(Clip.wrist[1]) - PawnFitF(Drawn.wrist[1]);
 	Anim->SetPairShift(true, Near, (Placed.Goal - Meets).GetClampedToMaxSize(ToFaceMostCm));
-	// The lighter to its end, the mirror under the tube: the other hand, the same way.
+	// The lighter to its end, the mirror under the tube, a second hand round the cup: the other hand, the same way.
 	FaceHold::FOther Other;
-	const bool bOther = FaceHold::PlaceOther(*this, Bridge.GetDefs().get(), *Take, Frame.time, Who, Held, Placed, Other) && Other.Near > 0.0f;
+	FaceHold::FPlaced Here;
+	const bool bOther = FaceHold::Place(*this, Held, Near, Here) && FaceHold::PlaceOther(*this, Bridge.GetDefs().get(), *Take, Frame.time, Who, Held, Here, Other) && Other.Near > 0.0f;
 	const FVector OtherMeets = Other.Placed.Meets + PawnFitF(Clip.wrist[0]) - PawnFitF(Drawn.wrist[0]);
 	if (bOther || !bPairFitOn)
 	{
-		Anim->SetPairShift(false, bOther ? FMath::Min(Near, Other.Near) : 0.0f, bOther ? (Other.Placed.Goal - OtherMeets).GetClampedToMaxSize(ToFaceMostCm) : FVector::ZeroVector);
+		Anim->SetPairShift(false, bOther ? Other.Near : 0.0f, bOther ? (Other.Placed.Goal - OtherMeets).GetClampedToMaxSize(ToFaceMostCm) : FVector::ZeroVector);
 	}
 }
 

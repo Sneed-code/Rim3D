@@ -63,6 +63,7 @@
   "DismountTall": {"passed": true, "man": ["fine", 2.9, 2.3], "woman": ["fine", -0.0, 0.6]},
   "DizzyIdle": {"passed": true, "man": ["fine", 0.0, 0.2], "woman": ["fine", -2.9, -1.5]},
   "DragCrate": {"passed": true, "man": ["fine", -2.7, -1.2], "woman": ["fine", -5.6, -2.7]},
+  "DreamySway": {"passed": true, "man": ["fine", -4.1, -2.1], "woman": ["fine", -7.0, -3.4]},
   "DrinkStanding": {"passed": true, "man": ["LOW", -22.6, -6.7], "woman": ["LOW", -25.5, -7.0]},
   "DriveBuggy": {"passed": true, "man": ["HIGH", 12.0, 7.2], "woman": ["HIGH", 9.1, 6.1]},
   "DrugLab": {"passed": true, "man": ["fine", 2.3, 1.6], "woman": ["fine", -0.7, -0.2]},
@@ -444,6 +445,7 @@
   "SwordSwings": {"passed": true, "man": ["HIGH", 15.3, 8.2], "woman": ["HIGH", 12.4, 7.4]},
   "TakePill": {"passed": true, "man": ["fine", -3.0, -1.5], "woman": ["fine", -5.9, -2.9]},
   "Tantrum": {"passed": true, "man": ["fine", 3.1, 2.2], "woman": ["fine", 0.2, 0.6]},
+  "TeaSip": {"passed": true, "man": ["HIGH", 13.6, 7.0], "woman": ["HIGH", 10.7, 6.1]},
   "TerrifiedFall": {"passed": true, "man": ["HIGH", 5.2, 1.9], "woman": ["HIGH", 2.3, 1.0]},
   "ThrowBucket": {"passed": true, "man": ["HIGH", 12.7, 6.2], "woman": ["HIGH", 9.7, 5.3]},
   "ThrowObject": {"passed": true, "man": ["fine", -4.9, -2.5], "woman": ["LOW", -7.8, -3.7]},
@@ -464,6 +466,7 @@
   "WhipStroke": {"passed": true, "man": ["LOW", -22.5, -6.7], "woman": ["LOW", -25.4, -7.0]},
   "WhipStrokes": {"passed": true, "man": ["LOW", -22.5, -6.7], "woman": ["LOW", -25.4, -7.0]},
   "Whirlwind": {"passed": true, "man": ["-"], "woman": ["-"]},
+  "WiredIdle": {"passed": true, "man": ["fine", -1.4, -0.5], "woman": ["fine", -4.3, -2.1]},
   "WorkControls": {"passed": true, "man": ["LOW", -8.0, -3.6], "woman": ["LOW", -10.9, -4.6]},
   "WorkbenchAssemble": {"passed": true, "man": ["fine", 4.4, 3.0], "woman": ["fine", 1.5, 1.3]},
   "WoundedCrawl": {"passed": true, "man": ["HIGH", 28.5, 9.6], "woman": ["HIGH", 25.6, 9.3]}

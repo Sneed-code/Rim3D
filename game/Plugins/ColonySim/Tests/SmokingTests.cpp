@@ -419,6 +419,19 @@ TEST_CASE("Smoking: whatever is held points at the face when it gets there, and 
     CHECK(at(Hold::Pinch, 0.0).x.x > 0.5);             // and out of the back of the hand before
     CHECK(at(Hold::Pipe, 0.0).z.z == doctest::Approx(1.0));  // the bowl never spills
     CHECK(at(Hold::Pipe, 1.0).z.z == doctest::Approx(1.0));
+    // The bowl lies among the fingers, whatever its width, and goes through none of them.
+    for (const double thick : {1.0, 1.9, 2.4}) {
+        const holds::Placed pipe = holds::place(Hold::Pipe, hand, face, thick, 1.0);
+        const arm::V3 bowl = arm::add(pipe.at, arm::mul(pipe.x, 1.8));
+        const arm::V3 middle3 = arm::add(hand.middle2, arm::sub(hand.index3, hand.index2));
+        const arm::V3 joints[][2] = {{hand.index1, hand.index2}, {hand.index2, hand.index3}, {hand.middle1, hand.middle2}, {hand.middle2, middle3}};
+        for (const auto& bone : joints) {
+            for (double t = 0.0; t <= 1.0; t += 0.1) {
+                CHECK_MESSAGE(smokingGap(bowl, arm::add(bone[0], arm::mul(arm::sub(bone[1], bone[0]), t))) > thick + 0.4, thick);
+            }
+        }
+        CHECK(smokingGap(bowl, hand.middle2) < thick + 4.0);  // still in the hand
+    }
     CHECK(at(Hold::Bottle, 1.0).x.x < -0.8);           // its neck to the lips, its bottom up
     CHECK(at(Hold::Bottle, 1.0).x.z < 0.0);
     CHECK(at(Hold::Bottle, 0.0).x.z > 0.6);            // upright enough to stay full
@@ -585,6 +598,8 @@ TEST_CASE("Smoking: what is in the hands and when, as the clips were filmed") {
     CHECK(light.otherInHand(light.litFrom));
     CHECK(light.otherNear(light.litFrom) == doctest::Approx(1.0f));  // the flame is there when it catches
     CHECK_FALSE(light.otherInHand(light.seconds));                   // then it goes back in the pocket
+    const MotionTake tea = take("TeaSip");
+    CHECK(tea.otherNear(2.0f) == doctest::Approx(1.0f));             // both hands round the cup, long before the sip
     const MotionTake stub = take("SmokeStub");
     CHECK(stub.inHand(false, 0.1f));
     CHECK_FALSE(stub.inHand(false, 1.0f));

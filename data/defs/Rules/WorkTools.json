@@ -231,6 +231,7 @@
       "Tube": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Straw/SM_Tool_Straw.SM_Tool_Straw"}, "hold": "straw", "goal": "nose", "thickM": 0.0034, "meets": {"x": 0.0385, "y": 0, "z": 0}, "far": {"x": -0.045, "y": 0, "z": 0}},
       "Lighter": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Lighter/SM_Tool_Lighter.SM_Tool_Lighter"}, "looks": ["Lighter", "LighterBrass"], "hold": "upright", "thickM": 0.0065, "meets": {"x": 0.0201, "y": 0.003, "z": 0}, "flame": true, "note": "In the other hand (MotionTakes `other`): its `meets` goes to the lit or `far` end of what the right hand has."},
       "LighterBrass": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Lighter_B/SM_Tool_Lighter_B.SM_Tool_Lighter_B"}, "hold": "upright", "thickM": 0.008, "meets": {"x": 0.0292, "y": 0.0031, "z": 0}, "flame": true},
+      "OtherHand": {"hold": "cup", "thickM": 0.0355, "note": "Nothing: the other hand round the same cup."},
       "PowderMirror": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_PowderMirror/SM_Tool_PowderMirror.SM_Tool_PowderMirror"}, "hold": "tray", "thickM": 0.054, "meets": {"x": -0.017, "y": 0.018, "z": 0.006}}},
     "toolkitTools": {
       "Hammer": {

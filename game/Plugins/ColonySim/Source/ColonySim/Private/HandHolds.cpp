@@ -35,6 +35,33 @@ V3 holdSquare(const V3& v, const V3& along, const V3& otherwise) {
 
 V3 holdFlat(const V3& v, const V3& up, const V3& otherwise) { return holdSquare(v, up, otherwise); }
 
+// A round thing of this radius moved from `at` out of the fingers, which close as far as they were filmed to: to where it lies among them.
+V3 holdAmong(const V3& at, const Hand& hand, double radius) {
+    const auto on = [](const V3& a, const V3& b) { return add(b, mul(sub(b, a), 0.9)); };  // a finger goes on past its last joint
+    const V3 middle3 = add(hand.middle2, sub(hand.index3, hand.index2));
+    const V3 ring1 = mul(add(hand.middle1, hand.pinky1), 0.5);
+    const V3 ring2 = add(ring1, sub(hand.middle2, hand.middle1));
+    const V3 ring3 = add(ring2, sub(hand.index3, hand.index2));
+    const V3 bones[][2] = {{hand.wrist, hand.index1}, {hand.wrist, hand.middle1}, {hand.wrist, ring1}, {hand.index1, hand.index2}, {hand.index2, hand.index3}, {hand.index3, on(hand.index2, hand.index3)},
+        {hand.middle1, hand.middle2}, {hand.middle2, middle3}, {middle3, on(hand.middle2, middle3)}, {ring1, ring2}, {ring2, ring3}, {ring3, on(ring2, ring3)}};
+    const double clear = radius + 0.85 * hand.size;
+    V3 p = at;
+    for (int turn = 0; turn < 40; ++turn) {
+        V3 push{0.0, 0.0, 0.0};
+        for (const auto& bone : bones) {
+            const V3 along = sub(bone[1], bone[0]);
+            const double t = std::clamp(dot(sub(p, bone[0]), along) / std::max(1e-6, dot(along, along)), 0.0, 1.0);
+            const V3 off = sub(p, add(bone[0], mul(along, t)));
+            const double away = length(off);
+            if (away < clear && away > 1e-4) {
+                push = add(push, mul(off, 0.35 * (clear - away) / away));
+            }
+        }
+        p = add(p, push);
+    }
+    return p;
+}
+
 }  // namespace
 
 Hold holdFrom(const std::string& name) {
@@ -85,11 +112,12 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
             break;
         }
         case Hold::Pipe: {
-            // The bowl in the hand, always upright; the stem back toward the face.
-            out.at = add(knuckles, add(mul(palm, 0.9 * hand.size + thick), mul(fingers, 1.5 * hand.size)));
-            const V3 away = holdFlat(sub(out.at, face.goal), up, ahead);
+            // The bowl among the fingers, always upright; the stem back toward the face. Its middle is 1.8 cm before the model's origin.
+            const V3 bowl = holdAmong(add(knuckles, add(mul(palm, 0.9 * hand.size + thick), mul(fingers, 1.5 * hand.size))), hand, thick);
+            const V3 away = holdFlat(sub(bowl, face.goal), up, ahead);
             out.x = holdFlat(holdMix(away, holdFlat(ahead, up, away), w), up, away);
             out.z = up;
+            out.at = sub(bowl, mul(out.x, 1.8));
             break;
         }
         case Hold::Bottle: {

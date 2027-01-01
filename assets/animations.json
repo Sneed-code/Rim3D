@@ -2052,6 +2052,26 @@
       "fbx": "game/Saved/Mocap/SnortOver/SnortOver.fbx",
       "comment": "Bends over with a tube at the nose, the other hand below, head up, wipes the nose (Grok, mirrored: the tube is in the right hand)",
       "source": "project files Mocap/clean/SnortOver/SnortOver.fbx"
+    },
+    {
+      "name": "TeaSip",
+      "fbx": "game/Saved/Mocap/TeaSip/TeaSip.fbx",
+      "comment": "Drinks tea from a bowl in both hands (Grok)",
+      "source": "project files Mocap/clean/TeaSip/TeaSip.fbx"
+    },
+    {
+      "name": "DreamySway",
+      "fbx": "game/Saved/Mocap/DreamySway/DreamySway.fbx",
+      "loop": true,
+      "comment": "High on smokeleaf: sways, looks at the own hand (Grok)",
+      "source": "project files Mocap/clean/DreamySway/DreamySway.fbx"
+    },
+    {
+      "name": "WiredIdle",
+      "fbx": "game/Saved/Mocap/WiredIdle/WiredIdle.fbx",
+      "loop": true,
+      "comment": "Wired: fidgets, steps about, looks round (Grok)",
+      "source": "project files Mocap/clean/WiredIdle/WiredIdle.fbx"
     }
   ],
   "sets": [

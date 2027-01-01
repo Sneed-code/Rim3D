@@ -20,7 +20,7 @@
   {"defName": "DanceStep", "seconds": 5.9, "loop": true},
   {"defName": "DanceTwist", "seconds": 2.4, "loop": true},
   {"defName": "DigSpade", "seconds": 5.133, "loop": true},
-  {"defName": "DreamySway", "seconds": 0, "loop": false},
+  {"defName": "DreamySway", "seconds": 9.567, "loop": true},
   {"defName": "DrinkSeated", "seconds": 0, "loop": false},
   {"defName": "DrinkStanding", "seconds": 8.93, "loop": false, "draws": [3.57, 6.47]},
   {"defName": "DrugLab", "seconds": 5.933, "loop": true},
@@ -135,11 +135,11 @@
   {"defName": "SwimTread", "seconds": 3.867, "loop": true},
   {"defName": "TakePill", "seconds": 6.067, "loop": false, "draws": [2.63, 4.17]},
   {"defName": "Tantrum", "seconds": 9.967, "loop": false},
-  {"defName": "TeaSip", "seconds": 0, "loop": false},
+  {"defName": "TeaSip", "seconds": 7.667, "loop": false, "draws": [3.8, 5.6], "other": "OtherHand", "otherAt": [0.45, 7.2]},
   {"defName": "TrainAnimal", "seconds": 8.867, "loop": false},
   {"defName": "Vomit", "seconds": 8.967, "loop": false},
   {"defName": "WaterPipe", "seconds": 7.967, "loop": true, "draws": [0.0, 2.73, 7.47, 7.97], "breaths": [4.9]},
   {"defName": "WhipStrokes", "seconds": 2.633, "loop": true},
-  {"defName": "WiredIdle", "seconds": 0, "loop": false},
+  {"defName": "WiredIdle", "seconds": 9.733, "loop": true},
   {"defName": "WorkControls", "seconds": 9.167, "loop": true}
 ]

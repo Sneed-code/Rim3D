@@ -121,8 +121,8 @@ bool FaceHold::PlaceOther(const ASimPawnActor& Actor, const colony::DefDatabase*
 	{
 		return false;
 	}
-	// Where the first one's end is once it is at the face itself. A flame burns upward: the wick stays a little under it.
-	Out.Placed.Goal = FirstPlaced.Thing.TransformPosition(First.Far) + (FirstPlaced.Goal - FirstPlaced.Meets);
+	// A flame burns upward: the wick stays a little under the end it lights.
+	Out.Placed.Goal = FirstPlaced.Thing.TransformPosition(First.Far);
 	Out.Placed.Goal.Z -= Out.Thing.bFlame ? 1.2 * Actor.GetBodyScale() : 0.0;
 	return true;
 }
