@@ -42,6 +42,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -657,11 +658,20 @@ bool Sim::bringEverybody(HomeReturn& way, std::string& error) {
         if (party.empty()) {
             continue;
         }
+        // Those who follow the player (SimParty.cpp) leave behind what they had in mind here.
+        std::vector<Entity> followers;
+        std::copy_if(party.begin(), party.end(), std::back_inserter(followers), [&](Entity pawn) { return from->things_->registry().all_of<PartyMember>(pawn); });
+        partyFree(*from, followers);
         CellPos landed;
         const std::vector<Entity> home = bringAcross(tile, party, homeTile, middle, landed, error);
         if (home.empty()) {
             continue;  // they are where they were
         }
+        std::vector<std::pair<Entity, Entity>> moved;
+        for (size_t i = 0; i < home.size(); ++i) {
+            moved.emplace_back(party[i], home[i]);
+        }
+        partyArrived(*this, moved);
         for (size_t i = 0; i < home.size(); ++i) {
             const Health& health = things_->registry().get<Health>(home[i]);
             const bool person = things_->registry().all_of<Colonist>(home[i]);
@@ -693,6 +703,13 @@ bool Sim::bringEverybody(HomeReturn& way, std::string& error) {
     }
     for (const Entity pawn : lying) {
         putAbout(pawn, middle, 2, taken);
+    }
+    for (const std::vector<Entity>* const group : {&walkers, &lying}) {
+        for (const Entity pawn : *group) {
+            if (PartyMember* m = things_->registry().try_get<PartyMember>(pawn)) {
+                m->post = cellOf(things_->registry().get<Position>(pawn));  // who was told to wait waits here now
+            }
+        }
     }
     Event e;
     e.type = EventType::OtherMapEntered;

@@ -8753,7 +8753,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
         saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
     });
-    ar.section("fastTravel", 2, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
+    ar.section("fastTravel", 3, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
         ar.value("nextId", d.fastTravel.nextId);
         ar.value("foughtAt", d.fastTravel.foughtAt);
         ar.list("points", d.fastTravel.points, [&](TravelPoint& p) {
@@ -8769,7 +8769,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.id != kBasePoint && p.id < d.fastTravel.nextId && static_cast<int>(p.kind) <= static_cast<int>(TravelPointKind::Landmark),
                        "the save file has a bad fast travel point");
         });
-        if (ar.sectionVersion() >= 2) {  // 2: the way home at a quest's end
+        if (ar.sectionVersion() >= 3) {  // 3: the way home at a quest's end
             HomeReturn& way = d.fastTravel.way;
             ar.value("wayQuest", way.quest);
             ar.value("wayStep", way.step);

@@ -8,6 +8,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
@@ -457,6 +458,10 @@ TEST_CASE("great temple: the story's sixth chapter, from the old temple outside 
     const Entity dead = templeFriend(*map, CellPos{by.x - 2, by.y, 0});
     templeRun(colony, 2);
     CHECK(well != kNoEntity);
+    PartyMember& follower = map->things().registry().emplace<PartyMember>(well);  // one of the party, told to wait: comes home all the same
+    follower.in = true;
+    follower.order = PartyOrder::Wait;
+    follower.to = by;
     Rng dice(5);
     const DefId gun = templeDefs()->idOf("DamageTypes", "Bullet");
     for (int shot = 0; shot < 200 && !map->things().registry().get<Health>(dead).dead; ++shot) {
@@ -521,6 +526,12 @@ TEST_CASE("great temple: the story's sixth chapter, from the old temple outside 
     CHECK(lying == lyingBefore + 1);
     CHECK(gone == deadBefore + 1);
     CHECK(colony.controlledPawn() == templeHero(colony));
+    int members = 0;
+    for (const auto [e, member] : colony.things().registry().view<const PartyMember>().each()) {
+        const Position& at = colony.things().registry().get<Position>(e);
+        members += member.in && std::hypot(static_cast<float>(member.post.x) - at.x, static_cast<float>(member.post.y) - at.y) < 12.0f ? 1 : 0;  // it waits at home now
+    }
+    CHECK(members == 1);
     // Nobody on top of anybody.
     std::vector<Position> spots;
     for (const auto [e, colonist, pos] : colony.things().registry().view<const Colonist, const Position>().each()) {

@@ -48,5 +48,7 @@ On `mks6fz-next` (27caec79a). sneed's words of that evening; what was built is i
 - No new PC files. Never compiled in Unreal.
 - Tests in the cloud (2027-01-01, on that commit): all 4,195 unit tests, 50 of 50 other ctest runs, 558 tool tests (`test_voices` not run: no scipy here), `uecheck`, `simcheck`,
   `check_lessons`, `check_defs`, the look shaders compile. Not run: the online check (Windows). It merges with `mks6fz-next` bbaf45282 without a clash; not built together.
-- The party system (gd0lpy) brings the party along on its own whenever the main character changes maps. The way home moves everybody in one go before that looks, so
-  nobody is left for it; run `TempleTests` once both are in.
+- **Joined with the party (gd0lpy 0b4912a83) and through it `mks6fz-next` bbaf45282.** Both had made save section `fastTravel` version 2 with different contents, and Git
+  merged that without a word: landmarks are 2, the way home is 3. The way home keeps its own list (everybody there, also who was told to wait or never joined) and uses the
+  party's `partyFree` and `partyArrived`. Cloud, on the joined code: all 4,226 unit tests (`LooseJointTests.cpp:494`, a time limit, failed once while four suites ran together and passed
+  in the second run), 50 of 50 other ctest runs, `uecheck`, `check_lessons`, `check_defs`, `simcheck` on five files. No Windows run, never compiled in Unreal.

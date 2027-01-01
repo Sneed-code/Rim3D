@@ -37,7 +37,7 @@ station at Thalassa and other landmarks"; towns and special locations too; first
 - A map fast travel goes to is kept from then on, also one that developer travel made and would have dropped.
 
 Command `TravelToPointCommand{point}` (the colony sim's, whichever map is viewed). Event `TravelPointFound`. Save section
-`fastTravel` 1; older saves start with only the colony. In the state hash once a place has been found. Code:
+`fastTravel` (2: landmarks, 3: the way home); older saves start with only the colony. In the state hash once a place has been found. Code:
 `FastTravel.h/.cpp`; moving between maps is dev travel's `walkAcross` ([dev-travel.md](dev-travel.md)), which finds the
 character and gets it off its mount with the same code. The old `FastTravelCommand` ([skip-travel.md](skip-travel.md)) is
 something else: a walk on one map with the time it takes; nothing on screen uses it.
@@ -51,7 +51,8 @@ A quest with a step `Return` ends with it (sneed 2027-01-01: "it fades cutscene 
 pawns)"). Five seconds to hear Tamsin out, then the picture goes black; in the dark everybody of the colony on the main character's map and at the
 quest's places is moved: on their feet, down or dead, with own animals and prisoners. The main character arrives where fast travel would put them, the
 others around, the hurt laid down beside. A line says who walked, who was carried and who is dead; then it is light again and the quest is done.
-Riders get off first. Own animals come along, machines stay where they are.
+That is more than the player's party ([party.md](party.md)): those told to wait, and those who
+never joined, come too, so it keeps its own list. Riders get off first. Own animals come along, machines stay where they are.
 
 `FastTravelState::way` (saved), `Sim::homeReturn()`, `FastTravelRules::darkAt(step)`, event `QuestReturn` ("begins", "home", "over"); lengths in
 `WorldTravelRules` (`return...Seconds`). Drawn by `UHomeReturnSubsystem`. Smoke `temple`, phase `temple_home` (dev order `come_home`).
