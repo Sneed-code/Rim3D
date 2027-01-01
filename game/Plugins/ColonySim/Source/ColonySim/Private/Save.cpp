@@ -8473,10 +8473,13 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("headTaken", c.headTaken);
         });
     });
-    ar.section("storyPeople", 1, [&] {
+    ar.section("storyPeople", 2, [&] {
         saveParts(ar, "storyPerson", e, &SaveEntity::storyPerson, [&](StoryPerson& p) {
             ar.text("key", p.key);
             ar.value("talked", p.talked);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("bound", p.bound);
+            }
         });
     });
     ar.section("travellers", 1, [&] {  // guests nobody orders about, and the animal one of them is after (Travellers.h)

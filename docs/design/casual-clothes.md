@@ -28,6 +28,9 @@ Thirteen, made by rules and not modelled: `tools/clothes/cuts.py` has one entry 
 - **One more garment** = an entry in `cuts.py`, one in `assets/makehuman_garments.json`, its sewing in `paint.py`, its name in a
   def's `visual.cuts`. A top that ends above the legwear, and a dress, get no puff at the waist (`PuffWaist`). Legwear must reach at least 12 cm below the crotch: the skin there is not drawn under it.
 
+**Clothes with their own colours**: `PunkTop`, `PunkSkirt`, `PunkVest` (Wren Kessock's outfit in the main story, which the player keeps). Their items have no stuff, so the game doesn't dye them; paint, steel
+studs, pins and tartan are in the picture (`punk` in `paint.py`). The jacket is light armour, since one piece of clothing goes on the chest.
+
 ## The items
 
 `Apparel_Dress`, `Apparel_Skirt` (both `apparel.gender: "Female"`: `wearableBy` refuses them for men), `Apparel_Shorts`,

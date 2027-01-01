@@ -3182,7 +3182,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                            things_->registry().all_of<Thing, Health>(carryCmd->target) &&
                            things_->registry().get<Health>(carryCmd->target).dead &&
                            things_->defs().get(things_->registry().get<Thing>(carryCmd->target).def).flag("race.mechanical");
-        const bool ok = carryCmd->putDown ? pawnCarrier_->putDown(carryCmd->pawn, error)
+        const bool seated = carryCmd->putDown && storySeat(carryCmd->pawn, error);
+        const bool ok = seated            ? true
+                        : carryCmd->putDown ? pawnCarrier_->putDown(carryCmd->pawn, error)
                         : wreck           ? lootCore(carryCmd->pawn, carryCmd->target, error)
                                           : pawnCarrier_->pickUp(carryCmd->pawn, carryCmd->target, error);
         if (!ok) {
@@ -5527,7 +5529,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         if (time_.seconds % 60 == 0) {
             stepQuestPlaces();
         }
-        { SimLap lap(profile_, "quests"); quests_->step(); newcomers_->step(); stepStoryCity(); }
+        { SimLap lap(profile_, "quests"); quests_->step(); newcomers_->step(); stepStoryCity(); stepStoryMission(); }
         { SimLap lap(profile_, "ship"); ship_->step(); starship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }
         { SimLap lap(profile_, "drugs"); drugs_->step(time_.seconds); }
@@ -6440,14 +6442,14 @@ bool Sim::chiefMissing(const std::string& faction) const {
     return !here(*this) && std::none_of(otherMaps_.begin(), otherMaps_.end(), [&](const OtherMap& map) { return here(*map.sim); });
 }
 
-bool Sim::enemyNear(Entity pawn, float metres) const {
+bool Sim::enemyNear(Entity pawn, float metres, bool sameFloor) const {
     const entt::registry& reg = things_->registry();
     const Position at = reg.get<Position>(pawn);
     for (const auto [other, fighter, pos] : reg.view<const Fighter, const Position>().each()) {
         (void)fighter;
         const FactionId side = fighters_->factionOf(other);
         if (side != kPlayerFaction && side != kWildFaction && !fighters_->alliedWithPlayer(side) && !reg.any_of<Visitor, Prisoner>(other) &&
-            !health_->incapacitated(other) && std::hypot(pos.x - at.x, pos.y - at.y) <= metres) {
+            !health_->incapacitated(other) && (!sameFloor || pos.level == at.level) && std::hypot(pos.x - at.x, pos.y - at.y) <= metres) {
             return true;
         }
     }
@@ -7460,6 +7462,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (reg.all_of<PlayerControl>(entity) && view.carryPhase == static_cast<uint8_t>(CarryPhase::Carry)) {
             view.carryBedNear = pawnCarrier_->bedInReach(entity) != kNoEntity;
+            view.carrySeatNear = storyCarBeside(entity) != 0;
         }
         const bool noMind = mindIsPlayersOwn(reg, entity);  // the protagonist: no mood, recreation, beauty or rest need
         if (const Needs* needs = reg.try_get<Needs>(entity)) {
@@ -9038,6 +9041,9 @@ uint64_t Sim::stateHash() const {
         if (const StoryPerson* person = reg.try_get<StoryPerson>(e)) {
             h.add(person->key.data(), person->key.size());
             h.add(person->talked);
+            if (person->bound) {
+                h.add(person->bound);
+            }
         }
         if (const StoryChief* chief = reg.try_get<StoryChief>(e)) {
             h.add(chief->faction.data(), chief->faction.size());

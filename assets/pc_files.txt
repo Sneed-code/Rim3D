@@ -4264,6 +4264,12 @@
 5657823	assets/raw/clothes/SunDress_Normal.png	9qjkqq/clothes-pack.tar.gz
 238958	assets/raw/clothes/WrapDress_BaseColor.jpg	9qjkqq/clothes-pack.tar.gz
 4068839	assets/raw/clothes/WrapDress_Normal.png	9qjkqq/clothes-pack.tar.gz
+516223	assets/raw/clothes/PunkSkirt_BaseColor.jpg	qivse2/punk-clothes.tar.gz
+6249236	assets/raw/clothes/PunkSkirt_Normal.png	qivse2/punk-clothes.tar.gz
+326115	assets/raw/clothes/PunkTop_BaseColor.jpg	qivse2/punk-clothes.tar.gz
+7701420	assets/raw/clothes/PunkTop_Normal.png	qivse2/punk-clothes.tar.gz
+529371	assets/raw/clothes/PunkVest_BaseColor.jpg	qivse2/punk-clothes.tar.gz
+6107579	assets/raw/clothes/PunkVest_Normal.png	qivse2/punk-clothes.tar.gz
 495496	{codex}/FT_A_BigDoor/FT_A_BigDoor.glb	8xpyfd/hh-briefs/pieces
 777380	{codex}/FT_A_BigDoorHead/FT_A_BigDoorHead.glb	8xpyfd/hh-briefs/pieces
 1793828	{codex}/FT_A_Corner/FT_A_Corner.glb	8xpyfd/hh-briefs/pieces

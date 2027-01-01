@@ -482,6 +482,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         growGreen(in, rules, packer, out, seed);
     }
     dressVenues(in, out, seed);
+    raiseOverVenues(in, rules, packer, out, seed);
     for (const DeckSpan& d : in.deckEnds) {
         if (std::find(out.closedRoutes.begin(), out.closedRoutes.end(), d.route) != out.closedRoutes.end()) {
             continue;

@@ -7,7 +7,8 @@ a photographed fabric at that fabric's own size (Poly Haven and ambientCG, CC0, 
 rows of stitches, seams that pucker, waistbands, pockets, belt loops, buttons. New clothes are clean; what makes them real is the
 cloth, the sewing and soft creases. Wear, dirt and tears come from the game.
 
-The game dyes a garment by the picture's light and dark (M_MH_Garment), so a pattern has to be told apart by brightness.
+The clothes of PunkTop, PunkSkirt and PunkVest keep their own colours: their items have no stuff, so the game doesn't dye them.
+The game dyes every other garment by the picture's light and dark (M_MH_Garment), so a pattern has to be told apart by brightness.
 """
 import argparse
 import os
@@ -44,6 +45,9 @@ CLOTH = {
     "crepe": ("crepe", (120, 146, 132), 1.0, .00020, .0011),
     "print": ("linen", (150, 160, 178), .7, .00022, .0012),
     "rib": ("jersey", (162, 146, 128), 1.0, .00018, .0005),
+    "tour": ("jersey", (38, 37, 39), 1.3, .00022, .0012),
+    "tartan": ("twill", (150, 24, 26), 1.0, .00035, .0008),
+    "battle": ("denim", (66, 72, 86), 1.1, .00045, .0012),
     "waffle": ("waffle", (196, 188, 172), 1.1, .00060, .0008),
 }
 
@@ -416,6 +420,9 @@ class Sheet:
         T *= np.clip(1 + (self.H + bend - low) / MM * .22, .55, 1.25)
         T *= 1 + .035 * noise((WORK, WORK), .045 * self.px, self.seed + 11) + .022 * noise((WORK, WORK), .010 * self.px, self.seed + 12)
         c = self.dye[None, None] ** 2.2 * np.clip(T, .12, 2.2)[..., None]
+        if hasattr(self, "plain"):                      # clothes that are never dyed: paint and steel have a colour of their own
+            m = np.maximum(self.plain, self.metal)[..., None]
+            c = c * (1 - m) + m * np.array([.40, .385, .35], np.float32) * np.clip(T, .05, 2.2)[..., None]
         if cloth == "denim":                            # the white threads across: worn seams and high spots are paler, not only lighter
             pale = np.clip((T - 1) * .9, 0, .5)[..., None]
             c = c * (1 - pale) + pale * np.array([.62, .68, .74]) * T[..., None]
@@ -712,6 +719,197 @@ def sew(s):
         on = s.on(0) | s.on(1)
         s.H += np.where(on, np.sign(rib) * np.abs(rib) ** .6 * .42 * MM, 0).astype(np.float32)
         s.tone *= np.where(on, 1 + .13 * rib, 1).astype(np.float32)
+
+
+    elif n.startswith("Punk"):
+        punk(s)
+
+
+def spot(s, part, piece, pts):
+    """A filled shape (metres on a piece) as 0..1 on the sheet."""
+    m = np.zeros((WORK, WORK), np.uint8)
+    cv2.fillPoly(m, [np.round(s.at(part, piece, pts) * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
+    return m.astype(np.float32) / 255
+
+
+def brushed(s, mask, tone, high=.10 * MM, worn=.35, seed=0):
+    """Paint on cloth: it lies on the threads, thin in places and cracked where the cloth bends."""
+    thin = noise((WORK, WORK), .012 * s.px, s.seed + 31 + seed) + .8 * noise((WORK, WORK), .0022 * s.px, s.seed + 32 + seed)
+    m = mask * np.clip(1.25 - worn * np.clip(thin + .6, 0, 3), 0, 1)
+    s.tone = (s.tone * (1 - m) + tone * m).astype(np.float32)
+    s.plain = np.maximum(s.plain, m).astype(np.float32)
+    s.H += (m * high).astype(np.float32)
+
+
+def emblem(s, part, piece, mid, size, tone, seed=0):
+    """The band's sign, ours: a planet broken in two with a bolt through it, and its rays."""
+    x, y = mid
+    turn = np.linspace(0, 2 * np.pi, 72)
+    disc = spot(s, part, piece, np.stack([x + np.cos(turn) * size * .62, y + np.sin(turn) * size * .62], 1))
+    bolt = np.array([(.16, 1.0), (-.26, .06), (-.02, .10), (-.20, -1.0), (.28, .12), (.04, .08)]) * size + [x, y]
+    grown = np.array([(.24, 1.1), (-.40, -.02), (-.14, .00), (-.32, -1.1), (.42, .20), (.17, .18)]) * size + [x, y]
+    ring = np.zeros_like(disc)
+    for k in range(18):
+        a = k * np.pi / 9 + .09
+        far = .98 if k % 2 else .84
+        ring = np.maximum(ring, spot(s, part, piece, [(x + np.cos(a + w) * size * r, y + np.sin(a + w) * size * r) for w, r in ((-.055, .70), (.055, .70), (.015, far), (-.015, far))]))
+    craters = np.zeros_like(disc)
+    for cx, cy, r in ((-.33, .24, .11), (.34, -.20, .14), (-.28, -.24, .07), (.28, .34, .06)):
+        craters = np.maximum(craters, spot(s, part, piece, np.stack([x + (cx + np.cos(turn) * r) * size, y + (cy + np.sin(turn) * r) * size], 1)))
+    m = np.maximum(np.maximum(disc * (1 - craters), ring) * (1 - spot(s, part, piece, grown)), spot(s, part, piece, bolt))
+    brushed(s, m, tone, seed=seed)
+
+
+def lettering(s, part, piece, mid, text, high, tone, tilt=0.0, seed=0):
+    """Words by hand with a broad brush."""
+    font, k = cv2.FONT_HERSHEY_DUPLEX, 8
+    (w, h), low = cv2.getTextSize(text, font, 4, k + 10)
+    pad = 60
+    img = np.zeros((h + low + 2 * pad, w + 2 * pad), np.uint8)
+    cv2.putText(img, text, (pad, pad + h), font, 4, 255, k + 10, cv2.LINE_AA)
+    size = high / h * s.px
+    c = s.at(part, piece, [mid])[0]
+    a, b = np.cos(tilt) * size, np.sin(tilt) * size
+    M = np.array([[a, b, 0], [b, -a, 0]])     # rows run up on the sheet
+    M[:, 2] = c - M[:, :2] @ np.array([img.shape[1] / 2, img.shape[0] / 2])
+    m = cv2.warpAffine(img, M, (WORK, WORK), flags=cv2.INTER_AREA).astype(np.float32) / 255
+    brushed(s, m, tone, seed=seed)
+
+
+def stud(s, part, piece, at, wide=8 * MM, points=4):
+    """A steel stud pressed through the cloth: a little pyramid (or a cone) with a bright and a dark side."""
+    c = s.at(part, piece, [at])[0]
+    r = wide / 2 * s.px
+    k = int(r * 2) + 2
+    x0, y0 = int(c[0]) - k, int(c[1]) - k
+    q = slice(y0, y0 + 2 * k), slice(x0, x0 + 2 * k)
+    ys, xs = (np.mgrid[y0:y0 + 2 * k, x0:x0 + 2 * k] + .5)
+    dx, dy = (xs - c[0]) / r, (ys - c[1]) / r
+    d = np.maximum(np.abs(dx), np.abs(dy)) if points == 4 else np.hypot(dx, dy)
+    disc = np.clip((1 - d) * r + .5, 0, 1)
+    s.tone[q] *= 1 - .55 * np.clip(1.4 - d, 0, 1) * (1 - disc)
+    s.H[q] = s.H[q] * (1 - disc) + disc * (np.median(s.H[q]) + .4 * MM + np.clip(1 - d, 0, .85) * 2.6 * MM)
+    s.tone[q] = s.tone[q] * (1 - disc) + disc * (1.55 + .25 * dy - .15 * dx)
+    s.metal[q] = np.maximum(s.metal[q], disc)
+
+
+def pin(s, part, piece, a, b):
+    """A safety pin from a to b: two wires, a coil at one end and a cap at the other."""
+    a, b = np.array(a, float), np.array(b, float)
+    way = (b - a) / np.linalg.norm(b - a)
+    off = np.array([-way[1], way[0]]) * 2.2 * MM
+    m = np.zeros((WORK, WORK), np.uint8)
+    wire = max(int(.9 * MM * s.px), 1)
+    for p, q in ((a + off, b + off), (a - off, b - off)):
+        cv2.line(m, *(tuple(np.round(v * 16).astype(int).tolist()) for v in s.at(part, piece, [p, q])), 255, wire, cv2.LINE_AA, 4)
+    cv2.circle(m, tuple(np.round(s.at(part, piece, [a])[0] * 16).astype(int).tolist()), int(2.4 * MM * s.px * 16), 255, wire, cv2.LINE_AA, 4)
+    cap = s.at(part, piece, [b + off * 1.4 - way * 4 * MM, b + off * 1.4 + way * 3 * MM, b - off * 1.4 + way * 3 * MM, b - off * 1.4 - way * 4 * MM])
+    cv2.fillPoly(m, [np.round(cap * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
+    m = m.astype(np.float32) / 255
+    under_ = cv2.GaussianBlur(m, (0, 0), 1.2 * MM * s.px)
+    s.tone = (s.tone * (1 - .5 * under_) * (1 - m) + 1.75 * m).astype(np.float32)
+    s.H += cv2.GaussianBlur(m, (0, 0), .4 * MM * s.px) * 1.0 * MM
+    s.metal = np.maximum(s.metal, m)
+
+
+def frayed(s, where, long_=7 * MM, tone=1.5):
+    """An edge torn and never sewn: pale threads hang loose along it."""
+    e = s.f["edge"]
+    strand = noise((WORK, WORK), .0011 * s.px, s.seed + 41) + .6 * noise((WORK, WORK), .004 * s.px, s.seed + 42)
+    m = np.where(where, np.clip(1 - e / (long_ * np.clip(.7 + .45 * strand, .15, 1.6)), 0, 1), 0)
+    s.tone = (s.tone * (1 + (tone - 1) * np.clip(m * (1 + .5 * strand), 0, 1))).astype(np.float32)
+    s.H += (m * strand * .22 * MM).astype(np.float32)
+
+
+def punk(s):
+    n, J = s.name, s.J
+    sh = J["upperarm_l"][2]
+    s.plain = np.zeros((WORK, WORK), np.float32)
+    if n == "PunkTop":
+        on = s.on(0)
+        frayed(s, on, 5 * MM, 1.3)
+        s.seams(on)
+        emblem(s, 0, 0, (0, 1.098), .078, 1.95)
+        lettering(s, 0, 0, (0, 1.000 + .012), "COLD SLEEPERS", .0115, 1.95, seed=2)
+        for k, (x, z) in enumerate(((-.112, 1.045), (.100, 1.150))):   # two tears, each held by its pins
+            line = s.path(0, 0, [(x - .016, z + .024), (x + .002, z + .002), (x + .014, z - .026)])
+            s.seam_line(line, deep=1.0 * MM)
+            for t in (.014, -.004, -.020)[:3 - k]:
+                pin(s, 0, 0, (x - .012 - t * .3, z + t - .002), (x + .014 - t * .3, z + t + .003))
+        for q in range(4):
+            lettering(s, 0, 1, (0, 1.155 - q * .027), ("KYRENE", "THALASSA", "BASK", "NO RETURNS")[q], .0125, 1.75, seed=5 + q)
+    elif n == "PunkSkirt":
+        spec = s.cut["parts"][0]
+        width = next(b for b in s.boxes if b[0] == 0)
+        width = float(width[4][0] - width[3][0])
+        on = s.on(0)
+        u, v = s.f["u"], s.f["v"]
+        set_ = width / 11 / 1.0                         # the check runs on round the waist without a break
+        def bands(a):
+            a = (a / set_) % 1.0
+            wide = np.clip((.17 - np.abs(a - .5)) * set_ * s.px + .5, 0, 1) - np.clip((.035 - np.abs(a - .5)) * set_ * s.px + .5, 0, 1)
+            thin = np.clip((.014 - np.abs(a - .06)) * set_ * s.px + .5, 0, 1)
+            pale = np.clip((.010 - np.abs(a - .94)) * set_ * s.px + .5, 0, 1)
+            return wide, thin, pale
+        t = np.full_like(s.tone, 1.0)
+        rib = .5 + .5 * np.sin((u + v) * 2 * np.pi / (1.6 * MM))  # twill: across and down lie over each other by turns
+        for (wide, thin, pale), over in ((bands(u), rib), (bands(v), 1 - rib)):
+            over = .55 + .45 * over
+            t = t * (1 - .72 * wide * over) * (1 - .55 * thin * over)
+            t = t + pale * over * (1.9 - t)
+            s.plain = np.where(on, np.maximum(s.plain, pale * over), s.plain).astype(np.float32)
+        s.tone = np.where(on, s.tone * t, s.tone).astype(np.float32)
+        s.hem(on & (v > spec["top"] - .07), spec["band"], (1.6,), high=.9 * MM)
+        s.hem(on & (v < spec["hem"] + .05), .022, (1.6,))
+        belt = on & (v > spec["top"] - spec["band"])
+        s.tone = np.where(belt, .075, s.tone).astype(np.float32)    # the band is black
+        s.plain = np.where(belt, 1, s.plain).astype(np.float32)
+        ph = (u / width * spec["pleats"]) % 1.0
+        below = on & (v < spec["top"] - spec["band"])
+        for at, deep in ((0.0, .30), (.74, .22)):
+            d = np.abs((ph - at + .5) % 1 - .5) * width / spec["pleats"]
+            s.tone *= np.where(below, 1 - deep * np.exp(-(d / (2.2 * MM)) ** 2), 1).astype(np.float32)
+            s.H += np.where(below, np.exp(-(d / (1.3 * MM)) ** 2) * (.5 if at else -.6) * MM, 0).astype(np.float32)
+        for k in range(int(width / .0165)):
+            for row in (.012, .028):
+                stud(s, 0, 0, ((k + .5) * .0165 - width / 2, spec["top"] - row), 8.5 * MM)
+        s.seam_line(s.path(0, 0, [(width / 4, spec["top"] - spec["band"]), (width / 4, spec["top"] - .16)]), rows=(5.0, -5.0), deep=.9 * MM)
+        lining(s, 1)
+    else:
+        on = s.on(0)
+        z, x = s.f["z"], np.abs(s.f["x"])
+        front = on & (s.f["y"] < J["upperarm_l"][1])
+        arm = on & (x > J["upperarm_l"][0] * .62) & (z > .99) & (z < sh + .060)
+        placket = front & (x < .075) & (z > .97) & (z < sh + .02)
+        low = on & ~arm & ~placket & (z < .965 + .050)
+        neck_ = on & ~arm & ~placket & ~low
+        s.hem(low, .034, (1.6, 31.0), high=.9 * MM, tone=1.35)
+        s.hem(placket, .026, (1.6, 23.0), high=.9 * MM, tone=1.35)
+        s.hem(neck_, .016, (1.6,), high=1.1 * MM, tone=1.35)
+        frayed(s, arm, 11 * MM, 1.9)
+        s.seams(on, rows=(1.8, 7.0), tone=1.35)
+        for k in (1, -1):                               # yoke, pocket and its flap, a seam down to the hem
+            s.seam_line(s.path(0, 0, [(k * .060, 1.178), (k * .100, 1.172), (k * .145, 1.165)]), rows=(1.8, 6.5), tone=1.35, side=-k)
+            s.seam_line(s.path(0, 0, [(k * .118, 1.085), (k * .108, 1.00)]), rows=(1.8, -1.8), tone=1.35)
+            s.patch(0, 0, [(k * .082, 1.150), (k * .132, 1.150), (k * .132, 1.098), (k * .107, 1.086), (k * .082, 1.098)], rows=(1.6, 5.5), tone=1.35)
+            s.patch(0, 0, [(k * .079, 1.158), (k * .135, 1.158), (k * .135, 1.138), (k * .107, 1.128), (k * .079, 1.138)], rows=(1.6,), tone=1.35, shade=.96)
+            s.button(0, 0, (k * .107, 1.136), 12 * MM, metal=True)
+        for q in range(5):
+            s.button(0, 0, (np.interp(1.165 - q * .043, (.965, 1.20), (.062, .046)) + .014, 1.165 - q * .043), 14 * MM, metal=True)
+        for k in (1, -1):                               # studs on the shoulders, in rows
+            for row in range(3):
+                for c in range(4):
+                    stud(s, 0, 0, (k * (.092 + c * .0135), sh + .012 + row * .0135 - c * .002), 9 * MM, points=4 if row != 1 else 1)
+        s.patch(0, 1, [(-.092, 1.160), (.092, 1.160), (.080, 1.005), (-.080, 1.005)], high=.5 * MM, rows=(), shade=.50)
+        edge = s.path(0, 1, [(-.092, 1.160), (.092, 1.160)]), s.path(0, 1, [(.092, 1.160), (.080, 1.005)]), s.path(0, 1, [(.080, 1.005), (-.080, 1.005)]), s.path(0, 1, [(-.080, 1.005), (-.092, 1.160)])
+        for line in edge:                               # sewn on by hand with thick thread
+            s.stitches(line, long_=6 * MM, gap=4 * MM, thick=1.3 * MM, tone=2.1)
+        emblem(s, 0, 1, (0, 1.090), .060, 1.95)
+        lettering(s, 0, 1, (0, 1.018), "FUCK THE CROWN", .0120, 1.9, seed=3)
+        lettering(s, 0, 0, (-.105, 1.050), "NO GODS", .0100, 1.7, tilt=.16, seed=8)
+        s.patch(0, 0, [(.086, 1.070), (.128, 1.066), (.126, 1.030), (.084, 1.034)], high=.5 * MM, rows=(1.2,), tone=1.9, shade=1.45)
+        lettering(s, 0, 0, (.106, 1.050), "213", .0130, 1.8, tilt=-.08, seed=9)
+        pin(s, 0, 0, (.090, 1.060), (.116, 1.072))
 
 
 def skirt_edges(s, i, deep, belt=True):

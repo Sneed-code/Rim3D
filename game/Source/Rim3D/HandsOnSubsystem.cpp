@@ -742,7 +742,7 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 			}
 			else
 			{
-				HandsText(FString::Printf(TEXT("Carrying %s    %s: %s"), *Name, *PutKey, Me->carryBedNear ? TEXT("put in the bed") : TEXT("set down")));
+				HandsText(FString::Printf(TEXT("Carrying %s    %s: %s"), *Name, *PutKey, Me->carrySeatNear ? TEXT("put in the car") : Me->carryBedNear ? TEXT("put in the bed") : TEXT("set down")));
 			}
 			Bottom = ImGui::GetWindowPos().y - Gap;
 		}

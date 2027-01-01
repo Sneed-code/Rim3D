@@ -494,6 +494,7 @@ struct ThingView {
     float executionSeconds = 0.0f;  // ...and how far it has got
     bool executionDone = false;
     bool carryBedNear = false;
+    bool carrySeatNear = false;  // a prisoner of the story on the back, and a car beside that takes them
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;
     // Pawns with a body (docs/design/wounds.md): their wounds and lost parts that show on the skin, `woundCount` from

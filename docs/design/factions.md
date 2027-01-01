@@ -29,6 +29,7 @@ raid's budget one of them takes). `tactics` 0 just comes at you, 1 uses memory a
 | Fray Compact (`FrayCompact`) | industrial | 10 | guns, but untrained militia with poor ones; cheap, so many |
 | The Seven Shores (`SevenShores`, Thalassa's people) | modern | 0 | solid professionals |
 | The Concord (`Concord`) | spacer, the only one | 0 | the best there is |
+| The Regency (`Regency`), secret | spacer | -100 for good | only in the main story's seventh chapter; an offshoot of the broken old empire, no towns, no raids |
 | Survivors (`Survivors`) | mixed per colony | none | 4 to 16 people like the player's |
 | Savage clan (`ClanSavage`) | tribal | war | many, unskilled, no plan at all |
 | Fierce clan (`ClanFierce`) | tribal | war | few masters with excellent weapons; as dangerous as gunmen, and clever |

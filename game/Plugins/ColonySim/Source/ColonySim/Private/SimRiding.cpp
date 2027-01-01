@@ -111,6 +111,7 @@ void Sim::applyRideCommand(const RideCommand& command, uint64_t id) {
     }
     switch (command.action) {
         case RideAction::Mount:
+            (void)storySeat(command.pawn, error);  // the prisoner first, then the wheel
             ok = riding_->orderMount(command.pawn, command.mount, command.craft, command.seat, error);
             if (ok && riding_->of(command.pawn) != nullptr) {
                 coverTaker_->leave(command.pawn);

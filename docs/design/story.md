@@ -26,7 +26,7 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | 4 | `Story_Stranger` "somebody who knows the ship" | ask Tamsin who might know (topic `radio`); call from the radio in the wreck; 8 to 20 hours later somebody answers; have nine people; get to the village of Bask within three days, or it comes to you; kill Marl Longnoon; take the head; answer the call (scene `TheChip`) | the head becomes the chip; effort 3 |
 | 5 | `Story_ColdDeck` | travel one tile to the rear half, there and back in a day (Remnant guards); read two records | effort 3, 20 XP |
 | 6 | `Story_OpenEye` | the old temple nearby, through its bronze door into the great temple: two seals, the tombs, the old Onlooker, the white room under it all; a hand in the mould; insectoids out of the floor; download the mould's data; home with everybody ([great-temple.md](great-temple.md)) | effort 4 |
-| 7 | `Story_Signature` "the count of Thalassa" | some hours after the temple the voice calls: the records carry an imperial seal; go to the Palatine in Thalassa alone; one of four ways past a queue of eleven months; be searched; show the Count the records; answer her; leave | she gives the tally sheet of case 213 (`TallySheet213`) and names the steamer *Courtesy*, taking on ice at Kyrene; she has to report by first light; effort 2 |
+| 7 | `Story_Signature` "the count of Thalassa" | some hours after the temple the voice calls: the records carry an imperial seal; go to the Palatine in Thalassa alone; the Count's price for her help is a job, alone and hard: a tower full of somebody else's guards, one woman out of it on one's back, the hunted drive home ("The mission" below) | the Count answers for the seal |
 | 8 | not built | the *Courtesy* at Kyrene, or the listening post; off world | BACKLOG.md |
 
 The Vigil comes in bigger numbers each time: scouts, a capture squad, several squads, a siege, an army. It is a faction that
@@ -137,17 +137,33 @@ a chapter finished out there pays its XP to the main character wherever she is.
   part in a fight (`StoryPerson`). F speaks to them from 3.4 m, over a counter. Only the one the step is about answers.
 - **What they say** is a talk scene that films itself ([scenes.md](scenes.md) "Talks"): `scene` on a `Talk` step or on an option. If it can't be played now (an enemy near), the same words
   from `logs` are heard instead. The words are written once, in `StoryLogs/Thalassa.json`; `tools/story/talks.py` makes the scenes of them, with the moods in `tools/story/thalassa_moods.json`.
-- **Chapter 7's people**: Registrar Lionel Hobday at the counter, Nan Prosser number 3,902 on the bench, Davey Skeel of the city morgue at the docks, Sergeant Bren Malpas at the door,
-  and the Count, **Thekla Drummond**, 61, a vassal of the Concord. At 22 she stamped case 213 through because the man before her had refused and was gone.
-- **Four ways in**: wait the night on the bench; 400 silver for the roof fund (from the colony's stores); find Nan Prosser's husband in the morgue and get her place; or show the seal,
-  which goes in "the other book". All meet again at the sergeant.
-- **Nobody says who was in the crate.** The Count sees it when she moves the lamp, and keeps it to herself. Later chapters may use which way was taken (`QuestSystem::note`, the
-  choice stays in the quest's `errand.words`) and what she was told (`answer`).
+- **Chapter 7's people**: Registrar Lionel Hobday at the counter, Sergeant Bren Malpas at the door, the Count, **Thekla Drummond**, 61, a vassal of the Concord, her driver Ossie Tench at the
+  kerb, and **Wren Kessock**, 26, who works for the Count and sells her papers to the Regency.
+- **Nobody says who was in the crate.** The Count sees it and keeps it to herself.
 - **Company** (`company`): armed company is taken for an attack. With anybody of the colony within `withM` of the main character next to or in the city the player is told once; still
   there `graceSeconds` later inside it, the guards of that district shoot. It costs **no reputation**, but `perKill` (-1) for each of theirs who dies. It ends `quietSeconds` after
   they are gone, and then she can carry on. Only while this chapter runs, and never for a caravan without her. `Sim::companyWarning(tile)` is the same words for whoever travels fast.
 - On screen: the question and its answers stand low in the middle while she is before whoever asks; the wheel or the arrow keys pick, F answers. The overseer's quest window has them too.
 - Tests: `ThalassaTests.cpp`.
+
+## The mission (sneed 2027-01-01)
+
+"its a solo mission in the city ... a combat mission (by yourself) against alot of forces, its a gear / level etc check and its difficult." `StoryMission.cpp`, `RideFit.cpp`; the block `mission` of the
+chapter's def holds every number and place. Steps: `tower`, `find`, `seize`, `carry`, `drive`, `verdict`. Checkpoints before the tower, after the capture, before the chase.
+
+- **The tower** is Regency House in the Lanterns: four real storeys (`data/blueprints/story/FT_RegencyTower.json`, written by `tools/story/tower.py`) with 46 storeys of the city's kind above it (`over` at a
+  venue, [city-rooms.md](city-rooms.md) "Whole buildings"). 25 guards at ease on four floors, posted once (`SiteSystem::postGuard`); they wake like any site's guards.
+- **Seize**: F at her when nobody of theirs is in the room. She is tied (hediff `StoryBound`: awake, can't get up) and searched: her clothes go into the player's bag, hers to keep. She looks as any stripped
+  prisoner does; the camera's rules are those of every talk.
+- **Carry**: on the back like anybody who is down. Three waves come for her through the front door: after a while, and when the player is down in the street.
+- **The car** (`Vehicle_Getaway`) stands at the kerb from the first. Getting in, or putting her down beside it, seats her first (`storySeat`); thrown out of it she lies tied again. No fast travel with her.
+- **The chase**: cars and motorcycles of theirs on every tile of the way but the Count's, at most three at once and nine in all, only from streets that lead to her. Whoever stays at the wheel takes a way that
+  the machine fits through (`rideFitting`), which every raider who stays in a vehicle now does too.
+- **Deliver**: stopped within 30 m of the Count's door with her, nobody of theirs near: both get out and the scene at the kerb plays; then `bring` stands the player before the Count, where the prisoner kneels.
+- **The Regency** (secret faction): what is left of one branch of the old empire. Only a name and hints so far; the narrator never sends it.
+- In a world whose tiles aren't joined there is no road between the districts: going to the Palatine counts as having driven her.
+- Draft words: a log or line with `"draft": true` or "DRAFT:" keeps its chapter `held`; `check_defs.py` fails otherwise.
+- Tests: `ThalassaTests.cpp` (the whole mission; the drive over four tiles of the joined city).
 
 ## On screen
 

@@ -709,7 +709,8 @@ TEST_CASE("story: every chapter's data holds together") {
             const std::string goal = def.text((base + "goal").c_str());
             const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage" || goal == "People" || goal == "Ask" ||
                                  goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene" ||
-                                 goal == "Visit" || goal == "Talk" || goal == "Choose" || goal == "Leave" || goal == "Return";  // needs no place of its own
+                                 goal == "Visit" || goal == "Talk" || goal == "Choose" || goal == "Leave" || goal == "Return" ||
+                                 goal == "Seize" || goal == "Carry" || goal == "Deliver";  // needs no place of its own
             CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear" || goal == "Use" || goal == "Fight"));
             const std::string site = def.text((base + "site").c_str());
             bool known = site.empty() && counted;
@@ -737,6 +738,14 @@ TEST_CASE("story: every chapter's data holds together") {
                 CHECK(def.integer((base + "fight.holes").c_str(), 0) >= 1);
                 CHECK(storyDefs()->find("Rifts", def.text((base + "fight.rift").c_str())) != nullptr);
                 CHECK(storyDefs()->find("Factions", def.text((base + "fight.side").c_str())) != nullptr);
+            }
+            if (goal == "Seize" || goal == "Carry" || goal == "Deliver") {  // somebody brought out of a building: the chapter's `mission` says how
+                const std::string key = goal == "Seize" ? "mission.seize" : goal == "Carry" ? "mission.carry" : "mission.deliver";
+                CHECK(def.text(key.c_str()) == def.text((base + "id").c_str()));
+                CHECK(def.text("mission.prisoner") == who);
+                CHECK(storyDefs()->find("Factions", def.text("mission.faction").c_str()) != nullptr);
+                CHECK(storyDefs()->find("Things", def.text("mission.car.thing").c_str()) != nullptr);
+                CHECK(def.count("mission.guards") > 0);
             }
             if (def.flag((base + "checkpoint").c_str())) {
                 CHECK_FALSE(def.text((base + "checkpointText").c_str()).empty());

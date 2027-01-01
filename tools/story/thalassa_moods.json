@@ -1,17 +1,8 @@
 {
   "Call_Stranger_5": {"scene": "TheSeal", "moods": "sssllsusy"},
-  "Thalassa_Clerk": {"them": "Registrar Hobday", "moods": "pppwpcsyy"},
-  "Thalassa_Waited": {"them": "Registrar Hobday", "moods": "wps"},
-  "Thalassa_Bribed": {"them": "Registrar Hobday", "moods": "hwp"},
-  "Thalassa_Sealed": {"them": "Registrar Hobday", "moods": "uyyysf"},
-  "Thalassa_Nan": {"them": "Nan Prosser", "moods": "lwpdaswyg"},
-  "Thalassa_Morgue": {"them": "Skeel", "moods": "rypuaafyud"},
-  "Thalassa_NanPaid": {"them": "Nan Prosser", "moods": "hcdds"},
-  "Thalassa_Search": {"them": "Sergeant Malpas", "moods": "lsrpsw"},
-  "Thalassa_Count_1": {"them": "Thekla Drummond", "moods": "llcpylsuwslsu"},
-  "Thalassa_Truth": {"them": "Thekla Drummond", "moods": "ysrsw"},
-  "Thalassa_Lie": {"them": "Thekla Drummond", "moods": "pals"},
-  "Thalassa_First": {"them": "Thekla Drummond", "moods": "lalws"},
-  "Thalassa_Count_2": {"them": "Thekla Drummond", "moods": "ruyppslysddcyspgalspssswc"},
-  "Thalassa_Leaving": {"them": "Sergeant Malpas", "moods": "wp"}
+  "Thalassa_Clerk": {"them": "Registrar Hobday", "moods": "pgpy", "answers": "lsly"},
+  "Thalassa_Briefing": {"them": {"Thekla Drummond": "count", "Sergeant Malpas": "malpas"}, "moods": "rpgssgslpws", "answers": "cylrsscylus"},
+  "Thalassa_Wren": {"them": "Wren Kessock", "moods": "rglghal", "enemiesM": 8, "answers": "slslyul"},
+  "Thalassa_Arrival": {"them": {"Guard Tench": "tench", "Wren Kessock": "wren"}, "moods": "rahawa", "answers": "slslas"},
+  "Thalassa_Verdict": {"them": {"Thekla Drummond": "count", "Wren Kessock": "captive", "Sergeant Malpas": "malpas"}, "moods": "apapssfgfslaalgps", "answers": "lalarffalfflffasu"}
 }

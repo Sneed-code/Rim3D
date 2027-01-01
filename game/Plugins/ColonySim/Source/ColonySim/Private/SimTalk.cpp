@@ -76,7 +76,8 @@ bool Sim::startTalkHere(const std::string& scene, Entity player, std::vector<Ent
         error = "you are in no state for it";
         return false;
     }
-    if (enemyNear(player, kTalkEnemiesM)) {
+    // `enemiesM`: a talk in the middle of a fight, with a door between; what goes on upstairs doesn't count for it.
+    if (enemyNear(player, static_cast<float>(def->number("talk.enemiesM", kTalkEnemiesM)), def->has("talk.enemiesM"))) {
         error = "not with enemies this close";
         return false;
     }
