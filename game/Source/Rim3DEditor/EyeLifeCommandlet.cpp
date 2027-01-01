@@ -320,7 +320,7 @@ namespace
 			"float2 at = float2(UV.x, (band + min(reach, 0.995)) / 3.0); float2 k = float2(1.0, -1.0 / max(Long, 0.2));\n"
 			"float4 hair = LashTex.SampleGrad(LashTexSampler, at, ddx(UV) * k, ddy(UV) * k);\n"
 			// Further off a hair is thinner than a pixel: what it covers is drawn a little stronger, so lashes don't fade away.
-			"float wide = max(length(ddx(UV)), length(ddy(UV))) * 2048.0; OutCover = reach < 1.0 ? saturate(hair.a * lerp(1.0, 1.9, saturate((wide - 1.0) / 6.0))) : 0.0;\n"
+			"float wide = max(length(ddx(UV)), length(ddy(UV))) * 2048.0; OutCover = reach < 1.0 ? saturate(hair.a * lerp(1.0, 1.2, saturate((wide - 1.0) / 6.0))) : 0.0;\n"
 			"return Tint * lerp(0.6, 1.1, hair.r);\n");
 		Look->PostEditChange();
 		auto* Rough = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -800, 300));

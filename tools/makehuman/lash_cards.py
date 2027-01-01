@@ -19,7 +19,7 @@ ALONG, ACROSS = 30, 8
 W, H = 2048, 1536           # the picture; each band a third of its height
 MM = 0.001
 # Each band: which lid, how far it reaches (mm) at the longest place, how it leaves the lid and where it ends (degrees over straight ahead), hairs
-BANDS = [dict(up=True, reach=9.0, start=-14, end=66, hairs=96, seed=3), dict(up=True, reach=7.8, start=6, end=52, hairs=74, seed=8), dict(up=False, reach=4.4, start=6, end=-48, hairs=52, seed=5)]
+BANDS = [dict(up=True, reach=9.0, start=-14, end=66, hairs=84, seed=3), dict(up=True, reach=7.8, start=6, end=52, hairs=60, seed=8), dict(up=False, reach=4.4, start=6, end=-48, hairs=52, seed=5)]
 
 
 def long(t, up):
@@ -71,12 +71,12 @@ def picture():
         bundle = np.cumsum(rng.random(n) < 0.48)
         to = np.array([root[bundle == j].mean() + rng.normal(0, 0.004) for j in bundle])       # the tips of a bundle lean together
         for i in np.argsort(rng.random(n)):
-            reach = rng.uniform(0.66, 0.97) * (0.55 if rng.random() < 0.10 else 1)
-            pull = rng.uniform(0.35, 0.80)
+            reach = (rng.uniform(0.74, 0.97) if rng.random() < 0.62 else rng.uniform(0.42, 0.74)) * (0.6 if rng.random() < 0.10 else 1)   # long ones with shorter ones between
+            pull = rng.uniform(0.45, 0.95)
             s = np.linspace(0, 1, 26)
             x = root[i] + (to[i] - root[i]) * pull * s ** 1.4 + rng.normal(0, 0.004) * s ** 2
             y = 0.012 + reach * s
-            wide = (8.2 if b["up"] else 5.6) * rng.uniform(0.8, 1.15) * (1 - s ** 1.6 * 0.86) * big
+            wide = (7.0 if b["up"] else 5.2) * rng.uniform(0.8, 1.15) * (1 - s ** 1.6 * 0.86) * big
             shade = rng.uniform(0.55, 1.0)
             q = np.stack([x * W * big, y * k3 * big], 1)
             for a in range(25):

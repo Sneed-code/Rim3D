@@ -96,6 +96,16 @@ float lips = 0.0, sheen = 0.0;
       float3 here = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 4).rgb;
       Base *= lerp(1.0, clamp(clear / max(here, 0.001), 1.0, 2.5), heal * 0.8);
     }
+    // And under the inner corner, where the scan's own lid line landed on the cheek as a brown smudge. The cheek below sets the tone.
+    float2 inner = (float2(UV.x, face.y * 0.1500 + 0.5166) - float2(0.8515, 0.5400)) / float2(0.0062, 0.0115);
+    float mend = saturate(1.25 - dot(inner, inner) * 1.25);
+    [branch] if (mend > 0.0)
+    {
+      float2 cheek = float2(0.8690, UV.y < 0.5166 ? 0.4862 : 0.5470);
+      float3 clear = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, cheek, 6).rgb;
+      float3 here = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 3).rgb;
+      Base *= lerp(1.0, clamp(clear * 0.94 / max(here, 0.001), 1.0, 2.5), mend * 0.8);
+    }
     float4 paint = Texture2DSampleGrad(MakeupMap, View.MaterialTextureBilinearClampedSampler, face, DX / 0.1500, DY / 0.1500);
     // Powder lets the skin through; pencil and lipstick cover it.
     Base = lerp(Base, lerp(ShadowColour.rgb, Base * ShadowColour.rgb * 2.0, 0.35), paint.r * ShadowColour.a * 0.85);
