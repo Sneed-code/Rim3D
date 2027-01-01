@@ -38,9 +38,15 @@ TEST_CASE("film: every scene in the data can be played: lines fit, are readable,
         ++scenes;
         const Def& def = filmDefs().get(id);
         const Film film = readFilm(def);
-        // A talk has no shots of its own: they are made on the spot (TalkSceneTests), so its words and people are looked at here.
-        const bool talk = !def.keys("talk").empty();
-        for (const std::string& problem : talk ? talkProblems(film, readTalk(def), readTalkRules(filmDefs())) : filmProblems(film)) {
+        std::vector<std::string> wrong;
+        if (hasTalk(def)) {  // its shots are made when it is played; any of its own are there for a line to ask for
+            wrong = talkProblems(film, readTalk(def), readTalkRules(filmDefs()));
+        }
+        if (!hasTalk(def) || !film.shots.empty()) {
+            const std::vector<std::string> shots = filmProblems(film);
+            wrong.insert(wrong.end(), shots.begin(), shots.end());
+        }
+        for (const std::string& problem : wrong) {
             INFO(film.name << ", " << problem);
             CHECK(false);
         }
