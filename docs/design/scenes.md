@@ -51,6 +51,71 @@ until that one says otherwise.
 
 The camera is kept out of the walls and the scene's `solids` by itself, and small furniture in its way is hidden for the shot.
 
+## Talks: scenes that film themselves
+
+A scene where people talk needs no shots. Write who stands there and what they say; the game picks the cameras, checks that nothing is in the way,
+moves people to a clear spot if it must, and has them look, gesture and make faces by the mood of the line. `data/defs/Scenes/TalkTrial.json` is a whole one.
+
+```json
+{
+  "defName": "TheLandlady", "source": "ours", "label": "the landlady", "loose": true,
+  "speakers": { "you": {"name": "You"}, "them": {"name": "Oda"}, "radio": {"name": "Radio", "machine": true} },
+  "talk": {
+    "people": ["you", "them"],
+    "enter": true,
+    "lines": [
+      {"who": "them", "text": "You came. Nobody else did.", "mood": "warm", "answer": "curious"},
+      {"who": "radio", "text": "Two minutes.", "answer": "uneasy"}
+    ]
+  }
+}
+```
+
+`people`: who stands there, the player's character first; she never speaks. A speaker who isn't in `people` is only heard (a radio, the narrator).
+`enter`: she walks in. `"opening": false`: no first picture with everybody in it.
+
+| In a line | |
+| --- | --- |
+| `who`, `text` | as in any scene |
+| `mood` | how it is said: plain, warm, happy, love, curious, urgent, serious, uneasy, afraid, sad, cold, angry, disgusted, surprised |
+| `answer` | the same, for the face of whoever listens |
+| `to` | whom it is said to, with three people or more |
+| `gesture` | a clip of the Social set instead of the mood's; `none` for no gesture |
+| `shot` | `over`, `close`, `medium`, `two`, `wide`, `listener`, or the name of one of the scene's own `shots`, made by hand |
+| `seconds`, `pause`, `voice` | its time (else by its length), the quiet after it, its sound |
+
+Leave out whatever you don't care about. Moods, lengths and distances are numbers in `data/defs/Rules/TalkScenes.json`.
+
+**To start one**: a quest step with the goal `Scene` names it, like any other scene; or the command `QuestCommand{action "talk", kind <scene>,
+quest <the other person>}`; or `Scene.Play TalkTrial` in the console. If nobody is named, the nearest friendly person within 12 m is meant; a quest
+step plays even with nobody about, and the missing one is then only heard. For one particular person use `Sim::startTalk` or the command.
+It is refused, in words, when the other one is too far off, out cold, flying, or an enemy is near.
+
+### How a shot is picked
+
+Code: `TalkScene.h/.cpp` (the rules; knows only bodies and a "can I see from here to there"), `TalkSight.h/.cpp` (the map as it stands),
+`SimTalk.cpp` (who, where, held still), `UFilmSubsystem::PlanTalk` (again with the real bodies and everything Unreal knows is solid).
+
+1. **The kind**, by the line: over the shoulder usually; close for a strong mood; the listener in the middle of a long line; both people now and
+   then; the speaker alone for a voice that isn't there. Never the same picture twice in a row as a cut.
+2. **The place**, by the bodies: heights, widths, wings, tails, horns and seats are measured, so a child and a giant are both framed by the face.
+   The camera stays on one side of the two, so they never swap places on the screen.
+3. **The view**: the lens needs 18 cm of free air, 28 cm to anybody's skin, and a clear line to the eyes, the mouth and the edges of the head.
+   If not, it tries closer, higher, wider and round the side, then another kind of shot, then the other person's face.
+4. **The spot**: if no camera will do, people are moved up to 6 m, never through a wall, and at a wider distance the bigger they are. Seated
+   people and those at a post stay; the player's character is moved instead. The camera never goes through anything: there is no "near enough".
+
+### What is in the way of a shot made by hand
+
+The same test now runs over the shots of ordinary scenes before they play (`mendFilm`). A shot with a clear view stays exactly as written. One
+with a wall, a trunk or a stranger in front of it is turned, lifted or brought nearer until the view is clear. The log says which.
+
+### What only the game can show
+
+Tests try it on made maps, in rooms and in the city with the sim's shapes. Look at these in Unreal: real faces and gesture clips, the light on
+them, walking in and stopping, city models finer than the sim's shapes, seated people. The smoke `scenes`, phase `scenes_talk`, plays `TalkTrial` and writes down whether each
+speaker's face could be seen; it only records for now ([record-only-checks.md](../setup/record-only-checks.md)).
+
 ## Somebody on the stage who is not a pawn
 
 `actor.parts`: each a mesh, a `pivot` it turns about and a `parent` that carries it. The meshes are modelled where they belong,
@@ -75,6 +140,8 @@ you to mind.
 2026-12-24: the Ordo Historia is a text, the ship's mind lives in the core).
 
 ## A new scene
+
+People talking: see "Talks" above, it is only writing. For a big moment shot by hand:
 
 1. Copy the file, give it a new `defName`, change `speakers`, `places`, `sounds` and `shots`.
 2. Give a thing `"use": { "verb": "...", "scene": "<name>" }`, or call `UFilmSubsystem::PlayNamed` where a place on the map is known.

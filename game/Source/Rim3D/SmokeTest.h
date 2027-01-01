@@ -141,6 +141,7 @@ private:
 	void BuildAircraftPhases();     // SmokeTestAircraft.cpp
 	void BuildRidingPhases();       // SmokeTestRiding.cpp
 	void BuildQuestsPhases();       // SmokeTestQuests.cpp
+	void BuildPartyPhases();        // SmokeTestParty.cpp
 	void BuildBindersPhases();      // SmokeTestBinders.cpp
 	void BuildShipPhases();         // SmokeTestShip.cpp
 	void BuildWorldMapPhases();     // SmokeTestWorldMap.cpp
@@ -207,6 +208,7 @@ private:
 	void BuildWaterPhases();        // SmokeTestWater.cpp
 	void BuildFloodPhases();        // SmokeTestFlood.cpp (moving water: a pool, a burst tank, a river let in)
 	void BuildPowerPhases();        // SmokeTestPower.cpp
+	void BuildGazePhases();         // SmokeTestGaze.cpp (people looking at each other, docs/design/looks-between-people.md)
 	void BuildBeltsPhases();        // SmokeTestBelts.cpp (shield belts and force field bubbles, docs/design/field-bubble.md)
 	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildOilPhases();          // SmokeTestOil.cpp

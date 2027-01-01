@@ -12,6 +12,8 @@ sneed, 2026-12-23. Everything here is data in `data/defs/Factions/Factions.json`
   people **on that map** fight back for a day after the last hit, and costs 20 (5 more for each hour it goes on). Reputation at -50 makes it a real war.
 - **The Concord** (`neverHostile`) can't be made an enemy for now. Strike its people and the guards there hit back hard, and up to three more squads come to
   that place, an hour apart (`justice`). At -50 it stops visiting and trading.
+- **Armed company in Thalassa** while the main quest's seventh chapter runs (sneed 2027-01-01, "at least atm"): a warning, then the guards shoot. Reputation stays as it is, but for **1 off for
+  each of theirs killed**. Numbers: `company` in `Quests/Story.json` ([story.md](story.md) "In the city").
 - **Survivor colonies** have no reputation (`noReputation`). They defend themselves when struck and forget it after a day.
 - **Always enemies** (`permanentEnemy`) stay at -100.
 

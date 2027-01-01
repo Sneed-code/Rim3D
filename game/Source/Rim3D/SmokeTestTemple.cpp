@@ -1,10 +1,11 @@
 // Smoke test `temple` (docs/design/great-temple.md): the main character goes into the great temple by developer travel, every kind of
-// room is looked at from eye height, a gate goes up, and home again. Nothing here depends on the frame rate; what the pictures look
+// room is looked at from eye height, a gate goes up, and home by the fade a quest ends with. Nothing here depends on the frame rate; what the pictures look
 // like is for a person to judge.
 #include "SmokeTest.h"
 
 #include "ColonyHudSubsystem.h"
 #include "GreatTempleSubsystem.h"
+#include "HomeReturnSubsystem.h"
 #include "ImperialDeckSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
@@ -170,23 +171,41 @@ void USmokeTestSubsystem::BuildTemplePhases()
 	};
 	Phases.Add(Gate);
 
+	// The way home as the quest ends it: black, everybody moved meanwhile, and light again. Waits for the sim, not for a clock.
 	FPhase Home;
 	Home.Name = TEXT("temple_home");
-	Home.WarmupSeconds = 6.0f;
-	Home.MeasureSeconds = 1.0f;
+	Home.WarmupSeconds = 2.0f;
+	Home.MeasureSeconds = 4.0f;
 	Home.Setup = [=, this]()
 	{
-		if (!Hud()->DevTravelTo(-1))
+		colony::QuestCommand Order;
+		Order.action = "come_home";
+		Order.kind = "Story_OpenEye";
+		Bridge()->Submit(Order);
+		Bridge()->StepOnce();
+		if (!Bridge()->GetColonySim()->homeReturn())
 		{
-			Fail(TEXT("temple_home: the way home was refused"));
+			Fail(TEXT("temple_home: nobody is fetched home"));
 		}
 	};
+	Home.Ready = [=, this]() { return !Bridge()->GetColonySim()->homeReturn(); };
 	Home.Verify = [=, this]()
 	{
 		const AActor* const Ground = GetWorld()->GetSubsystem<UTerrainSubsystem>()->GetTerrainActor();
 		if (Temple()->IsShown() || (Ground && Ground->IsHidden()))
 		{
 			Fail(TEXT("temple_home: the temple is still drawn, or the ground at home isn't"));
+		}
+		const UHomeReturnSubsystem* const Return = GetWorld()->GetSubsystem<UHomeReturnSubsystem>();
+		PhaseNumbers.Add(TEXT("darkest"), Return->GetDarkest());
+		if (Return->GetDarkest() < 1.0f || Return->GetDark() > 0.0f)
+		{
+			Fail(TEXT("temple_home: the picture never went black, or never came back"));
+		}
+		const colony::Sim* const Colony = Bridge()->GetColonySim();
+		if (Colony->controlledPawn() == colony::kNoEntity || Prot()->GetControlled() != Colony->controlledPawn())
+		{
+			Fail(TEXT("temple_home: the player doesn't walk the main character at home"));
 		}
 	};
 	Phases.Add(Home);

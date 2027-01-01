@@ -10,6 +10,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MechClusters.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Things.h"
@@ -139,7 +140,7 @@ int FieldCare::dutyWorkType(Entity pawn) const {
         return -1;
     }
     const entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Colonist, Position>(pawn) || reg.any_of<Fighter, PlayerControl>(pawn) ||
+    if (!reg.valid(pawn) || !reg.all_of<Colonist, Position>(pawn) || reg.any_of<Fighter, PlayerControl>(pawn) || partyWith(reg, pawn) ||
         fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn) || raids_.excusedToEat(pawn)) {
         return -1;
     }
@@ -266,7 +267,7 @@ void FieldCare::checkDuty(Entity pawn) {
 }
 
 void FieldCare::step() {
-    if (!raids_.state().alarm || now() % rules_.thinkEvery != 0) {
+    if ((!raids_.state().alarm && !partyFights_) || now() % rules_.thinkEvery != 0) {
         return;
     }
     const entt::registry& reg = things_.registry();
@@ -350,7 +351,7 @@ void FieldCare::considerDrags() {
     // The alarm's fighters that could go: fighting, not the player's, not carrying anyone.
     std::vector<Entity> fighters;
     for (const auto [pawn, f] : reg.view<const Fighter>().each()) {
-        if (f.defending && !f.drafted && f.mode == FightMode::Fight && things_.spawned(pawn) && !health_.incapacitated(pawn) &&
+        if ((f.defending || partyWith(reg, pawn)) && !f.drafted && f.mode == FightMode::Fight && things_.spawned(pawn) && !health_.incapacitated(pawn) &&
             !reg.all_of<PlayerControl>(pawn) && fighters_.factionOf(pawn) == kPlayerFaction) {
             fighters.push_back(pawn);
         }

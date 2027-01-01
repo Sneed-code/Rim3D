@@ -348,6 +348,8 @@ enum class EventType : uint8_t {
                    // it met, (x, y, z) where they met, `amount` the damage kept off, `count` 1 if the blow was too strong and only softened
     CityBroke,  // something of the big city broke at (x, y, z) (docs/design/city-breaking.md): `message` what it is made of (data/city/breaking.json
                 // "made"), `amount` how wide it flies; "topple" (`amount` metres tall), "falls" (part of a house gives way) or "down" (it lies; `count` hurt)
+    QuestReturn,  // everybody is brought home at a quest's end (docs/design/fast-travel.md "The way home"): `message` "begins", "home" (all stand
+                  // at the colony, `count` how many came) or "over" (the picture is back)
 };
 
 // What stopped a projectile (ProjectileHit).

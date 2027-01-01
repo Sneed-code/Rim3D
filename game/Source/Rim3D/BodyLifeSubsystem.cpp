@@ -12,6 +12,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
+#include "FilmSubsystem.h"
 #include "KinArt.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
@@ -193,7 +194,8 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		}
 	}
 
-	const float Speed = static_cast<float>(FMath::Max(Source->GetSpeed(), 0));
+	// The game stands still for a scene, its people don't.
+	const float Speed = static_cast<float>(FMath::Max(Source->GetSpeed(), UFilmSubsystem::IsFilming(GetWorld()) ? 1 : 0));
 	Bodies.clear();
 	Bodies.reserve(static_cast<size_t>(List.Num()));
 	for (const FNear& One : List)

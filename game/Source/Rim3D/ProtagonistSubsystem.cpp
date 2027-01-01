@@ -38,6 +38,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "SimPicking.h"
+#include "PartyPanelSubsystem.h"
 #include "PowersPanelSubsystem.h"
 #include "RideDraw.h"
 #include "ShieldBeltText.h"
@@ -470,6 +471,16 @@ void UProtagonistSubsystem::OnBeforeStep()
 	USimSubsystem* Bridge = BridgeSource.Get();
 	if (!bDirect || bDead || !IsValid(Body.Get()) || !Bridge || !Bridge->GetSim())
 	{
+		return;
+	}
+	// A talk has the body (docs/design/scenes.md "Talks"): it stands where the sim put it, or walks up to its mark.
+	if (UFilmSubsystem* Films = GetWorld()->GetSubsystem<UFilmSubsystem>(); Films && Films->HasBody())
+	{
+		FVector2D To;
+		if (Films->WalkStep(To))
+		{
+			Bridge->Submit(colony::DirectMoveCommand{Controlled, static_cast<float>(To.X), static_cast<float>(To.Y)});
+		}
 		return;
 	}
 	// Walked into stairs or a ladder: the sim climbs them (U17). Its DirectMove after this is ignored until the climb is over.
@@ -980,7 +991,9 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		const bool bSoulsSwing = View->meleeKind != 255;
 		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
 		const bool bMartialGoes = UMartialSubsystem::Carries(Bridge->GetCurrentSnapshot(), Controlled);  // a dash, a steel wind strike
-		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
+		const UFilmSubsystem* Films = GetWorld()->GetSubsystem<UFilmSubsystem>();
+		const bool bFilmGoes = Films && Films->HasBody();
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || bFilmGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
 		{
 			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
 			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body
@@ -1045,12 +1058,13 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
 			const UPowersPanelSubsystem* EscPowers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>();
+			const UPartyPanelSubsystem* EscParty = GetWorld()->GetSubsystem<UPartyPanelSubsystem>();
 			const UConvoySubsystem* EscConvoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
 			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
 				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
 				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()) &&
-				!(EscConvoys && EscConvoys->TakesEscape()))
+				!(EscConvoys && EscConvoys->TakesEscape()) && !(EscParty && EscParty->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);
@@ -1172,6 +1186,28 @@ bool UProtagonistSubsystem::LeaveDeathScreen()
 	return true;
 }
 
+bool UProtagonistSubsystem::ReturnToCheckpoint()
+{
+	USimSubsystem* Bridge = BridgeSource.Get();
+	UWorld* World = GetWorld();
+	if (!bDead || !Bridge || !World || DebugScenes::IsGunRangeScene())
+	{
+		return false;
+	}
+	const FString Slot = Bridge->GetLastCheckpoint();
+	if (Slot.IsEmpty() || !Bridge->LoadGame(Slot))
+	{
+		return false;
+	}
+	EndDeathScreen();
+	if (UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>())
+	{
+		Hud->SetMainMenuOpen(false);
+	}
+	UE_LOG(LogProtagonist, Log, TEXT("Death screen: back to %s"), *Slot);
+	return true;
+}
+
 void UProtagonistSubsystem::TickDeathScreen()
 {
 	UWorld* World = GetWorld();
@@ -1196,6 +1232,10 @@ void UProtagonistSubsystem::TickDeathScreen()
 		if (Seconds >= kProtagonistDeathPromptAt && PC->WasInputKeyJustPressed(EKeys::SpaceBar))
 		{
 			LeaveDeathScreen();
+			return;
+		}
+		if (Seconds >= kProtagonistDeathPromptAt && PC->WasInputKeyJustPressed(EKeys::C) && ReturnToCheckpoint())
+		{
 			return;
 		}
 	}
@@ -1280,10 +1320,23 @@ void UProtagonistSubsystem::DrawDeathScreen(float Seconds, bool bHasSave)
 		const float PromptY = CentreY + BandHalf + 14.0f * Scale;
 		Front->AddText(ImVec2(CentreX - PromptSize.x * 0.5f, PromptY), IM_COL32(226, 220, 205, PromptAlpha), Prompt);
 		ImGui::PopFont();
+		// The checkpoint, where that isn't the last save anyway.
+		const USimSubsystem* Bridge = BridgeSource.Get();
+		const FString Checkpoint = Bridge && !DebugScenes::IsGunRangeScene() ? Bridge->GetLastCheckpoint() : FString();
+		float HintY = PromptY + PromptSize.y + 6.0f * Scale;
+		if (!Checkpoint.IsEmpty() && Checkpoint != DeathSaveSlot)
+		{
+			const FTCHARToUTF8 Back8(*(TEXT("C: back to the c") + USimSubsystem::GetSlotTitle(Checkpoint).Mid(1).Replace(TEXT(":"), TEXT(","))));
+			ImGui::PushFont(nullptr, TextSize * 0.2f * ToFont);
+			const ImVec2 BackSize = ImGui::CalcTextSize(Back8.Get());
+			Front->AddText(ImVec2(CentreX - BackSize.x * 0.5f, HintY), IM_COL32(226, 220, 205, PromptAlpha), Back8.Get());
+			ImGui::PopFont();
+			HintY += BackSize.y + 6.0f * Scale;
+		}
 		ImGui::PushFont(nullptr, TextSize * 0.14f * ToFont);
 		const char* const MenuHint = "Esc: menu";
 		const ImVec2 HintSize = ImGui::CalcTextSize(MenuHint);
-		Front->AddText(ImVec2(CentreX - HintSize.x * 0.5f, PromptY + PromptSize.y + 6.0f * Scale), IM_COL32(150, 150, 142, PromptAlpha), MenuHint);
+		Front->AddText(ImVec2(CentreX - HintSize.x * 0.5f, HintY), IM_COL32(150, 150, 142, PromptAlpha), MenuHint);
 		ImGui::PopFont();
 	}
 }
@@ -1533,6 +1586,7 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 			Line(FString::Printf(TEXT("%s build screen (the bar over this view; %s or Esc back)   %s pick up a gun"), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::BuildMode), *KeyOf(ERim3DAction::EquipWeapon)));
 			Line(FString::Printf(TEXT("%s overseer view   resources are picked up as you walk by"), *KeyOf(ERim3DAction::SwitchMode)));
 			Line(FString::Printf(TEXT("%s sleep here (18:00 to 6:00)   %s on a bed: sleep   F5 quicksave"), *KeyOf(ERim3DAction::SleepHere), *KeyOf(ERim3DAction::Interact)));
+			Line(FString::Printf(TEXT("%s at one of your people: into your party or out of it, at nobody: the party window   Shift+%s call the party to you"), *KeyOf(ERim3DAction::Party), *KeyOf(ERim3DAction::Party)));
 			if (Rim3DKeys::IsLockOnFocusEnabled())
 			{
 				Line(FString::Printf(TEXT("%s lock on to the next enemy   %s let go"), *KeyOf(ERim3DAction::FocusNextTarget), *KeyOf(ERim3DAction::EndFocus)));

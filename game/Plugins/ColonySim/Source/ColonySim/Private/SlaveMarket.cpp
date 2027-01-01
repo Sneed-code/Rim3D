@@ -12,6 +12,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Colonist.h"
 
@@ -424,6 +425,39 @@ bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kin
     id = visit.id;
     state_.visits.push_back(std::move(visit));
     return true;
+}
+
+Entity TradeSystem::placePerson(const std::string& kind, CellPos cell, const GuestInfo& who, int age, std::string& error) {
+    const auto town = std::find_if(state_.visits.begin(), state_.visits.end(), [](const Visit& v) { return v.kind == VisitKind::Settlement; });
+    KindInfo info;
+    if (town == state_.visits.end()) {
+        error = "there is no town for them to belong to";
+        return kNoEntity;
+    }
+    if (!readKind(kind, info, error)) {
+        return kNoEntity;
+    }
+    Visit visit;
+    visit.kind = VisitKind::Settlement;
+    visit.phase = VisitPhase::Staying;
+    visit.faction = town->faction;
+    visit.side = town->side;
+    visit.arrivedAt = now();
+    visit.leaveAt = now();
+    visit.nextWander = now();
+    visit.entry = cell;
+    visit.spot = cell;
+    visit.range = -1;
+    visit.id = state_.nextVisit;
+    if (!map_.walkable(cell) || !spawnPawn(visit, info, VisitorRole::Arena, cell, who.seed, false, &who, age)) {
+        error = "there is no room for them to stand";
+        return kNoEntity;
+    }
+    const Entity pawn = visit.members.back();
+    visit.started = 1;
+    ++state_.nextVisit;
+    state_.visits.push_back(std::move(visit));
+    return pawn;
 }
 
 Entity TradeSystem::arenaStandIn(uint32_t id, const std::string& kind, CellPos cell, std::string& error, VisitorRole role) {

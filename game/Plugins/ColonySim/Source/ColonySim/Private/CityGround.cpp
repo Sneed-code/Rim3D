@@ -2,6 +2,7 @@
 
 #include "ColonySim/Blueprints.h"
 #include "ColonySim/CityDistrict.h"
+#include "ColonySim/CityLandmarks.h"
 #include "ColonySim/CityVenues.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -650,6 +651,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         presets.push_back(v.preset);
     }
     district::keepPresets(in, presets);
+    std::vector<CityLandmark> landmarks = planCityLandmarks(defs, named, in, map.width() * 0.5 - how.focus.x, map.height() * 0.5 - how.focus.y);
     district::Links links;
     links.presets = presets;
     if (site != nullptr) {
@@ -932,7 +934,13 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         place.seatM = p.seat;
         place.from = p.from;
         place.to = p.to;
-        if ((works || lives) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+        const bool plays = p.action.rfind("cast:", 0) == 0;
+        if ((works || lives || plays) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+            continue;
+        }
+        if (plays) {
+            place.action = p.action.substr(5);
+            out.cast.push_back(std::move(place));
             continue;
         }
         if (serves) {  // the garrison's own (docs/design/garrison.md)
@@ -994,6 +1002,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         error = "the city has no place for its people";
         return false;
     }
+    placeCityLandmarks(std::move(landmarks), in, map, out);
     return true;
 }
 

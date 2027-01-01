@@ -109,6 +109,9 @@ void RiftSystem::readNumbers(const TunedDefs& defs) {
         s.rise = riftSteps(def, "riseSeconds", 3.2);
         s.atOnce = std::max(1, static_cast<int>(def.number("atOnce", 2.0)));
         s.slow = static_cast<float>(def.number("slow", 0.75));
+        for (size_t i = 0; i < 3 && def.count("light") == 3; ++i) {
+            s.light[i] = static_cast<float>(def.numberAt("light", i, 1.0));
+        }
         for (const std::string& who : def.keys("monsters")) {
             const std::string at = "monsters." + who + ".";
             RiftSpec::Comer c;
@@ -149,6 +152,9 @@ float RiftSystem::openness(const Rift& rift) const {
 bool RiftSystem::room(float x, float y, int level, float hole) const {
     const float r = hole + kRiftClear;
     const int reach = static_cast<int>(std::ceil(r));
+    if (std::any_of(rifts_.begin(), rifts_.end(), [&](const Rift& o) { return o.level == level && std::hypot(o.x - x, o.y - y) < r + o.hole; })) {
+        return false;  // two don't run into one another
+    }
     float low = 1.0e9f;
     float high = -1.0e9f;
     for (int dy = -reach; dy <= reach; ++dy) {

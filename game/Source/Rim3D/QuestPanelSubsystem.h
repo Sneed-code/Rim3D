@@ -26,6 +26,8 @@ struct FQuestPanelStats
 	int32 LogRows = 0;
 	/** Quests that use the world: answers offered and places listed in the last frame the window was open. */
 	int32 ChoiceRows = 0;
+	/** Frames the box with the answers stood in the walking view. */
+	int32 AskedFrames = 0;
 	int32 PlaceRows = 0;
 	/** Frames the list on the right side (in either view), the walking view's marker over the place, and a page just found were drawn. */
 	int32 TrackerFrames = 0;
@@ -86,6 +88,14 @@ public:
 	bool Decline(uint32 Quest);
 	/** Answers the choice a quest waits for (an option's id) / gives an accepted one up. False if it can't be. */
 	bool Choose(uint32 Quest, const std::string& Option);
+	/**
+	 * Walking, standing before somebody of the story who asks something (docs/design/story.md "In the city"): a box with the
+	 * answers is up. The wheel or the arrow keys pick one, the interact key gives it (UHandsOnSubsystem).
+	 */
+	bool IsAsked() const { return AskedQuest != 0; }
+	void PickAnswer(int32 By);
+	/** Gives the picked answer; if it can't be given, false and why. */
+	bool GiveAnswer(FString& OutWhyNot);
 	bool Abandon(uint32 Quest);
 	/** "Start now": the quest is under way from here on, and no event comes on top of it. False if it can't be. */
 	bool Start(uint32 Quest);
@@ -137,6 +147,9 @@ private:
 	/** "120 m away", "3 tiles away on the world map"; empty if the story has no place now. */
 	FString WhereIs(const USimSubsystem& Bridge, const colony::QuestView& Chapter) const;
 	void DrawQuest(USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);
+	void DrawChoices(const colony::QuestView& Quest, float Scale);
+	/** The box with the answers in the walking view; clears AskedQuest when nobody asks. */
+	void DrawAsked(const colony::QuestView* Chapter, float Scale);
 	void DrawErrand(const colony::QuestView& Quest, int64 Now, float Scale);
 	void DrawPlaces(USimSubsystem& Bridge, float Scale);
 	/** The button "Start now", or that the quest is under way. */
@@ -161,6 +174,10 @@ private:
 	/** The quest whose Give up button was pressed once; the second press does it. */
 	uint32 GivingUp = 0;
 	int32 ContentGeneration = -1;
+	/** The story chapter whose question stands on the screen in the walking view (0: none), and the answer picked in it. */
+	uint32 AskedQuest = 0;
+	std::string AskedText;
+	int32 AskedPick = 0;
 
 	FDelegateHandle EventHandle;
 	TWeakObjectPtr<USimSubsystem> EventSource;

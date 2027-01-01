@@ -237,13 +237,14 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
             for (const Person& p : out.people) {
                 const Vec2 q = roomsInside(r, p.x, p.y);
                 if (std::fabs(q.x) < r.w * 0.5 && q.y > 0.0 && q.y < r.d && p.z < 1.0f) {
-                    keepers += p.action == "keeper" || p.action == "work" || p.action == "home" ? 1 : 0;
+                    keepers += p.action == "keeper" || p.action == "work" || p.action == "home" || p.action.rfind("cast:", 0) == 0 ? 1 : 0;
                 }
             }
             CHECK(keepers >= 1);
             int things = 0;
             for (const auto& [mesh, list] : out.pieces) {
-                const bool own = mesh.rfind("RM_", 0) == 0 || mesh.find("Open") != std::string::npos;  // a whole house is its own room
+                // VN_GB_: a government office's own things, set by hand (`place`).
+                const bool own = mesh.rfind("RM_", 0) == 0 || mesh.rfind("VN_GB_", 0) == 0 || mesh.find("Open") != std::string::npos;  // a whole house is its own room
                 const bool core = mesh.rfind("DX_Shell", 0) == 0;
                 for (const Instance& i : list) {
                     const Vec2 q = roomsInside(r, i.x, i.y);
@@ -276,6 +277,10 @@ TEST_CASE("shops, bars and surgeries stand open near the middle of the districts
     for (const char* const t : {"bar", "shop", "cookshop", "clinic", "tailor", "home", "villa", "hut", "office", "workshop", "barn"}) {
         INFO(t);
         CHECK(trades[t] >= 3);
+    }
+    for (const char* const t : {"petition", "audience", "morgue"}) {  // the main quest's seventh chapter plays in these
+        INFO(t);
+        CHECK(trades[t] == 1);
     }
 }
 
@@ -356,6 +361,7 @@ TEST_CASE("one can walk from the square into every open room of the city, and so
             int posts = 0;
             std::vector<colony::CrowdPlace> places = city.posts;
             places.insert(places.end(), city.homes.begin(), city.homes.end());
+            places.insert(places.end(), city.cast.begin(), city.cast.end());  // the story's own people
             for (const colony::CrowdPlace& p : places) {
                 const Vec2 q = roomsInside(r, p.x, p.y);
                 if (std::fabs(q.x) < r.w * 0.5 && q.y > 0.0 && q.y < r.d) {

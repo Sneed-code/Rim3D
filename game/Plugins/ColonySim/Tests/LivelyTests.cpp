@@ -5,6 +5,7 @@
 #include "ColonySim/PlantTouch.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TalkScene.h"
 #include "ColonySim/ThingJolt.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
@@ -184,6 +185,49 @@ TEST_CASE("BodyLife: two who talk look at each other most of the time") {
     }
     CHECK(talk > frames * 5 / 10);
     CHECK(talk < frames * 97 / 100);
+}
+
+TEST_CASE("BodyLife: what a talk's moods feel is something a face can show, and goes when the talk is over") {
+    for (const TalkMood& mood : readTalkRules(*livelyDefs()).moods) {
+        bool known = mood.feel.empty();
+        for (size_t i = 0; i < static_cast<size_t>(LookFeel::Count); ++i) {
+            known = known || mood.feel == lookFeelName(static_cast<LookFeel>(i));
+        }
+        CHECK_MESSAGE(known, mood.name, ": ", mood.feel);
+    }
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t them = f.add(22.0f, 20.5f);
+    f.life.direct(f.bodies[me].id, f.bodies[them].id);
+    f.life.feelsNow(f.bodies[me].id, LookFeel::Dislike, 0.6f);
+    f.run(3.0f);
+    CHECK(f.life.feelOf(f.bodies[me].id) == LookFeel::Dislike);
+    f.life.undirect();
+    f.run(4.0f);
+    CHECK(f.life.feelOf(f.bodies[me].id) != LookFeel::Dislike);
+}
+
+TEST_CASE("BodyLife: in a filmed talk each looks where the scene says, whatever the player's view or a bang wants") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t them = f.add(22.0f, 21.5f);
+    f.bodies[me].mine = true;
+    f.bodies[me].hasView = true;
+    f.bodies[me].viewYaw = -0.8f;
+    f.life.direct(f.bodies[me].id, f.bodies[them].id);
+    f.run(1.5f);
+    CHECK(f.life.whyOf(f.bodies[me].id) == LookWhy::Talk);
+    const float round = f.pose(me).headYaw;
+    CHECK(round > 15.0f);  // they stand 34 degrees round towards +y, the view points the other way
+    f.life.bang(20.0f, 12.0f, f.bodies[me].z + 1.5f, 28.0f, 0.9f);
+    f.run(0.5f);
+    CHECK(f.pose(me).headYaw > 15.0f);
+    f.life.direct(f.bodies[me].id, kNoEntity);
+    f.run(1.5f);
+    CHECK(std::fabs(f.pose(me).headYaw) < 6.0f);
+    f.life.undirect();
+    f.run(1.5f);
+    CHECK(f.pose(me).headYaw < -15.0f);
 }
 
 TEST_CASE("BodyLife: sprinting leaves it breathing hard, and rest brings it back") {

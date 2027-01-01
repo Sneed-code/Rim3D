@@ -129,6 +129,24 @@ class ReferenceTests(unittest.TestCase):
             })
             self.assertEqual(run_checker(root).returncode, 0)
 
+    def test_talks(self):
+        def talk(line):
+            return {
+                "Rules/TalkScenes.json": [{"defName": "TalkScenes", "moods": {"warm": {}}}],
+                "Scenes/S.json": [{"defName": "S", "speakers": {"you": {}, "them": {}}, "talk": {"people": ["you", "them"], "lines": [line]}}],
+            }
+        for line, wrong in (
+            ({"who": "them", "text": "Hello.", "mood": "warm", "to": "you", "shot": "over"}, None),
+            ({"who": "you", "text": "Hello."}, "who never speaks"),
+            ({"who": "nobody", "text": "Hello."}, "not in speakers"),
+            ({"who": "them", "text": "Hello.", "answer": "grumpy"}, "moods"),
+            ({"who": "them", "text": "Hello.", "shot": "sideways"}, "shot 'sideways'"),
+        ):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as root:
+                write_defs(root, talk(line))
+                out = run_checker(root).stdout
+                self.assertIn(wrong or "0 problem(s)", out)
+
 
 if __name__ == "__main__":
     unittest.main()

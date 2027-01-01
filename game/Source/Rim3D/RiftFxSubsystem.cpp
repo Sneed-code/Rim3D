@@ -16,7 +16,6 @@
 
 namespace
 {
-	const FLinearColor RiftViolet(0.42f, 0.22f, 1.0f);   // LiveMiasma has the same light
 	constexpr uint32 RiftShapes = 97u;                   // edges of its own there are: small numbers, for the sines in RiftEdge
 	constexpr float RiftAskAgain = 1.0f;
 
@@ -132,7 +131,7 @@ void URiftFxSubsystem::DrawRifts(const USimSubsystem& Source, float Delta)
 		{
 			// It was too far off, or two others had it: it wells up when there is room.
 			Look.AskAgain = RiftAskAgain;
-			Look.Live = Gas->OpenRift(Look.At, View.reach, View.hole, View.level, 1u + View.id % RiftShapes);
+			Look.Live = Gas->OpenRift(Look.At, View.reach, View.hole, View.level, 1u + View.id % RiftShapes, FLinearColor(View.light[0], View.light[1], View.light[2]));
 			Gas->KeepRift(Look.Live, Look.Open);
 		}
 		if (Gas && Look.bShut)
@@ -150,7 +149,7 @@ void URiftFxSubsystem::DrawRifts(const USimSubsystem& Source, float Delta)
 			Light->SetMobility(EComponentMobility::Movable);
 			Light->SetIntensityUnits(ELightUnits::Candelas);
 			Light->SetIntensity(0.0f);
-			Light->SetLightColor(RiftViolet);
+			Light->SetLightColor(FLinearColor(View.light[0], View.light[1], View.light[2]));
 			Light->SetAttenuationRadius((View.reach + 3.0f) * 100.0f);
 			Light->SetSourceRadius(View.hole * 60.0f);
 			Light->SetCastShadows(true);  // whoever climbs out stands black against it

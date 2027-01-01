@@ -107,10 +107,10 @@
   },
   {
     "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 5, "after": "Story_Stranger", "weight": 0, "inOrder": true,
-    "text": "The back half of the Long Mercy holds the sealed deck where they kept the subject. It came down a few days' travel from here, and Remnant war machines have moved into the ribs.",
+    "text": "The back half of the Long Mercy holds the sealed deck where they kept the subject. It came down close enough to walk there and be back for supper, and Remnant war machines have moved into the ribs.",
     "sites": [
       {
-        "key": "story.cold_deck", "label": "the cold deck", "kind": "CrashedShip", "where": "world", "minHops": 2, "maxHops": 4,
+        "key": "story.cold_deck", "label": "the cold deck", "kind": "CrashedShip", "where": "world", "minHops": 1, "maxHops": 1,
         "guards": "Remnant",
         "clues": ["Log_ColdDeck_Orders", "Log_ColdDeck_Medical"]
       }
@@ -126,9 +126,9 @@
   },
   {
     "defName": "Story_OpenEye", "source": "ours", "label": "the open eye", "questType": "Story", "story": true, "chapter": 6, "after": "Story_ColdDeck", "weight": 0, "inOrder": true,
-    "text": "One sheet from the cold deck is a map. In 6609 the Vigil took their subject out from under a hill a few days from here, behind an old stone temple the locals walk around. Somebody has drawn a circle there, and gone over it until the pencil tore the paper.",
+    "text": "One sheet from the cold deck is a map. In 6609 the Vigil took their subject out from under a hill a few hours from here, behind an old stone temple the locals walk around. Somebody has drawn a circle there, and gone over it until the pencil tore the paper.",
     "sites": [
-      { "key": "story.old_temple", "label": "the old temple", "kind": "Temple", "where": "world", "minHops": 1, "maxHops": 3, "guards": "None",
+      { "key": "story.old_temple", "label": "the old temple", "kind": "Temple", "where": "world", "minHops": 1, "maxHops": 2, "guards": "None", "bare": true,
         "uses": [{ "id": "great_door", "thing": "GreatDoorOutside", "room": "sanctum" }] },
       { "key": "story.temple_tombs", "label": "the tombs", "kind": "TempleTombs", "where": "world" },
       { "key": "story.temple_eye", "label": "the hall of the open eye", "kind": "TempleEye", "where": "world" },
@@ -137,21 +137,31 @@
     "steps": [
       { "goal": "Enter", "label": "Travel to the old temple", "site": "story.old_temple" },
       { "goal": "Use", "label": "Open the bronze door at the back of its sanctum and go in with everybody you brought", "site": "story.old_temple", "use": "great_door",
+        "checkpoint": true, "checkpointText": "before the bronze door",
         "notYet": "it is a very big door, and it is shut" },
       { "goal": "Enter", "label": "Turn the two seals in the side wings, then go down through the great gate", "site": "story.temple_tombs" },
       { "goal": "Enter", "label": "Turn the seal among the tombs, then go through the bronze gate", "site": "story.temple_eye" },
       { "goal": "Enter", "label": "Kill what floats under the open eye and go through the white gate", "site": "story.temple_white" },
-      { "goal": "Use", "label": "Lay your own hand in the cradle", "site": "story.temple_white", "use": "cradle",
-        "notYet": "it is a hollow in the floor, and it is cold" }
+      { "goal": "Use", "label": "Lay your own hand in the mould", "site": "story.temple_white", "use": "cradle",
+        "checkpoint": true, "checkpointText": "before the mould",
+        "notYet": "it is a hollow in the floor, and it is cold",
+        "doneText": "It lit up under your hand and stayed lit. A hundred and twelve people had lain down in that hollow, and it fits you at the shoulders. Then the floor moved." },
+      { "goal": "Fight", "label": "Kill what comes up through the floor", "site": "story.temple_white",
+        "fight": { "rift": "HiveBreach", "side": "Chitinid", "holes": 3, "nearM": [4, 11], "share": 1.0, "least": 130 } },
+      { "goal": "Use", "label": "Put your hand back in the mould and download its data", "site": "story.temple_white", "use": "mould_data", "gives": "MouldTelemetry",
+        "notYet": "not while something is trying to eat you" },
+      { "goal": "Return", "label": "Go home with everybody you brought" }
     ],
     "rewards": [],
     "effort": 4,
-    "doneText": "It lit up under your hand and stayed lit. A hundred and twelve people had lain down in that hollow, and it fits you at the shoulders. There are lines pressed into your knuckles, and they're taking their time to fade. A narrow stair has opened behind the wall.",
-    "notes": "sneed 2026-12-27: 'if temples not big do a big one for a main quest etc at the end theres a spacer room'. The great temple is a map of its own, drawn anew from the world's seed (docs/design/great-temple.md). The four places inside are its tiers (PlaceKinds). What the subject is stays unsaid: the player may put it together."
+    "party": [5, 8],
+    "advice": "Bring somebody who can sew people up. There's nothing in there worth carrying home.",
+    "doneText": "Everybody is home, on their own feet or on somebody else's. The mould took its measurements the moment you touched it, and it had a hundred and twelve others on file already. {persona:ShipPersona} has all of it now. There are lines pressed into your knuckles, and they're taking their time to fade.",
+    "notes": "sneed 2026-12-27: 'if temples not big do a big one for a main quest etc at the end theres a spacer room'. The great temple is a map of its own, drawn anew from the world's seed (docs/design/great-temple.md). The four places inside are its tiers (PlaceKinds). What the subject is stays unsaid: the player may put it together. sneed 2027-01-01: after the mould the ground opens and insectoids come; then the telemetric data is downloaded, a short fade, and all are home, the hurt and the dead too. No loot anywhere in the temple."
   },
   {
     "defName": "Side_DataPack", "side": true, "source": "ours", "label": "nobody told the laboratory", "questType": "Story", "story": true, "weight": 0, "inOrder": true, "effort": 2,
-    "text": "{persona:ShipPersona} can hear a laboratory a few days' travel off that has been giving its name every nine minutes for three hundred years. Places like that kept their drawings on data packs.",
+    "text": "{persona:ShipPersona} can hear a laboratory a few hours' walk off that has been giving its name every nine minutes for three hundred years. Places like that kept their drawings on data packs.",
     "sites": [
       {
         "key": "side.data_pack", "label": "the laboratory that still answers", "kind": "HiddenLab", "where": "world", "minHops": 1, "maxHops": 3,
@@ -177,5 +187,51 @@
     ],
     "doneText": "The queen is dead and the ground has gone still. Whatever is left down there has nobody to lay its eggs.",
     "notes": "sneed 2026-12-23: a large insect lair on the home map, as a quest. The lair itself is the work of branch ud3xgp, which answers Sim::siteByKey for lair.home; without it nobody ever finds it and this quest never begins. ofTheMap: the map makes it, the story doesn't ask for it."
+  },
+  {
+    "defName": "Story_Signature",
+    "source": "ours",
+    "label": "the count of Thalassa",
+    "questType": "Story",
+    "story": true,
+    "inCity": true,
+    "chapter": 7,
+    "after": "Story_OpenEye",
+    "weight": 0,
+    "inOrder": true,
+    "effort": 2,
+    "party": [1, 1],
+    "advice": "Go alone and unhurried. There is no fight in this unless you bring one.",
+    "text": "You're back from the temple with mud drying on your heels and the mould's records spread across the table. At the bottom of every sheet somebody has printed the same round seal. {persona:ShipPersona} has been looking at it for twenty minutes, muttering that she knows the crest from an old shipping register and can't place the harbour.",
+    "company": {"withM": 120, "graceSeconds": 900, "quietSeconds": 900, "perKill": -1, "warnLog": "Thalassa_Warning", "warnText": "Thalassa is watching you come. Walk in with your people round you and the guards will take it for an attack and shoot. Leave them behind and go in alone.", "fireLog": "Thalassa_Shooting", "fireText": "You brought company into Thalassa and its guards have opened fire. Nobody holds it against you yet: your reputation only drops if you kill them. Get your people out.", "peaceLog": "Thalassa_Peace", "peaceText": "The guards of Thalassa have put their rifles away. Come back alone."},
+    "cast": [
+      {"key": "hobday", "district": "palatine", "kind": "ThalassaRegistrar", "first": "Lionel", "nick": "Hobday", "last": "Hobday", "age": 57, "from": "palace"},
+      {"key": "nan", "district": "palatine", "kind": "ThalassaWidow", "first": "Nan", "nick": "Nan", "last": "Prosser", "female": true, "age": 66, "from": "palace", "until": "nanpaid"},
+      {"key": "skeel", "district": "docks", "kind": "ThalassaAttendant", "first": "Davey", "nick": "Skeel", "last": "Skeel", "age": 23, "from": "choose", "until": "nanpaid"},
+      {"key": "malpas", "district": "palatine", "kind": "ThalassaDoorGuard", "first": "Bren", "nick": "Malpas", "last": "Malpas", "female": true, "age": 47, "from": "palace"},
+      {"key": "count", "district": "palatine", "kind": "ThalassaCount", "first": "Thekla", "nick": "Thekla", "last": "Drummond", "female": true, "age": 61, "from": "palace"}
+    ],
+    "steps": [
+      {"id": "wait", "goal": "Wait", "label": "Get some rest. Somebody will want to hear how it went", "hours": [5, 9]},
+      {"id": "call", "goal": "Scene", "label": "Answer the radio", "scene": "TheSeal", "button": "Answer the call", "logs": ["Call_Stranger_5"]},
+      {"id": "palace", "goal": "Visit", "label": "Go to the Palatine in Thalassa, alone: on foot, riding, by car or by train", "district": "palatine", "who": "hobday", "place": "the petition hall in the Palatine"},
+      {"id": "clerk", "goal": "Talk", "label": "Speak to the registrar at the counter of the petition hall", "who": "hobday", "place": "the petition hall", "scene": "Thalassa_Clerk", "logs": ["Thalassa_Clerk"]},
+      {"id": "choose", "goal": "Choose", "label": "Settle how you get past the queue", "who": "hobday", "place": "the petition hall", "checkpoint": true, "checkpointText": "before you answer the registrar", "asks": "Eleven months and four days, says the registrar. How do you get in?", "far": "You have to stand at his counter.", "options": [{"id": "wait", "label": "Take the ticket and sit down", "does": "A night on the bench, and whatever happens to the people in front of you."}, {"id": "bribe", "label": "Give to the roof fund", "does": "400 silver from your colony's stores. He gives a receipt.", "silver": 400, "scene": "Thalassa_Bribed", "logs": ["Thalassa_Bribed"]}, {"id": "widow", "label": "Look round for Mrs Prosser", "does": "She is near the front, and she has the cushion. She'll want something for it."}, {"id": "seal", "label": "Show him the seal on the records", "does": "Straight in. He has to write down what you look like, in the other book.", "scene": "Thalassa_Sealed", "logs": ["Thalassa_Sealed"]}]},
+      {"id": "bench", "goal": "Wait", "if": "wait", "label": "Wait for your number. It will be most of a night", "hours": [8, 11]},
+      {"id": "called", "goal": "Talk", "if": "wait", "label": "Your number is up: go to the counter", "who": "hobday", "place": "the petition hall", "scene": "Thalassa_Waited", "logs": ["Thalassa_Waited"]},
+      {"id": "nan", "goal": "Talk", "if": "widow", "label": "Speak to the woman with the cushion", "who": "nan", "place": "the petition hall", "scene": "Thalassa_Nan", "logs": ["Thalassa_Nan"]},
+      {"id": "docks", "goal": "Visit", "if": "widow", "label": "Go to the city morgue at the docks", "district": "docks", "who": "skeel", "place": "the city morgue"},
+      {"id": "morgue", "goal": "Talk", "if": "widow", "label": "Get Col Prosser's release slip from the night attendant", "who": "skeel", "place": "the city morgue", "scene": "Thalassa_Morgue", "logs": ["Thalassa_Morgue"]},
+      {"id": "nanpaid", "goal": "Talk", "if": "widow", "label": "Bring Nan Prosser the slip, and what was in the sweet paper", "who": "nan", "place": "the petition hall", "scene": "Thalassa_NanPaid", "logs": ["Thalassa_NanPaid"]},
+      {"id": "search", "goal": "Talk", "label": "Next door but one under the arches: let the sergeant search you", "who": "malpas", "place": "the Count's door", "checkpoint": true, "checkpointText": "before you go in to the Count", "scene": "Thalassa_Search", "logs": ["Thalassa_Search"]},
+      {"id": "count", "goal": "Talk", "label": "Put the records in front of the Count", "who": "count", "place": "the Count's rooms", "scene": "Thalassa_Count_1", "logs": ["Thalassa_Count_1"]},
+      {"id": "answer", "goal": "Choose", "label": "She wants to know what you saw down there", "who": "count", "place": "the Count's rooms", "asks": "What the hell did you see down there? There is a pad and a stub of pencil by your elbow.", "far": "You have to stand at her desk.", "options": [{"id": "truth", "label": "Write down what was there", "does": "The white room, the mould, the hundred and twelve.", "scene": "Thalassa_Truth", "logs": ["Thalassa_Truth"]}, {"id": "lie", "label": "Write that it was empty", "does": "Old bones, and the pages on a bench. She has been lied to by admirals.", "scene": "Thalassa_Lie", "logs": ["Thalassa_Lie"]}, {"id": "first", "label": "Push the pencil back to her", "does": "She can go first.", "scene": "Thalassa_First", "logs": ["Thalassa_First"]}]},
+      {"id": "drink", "goal": "Talk", "label": "Hear what the Count has to say", "who": "count", "place": "the Count's rooms", "gives": "TallySheet213", "scene": "Thalassa_Count_2", "logs": ["Thalassa_Count_2"]},
+      {"id": "things", "goal": "Talk", "label": "Get your things back from the sergeant", "who": "malpas", "place": "the Count's door", "scene": "Thalassa_Leaving", "logs": ["Thalassa_Leaving"]},
+      {"id": "leave", "goal": "Leave", "label": "Leave Thalassa before the Count's wire goes out at first light"}
+    ],
+    "rewards": [],
+    "doneText": "You leave Thalassa with a thirty-nine-year-old tally sheet folded flat inside your coat. Behind you on the hill a bad-tempered Count with stiff knuckles is tapping out a report. Somewhere up the coast a squat little steamer called the Courtesy is taking on ice at Kyrene.",
+    "notes": "sneed 2027-01-01: the voice says the records carry an imperial seal and sends her to Thalassa; the lord there is a woman, and one can't just walk in; she goes alone for now, and company near the city is warned and then shot at, without a loss of reputation but 1 for each of theirs killed (`company`). Nobody says who was in the crate: the Count knows when she moves the lamp, and doesn't say it either. Text by Neon, edited. docs/design/story.md \"In the city\"."
   }
 ]

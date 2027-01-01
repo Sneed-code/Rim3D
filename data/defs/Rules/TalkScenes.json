@@ -1,0 +1,41 @@
+[
+  {
+    "defName": "TalkScenes",
+    "source": "ours",
+    "label": "talk scenes",
+    "note": "How a talk films itself (docs/design/scenes.md \"Talks\"). Lengths in seconds and metres. A mood: the face's feeling (neutral, happiness, anger, sadness, contempt, surprise, fear, disgust) and how much of it, `feel` = what it thinks of the other (warm, love, curious, uneasy, dislike, afraid, disgust, concern), whether the picture goes close for it, and the gestures it speaks with (clips of the game's Social set), taken in turn.",
+    "lettersPerSecond": 15,
+    "lineMinSeconds": 1.6,
+    "lineExtraSeconds": 0.6,
+    "pauseSeconds": 0.35,
+    "openingSeconds": 2.4,
+    "longLineSeconds": 7.5,
+    "listenSeconds": 2.2,
+    "holdSeconds": 7.0,
+    "fadeSeconds": 0.5,
+    "gestureSeconds": 2.8,
+    "twoEvery": 5,
+    "walkSpeed": 1.35,
+    "personalM": 1.2,
+    "cameraClearM": 0.18,
+    "bodyClearM": 0.28,
+    "blockedShare": 0.3,
+    "moveMaxM": 7.0,
+    "moods": {
+      "plain": {"face": "neutral", "amount": 0.3, "feel": "", "gestures": []},
+      "warm": {"face": "happiness", "amount": 0.45, "feel": "warm", "gestures": ["Waving"]},
+      "happy": {"face": "happiness", "amount": 0.8, "feel": "warm", "gestures": ["Laughing"]},
+      "love": {"face": "happiness", "amount": 0.5, "feel": "love", "strong": true, "gestures": ["Bashful"]},
+      "curious": {"face": "surprise", "amount": 0.25, "feel": "curious", "gestures": []},
+      "urgent": {"face": "surprise", "amount": 0.3, "feel": "concern", "gestures": ["Beckoning", "StandingArguing"]},
+      "serious": {"face": "neutral", "amount": 0.6, "feel": "concern", "strong": true, "gestures": []},
+      "uneasy": {"face": "fear", "amount": 0.3, "feel": "uneasy", "gestures": ["Bashful"]},
+      "afraid": {"face": "fear", "amount": 0.8, "feel": "afraid", "strong": true, "gestures": []},
+      "sad": {"face": "sadness", "amount": 0.7, "feel": "concern", "strong": true, "gestures": []},
+      "cold": {"face": "contempt", "amount": 0.5, "feel": "dislike", "gestures": []},
+      "angry": {"face": "anger", "amount": 0.8, "feel": "dislike", "strong": true, "gestures": ["AngryGesture", "StandingArguing", "StandingArguingB"]},
+      "disgusted": {"face": "disgust", "amount": 0.7, "feel": "disgust", "gestures": []},
+      "surprised": {"face": "surprise", "amount": 0.8, "feel": "curious", "strong": true, "gestures": []}
+    }
+  }
+]

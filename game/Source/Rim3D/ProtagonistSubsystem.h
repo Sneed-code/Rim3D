@@ -73,6 +73,8 @@ public:
 	/** What Space does on the death screen: loads the newest save, or with none opens the title (main menu). Returns false
 	 *  if there was a save but it would not load. */
 	bool LeaveDeathScreen();
+	/** C on the death screen: back to the newest checkpoint of this game. False if there is none or it can't be loaded. */
+	bool ReturnToCheckpoint();
 	/** The controlled colonist is sleeping the night away (SleepCommand, docs/design/needs.md). */
 	bool IsAsleep() const;
 	/** N: sleep where you stand (a bed is F while looking at it). Any of W, A, S, D, N or Esc wakes you. */

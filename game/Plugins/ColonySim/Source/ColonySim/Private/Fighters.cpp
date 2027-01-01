@@ -21,6 +21,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Hunter.h"
 #include "ColonySim/Patch.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Jobs.h"
@@ -401,7 +402,7 @@ bool FighterSystem::draft(Entity pawn, bool drafted, std::string& error) {
     }
     Fighter* existing = reg.try_get<Fighter>(pawn);
     if (drafted) {
-        if (existing != nullptr && !existing->drafted && existing->defending) {
+        if (existing != nullptr && !existing->drafted && (existing->defending || partyWith(reg, pawn))) {
             // Called up by the alarm: the player takes it over where it stands.
             stop(pawn, *existing);
             existing->drafted = true;
@@ -413,6 +414,8 @@ bool FighterSystem::draft(Entity pawn, bool drafted, std::string& error) {
             existing->hasSpot = false;
             existing->anchor = cellOf(reg.get<Position>(pawn));
             existing->leash = rules_.draftLeash;
+            existing->advances = false;
+            existing->onGuard = false;
             existing->nextPlan = now();
             return true;
         }

@@ -16,7 +16,6 @@
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "FrameCost.h"
-#include "GunRangeSubsystem.h"
 #include "HudIcons.h"
 #include "InventoryPanelSubsystem.h"
 #include "ItemIconTile.h"
@@ -24,6 +23,7 @@
 #include "KeyBindings.h"
 #include "PawnActor.h"
 #include "ProtagonistSubsystem.h"
+#include "RoadSubsystem.h"
 #include "ShieldBeltText.h"
 #include "SimSubsystem.h"
 #include "ActionBar.h"
@@ -511,9 +511,16 @@ void UCharacterProfileSubsystem::Tick(float DeltaTime)
 	if (const APlayerController* PC = World->GetFirstPlayerController())
 	{
 		const bool bMenus = Hud && (Hud->IsMainMenuOpen() || Hud->IsGameMenuBusy());
-		const UGunRangeSubsystem* Range = World->GetSubsystem<UGunRangeSubsystem>();
-		const bool bRangeKey = !bOpen && Range && Range->IsEnabled();  // the gun range's P calls a drone; I still opens this there
-		if (!bMenus && !bRangeKey && Rim3DKeys::WasPressed(PC, ERim3DAction::CharacterProfile))
+		{
+			// Enter also ends a name or a search being typed.
+			const ImGui::FScopedContext ScopedContext;
+			TypedFrame = ScopedContext && ImGui::GetIO().WantTextInput ? GFrameCounter : TypedFrame;
+		}
+		const bool bTyping = TypedFrame != 0 && GFrameCounter <= TypedFrame + 2;
+		// It is also the end of a road being drawn, and with Alt the window's full screen.
+		const URoadSubsystem* Roads = World->GetSubsystem<URoadSubsystem>();
+		const bool bEnterTaken = !bOpen && ((Roads && Roads->IsToolActive()) || PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
+		if (!bMenus && !bEnterTaken && !bTyping && Rim3DKeys::WasPressed(PC, ERim3DAction::CharacterProfile))
 		{
 			const colony::ThingView* Me = Bridge->GetCurrentSnapshot().find(GetCharacter());
 			if (bOpen)

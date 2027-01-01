@@ -255,6 +255,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["group"] = squad->group;
         return j;
     }
+    if (const auto* party = std::get_if<PartyCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(party->action);
+        ReplayOrderedJson pawns = ReplayOrderedJson::array();
+        for (const Entity e : party->pawns) {
+            pawns.push_back(entt::to_integral(e));
+        }
+        j["pawns"] = pawns;
+        j["map"] = party->map;
+        j["group"] = party->group;
+        j["on"] = party->on;
+        return j;
+    }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&logged.command)) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
         if (options->swingMove != SwingMove::Off) {
@@ -1124,7 +1136,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
                                           std::is_same_v<Type, TravelToPointCommand> ||
                                           std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand> ||
-                                          std::is_same_v<Type, SquadCommand> ||
+                                          std::is_same_v<Type, SquadCommand> || std::is_same_v<Type, PartyCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
                                           std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> || std::is_same_v<Type, TrafficCommand> ||
@@ -3338,6 +3350,20 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
             c.action = static_cast<CommanderAction>(action);
             c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Party") {
+            PartyCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.entities(j, "pawns", c.pawns, where) || !r.integer(j, "map", c.map, where) ||
+                !r.integer(j, "group", c.group, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(PartyAction::SendHome)) {
+                return r.fail(where + " has a bad party action");
+            }
+            c.action = static_cast<PartyAction>(action);
             out.command = std::move(c);
             return true;
         }

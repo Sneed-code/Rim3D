@@ -708,14 +708,39 @@ TEST_CASE("story: every chapter's data holds together") {
             const std::string base = "steps." + std::to_string(i) + ".";
             const std::string goal = def.text((base + "goal").c_str());
             const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage" || goal == "People" || goal == "Ask" ||
-                                 goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene";  // needs no place of its own
-            CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear" || goal == "Use"));
+                                 goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene" ||
+                                 goal == "Visit" || goal == "Talk" || goal == "Choose" || goal == "Leave" || goal == "Return";  // needs no place of its own
+            CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear" || goal == "Use" || goal == "Fight"));
             const std::string site = def.text((base + "site").c_str());
             bool known = site.empty() && counted;
             for (size_t n = 0; n < def.count("sites"); ++n) {
                 known = known || def.text(("sites." + std::to_string(n) + ".key").c_str()) == site;
             }
             CHECK(known);
+            // Who is spoken to in the city is one of the chapter's people, and `if` names an answer that can be given before it.
+            const std::string who = def.text((base + "who").c_str());
+            bool person = who.empty() && goal != "Talk" && goal != "Choose";
+            for (size_t n = 0; n < def.count("cast"); ++n) {
+                person = person || def.text(("cast." + std::to_string(n) + ".key").c_str()) == who;
+            }
+            CHECK(person);
+            const std::string only = def.text((base + "if").c_str());
+            bool given = only.empty();
+            for (size_t n = 0; n < i; ++n) {
+                const std::string list = "steps." + std::to_string(n) + ".options";
+                for (size_t o = 0; o < def.count(list.c_str()); ++o) {
+                    given = given || def.text((list + "." + std::to_string(o) + ".id").c_str()) == only;
+                }
+            }
+            CHECK(given);
+            if (goal == "Fight") {
+                CHECK(def.integer((base + "fight.holes").c_str(), 0) >= 1);
+                CHECK(storyDefs()->find("Rifts", def.text((base + "fight.rift").c_str())) != nullptr);
+                CHECK(storyDefs()->find("Factions", def.text((base + "fight.side").c_str())) != nullptr);
+            }
+            if (def.flag((base + "checkpoint").c_str())) {
+                CHECK_FALSE(def.text((base + "checkpointText").c_str()).empty());
+            }
         }
     }
     CHECK(chapters >= 4);

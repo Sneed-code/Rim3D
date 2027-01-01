@@ -254,6 +254,18 @@ Code: `USimSubsystem` (`SimSubsystem.h/.cpp`). Smoke test: `saves`.
   id is no longer in the snapshot.
 - **Slot names** are cleaned to letters, digits, `-` and `_`.
 
+### Checkpoints
+
+sneed 2027-01-01: a quest has a checkpoint before each point of no return, to go back to after dying, beside the normal saves.
+
+- **When** (`QuestStages.cpp`): just before you say yes to a quest that brings a fight or has effort 2 and up; when you first get to the place of
+  one; and where a story step has `checkpoint`: within 12 m of the thing it is about, or as the step opens if it isn't about a thing. A quest with such
+  steps has none for arriving. Never in a fight (it waits up to a minute), never while you are down.
+- **How:** the sim calls the keeper (`Sim::setSaveKeeper`) between two steps; `USimSubsystem::KeepCheckpoint` writes `checkpoint-<1 to 5>-<before what>.save`,
+  five in turn. What was asked for in the same step isn't in it, so after loading the question is open again. It is a normal save and stands in the load
+  list as "Checkpoint: before the bronze door". None on the title, in debug scenes, or in smokes that don't ask (`SetCheckpointsInSmokes`).
+- **When you die:** Space loads the last save as before, **C** goes back to the checkpoint if that is another one.
+
 **The bug report** (F8) is a folder `game/Saved/BugReports/<date-time>-day<N>/`:
 
 | File | Use |
@@ -370,6 +382,7 @@ Every section is version 1 at format 20. A task that changes a section adds a li
 - `gas` 1 (sneed 2026-12-09): new section, every cell's smoke and tox gas density and the count of releases ([gas.md](gas.md)). Older saves load with no gas. `commands` 14: `Explode` gains `projectile` after `penetration`; version 13 files load with none.
 - `fire` 1 (E4): new section, see the table. Commands `Ignite` and `SetHomeArea` by name; the job check now accepts `ExtinguishFire`. Older saves load with no fires and a home area made at the first step.
 - `sites` 5 (the great temple): each site's gates (id, thing, cell, facing, keys, guardian, open) and which gate its guards wait `behind` ([great-temple.md](great-temple.md)). Older saves load with none.
+- `sites` 6: a used thing's `again` and a site's `bare`. `fastTravel` 2: the way home at a quest's end. Older saves load with neither.
 
 ## Why the state hash changed in S6
 

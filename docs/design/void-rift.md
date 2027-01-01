@@ -12,13 +12,15 @@ A rift is data plus one call. `data/defs/Rifts/Rifts.json` says how wide the hol
 |---|---|
 | The event `VoidRift` (from day 10, 300 points and up, by day or night) | `RiftSystem::come`; an incident with a `rift` block. 16 to 42 m from somebody of ours |
 | The developer menu, "Spawn an event" | the same event, where you point |
-| A spell or a quest, later | `sim.rifts().open(def, x, y, level, caster, side, wish, why)`; `wish` may name other monsters, another hole, other seconds, other points |
+| A story quest's step `Fight` ([story.md](story.md)) | `Sim::sendFight`: a few holes round the main character, never into each other. `HiveBreach`: insectoids, smaller holes |
+| A spell, later | `sim.rifts().open(def, x, y, level, caster, side, wish, why)`; `wish` may name other monsters, another hole, other seconds, other points |
 
 What comes out fights for the side that opened it, so a caster of ours would get helpers. Any `Things` def may be asked for by name; it need not be in the list.
 
 - No room (rock, walls, water within the hole): no rift, and `why` says so.
 - Others wade through the vapour at 70% of their pace. Walls keep it out, doors that stand open let it in.
 - One that is killed before its body is over the edge falls back in and leaves nothing. That is the way to fight it: shoot the hands.
+- `light` [r, g, b] is the colour that shines out of it and tints the vapour: violet for the void, amber (ochre dust) for the insects.
 - It is saved and loaded at any moment, also with somebody half way out.
 
 ## Climbing out (`ClimbOut.h`)

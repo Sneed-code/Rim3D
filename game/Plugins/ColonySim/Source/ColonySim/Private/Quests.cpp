@@ -91,6 +91,8 @@ QuestRules QuestRules::read(const DefDatabase& defs) {
         Effort e;
         e.label = rules->text((at + "label").c_str());
         e.who = rules->text((at + "who").c_str());
+        e.least = static_cast<int>(rules->numberAt((at + "party").c_str(), 0, 0.0));
+        e.most = std::max(e.least, static_cast<int>(rules->numberAt((at + "party").c_str(), 1, 0.0)));
         e.xp = static_cast<int>(rules->integer((at + "xp").c_str(), 0));
         e.enemies = static_cast<float>(rules->number((at + "enemies").c_str(), 1.0));
         e.fromDay = static_cast<int>(rules->integer((at + "fromDay").c_str(), 0));
@@ -146,6 +148,30 @@ void QuestSystem::emit(EventType type, const Quest& quest, const char* message) 
 
 const QuestRules::Effort* QuestSystem::effortOf(const Quest& quest) const {
     return quest.effort >= 1 && quest.effort <= static_cast<int>(rules_.efforts.size()) ? &rules_.efforts[static_cast<size_t>(quest.effort) - 1] : nullptr;
+}
+
+QuestSystem::Advice QuestSystem::adviceOf(const Quest& quest) const {
+    Advice out;
+    if (const QuestRules::Effort* effort = effortOf(quest)) {
+        out.who = effort->who;
+        out.least = effort->least;
+        out.most = effort->most;
+    }
+    if (const Def* def = defs_.find("Quests", quest.kind)) {
+        out.text = def->text("advice");
+        if (def->count("party") > 0) {
+            out.least = std::max(1, static_cast<int>(def->numberAt("party", 0, 1.0)));
+            out.most = std::max(out.least, static_cast<int>(def->numberAt("party", 1, out.least)));
+            // In the words of the step of effort whose people are as many.
+            for (const QuestRules::Effort& e : rules_.efforts) {
+                if (e.most >= out.most) {
+                    out.who = e.who;
+                    break;
+                }
+            }
+        }
+    }
+    return out;
 }
 
 int QuestSystem::xpOf(const Quest& quest) const {
@@ -487,6 +513,9 @@ std::string QuestSystem::titleOf(const Quest& quest) const {
 
 bool QuestSystem::choose(uint32_t id, const std::string& option, std::string& error) {
     Quest* quest = findMutable(id);
+    if (quest != nullptr && quest->state == QuestState::Active && isStory(*quest)) {
+        return chooseStory(*quest, option, error);
+    }
     if (quest == nullptr || quest->state != QuestState::Active || quest->errand.decision.empty() || errands_ == nullptr) {
         error = "that quest has no choice waiting";
         return false;

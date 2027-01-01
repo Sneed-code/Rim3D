@@ -93,7 +93,21 @@ struct CityPreset {
     int sizeY = 0;
 };
 
+// A named place of the city one can fast travel to once one has been there (Rules/CityLandmarks.json, docs/design/fast-travel.md).
+struct CityLandmark {
+    std::string id;
+    std::string name;
+    CellPos cell;          // open ground before it, walked to from `arrival`, off the road where there is room
+    float x = 0.0f;        // its own ground, map metres: the middle, half its width and depth, and its turn in degrees
+    float y = 0.0f;
+    float halfWidth = 0.0f;
+    float halfDepth = 0.0f;
+    float yaw = 0.0f;
+    COLONY_API float distance(float px, float py) const;  // from a point to that ground; 0 on it
+};
+
 struct CityGround {
+    std::vector<CityLandmark> landmarks;
     RailLayout rail;       // the railway station's line above the streets; empty without one (docs/design/railway.md)
     district::Links links;  // the world's roads and railways through it; Unreal adds the same before it builds the scene
     std::string scene;
@@ -104,6 +118,7 @@ struct CityGround {
     std::shared_ptr<district::Breaking> breaking;  // how it breaks (docs/design/city-breaking.md); null when data/city/breaking.json is no good
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
+    std::vector<CrowdPlace> cast;    // the story's people have their places here: `action` is the key of one (RoomCast::who)
     std::vector<CrowdPlace> homes;   // where those who live in the open homes eat, sit and sleep
     std::vector<CrowdPlace> garrison;  // the garrison's posts and quarters, by `action` (docs/design/garrison.md): post, patrol, mess, drill, rest, bunk
     std::vector<district::GuardedArea> guarded;  // in map metres

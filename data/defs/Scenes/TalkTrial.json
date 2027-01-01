@@ -1,0 +1,28 @@
+[
+  {
+    "defName": "TalkTrial",
+    "source": "ours",
+    "label": "a talk for the checks",
+    "note": "No part of the story: the checks and Scene.Play use it. It has a voice that isn't there, moods, a line long enough for a cut to the listener, and somebody who walks in.",
+    "loose": true,
+    "speakers": {
+      "you": {"name": "You", "color": [1.0, 0.95, 0.84]},
+      "them": {"name": "Somebody", "color": [0.8, 0.9, 1.0]},
+      "radio": {"name": "Radio", "color": [1.0, 0.82, 0.55], "machine": true}
+    },
+    "talk": {
+      "people": ["you", "them"],
+      "enter": true,
+      "lines": [
+        {"who": "them", "text": "You came. Nobody else did.", "mood": "warm", "answer": "curious"},
+        {"who": "them", "text": "Sit down if you want. The chair is clean, which is more than I can say for the rest of us."},
+        {"who": "radio", "text": "Two minutes. Then this channel is not ours any more.", "answer": "uneasy"},
+        {"who": "them", "text": "I counted the lights over the ridge last night, and the night before that, and both times there was one more of them than there are ships in the book I was given to count them with.", "mood": "uneasy"},
+        {"who": "them", "text": "So tell me whose ship it is!", "mood": "angry", "answer": "afraid"},
+        {"who": "radio", "text": "One minute.", "answer": "serious"},
+        {"who": "them", "text": "No. Of course you don't know. You would have said.", "mood": "sad", "answer": "sad"},
+        {"who": "them", "text": "Go and find out, then. I will keep counting.", "mood": "serious", "shot": "over"}
+      ]
+    }
+  }
+]

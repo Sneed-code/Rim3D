@@ -30,7 +30,10 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Tab | focus the next enemy (lock-on focus, its own task) |
 | V | lock on / let go (lock-on focus; Tab shuffles targets; was T until 2026-11-29, when T became the jump). Unreal's F-key debug views are cleared in DefaultInput.ini |
 | N | sleep here at night |
-| I | inventory |
+| I | inventory (as your main character: your profile) |
+| Enter | your own character's full-screen profile (was P until 2027-01-01, when P became the party) |
+| P | **party** ([party.md](party.md)): the people selected (any way you like), or the one you look at while walking, join your party, or leave it when they are all in it. With nobody selected or looked at: the party window (groups, wait, send home) |
+| Shift+P | at home: the party comes to you and stays near, or goes back to its own work |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
 | F4 | fly anywhere through everything, and back to your colonist (sneed 2026-12-23, [fly-mode.md](fly-mode.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |

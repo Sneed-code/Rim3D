@@ -1030,6 +1030,14 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 			{
 				ImGui::GetWindowDrawList()->AddRect(Corner, FaceMax, ImGui::GetColorU32(ColonyHud::Bad()), 4.0f * Scale, 2.0f * Scale, 0);
 			}
+			if (View->party != 0)
+			{
+				// In the party: a P in the corner, bright while they are with the player.
+				const ImVec4 PartyColor = View->party == 2 ? ColonyHud::Accent() : ColonyHud::TextDim();
+				const ImVec2 PartyAt(FaceMax.x - 15.0f * Scale, Corner.y + 2.0f * Scale);
+				ImGui::GetWindowDrawList()->AddRectFilled(PartyAt, ImVec2(FaceMax.x - 2.0f * Scale, Corner.y + 18.0f * Scale), IM_COL32(8, 14, 12, 190), 3.0f * Scale);
+				ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), 15.0f * Scale, ImVec2(PartyAt.x + 2.5f * Scale, PartyAt.y), ImGui::GetColorU32(PartyColor), "P");
+			}
 			// Health under the face (sneed 2026-11-24): the worst body part's share, green to amber to red, as the focus bar.
 			{
 				const float Health = FMath::Clamp(View->dead ? 0.0f : Bridge.GetSim()->lowestPartHealth(Pawn), 0.0f, 1.0f);

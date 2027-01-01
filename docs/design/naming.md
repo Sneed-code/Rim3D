@@ -138,6 +138,8 @@ Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Se
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
 | (none: the lizard-kin village of main quest three, and its leader) | | Bask, Marl "Longnoon" (sneed 2026-12-25 gave the story, the names are ours) | `LowWater`, `StoryChief` |
+| (none: Thalassa's lord and the people of main quest seven) | | Count Thekla Drummond; Registrar Hobday, Nan and Col Prosser, Skeel, Sergeant Malpas; the old Count, Ambrose Leith | `cast` of `Story_Signature` |
+| (none: the steamer that takes the crates on) | | the *Courtesy* | |
 | (none: the voice on the radio, never named, never a he or a she) | | the unknown station, the stranger | |
 | stellarch (title) | | exarch | |
 | royal tribute collector | | tithe collector | |
