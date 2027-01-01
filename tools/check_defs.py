@@ -164,6 +164,7 @@ REFERENCES = [
     ("Quests", "sites[].uses[].thing", "Things"),
     ("Things", "use.scene", "Scenes"),
     ("Scenes", "shots[].lines[].voice", "SoundCues"),
+    ("Scenes", "talk.lines[].voice", "SoundCues"),
     ("Scenes", "sounds[].cue", "SoundCues"),
     ("Scenes", "shots[].cues[].sound", "SoundCues"),
     ("Rules", "unlockedBy", "Quests"),
@@ -843,6 +844,51 @@ def inherited(kind_defs, name, field):
     return None
 
 
+TALK_SHOTS = {"over", "close", "medium", "two", "wide", "listener"}
+
+
+def check_talks(defs_by_kind):
+    """A talk (docs/design/scenes.md "Talks") names speakers, people, moods and shots that exist, and the player's character never speaks.
+
+    The same as talkProblems() in TalkScene.cpp, so that whoever writes a talk hears of it without building the game."""
+    problems = []
+    moods = set(defs_by_kind.get("Rules", {}).get("TalkScenes", (None, {}))[1].get("moods", {}))
+    for path, scene in defs_by_kind.get("Scenes", {}).values():
+        talk = scene.get("talk")
+        if talk is None:
+            continue
+        people = talk.get("people", [])
+        shots = TALK_SHOTS | {shot.get("name") for shot in scene.get("shots", [])}
+
+        def tell(what, path=path, name=scene.get("defName")):
+            problems.append(f"{path}: Scenes '{name}' {what}")
+
+        if not people:
+            tell("has a talk with no people")
+        if not talk.get("lines"):
+            tell("has a talk with no lines")
+        for person in people:
+            if person not in scene.get("speakers", {}):
+                tell(f"has '{person}' in talk.people, who is not in speakers")
+        for line in talk.get("lines", []):
+            text = line.get("text", "")
+            said = f'"{text[:24]}"'
+            if line.get("who") not in scene.get("speakers", {}):
+                tell(f"{said} is said by '{line.get('who')}', who is not in speakers")
+            if people and line.get("who") == people[0]:
+                tell(f"{said} is said by the player's character, who never speaks")
+            if "to" in line and line["to"] not in people:
+                tell(f"{said} is said to '{line['to']}', who is not in talk.people")
+            for key in ("mood", "answer"):
+                if key in line and line[key] not in moods:
+                    tell(f"{said}: {key} '{line[key]}' is not one of Rules/TalkScenes moods")
+            if "shot" in line and line["shot"] not in shots:
+                tell(f"{said}: shot '{line['shot']}' is not one of {', '.join(sorted(TALK_SHOTS))} or the scene's own")
+            if line.get("seconds", 0) > 0 and len(text) > line["seconds"] * 19:
+                tell(f"{said} is too long to read in {line['seconds']} s")
+    return problems
+
+
 def check_build_menu(defs_by_kind, blueprints):
     """Pieces of pre-made buildings are only in Blueprints, never in the Build menu (docs/design/build-menu.md).
 
@@ -954,6 +1000,7 @@ def main() -> int:
     if CHECK_REFERENCES and "Rules" in defs_by_kind:
         problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
         problems.extend(check_ability_menu(defs_by_kind))
+        problems.extend(check_talks(defs_by_kind))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)
@@ -963,7 +1010,7 @@ def main() -> int:
         problems.extend(reload_problems)
         used = used | reload_cues
         for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
-            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
+            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice", "talk.lines[].voice"):
                 used = used | set(walk(scene, path.split(".")))
         for _, rule in defs_by_kind.get("Rules", {}).values():  # executions: each moment's sounds (docs/design/executions.md)
             for moment, cues in (rule.get("sounds") if isinstance(rule.get("sounds"), dict) else {}).items():

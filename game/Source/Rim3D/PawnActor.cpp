@@ -3660,6 +3660,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		{
 			Emotion = LiveFaceEmotion;
 			bTalking = bLiveFaceTalk;
+			Amount = LiveFaceAmount;
 		}
 		else if (Now.mentalBreak.valid() || Now.socialFight || AngryFace > 0.0f)
 		{
@@ -3730,6 +3731,31 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		if (EggFace.relief > 0.0f && !bPreview)
 		{
 			Library.AddNamedCurves(PawnExpressionAsleep, 0.7f * EggFace.relief, Curves);  // a long breath with the eyes closed
+		}
+	}
+	// What it makes of whoever it looks at (docs/design/looks-between-people.md): over the captured face, which steps back for it.
+	if (!bPreview && !Now.dead && !Now.asleep && !bKissingNow)
+	{
+		float Felt = 0.0f;
+		for (const float Share : EyeLife.feel)
+		{
+			Felt += Share;
+		}
+		if (Felt > 0.0f)
+		{
+			const float Under = 1.0f - 0.5f * FMath::Min(Felt, 1.0f);
+			for (float& Curve : Curves)
+			{
+				Curve *= Under;
+			}
+			for (float& Control : RigExtra)
+			{
+				Control *= Under;
+			}
+			for (int32 Feel = 0; Feel < colony::kLookFeels; ++Feel)
+			{
+				Library.AddNamedCurves(PawnFeelCurves(static_cast<colony::LookFeel>(Feel)), EyeLife.feel[Feel], Curves);
+			}
 		}
 	}
 	// The fight faces on top (pain wins over anger), with the capture under them turned down as they come in.
@@ -6509,7 +6535,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 				HoldShare = 1.0f;
 			}
 		}
-		else if (!C.on && !Now.downed && !Now.drafted && !Now.felling)
+		else if (!C.on && !Now.downed && ((!Now.drafted && !Now.felling) || !SceneGesture.IsNone()))
 		{
 			Want = PickEverydayMotion(Bridge, Now, SpeedCm);
 			bEveryday = true;
@@ -6826,6 +6852,11 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	if (Now.job == JobType::BedRest && !Now.asleep && Now.posture == PawnPosture::Lie)
 	{
 		return PickBedPose(Bridge, Now);
+	}
+	// A filmed talk says itself which (UFilmSubsystem).
+	if (!SceneGesture.IsNone() && bStill)
+	{
+		return PawnMixamoClip(TEXT("Social"), Now.posture == PawnPosture::Sit ? TEXT("SittingTalking") : *SceneGesture.ToString());
 	}
 	// A talk: its gestures, by the kind of talk and whether it went well.
 	if (Now.talkDef.valid() && Now.talkSecondsLeft > 0 && bStill && Bridge.GetDefs())

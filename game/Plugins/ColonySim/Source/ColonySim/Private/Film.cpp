@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace colony {
 
@@ -45,6 +46,13 @@ FilmVec filmSpot(const Film& film, const FilmPoint& p, const FilmPlaces& places)
         from = places.face;
     } else if (p.near == "you") {
         from = places.you;
+    }
+    for (const FilmPerson& one : places.people) {
+        if (p.near == one.key) {
+            from = one.chest;
+        } else if (p.near.size() == one.key.size() + 5 && p.near.compare(0, 5, "face:") == 0 && p.near.compare(5, std::string::npos, one.key) == 0) {
+            from = one.face;
+        }
     }
     for (const FilmPlace& place : film.places) {
         if (place.name == p.near) {
@@ -121,6 +129,7 @@ Film readFilm(const Def& def) {
     film.skipHold = static_cast<float>(def.number("skipHoldSeconds", 0.6));
     film.loose = def.flag("loose");
     film.aspect = static_cast<float>(def.number("aspect", 2.39));
+    const bool talk = def.has("talk");
     for (const std::string& key : def.keys("speakers")) {
         const std::string at = "speakers." + key;
         FilmSpeaker s;
@@ -161,6 +170,7 @@ Film readFilm(const Def& def) {
         shot.name = def.text(path("name").c_str(), std::to_string(i + 1));
         shot.seconds = std::max(0.1f, number("seconds", 5.0));
         shot.start = film.seconds;
+        shot.any = talk;
         shot.lens = number("lens", 35.0);
         shot.lensTo = number("lensTo", static_cast<double>(shot.lens));
         shot.camera = filmPoint(def, path("camera"), FilmPoint{"", FilmVec{3.0f, 1.0f, 1.6f}});
@@ -185,7 +195,7 @@ Film readFilm(const Def& def) {
         }
         for (size_t k = 0; k < def.count(path("cues").c_str()); ++k) {
             const std::string at = filmPath(path("cues"), k) + ".";
-            shot.cues.push_back(FilmCue{static_cast<float>(def.number((at + "at").c_str())), def.text((at + "do").c_str()), def.text((at + "sound").c_str(), def.text((at + "value").c_str()))});
+            shot.cues.push_back(FilmCue{static_cast<float>(def.number((at + "at").c_str())), def.text((at + "do").c_str()), def.text((at + "sound").c_str(), def.text((at + "value").c_str())), def.text((at + "who").c_str())});
         }
         for (const std::string& name : def.keys(path("tracks").c_str())) {
             const std::string at = path("tracks") + "." + name;
@@ -208,7 +218,7 @@ std::vector<std::string> filmProblems(const Film& film) {
     if (film.shots.empty()) {
         out.push_back("the scene has no shots");
     }
-    static const char* const kDoing[] = {"kneel", "stand", "hand", "grip", "handDown", "dust", "sound", "feel"};
+    static const char* const kDoing[] = {"kneel", "stand", "hand", "grip", "handDown", "dust", "sound", "feel", "talk", "hush", "look", "gesture"};
     static const char* const kEases[] = {"even", "soft", "settle", "gather"};
     for (const FilmShot& shot : film.shots) {
         const auto tell = [&](const std::string& what) { out.push_back("shot \"" + shot.name + "\": " + what); };
@@ -219,11 +229,11 @@ std::vector<std::string> filmProblems(const Film& film) {
             tell("there is no ease \"" + shot.ease + "\"");
         }
         for (const FilmPoint* p : {&shot.camera, &shot.cameraTo, &shot.look, &shot.lookTo}) {
-            if (!filmKnown(film, p->near)) {
+            if (!shot.any && !filmKnown(film, p->near)) {
                 tell("nothing is called \"" + p->near + "\" on the stage");
             }
         }
-        if (!filmKnown(film, shot.focus)) {
+        if (!shot.any && !filmKnown(film, shot.focus)) {
             tell("nothing is called \"" + shot.focus + "\" on the stage");
         }
         float free = 0.0f;
@@ -232,11 +242,11 @@ std::vector<std::string> filmProblems(const Film& film) {
             if (film.speaker(line.who) == nullptr) {
                 tell(said + " is said by \"" + line.who + "\", who isn't one of the speakers");
             }
-            if (line.at < free - 0.001f) {
+            if (line.at < free - 0.001f && !line.carried) {
                 tell(said + " starts before the line in front of it is over");
             }
             free = line.at + line.seconds;
-            if (free > shot.seconds + 0.001f) {
+            if (free > shot.seconds + 0.001f && !line.carried) {
                 tell(said + " runs over the end of the shot");
             }
             if (static_cast<float>(line.text.size()) > line.seconds * kFilmLettersPerSecond) {
@@ -317,7 +327,10 @@ FilmView filmView(const Film& film, float at, const FilmStage& stage, const Film
     const FilmShot& shot = film.shots[static_cast<size_t>(view.shot)];
     view.into = std::clamp(at - shot.start, 0.0f, shot.seconds);
     const float t = filmEase(shot.ease, view.into / shot.seconds);
-    view.camera = filmKeepIn(film, filmMix(filmSpot(film, shot.camera, places), filmSpot(film, shot.cameraTo, places), t), stage);
+    view.camera = filmMix(filmSpot(film, shot.camera, places), filmSpot(film, shot.cameraTo, places), t);
+    if (!shot.sure) {
+        view.camera = filmKeepIn(film, view.camera, stage);
+    }
     view.look = filmMix(filmSpot(film, shot.look, places), filmSpot(film, shot.lookTo, places), t);
     view.fov = filmFov(filmMix(shot.lens, shot.lensTo, t));
     view.roll = filmMix(shot.roll, shot.rollTo, t);
@@ -388,6 +401,87 @@ std::vector<const FilmCue*> filmCues(const Film& film, float from, float to) {
         }
     }
     return out;
+}
+
+namespace {
+
+// How much of the shot is spoilt, looked at in five moments of it: 0 for none.
+float filmSpoilt(const Film& film, const FilmShot& shot, const FilmStage& stage, const FilmPlaces& places, const FilmSight& sight) {
+    constexpr int kFilmLooks = 5;
+    constexpr float kFilmLensRadius = 0.14f;
+    constexpr float kFilmAround = 0.45f;  // what is looked at may itself be solid
+    Film one;
+    one.places = film.places;
+    one.solids = film.solids;
+    one.shots.push_back(shot);
+    one.shots.front().start = 0.0f;
+    float bad = 0.0f;
+    for (int i = 0; i < kFilmLooks; ++i) {
+        const FilmView view = filmView(one, shot.seconds * static_cast<float>(i) / static_cast<float>(kFilmLooks - 1), stage, places);
+        const FilmVec d{view.look.x - view.camera.x, view.look.y - view.camera.y, view.look.z - view.camera.z};
+        const float far = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+        bad += sight.blocked(view.camera, kFilmLensRadius) ? 2.0f : 0.0f;
+        if (far > kFilmAround + 0.05f) {
+            const float t = (far - kFilmAround) / far;
+            bad += sight.clear(view.camera, FilmVec{view.camera.x + d.x * t, view.camera.y + d.y * t, view.camera.z + d.z * t}, 0.05f) ? 0.0f : 1.0f;
+        }
+    }
+    return bad;
+}
+
+}  // namespace
+
+std::vector<std::string> mendFilm(Film& film, const FilmStage& stage, const FilmPlaces& places, const FilmSight& sight) {
+    // Turned about what it looks at, as cosine and sine; the smallest change that works is taken.
+    static constexpr float kTurns[][2] = {{1.0f, 0.0f}, {0.9396926f, 0.3420201f}, {0.9396926f, -0.3420201f}, {0.7660444f, 0.6427876f}, {0.7660444f, -0.6427876f},
+                                          {0.5f, 0.8660254f}, {0.5f, -0.8660254f}, {0.0f, 1.0f}, {0.0f, -1.0f}};
+    static constexpr float kNearer[] = {1.0f, 0.8f, 0.62f, 0.45f};
+    static constexpr float kLifts[] = {0.0f, 0.3f, -0.3f, 0.6f};
+    std::vector<std::string> told;
+    for (FilmShot& shot : film.shots) {
+        if (shot.sure) {
+            continue;
+        }
+        const float before = filmSpoilt(film, shot, stage, places, sight);
+        if (before <= 0.0f) {
+            continue;
+        }
+        FilmShot best = shot;
+        float left = before;
+        float least = before * 10.0f;
+        const auto moved = [&](const FilmPoint& camera, const FilmPoint& look, const float* turn, float near, float lift) {
+            const FilmVec c = filmSpot(film, camera, places);
+            const FilmVec l = filmSpot(film, look, places);
+            const float dx = (c.x - l.x) * near;
+            const float dy = (c.y - l.y) * near;
+            const FilmVec to{l.x + dx * turn[0] - dy * turn[1], l.y + dx * turn[1] + dy * turn[0], l.z + (c.z - l.z) * near + lift};
+            return FilmPoint{camera.near, FilmVec{camera.at.x + to.x - c.x, camera.at.y + to.y - c.y, camera.at.z + to.z - c.z}};
+        };
+        for (size_t t = 0; t < std::size(kTurns); ++t) {
+            for (size_t n = 0; n < std::size(kNearer); ++n) {
+                for (size_t h = 0; h < std::size(kLifts); ++h) {
+                    const float change = static_cast<float>((t + 1) / 2) + static_cast<float>(n) * 0.8f + static_cast<float>(h) * 0.5f;
+                    if (change >= least) {
+                        continue;
+                    }
+                    FilmShot next = shot;
+                    next.camera = moved(shot.camera, shot.look, kTurns[t], kNearer[n], kLifts[h]);
+                    next.cameraTo = moved(shot.cameraTo, shot.lookTo, kTurns[t], kNearer[n], kLifts[h]);
+                    const float bad = filmSpoilt(film, next, stage, places, sight);
+                    if (bad * 10.0f + change < least) {
+                        least = bad * 10.0f + change;
+                        left = bad;
+                        best = next;
+                    }
+                }
+            }
+        }
+        if (left < before) {
+            shot = best;
+        }
+        told.push_back("shot \"" + shot.name + "\": " + (left <= 0.0f ? "something was in the way, moved" : left < before ? "something is in the way, moved as well as it goes" : "something is in the way and no try was clear"));
+    }
+    return told;
 }
 
 }  // namespace colony

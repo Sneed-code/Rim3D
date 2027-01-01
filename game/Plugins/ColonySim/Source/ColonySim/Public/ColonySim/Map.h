@@ -885,6 +885,7 @@ public:
     Regions& regions();
     // Cover from the eight sides and line of sight (docs/design/cover.md).
     Cover& cover();
+    const Cover& cover() const;  // for what only looks (sight)
     // What every building's model fills (docs/design/solids.md, Solids.h). Things keeps it up to date.
     SolidLayer& solids() { return *solids_; }
     const SolidLayer& solids() const { return *solids_; }

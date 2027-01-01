@@ -24,7 +24,8 @@ struct FilmVec {
 };
 
 // Where a camera is or looks: a spot on the stage, or so far from somebody or something (`near`): "face" and "you", the
-// player's own, which move, or one of the def's `places`.
+// player's own, which move, one of the def's `places`, or `face:<key>` and `<key>`, the face and chest of one of the people of a
+// talk (TalkScene.h).
 struct FilmPoint {
     std::string near;
     FilmVec at;
@@ -36,12 +37,15 @@ struct FilmLine {
     std::string who;       // a key of the def's `speakers`
     std::string text;
     std::string voice;     // a SoundCues def once it is spoken; empty for none
+    bool carried = false;  // it goes on over a cut: the same words lie in the next shot or the one before (`at` below 0) too
 };
 
 struct FilmCue {
     float at = 0.0f;
-    std::string what;   // kneel, stand, hand, grip (the hand shut round something), handDown, dust, sound, feel
-    std::string value;  // the sound, the feeling
+    std::string what;   // kneel, stand, hand, grip (the hand shut round something), handDown, dust, sound, feel; in a talk
+                        // also talk, hush, look, gesture
+    std::string value;  // the sound, the feeling, the gesture, whom to look at
+    std::string who;    // one of the people of a talk; empty for the player
 };
 
 struct FilmKey {
@@ -73,6 +77,9 @@ struct FilmShot {
     std::vector<FilmLine> lines;
     std::vector<FilmCue> cues;
     std::vector<FilmTrack> tracks;
+    bool sure = false;   // worked out on the spot with a clear view (planTalk): filmKeepIn leaves its camera alone
+    bool walk = false;   // the player walks to the mark while it lasts
+    bool any = false;    // `near` may name people only the talk knows
 };
 
 struct FilmSpeaker {
@@ -138,9 +145,26 @@ struct FilmStage {
 };
 
 // Where the player's character is right now, in stage metres.
+struct FilmPerson {
+    std::string key;
+    FilmVec face;
+    FilmVec chest;
+};
 struct FilmPlaces {
     FilmVec face{1.5f, 0.0f, 1.6f};
     FilmVec you{1.5f, 0.0f, 1.2f};
+    std::vector<FilmPerson> people;  // the others of a talk
+};
+
+// What stands on the stage, asked by whoever places a camera (stage metres). The sim's own shapes answer (TalkMapSight); Unreal
+// adds what only it knows.
+class FilmSight {
+public:
+    virtual ~FilmSight() = default;
+    // Something is within `r` of the point: a wall, the ground, a ceiling, furniture, leaves.
+    virtual bool blocked(const FilmVec& at, float r) const = 0;
+    // Nothing stands between the two points, for something as thick as `r` either way.
+    virtual bool clear(const FilmVec& a, const FilmVec& b, float r) const = 0;
 };
 
 struct FilmView {
@@ -170,5 +194,9 @@ COLONY_API std::vector<const FilmCue*> filmCues(const Film& film, float from, fl
 // The camera, kept inside the walls and out of what is solid.
 COLONY_API FilmVec filmKeepIn(const Film& film, const FilmVec& camera, const FilmStage& stage);
 COLONY_API float filmFov(float lensMm);
+// Shots set by hand, looked at where they are about to be filmed: one whose camera stands in something, or sees something
+// other than what it looks at, is turned, brought nearer or lifted until it is clear. A shot that is clear stays as written. Gives
+// a line for each that was changed or that no try could clear.
+COLONY_API std::vector<std::string> mendFilm(Film& film, const FilmStage& stage, const FilmPlaces& places, const FilmSight& sight);
 
 }  // namespace colony

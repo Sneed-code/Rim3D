@@ -6,6 +6,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Film.h"
+#include "ColonySim/TalkScene.h"
 
 #include "FilmSubsystem.generated.h"
 
@@ -45,6 +46,10 @@ public:
 	bool IsPlaying() const { return bPlaying; }
 	/** Whether this pawn holds a scene's thing in its hand now, so its weapon goes away meanwhile. */
 	static bool HandsFull(const UWorld* World, colony::Entity Pawn);
+	/** A talk (docs/design/scenes.md "Talks") is about to begin or under way: the player's body is the scene's, no key moves it. */
+	bool HasBody() const { return bPlaying ? bTalk : NextIn >= 0.0f && bNextTalk; }
+	/** Where the player's character is a step further on its way in, map metres. False when it doesn't walk. */
+	bool WalkStep(FVector2D& Out);
 
 	/** Plays a scene at a thing on the map being drawn, with the player's character as `Watcher`; a loose scene needs no thing.
 	 *  False if it can't. */
@@ -62,6 +67,14 @@ public:
 	int32 GetPartsDrawn() const { return Parts.Num(); }
 	int32 GetLinesShown() const { return LinesShown; }
 	int32 GetFinished() const { return Finished; }
+	bool IsTalk() const { return bTalk; }
+	/** Shots of the talk that plays (or played last) for which no clear view was found. */
+	int32 GetUnsure() const { return Unsure; }
+	int32 GetCast() const { return Cast.Num(); }
+	float GetPlanMs() const { return PlanMs; }
+	const colony::Film& GetFilm() const { return Film; }
+	/** Whether the face the shot of this moment is about is in the picture with nothing of the world before it. */
+	bool SeesItsFace() const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -82,7 +95,26 @@ private:
 		FVector Rest = FVector::ZeroVector;  // where the joint sits when nothing moves it
 	};
 
+	/** One of a talk's people. */
+	struct FCast
+	{
+		std::string Key;
+		colony::Entity Pawn = colony::kNoEntity;
+		float Yaw = 0.0f;       // the way it faces, degrees
+		bool bPlayer = false;
+		bool bSeated = false;
+		bool bTalking = false;
+		FName Face;             // the feeling on it, none for its own
+		float Amount = 1.0f;
+	};
+
 	void OnSimEvent(const colony::Event& Event);
+	/** Who stands where (the sim said it), how tall they really are, and the film for that. False if it can't be played. */
+	bool PlanTalk(const colony::Def& Def);
+	/** Turns everybody to where they face, and reads where their faces are. */
+	void MoveCast(float DeltaTime, bool bAtOnce);
+	void DoTalkCue(const colony::FilmCue& Cue);
+	FCast* FindCast(const std::string& Key);
 	void Finish(bool bSkipped, bool bGiveBack);
 	/** The room round the thing, which side has more room, and what stands in the camera's way (hidden while it plays). */
 	void ReadRoom();
@@ -126,8 +158,18 @@ private:
 	bool bMirrored = false;
 	bool bPlacesRead = false;
 
+	bool bTalk = false;
+	bool bWalking = false;
+	FVector2D Mark = FVector2D::ZeroVector;
+	TArray<FCast> Cast;
+	colony::TalkRules Rules;
+	int32 Unsure = 0;
+	float PlanMs = 0.0f;
+	float WalkLate = 0.0f;
+
 	// Asked for by the sim's event, and begun behind a short dip to black, once the pawn stands where the sim put it.
 	FString NextScene;
+	bool bNextTalk = false;
 	colony::Entity NextThing = colony::kNoEntity;
 	colony::Entity NextWatcher = colony::kNoEntity;
 	float NextIn = -1.0f;

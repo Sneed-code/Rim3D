@@ -138,6 +138,7 @@
 #include "ColonySim/Frost.h"
 #include "ColonySim/Roots.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/TalkScene.h"
 #include "ColonySim/EggLaying.h"
 #include "ColonySim/TownLife.h"
 #include "ColonySim/TownGen.h"
@@ -856,7 +857,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return talents_->statAdded(pawn, "darkVision") > 0.0 ||
                (reg.all_of<Fighter, Thing>(pawn) && !reg.any_of<Colonist, Animal>(pawn) && defs_->get(reg.get<Thing>(pawn).def).flag("race.sightless"));
     });
-    movement_->setHeldStill([this](Entity pawn) { return things_->struckStill(pawn); });
+    movement_->setHeldStill([this](Entity pawn) { return things_->struckStill(pawn) || talkHolds(pawn); });
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
     // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
     // a tenth of a big fight's cost).
@@ -5072,6 +5073,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->advanceStep(error);
         } else if (quest->action == "scene") {
             ok = startScene(quest->quest, error);
+        } else if (quest->action == "talk") {
+            const Entity whom = static_cast<Entity>(quest->quest);
+            ok = startTalk(quest->kind, whom == kNoEntity ? std::vector<Entity>{} : std::vector<Entity>{whom}, error);
         } else if (quest->action == "ask") {
             ok = quests_->askPersona(quest->kind, error);
         } else if (quest->action == "heard") {
@@ -5081,7 +5085,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->givePersona(quest->kind);
             error = "there is no persona '" + quest->kind + "', or one has been found already";
         } else {
-            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory, advanceStory, advanceStep, scene, ask, heard or givePersona)";
+            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory, advanceStory, advanceStep, scene, talk, ask, heard or givePersona)";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -6398,6 +6402,15 @@ bool Sim::startScene(uint32_t quest, std::string& error) {
             if (map->enemyNear(pawn, 60.0f)) {
                 error = "not with enemies this close";
                 return false;
+            }
+            if (const Def* film = defs_->find("Scenes", quests_->sceneOf(*asked, label)); film != nullptr && hasTalk(*film)) {
+                std::string taken;
+                Event told;
+                if (!map->startTalkHere(film->defName(), pawn, {}, told, error, true) || !quests_->takeCall(quest, taken, error)) {
+                    return false;
+                }
+                events_.push_back(std::move(told));
+                return true;
             }
             Event e;
             e.type = EventType::StoryScene;
