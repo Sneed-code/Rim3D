@@ -183,3 +183,46 @@ Right hand holds the thing. Seats 45 cm. Ready only when also in `assets/animati
 | DrinkSeated (loop) | bottle on the right thigh, two sips | grok_214 |
 | AmpedIdle (loop) | bounces, rolls the shoulders, shakes out the arms | grok_215 |
 | HoldHead (loop) | hangover: hunched, rubs the temples, sways | grok_216 |
+
+## Town life (Jan 2027, filmed with Grok, Omni and Meta Muse)
+Ready only when also in `assets/animations.json`.
+
+| Clip | What it shows | Video |
+|---|---|---|
+| Juggle (loop) | three balls | grok_170_juggle |
+| ScrubWashing (loop) | bent over a tub, scrubs on a board, wrings | grok_171_scrub_washing |
+| PlayFlute (loop) | standing, flute to the right | grok_172_flute |
+| CarryOnHead (loop) | walks on the spot with a basket on the head, one hand up | grok_173_basket_head |
+| WeaveLoom (loop) | seated on a stool 45 cm at an upright loom | grok_174_weave |
+| TownCrier | rings a hand bell, unrolls a sheet and reads it out | grok_175_town_crier |
+| GrindGrain (loop) | turns a hand mill on a table 75 cm | grok_176_grind_grain |
+| SharpenBlade (loop) | pedals a grindstone 90 cm, holds the blade to it, looks along it | grok_177_sharpen_blade |
+| PaintWall (loop) | long brush strokes, high and low | grok_178_paint_wall |
+| ReadNotice | bends towards a notice board, points, scratches the head | grok_179_notice_board |
+| SitSteps (loop) | sits on steps 45 cm, chin in the hand, looks about | grok_180_sit_steps |
+| ShearWool (loop) | bent over a fleece on a bench 50 cm, works with shears | grok_181_shear |
+| PairPickpocket (+ Partner) | one sneaks up from behind and takes something from the other's belt | grok_182_pickpocket_pair |
+| PairGiveBread (+ Partner) | a loaf over a table, thanks | grok_183_give_bread_pair |
+| PairBlessing (+ Partner) | one kneels and is blessed, gets up | grok_184_blessing_pair |
+| PairGateGuard (+ Partner) | a guard stops a traveller, who shows a paper | grok_185_gate_guard_pair |
+| HangWashing | takes wet cloth from a basket, pegs it on a line 1.8 m, twice | omni_170_hang_washing |
+| DrawWell | pulls a bucket up from a well (wall 80 cm), sets it down | omni_171_draw_well |
+| YokeWalk (loop) | walks on the spot with a yoke and two buckets | omni_172_yoke_walk |
+| GuardSpear (loop) | stands with a spear, looks about, shades the eyes | omni_173_guard_spear |
+| PottersWheel (loop) | seated on a stool 45 cm at a wheel 50 cm | omni_174_potters_wheel |
+| NightWatch (loop) | walks on the spot with a lantern in the right hand | omni_175_night_watch |
+| GraveFlowers | steps up, kneels, lays flowers, touches the stone, stands | omni_176_grave_flowers |
+| WaiterTray (loop) | walks on the spot with a tray on the right hand | omni_177_waiter_tray |
+| WeighGoods (loop) | weighs goods on a table 85 cm | omni_178_weigh_goods |
+| LeanRailing (loop) | both forearms on a railing 105 cm | msolo_G_railing |
+| WarmHands (loop) | hands over a fire basket 75 cm, rubs them, blows on them | msolo_H_warming_hands |
+| MarketSeller (loop) | calls out, holds up fruit, offers it (table 75 cm) | msolo_I_market_seller |
+| DozeBench (loop) | arms crossed on a bench with a back 45 cm, head sinks, jerks awake | msolo_J_dozing |
+| KneadDough (loop) | both hands on a table 85 cm | msolo_K_kneading |
+| Lamplighter | walks up with a pole, lights a lamp at 3 m | msolo_L_lamplighter |
+| PairHaggle (+ Partner) | haggling over a table 90 cm, handshake | muse_t_A_haggling |
+| PairBarkeeper (+ Partner) | barkeeper wipes, serves over a bar 110 cm, the guest drinks | muse_t_B_barkeeper |
+| PairLoadCart (+ Partner) | one hands boxes up to the other on a platform 90 cm | muse_t_C_loading_a_cart |
+| PairServePot (+ Partner) | ladles from a pot 80 cm into the other's bowl | muse_t_D_serving_food |
+| PairBegCoin (+ Partner) | a beggar sits on the ground, the other stops and gives a coin | muse_t_E_begging |
+| PairPorters (+ Partner) | two lift a chest 1.2 m, carry it, set it down | muse_t_F_two_porters |

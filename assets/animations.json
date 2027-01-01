@@ -2305,6 +2305,13 @@
           -1.836
         ]
       }
+    },
+    {
+      "name": "Juggle",
+      "fbx": "game/Saved/Mocap/Juggle/Juggle.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_170_juggle, 2.93 s, 2.03-4.97 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Juggle/Juggle.fbx"
     }
   ],
   "sets": [
