@@ -238,6 +238,15 @@ def mocapFloorLift(arm, first, last, worlds, reverse):
 
 def mocapProcess(arm, first, last, plan, piece):
     names, locs, rots = mocapSample(arm, first, last)
+    for t0, t1, *parts in piece.get("mend", []):
+        # A short tracking mistake (a knee that buckles for a few frames), in the video's seconds: the named bones go
+        # smoothly from their pose at t0 to their pose at t1. [3.8, 4.05, "LeftLeg", "LeftUpLeg"]
+        a, b = (min(last - first, max(0, int(round(t * FPS)) + 1 - first)) for t in (t0, t1))
+        for name in names:
+            if name.split(":")[-1] in parts:
+                for i in range(a + 1, b):
+                    w = (i - a) / (b - a)
+                    rots[name][i] = rots[name][a].slerp(rots[name][b], w * w * (3.0 - 2.0 * w))
     if piece.get("reverse"):  # played backwards: climbing down off a ledge becomes climbing up it
         for b in names:
             locs[b].reverse()

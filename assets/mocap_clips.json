@@ -2688,7 +2688,8 @@
      "from": 0.1,
      "to": 9.9,
      "loop": true,
-     "blend": 0.8
+     "blend": 0.8,
+     "mend": [[6.3, 6.6, "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]]
     }
    ]
   },
