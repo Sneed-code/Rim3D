@@ -2554,7 +2554,7 @@
     {
      "name": "PairPassJoint",
      "from": 0.1,
-     "to": 9.9
+     "to": 7.2
     }
    ]
   },
@@ -2566,7 +2566,7 @@
     {
      "name": "PairGiveLight",
      "from": 0.1,
-     "to": 9.9
+     "to": 7.9
     }
    ]
   },
@@ -2578,7 +2578,7 @@
     {
      "name": "PairShareBench",
      "from": 0.1,
-     "to": 9.9
+     "to": 8.9
     }
    ]
   },
@@ -2780,6 +2780,465 @@
      "to": 9.9,
      "loop": true,
      "blend": 0.8
+    }
+   ]
+  },
+  {
+   "video": "grok_170_juggle",
+   "name": "Juggle",
+   "pieces": [
+    {
+     "name": "Juggle",
+     "from": 0.1,
+     "to": 5.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_171_scrub_washing",
+   "name": "ScrubWashing",
+   "pieces": [
+    {
+     "name": "ScrubWashing",
+     "from": 0.1,
+     "to": 7.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_172_flute",
+   "name": "PlayFlute",
+   "pieces": [
+    {
+     "name": "PlayFlute",
+     "from": 0.1,
+     "to": 5.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_173_basket_head",
+   "name": "CarryOnHead",
+   "pieces": [
+    {
+     "name": "CarryOnHead",
+     "from": 0.1,
+     "to": 4.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_174_weave",
+   "name": "WeaveLoom",
+   "pieces": [
+    {
+     "name": "WeaveLoom",
+     "from": 0.1,
+     "to": 6.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_175_town_crier",
+   "name": "TownCrier",
+   "pieces": [
+    {
+     "name": "TownCrier",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_176_grind_grain",
+   "name": "GrindGrain",
+   "pieces": [
+    {
+     "name": "GrindGrain",
+     "from": 0.1,
+     "to": 5.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_177_sharpen_blade",
+   "name": "SharpenBlade",
+   "pieces": [
+    {
+     "name": "SharpenBlade",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_178_paint_wall",
+   "name": "PaintWall",
+   "pieces": [
+    {
+     "name": "PaintWall",
+     "from": 0.1,
+     "to": 4.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_179_notice_board",
+   "name": "ReadNotice",
+   "pieces": [
+    {
+     "name": "ReadNotice",
+     "from": 0.1,
+     "to": 6.9
+    }
+   ]
+  },
+  {
+   "video": "grok_180_sit_steps",
+   "name": "SitSteps",
+   "pieces": [
+    {
+     "name": "SitSteps",
+     "from": 0.1,
+     "to": 7.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_181_shear",
+   "name": "ShearWool",
+   "pieces": [
+    {
+     "name": "ShearWool",
+     "from": 0.1,
+     "to": 6.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "grok_182_pickpocket_pair",
+   "name": "PairPickpocket",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairPickpocket",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_183_give_bread_pair",
+   "name": "PairGiveBread",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairGiveBread",
+     "from": 0.1,
+     "to": 6.9
+    }
+   ]
+  },
+  {
+   "video": "grok_184_blessing_pair",
+   "name": "PairBlessing",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairBlessing",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_185_gate_guard_pair",
+   "name": "PairGateGuard",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairGateGuard",
+     "from": 0.1,
+     "to": 5.3
+    }
+   ]
+  },
+  {
+   "video": "omni_170_hang_washing",
+   "name": "HangWashing",
+   "pieces": [
+    {
+     "name": "HangWashing",
+     "from": 0.1,
+     "to": 9.2
+    }
+   ]
+  },
+  {
+   "video": "omni_171_draw_well",
+   "name": "DrawWell",
+   "pieces": [
+    {
+     "name": "DrawWell",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "omni_172_yoke_walk",
+   "name": "YokeWalk",
+   "pieces": [
+    {
+     "name": "YokeWalk",
+     "from": 0.1,
+     "to": 4.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "omni_173_guard_spear",
+   "name": "GuardSpear",
+   "pieces": [
+    {
+     "name": "GuardSpear",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "omni_174_potters_wheel",
+   "name": "PottersWheel",
+   "pieces": [
+    {
+     "name": "PottersWheel",
+     "from": 0.1,
+     "to": 6.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "omni_175_night_watch",
+   "name": "NightWatch",
+   "pieces": [
+    {
+     "name": "NightWatch",
+     "from": 0.1,
+     "to": 4.4,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "omni_176_grave_flowers",
+   "name": "GraveFlowers",
+   "pieces": [
+    {
+     "name": "GraveFlowers",
+     "from": 0.1,
+     "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "omni_177_waiter_tray",
+   "name": "WaiterTray",
+   "pieces": [
+    {
+     "name": "WaiterTray",
+     "from": 0.1,
+     "to": 4.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "omni_178_weigh_goods",
+   "name": "WeighGoods",
+   "pieces": [
+    {
+     "name": "WeighGoods",
+     "from": 0.1,
+     "to": 7.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "msolo_G_railing",
+   "name": "LeanRailing",
+   "pieces": [
+    {
+     "name": "LeanRailing",
+     "from": 0.1,
+     "to": 4.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "msolo_H_warming_hands",
+   "name": "WarmHands",
+   "pieces": [
+    {
+     "name": "WarmHands",
+     "from": 0.1,
+     "to": 9.7,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "msolo_I_market_seller",
+   "name": "MarketSeller",
+   "pieces": [
+    {
+     "name": "MarketSeller",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "msolo_J_dozing",
+   "name": "DozeBench",
+   "pieces": [
+    {
+     "name": "DozeBench",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "msolo_K_kneading",
+   "name": "KneadDough",
+   "pieces": [
+    {
+     "name": "KneadDough",
+     "from": 0.1,
+     "to": 6.9,
+     "loop": true,
+     "blend": 0.6
+    }
+   ]
+  },
+  {
+   "video": "msolo_L_lamplighter",
+   "name": "Lamplighter",
+   "pieces": [
+    {
+     "name": "Lamplighter",
+     "from": 0.1,
+     "to": 7.9
+    }
+   ]
+  },
+  {
+   "video": "muse_t_A_haggling",
+   "name": "PairHaggle",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairHaggle",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "muse_t_B_barkeeper",
+   "name": "PairBarkeeper",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairBarkeeper",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "muse_t_C_loading_a_cart",
+   "name": "PairLoadCart",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairLoadCart",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "muse_t_D_serving_food",
+   "name": "PairServePot",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairServePot",
+     "from": 0.1,
+     "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "muse_t_E_begging",
+   "name": "PairBegCoin",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairBegCoin",
+     "from": 0.1,
+     "to": 7.9
+    }
+   ]
+  },
+  {
+   "video": "muse_t_F_two_porters",
+   "name": "PairPorters",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairPorters",
+     "from": 0.1,
+     "to": 7.9
     }
    ]
   }
