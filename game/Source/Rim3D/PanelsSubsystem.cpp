@@ -1190,7 +1190,8 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 		NewRecipe = 0;
 		NewMode = 0;
 		NewCount = 1;
-		DetailsBill = 0;
+		// Another bench picked: the last one's details close. (Those asked for on this very bench stay.)
+		DetailsBill = DetailsBench == View.id ? DetailsBill : 0;
 	}
 	NewRecipe = FMath::Clamp(NewRecipe, 0, static_cast<int32>(Usable.size()) - 1);
 
@@ -1327,6 +1328,7 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			if (ColonyHud::Button(TEXT("Details"), DetailsBill == Bill.id))
 			{
 				DetailsBill = DetailsBill == Bill.id ? 0 : Bill.id;
+				DetailsBench = View.id;
 			}
 			ColonyHud::Tip(TEXT("Who may do it, from how far the ingredients come, where the products go, and which ingredients it may use"));
 			ImGui::SameLine();

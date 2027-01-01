@@ -226,7 +226,10 @@ double capsuleOverlap(const Capsule& a, const Capsule& b) {
     return std::max(0.0, a.radius + b.radius - segmentDistance(a.a, a.b, b.a, b.b));
 }
 
-double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles) {
+double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles, double* outBody) {
+    if (outBody != nullptr) {
+        *outBody = 0.0;
+    }
     if (obstacles.items == nullptr || obstacles.count <= 0) {
         return 0.0;
     }
@@ -237,17 +240,18 @@ double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmOb
     const Capsule upperArm{add(shoulder, mul(normal(sub(elbow, shoulder)), skip)), elbow, obstacles.upperRadius};
     const bool bForearm = keep > 0.5;
     const Capsule foreArm{elbow, bForearm ? add(elbow, mul(normal(sub(wrist, elbow)), keep)) : elbow, obstacles.lowerRadius};
-    double upperDeep = 0.0;
-    double lowerDeep = 0.0;
+    double upperDeep[2] = {0.0, 0.0};  // the thing held, the body
+    double lowerDeep[2] = {0.0, 0.0};
     const auto testRange = [&](int first, int count, bool bUpper, bool bLower) {
         const int last = std::min(obstacles.count, first + count);
         for (int i = std::max(0, first); i < last; ++i) {
             const Capsule& o = obstacles.items[i];
+            const int own = obstacles.bodyFirst >= 0 && i >= obstacles.bodyFirst ? 1 : 0;
             if (bUpper) {
-                upperDeep = std::max(upperDeep, capsuleOverlap(upperArm, o) - obstacles.skin);
+                upperDeep[own] = std::max(upperDeep[own], capsuleOverlap(upperArm, o) - obstacles.skin);
             }
             if (bLower) {
-                lowerDeep = std::max(lowerDeep, capsuleOverlap(foreArm, o) - obstacles.skin);
+                lowerDeep[own] = std::max(lowerDeep[own], capsuleOverlap(foreArm, o) - obstacles.skin);
             }
         }
     };
@@ -264,7 +268,19 @@ double armClip(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmOb
     } else {
         testRange(0, obstacles.count, true, bForearm);
     }
-    return std::max(0.0, upperDeep) + std::max(0.0, lowerDeep);
+    if (outBody != nullptr) {
+        *outBody = upperDeep[1] + lowerDeep[1];
+    }
+    return upperDeep[0] + lowerDeep[0];
+}
+
+double armClipCost(const V3& shoulder, const V3& elbow, const V3& wrist, const ArmObstacles& obstacles, double* outClip) {
+    double body = 0.0;
+    const double clip = armClip(shoulder, elbow, wrist, obstacles, &body);
+    if (outClip != nullptr) {
+        *outClip = clip;
+    }
+    return clip * kArmClipCost + std::max(0.0, body - kArmBodyTouch) * kArmBodyCost;
 }
 
 SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLength, const V3& target,
@@ -300,12 +316,14 @@ SwivelChoice chooseSwivel(const V3& shoulder, double upperLength, double lowerLe
         const V3 elbowFrom = mul(sub(solve.elbow, shoulder), 1.0 / u);
         const double raised = std::max(0.0, dot(elbowFrom, upN) - 0.15);
         const double inward = std::max(0.0, -dot(elbowFrom, outN) - 0.1);
-        const double clip = armClip(shoulder, solve.elbow, solve.wrist, obstacles);
+        double clip = 0.0;
+        const double clipCost = armClipCost(shoulder, solve.elbow, solve.wrist, obstacles, &clip);
         out.pole = pole;
         out.swivel = swivel;
         out.excess = excess;
         out.clip = clip;
-        return excess * 4.0 + clip * kArmClipCost + std::fabs(swivel) * 0.1 + std::fabs(swivel - previousSwivel) * 0.06 +
+        out.clipCost = clipCost;
+        return excess * 4.0 + clipCost + std::fabs(swivel) * 0.1 + std::fabs(swivel - previousSwivel) * 0.06 +
                raised * 120.0 + inward * 120.0;
     };
     double bestCost = 1e18;
