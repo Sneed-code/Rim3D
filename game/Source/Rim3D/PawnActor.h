@@ -313,6 +313,9 @@ public:
 	int32 GetRagdollPushes() const { return RagdollPushes; }
 	/** For the tests: the fastest part of the ragdoll last frame, cm/s, and whether it sleeps now. */
 	float GetRagdollFastest() const { return RagdollFastest; }
+	FName GetRagdollFastestPart() const { return RagdollFastestPart; }
+	double GetRagdollOffSpot() const { return RagdollOffSpotCm; }
+	int32 GetRagdollUnsunk() const { return RagdollUnsinks; }
 	bool IsRagdollAsleep() const;
 	/** The ragdoll's floor taken away (carried on a back, BodyCarrySubsystem) or made again under where the pawn is now. */
 	void ResetRagdollFloor(bool bWanted);
@@ -953,6 +956,9 @@ private:
 	float RagdollStaySeconds = 0.0f;
 	float RagdollPinSeconds = 0.0f;   // PinRagdoll: damped still until this runs out
 	bool bRagdollBlastThrown = false; // thrown by a blast: left where it flew, not steered back over its spot
+	bool bRagdollDrawnBack = false;   // late, and so far off its spot that it is drawn back
+	double RagdollOffSpotCm = 0.0;    // how far its hips lie from the sim's spot (the tether's, for the smokes)
+	FName RagdollFastestPart;
 	float RagdollFastest = 0.0f;
 	bool bSoftTissueBeforeRagdoll = true;
 	int32 RagdollSleeps = 0;
