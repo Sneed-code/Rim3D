@@ -1,0 +1,160 @@
+#include "ColonySim/HandHolds.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace colony::holds {
+
+namespace {
+
+using arm::add;
+using arm::cross;
+using arm::dot;
+using arm::length;
+using arm::mul;
+using arm::sub;
+
+V3 holdUnit(const V3& v, const V3& otherwise) {
+    const double l = length(v);
+    return l > 1e-6 ? mul(v, 1.0 / l) : otherwise;
+}
+
+V3 holdMix(const V3& a, const V3& b, double t) {
+    const V3 m = add(mul(a, 1.0 - t), mul(b, t));
+    return holdUnit(m, b);
+}
+
+// Of `v`, what lies square to `along`.
+V3 holdSquare(const V3& v, const V3& along, const V3& otherwise) {
+    const V3 s = sub(v, mul(along, dot(v, along)));
+    if (length(s) > 1e-4) {
+        return holdUnit(s, otherwise);
+    }
+    return holdUnit(sub(otherwise, mul(along, dot(otherwise, along))), V3{0.0, 0.0, 1.0});
+}
+
+V3 holdFlat(const V3& v, const V3& up, const V3& otherwise) { return holdSquare(v, up, otherwise); }
+
+}  // namespace
+
+Hold holdFrom(const std::string& name) {
+    if (name == "pinch") return Hold::Pinch;
+    if (name == "pipe") return Hold::Pipe;
+    if (name == "bottle") return Hold::Bottle;
+    if (name == "cup") return Hold::Cup;
+    if (name == "needle") return Hold::Needle;
+    if (name == "straw") return Hold::Straw;
+    if (name == "pill") return Hold::Pill;
+    if (name == "hose") return Hold::Hose;
+    return Hold::None;
+}
+
+Goal goalFrom(const std::string& name) {
+    if (name == "nose") return Goal::Nose;
+    if (name == "arm") return Goal::Arm;
+    return Goal::Lips;
+}
+
+V3 Placed::point(const V3& local) const {
+    // y = z x x in right-handed axes; in Unreal's left-handed ones the same formula gives its y too, as all the axes are given in them.
+    const V3 y = cross(z, x);
+    return add(at, add(mul(x, local.x), add(mul(y, local.y), mul(z, local.z))));
+}
+
+Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double near) {
+    const double w = std::clamp(near, 0.0, 1.0);
+    const V3 up = holdUnit(face.up, V3{0.0, 0.0, 1.0});
+    const V3 ahead = holdUnit(face.ahead, V3{1.0, 0.0, 0.0});
+    const V3 thumbSide = holdUnit(sub(hand.index1, hand.pinky1), up);
+    const V3 fingers = holdSquare(sub(hand.middle1, hand.wrist), thumbSide, ahead);
+    const V3 palm = mul(holdUnit(cross(fingers, thumbSide), up), hand.right ? 1.0 : -1.0);
+    const V3 knuckles = mul(add(hand.index1, hand.pinky1), 0.5);
+    // In the closed hand: as far under the knuckles as the thing is thick.
+    const V3 fist = add(knuckles, add(mul(palm, 1.2 * hand.size + thick), mul(fingers, 0.5 * hand.size)));
+    Placed out;
+    switch (hold) {
+        case Hold::Pinch: {
+            // Between the index and the middle finger, past the middle joints; the lit end out of the back of the hand.
+            const V3 a = mul(add(hand.index2, hand.middle2), 0.5);
+            out.at = add(a, mul(holdUnit(sub(add(hand.index2, hand.middle2), add(hand.index1, hand.middle1)), fingers), 0.8 * hand.size));
+            const V3 rest = holdUnit(add(mul(palm, -1.0), add(mul(thumbSide, 0.35), mul(up, 0.25))), ahead);
+            out.x = holdMix(rest, holdUnit(add(ahead, mul(up, -0.18)), ahead), w);
+            out.z = holdSquare(up, out.x, thumbSide);
+            break;
+        }
+        case Hold::Pipe: {
+            // The bowl in the hand, always upright; the stem back toward the face.
+            out.at = add(knuckles, add(mul(palm, 0.9 * hand.size + thick), mul(fingers, 1.5 * hand.size)));
+            const V3 away = holdFlat(sub(out.at, face.goal), up, ahead);
+            out.x = holdFlat(holdMix(away, holdFlat(ahead, up, away), w), up, away);
+            out.z = up;
+            break;
+        }
+        case Hold::Bottle: {
+            // Its neck out of the fist at the thumb, no flatter than it may be without spilling; at the lips its bottom goes up.
+            out.at = fist;
+            const V3 rest = holdUnit(add(mul(holdUnit(add(thumbSide, mul(fingers, 0.27)), up), dot(thumbSide, up) > -0.2 ? 0.6 : 0.15), up), up);
+            out.x = holdMix(rest, holdUnit(add(mul(ahead, -1.0), mul(up, -0.30)), up), w);
+            out.z = holdSquare(fingers, out.x, ahead);
+            break;
+        }
+        case Hold::Cup: {
+            // Level, until it is tipped at the lips. Its z toward the face, where it is drunk from.
+            out.at = fist;
+            const V3 back = mul(holdFlat(w > 0.0 ? ahead : sub(fist, face.goal), up, ahead), -1.0);
+            const double tip = 0.75 * w * w * w;
+            out.x = holdUnit(add(mul(up, std::cos(tip)), mul(back, std::sin(tip))), up);
+            out.z = holdSquare(back, out.x, back);
+            break;
+        }
+        case Hold::Needle: {
+            // The thumb on its plunger, the needle out of the other side of the fist and straight at the arm.
+            out.at = fist;
+            const V3 away = holdMix(holdUnit(sub(fist, face.goal), thumbSide), ahead, 0.35);
+            out.x = holdMix(thumbSide, away, w);
+            out.z = holdSquare(fingers, out.x, up);
+            break;
+        }
+        case Hold::Straw: {
+            out.at = mul(add(hand.index3, hand.thumb3), 0.5);
+            const V3 rest = holdUnit(add(fingers, mul(up, 0.3)), up);
+            out.x = holdMix(rest, holdUnit(add(up, mul(ahead, -0.45)), up), w);
+            out.z = holdSquare(ahead, out.x, fingers);
+            break;
+        }
+        case Hold::Hose: {
+            // As a pipe's stem, but the hose hangs on below.
+            out.at = fist;
+            out.x = holdMix(holdUnit(add(thumbSide, mul(up, 0.4)), up), holdUnit(add(mul(ahead, -1.0), mul(up, 0.45)), up), w);
+            out.z = holdSquare(ahead, out.x, fingers);
+            break;
+        }
+        case Hold::Pill:
+        case Hold::None: {
+            out.at = mul(add(hand.index3, hand.thumb3), 0.5);
+            out.x = thumbSide;
+            out.z = holdSquare(fingers, out.x, up);
+            break;
+        }
+    }
+    return out;
+}
+
+Face under(const Face& lips, double size) {
+    // The nostrils are 2 cm over the gap between the lips, a little to the one side and ahead.
+    Face out = lips;
+    const V3 up = holdSquare(lips.up, lips.ahead, lips.up);
+    out.goal = add(lips.goal, add(mul(up, 2.1 * size), mul(lips.ahead, 0.7 * size)));
+    return out;
+}
+
+Face crook(const V3& elbow, const V3& wrist, const V3& from, double girth, double size) {
+    Face out;
+    const V3 along = holdUnit(sub(wrist, elbow), V3{1.0, 0.0, 0.0});
+    const V3 middle = add(elbow, mul(along, 4.0 * size));
+    out.ahead = holdSquare(sub(from, middle), along, V3{0.0, 0.0, 1.0});
+    out.goal = add(middle, mul(out.ahead, (3.9 + 0.8 * std::clamp(girth, -1.0, 3.0)) * size));
+    return out;
+}
+
+}  // namespace colony::holds

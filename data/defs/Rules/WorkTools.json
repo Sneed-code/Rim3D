@@ -215,7 +215,14 @@
    "FishingRod": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_FishingRod/SM_Tool_FishingRod.SM_Tool_FishingRod"}, "hold": "ahead", "tipM": 2.2, "slant": 30, "lineM": 2.4, "note": "Our own (tools/fishing_rod.py): held out at a slant, tipped so the float lies on the water."},
       "Whip": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Whip/SM_Tool_Whip.SM_Tool_Whip"}, "hold": "fist", "tipM": 0.85, "note": "Our own (tools/overseer_tools.py), as the cane: an overseer's (docs/design/overseeing.md)."},
       "Cane": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Cane/SM_Tool_Cane.SM_Tool_Cane"}, "hold": "fist", "tipM": 0.76},
-      "Ukulele": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Ukulele/SM_Tool_Ukulele.SM_Tool_Ukulele"}, "hold": "across", "tipM": 0.68, "note": "Poly Haven's Ukulele_01, 0.9 m long: the hands of the clip are a guitar's width apart."}},
+      "Ukulele": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Ukulele/SM_Tool_Ukulele.SM_Tool_Ukulele"}, "hold": "across", "tipM": 0.68, "note": "Poly Haven's Ukulele_01, 0.9 m long: the hands of the clip are a guitar's width apart."},
+      "Joint": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Joint/SM_Tool_Joint.SM_Tool_Joint"}, "hold": "pinch", "thickM": 0.005, "meets": {"x": -0.0345, "y": 0, "z": -0.0015}, "lit": {"x": 0.0475, "y": 0, "z": -0.0017}, "note": "Small things that go to the face (colony::holds, docs/design/smoking.md; made by tools/smoking/props.py): how the hand has it, half its width there, the point of it that meets the lips (or the nose, the arm: `goal`) and its lit end, metres in its own axes."},
+      "Pipe": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Pipe/SM_Tool_Pipe.SM_Tool_Pipe"}, "hold": "pipe", "thickM": 0.0185, "meets": {"x": -0.1165, "y": 0, "z": 0.0198}, "lit": {"x": 0.018, "y": 0, "z": 0.0105}},
+      "Bottle": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_BeerBottle/SM_Tool_BeerBottle.SM_Tool_BeerBottle"}, "hold": "bottle", "thickM": 0.0305, "meets": {"x": 0.1425, "y": 0, "z": 0}},
+      "Cup": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TeaCup/SM_Tool_TeaCup.SM_Tool_TeaCup"}, "hold": "cup", "thickM": 0.0355, "meets": {"x": 0.0398, "y": 0, "z": 0.0350}},
+      "Syringe": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Injector/SM_Tool_Injector.SM_Tool_Injector"}, "hold": "needle", "goal": "arm", "thickM": 0.0125, "meets": {"x": -0.0900, "y": 0, "z": 0}},
+      "Pill": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Pill/SM_Tool_Pill.SM_Tool_Pill"}, "hold": "pill", "thickM": 0.0033, "meets": {"x": 0, "y": 0, "z": 0}, "swallowed": true},
+      "Tube": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_Straw/SM_Tool_Straw.SM_Tool_Straw"}, "hold": "straw", "goal": "nose", "thickM": 0.0034, "meets": {"x": 0.0385, "y": 0, "z": 0}}},
     "toolkitTools": {
       "Hammer": {
         "visual": {

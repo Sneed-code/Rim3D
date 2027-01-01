@@ -435,6 +435,8 @@ public:
 	bool GetDrawnHeadCentre(FVector& Out) const;
 	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
 	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** Between the lips as the head is drawn now (world, cm), and the way the face looks. False until the body is measured. */
+	bool GetLips(FVector& Out, FVector& OutAhead) const;
 	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
 	TArray<TPair<FName, float>> GetShapeSliders() const;
 	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
@@ -1127,6 +1129,10 @@ private:
 	void PutClipArms(colony::pairfit::Body& Mine) const;
 	/** An execution's last few centimetres: the killer's hands on this very body (docs/design/executions.md). True while it has them. */
 	bool UpdateExecutionHands(const colony::ThingView& Now, UMakeHumanAnimInstance& Anim);
+	/** What it smokes, drinks or takes meets its own lips, nose or arm, whatever the body (docs/design/smoking.md). */
+	void UpdateHandToFace(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	bool bHandToFace = false;
+	float LipsRound = 0.0f;  // how far its lips are closed round what it smokes or drinks
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */

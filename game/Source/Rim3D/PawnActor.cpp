@@ -24,6 +24,8 @@
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 #include "BodyTubes.h"
+#include "FaceHold.h"
+#include "SmokingSubsystem.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "MetaHumanEyes.h"
@@ -75,6 +77,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Executions.h"
+#include "ColonySim/Exhale.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
@@ -896,6 +899,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
+	UpdateHandToFace(Bridge, Now);
 	HoldPoolEdge(DeltaTime * Speed);
 	HoldGlider(Bridge, Now, Location, DeltaTime);
 	UpdateUnclip(Bridge, Now);
@@ -3798,6 +3802,26 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			}
 			Channel(Curves, TEXT("mouthClose")) *= 1.0f - Open;
 		}
+	}
+	// What a drug does to a face (Motions `face`), the lips closing round a smoke or a bottle, and rounded to let the smoke out
+	// (docs/design/smoking.md).
+	if (!bPreview && !Now.dead && !Now.asleep)
+	{
+		const USimSubsystem* FaceSource = MotionTrack.playing().valid() && Fight <= 0.0f && LipSyncShare <= 0.0f ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+		const std::string HighFace = FaceSource && FaceSource->GetDefs() && MotionTrack.atMain() ? FaceSource->GetDefs()->get(MotionTrack.playing()).text("face") : std::string();
+		if (!HighFace.empty())
+		{
+			Library.AddNamedCurves(PawnArkitExpression(HighFace.c_str()), 0.7f, Curves);
+		}
+		const USmokingSubsystem* Smoking = GetWorld()->GetSubsystem<USmokingSubsystem>();
+		const float Blows = Smoking ? Smoking->GetBreathing(Now.id) : 0.0f;
+		const TPair<const TCHAR*, float> Lips[] = {{TEXT("mouthPucker"), FMath::Max(0.62f * LipsRound, 0.35f * Blows)}, {TEXT("mouthFunnel"), FMath::Max(0.22f * LipsRound, 0.6f * Blows)},
+			{TEXT("jawOpen"), 0.28f * Blows}, {TEXT("cheekPuff"), 0.12f * Blows}, {TEXT("eyeSquintLeft"), 0.25f * LipsRound}, {TEXT("eyeSquintRight"), 0.25f * LipsRound}};
+		for (const TPair<const TCHAR*, float>& Part : Lips)
+		{
+			Channel(Curves, Part.Key) = FMath::Max(Channel(Curves, Part.Key), Part.Value);
+		}
+		Channel(Curves, TEXT("mouthClose")) *= 1.0f - Blows;
 	}
 	// Where the eyes look, and the lids with them.
 	FPawnEyes Eyes = FPawnEyes::Take(Library, Curves);
@@ -8601,6 +8625,64 @@ void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::Thi
 		Anim->SetPairHand(Side == 1, static_cast<float>(Hand.weight), PawnFitF(Hand.wrist), PawnFitF(Hand.frame.fingers), PawnFitF(Hand.frame.palm), PawnFitF(PairFollow.pole(Side)));
 	}
 	Anim->SetHeadTip(static_cast<float>(Fit.nod), static_cast<float>(Fit.aside));
+}
+
+bool ASimPawnActor::GetLips(FVector& Out, FVector& OutAhead) const
+{
+	const USkeletalMesh* Asset = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	static const FName LipsHead(TEXT("head"));
+	const BodyTubes::FBody* Mine = Asset && MakeHumanMesh->GetBoneIndex(LipsHead) != INDEX_NONE ? BodyTubes::Of(*Asset, GetShapeSliders()) : nullptr;
+	if (!Mine || Mine->LipsAhead.IsNearlyZero())
+	{
+		return false;
+	}
+	const FTransform Skull = MakeHumanMesh->GetSocketTransform(LipsHead, RTS_World);
+	Out = Skull.TransformPosition(Mine->Lips);
+	OutAhead = Skull.TransformVectorNoScale(Mine->LipsAhead);
+	return true;
+}
+
+void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	// The clip was filmed on somebody else: its hand stops where that mouth was. Moved by what is missing, and only while the
+	// thing is at the face (the takes' `draws`), so the rest of the movement stays as it was filmed.
+	constexpr float ToFaceMostCm = 25.0f;
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh && (Now.motionTool || bHandToFace) ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	const colony::MotionTrack::Frame& Frame = MotionTrack.now();
+	USimPawnSubsystem* Pawns = Now.motionTool && !bRagdoll && MotionTrack.atMain() && Frame.take >= 0 && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const colony::MotionBook* Book = Pawns ? &Pawns->GetMotionBook() : nullptr;
+	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
+	FaceHold::FThing Thing;
+	FaceHold::FPlaced Placed;
+	colony::pairfit::Body Drawn;
+	float Near = 0.0f;
+	if (Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && FaceHold::Of(Bridge.GetDefs().get(), Motion->tool, Thing))
+	{
+		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
+		Near = colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds);
+	}
+	const bool bDoes = Near > 0.0f && GetFitBody(Drawn) && FaceHold::Place(*this, Thing, 1.0f, Placed);
+	if (!bDoes)
+	{
+		if (bHandToFace && !bPairFitOn)
+		{
+			Anim->SetPairShift(true, 0.0f);
+		}
+		bHandToFace = false;
+		LipsRound = 0.0f;
+		return;
+	}
+	bHandToFace = true;
+	LipsRound = Thing.Goal == colony::holds::Goal::Lips ? Near : 0.0f;
+	// Where it would be with the hand as the clip has it.
+	colony::pairfit::Body Clip = Drawn;
+	PutClipArms(Clip);
+	const FVector Meets = Placed.Meets + PawnFitF(Clip.wrist[1]) - PawnFitF(Drawn.wrist[1]);
+	Anim->SetPairShift(true, Near, (Placed.Goal - Meets).GetClampedToMaxSize(ToFaceMostCm));
 }
 
 FVector ASimPawnActor::PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm)

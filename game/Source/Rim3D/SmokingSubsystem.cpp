@@ -1,0 +1,368 @@
+#include "SmokingSubsystem.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
+
+#include "BreathFxData.h"
+#include "FaceHold.h"
+#include "FrameCost.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
+#include "SimSubsystem.h"
+#include "SlowTime.h"
+#include "WindSubsystem.h"
+
+#include "ColonySim/Defs.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/WorkMotions.h"
+
+namespace
+{
+	TAutoConsoleVariable<int32> GSmokingEnable(TEXT("Smoking.Enable"), 1, TEXT("Draw the smoke people breathe out and the ember of what they smoke (docs/design/smoking.md)."));
+
+	constexpr double SmokingSeenCm = 4500.0;   // a breath is a few pixels beyond that
+	constexpr double SmokingWispCm = 1100.0;   // the thread off the ember only near by
+	constexpr double SmokingFeetCm = 400.0;    // a puff is over the floor of whoever smokes this near
+
+	colony::exhale::V SmokingM(const FVector& P)
+	{
+		return colony::exhale::V{static_cast<float>(P.X * 0.01), static_cast<float>(P.Y * 0.01), static_cast<float>(P.Z * 0.01)};
+	}
+
+	colony::exhale::V SmokingWay(const FVector& P)
+	{
+		return colony::exhale::V{static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z)};
+	}
+
+	FVector SmokingCm(const colony::exhale::V& P)
+	{
+		return FVector(P.x, P.y, P.z) * 100.0;
+	}
+
+	FVector SmokingCamera(const UWorld& World)
+	{
+		const APlayerController* Viewer = World.GetFirstPlayerController();
+		return Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	}
+
+	UInstancedStaticMeshComponent* SmokingInstances(AActor& Owner, UStaticMesh* Quad, UMaterialInterface* Look, int32 Floats)
+	{
+		UInstancedStaticMeshComponent* Out = NewObject<UInstancedStaticMeshComponent>(&Owner);
+		Out->SetStaticMesh(Quad);
+		Out->SetMaterial(0, Look);
+		Out->SetMobility(EComponentMobility::Movable);
+		Out->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Out->SetGenerateOverlapEvents(false);
+		Out->SetCanEverAffectNavigation(false);
+		Out->SetCastShadow(false);
+		Out->bReceivesDecals = false;
+		Out->bVisibleInRayTracing = false;
+		Out->bAffectDistanceFieldLighting = false;
+		Out->SetNumCustomDataFloats(Floats);
+		Out->SetupAttachment(Owner.GetRootComponent());
+		Out->RegisterComponent();
+		return Out;
+	}
+
+	void SmokingPush(UInstancedStaticMeshComponent& To, const TArray<FTransform>& Places, const TArray<float>& Data, int32 Floats)
+	{
+		if (Places.IsEmpty() && To.GetInstanceCount() == 0)
+		{
+			return;
+		}
+		if (To.GetInstanceCount() != Places.Num())
+		{
+			To.ClearInstances();
+			if (!Places.IsEmpty())
+			{
+				To.AddInstances(Places, false, true);
+			}
+		}
+		else
+		{
+			To.BatchUpdateInstancesTransforms(0, Places, true, false, true);
+		}
+		for (int32 I = 0; I < Places.Num(); ++I)
+		{
+			To.SetCustomData(I, TArrayView<const float>(Data.GetData() + I * Floats, Floats), false);
+		}
+		To.MarkRenderStateDirty();
+	}
+}
+
+bool USmokingSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId USmokingSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(USmokingSubsystem, STATGROUP_Tickables);
+}
+
+void USmokingSubsystem::Deinitialize()
+{
+	if (Holder)
+	{
+		Holder->Destroy();
+	}
+	Holder = nullptr;
+	Smoke = nullptr;
+	Embers = nullptr;
+	Smokers.Reset();
+	Super::Deinitialize();
+}
+
+float USmokingSubsystem::GetBreathing(colony::Entity Who) const
+{
+	const FSmokerDrawn* Found = Smokers.Find(static_cast<uint32>(entt::to_integral(Who)));
+	return Found ? Found->Rule.lips() : 0.0f;
+}
+
+bool USmokingSubsystem::EnsureScene()
+{
+	if (Holder)
+	{
+		return true;
+	}
+	if (bNoArt)
+	{
+		return false;
+	}
+	UStaticMesh* Quad = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	UMaterialInterface* SmokeLook = LoadObject<UMaterialInterface>(nullptr, BreathFxData::SmokeMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* EmberLook = LoadObject<UMaterialInterface>(nullptr, BreathFxData::EmberMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Quad || !SmokeLook || !EmberLook)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No %s (art step breath-art): nobody's smoke is drawn"), BreathFxData::SmokeMaterial);
+		bNoArt = true;
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Holder = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	if (!Holder)
+	{
+		return false;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("SmokingRoot"));
+	Holder->SetRootComponent(Root);
+	Root->RegisterComponent();
+	Smoke = SmokingInstances(*Holder, Quad, SmokeLook, BreathFxData::DataCount);
+	Embers = SmokingInstances(*Holder, Quad, EmberLook, BreathFxData::EmberCount);
+	return true;
+}
+
+void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime, const FVector& Camera)
+{
+	USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const colony::DefDatabase* Defs = Source.GetDefs().get();
+	const colony::Snapshot& Current = Source.GetCurrentSnapshot();
+	if (!Pawns || !Defs || Current.motions.empty())
+	{
+		return;
+	}
+	const colony::MotionBook& Book = Pawns->GetMotionBook();
+	for (const colony::ThingView& View : Current.things)
+	{
+		if (View.motion < 0 || static_cast<size_t>(View.motion) >= Current.motions.size())
+		{
+			continue;
+		}
+		const colony::WorkMotion* Motion = Book.find(Current.motions[static_cast<size_t>(View.motion)].def);
+		if (!Motion || Motion->smokes.empty())
+		{
+			continue;
+		}
+		const ASimPawnActor* Actor = Pawns->FindPawn(View.id);
+		const double Away = Actor ? FVector::Dist(Actor->GetActorLocation(), Camera) : UE_BIG_NUMBER;
+		FVector Mouth;
+		FVector Ahead;
+		if (Away > SmokingSeenCm || Actor->IsRagdoll() || !Actor->GetLips(Mouth, Ahead))
+		{
+			continue;
+		}
+		const uint32 Who = static_cast<uint32>(entt::to_integral(View.id));
+		FSmokerDrawn& One = Smokers.FindOrAdd(Who);
+		if (!One.Rule.begun())
+		{
+			One.Rule.begin(static_cast<uint64>(Who) * 7919u + 17u);
+		}
+		One.Seen = GFrameCounter;
+		One.Mouth = Mouth;
+		One.Ahead = Ahead;
+		One.FeetZ = static_cast<float>(Actor->GetActorLocation().Z);
+		One.bEmber = false;
+		colony::exhale::Person Person;
+		Person.size = Actor->GetBodyScale();
+		Person.mouth = SmokingM(Mouth);
+		Person.ahead = SmokingWay(Ahead);
+		// The rule's axes are right-handed and Unreal's are not: its "right" has to be our left for its "up" to be up.
+		Person.right = SmokingWay(FVector::CrossProduct(Ahead, FVector::UpVector).GetSafeNormal());
+		Person.close = Away < SmokingWispCm;
+		const colony::MotionTrack& Track = Actor->GetMotionTrack();
+		const colony::MotionTrack::Frame& Frame = Track.now();
+		if (Track.playing() == Motion->def && Track.atMain() && Frame.take >= 0 && static_cast<size_t>(Frame.take) < Book.takes.size())
+		{
+			const colony::MotionTake& Take = Book.takes[static_cast<size_t>(Frame.take)];
+			Person.kind = colony::exhale::kindFrom(Motion->smokes);
+			Person.draws = &Take.draws;
+			Person.time = Frame.time;
+			Person.length = Take.seconds;
+			Person.loop = Take.loop;
+			FaceHold::FThing Thing;
+			FaceHold::FPlaced Placed;
+			if (View.motionTool && FaceHold::Of(Defs, Motion->tool, Thing) && Thing.bLit &&
+				FaceHold::Place(*Actor, Thing, colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds), Placed))
+			{
+				One.Ember = Placed.Thing.TransformPosition(Thing.Lit);
+				One.bEmber = true;
+				Person.lit = true;
+				Person.tip = SmokingM(One.Ember);
+				Person.tipWay = SmokingWay(Placed.Thing.GetUnitAxis(EAxis::X));
+			}
+		}
+		// Nobody but the free one breathes while time stands still.
+		const float Seconds = Rim3DSlowTime::BodySeconds(GetWorld(), View.id, DeltaTime);
+		One.Rule.step(Rules, Person, Seconds, Cloud.puffs());
+		const bool bBreathes = One.Rule.breathingOut();
+		Stats.Breaths += bBreathes && !One.bBreathed ? 1 : 0;
+		One.bBreathed = bBreathes;
+		++Stats.Smokers;
+	}
+}
+
+void USmokingSubsystem::Draw(const FVector& Camera)
+{
+	// Far ones first, as what is see-through has to be drawn.
+	const std::vector<colony::exhale::Puff>& Puffs = Cloud.puffs();
+	TArray<TPair<double, int32>> Order;
+	Order.Reserve(static_cast<int32>(Puffs.size()));
+	for (size_t I = 0; I < Puffs.size(); ++I)
+	{
+		Order.Emplace(FVector::DistSquared(SmokingCm(Puffs[I].at), Camera), static_cast<int32>(I));
+	}
+	Order.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key > B.Key; });
+	TArray<FTransform> Places;
+	TArray<float> Data;
+	Places.Reserve(Order.Num());
+	Data.Reserve(Order.Num() * BreathFxData::DataCount);
+	for (const TPair<double, int32>& Next : Order)
+	{
+		const colony::exhale::Puff& Puff = Puffs[static_cast<size_t>(Next.Value)];
+		const FVector At = SmokingCm(Puff.at);
+		const FVector Facing = (Camera - At).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const FQuat Turn = FRotationMatrix::MakeFromZ(Facing).ToQuat() * FQuat(FVector::UpVector, Puff.turn);
+		const double Radius = Puff.radius * 100.0;
+		Places.Emplace(Turn, At, FVector(Radius / 50.0));  // the engine's plane is 100 cm wide
+		const float Row[BreathFxData::DataCount] = {static_cast<float>(Puff.look % 16u), Puff.thickness(), Puff.warmth == 1 ? 1.0f : 0.0f, static_cast<float>(FMath::Clamp(Radius * 0.6, 0.6, 40.0))};
+		Data.Append(Row, BreathFxData::DataCount);
+	}
+	SmokingPush(*Smoke, Places, Data, BreathFxData::DataCount);
+	Places.Reset();
+	Data.Reset();
+	for (const TPair<uint32, FSmokerDrawn>& Pair : Smokers)
+	{
+		const FSmokerDrawn& One = Pair.Value;
+		if (!One.bEmber)
+		{
+			continue;
+		}
+		const float Glow = One.Rule.ember();
+		const FVector Facing = (Camera - One.Ember).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		Places.Emplace(FRotationMatrix::MakeFromZ(Facing).ToQuat(), One.Ember + Facing * 0.7, FVector(0.017 * (1.0 + 0.5 * Glow)));
+		const float Row[BreathFxData::EmberCount] = {0.35f + 2.4f * Glow, Glow};
+		Data.Append(Row, BreathFxData::EmberCount);
+	}
+	Stats.Embers = Places.Num();
+	SmokingPush(*Embers, Places, Data, BreathFxData::EmberCount);
+}
+
+void USmokingSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	RIM_FRAME_PART("smoking");
+	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
+	Stats.Smokers = 0;
+	if (!Source || !Source->GetSim() || GSmokingEnable.GetValueOnGameThread() == 0 || Source->GetSimGeneration() != BuiltGeneration)
+	{
+		Smokers.Reset();
+		Cloud.puffs().clear();
+		BuiltGeneration = Source ? Source->GetSimGeneration() : -1;
+		if (Holder)
+		{
+			Draw(FVector::ZeroVector);
+		}
+		return;
+	}
+	const FVector Camera = SmokingCamera(*GetWorld());
+	const float Delta = FMath::Min(DeltaTime, 0.1f) * static_cast<float>(FMath::Clamp(Source->GetSpeed(), 0, 3));
+	ReadPeople(*Source, Delta, Camera);
+	if (Smokers.IsEmpty() && Cloud.puffs().empty())
+	{
+		if (Holder && (Smoke->GetInstanceCount() > 0 || Embers->GetInstanceCount() > 0))
+		{
+			Draw(Camera);
+		}
+		Stats.Puffs = Stats.Embers = 0;
+		return;
+	}
+	const bool bStopped = Rim3DSlowTime::IsStopped(GetWorld());
+	for (auto It = Smokers.CreateIterator(); It; ++It)
+	{
+		FSmokerDrawn& One = It.Value();
+		if (One.Seen == GFrameCounter)
+		{
+			continue;
+		}
+		// Done smoking: what it still holds goes out where it stood.
+		One.bEmber = false;
+		One.Rule.stop();
+		colony::exhale::Person Person;
+		Person.mouth = SmokingM(One.Mouth);
+		Person.ahead = SmokingWay(One.Ahead);
+		Person.right = SmokingWay(FVector::CrossProduct(One.Ahead, FVector::UpVector).GetSafeNormal());
+		One.Rule.step(Rules, Person, bStopped ? 0.0f : Delta, Cloud.puffs());
+		if (One.Rule.done())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	// In stopped time it hangs where it is.
+	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
+	Cloud.step(Rules, bStopped ? 0.0f : Delta,
+		[Wind](const colony::exhale::V& At) { return Wind ? SmokingM(Wind->GetVelocityAt(SmokingCm(At))) : colony::exhale::V(); },
+		[this](const colony::exhale::V& At)
+		{
+			float Floor = -1.0e6f;
+			double Nearest = FMath::Square(SmokingFeetCm);
+			for (const TPair<uint32, FSmokerDrawn>& Pair : Smokers)
+			{
+				const double Away = FVector::DistSquared2D(Pair.Value.Mouth, SmokingCm(At));
+				if (Away < Nearest)
+				{
+					Nearest = Away;
+					Floor = Pair.Value.FeetZ * 0.01f;
+				}
+			}
+			return Floor;
+		});
+	Stats.Puffs = static_cast<int32>(Cloud.puffs().size());
+	Stats.Oldest = 0.0f;
+	for (const colony::exhale::Puff& Puff : Cloud.puffs())
+	{
+		Stats.Oldest = FMath::Max(Stats.Oldest, Puff.warmth == 0 ? Puff.age : 0.0f);
+	}
+	if (EnsureScene())
+	{
+		Draw(Camera);
+	}
+}

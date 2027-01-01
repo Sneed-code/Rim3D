@@ -10,11 +10,13 @@
 #include "Materials/MaterialInterface.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Exhale.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkMotions.h"
 #include "ColonySim/WorkTools.h"
 
 #include "BlastFxSubsystem.h"
+#include "FaceHold.h"
 #include "FrameCost.h"
 #include "HoldDraw.h"
 #include "PawnActor.h"
@@ -435,6 +437,29 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	}
 	const colony::Def* Tools = Bridge->GetDefs() ? Bridge->GetDefs()->find("Rules", "WorkTools") : nullptr;
 	const std::string Name = "motionTools." + Motion->tool;
+	FaceHold::FThing Small;
+	if (FaceHold::Of(Bridge->GetDefs().get(), Motion->tool, Small))
+	{
+		// Smoked, drunk or taken: between the fingers or in the fist, and to the face when the clip brings it there.
+		const colony::MotionTrack::Frame& Frame = Actor.GetMotionTrack().now();
+		const colony::MotionBook& Book = Pawns->GetMotionBook();
+		if (Frame.take < 0 || static_cast<size_t>(Frame.take) >= Book.takes.size())
+		{
+			return false;
+		}
+		const colony::MotionTake& Take = Book.takes[static_cast<size_t>(Frame.take)];
+		if (Small.bGone && !Take.draws.empty() && Frame.time > Take.draws.back().to)
+		{
+			return false;  // swallowed
+		}
+		FaceHold::FPlaced Placed;
+		if (!FaceHold::Place(Actor, Small, colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds), Placed))
+		{
+			return false;
+		}
+		Fist = Placed.Thing;
+		return true;
+	}
 	const FVector Forward = Actor.GetActorForwardVector().GetSafeNormal2D();
 	const FVector Grip = Fist.GetLocation();
 	if (Tools && Tools->text((Name + ".hold").c_str()) == "across")

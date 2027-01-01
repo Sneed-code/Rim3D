@@ -1172,6 +1172,13 @@
       "run": [{"commandlet": "BlastArt", "args": ["-force", "-nullrhi"]}]
     },
     {
+      "name": "breath-art",
+      "what": "Smoke people breathe out and the glow of what they smoke",
+      "inputs": ["game/Source/Rim3DEditor/BreathPicture.h", "game/Source/Rim3DEditor/BreathArtCommandlet.cpp"],
+      "makes": ["game/Content/Rim3D/Generated/Breath"],
+      "run": [{"commandlet": "BreathArt", "args": ["-force", "-nullrhi"]}]
+    },
+    {
       "name": "codex-fx",
       "what": "Codex special effects (sparks, arcs, plasma, magnetic field, psychic wave)",
       "after": ["codex-models"],

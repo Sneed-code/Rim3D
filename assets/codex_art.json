@@ -4104,6 +4104,27 @@
   "Tool_Cane": {
    "kind": "gun"
   },
+  "Tool_Joint": {
+   "kind": "gun"
+  },
+  "Tool_Pipe": {
+   "kind": "gun"
+  },
+  "Tool_BeerBottle": {
+   "kind": "gun"
+  },
+  "Tool_TeaCup": {
+   "kind": "gun"
+  },
+  "Tool_Injector": {
+   "kind": "gun"
+  },
+  "Tool_Pill": {
+   "kind": "gun"
+  },
+  "Tool_Straw": {
+   "kind": "gun"
+  },
   "Tool_Ukulele": {
    "kind": "gun"
   },
@@ -24782,6 +24803,83 @@
     "fbx": "assets/raw/codex/Tool_Cane/Tool_Cane_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Tool_Cane",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_Joint",
+    "fbx": "assets/raw/codex/Tool_Joint/Tool_Joint_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Joint",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_Pipe",
+    "fbx": "assets/raw/codex/Tool_Pipe/Tool_Pipe_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Pipe",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_BeerBottle",
+    "fbx": "assets/raw/codex/Tool_BeerBottle/Tool_BeerBottle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_BeerBottle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_TeaCup",
+    "fbx": "assets/raw/codex/Tool_TeaCup/Tool_TeaCup_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_TeaCup",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_Injector",
+    "fbx": "assets/raw/codex/Tool_Injector/Tool_Injector_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Injector",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_Pill",
+    "fbx": "assets/raw/codex/Tool_Pill/Tool_Pill_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Pill",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_Straw",
+    "fbx": "assets/raw/codex/Tool_Straw/Tool_Straw_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Straw",
     "normalOpenGL": true
    }
   },

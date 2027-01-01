@@ -17,6 +17,7 @@ from mathutils import Vector, noise
 TEX, OUT, *ONLY = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
+SIZE = 512  # a picture covers a few centimetres
 SRC = f"{OUT}/src"
 os.makedirs(SRC, exist_ok=True)
 
@@ -25,8 +26,8 @@ LOOKS = {
     "RollPaper": ("Plaster", .03, (1.0, .985, .94), 0, 1.0), "RollCard": ("Cardboard", .05, (1.0, .9, .78), 0, 1.0),
     "Ash": ("Plaster", .03, (.50, .49, .48), 0, 1.1), "Ember": ("Coal", .018, (1.3, .8, .6), 0, 1.0), "Char": ("Coal", .03, (.5, .45, .42), 0, 1.1),
     "Briar": ("Rosewood", .09, (1.25, .95, .8), 0, .6), "Vulcanite": ("Horn", .07, (.16, .13, .12), 0, .55), "Band": ("Brass", .06, (1, 1, 1), 1, 1.0),
-    "BrownGlass": ("Glaze", .16, (.30, .15, .045), 0, .35), "Label": ("Paper", .07, (1.0, .93, .74), 0, 1.0), "LabelInk": ("Cloth", .05, (.34, .09, .06), 0, 1.0),
-    "TeaGlaze": ("Pottery", .12, (1, 1, 1), 0, .7), "TeaFoot": ("Clay", .08, (1, 1, 1), 0, 1.0), "Tea": ("Liquid", .1, (.42, .22, .07), 0, .5),
+    "BrownGlass": ("Glaze", .16, (.34, .17, .04), 0, .3), "Label": ("Paper", .07, (1.0, .93, .74), 0, 1.0), "LabelInk": ("Cloth", .05, (.34, .09, .06), 0, 1.0),
+    "TeaGlaze": ("Pottery", .12, (1, 1, 1), 0, .7), "TeaDip": ("Glaze", .07, (.80, .86, .74), 0, .6), "TeaFoot": ("Clay", .08, (1, 1, 1), 0, 1.0), "Tea": ("Liquid", .1, (.42, .22, .07), 0, .5),
     "InjectSteel": ("SteelBrushed", .07, (1, 1, 1), 1, 1.0), "InjectGrip": ("Rubber", .05, (1, 1, 1), 0, 1.0), "InjectGlass": ("Glaze", .08, (.95, .42, .08), 0, .35),
     "CapsuleA": ("Porcelain", .03, (.72, .10, .07), 0, .8), "CapsuleB": ("Porcelain", .03, (1, .97, .9), 0, .8),
 }
@@ -44,12 +45,12 @@ def material(slot):
         path = f"{SRC}/{slot}_{kind}.png"
         if not os.path.exists(path):
             i = bpy.data.images.load(f"{TEX}/T_KD_{source}_{kind}.jpg")
-            i.scale(1024, 1024)
-            a = np.empty(1024 * 1024 * 4, np.float32)
+            i.scale(SIZE, SIZE)
+            a = np.empty(SIZE * SIZE * 4, np.float32)
             i.pixels.foreach_get(a)
             a = a.reshape(-1, 4)
             change(a)
-            o = bpy.data.images.new(f"{slot}_{kind}", 1024, 1024)
+            o = bpy.data.images.new(f"{slot}_{kind}", SIZE, SIZE)
             o.pixels.foreach_set(np.clip(a, 0, 1).ravel())
             o.filepath_raw, o.file_format = path, "PNG"
             o.save()
@@ -87,7 +88,7 @@ def tube(points, radii, sides, slot, caps=True, lump=0.0, wrinkle=None, start=0)
     """A round bar through the points. `lump`: how far its skin wanders, metres; `wrinkle(along 0..1, round 0..1)`: more of that."""
     size = LOOKS[slot][1]
     pts = [Vector(p) for p in points]
-    along, verts, faces, uvs, side = 0.0, [], [], [], None
+    along, verts, faces, uvs, side, was = 0.0, [], [], [], None, None
     for i, (p, r) in enumerate(zip(pts, radii)):
         d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
         if d.length < 1e-9:
@@ -95,6 +96,8 @@ def tube(points, radii, sides, slot, caps=True, lump=0.0, wrinkle=None, start=0)
         d.normalize()
         side = (side - d * side.dot(d)).normalized() if side else d.cross(Vector((0, 1, 0)) if abs(d.y) < .9 else Vector((1, 0, 0))).normalized()
         up = side.cross(d)
+        up = -up if was and up.dot(was) < 0 else up  # back inside a cup or a neck: the same way round
+        was = up
         step = (p - pts[i - 1]).length if i else 0.0
         along += max(step, abs(r - radii[i - 1]) if i else 0.0)
         for s in range(sides + 1):
@@ -220,9 +223,12 @@ def cup():
     rows = [(-.034, .0205), (-.0395, .0212), (-.040, .0222), (-.0392, .0232), (-.034, .0238)]
     turned(fine(rows, .002), "TeaFoot", 48, lump=.0002)
     turned([(-.0345, .0005), (-.0345, .0208)], "TeaFoot", 40, caps=False)
-    wall = [(-.0345, .0234), (-.032, .0275), (-.024, .0318), (-.008, .0342), (.012, .0352), (.032, .0360), (.0385, .0362), (.0402, .0356), (.0406, .0346), (.0398, .0336), (.034, .0330),
-            (.010, .0322), (-.010, .0310), (-.024, .0284), (-.030, .0200), (-.031, .0004)]
-    turned(fine(wall, .0022), "TeaGlaze", 64, caps=False, wrinkle=lambda t, a: .00030 * math.sin(t * 95 + a * 6.283) + .0004 * noise.noise(Vector((t * 5, math.cos(a * 6.283) * 1.5, math.sin(a * 6.283) * 1.5))))
+    wall = [(-.0345, .0234), (-.032, .0275), (-.024, .0318), (-.008, .0342), (.0115, .0352)]  # the rest is under the second glaze
+    marks = lambda t, a: .00030 * math.sin(t * 95 + a * 6.283) + .0004 * noise.noise(Vector((t * 5, math.cos(a * 6.283) * 1.5, math.sin(a * 6.283) * 1.5)))
+    turned(fine(wall, .0022), "TeaGlaze", 64, caps=False, wrinkle=marks)
+    # Dipped a second time: a pale glaze over the rim, thick where it stopped running.
+    dip = [(.0085, .0351), (.0088, .0360), (.0105, .0362), (.014, .0360), (.032, .0365), (.0385, .0367), (.0406, .0360), (.0410, .0347), (.0401, .0332), (.034, .0325), (.016, .0319)]
+    turned(fine(dip, .0022), "TeaDip", 64, caps=False, wrinkle=lambda t, a: .00025 * math.sin(t * 60 + a * 6.283) + .00035 * noise.noise(Vector((t * 4, math.cos(a * 6.283) * 2.5, math.sin(a * 6.283) * 2.5 + 3))))
     turned([(.0215, .0326), (.0222, .031), (.0219, .018), (.0219, .0003)], "Tea", 48, caps=False, lump=.0002)
 
 

@@ -133,6 +133,7 @@ private:
 
 // How much the hand is brought to the mouth at this moment of the clip, 0 to 1: full while the thing is at the lips, in and out
 // over `ease` seconds on both sides.
+constexpr float kToLipsSeconds = 0.45f;
 COLONY_API float atLips(const std::vector<MotionTake::Draw>& draws, float time, float length, bool loop, float ease);
 // How far to move a hand so that what it holds meets the lips: all of the way at `weight` 1, but never more than `most` metres.
 COLONY_API V toLips(const V& held, const V& lips, float weight, float most);

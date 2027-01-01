@@ -21,6 +21,10 @@ namespace BodyTubes
 		std::vector<int> Parent;
 		std::vector<colony::unclip::Frame> RefLocal;  // each bone in its parent's space, for bones a far level of detail drops
 		std::vector<unsigned char> Trunk;             // one a tube: 1 the trunk, 0 a limb
+		// The mouth, in the head bone's own space: between the lips, and the way the face looks. Measured on the skin over the teeth, so a
+		// muzzle's is where the muzzle is.
+		FVector Lips = FVector::ZeroVector;
+		FVector LipsAhead = FVector::ZeroVector;
 		bool bPerson = false;                         // has the limbs a person has: arms 0 and 1 (left, right), legs 2 and 3, neck 4
 	};
 
