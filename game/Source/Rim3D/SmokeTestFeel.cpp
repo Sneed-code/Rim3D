@@ -41,6 +41,8 @@ namespace
 		float MinFeelPitch = 0.0f;
 		float MaxAimDirectionError = 0.0f;
 		float MaxShake = 0.0f;
+		// The same without the swing's own moment: a shot's shake is drawn in two or three frames, which may catch it crossing the middle.
+		float MaxShakeStrength = 0.0f;
 		float MaxBlur = 0.0f;
 		float MaxRollAngle = 0.0f;
 		float MaxFlash = 0.0f;
@@ -85,7 +87,7 @@ namespace
 
 		void Reset()
 		{
-			MaxKickPitch = MaxFeelPitch = MinFeelPitch = MaxAimDirectionError = MaxShake = MaxBlur = MaxRollAngle = MaxFlash = 0.0f;
+			MaxKickPitch = MaxFeelPitch = MinFeelPitch = MaxAimDirectionError = MaxShake = MaxShakeStrength = MaxBlur = MaxRollAngle = MaxFlash = 0.0f;
 			MaxBlast = MaxGrenades = MaxDebris = MaxSmoke = MaxPools = MaxDrops = MaxRockets = MaxModels = 0;
 			MaxCameraTrail = CameraTrailAtEnd = 0.0;
 			bFired = false;
@@ -129,7 +131,8 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		// The aim direction the shots use is the view's own, never the kicked one.
 		const FRotator Aim = Body->GetViewDirection().Rotation();
 		State->MaxAimDirectionError = FMath::Max(State->MaxAimDirectionError, FMath::Abs(FRotator::NormalizeAxis(Aim.Pitch - Body->GetPitch())) + FMath::Abs(FRotator::NormalizeAxis(Aim.Yaw - Body->GetYaw())));
-		State->MaxShake = FMath::Max(State->MaxShake, F->GetLargestShakeSeen());
+		State->MaxShake = FMath::Max(State->MaxShake, F->GetShakeNow());
+		State->MaxShakeStrength = FMath::Max(State->MaxShakeStrength, F->GetShakeStrength());
 		State->MaxBlur = FMath::Max(State->MaxBlur, Body->GetMotionBlurAmount());
 		State->MaxFlash = FMath::Max(State->MaxFlash, F->GetFlashIntensity());
 		if (const UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
@@ -338,9 +341,9 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		{
 			Fail(FString::Printf(TEXT("feel_kick: the aim the shots use moved with the kick (%.4f degrees)"), State->MaxAimDirectionError));
 		}
-		if (State->MaxShake < 0.1f)
+		if (State->MaxShakeStrength < 0.1f || State->MaxShake < 0.01f)
 		{
-			Fail(FString::Printf(TEXT("feel_kick: no camera shake from the shots (%.3f)"), State->MaxShake));
+			Fail(FString::Printf(TEXT("feel_kick: no camera shake from the shots (%.3f, its strength %.3f)"), State->MaxShake, State->MaxShakeStrength));
 		}
 		if (F->GetKickPitch() > 0.05f)
 		{
@@ -819,9 +822,9 @@ void USmokeTestSubsystem::BuildFeelPhases()
 		{
 			Fail(FString::Printf(TEXT("feel_grenade: debris fell %.0f cm below where the blast went off"), -F->GetDebrisLowestCm()));
 		}
-		if (State->MaxShake < 0.6f)
+		if (State->MaxShakeStrength < 0.6f || State->MaxShake < 0.05f)
 		{
-			Fail(FString::Printf(TEXT("feel_grenade: the blast shook the camera only %.2f degrees"), State->MaxShake));
+			Fail(FString::Printf(TEXT("feel_grenade: the blast shook the camera only %.2f degrees (its strength %.2f)"), State->MaxShake, State->MaxShakeStrength));
 		}
 		// The sim's blast was what it should be: the debris and the ragdolls did not change anything it had decided.
 		if (F->GetDebrisAlive() > 0 && PhaseTime > 8.0f)

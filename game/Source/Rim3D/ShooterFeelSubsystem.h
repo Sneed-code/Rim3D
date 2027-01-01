@@ -117,6 +117,9 @@ public:
 	/** The camera's motion blur now. */
 	float GetBlurNow() const { return Feel.MotionBlur; }
 	float GetLargestShakeSeen() const { return LargestShake; }
+	/** How strong the shakes under way are (degrees, their sum without the swing's own moment: a picture can catch a shake
+	 *  just as it crosses the middle). */
+	float GetShakeStrength() const { return ShakeStrength; }
 	/** The debris clod shapes (dark soil, brown soil, stones), made on first use; UBlastFxSubsystem builds crater rims from them. */
 	const TArray<TObjectPtr<UStaticMesh>>& GetClodMeshes();
 	/** Chunks knocked off walls and buildings by blasts (sneed 2026-12-09), made so far. */
@@ -241,6 +244,7 @@ private:
 	float KickYaw = 0.0f;
 	float ShakeNow = 0.0f;
 	float LargestShake = 0.0f;
+	float ShakeStrength = 0.0f;
 	float DashKick = 0.0f;
 	float RollDip = 0.0f;
 	float BlurPulse = 0.0f;

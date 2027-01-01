@@ -46,6 +46,9 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 
+#include <algorithm>
+#include <vector>
+
 namespace
 {
 	const FVector SpellsSmokeOrigin(-2150000.0, 0.0, 0.0);
@@ -458,6 +461,21 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 			}
 		}
 	};
+	// Ice is made on the skin one sees: their bodies have to be there before the wind comes.
+	Stand.Ready = [=, this]()
+	{
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		for (const colony::Entity One : State->Cold)
+		{
+			const ASimPawnActor* Pawn = Pawns && One != colony::kNoEntity ? Pawns->FindPawn(One) : nullptr;
+			FVector Head;
+			if (!Pawn || !SpellsSmokeHead(*Pawn, Head))
+			{
+				return false;
+			}
+		}
+		return true;
+	};
 	Stand.Verify = [=, this]()
 	{
 		if (State->Cold[0] == colony::kNoEntity || State->Cold[1] == colony::kNoEntity)
@@ -525,13 +543,24 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	Shatter.MeasureSeconds = 1.0f;
 	Shatter.ScreenshotAt = 0.1f;
 	Shatter.Setup = [=]() { State->bStruck = false; };
-	// The ice is made on another thread: struck once both bodies wear it.
+	// The ice is made on another thread: one is struck once everybody the wind shut in wears it. That may be one of the two: the other
+	// was missed by it, or thawed while the PC stood still.
 	Shatter.Ready = [=]()
 	{
-		if (!State->bStruck && Frost()->GetStats().BodiesIced >= State->FrostBefore.BodiesIced + 2)
+		colony::Entity Wears = colony::kNoEntity;
+		bool bWaits = false;
+		for (const colony::Entity One : State->Cold)
+		{
+			const std::vector<colony::FrozenView>& Held = Bridge()->GetCurrentSnapshot().frozen;
+			const bool bHeld = std::any_of(Held.begin(), Held.end(), [One](const colony::FrozenView& View) { return View.thing == One; });
+			const bool bIce = bHeld && Frost()->HasIce(One);
+			Wears = bIce && Wears == colony::kNoEntity ? One : Wears;
+			bWaits |= bHeld && !bIce;
+		}
+		if (!State->bStruck && !bWaits && Wears != colony::kNoEntity)
 		{
 			colony::DamagePawnCommand Blow;
-			Blow.pawn = State->Cold[0];
+			Blow.pawn = Wears;
 			Blow.damageType = "Blunt";
 			Blow.amount = 4.0f;
 			Bridge()->Submit(Blow);
@@ -548,7 +577,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("stiffFrames"), Ice.StiffFrames);
 		if (!State->bStruck)
 		{
-			Fail(TEXT("spells_cold_break: no real ice closed round the two bodies (M_SpellIce, art step spell-art)"));
+			Fail(TEXT("spells_cold_break: no real ice closed round either of the two bodies (M_SpellIce, art step spell-art)"));
 		}
 		else if (Ice.Pieces == State->FrostBefore.Pieces)
 		{

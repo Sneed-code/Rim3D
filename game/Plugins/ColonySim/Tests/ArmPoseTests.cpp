@@ -254,6 +254,34 @@ TEST_CASE("Arm clearance: the elbow swings round a stock that lies where the nat
     CHECK(free.swivel == doctest::Approx(0.0));
 }
 
+TEST_CASE("Arm clearance: a gun comes before the owner's own body when an elbow can't clear both") {
+    const V3 grip{28.0, 10.0, 120.0};
+    const V3 base = naturalPole(kArmShoulderR, grip, kArmUp, kArmForward, kArmRight, true);
+    const ArmSolve natural = solveArm(kArmShoulderR, kArmUpper, kArmLower, grip, base);
+    const V3 forearm = normal(sub(natural.wrist, natural.elbow));
+    const V3 hinge = medialHinge(normal(sub(natural.elbow, kArmShoulderR)), forearm, kArmUp, kArmForward, kArmRight, true);
+    const HandFrame hand = armFrame(forearm, hinge);
+    const V3 mid = mul(add(natural.elbow, natural.wrist), 0.5);
+    const V3 across = normal(cross(forearm, kArmUp));
+    // The stock of the case above, and a body the arm is deep in wherever its elbow goes.
+    const Capsule items[2] = {Capsule{sub(mid, mul(across, 15.0)), add(mid, mul(across, 15.0)), 3.5}, Capsule{mid, mid, 30.0}};
+    ArmObstacles o;
+    o.items = items;
+    o.count = 2;
+    const auto pick = [&]() {
+        return chooseSwivel(kArmShoulderR, kArmUpper, kArmLower, grip, base, hand, kArmUp, kArmForward, kArmRight, true, Limits{}, 0.0,
+                            0.0, 100.0, 0.0, o);
+    };
+    CHECK(pick().clip > 10.0);  // all alike: the body hides the stock
+    o.bodyFirst = 1;
+    const SwivelChoice c = pick();
+    CHECK(c.clip == doctest::Approx(0.0));
+    CHECK(c.clipCost > 1.0);  // and the body still counts
+    double body = 0.0;
+    CHECK(armClip(kArmShoulderR, natural.elbow, natural.wrist, o, &body) > 5.0);
+    CHECK(body > 10.0);
+}
+
 TEST_CASE("Arm clearance: grouped obstacles read the same as the flat list, and far groups are skipped") {
     const V3 shoulder{0, 18, 145};
     const V3 elbow{-5, 22, 117};
