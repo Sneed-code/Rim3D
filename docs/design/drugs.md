@@ -27,6 +27,8 @@ growing zones like any crop. The plants' names stay RimWorld's (`naming.md` prop
 
 ## Taking a drug
 
+Where they go for it, how it looks and the smoke: `smoking.md`.
+
 A drug is a `Things` def with a `drug` block (chemical, category, addictiveness, minimum tolerance to addict,
 tolerance gain, the high hediff and its severity, joy, rest, overdose). A pawn takes it through the Ingest job (walk
 to it, pick it up, drink it where it lies); `eat` hands a drug to `DrugSystem::takeDose` instead of the food rules.

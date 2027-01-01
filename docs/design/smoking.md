@@ -1,0 +1,45 @@
+# Smoking, drinking and taking drugs, as it is seen
+
+sneed, 2027-01-01: many smoking motions, puffs of smoke that last a bit, idle motions for the various drugs, and the mood that
+comes with it. What a drug does to a body is in `drugs.md`; here is where people go for it, how they move, what they hold, and the smoke.
+
+## Where and how long (sim)
+
+- Every drug says how it is taken: `drug.use` Smoke, Drink, Sip, Snort, Inject, Pill or Eat (`Things/Drugs.json`), for RimWorld's own time.
+- It is carried to a place for it (`DrugJobs.cpp`, weights in `DrugRules.json` `leisure`): a seat, a wall to lean on, or standing
+  close to somebody who smokes or drinks already. Never the same spot for everybody; the same game gives the same one. An injection or a pill goes where they stand.
+- Those who smoke or drink side by side both remember it (`Thoughts/Drugs.json`). The high's own mood is RimWorld's.
+
+## Movements
+
+Rows in `Motions.json`, chosen by rule: `jobs` Ingest and `uses`, seated or not, `wall`, `at` (furniture). Highs, hangover and
+going without are idles by hediff (`hediffs`, `fromSeverity`), now and then, with a face (`face`). A variant is kept for the whole smoke.
+
+A take (`MotionTakes.json`) with `seconds` 0 is still to be filmed: whatever needs it is left out, so a clip is put in by its numbers alone:
+
+- `draws`: from when to when the thing is at the mouth. Measured: `blender -b --python tools/mocap/draws.py -- <folder> out.json <Clip>`.
+- `breaths`: when the breath goes out, as seen in the film. Without it, it follows the draw by itself.
+
+`tools/mocap/game_prep.py` keeps both when a clip is registered again.
+
+## In the hand and at the lips
+
+`HandHolds.h` (`colony::holds`) says how each kind of thing is held, from the hand's own bones: between two fingers, by the bowl,
+round the bottle, a needle, a straw, a pill, a hose. `exhale::atLips` is 0 away from the face and 1 at a draw, over 0.45 s, and turns
+the thing to its goal: lips, nostril or the crook of the other arm. Then the arm brings its end there (`ASimPawnActor::UpdateHandToFace`),
+on any body, whatever the clip's own body was. The lips are measured on each body shape (`BodyTubes::Of`). They close round the thing and round off to blow.
+
+The things are `WorkTools.json` `motionTools` (hold, goal, half width, the point that meets the lips, the lit end), models from
+`tools/smoking/props.py`. A new one: a piece there, a row here, a row in `assets/codex_art.json`.
+
+## Smoke (`Exhale.h`, drawn by `USmokingSubsystem`)
+
+Every parcel keeps the smoke it got: wider means thinner. So a breath is thick at the lips, a cloud a metre on, then a haze that hangs 8 to
+13 s in a still room and is gone in a second or two in the wind, with no set lifetime. Breaths differ: ahead, up, aside, through the nose, slowly, in rings,
+with a cough. The glow follows the draw; a thread of blue smoke comes off it. At most 900 parcels; far away people have no thread.
+`Smoking.Enable 0` hides it all. Textures and materials: `-run=BreathArt` (art step `breath-art`).
+
+## Checks
+
+`Tests/SmokingTests.cpp`; smoke test `smoking` (records only so far, `docs/setup/record-only-checks.md`).
+Not possible yet: the colonist you control cannot take a drug by hand.

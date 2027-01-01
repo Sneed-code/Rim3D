@@ -1954,6 +1954,12 @@
       "loop": true,
       "comment": "Grok 212_smoke_plain: a draw on a smoke, standing, the arms at the sides at both ends.",
       "source": "project files Mocap/clean/SmokeStand/SmokeStand.fbx"
+    },
+    {
+      "name": "LightUp",
+      "fbx": "game/Saved/Mocap/LightUp/LightUp.fbx",
+      "comment": "Lights the joint behind a cupped hand, first long draw, breathes out",
+      "source": "project files Mocap/clean/LightUp/LightUp.fbx"
     }
   ],
   "sets": [

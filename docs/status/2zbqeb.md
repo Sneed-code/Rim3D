@@ -1,0 +1,15 @@
+# Smoking and drugs as it is seen (2027-01-01)
+
+Branch 2zbqeb on mks6fz-next (3985ee710), asked for by sneed 2027-01-01. Not in the game yet, no PR: for the pack after next.
+How it works: `docs/design/smoking.md`.
+
+- **Sim:** each drug is taken its own way for its real time; people carry it to a seat, a wall or company; who shares it remembers it. New
+  `Exhale`, `HandHolds`, both drawing only. No new save section.
+- **Motions:** rows for 21 ways to smoke, drink, sniff, inject and be high. **Clips come in as they are tracked; a take with `seconds` 0 is
+  not filmed yet and is left out by itself.** Clips in so far stand in `MotionTakes.json`.
+- **Unreal:** `SmokingSubsystem`, `FaceHold`, hand brought to the face, lips that close and blow, faces for the highs. Passes uecheck and simcheck,
+  **never compiled in Unreal**.
+- **PC:** files in `assets/pc_files.txt` (folder 2zbqeb: 7 small models); art steps `breath-art`, `codex-models`, `codex-art`, and the clips' own import.
+- **Smoke:** `smoking`, new, records only.
+- **Joining:** `PawnActor.cpp` `UpdateLiveFace` and the hand after `UpdatePairFit` also change in buo47y (looks) and h25p5u (eyes): keep all. The
+  face of a high should give way to buo47y's feelings where both want it.

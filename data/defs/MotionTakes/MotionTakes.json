@@ -44,7 +44,7 @@
   {"defName": "KneelToPray", "seconds": 0.967, "loop": false},
   {"defName": "LieDownSkygaze", "seconds": 4.367, "loop": false},
   {"defName": "LiftWounded", "seconds": 3.7, "loop": false},
-  {"defName": "LightUp", "seconds": 0, "loop": false},
+  {"defName": "LightUp", "seconds": 9.767, "loop": false, "draws": [0.7, 4.33], "breaths": [7.2]},
   {"defName": "LoadMortar", "seconds": 8.567, "loop": false},
   {"defName": "MineRock", "seconds": 6.267, "loop": true},
   {"defName": "NodOff", "seconds": 0, "loop": false},
