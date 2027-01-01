@@ -896,9 +896,9 @@ namespace
 		return true;
 	}
 
-	/** Leftover wrap nodes with nothing of the wrap on the material's base colour (a material its own
+	/** Leftover wrap nodes with nothing of the wrap on the material's base colour or roughness (a material its own
 	 *  commandlet just built again, like GunArt's M_GunPBR, PC 2026-11-22): the leftovers are deleted so it is wrapped
-	 *  afresh. False if the wrap still feeds it (that one needs WetLookUnwrap). */
+	 *  afresh. False if the wrap still feeds a property (that one needs WetLookUnwrap). */
 	bool WetLookClearLeftovers(UMaterial* Material)
 	{
 		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
@@ -911,22 +911,9 @@ namespace
 			const UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression);
 			return (Custom && Custom->Description.StartsWith(WetLookTag)) || (Expression && Expression->Desc.StartsWith(WetLookTag));
 		};
-		if (Tagged(Data->BaseColor.Expression))
+		if (Tagged(Data->BaseColor.Expression) || Tagged(Data->Roughness.Expression) || Tagged(Data->Metallic.Expression) || Tagged(Data->Normal.Expression))
 		{
 			return false;
-		}
-		// Built again by a commandlet that gives no metal or no normal of its own (LairHide, PC 2027-01-01): what hangs there is the old wrap's.
-		if (Tagged(Data->Roughness.Expression))
-		{
-			Data->Roughness.Expression = nullptr;
-		}
-		if (Tagged(Data->Metallic.Expression))
-		{
-			Data->Metallic.Expression = nullptr;
-		}
-		if (Tagged(Data->Normal.Expression))
-		{
-			Data->Normal.Expression = nullptr;
 		}
 		TArray<UMaterialExpression*> Gone;
 		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
@@ -1070,29 +1057,6 @@ namespace
 		}
 	}
 
-	/** True when the wrap only lies about in a material that was built again round it (the lair's film, PC 2027-01-01): nothing
-	 *  reads its colour any more, so the material isn't wet at all. */
-	bool WetLookLeftBehind(const UMaterial* Material)
-	{
-		const UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
-		const UMaterialExpressionCustom* Colour = WetLookFind(Material, TEXT("Colour"));
-		if (!Data || !Colour || Data->BaseColor.Expression == Colour)
-		{
-			return false;
-		}
-		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
-		{
-			for (int32 I = 0; Expression && Expression->GetInput(I); ++I)
-			{
-				if (Expression->GetInput(I)->Expression == Colour)
-				{
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
 	/** True when a wrapped material is wrapped as wanted: the right mode, and in the world the damage look and this wear too. */
 	bool WetLookWrapCurrent(const UMaterial* Material, EWetLookMode Mode, const FWetLookWear& Wear, const MicroSurface::FLibrary& Micro)
 	{
@@ -1100,10 +1064,6 @@ namespace
 		if (!Amount)
 		{
 			return true;  // ground-style (own wetness masked by roofs): nothing to bring up to date
-		}
-		if (WetLookLeftBehind(Material))
-		{
-			return false;
 		}
 		if (!WetLookMicroCurrent(Material, Micro))
 		{
