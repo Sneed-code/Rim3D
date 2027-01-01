@@ -1585,7 +1585,7 @@ void TradeSystem::townControl(uint32_t id) {
     }
 }
 
-Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind) {
+Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind, const std::string& lineage) {
     Visit* visit = nullptr;
     for (Visit& v : state_.visits) {
         if (v.id == id) {
@@ -1611,6 +1611,9 @@ Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, s
     }
     if (!readTownKind(visit->faction, bring.front().first, info, error)) {
         return kNoEntity;
+    }
+    if (!lineage.empty() && info.race == "Human") {
+        info.lineage = lineage;
     }
     const size_t before = visit->members.size();
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());

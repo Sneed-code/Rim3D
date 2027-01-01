@@ -3,14 +3,14 @@
 Branch `claude/project-thread-mks6fz-story`, on top of `mks6fz-next` (36fd6b61e). No PR until the packs before it are in. **Never compiled in Unreal.**
 
 **Holds:** `qivse2` 3ea39f714 (chapter seven is HELD, being remade: it never begins by itself; later commits come on top when its thread says so; with it `3nrc2z` named travel points, `k8bd1r` 9daeaa19f talk scenes, `fkwbfi` de537fcad the temple's ending and
-checkpoints, `gd0lpy` the player's party), `88lzn5` b92ea12a2 (monsters have their own pot of events), `0a33ef` 9b340e764 (Thalassa's people of all
-races), `buo47y` f875f6a9e (people look at each other).
+checkpoints, `gd0lpy` the player's party), `88lzn5` b92ea12a2 (monsters have their own pot of events), `0a33ef` 220ae6796 (Thalassa's people of all
+races, their stalls), `buo47y` f875f6a9e (people look at each other).
 Each has its own note here.
 
 **Joined up:** git joined all four by itself but for one table row in docs/setup/record-only-checks.md. check_defs, uecheck and simcheck of the 28
 changed Unreal files are clean. `TradeSystem::placePerson` still calls `readKind`. Save: narrator 4, sites 6, fastTravel 3.
 
-**On the PC:** no new files. Art step spell-art again (M_SpellMiasma's input Glow).
+**On the PC:** project files 0a33ef/city-district-add (part-91-0 to -6, 157 MB) on top of parts 41 and 42, then district-art once. Art step spell-art again (M_SpellMiasma's input Glow).
 
 **Smokes to add by hand:** temple spells saves protagonist quests scenes handson devtravel district panels screens load hud devevents; new and only
 recording: party, gaze. `handson` needs a pass on main first (pr-lessons 43).

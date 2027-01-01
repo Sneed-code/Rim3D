@@ -334,7 +334,8 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     MESSAGE("3600 steps in " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() << " ms, worst " << worst << " ms");
     people = cityPeople(*map);
     CITY_NEED(people != nullptr);
-    CHECK(people->members.size() == everybody);
+    const size_t keepers = std::min(map->city()->stalls.size(), static_cast<size_t>(map->cityLife().rules().keepers));  // of other races' stalls
+    CHECK(people->members.size() == everybody + keepers);
     int moved = 0;
     int inside = 0;
     for (const Entity m : people->members) {

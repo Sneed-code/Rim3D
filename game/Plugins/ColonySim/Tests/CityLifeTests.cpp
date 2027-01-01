@@ -9,6 +9,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
@@ -114,7 +115,8 @@ TEST_CASE("the big city's rooms have people in them, and its garrison a watch at
     CITYLIFE_NEED(t.map != nullptr && t.map->city() != nullptr && t.hero != kNoEntity);
     const CityLife& life = t.map->cityLife();
     const CityLifeRules& rules = life.rules();
-    CHECK(life.state().people.size() == static_cast<size_t>(rules.workers));
+    const size_t stalls = t.map->city()->stalls.size();
+    CHECK(life.state().people.size() == static_cast<size_t>(rules.workers) + std::min(stalls, static_cast<size_t>(rules.keepers)));
     size_t roster = 0;
     for (const CityLifeRules::Kind& k : rules.guards) {
         roster += static_cast<size_t>(k.count);
@@ -341,4 +343,59 @@ TEST_CASE("raiders near its walls call the garrison to arms, a save in the middl
             CHECK(t.map->things().registry().all_of<Visitor>(m));
         }
     }
+}
+
+TEST_CASE("the stalls of the other races are kept by people of that race, and a dead keeper's place is taken") {
+    CityLifeTown t = cityLifeTravel();
+    CITYLIFE_NEED(t.map != nullptr && t.map->city() != nullptr && t.hero != kNoEntity);
+    entt::registry& reg = t.map->things().registry();
+    const std::vector<CrowdPlace>& stalls = t.map->city()->stalls;
+    const std::vector<CrowdPlace>& posts = t.map->city()->posts;
+    CITYLIFE_NEED(!stalls.empty());
+    const size_t enough = std::min(stalls.size(), static_cast<size_t>(t.map->cityLife().rules().keepers));
+    CityLifeClock clock(*t.map, const_cast<Map&>(t.map->map()));
+    const auto keepers = [&](bool seen) {
+        std::vector<Entity> out;
+        for (const CityPerson& p : clock.life.state().people) {
+            if (p.work < static_cast<int>(posts.size())) {
+                continue;  // at a desk or a counter of the rooms: anybody
+            }
+            const CrowdPlace& at = stalls[static_cast<size_t>(p.work) - posts.size()];
+            CHECK(reg.get<PawnLooks>(p.pawn).lineage == at.race);
+            out.push_back(p.pawn);
+            if (seen) {
+                CHECK(clock.life.kept(p.pawn));
+                CHECK(reg.get<Fighter>(p.pawn).goal == at.cell);
+                cityLifePut(*t.map, p.pawn, at.cell);
+                CityPose pose;
+                CHECK(clock.life.pose(p.pawn, pose));
+                CHECK(pose.x == at.x);  // behind the counter, not on the middle of a cell
+                CHECK(pose.y == at.y);
+            }
+        }
+        return out;
+    };
+    clock.at(12);
+    std::vector<Entity> who = keepers(true);
+    CHECK(who.size() == enough);
+    std::set<std::string> races;
+    for (const Entity e : who) {
+        races.insert(reg.get<PawnLooks>(e).lineage);
+    }
+    MESSAGE(stalls.size() << " places at other races' stalls, " << who.size() << " keepers of " << races.size() << " races");
+
+    // One of them is gone for good: by the next morning somebody of the same race stands there, or at another such stall.
+    t.map->things().despawn(who.front());
+    const auto& visits = t.map->trade().state().visits;
+    for (const Visit& v : visits) {
+        if (v.id == clock.life.state().visit) {
+            const_cast<std::vector<Entity>&>(v.members).erase(std::find(v.members.begin(), v.members.end(), who.front()));
+        }
+    }
+    clock.at(13);
+    CHECK(keepers(false).size() == enough - 1);
+    for (int i = 0; i < 40; ++i) {
+        clock.at(6);
+    }
+    CHECK(keepers(false).size() == enough);
 }

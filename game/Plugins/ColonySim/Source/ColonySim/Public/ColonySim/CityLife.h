@@ -34,6 +34,7 @@ struct COLONY_API CityLifeRules {
     };
     bool present = false;
     int workers = 44;          // the city's people who work or live in the open rooms, on top of CityRules `people`
+    int keepers = 8;           // ...and on top of those, who keep the other races' stalls
     float nearM = 110.0f;      // rooms this near to the player's people are filled first
     float farM = 170.0f;       // somebody this far from all of them may be moved to a room nearer by
     float hideM = 35.0f;       // ...one no nearer than this
@@ -119,6 +120,7 @@ private:
         std::vector<int> work;  // in work_
         std::vector<int> home;  // in home_
         int beds = 0;
+        std::string race;       // a stall: only somebody of this race works here, and nobody of them anywhere else
     };
     const CrowdPlace* placeOf(const CityPerson& p, int hour) const;
     const CrowdPlace* placeOf(size_t guard, int hour) const;
@@ -126,6 +128,8 @@ private:
     void openCity(const Visit& visit);
     bool openGarrison();
     void people(const Visit& visit, int hour);
+    void keepers(const Visit& visit, bool now);
+    const std::string& raceOf(const CityPerson& p) const;  // whose stalls it keeps; empty: none
     void garrison(int hour);
     void patrol(int hour);
     void trespass(int hour);

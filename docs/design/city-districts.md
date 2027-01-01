@@ -296,6 +296,26 @@ the garrison, its recruits, the pit's fighters, the market's guards and the peop
   seat by the person's own height. Most of these people draw one skinned piece more than a human (ears, tail, horns or wings).
 - People of the city in an older save keep the race they had; new ones follow the rule.
 
+## Stalls of the other races
+
+sneed 2027-01-01. Eight stalls by Astra (`RS_Orc_`, `RS_Drow_`, `RS_Cat_`, `RS_Lizard_`) and six sets of loose goods (`RS_Goods_`), placed by lists in `data/city/districts.json`, none by hand:
+
+| Where | Which |
+|---|---|
+| The docks | orc breaker's yard goods, orc smokehouse |
+| The Lanterns | drow lamps and mushrooms, cat people's ropes and cloth |
+| Drowned Coast | lizard-kin rice, warm stones |
+| The Stacks, the Furnace | a few, mixed |
+| The night market (`harbourside`) | no room at its kerbs; about one market counter in seven has another race's goods (`marketTraders`) |
+
+- **Who keeps it**: `keepers` says for each piece its race, where its keeper stands, where its lamp hangs and its pot steams, and its hours. Any list that places the piece (`dressPut`) gets all
+  that with it. Another race's stall is a model, a row there (`rs_set.py` prints it) and a line in a list.
+- **The keeper is of that race**, always: `CityLife::keepers` makes up to `keepers` (8, `CityLifeRules.json`) people for the nearest stalls, on top of the city's other people. They move on to a
+  stall of their own race near the player like the people of the rooms do, walk about when it is shut (1 to 8 in the morning), and a dead one is replaced the next morning.
+  The older stalls stay open to anybody.
+- **Nothing gives way to them**: they come last in every list and after all else in the tidy pass (`CityDistrictTidy`), so a place without room has no stall. A test compares every other piece.
+- They break like the other stalls (`breaking.json`). Coloured glass is `clear_glass` with `solid`, its share of colour.
+
 ## Concept art (ChatGPT in sneed's Chrome)
 
 Made 20 December: pictures 1, 2 and 4 below plus layout B's, side by side in `city-layout-b.md` (chat "THALASSA

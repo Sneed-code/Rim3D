@@ -37,7 +37,7 @@ def wanted(kit, borrowed, scans):
     import get_scans
     out = []
     for name in json.load(open(os.path.join(HERE, "../../../data/city/district_pieces.json")))["pieces"]:
-        out += [("kit/%s_LOD%d.glb" % (name, k), os.path.join(kit, "%s_LOD%d.glb" % (name, k))) for k in range(1 if name.startswith("NC_") else 4)]  # nc_set.py: finest only, the game makes the rest
+        out += [("kit/%s_LOD%d.glb" % (name, k), os.path.join(kit, "%s_LOD%d.glb" % (name, k))) for k in range(1 if name.startswith(("NC_", "RS_")) else 4)]  # nc_set.py, rs_set.py: finest only, the game makes the rest
     table = os.path.join(borrowed, "borrowed.json")
     out.append(("borrowed/borrowed.json", table))
     for name in json.load(open(table))["pieces"]:

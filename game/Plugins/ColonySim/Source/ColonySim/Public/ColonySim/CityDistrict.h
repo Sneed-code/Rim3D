@@ -246,6 +246,23 @@ struct Dressing {
     std::vector<std::string> people;
 };
 
+// A stall one race keeps (district-wide list "keepers" by piece name): wherever the piece stands, its own lamp burns and somebody of that race has
+// a place behind it. Loose goods have a race only.
+struct StallKeeper {
+    std::string race;              // a Lineages def
+    Vec2 at{0.0, 0.0};             // where the keeper stands, in the piece's own metres; customers are at its -y
+    std::array<double, 3> lamp{0.0, 0.0, 0.0};   // height 0: none
+    std::array<double, 3> steam{0.0, 0.0, 0.0};
+    int from = 0;                  // the hours it is kept; both 0: always
+    int to = 0;
+};
+
+// The goods of other races on a share of the counters of a market lane (CityDistrictDress.cpp).
+struct MarketTraders {
+    double share = 0.0;
+    std::vector<Choice> what;      // one of these chooses whose counter it is; all of that race's are laid out
+};
+
 // A better piece for old ones, wherever the rules put those (CityDistrictFurniture.cpp).
 struct Better {
     std::vector<std::string> old;
@@ -460,6 +477,8 @@ struct Rules {
     Character character;
     std::vector<Dressing> underRail;    // what is set up under the world railway's viaduct, on both sides of its middle
     std::vector<Better> better;
+    std::map<std::string, StallKeeper> keepers;  // by piece
+    MarketTraders traders;
     std::vector<Dressing> furniture;    // along every kerb of this district, after everything else; empty: no signs and lights either
     std::map<std::string, BuildingRule> buildings;
     std::map<std::string, RoomFront> roomFronts;  // by the closed piece
@@ -570,6 +589,7 @@ struct Person {
     std::string act = {};          // what one is seen doing (RoomUse::act)
     int from = 0;                  // the hours it is somebody's place; both 0: always
     int to = 0;
+    std::string race = {};         // the Lineages def whoever keeps this stall has; empty: anybody
 };
 
 struct Light {

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <unordered_map>
 
 #include "CityDistrictEmit.h"
@@ -102,11 +103,12 @@ const TidyKind kTidyGround[] = {
     {"NC_DeckBench", 3, 0.6}, {"NC_DeckGames", 3, 0.6}, {"NC_DeckStack", 3, 0.6}, {"NC_DeckWorks", 3, 0.6}, {"NC_DeckVents", 3, 0.6},
     {"NC_DeckKiosk", 3, 0.6}, {"NC_DeckMarket", 3, 0.6}, {"NC_DeckParasols", 3, 0.6}, {"NC_DeckBusker", 3, 0.6}, {"NC_DeckShrine", 3, 0.6}, {"NC_Screen_Projector", 1, 0.8}, {"NC_Screen_Pillar", 2, 0.6}, {"NC_StreetPillar", 2, 0.6}, {"NC_StreetPile", 4, 0.6}, {"NC_StreetStall", 3, 0.6}, {"NC_StreetSeats", 3, 0.6},
     {"NC_StreetArcade", 3, 0.6}, {"NC_StreetBooth", 3, 0.6}, {"NC_Screen_Street", 4, 0.6}, {"NC_Street", 4, 0.6},
+    {"RS_", 6, 0.6},  // the stalls of other races: whatever stood there before keeps its place
     // What people put down before their houses: it may stand on or beside anything, but not in the way in.
-    {"plastic_monobloc", 7, 0.6}, {"potted_plant", 7, 0.5}, {"pachira", 7, 0.5}, {"anthurium", 7, 0.5}, {"calathea", 7, 0.5}, {"fern_", 7, 0.5}, {"UR_P", 7, 0.6}, {"UR_Weed", 7, 0.5},
-    {"SR_PotGroup", 7, 0.5}, {"wooden_", 7, 0.5}, {"plastic_", 7, 0.5}, {"cardboard_box", 7, 0.5}, {"industrial_pastic", 7, 0.5}, {"propane", 7, 0.5}, {"small_lpg", 7, 0.5},
-    {"planter_pot", 7, 0.5}, {"ceramic_vase", 7, 0.5}, {"Barrel_", 7, 0.5},
-    {"VN_PO_Quay", 6, 0.0}, {"HG_Wall", 6, 0.0}, {"FU_Fence", 6, 0.0}, {"GB_Fence", 6, 0.0},
+    {"plastic_monobloc", 8, 0.6}, {"potted_plant", 8, 0.5}, {"pachira", 8, 0.5}, {"anthurium", 8, 0.5}, {"calathea", 8, 0.5}, {"fern_", 8, 0.5}, {"UR_P", 8, 0.6}, {"UR_Weed", 8, 0.5},
+    {"SR_PotGroup", 8, 0.5}, {"wooden_", 8, 0.5}, {"plastic_", 8, 0.5}, {"cardboard_box", 8, 0.5}, {"industrial_pastic", 8, 0.5}, {"propane", 8, 0.5}, {"small_lpg", 8, 0.5},
+    {"planter_pot", 8, 0.5}, {"ceramic_vase", 8, 0.5}, {"Barrel_", 8, 0.5},
+    {"VN_PO_Quay", 7, 0.0}, {"HG_Wall", 7, 0.0}, {"FU_Fence", 7, 0.0}, {"GB_Fence", 7, 0.0},
 };
 
 const TidyKind* tidyKind(const std::string& name, const TidyKind* first, const TidyKind* last) {
@@ -138,21 +140,39 @@ TidySolid tidySolid(const float* box, const Instance& i, double along = 0.0) {
 }
 
 // What belongs to a stall or a bench goes with it: its lamp, and whoever sells or sits there.
-void tidyFollow(Output& out, const Instance& i, double dx, double dy, bool gone) {
+// own: the piece is a stall with a keeper and a lamp of its own (Rules::keepers), which hangs farther out.
+void tidyFollow(Output& out, const Instance& i, double dx, double dy, bool gone, bool own) {
+    const double lamps = own ? 1.7 : 0.9;
     const auto with = [&](double x, double y, double reach) { return std::hypot(x - i.x, y - i.y) < reach; };
+    const auto here = [&](const Person& p) {
+        return std::fabs(p.z - i.z) < 0.7f && ((p.action == "vendor" || p.action == "sit") ? with(p.x, p.y, 1.4) : !p.race.empty() && own && with(p.x, p.y, 1.0));
+    };
+    const auto steams = own ? out.pieces.find("DX_Steam") : out.pieces.end();
+    const auto cooks = [&](const Instance& q) { return q.z > i.z + 0.9f && q.z < i.z + 3.2f && with(q.x, q.y, 1.3); };
     if (gone) {
-        std::erase_if(out.lights, [&](const Light& l) { return l.z > i.z - 0.5f && l.z < i.z + 4.0f && with(l.x, l.y, 0.9); });
-        std::erase_if(out.people, [&](const Person& p) { return std::fabs(p.z - i.z) < 0.7f && (p.action == "vendor" || p.action == "sit") && with(p.x, p.y, 1.4); });
+        if (steams != out.pieces.end()) {
+            std::erase_if(steams->second, cooks);
+        }
+        std::erase_if(out.lights, [&](const Light& l) { return l.z > i.z - 0.5f && l.z < i.z + 4.0f && with(l.x, l.y, lamps); });
+        std::erase_if(out.people, here);
         return;
     }
+    if (steams != out.pieces.end()) {
+        for (Instance& q : steams->second) {
+            if (cooks(q)) {
+                q.x += static_cast<float>(dx);
+                q.y += static_cast<float>(dy);
+            }
+        }
+    }
     for (Light& l : out.lights) {
-        if (l.z > i.z - 0.5f && l.z < i.z + 4.0f && with(l.x, l.y, 0.9)) {
+        if (l.z > i.z - 0.5f && l.z < i.z + 4.0f && with(l.x, l.y, lamps)) {
             l.x += static_cast<float>(dx);
             l.y += static_cast<float>(dy);
         }
     }
     for (Person& p : out.people) {
-        if (std::fabs(p.z - i.z) < 0.7f && (p.action == "vendor" || p.action == "sit") && with(p.x, p.y, 1.4)) {
+        if (here(p)) {
             p.x += static_cast<float>(dx);
             p.y += static_cast<float>(dy);
         }
@@ -181,6 +201,33 @@ void tidyDrop(Output& out, const std::vector<TidyThing>& things) {
 }
 
 }  // namespace
+
+// A railway, a raised street or an open shop's door may have taken a stall away: its keeper, lamp and steam go too.
+void tidyKeepers(Output& out) {
+    std::vector<const Instance*> stalls;
+    for (const auto& [name, list] : out.pieces) {
+        if (tidyStarts(name, "RS_")) {
+            for (const Instance& i : list) {
+                stalls.push_back(&i);
+            }
+        }
+    }
+    const auto lone = [&](const Person& p) {
+        return p.action == "keeper" && !p.race.empty() && std::none_of(stalls.begin(), stalls.end(), [&](const Instance* i) {
+            return std::fabs(i->z - p.z) < 1.5f && std::hypot(i->x - p.x, i->y - p.y) < 2.4f;
+        });
+    };
+    std::vector<Person> left;
+    std::copy_if(out.people.begin(), out.people.end(), std::back_inserter(left), lone);
+    std::erase_if(out.people, lone);
+    for (const Person& p : left) {
+        const auto his = [&](float x, float y, float z) { return z > p.z + 0.9f && z < p.z + 3.2f && std::hypot(x - p.x, y - p.y) < 2.2f; };
+        std::erase_if(out.lights, [&](const Light& l) { return l.kind == "bulb" && his(l.x, l.y, l.z); });
+        if (const auto steams = out.pieces.find("DX_Steam"); steams != out.pieces.end()) {
+            std::erase_if(steams->second, [&](const Instance& i) { return his(i.x, i.y, i.z); });
+        }
+    }
+}
 
 void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
     const auto boxOf = [&](const std::string& base, bool foot) -> const float* {
@@ -316,19 +363,20 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
             standing.add(here);
             continue;
         }
-        const bool fence = t.kind->rank >= 6;
+        const bool fence = t.kind->rank >= 7;
+        const bool late = t.kind->rank == 6;  // nothing was made to fit round these: they have to fit in
         bool fits = false;
         for (const double off : {0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0}) {
             const TidySolid s = tidySolid(t.box, i, off * t.kind->step);
-            fits = !doors.hits(s, 0.05) && (fence || !standing.hits(s, off == 0.0 ? 0.05 : 0.0)) && (t.kind->rank < 7 || !small.hits(s, 0.04)) && (off == 0.0 || !houses.hits(s, 0.05));
+            fits = !doors.hits(s, 0.05) && (fence || !standing.hits(s, off == 0.0 ? 0.05 : 0.0)) && (t.kind->rank < 8 || !small.hits(s, 0.04)) && ((off == 0.0 && !late) || !houses.hits(s, 0.05));
             if (fits) {
                 if (off != 0.0) {
                     const Vec2 p = Frame(i.x, i.y, i.yaw).at(off * t.kind->step, 0.0);
-                    tidyFollow(out, i, p.x - i.x, p.y - i.y, false);
+                    tidyFollow(out, i, p.x - i.x, p.y - i.y, false, tidyStarts(t.kind->prefix, "RS_"));
                     i.x = static_cast<float>(p.x);
                     i.y = static_cast<float>(p.y);
                 }
-                (t.kind->rank < 7 ? standing : small).add(s);
+                (t.kind->rank < 8 ? standing : small).add(s);
                 break;
             }
             if (t.kind->step <= 0.0) {
@@ -337,7 +385,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
         }
         if (!fits) {
             t.gone = true;
-            tidyFollow(out, i, 0.0, 0.0, true);
+            tidyFollow(out, i, 0.0, 0.0, true, tidyStarts(t.kind->prefix, "RS_"));
         }
     }
 
@@ -378,7 +426,7 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
             b.hx += 0.2;
             b.hy += 0.2;
             walk.block(b);
-            if (t.kind->rank == 6 || (t.kind->rank == 3 && t.kind->step <= 0.0) || tidyStarts(t.kind->prefix, "FU_Rack")) {
+            if (t.kind->rank == 6 || t.kind->rank == 7 || (t.kind->rank == 3 && t.kind->step <= 0.0) || tidyStarts(t.kind->prefix, "FU_Rack")) {
                 fences.push_back({&t, b});
             }
         }
@@ -407,6 +455,9 @@ void tidyDistrict(const Input& in, const Rules& rules, Output& out) {
                 for (auto& [t, b] : fences) {
                     if (!t->gone && way.overlaps(b, 0.0)) {
                         t->gone = true;
+                        if (tidyStarts(t->kind->prefix, "RS_")) {
+                            tidyFollow(out, (*t->list)[t->at], 0.0, 0.0, true, true);
+                        }
                         walk.open(b);
                         opened = true;
                     }

@@ -447,7 +447,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         }
         const Frame f(c.x, c.y, c.yaw);
         out.ribbons.push_back({"paving", static_cast<float>(c.halfWidth * 2.0), order++, {f.at(-c.halfLength, 0.0), f.at(c.halfLength, 0.0)}});
-        dressCommons(c, in, out, seed);
+        dressCommons(c, in, rules, out, seed);
     }
     if (out.slaveMarket.built) {
         const Lot& yard = out.slaveMarket.lot;
@@ -529,6 +529,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     tidyDistrict(in, rules, out);
     out.commons = in.commons;
     openRooms(out.commons, rules, out, seed);
+    tidyKeepers(out);
     std::erase_if(out.pieces, [](const auto& one) { return one.second.empty(); });  // a front may have been the last of its kind
     joinAlike(in.sizes, out);
     ageThings(rules, out);

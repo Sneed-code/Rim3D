@@ -465,6 +465,14 @@ def check_city_races(defs_by_kind):
         for scene, more in races.get("moreByDistrict", {}).items():
             for race in sorted(set(more) - set(lineages)):
                 problems.append(f"{file}: Rules '{name}' races.moreByDistrict.{scene} names unknown Lineages def '{race}'")
+    city = Path(__file__).resolve().parents[1] / "data" / "city"  # whose stalls stand there, and that they are pieces of the city
+    if lineages and (city / "districts.json").exists():
+        pieces = json.loads((city / "district_pieces.json").read_text(encoding="utf-8"))["pieces"]
+        for piece, row in json.loads((city / "districts.json").read_text(encoding="utf-8")).get("keepers", {}).items():
+            if row.get("race") not in lineages:
+                problems.append(f"data/city/districts.json: keepers.{piece} is of unknown Lineages def '{row.get('race')}'")
+            if piece not in pieces:
+                problems.append(f"data/city/districts.json: keepers.{piece} is no piece of district_pieces.json")
     return problems
 
 

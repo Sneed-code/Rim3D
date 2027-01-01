@@ -374,6 +374,37 @@ static void readFurniture(const nlohmann::json& j, Rules& rules) {
         }
     }
     rules.furniture = readThings(mine, "kerbs");
+    rules.keepers.clear();
+    const nlohmann::json keepers = j.value("keepers", nlohmann::json::object());
+    for (const auto& [name, q] : keepers.items()) {
+        StallKeeper k;
+        k.race = q.value("race", "");
+        const auto spot = [&q](const char* key, std::array<double, 3>& out) {
+            for (std::size_t i = 0; q.contains(key) && i < 3 && i < q[key].size(); ++i) {
+                out[i] = q[key][i].is_number() ? q[key][i].get<double>() : 0.0;
+            }
+        };
+        std::array<double, 3> at{};
+        spot("at", at);
+        k.at = {at[0], at[1]};
+        spot("lamp", k.lamp);
+        spot("steam", k.steam);
+        std::array<double, 3> hours{};
+        spot("hours", hours);
+        k.from = static_cast<int>(hours[0]);
+        k.to = static_cast<int>(hours[1]);
+        if (!k.race.empty()) {
+            rules.keepers[name] = k;
+        }
+    }
+    rules.traders = MarketTraders{};
+    const nlohmann::json traders = j.value("marketTraders", nlohmann::json::array());
+    for (const nlohmann::json& q : traders) {
+        if (readIsOurs(q, own)) {
+            rules.traders.share = q.value("share", 0.0);
+            rules.traders.what = readChoices(q, "what");
+        }
+    }
     rules.better.clear();
     const nlohmann::json better = j.value("better", nlohmann::json::array());
     for (const nlohmann::json& q : better) {

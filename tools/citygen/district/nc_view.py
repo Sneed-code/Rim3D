@@ -16,6 +16,7 @@ from mathutils import Vector
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nc_set import slot_of  # noqa: E402
+from nc_materials import BOTTLES, FLUIDS  # noqa: E402
 
 NEON = {"Red": (1, .03, .02), "Pink": (1, .06, .42), "Amber": (1, .34, .03), "Cyan": (.05, .85, 1), "Blue": (.05, .16, 1), "Green": (.08, 1, .3), "Violet": (.42, .08, 1), "White": (1, .93, .85),
         "Warm": (1, .62, .3), "Cool": (.62, .82, 1), "Teal": (.06, .9, .75)}
@@ -121,6 +122,13 @@ def material(slot):
     night = 0.0 if a.day else 1.0
     if slot in ("LITPANE", "PANE", "SR_Glass", "TOWERGLASS"):
         return material("LITWIN")
+    if slot in BOTTLES or slot in FLUIDS:   # coloured glass and what is in it, as the game has them
+        import materials
+        materials.simple(slot, FLUIDS[slot], .05) if slot in FLUIDS else materials.clear_glass(slot, BOTTLES[slot][0], .05, BOTTLES[slot][1])
+        bpy.data.materials.remove(m)
+        m = bpy.data.materials[slot]
+        m.name = "@" + slot
+        return m
     if slot.startswith("KD_") or slot == "FINISH":
         kd = "ConcreteSmooth" if slot == "FINISH" else slot[3:]
         if not os.path.exists(os.path.join(a.kit, "textures", "T_KD_%s_BaseColor.jpg" % kd)):

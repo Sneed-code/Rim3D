@@ -974,6 +974,27 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         place.from = p.from;
         place.to = p.to;
         const bool plays = p.action.rfind("cast:", 0) == 0;
+        if (!p.race.empty()) {  // behind a stall out on the street: seldom just on a cell of the map, so it is seen at its own spot
+            place.race = p.race;
+            const int level = std::fabs(p.z - static_cast<float>(district::kRaisedZ)) < 0.5f ? Map::kRaisedLevel : 0;
+            double closest = 1.3;
+            bool found = false;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const CellPos n{static_cast<int>(std::floor(place.x)) + dx, static_cast<int>(std::floor(place.y)) + dy, level};
+                    const double off = std::hypot(n.x + 0.5 - static_cast<double>(place.x), n.y + 0.5 - static_cast<double>(place.y));
+                    if (off < closest && map.inBounds(n) && map.walkable(n) && map.solids().cellState(n) != SolidCell::Full && regions.canReach(out.arrival, n)) {
+                        closest = off;
+                        place.cell = n;
+                        found = true;
+                    }
+                }
+            }
+            if (found && (p.z < 1.0f || level != 0)) {
+                out.stalls.push_back(std::move(place));
+            }
+            continue;
+        }
         if ((works || lives || plays) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
             continue;
         }

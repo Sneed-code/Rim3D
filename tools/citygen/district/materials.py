@@ -1382,8 +1382,8 @@ def simple(name, colour, rough=.5, metal=0.0, spec=.5, trans=0.0):
         n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = trans
 
 
-def clear_glass(name, tint=(.93, .96, .95), rough=.04):
-    """Thin pressed glass: one looks through it, and it shines where one sees it from the side."""
+def clear_glass(name, tint=(.93, .96, .95), rough=.04, solid=0.0):
+    """Thin pressed glass: one looks through it, and it shines where one sees it from the side. solid: coloured glass, that share of it in its own colour."""
     n = Nodes(name)
     n.bsdf(tint, rough, spec=.5)
     out = next(q for q in n.t.nodes if q.type == "OUTPUT_MATERIAL")
@@ -1398,6 +1398,14 @@ def clear_glass(name, tint=(.93, .96, .95), rough=.04):
     n.link(fres.outputs[0], mix.inputs[0])
     n.link(clear.outputs[0], mix.inputs[1])
     n.link(shine.outputs[0], mix.inputs[2])
+    if solid > 0.0:
+        body, own = n.new("ShaderNodeBsdfDiffuse"), n.new("ShaderNodeMixShader")
+        n.set(body.inputs[0], tint)
+        n.set(clear.inputs[0], (1, 1, 1))
+        own.inputs[0].default_value = solid
+        n.link(clear.outputs[0], own.inputs[1])
+        n.link(body.outputs[0], own.inputs[2])
+        n.link(own.outputs[0], mix.inputs[1])
     n.link(mix.outputs[0], out.inputs[0])
 
 

@@ -335,6 +335,41 @@
 "part-42-9.bin",
 18064128,
 "04daed6f607c03104907fe4b78b13e3db9c3effff611161260fdb585e2c257f0"
+],
+[
+"part-91-0.bin",
+24000000,
+"e4053042718f7b837a16297bac58cfbd70f2cc987a44a1c4fd4d530da979ffd7"
+],
+[
+"part-91-1.bin",
+24000000,
+"4daebc363827f5ecfcb1b577b1a3e88b226e18a56b2f9dd6260c058a8b9aed8b"
+],
+[
+"part-91-2.bin",
+24000000,
+"8642866c56a9253b79b4d66af2002eeec78203d4252a8eea25612184780ff7d5"
+],
+[
+"part-91-3.bin",
+24000000,
+"42f8fce0dc0e0011835ad236484b612000ab543437922b0330582ce8573a2b33"
+],
+[
+"part-91-4.bin",
+24000000,
+"f5cedac42d00f6949d2709441f733eb1c879a70143fb32baad1b321c3048210f"
+],
+[
+"part-91-5.bin",
+24000000,
+"fd3b1703ddd7cd9e5cd56f47e06ec9b7f114f37ccf9eaf6b9fd1ebf4948c8f45"
+],
+[
+"part-91-6.bin",
+12524932,
+"86d3b9898865bb55d7487641f02c3721c99b771ee9fe077f9b317a9eb0acfd6e"
 ]
 ],
 "files": {
@@ -17361,6 +17396,350 @@
 "borrowed/textures/T_NC_Print4_Emissive.jpg": [
 1489037,
 "aa56676af608137a9d7510d42a27f212245000b2974753a523bc0e82e8c69b06"
+],
+"kit/RS_Cat_Cloth_LOD0.glb": [
+7345104,
+"f67fc0f90e87f38e35b7d1c195031e533a88044a7ba20eea9c40484e15e43a2b"
+],
+"kit/RS_Cat_Ropes_LOD0.glb": [
+7962948,
+"7ae6057ca97b3a83584b7d32884d3e48b65bbdc465761098a3df24c6d11278fa"
+],
+"kit/RS_Drow_Lamps_LOD0.glb": [
+6772308,
+"d2e002ce0c033ca5801c4aeee64af75899851586ce51f7bfd353c0a02e69c0c1"
+],
+"kit/RS_Drow_Mushrooms_LOD0.glb": [
+7849948,
+"97903ab14c5a24177e10ba074471f6780c1f3b2b4f83a8c16b74afac50c80404"
+],
+"kit/RS_Goods_Cat_1_LOD0.glb": [
+966144,
+"1ea444178f997882b55e91bc60fa75fa102241901fff180b7c53f48f49a7f850"
+],
+"kit/RS_Goods_Cat_2_LOD0.glb": [
+749920,
+"c5f18ccb9a163a8a450767f19475ea8cecc6e4a5490b92c10433cec49d280dbd"
+],
+"kit/RS_Goods_Drow_1_LOD0.glb": [
+579824,
+"4ec879341e9419138c8674d25a6cde7c81d441d46b3aae7352f384edb0bfbe83"
+],
+"kit/RS_Goods_Drow_2_LOD0.glb": [
+552520,
+"3856bcf9f7b248f135a7f32adf7077331ce3268787b4aeb56336abc7400a4cce"
+],
+"kit/RS_Goods_Lizard_LOD0.glb": [
+910104,
+"28cce85e115bd3aeb3b94d4420c15ae5f4201dddf775fc5b2db678b6b7d6c4f8"
+],
+"kit/RS_Goods_Orc_LOD0.glb": [
+1084008,
+"193a7bb6fe1a436d5e2e63d9fa7c386a5f48c38c96f3e520d0fcf0b371d3f179"
+],
+"kit/RS_Lizard_Rice_LOD0.glb": [
+7299912,
+"a4fc5a57e50bf18d48303713170130aa1d3bf74688a4ef1f7602804dc66bd088"
+],
+"kit/RS_Lizard_Warmstones_LOD0.glb": [
+7860420,
+"0ae0d427542f401f9a51458e53ab7300edf6b6b58363162053bd97d22ee16eba"
+],
+"kit/RS_Orc_Breaker_LOD0.glb": [
+7767516,
+"c7cf92559dd216277eaf4bf4f7330e89f2bce989762b739043c925e9450e4adc"
+],
+"kit/RS_Orc_Smokehouse_LOD0.glb": [
+7370032,
+"e07fd944637e87b5c7b6f0c63a71cf2e7277682ed5355e1c05ae5830bc7cc4d6"
+],
+"borrowed/textures/T_KDC_BlackOak_BaseColor.jpg": [
+1545679,
+"0d7ba50aef77e738bd1b0d5ee4b9d056aaa0ffce440bc3a7d30b1c1cc4b9bef4"
+],
+"borrowed/textures/T_KD_Bamboo_BaseColor.jpg": [
+2156693,
+"d7f9331f77ff95bf9b12bb486d9f38a7dcc461791f44c1db23dfc020062b1f2a"
+],
+"borrowed/textures/T_KD_Bamboo_Normal.jpg": [
+3666960,
+"f1895f9df1f095957ff35766d70b29b5bca1aa22e3cb64d29fc8aa2d6c2294a8"
+],
+"borrowed/textures/T_KD_Bamboo_ORM.jpg": [
+1632725,
+"a2a763dcaca6407afcffb86d985129706abf42e98fb8a02b0d8088322122bae7"
+],
+"borrowed/textures/T_KD_BlackOak_Normal.jpg": [
+5069915,
+"3fa6adc8ed596d38e30985560065de54de043a3d2f322246b861a4996ff6ea75"
+],
+"borrowed/textures/T_KD_BlackOak_ORM.jpg": [
+2425346,
+"7b2b2aa63c4bb96119d70711e00e875054deb9ede2bd24e2d5aca486572bd986"
+],
+"borrowed/textures/T_KD_Bone_BaseColor.jpg": [
+1910287,
+"f1423620a589d1c8f275e53f4adc622d84b5a0cc936f78b969913580b29c18f4"
+],
+"borrowed/textures/T_KD_Bone_Normal.jpg": [
+1942346,
+"e1e5827f5186719fa9c2cadbb0084131dc36380728405ad9fc3ad4b08a82881e"
+],
+"borrowed/textures/T_KD_Bone_ORM.jpg": [
+929392,
+"94b7e98a035a14ec2b6068ef571eb2b222e9e1a6f62747c926bf8588f022f4d5"
+],
+"borrowed/textures/T_KD_BrassDull_BaseColor.jpg": [
+923979,
+"68036328335fa689786e571616e6c23fe9a092a6732c42471565971c0d008e3e"
+],
+"borrowed/textures/T_KD_BrassDull_Normal.jpg": [
+1814146,
+"d4dcb1faefb7e872e3932f47938639af6fa5d51027375e4d5e42678977bcc9b5"
+],
+"borrowed/textures/T_KD_BrassDull_ORM.jpg": [
+2113767,
+"d62d8bd3802c59a042f5171ff1d29e49cb33be45793335d62c2cb4b92cddea79"
+],
+"borrowed/textures/T_KD_Clay_BaseColor.jpg": [
+1304175,
+"4f473d4ba6b2256cef56b4aac088907a2b16977fbb8e1e64e7838ecc68e70fa5"
+],
+"borrowed/textures/T_KD_Clay_Normal.jpg": [
+6741063,
+"64785ac2a2538762d87079e9b9ad37ec24c00a528dd9459d3aaebc113c58bae9"
+],
+"borrowed/textures/T_KD_Clay_ORM.jpg": [
+2306270,
+"57dfc95f4db61fa95fce81cd823b09c680b884431ef5c69b2bc20efc9e50fee7"
+],
+"borrowed/textures/T_KD_Cord_BaseColor.jpg": [
+1611968,
+"ff054c527a1f9de38942aa7b51681e0c9a1aea7a4f06adcd3ade28b217868647"
+],
+"borrowed/textures/T_KD_Cord_Normal.jpg": [
+2007408,
+"0ac509333a6d1807900233d8d1ccac419ac157ef3e31e76497fee8404b286ac7"
+],
+"borrowed/textures/T_KD_Cord_ORM.jpg": [
+918450,
+"f221da4333a8e5845dd36eaeeef369ba5a7a1b28d0c1598a3ee62631ea885f07"
+],
+"borrowed/textures/T_KD_Cotton_BaseColor.jpg": [
+2565737,
+"48cc56261567b160243190d3079396048103c714aeaaf82842af7b7dadfecb13"
+],
+"borrowed/textures/T_KD_Cotton_Normal.jpg": [
+2355744,
+"2566431274cb9a90d4d9af98f68f679c9cd0af8f321f247679b2761fb890fbce"
+],
+"borrowed/textures/T_KD_Cotton_ORM.jpg": [
+1160336,
+"2e0709bb79f748a4abf26832b9c1779c9f8469165bf560d89cf26f1d823d18f1"
+],
+"borrowed/textures/T_KD_Driftwood_BaseColor.jpg": [
+2319012,
+"86c8fedc70fd627f3d0bf5686d133df7133c465f28b3d58558de834ef780306a"
+],
+"borrowed/textures/T_KD_Driftwood_Normal.jpg": [
+3004828,
+"fb2fba5150bb6ab4e19fdd01f20c58545acb9dca8bbab42301e5ba4d887a8d92"
+],
+"borrowed/textures/T_KD_Driftwood_ORM.jpg": [
+1599965,
+"18d7eb6f83289807abbea37857410f884d4ba1f9ea836e5c699d29d27a792d01"
+],
+"borrowed/textures/T_KD_Hessian_BaseColor.jpg": [
+1705970,
+"53a11ecdf2cd2ec3898f050f46a23bed781bbe986614ad437c44f296f0a3eaae"
+],
+"borrowed/textures/T_KD_Hessian_Normal.jpg": [
+2221670,
+"f3949326a8825ddbbcff09a24c1eb219f78cd32f6daebf943e9541c16baa5778"
+],
+"borrowed/textures/T_KD_Hessian_ORM.jpg": [
+1215075,
+"c58435255d8585649bebe1a838b185e24e26251d21c151c8b0a6ddf18d26586c"
+],
+"borrowed/textures/T_KD_Leather_BaseColor.jpg": [
+1512375,
+"89758a07cf1c54c59b03f96efa14497f2164cacdac5f560aba31263b8ca5a685"
+],
+"borrowed/textures/T_KD_Leather_Normal.jpg": [
+1761274,
+"b2355a9b323f544e2c5477ce7a984d3b24cd77024ea5d1fe7d870a2861804ec4"
+],
+"borrowed/textures/T_KD_Leather_ORM.jpg": [
+1243053,
+"b2660a765cd030abf41099e2add8af0847d457e46ca79302cddf8333745ce9f7"
+],
+"borrowed/textures/T_KD_Linen_BaseColor.jpg": [
+2271606,
+"6567c50e6919367c996bc90aae0eea7e48b9135919f3ed442da6e3402781d1fa"
+],
+"borrowed/textures/T_KD_Linen_Normal.jpg": [
+2614643,
+"38350fcd7c60f973c48bc2a7077079a1f8ec10d5161d810f3a38b2a3889e56e3"
+],
+"borrowed/textures/T_KD_Linen_ORM.jpg": [
+1340279,
+"6ab6c1da901829ad6e6bb5c66f9485c8b2ff42b781fe6bef51892dcf844bbdd7"
+],
+"borrowed/textures/T_KD_Liquid_BaseColor.jpg": [
+429903,
+"ff3b09056b8678a43b2222ed04208f7e007c951f1312d1c20e584767acc61c4f"
+],
+"borrowed/textures/T_KD_Liquid_Normal.jpg": [
+1467017,
+"8d0edd63861eb94a0f05484252d47d753936e433be956351ce4d49692e87b5b8"
+],
+"borrowed/textures/T_KD_Liquid_ORM.jpg": [
+602662,
+"db8544a325d16afff21e31dbe4bc3d9318dfdcab4bf9e359cf778d9833ccc878"
+],
+"borrowed/textures/T_KD_Plaster_BaseColor.jpg": [
+1890981,
+"3103d4686aa84c255a89ecf096125c602f3748bd89991d06433c4a7d7342c636"
+],
+"borrowed/textures/T_KD_Plaster_Normal.jpg": [
+1656132,
+"85fb8150a275172e59b6687cbc5f32300b971dddbb024fd843d64aa0e41de541"
+],
+"borrowed/textures/T_KD_Plaster_ORM.jpg": [
+1259203,
+"5d917d49dfcbb4afeb07b86e2e7da1abe45593d1a44ec87b83065707be1d9ee0"
+],
+"borrowed/textures/T_KD_PotteryPale_BaseColor.jpg": [
+1929156,
+"bd740224f2462e7c1e005cf3d677cd92304f0caf97592db4863d7059a790839e"
+],
+"borrowed/textures/T_KD_PotteryPale_Normal.jpg": [
+2521436,
+"3d48ace5b37f73468470b3d18bcb60d2008e6103ab9c7d1055a77e70901d381c"
+],
+"borrowed/textures/T_KD_PotteryPale_ORM.jpg": [
+1652336,
+"7f757cbbff597ece4aeb90683082e8fa0ca35df81b64b4345b4721e12b7bdadf"
+],
+"borrowed/textures/T_KD_Roast_BaseColor.jpg": [
+845819,
+"94336ba23d8b978e74874e8921cea8b783d49a73c7d0ab94c2990887f8697341"
+],
+"borrowed/textures/T_KD_Roast_Normal.jpg": [
+2308572,
+"58587d23cff394f6e2baa96240ee335c602c1f58f4f40efd37f07dd633ea57db"
+],
+"borrowed/textures/T_KD_Roast_ORM.jpg": [
+616308,
+"12d93fc053707354fd80eee79a4ef55ce710def03b15e003c95b5b2a978a2c6c"
+],
+"borrowed/textures/T_KD_SailCloth_BaseColor.jpg": [
+1769423,
+"83ecb0816044efe6c3762dd363d7e55f7061129c4f97cc22edaebeb57a2bb5ef"
+],
+"borrowed/textures/T_KD_SailCloth_Normal.jpg": [
+3646925,
+"a83f4b9f4817589ddd8dc1a810b2b33445b70ec42b31bb58f234aa6febdd4f78"
+],
+"borrowed/textures/T_KD_SailCloth_ORM.jpg": [
+1090386,
+"b19f5b17c448c75ec0eac5c59bda3b40d7bfdc68e9c02113daa9bd4996534b6f"
+],
+"borrowed/textures/T_KD_Sand_BaseColor.jpg": [
+1893824,
+"ac3efad66b14246d37b5d69ec4bf5fc27d268385dc0f46bd9e4c5988e6e8b9a4"
+],
+"borrowed/textures/T_KD_Sand_Normal.jpg": [
+3847770,
+"5dc1019cf2b27953bcbe4d028201ff666ac0dd3707a2a6e935e50d3dff8bff2c"
+],
+"borrowed/textures/T_KD_Sand_ORM.jpg": [
+2151141,
+"18e66510e9d55e9adf2d742c7de4471cd10e40b2ee371d1d21aa08d463bdbd78"
+],
+"borrowed/textures/T_KD_Sandstone_BaseColor.jpg": [
+2447136,
+"cc5d7096e0e88bc8a9bd6c66b85f409b6909d7d940f7443c21f496507e233d26"
+],
+"borrowed/textures/T_KD_Sandstone_Normal.jpg": [
+4598864,
+"3eeb5b2b9974b8bddd92a9175a6cd8dd3cfe2ac3818f361dca1e017af4e33a50"
+],
+"borrowed/textures/T_KD_Sandstone_ORM.jpg": [
+2792585,
+"47f9f87852280388a7859b0f9f04b7500fa24d7fcf39833ed103a8aebdd7e4bd"
+],
+"borrowed/textures/T_KD_Silver_BaseColor.jpg": [
+1048281,
+"fee51ee3fe6ab5b95a163200c5b0cd321a688f37d972df420202513c77a4dc64"
+],
+"borrowed/textures/T_KD_Silver_Normal.jpg": [
+1309574,
+"dadce6187ab54ebf51ee11c80a71b8692f46b6d279e74d3f5e4fe7b4eb602541"
+],
+"borrowed/textures/T_KD_Silver_ORM.jpg": [
+2288570,
+"4fc677391b8e5080b70287b242b73d64d65ddf5f99251b19bd1344155af2b16a"
+],
+"borrowed/textures/T_KD_Slate_BaseColor.jpg": [
+1571145,
+"710b520cf0e242b6e9d70c27d239f54b0eacc043ff5ebd4ed625590e08a6be7e"
+],
+"borrowed/textures/T_KD_Slate_Normal.jpg": [
+4779194,
+"4533f08594d7de53de7dbeaf273e01ea381b20d2a7af6d7a1312b5beb266e97f"
+],
+"borrowed/textures/T_KD_Slate_ORM.jpg": [
+2989318,
+"62910739f32868c12d46d9aa5455a50e6cef2ba832954daaa3b59386cdb0911a"
+],
+"borrowed/textures/T_KD_Thatch_BaseColor.jpg": [
+2751611,
+"28f932340e85fd3392fd0aa275646d67a4ec995db11872cc0eeacaa91787329a"
+],
+"borrowed/textures/T_KD_Thatch_Normal.jpg": [
+4839344,
+"23299bfef48ac7e73398e85b750a067bf4edee2d05b131db0a0b7ceeb382cc6f"
+],
+"borrowed/textures/T_KD_Thatch_ORM.jpg": [
+2271091,
+"dcb5fa5b836d1d4bb83cc42ae74d8bf8c5fa39d64208636f3a41d0c91ac31c10"
+],
+"borrowed/textures/T_KD_Velvet_BaseColor.jpg": [
+1900561,
+"fa11af22613c359f05e13d5ff332ef7b8e96a0079eb7f90c06b317734a35fdca"
+],
+"borrowed/textures/T_KD_Velvet_Normal.jpg": [
+2086698,
+"fbf88c05c158c4bd8d89c740f4c05a1535ad7a625a696d3de04e2927f03b614a"
+],
+"borrowed/textures/T_KD_Velvet_ORM.jpg": [
+1274074,
+"9dc1ade2b0af8c34a41abbf6d4248acdec28dfa4ea8bae81e514bb7d16dc0fce"
+],
+"borrowed/textures/T_KD_Verdigris_BaseColor.jpg": [
+1803566,
+"466356d154b705e799994ee3bc2cf61f0d50f402d828b56eed80e70201089261"
+],
+"borrowed/textures/T_KD_Verdigris_Normal.jpg": [
+2020773,
+"14001f1239b9ff0facc292e280d8d5d86dabdaab1759d9b8dc402fe55544108e"
+],
+"borrowed/textures/T_KD_Verdigris_ORM.jpg": [
+1250183,
+"4ad904fb023e95d33d20493342a26636b593af10b05d5fa533e67c4a2fa238b8"
+],
+"borrowed/textures/T_KD_Wax_BaseColor.jpg": [
+357719,
+"5473a3c2c76862833d3a69a4c394df76f7cc0f425ae04f00124801e13228d5ab"
+],
+"borrowed/textures/T_KD_Wax_Normal.jpg": [
+1237685,
+"522288e79613f2bc306ad53636d372e0cda83d113eb7664a6b0675399e145eb4"
+],
+"borrowed/textures/T_KD_Wax_ORM.jpg": [
+807510,
+"c1c0f0043ee12bf8fab3c98ba1d22e4525cdcb1e81562cb729b5f361c041ddf7"
 ]
 }
 }
