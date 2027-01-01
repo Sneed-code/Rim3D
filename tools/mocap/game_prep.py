@@ -59,6 +59,9 @@ CLIPS = {
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
     "PairProposalB": {"parts": [("PairProposalPartner", 0.0, None, False)], "own": True, "pair": "PairProposal"},
+    "PairPassJointB": {"parts": [("PairPassJointPartner", 0.0, None, False)], "own": True, "pair": "PairPassJoint"},
+    "PairGiveLightB": {"parts": [("PairGiveLightPartner", 0.0, None, False)], "own": True, "pair": "PairGiveLight"},
+    "PairTalkSmokeB": {"parts": [("PairTalkSmokePartner", 0.0, None, False)], "own": True, "pair": "PairTalkSmoke", "loop": True},
     "PairHugA": {"parts": [("PairHug", 0.3, 1.5, False), ("PairHug", 2.7, 4.4, False), ("PairHug", 4.4, 3.2, True), ("PairHug", 1.5, 0.6, True)],
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
     "PairHugB": {"parts": [("PairHugPartner", 0.3, 1.5, False), ("PairHugPartner", 2.7, 4.4, False), ("PairHugPartner", 4.4, 3.2, True), ("PairHugPartner", 1.5, 0.6, True)],
@@ -70,7 +73,7 @@ CLIPS = {
     "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
                          "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py)."},
 }
-PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
+PAIRS = {"PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
 BLEND = 0.35
 
 

@@ -3,7 +3,7 @@
 
     tools/mocap/pair/setup.sh                                          once
     blender -b -P tools/mocap/pair/extract.py -- PairHugA PairHugB     each clip a motion names
-    python3 tools/mocap/pair/find_touches.py [--check]
+    python3 tools/mocap/pair/find_touches.py [--check] [motions]
 
 A motion for two is one with a `partner` clip, or (its patient lies there without a motion of its own) one whose clip has a
 <clip>Partner beside it. The clips' two are put on one 1.80 m body, as the camera saw them.
@@ -21,6 +21,7 @@ from rule import BB, L, SPOTS, Retarget, clip, pair, who
 DEFS = REPO + "/data/defs/Motions/Motions.json"
 TAKES = REPO + "/data/defs/MotionTakes/MotionTakes.json"
 FPS = 30.0
+PASSING = 0.35  # seconds before and after a thing changes hands in which the hands stay together (ours)
 
 
 def found(motion):
@@ -42,6 +43,11 @@ def found(motion):
     side = ("left", "right")
     rows = [{"by": ("lead", "partner")[int(t[0])], "hand": side[int(t[1])], "on": SPOTS[int(t[2])], "side": side[int(t[3])],
              "from": round(float(t[4]), 2), "to": round(float(t[5]), 2), **({"slides": True} if t[6] else {})} for t in out[:7 * n].reshape(-1, 7)]
+    # What changes hands (`passes`): the tracking keeps the two hands a little apart, and the finder sees nothing. The giver's hand goes to the other's.
+    for k, at in enumerate(motion.get("passes", [])):
+        by = k % 2
+        if not any(r["from"] <= at <= r["to"] and r["on"] == "Hand" for r in rows):
+            rows.append({"by": ("lead", "partner")[by], "hand": "right", "on": "Hand", "side": "right", "from": round(at - PASSING, 2), "to": round(at + PASSING, 2)})
     return rows, round(float(out[179]), 3) if other else 0.0
 
 
@@ -57,8 +63,9 @@ if __name__ == "__main__":
     LOOPS = {m["defName"] for m in json.load(open(DEFS)) if any(t["defName"] == m.get("clip") and t.get("loop") for t in takes)}
     text = open(DEFS).read()
     lines = text.split("\n")
+    only = [a for a in sys.argv[1:] if a[0] != "-"]
     for i, line in enumerate(lines):
-        if '"clip"' not in line:
+        if '"clip"' not in line or (only and not any(f'"defName": "{n}"' in line for n in only)):
             continue
         motion = json.loads(line.strip().rstrip(","))
         if any(t["defName"] == motion["clip"] and t["seconds"] == 0 for t in takes):

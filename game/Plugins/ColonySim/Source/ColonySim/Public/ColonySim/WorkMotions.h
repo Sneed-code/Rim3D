@@ -159,6 +159,8 @@ struct COLONY_API MotionBook {
     bool momentOf(const WorkMotion& motion, uint32_t who, int64_t step) const;
     // Which of a pair has the thing in hand at `sync` real seconds: it changes hands at each of `passes`, loop after loop.
     bool leadHolds(const WorkMotion& motion, float sync) const;
+    // Of two who pass a thing once in each round: whether they have changed parts (who got it last begins the next round), and `sync` within this round.
+    bool turnAbout(const WorkMotion& motion, float& sync) const;
     // The one for two at a gathering's act, or null.
     const WorkMotion* pairAct(const std::string& act) const;
     // The two-person motion for a talk, or null. `at`: the seat, table or bed it is done on, if there is one; `onBed`: that is a

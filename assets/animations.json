@@ -2014,6 +2014,26 @@
       "loop": true,
       "comment": "Smokes a pipe standing, points with its stem",
       "source": "project files Mocap/clean/SmokePipe/SmokePipe.fbx"
+    },
+    {
+      "name": "PairPassJoint",
+      "fbx": "game/Saved/Mocap/PairPassJoint/PairPassJoint.fbx",
+      "comment": "Draws on a joint and hands it to somebody in front",
+      "source": "project files Mocap/clean/PairPassJoint/PairPassJoint.fbx"
+    },
+    {
+      "name": "WaterPipe",
+      "fbx": "game/Saved/Mocap/WaterPipe/WaterPipe.fbx",
+      "loop": true,
+      "comment": "Sits cross-legged at a water pipe",
+      "source": "project files Mocap/clean/WaterPipe/WaterPipe.fbx"
+    },
+    {
+      "name": "PairPassJointB",
+      "fbx": "game/Saved/Mocap/PairPassJointB/PairPassJointB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairPassJoint, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairPassJointPartner.",
+      "source": "project files Mocap/clean/PairPassJointB/PairPassJointB.fbx"
     }
   ],
   "sets": [

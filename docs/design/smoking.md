@@ -45,3 +45,10 @@ with a cough. The glow follows the draw; a thread of blue smoke comes off it. At
 
 `Tests/SmokingTests.cpp`; smoke test `smoking` (records only so far, `docs/setup/record-only-checks.md`).
 Not possible yet: the colonist you control cannot take a drug by hand.
+
+## Passing one from hand to hand
+
+Of two who share, one draws and hands it over, the other draws: one round of `PairPassJoint`. Who got it last begins the next round, so the two change parts
+each round (`MotionBook::turnAbout`) and whoever draws is always who has it. `passes` says when it changes hands; `find_touches.py SmokeShared` turns that into a
+touch, the giver's hand on the other's, since the tracking left them a hand's breadth or two apart. A pair filmed together is cut by `game_prep.py` first: the other
+one becomes `...B`, about its own spot (`PairPassJointB`).

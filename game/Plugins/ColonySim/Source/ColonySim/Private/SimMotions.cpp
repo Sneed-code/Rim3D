@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -471,13 +472,18 @@ void Sim::addMotions(Snapshot& out) const {
             const Entity mate = motionBook_.during("sharing a smoke") != nullptr ? jobs_->smokesWith(entity) : kNoEntity;
             ThingView* o = mate != kNoEntity && looksOf(mate) != nullptr ? viewOf(mate) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->posture != PawnPosture::Sit && !reg.all_of<PlayerControl>(mate)) {
-                ThingView& lead = v->id < o->id ? *v : *o;  // the same one leads whoever is asked first
-                ThingView& partner = v->id < o->id ? *o : *v;
-                const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f / motionBook_.bodyHeightM;
-                const int64_t since = std::min(jobs_->takingFor(lead.id), jobs_->takingFor(partner.id));
+                ThingView* first = v->id < o->id ? v : o;  // the same one leads whoever is asked first
+                ThingView* second = v->id < o->id ? o : v;
+                const float height = (bodyHeightM(first->id) + bodyHeightM(second->id)) * 0.5f / motionBook_.bodyHeightM;
+                const int64_t since = std::min(jobs_->takingFor(first->id), jobs_->takingFor(second->id));
                 float sync = static_cast<float>(since) / static_cast<float>(kStepsPerRealSecondAt1x);
-                const uint32_t pick = static_cast<uint32_t>(lead.id) * 31u + static_cast<uint32_t>(partner.id);
+                const uint32_t pick = static_cast<uint32_t>(first->id) * 31u + static_cast<uint32_t>(second->id);
                 const WorkMotion* share = motionBook_.together("giving a light", "sharing a smoke", pick, sync);
+                if (motionBook_.turnAbout(*share, sync)) {
+                    std::swap(first, second);
+                }
+                ThingView& lead = *first;
+                ThingView& partner = *second;
                 const PairPlace place =
                     placePair(*share, lead.x, lead.y, partner.x, partner.y, height, kMotionPairStep, motionGirth(looksOf(lead.id), looksOf(partner.id)));
                 if (place.ok) {

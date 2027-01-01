@@ -15,6 +15,7 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
 constexpr float kMotionPi = 3.14159265358979f;
+constexpr float kMotionTurnFade = 0.7f;  // seconds in which two who changed parts go over into the other one's movement (ours)
 
 int motionTri(const Def& def, const char* path) {
     return def.has(path) ? (def.flag(path) ? 1 : 0) : -1;
@@ -328,6 +329,16 @@ const WorkMotion* MotionBook::together(const char* first, const char* when, uint
     return fits[((pick * 2654435761u) >> 8) % fits.size()];
 }
 
+bool MotionBook::turnAbout(const WorkMotion& motion, float& sync) const {
+    if (motion.passes.empty() || motion.main < 0) {
+        return false;
+    }
+    const float length = std::max(0.1f, takes[static_cast<size_t>(motion.main)].seconds / motion.rate);
+    const int rounds = static_cast<int>(std::max(0.0f, sync) / length);
+    sync -= static_cast<float>(rounds) * length;
+    return rounds % 2 == 1;
+}
+
 const WorkMotion* MotionBook::pair(DefId talk, DefId at, bool onBed, int side, int turn) const {
     if (!talk.valid()) {
         return nullptr;
@@ -502,6 +513,10 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         return frame_;
     }
     if (synced) {
+        if (frame_.part == Part::Main && frame_.take != mainTake) {
+            start(Part::Main, mainTake, syncAt, kMotionTurnFade);  // the two have changed parts (MotionBook::turnAbout)
+            return frame_;
+        }
         frame_.time = syncAt;
         return frame_;
     }

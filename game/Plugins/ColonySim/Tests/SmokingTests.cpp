@@ -447,6 +447,25 @@ TEST_CASE("Smoking: of two who share one, one has it at a time") {
         return;
     }
     CHECK(smokingBook().leadHolds(*shared, 0.0f));
+    // Who got it last begins the next round: who draws is always who has it.
+    const MotionTake& giver = smokingBook().takes[static_cast<size_t>(shared->main)];
+    const MotionTake& taker = smokingBook().takes[static_cast<size_t>(shared->partner)];
+    for (const MotionTake::Draw& d : giver.draws) {
+        CHECK(smokingBook().leadHolds(*shared, (d.from + d.to) * 0.5f));
+    }
+    for (const MotionTake::Draw& d : taker.draws) {
+        CHECK(!smokingBook().leadHolds(*shared, (d.from + d.to) * 0.5f));
+    }
+    for (int round = 0; round < 4; ++round) {
+        float sync = (static_cast<float>(round) + 0.25f) * giver.seconds;
+        CHECK(smokingBook().turnAbout(*shared, sync) == (round % 2 == 1));
+        CHECK(sync == doctest::Approx(0.25f * giver.seconds).epsilon(0.01));
+    }
+    MotionTrack track;
+    track.step(smokingBook(), shared, MotionSide::Lead, 0.03f, false, 0.0f);
+    const MotionTrack::Frame after = track.step(smokingBook(), shared, MotionSide::Partner, 0.03f, false, 0.0f);
+    CHECK(after.take == shared->partner);
+    CHECK(after.fade > 0.3f);
 }
 
 TEST_CASE("Smoking: two together light up once, then keep to one way of it, each pair its own") {
