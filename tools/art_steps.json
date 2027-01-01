@@ -1276,7 +1276,7 @@
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
-      "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
+      "run": [{"commandlet": "WetLeftovers", "args": ["-nullrhi"]}, {"commandlet": "WetLook", "args": ["-nullrhi"]}]
     },
     {
       "name": "build-look",
