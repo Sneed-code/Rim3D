@@ -2551,6 +2551,34 @@
       "loop": true,
       "comment": "Video mocap (omni_177_waiter_tray, 2.17 s, 0.13-2.3 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/WaiterTray/WaiterTray.fbx"
+    },
+    {
+      "name": "LeanRailing",
+      "fbx": "game/Saved/Mocap/LeanRailing/LeanRailing.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_G_railing, 4.5 s, 0.1-4.6 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LeanRailing/LeanRailing.fbx"
+    },
+    {
+      "name": "WarmHands",
+      "fbx": "game/Saved/Mocap/WarmHands/WarmHands.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_H_warming_hands, 9.47 s, 0.1-9.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WarmHands/WarmHands.fbx"
+    },
+    {
+      "name": "MarketSeller",
+      "fbx": "game/Saved/Mocap/MarketSeller/MarketSeller.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_I_market_seller, 5.53 s, 3.03-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MarketSeller/MarketSeller.fbx"
+    },
+    {
+      "name": "DozeBench",
+      "fbx": "game/Saved/Mocap/DozeBench/DozeBench.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_J_dozing, 4.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DozeBench/DozeBench.fbx"
     }
   ],
   "sets": [

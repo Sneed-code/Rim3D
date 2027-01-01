@@ -3141,10 +3141,11 @@
    "pieces": [
     {
      "name": "DozeBench",
-     "from": 0.1,
+     "from": 5.3,
      "to": 9.9,
      "loop": true,
-     "blend": 0.6
+     "blend": 1.0,
+     "autoLoop": false
     }
    ]
   },
