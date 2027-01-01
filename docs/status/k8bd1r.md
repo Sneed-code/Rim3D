@@ -9,7 +9,8 @@ moves people to a clear spot, and has them look, gesture and make faces. Format,
 - **Unreal**: `UFilmSubsystem` plans and plays it, `APawnActor::SetSceneGesture`, `SetLiveFace` with an amount, `UProtagonistSubsystem` gives the
   body away while she walks in.
 - **Existing scenes** keep their shots; one is only turned when something stands in front of it.
-- **Tests**: `TalkSceneTests.cpp` (pairs of bodies from 0.9 to 2.7 m, rooms, jungle, the city). `tools/check_defs.py` checks every talk.
+- **Tests**: `TalkSceneTests.cpp` (pairs of bodies from 0.9 to 2.7 m, rooms, jungle, the city). `tools/check_defs.py` checks every talk. Full unit suite and the
+  simulated games passed on Linux 1-1-2027 (one test, "every scene in the data", had to learn about talks). No online (Windows) run yet.
 
 **Never compiled or played in Unreal.** Smoke `scenes`, new phase `scenes_talk`, records only. Look at on the PC: faces and gesture clips, light, walking in
 and stopping, models finer than the sim's shapes, seated people.

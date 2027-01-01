@@ -2,9 +2,10 @@
 
 Branch `claude/project-thread-mks6fz-story`, on top of `mks6fz-next` (36fd6b61e). No PR until the packs before it are in. **Never compiled in Unreal.**
 
-**Holds:** `qivse2` b8d0a9712 (main quest chapter seven; with it `3nrc2z` named travel points, `k8bd1r` talk scenes, `fkwbfi` the temple's ending and
+**Holds:** `qivse2` b8d0a9712 (main quest chapter seven; with it `3nrc2z` named travel points, `k8bd1r` ed0aecf64 talk scenes, `fkwbfi` the temple's ending and
 checkpoints, `gd0lpy` the player's party), `88lzn5` bf3fe3315 (monsters have their own pot of events), `0a33ef` 9b340e764 (Thalassa's people of all
-races), `buo47y` f875f6a9e (people look at each other). Each has its own note here.
+races), `buo47y` f875f6a9e (people look at each other).
+Each has its own note here.
 
 **Joined up:** git joined all four by itself but for one table row in docs/setup/record-only-checks.md. check_defs, uecheck and simcheck of the 28
 changed Unreal files are clean. `TradeSystem::placePerson` still calls `readKind`. Save: narrator 3, sites 6, fastTravel 2.
