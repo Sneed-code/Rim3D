@@ -2,8 +2,8 @@
 
 sneed (2027-01-01): pawns join your party and act by themselves for your goals, with common sense, no orders; any number; drag-select
 or tap and P; groups; at home their own work or, with a toggle, at your side; they copy what you do; leave, ungroup, send home; fast
-travel takes them. Rules, keys, how other systems ask for it: `docs/design/party.md`. On top of `mks6fz-next` 3985ee710 and
-`3nrc2z` 6bd265da3 (named fast travel points, joined in here).
+travel takes them. Rules, keys, how other systems ask for it: `docs/design/party.md`. On top of `mks6fz-next` bbaf45282 and
+`3nrc2z` ea124f1c0 (named fast travel points, joined in here).
 
 **Sim:** `PlayerParty` (who, where, fights, seats, carrying), `FollowJobs.cpp` (copying the work), `SimParty.cpp` (from map to map, commands, the one list
 `Sim::party()`), `PartyCommand`, save section `party` 1, `Rules/PartyRules.json`. **Unreal:** `PartyPanelSubsystem` (key, window, line while walking),
