@@ -217,6 +217,32 @@ TEST_CASE("Smoking: a smoke is carried to a seat, the hands have it, and the cli
     CHECK(!smokingBook().takes[static_cast<size_t>(motion->main)].draws.empty());
 }
 
+TEST_CASE("Smoking: who has smoked too much nods off on a seat, never on its feet") {
+    for (const bool sits : {true, false}) {
+        SmokingFixture f;
+        const Entity pawn = f.bored(CellPos{10, 10, 0});
+        const Entity chair = f.sim.things().spawn("Armchair", CellPos{10, 10, 0});
+        int nods = 0;
+        int rests = 0;
+        for (int i = 0; i < 1600; i += 20) {
+            f.sim.health().setEnvironmentSeverity(pawn, smokingDefs()->idOf("Hediffs", "SmokeleafHigh"), 0.9f);
+            Job job;
+            job.type = sits ? JobType::Recreate : JobType::Wait;
+            job.cell = CellPos{10, 10, 0};
+            job.step = static_cast<uint8_t>(jobStepCount(job.type) - 1);
+            job.activity = sits ? smokingDefs()->idOf("RecreationActivities", "SocialRelax") : DefId{};
+            job.thing = job.chair = sits ? chair : kNoEntity;
+            f.reg().get<Worker>(pawn).job = job;
+            const std::string plays = f.motion(pawn);
+            nods += plays == "NoddingOff" ? 1 : 0;
+            rests += plays == "SitBack" ? 1 : 0;
+            f.sim.stepMany(20);
+        }
+        CHECK((nods > 0) == sits);
+        CHECK((rests > nods) == sits);  // now and then, not all the time
+    }
+}
+
 TEST_CASE("Smoking: nobody is stuck with the same place, yet the same game gives the same one") {
     std::vector<CellPos> spots;
     for (int run = 0; run < 2; ++run) {

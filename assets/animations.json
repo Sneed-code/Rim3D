@@ -2076,14 +2076,23 @@
     {
       "name": "NodOff",
       "fbx": "game/Saved/Mocap/NodOff/NodOff.fbx",
-      "comment": "Smoked too much: the head sinks, jerks up (Grok)",
-      "source": "project files Mocap/clean/NodOff/NodOff.fbx"
+      "comment": "Smoked too much: the head sinks, jerks up; sitting (Grok)",
+      "source": "project files Mocap/clean/NodOff/NodOff.fbx",
+      "loop": true
     },
     {
       "name": "Shakes",
       "fbx": "game/Saved/Mocap/Shakes/Shakes.fbx",
-      "comment": "Going without: shivers, rubs the arms (Grok)",
-      "source": "project files Mocap/clean/Shakes/Shakes.fbx"
+      "comment": "Going without: hugs itself, scratches (Grok)",
+      "source": "project files Mocap/clean/Shakes/Shakes.fbx",
+      "loop": true
+    },
+    {
+      "name": "DrinkSeated",
+      "fbx": "game/Saved/Mocap/DrinkSeated/DrinkSeated.fbx",
+      "loop": true,
+      "comment": "Drinks sitting, two sips (Grok)",
+      "source": "project files Mocap/clean/DrinkSeated/DrinkSeated.fbx"
     }
   ],
   "sets": [

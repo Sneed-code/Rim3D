@@ -175,7 +175,7 @@
   {"defName": "PillTaking", "order": 10, "jobs": ["Ingest"], "uses": ["Pill"], "clip": "TakePill", "once": true, "tool": "Pill"},
   {"defName": "Withdrawn", "face": "Sad", "order": 18, "hediffs": ["SmokeleafWithdrawal", "AlcoholWithdrawal", "PsychiteWithdrawal", "GoJuiceWithdrawal", "WakeUpWithdrawal", "AmbrosiaWithdrawal", "LuciferiumWithdrawal"], "fromSeverity": 0.01, "every": 1300, "clip": "Shakes", "fadeIn": 0.6, "fadeOut": 0.6, "note": "Going without: now and then, standing about."},
   {"defName": "SoreHead", "face": "In pain", "order": 18, "hediffs": ["Hangover"], "fromSeverity": 0.05, "every": 1100, "clip": "HoldHead", "fadeIn": 0.6, "fadeOut": 0.6},
-  {"defName": "NoddingOff", "face": "Tired", "order": 18, "hediffs": ["SmokeleafHigh"], "fromSeverity": 0.7, "every": 1700, "clip": "NodOff", "fadeIn": 0.7, "fadeOut": 0.7, "note": "0.7: more than one smoke in it."},
+  {"defName": "NoddingOff", "face": "Tired", "order": 18, "hediffs": ["SmokeleafHigh"], "fromSeverity": 0.7, "every": 800, "seated": true, "anchor": "seat", "clip": "NodOff", "exit": "StandUp", "fadeIn": 0.7, "fadeOut": 0.7, "note": "0.7: more than one smoke in it. On a seat with nothing in the hands."},
   {"defName": "Dreamy", "face": "Bored", "order": 19, "hediffs": ["SmokeleafHigh", "AmbrosiaHigh"], "fromSeverity": 0.2, "every": 1000, "clip": "DreamySway", "fadeIn": 0.7, "fadeOut": 0.7},
   {"defName": "Amped", "face": "Determined", "order": 18, "hediffs": ["GoJuiceHigh"], "fromSeverity": 0.1, "every": 900, "clip": "AmpedIdle", "fadeIn": 0.5, "fadeOut": 0.5},
   {"defName": "Wired", "face": "Surprised", "order": 19, "hediffs": ["FlakeHigh", "YayoHigh", "WakeUpHigh"], "fromSeverity": 0.1, "every": 900, "clip": "WiredIdle", "fadeIn": 0.5, "fadeOut": 0.5}

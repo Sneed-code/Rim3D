@@ -22,6 +22,9 @@ A take (`MotionTakes.json`) with `seconds` 0 is still to be filmed: whatever nee
 
 `tools/mocap/game_prep.py` keeps both when a clip is registered again.
 
+A motion with `hediffs` comes now and then while standing about. With `seated` it comes only on a seat, in free time, with empty hands and nobody
+to talk to: nodding off after too much smokeleaf.
+
 ## In the hand and at the lips
 
 `HandHolds.h` (`colony::holds`) says how each kind of thing is held, from the hand's own bones: between two fingers, by the bowl,

@@ -606,20 +606,20 @@ void Sim::addMotions(Snapshot& out) const {
             }
         }
 
+        // What its body makes of it now and then: too much drink, a high, going without. Some of it only on a seat.
+        const auto feels = [&](Entity who, bool seated) -> const WorkMotion* {
+            for (const WorkMotion& w : motionBook_.motions) {
+                if (!w.hediffs.empty() && w.main >= 0 && (w.seated == 1) == seated && motionSeverity(*health_, who, w.hediffs) >= std::max(0.001f, w.fromSeverity) &&
+                    motionBook_.momentOf(w, static_cast<uint32_t>(who), time_.steps)) {
+                    return &w;
+                }
+            }
+            return nullptr;
+        };
+
         // Standing about with too much drink or bad food in it: swaying, or sick now and then.
         if (idle) {
-            const WorkMotion* ill = nullptr;
-            for (const WorkMotion& w : motionBook_.motions) {
-                if (w.hediffs.empty() || w.main < 0 || motionSeverity(*health_, entity, w.hediffs) < std::max(0.001f, w.fromSeverity)) {
-                    continue;
-                }
-                if (!motionBook_.momentOf(w, static_cast<uint32_t>(entity), time_.steps)) {
-                    continue;
-                }
-                ill = &w;
-                break;
-            }
-            if (ill != nullptr) {
+            if (const WorkMotion* ill = feels(entity, false); ill != nullptr) {
                 MotionView m;
                 m.def = ill->def;
                 add(*v, m);
@@ -794,6 +794,12 @@ void Sim::addMotions(Snapshot& out) const {
             if (!map_.walkable(side) || map_.buildingAt(side) != kNoEntity) {
                 ask.tight = true;
                 motion = motionBook_.solo(ask);
+            }
+        }
+        // Nothing in its hands and nobody to talk to: somebody far gone nods off where it sits.
+        if (motion != nullptr && ask.seated && working && !ask.talking && job.type == JobType::Recreate && motion->tool.empty()) {
+            if (const WorkMotion* felt = feels(entity, true); felt != nullptr) {
+                motion = felt;
             }
         }
         if (motion != nullptr) {
