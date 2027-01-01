@@ -33,6 +33,16 @@
 
 using namespace colony;
 
+// The tests are built without exceptions, so there is no REQUIRE: the test ends here instead.
+#define TALK_NEED(...)                                      \
+    do {                                                    \
+        const bool talkOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK(talkOk);                                      \
+        if (!talkOk) {                                      \
+            return;                                         \
+        }                                                   \
+    } while (0)
+
 namespace {
 
 std::shared_ptr<const DefDatabase> talkDefs() {
@@ -206,7 +216,7 @@ TEST_CASE("talk: a def of lines becomes a film that fits") {
     CHECK(seen.inside + seen.hidden + seen.outside == 0);
     // The same again is the same film.
     const TalkPlan again = planTalk(trial.base, trial.script, bodies, open, trial.rules);
-    REQUIRE(again.film.shots.size() == plan.film.shots.size());
+    TALK_NEED(again.film.shots.size() == plan.film.shots.size());
     for (size_t i = 0; i < again.film.shots.size(); ++i) {
         CHECK(again.film.shots[i].camera.at.x == plan.film.shots[i].camera.at.x);
     }
@@ -231,7 +241,7 @@ TEST_CASE("talk: small to huge, winged, tailed, horned and heavy bodies are all 
                 b.girth = kind == 3 ? 1.6f : 1.0f;
                 bodies[1].seated = bodies[1].fixed = kind == 4;
                 const TalkStaged staged = stageTalk(trial.base, trial.script, bodies, open, stand, trial.rules);
-                REQUIRE(staged.ok);
+                TALK_NEED(staged.ok);
                 CHECK(staged.walk);
                 const TalkPlan plan = planTalk(trial.base, trial.script, staged.bodies, open, trial.rules, &staged.from);
                 const TalkVerdict seen = talkWatch(plan, staged.bodies, open);
@@ -288,7 +298,7 @@ TEST_CASE("talk: a wall, a shelf or a third person in the way sends the camera e
             return !closet.blocked(FilmVec{at.x, at.y, 1.0f}, radius);
         };
         const TalkStaged staged = stageTalk(trial.base, trial.script, two, closet, stand, trial.rules);
-        REQUIRE(staged.ok);
+        TALK_NEED(staged.ok);
         CHECK(staged.unsure == 0);
         CHECK(std::fabs(staged.bodies[1].feet.x) > 0.3f);
         const TalkPlan plan = planTalk(trial.base, trial.script, staged.bodies, closet, trial.rules);
@@ -329,7 +339,7 @@ TEST_CASE("talk: one person and a voice, and three people") {
     const TalkStand stand = [](FilmVec& at, float) { at.z = 0.0f; return true; };
     const TalkStaged staged = stageTalk(base, three, {talkPerson("you", 4.0f, 0.0f, 1.7f, -1.0f, 0.0f), talkPerson("them", 0.0f, 0.0f, 1.8f, 1.0f, 0.0f), talkPerson("third", 0.0f, 6.0f, 2.3f, 1.0f, 0.0f)}, open,
                                         stand, trial.rules);
-    REQUIRE(staged.ok);
+    TALK_NEED(staged.ok);
     const TalkPlan trio = planTalk(base, three, staged.bodies, open, trial.rules);
     CHECK(trio.unsure == 0);
     const TalkVerdict all = talkWatch(trio, staged.bodies, open);
@@ -511,10 +521,10 @@ constexpr TalkBuild kTalkBuilds[] = {{1.7f, 0.0f, "Baseline"}, {0.95f, 0.0f, "Ba
 
 TEST_CASE("talk: a map's walls, tables, trees and ceilings are in the way as they stand") {
     TalkMapGame g = talkGame(true, 64, 7);
-    REQUIRE(g.other != kNoEntity);
+    TALK_NEED(g.other != kNoEntity);
     g.sim->things().spawn("Wall", CellPos{20, 20, 0});
     g.sim->things().spawn("Table2x2", CellPos{24, 20, 0});
-    REQUIRE(g.sim->plants().place(CellPos{20, 26, 0}, talkDefs()->idOf("Things", "Plant_TreeOak"), 1.0f));
+    TALK_NEED(g.sim->plants().place(CellPos{20, 26, 0}, talkDefs()->idOf("Things", "Plant_TreeOak"), 1.0f));
     StageFrame frame;
     frame.x = 22.0f;
     frame.y = 22.0f;
@@ -528,7 +538,7 @@ TEST_CASE("talk: a map's walls, tables, trees and ceilings are in the way as the
     float tx = 0.0f;
     float ty = 0.0f;
     float radius = 0.0f;
-    REQUIRE(g.sim->map().trunkAt(CellPos{20, 26, 0}, tx, ty, radius));
+    TALK_NEED(g.sim->map().trunkAt(CellPos{20, 26, 0}, tx, ty, radius));
     CHECK_FALSE(sight.clear(at(tx - 1.0f, ty, 1.0f), at(tx + 1.0f, ty, 1.0f), 0.03f));
     CHECK(sight.blocked(at(tx, ty, 3.4f), 0.1f));
     CHECK(sight.blocked(at(23.0f, 23.0f, -0.1f), 0.1f));
@@ -605,7 +615,7 @@ TEST_CASE("talk: jungle, slopes, rock and water of a made map") {
     TalkTally tally;
     for (const uint64_t seed : {3u, 11u}) {
         TalkMapGame g = talkGame(false, 160, seed);
-        REQUIRE(g.other != kNoEntity);
+        TALK_NEED(g.other != kNoEntity);
         Rng rng(seed, 9);
         const Position home = g.sim->things().registry().get<Position>(g.hero);
         for (int n = 0; n < 40;) {
@@ -675,7 +685,7 @@ TEST_CASE("talk: the big city, in its streets and rooms") {
     s.scenario = "Crashlanded";
     s.world.enabled = true;
     g.home = std::make_unique<Sim>(s, talkDefs());
-    REQUIRE(g.home->world() != nullptr);
+    TALK_NEED(g.home->world() != nullptr);
     const int tile = cityTile(*g.home->world(), *talkDefs());
     for (const auto& [action, text] : std::vector<std::pair<GodModeAction, std::string>>{{GodModeAction::SafeOn, ""}, {GodModeAction::PeaceOn, ""}, {GodModeAction::Travel, std::to_string(tile)}}) {
         GodModeCommand c;
@@ -685,10 +695,10 @@ TEST_CASE("talk: the big city, in its streets and rooms") {
         g.home->step();
     }
     g.sim = g.home->otherMap(tile);
-    REQUIRE(g.sim != nullptr);
+    TALK_NEED(g.sim != nullptr);
     g.home->stepMany(16);
     g.people();
-    REQUIRE(g.hero != kNoEntity);
+    TALK_NEED(g.hero != kNoEntity);
     TalkTally tally;
     // With whoever is about: people at their posts and in the streets, all over the city.
     std::vector<Entity> folk;
@@ -734,7 +744,7 @@ TEST_CASE("talk: the big city, in its streets and rooms") {
 
 TEST_CASE("talk: the sim starts one, holds the other while she walks in, and says no when it can't be") {
     TalkMapGame g = talkGame(true, 64, 7);
-    REQUIRE(g.other != kNoEntity);
+    TALK_NEED(g.other != kNoEntity);
     g.put(g.hero, 34.5f, 30.5f);
     g.put(g.other, 30.5f, 30.5f);
     g.sim->submit(ControlPawnCommand{g.hero});
@@ -746,12 +756,12 @@ TEST_CASE("talk: the sim starts one, holds the other while she walks in, and say
     g.sim->submit(ask);
     g.sim->step();
     const auto told = std::find_if(g.sim->events().begin(), g.sim->events().end(), [](const Event& e) { return e.type == EventType::StoryScene; });
-    REQUIRE(told != g.sim->events().end());
+    TALK_NEED(told != g.sim->events().end());
     CHECK(told->thing == g.hero);
     CHECK(told->target == g.other);
     CHECK(told->message == "TalkTrial");
     const TalkStaging& staged = g.sim->talkStaging();
-    REQUIRE(staged.people.size() == 2);
+    TALK_NEED(staged.people.size() == 2);
     CHECK(staged.walk);
     const Position start = g.sim->things().registry().get<Position>(g.hero);
     const float far = std::hypot(start.x - staged.markX, start.y - staged.markY);
@@ -797,7 +807,7 @@ TEST_CASE("film: a scene shot by hand stays as written where nothing is in the w
     for (const char* name : {"ShipCore", "TheChip", "TheRadio"}) {
         CAPTURE(name);
         const Film written = readFilm(talkDefs()->get(talkDefs()->idOf("Scenes", name)));
-        REQUIRE(written.shots.size() > 1);
+        TALK_NEED(written.shots.size() > 1);
         Film film = written;
         const std::vector<std::string> told = mendFilm(film, stage, FilmPlaces{}, TalkMapSight(*g.sim, frame));
         INFO((told.empty() ? std::string() : told.front()));
@@ -823,7 +833,7 @@ TEST_CASE("film: a scene shot by hand stays as written where nothing is in the w
             cell = CellPos{static_cast<int>(at.x), static_cast<int>(at.y), 0};
         }
     }
-    REQUIRE(which < film.shots.size());
+    TALK_NEED(which < film.shots.size());
     g.sim->things().spawn("Wall", cell);
     const TalkMapSight sight(*g.sim, frame);
     const std::vector<std::string> told = mendFilm(film, stage, FilmPlaces{}, sight);

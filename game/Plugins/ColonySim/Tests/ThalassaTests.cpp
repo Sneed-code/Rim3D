@@ -15,6 +15,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TalkSight.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -77,6 +78,13 @@ struct ThalassaGame {
             for (const Event& e : sim->events()) {
                 if (e.type == EventType::StoryScene) {
                     scenes.push_back(e.message);
+                    // Each room has a place for the camera: nobody's face is hidden from it.
+                    for (const char* const scene : {"palatine", "docks"}) {
+                        if (const Sim* there = map(scene); there != nullptr && there->talkStaging().scene == e.message) {
+                            CAPTURE(e.message);
+                            CHECK(there->talkStaging().unsure == 0);
+                        }
+                    }
                 }
             }
         }
