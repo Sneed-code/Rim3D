@@ -68,6 +68,8 @@ the same face, to compare. The "MetaHuman eyes" box still wins where it is ticke
 - **Lids** `EyesSet` (`mh_eyes.py`: `folded`, numbers `LIDS` per sex): a crease above the lid, the skin over it hanging a little, the upper lid over the top
   of the iris, the lower one lowest at its outer third. Blinks were measured on both bodies: they close as before. The same shape carries `FORM`: a little of MakeHuman's
   own groove over the lip, lip edges, cheekbones, jaw and a slimmer bridge, so a face reads as bone under skin. Too much groove on a man is a slit (.28, not .55).
+- **MakeHuman's left eyeball is faulty** (two faces with turned texture places, a dark speck in any eye material): `mh_eye_uv.py` copies the right eye's places on every export.
+- **Shut means shut:** lids drive to 1.1 on MetaHuman's shapes (`mhGain`), the ball gives way 0.9 mm in `eyeBlink*.target`. A new race or eye size: nothing may show at 1.1 (`mh_eyes.shows`).
 - **Lashes** `assets/eye_lashes/` (`lash_cards.py`): three bands of single hairs hung on the lids' edge, slot `eyelash_life`, material `M_MH_LashLife`; `LashLong`
   .72 on men. The old lashes hide while they show.
 - **Without Unreal:** `eye_preview.py` runs the shader text itself (slangpy on Vulkan), `face_preview.py` draws a whole face in Blender with the game's shapes,
@@ -86,3 +88,13 @@ lower lid, a soft shadow under the upper lid, the pink corner by the nose, and a
   `eye_pieces.py`: change both (`test_races.py` compares the colours).
 - "eyelash" is in the name on purpose: blood, gore, fur and animal heads already treat lashes right.
 - Previews: `eye_pieces.on(points, plain)` lays them on any body; `extras.py` and `render.py` in `tools/races/orc` draw them and a two-shell eye.
+
+## Eye colours
+
+Random people have a colour of their own by where they are from (`CreatorEthnicities`, six colours). Each has their own shade of it: lighter or darker,
+warmer or cooler, clearer or greyer (`CreatorIrisShade`, from their skin and hair, so nobody else changes), and with MetaHuman's eyes a ring of their own. A picked colour stays exact. A person without one keeps the base's: green for the woman, brown for the man, in the
+lifelike eye too. Smoke `newgame`, phases `newgame_eyecolour_*`: fails when 200 random people have fewer than 60 shades or no blue, brown or green, or when a picked colour does not reach the eye drawn: lifelike, the one
+before it or MetaHuman's, near and far.
+
+**Grey or white irises from the side** (seen in Unreal 2026-12-31): `r.SSS.Checkerboard 0` did it, for every eye with a scattering white. It stays 1; the
+`newgame_eyecolour_*` phases fail on anything else. **The white** follows the skin: darker and warmer on deep skin, where one fixed white glows.

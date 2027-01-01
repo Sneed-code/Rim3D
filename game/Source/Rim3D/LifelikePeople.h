@@ -37,6 +37,8 @@ void SetLifelikeOn(bool bOn);
 /** The eyes, lashes, lids and pores up close: on with "Lifelike people" unless a test puts them back to compare (Pawns.LifelikeClose). */
 bool IsLifelikeCloseOn();
 void SetLifelikeCloseOn(bool bOn);
+/** Livelier skin on top of that (docs/design/skin-rules.md "Livelier skin"; Pawns.SkinLively, 0 until sneed has judged it in the game). */
+bool IsSkinLivelyOn();
 
 namespace LifelikePeople
 {

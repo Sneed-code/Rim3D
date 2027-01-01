@@ -90,3 +90,4 @@ TEXTUREGROUP_ColorLookupTable
 EMaterialSceneAttributeInputMode
 # AActor's own time (Actor.h), for time stop.
 CustomTimeDilation
+ELogVerbosity

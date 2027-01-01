@@ -65,6 +65,7 @@ namespace
 	// 24000 cd: brighter (60000 until 2026-11-27) pushed lit dark skin past what the subsurface scattering keeps and it came
 	// out white (the brightest of 0.3x/0.4x/0.5x with no white on the Melanesian preset; 0.5x clipped on the chest).
 	constexpr float NgPreviewLampIntensity = 24000.0f;
+	constexpr float NgPreviewLampShine = 0.45f;
 	constexpr float NgPreviewClearMetres = 5.5f;
 	// Plants within this many metres of a person on show are not drawn while the screen is open (a cosmetic clearing).
 	constexpr float NgPreviewClearingMetres = 3.5f;
@@ -910,6 +911,7 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 			const float Radius = FMath::Max(GNgPreviewLampRadius.GetValueOnGameThread(), 0.0f);
 			Lamp->PointLightComponent->SetSourceRadius(Radius);
 			Lamp->PointLightComponent->SetSoftSourceRadius(Radius * 2.0f);
+			Lamp->PointLightComponent->SetSpecularScale(NgPreviewLampShine);  // a near, big lamp mirrors as a hard-edged oily patch on deep skin
 			Lamp->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.95f, 0.88f));
 			Lamp->PointLightComponent->SetCastShadows(GNgPreviewLampShadows.GetValueOnGameThread() != 0);
 			Lamp->PointLightComponent->bTransmission = GNgPreviewLampTransmission.GetValueOnGameThread() != 0;
