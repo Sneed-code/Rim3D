@@ -9,6 +9,7 @@ for b,v in L.H.joint_verts.items():      # the builds' own points say nothing of
         g=seat.grp(b); sg=1 if b.endswith('_l') else -1
         for d in D: d[v]=seat.G[b]-seat.a[b]-[sg*(seat.ARM if g in('arm','hand') else seat.LEG if g in('leg','foot') else 0),0,0]
 mean=sum(D)/len(D)
+import head_only; ONLY=head_only.share(B,B[np.r_[C.ids('helper-l-eye'),C.ids('helper-r-eye')]].mean(0))[:,None]      # a face moves nothing of the body
 def spread(w):
     "a weight of the skin's on every point: what is no skin takes the nearest skin's"
     o=np.zeros(L.NV); o[:S]=w; o[S:]=w[C.KT(B[:S]).query(B[S:])[1]]; return o
@@ -32,7 +33,7 @@ for sd in('_l','_r'):
         if b.endswith(sd) and b.startswith(('hand','thumb','index','middle','ring','pinky')): hw[v]=1
         if b.endswith(sd) and b.startswith(('foot','ball')): fw[v]=1
 hands,feet=limb(hw,'hand'),limb(fw,'foot'); body=body-hands-feet
-parts=dict(head=headd,body=body,hands=hands,feet=feet,ears=ears); parts.update({f'face{i}':d-mean for i,d in enumerate(D)}); 
+parts=dict(head=headd,body=body,hands=hands,feet=feet,ears=ears); parts.update({f'face{i}':(d-mean)*ONLY for i,d in enumerate(D)}); 
 for i,p in enumerate(P): b=np.zeros((L.NV,3)); b[:S]=E.shut(p); parts[f'blink{i}']=b
 err=max(np.abs(sum(parts[k] for k in('head','body','hands','feet','ears'))+parts[f'face{i}']-d)[:S].max() for i,d in enumerate(D)); print('off by at most mm',round(err*1000,2),[ (np.abs(sum(parts[k] for k in('head','body','hands','feet','ears'))+parts[f'face{i}']-d)[:S].max(1)>.002).sum() for i,d in enumerate(D)]); print(seat.REACH)
 for f in glob.glob(OUT+f'{s}_orc_*.target.gz'): os.remove(f)
