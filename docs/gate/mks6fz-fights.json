@@ -5,9 +5,9 @@
   "proof": "commit:cc50c454f"
  },
  "both-sides": {
-  "digest": "52707bfe83",
-  "answer": "The pack's own changes were read whole on 12-26; compared line by line on 12-31, only 22 lines are new since: the lamp's glow on the visible body, and the kin's head sizes in a file of their own. The other merged functions carry the same lines as then beside atlas's.",
-  "proof": "log:docs/gate/logs/fights-new-lines.txt"
+  "digest": "5ab33e3bee",
+  "answer": "The pack's own changes were read whole on 12-26; compared line by line on 12-31, only 22 lines are new since: the lamp's glow on the visible body, and the kin's head sizes in a file of their own. The other merged functions carry the same lines as then beside atlas's. Read again 2027-01-01 after more's fixes came in: 20 of the 23 functions are the same; chooseSwivel, the arms' solver and the torn-off piece carry more's lines unchanged, and the pack's own line beside them (the head's size of a body) has nothing to do with them.",
+  "proof": "commit:2023ae715"
  },
  "lost-lines": {
   "digest": "07c01a66a9",
