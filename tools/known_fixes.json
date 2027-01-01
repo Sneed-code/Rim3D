@@ -48,5 +48,6 @@
   {"lesson": 122, "what": "a pause still draws the last part of a step: a shot seemed to fly on in the frozen game", "file": "game/Source/Rim3D/SmokeTestFights.cpp", "has": "PausedFrames", "if": "frozen_shot"},
   {"lesson": 123, "what": "arms went through the held gun because the owner's own body weighed as much as the gun", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/ArmPose.cpp", "has": "bodyFirst"},
   {"lesson": 124, "what": "a rocket on a dead body tore nothing visible off about once in thirty (ear, eye picked)", "file": "game/Plugins/ColonySim/Source/ColonySim/Private/Combat.cpp", "has": "tornBefore"},
-  {"lesson": 125, "what": "up close every hidden part of a body showed (white cat ears and tail, wigs): hidden by section number, not by slot", "file": "game/Source/Rim3D/PawnActor.cpp", "has": "ShowMaterialSection(Slot, MAX_int32, bShown, 1)", "if": "UpdateSmoothOutline"}
+  {"lesson": 125, "what": "up close every hidden part of a body showed (white cat ears and tail, wigs): hidden by section number, not by slot", "file": "game/Source/Rim3D/PawnActor.cpp", "has": "ShowMaterialSection(Slot, MAX_int32, bShown, 1)", "if": "UpdateSmoothOutline"},
+  {"lesson": 126, "what": "gun holds were fitted to a chest that doesn't turn; the reach turn switched on for the creator bodies put the forearm through rocket launcher, lance and laser", "file": "game/Source/Rim3D/MakeHumanAnimInstance.cpp", "has": "bGunFitted", "if": "The creator bodies end at spine_03"}
 ]
