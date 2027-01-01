@@ -2503,6 +2503,12 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 						{
 							break;
 						}
+						// The whole way is through the gun: across at once. Held halfway, both sides were as near, it changed its
+						// mind every frame and the arm stayed in the gun (EMP launcher, tech shotgun, PC 2027-01-01).
+						if (Pace == 3)
+						{
+							Best.swivel = SwingTo;
+						}
 					}
 					Best.pole = rotate(GripPole(Target.GetLocation()), GripAxis, Best.swivel);
 				}
