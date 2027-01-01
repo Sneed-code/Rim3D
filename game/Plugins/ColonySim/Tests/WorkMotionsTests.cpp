@@ -99,21 +99,29 @@ const WorkMotion* motionNamed(const char* name) {
 TEST_CASE("Everyday motions: every motion in the defs is read, with its clips") {
     const MotionBook& book = motionTestBook();
     // All but those whose clip is still to be filmed: its take is listed with 0 seconds.
+    const auto isFilmed = [](const std::string& clip) {
+        const Def* take = motionDefs()->find("MotionTakes", clip);
+        return take == nullptr || take->number("seconds", 0.0) > 0.0;
+    };
     size_t filmed = 0;
     for (const DefId id : motionDefs()->idsOfKind("Motions")) {
-        const Def* take = motionDefs()->find("MotionTakes", motionDefs()->get(id).text("clip"));
-        filmed += take == nullptr || take->number("seconds", 0.0) > 0.0 ? 1 : 0;
+        filmed += isFilmed(motionDefs()->get(id).text("clip")) ? 1 : 0;
     }
     CHECK(book.motions.size() == filmed);
     for (const WorkMotion& m : book.motions) {
         CAPTURE(m.name);
         const Def& def = motionDefs()->get(m.def);
         CHECK((m.main >= 0) == def.has("clip"));
-        CHECK((m.enter >= 0) == def.has("enter"));
-        CHECK((m.exit >= 0) == def.has("exit"));
+        CHECK((m.enter >= 0) == (def.has("enter") && isFilmed(def.text("enter"))));
+        CHECK((m.exit >= 0) == (def.has("exit") && isFilmed(def.text("exit"))));
         CHECK((m.partner >= 0) == def.has("partner"));
         CHECK(m.jobs.size() == def.count("jobs"));
-        CHECK(m.variants.size() == def.count("variants"));
+        size_t variants = 0;
+        for (size_t i = 0; i < def.count("variants"); ++i) {
+            const Def* other = motionDefs()->find("Motions", def.textAt("variants", i));
+            variants += other != nullptr && isFilmed(other->text("clip")) ? 1 : 0;
+        }
+        CHECK(m.variants.size() == variants);
         if (m.main >= 0) {
             CHECK(m.from < book.takes[static_cast<size_t>(m.main)].seconds);
         }

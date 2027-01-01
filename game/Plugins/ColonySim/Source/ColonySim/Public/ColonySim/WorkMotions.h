@@ -27,6 +27,8 @@ struct MotionTake {
         float to = 0.0f;
     };
     std::vector<Draw> draws;
+    // When the one filmed breathes out again, where the film shows it (the head goes back for it); else the rule chooses.
+    std::vector<float> breaths;
 };
 
 enum class MotionAnchor : uint8_t {

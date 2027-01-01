@@ -29,21 +29,21 @@ enum class Way : uint8_t { Ahead, Up, Aside, Nose, Slow, Rings, Cough, Count };
 struct Rules {
     float mouthM = 0.011f;         // half the opening it comes out of
     float spread = 0.11f;          // a jet of breath widens by so much of the way it goes
-    float stirStill = 0.008f;      // and by itself in still air, metres a second
+    float stirStill = 0.0055f;      // and by itself in still air, metres a second
     float stirWind = 0.10f;        // and so much of the wind's speed on top
     float warm = 0.55f;            // how fast fresh breath, or the ember's smoke, is lifted (metres a second squared), until it has thinned out
     float curlM = 0.22f;           // the size of the swirls it is carried round by
     float curlStill = 0.035f;      // their speed in still air, metres a second
     float curlWind = 0.16f;        // and so much of the wind's speed on top
     float settles = 46.0f;         // seconds for a third of it to be left of itself (smoke is fine drops, which dry up)
-    float seen = 0.008f;           // thinner than this nobody sees it: the parcel is gone
+    float seen = 0.006f;           // thinner than this nobody sees it: the parcel is gone
     float perSecond = 15.0f;       // parcels in a second of breath
-    float wispPerSecond = 7.0f;    // and off the ember
-    int most = 700;                // parcels in all; the thinnest go first
+    float wispPerSecond = 30.0f;   // and off the ember, close enough to be one thread
+    int most = 900;                // parcels in all; the thinnest go first
 };
 
 // One parcel: a soft round of smoke.
-struct Puff {
+struct COLONY_API Puff {
     V at;
     V blown;              // its own speed, over the air's
     float radius = 0.01f;
@@ -67,6 +67,7 @@ struct Puff {
 struct Person {
     Kind kind = Kind::None;
     const std::vector<MotionTake::Draw>* draws = nullptr;  // when the thing is at the mouth in the clip that plays
+    const std::vector<float>* breaths = nullptr;           // when it is let out again in the clip, where that is known
     float time = 0.0f;       // seconds into that clip
     float length = 0.0f;     // of it
     bool loop = false;
@@ -89,14 +90,14 @@ public:
     float ember() const { return ember_; }
     // How far the lips are open to let it out, 0 to 1 (0 while it goes out through the nose).
     float lips() const { return lips_; }
-    bool breathingOut() const { return left_ > 0.0f; }
+    bool breathingOut() const { return left_ > 0.0f && hold_ <= 0.0f; }
     Way way() const { return way_; }
     // The breath it holds goes on leaking out when it stops smoking.
     void stop() { stopping_ = true; }
     bool done() const { return stopping_ && left_ <= 0.0f && hold_ <= 0.0f; }
 
 private:
-    void drawn(const Person& person, float drew, float free);
+    void drawn(const Person& person, float drew, float free, float ended);
     void breathe(const Rules& rules, const Person& person, float seconds, std::vector<Puff>& out);
 
     Rng rng_{1};

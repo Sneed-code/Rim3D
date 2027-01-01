@@ -1947,6 +1947,13 @@
       "loop": true,
       "comment": "A draw on a smoke, standing; then the arm held out at ease for a while. Cut by tools/mocap/game_prep.py from SmokeDraw 0.5-4.2 s, SmokeDraw 4.2-3.5 s backwards.",
       "source": "project files Mocap/clean/SmokeEasy/SmokeEasy.fbx"
+    },
+    {
+      "name": "SmokeStand",
+      "fbx": "game/Saved/Mocap/SmokeStand/SmokeStand.fbx",
+      "loop": true,
+      "comment": "Grok 212_smoke_plain: a draw on a smoke, standing, the arms at the sides at both ends.",
+      "source": "project files Mocap/clean/SmokeStand/SmokeStand.fbx"
     }
   ],
   "sets": [

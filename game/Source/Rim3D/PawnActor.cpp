@@ -8656,16 +8656,16 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 	USimPawnSubsystem* Pawns = Now.motionTool && !bRagdoll && MotionTrack.atMain() && Frame.take >= 0 && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const colony::MotionBook* Book = Pawns ? &Pawns->GetMotionBook() : nullptr;
 	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
-	FaceHold::FThing Thing;
+	FaceHold::FThing Held;
 	FaceHold::FPlaced Placed;
 	colony::pairfit::Body Drawn;
 	float Near = 0.0f;
-	if (Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && FaceHold::Of(Bridge.GetDefs().get(), Motion->tool, Thing))
+	if (Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && FaceHold::Of(Bridge.GetDefs().get(), Motion->tool, Held))
 	{
 		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
 		Near = colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds);
 	}
-	const bool bDoes = Near > 0.0f && GetFitBody(Drawn) && FaceHold::Place(*this, Thing, 1.0f, Placed);
+	const bool bDoes = Near > 0.0f && GetFitBody(Drawn) && FaceHold::Place(*this, Held, 1.0f, Placed);
 	if (!bDoes)
 	{
 		if (bHandToFace && !bPairFitOn)
@@ -8677,7 +8677,7 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 		return;
 	}
 	bHandToFace = true;
-	LipsRound = Thing.Goal == colony::holds::Goal::Lips ? Near : 0.0f;
+	LipsRound = Held.Goal == colony::holds::Goal::Lips ? Near : 0.0f;
 	// Where it would be with the hand as the clip has it.
 	colony::pairfit::Body Clip = Drawn;
 	PutClipArms(Clip);

@@ -63,7 +63,7 @@ void Smoker::begin(uint64_t seed) {
 }
 
 // A draw of `drew` seconds is over; the next one is `free` seconds away.
-void Smoker::drawn(const Person& person, float drew, float free) {
+void Smoker::drawn(const Person& person, float drew, float free, float ended) {
     const float big = person.kind == Kind::Bong ? 2.4f : person.kind == Kind::Pipe ? 1.25f : 1.0f;
     const float pick = rng_.unit();
     way_ = pick < 0.34f ? Way::Ahead : pick < 0.54f ? Way::Up : pick < 0.66f ? Way::Aside : pick < 0.83f ? Way::Nose : pick < 0.93f ? Way::Slow : Way::Rings;
@@ -75,10 +75,22 @@ void Smoker::drawn(const Person& person, float drew, float free) {
     }
     amount_ = std::clamp(0.55f + 0.4f * drew, 0.6f, 1.5f) * big * rng_.range(0.8f, 1.2f);
     hold_ = rng_.range(0.45f, 1.1f);
+    bool filmed = false;
+    for (size_t i = 0; person.breaths != nullptr && i < person.breaths->size(); ++i) {
+        const float after = (*person.breaths)[i] - ended;
+        for (const float later : {after, after + (person.loop ? person.length : 0.0f)}) {
+            if (later >= 0.0f && later < free && (!filmed || later < hold_)) {
+                hold_ = later;
+                filmed = true;
+            }
+        }
+    }
     whole_ = way_ == Way::Slow ? rng_.range(2.6f, 3.8f) : way_ == Way::Nose ? rng_.range(1.5f, 2.3f) : rng_.range(1.3f, 2.4f);
     whole_ *= person.kind == Kind::Bong ? 1.5f : 1.0f;
     // All of it is out before the next draw.
-    if (const float room = std::max(0.9f, free - 0.25f); hold_ + whole_ > room) {
+    if (filmed) {
+        whole_ = std::min(whole_, std::max(0.5f, free - 0.25f - hold_));
+    } else if (const float room = std::max(0.9f, free - 0.25f); hold_ + whole_ > room) {
         const float less = room / (hold_ + whole_);
         hold_ *= less;
         whole_ *= less;
@@ -194,7 +206,7 @@ void Smoker::step(const Rules& rules, const Person& person, float seconds, std::
             if (over && !(wrapped && !person.loop && d.to > last_)) {
                 const bool last = i + 1 == count;
                 const float next = !last ? (*person.draws)[i + 1].from : person.loop ? person.length + person.draws->front().from : person.length + 3.0f;
-                drawn(person, d.to - d.from, next - d.to);
+                drawn(person, d.to - d.from, next - d.to, d.to);
                 if (person.kind == Kind::Cough) {
                     way_ = Way::Cough;
                     hold_ = 0.0f;
@@ -223,7 +235,7 @@ void Smoker::step(const Rules& rules, const Person& person, float seconds, std::
             Puff p;
             p.at = exAdd(person.tip, V{rng_.range(-0.0015f, 0.0015f), rng_.range(-0.0015f, 0.0015f), 0.14f * seconds * rng_.unit()});
             p.blown = V{0.0f, 0.0f, 0.16f};
-            p.radius = 0.0042f;
+            p.radius = 0.0060f;
             p.smoke = 0.0000085f * rng_.range(0.6f, 1.4f);
             p.heat = 1.0f;
             p.warmth = 1;
@@ -276,7 +288,7 @@ void Cloud::step(const Rules& rules, float seconds, const Air& air, const Floor&
         }
         p.smoke *= std::exp(-seconds / rules.settles);
     }
-    puffs_.erase(std::remove_if(puffs_.begin(), puffs_.end(), [&rules](const Puff& p) { return p.thickness() < rules.seen && p.age > 0.2f; }), puffs_.end());
+    puffs_.erase(std::remove_if(puffs_.begin(), puffs_.end(), [&rules](const Puff& p) { return p.thickness() < rules.seen * (p.warmth == 1 ? 3.0f : 1.0f) && p.age > 0.2f; }), puffs_.end());
     if (static_cast<int>(puffs_.size()) > rules.most) {
         std::stable_sort(puffs_.begin(), puffs_.end(), [](const Puff& a, const Puff& b) { return a.thickness() > b.thickness(); });
         puffs_.resize(static_cast<size_t>(rules.most));

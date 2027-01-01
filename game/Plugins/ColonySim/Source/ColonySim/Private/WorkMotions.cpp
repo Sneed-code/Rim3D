@@ -102,6 +102,9 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         for (size_t i = 0; i + 1 < def.count("draws"); i += 2) {
             take.draws.push_back(MotionTake::Draw{static_cast<float>(def.numberAt("draws", i, 0.0)), static_cast<float>(def.numberAt("draws", i + 1, 0.0))});
         }
+        for (size_t i = 0; i < def.count("breaths"); ++i) {
+            take.breaths.push_back(static_cast<float>(def.numberAt("breaths", i, 0.0)));
+        }
         if (take.seconds > 0.0f) {
             book.takes.push_back(std::move(take));
         }

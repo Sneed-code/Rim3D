@@ -215,6 +215,7 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 			const colony::MotionTake& Take = Book.takes[static_cast<size_t>(Frame.take)];
 			Person.kind = colony::exhale::kindFrom(Motion->smokes);
 			Person.draws = &Take.draws;
+			Person.breaths = &Take.breaths;
 			Person.time = Frame.time;
 			Person.length = Take.seconds;
 			Person.loop = Take.loop;

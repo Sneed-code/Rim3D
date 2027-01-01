@@ -1436,7 +1436,7 @@ private:
         float farAway = 1.0f;
         float company = 9.0f;
         float companyM = 2.9f;
-        float chair = 4.0f;
+        float chair = 6.0f;
         float drinkChair = 9.0f;
         float wall = 3.0f;
         float openAir = 5.0f;
