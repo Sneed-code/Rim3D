@@ -339,6 +339,23 @@ above its place at rest by 6 degrees with the arm hanging, growing to 36 with it
 place from the lower shoulder, so hands, grips, reach and timing don't change; where a stretched arm couldn't reach any more, the shoulder comes down less. Not
 with a gun in the hands (its butt sits in the shoulder) and not on the wing. `Pawns.ShouldersHang 0` shows it as recorded.
 
+**Nor do they sink** (sneed 2027-01-01: "why are the pawns' shoulders always arched up"). Measured on the man and the woman, with arms down:
+- At rest both are right: the collarbone points 10 (man) and 7 (woman) degrees down, arms 41 degrees out.
+- The clip sneed saw had them 20 to 29 degrees too high, on both: a preview script of its own turned the collarbones by the recording's own rest pose, which
+  points 33 degrees down. Whoever draws a clip in the cloud uses `tools/mocap/pair/pose.py` (`Retarget`), which points them as the game does; no script of its own.
+- Pointed as the game does, clips tracked from videos come out within 7 degrees of rest; clips from free recordings (CMU) 20 to 23 degrees too LOW, since
+  their collarbones never leave that rest pose: the shoulders sank into the ribs. So the rule has a lower end too (`sunk`, 5 degrees below rest: about what a real collarbone drops when the arm comes down from where it is at rest). An arm that
+  just hangs comes along with its lifted shoulder; a bent one leaves its hand where it was.
+- `Retarget.at` applies the same rule (`tools/melee/shoulders.py`), so previews and the clipping check see what the game shows; `hang=False` gives it as
+  recorded. Both versions give the same shoulders and hands to 0.3 mm. The clipping check has less to push out (SmokeStandB on a man: 61% of its frames, now 14%).
+- **All 457 recordings in the cloud, wherever an arm hangs, as recorded** (`tools/mocap/shoulder_check.py --table`): on a man 119 too high, 86 too low, 167 fine, 85
+  where no arm ever hangs; on a woman 77, 106, 189, 85. So the fault is in the recordings themselves too, both ways. After the rule all 457 pass on eight bodies.
+- **Check:** `tools/check_defs.py` fails when a clip of `assets/animations.json` isn't in `assets/shoulders_checked.json`, or the rule's numbers changed since.
+  For a new clip: `tools/mocap/pair/extract.py`, then `shoulder_check.py NAME --write`.
+- **Only on the PC, so not measured** (the rule works on them all the same): the 27 clips under `onlyOnPc`, the Mixamo packs beyond the melee set, and the sample's own
+  standing and walking.
+- Nothing of this has been seen in the running game yet. Smokes to look at: idle, carry, melee, motion, executions.
+
 ## Arms clear of the gun (sneed, 2026-11-30)
 
 sneed: "see how I hold the grenade launcher? see how the arm clips. Review all ranged weapons and ensure there's none of
