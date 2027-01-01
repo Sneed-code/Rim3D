@@ -51,5 +51,7 @@ void dressPreset(VenueSite& s);
 // Streets end at a venue's ground, and no tower stands on it.
 void clearVenues(Input& in);
 void dressVenues(const Input& in, Output& out, std::uint64_t seed);
+// The storeys nobody can go to over a pre-made building (Venue::over): a tower's mass by the rules every other tower is built by.
+void raiseOverVenues(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 
 }  // namespace colony::district

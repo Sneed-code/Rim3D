@@ -549,9 +549,23 @@ public:
     bool storyTalk(const std::string& scene, const std::string& who);  // a talk scene with one of them, where they are
     bool storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::string& error);
     bool storyPose(Entity pawn, CityPose& out) const;
+    // The Count's mission in the chapter's second half (`mission` of its def, StoryMission.cpp, docs/design/story.md "The mission").
+    void stepStoryMission();
+    void stepMissionStep(const Quest& quest, const Def& def);  // what the step under way needs: guards, car, rescuers, pursuers
+    void stepMissionForce(const Quest& quest, const Def& def, bool over);  // where they all go
+    void stepMissionPrisoner(const Quest& quest, const Def& def);
+    void stepMissionBring(const Quest& quest, const Def& def);
+    void storyCastPlace(const Def& def, size_t cast);      // a place of this map's for somebody who stands in a pre-made building, or at the kerb
+    bool storyPresetCell(const std::string& preset, int x, int y, int level, CellPos& out);  // blueprint coordinates to a cell
+    bool storyKerb(const std::string& key, CellPos& out);  // where a car pulls up for the room of that person of the cast
+    bool storyBind(Entity by, Entity who);                 // ties, searches and strips them; their clothes go into `by`'s bag
+    uint32_t storyCarBeside(Entity carrier) const;         // the car that would take the prisoner on the back; 0 for none
+    bool storySeat(Entity carrier, std::string& error);    // who is on the back goes into the car beside; false: no car, or why not
+    bool storySpotAway(CellPos from, float least, float most, uint64_t seed, CellPos& out);  // a way off, with room for a car
+    Entity missionPrisoner(const Def& def, Sim*& where);   // wherever they are now
     bool chiefMissing(const std::string& faction) const;
     bool headToTake(const QuestSystem& story, Entity thing) const;
-    bool enemyNear(Entity pawn, float metres) const;
+    bool enemyNear(Entity pawn, float metres, bool sameFloor = false) const;
     bool startScene(uint32_t quest, std::string& error);
     bool startTalkHere(const std::string& scene, Entity player, std::vector<Entity> with, Event& told, std::string& error, bool evenAlone = false);  // SimTalk.cpp
     bool talkHolds(Entity pawn) const;             // it waits while the player walks up to talk with it

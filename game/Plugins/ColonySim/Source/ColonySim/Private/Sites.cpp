@@ -1189,6 +1189,21 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
     return pawn;
 }
 
+Entity SiteSystem::postGuard(const std::string& faction, const std::string& kind, CellPos cell, uint64_t seed, bool atEase) {
+    Site nowhere;
+    nowhere.guards = faction;
+    SiteGuard guard;
+    guard.kind = kind;
+    guard.cell = cell;
+    const Entity pawn = makeGuard(nowhere, guard, seed);
+    entt::registry& reg = sim_.things_->registry();
+    if (pawn != kNoEntity && !atEase && reg.all_of<Fighter>(pawn)) {
+        reg.remove<SitePost>(pawn);
+        reg.get<Fighter>(pawn).alert = Alert::Alerted;
+    }
+    return pawn;
+}
+
 void SiteSystem::wake(Site& site) {
     site.awake = true;
     if (!site.stocked) {

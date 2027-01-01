@@ -65,6 +65,12 @@ struct Venue {             // one big place on its own ground, by the rules of C
     double wide = 0.0;
     double deep = 0.0;
     double street = 0.0;       // open ground before its front
+    std::string over;          // type "Preset": what rises above its roof, a rule of districts.json `buildings`; empty for nothing
+    int overStoreys = 0;
+    double overWide = 0.0;     // its box, the middle `overY` metres behind the middle of the ground, its foot `overZ` high
+    double overDeep = 0.0;
+    double overY = 0.0;
+    double overZ = 0.0;
 };
 
 struct Ground {            // an oblong of open ground

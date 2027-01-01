@@ -390,6 +390,33 @@
       "license": "ours"
     },
     {
+      "name": "PunkTop",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/PunkTop_BaseColor.jpg", "normal": "assets/raw/clothes/PunkTop_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "PunkSkirt",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/PunkSkirt_BaseColor.jpg", "normal": "assets/raw/clothes/PunkSkirt_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
+      "name": "PunkVest",
+      "rule": "tools/clothes/garment.py",
+      "sheets": {"color": "assets/raw/clothes/PunkVest_BaseColor.jpg", "normal": "assets/raw/clothes/PunkVest_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "cover": false,
+      "author": "CRASHLANDED (made by rule)",
+      "license": "ours"
+    },
+    {
       "name": "ShortsDenim",
       "rule": "tools/clothes/garment.py",
       "sheets": {"color": "assets/raw/clothes/ShortsDenim_BaseColor.jpg", "normal": "assets/raw/clothes/ShortsDenim_Normal.png"},

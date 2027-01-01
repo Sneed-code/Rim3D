@@ -14,6 +14,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
@@ -33,6 +34,7 @@ namespace {
 constexpr int64_t kStoryCityEvery = 15;    // game seconds between two looks
 constexpr float kStoryCityTalkM = 4.5f;    // she stands before somebody: over a counter or a desk too
 constexpr float kStoryCityUnseenM = 30.0f; // nobody comes or goes with one of the player's people nearer than this
+constexpr float kStoryCityFoeM = 8.0f;     // no talk with one of the other side this near, on the same floor
 constexpr float kStoryCityRad = 0.017453293f;
 
 uint64_t storyCitySeed(const std::string& key) {
@@ -142,6 +144,27 @@ StoryCityState Sim::storyCity(const std::string& goal, const std::string& who, c
         out.done = up && she.tile == out.tile;
         return out;
     }
+    if (goal == "Carry" || goal == "Deliver") {  // the prisoner goes along: wherever that is (StoryMission.cpp)
+        for (size_t i = 0; i <= otherMaps_.size(); ++i) {
+            Sim& map = i < otherMaps_.size() ? *otherMaps_[i].sim : *this;
+            const Entity held = map.storyPerson(who);
+            if (held == kNoEntity) {
+                continue;
+            }
+            const entt::registry& there2 = map.things_->registry();
+            if (goal == "Deliver") {
+                out.done = there2.get<StoryPerson>(held).talked;
+                return out;
+            }
+            out.done = there2.all_of<Rider>(held);
+            const Position& lies = there2.get<Position>(held);
+            out.placed = true;
+            out.tile = i < otherMaps_.size() ? otherMaps_[i].tile : homeTile();
+            out.x = lies.x;
+            out.y = lies.y;
+        }
+        return out;
+    }
     const Entity person = there != nullptr ? there->storyPerson(who) : kNoEntity;
     if (person == kNoEntity) {
         return out;
@@ -155,7 +178,7 @@ StoryCityState Sim::storyCity(const std::string& goal, const std::string& who, c
         const Position& hers = reg.get<Position>(she.pawn);
         out.near = hers.level == at.level && std::hypot(hers.x - at.x, hers.y - at.y) <= kStoryCityTalkM;
     }
-    out.done = goal == "Talk" && reg.get<StoryPerson>(person).talked;
+    out.done = goal == "Seize" ? reg.get<StoryPerson>(person).bound : goal == "Talk" && reg.get<StoryPerson>(person).talked;
     return out;
 }
 
@@ -170,9 +193,13 @@ bool Sim::storyUsable(const QuestSystem& story, Entity pawn, Entity thing, std::
     if (goal.empty() || she == nullptr || !she->protagonist) {
         return false;
     }
-    label = (goal == "Choose" ? "answer " : "speak to ") + reg.get<Colonist>(thing).firstName + " " + reg.get<Colonist>(thing).lastName;
+    label = (goal == "Choose" ? "answer " : goal == "Seize" ? "tie up and search " : "speak to ") + reg.get<Colonist>(thing).firstName + " " + reg.get<Colonist>(thing).lastName;
     if (trade_->hostile(trade_->factionOf(thing))) {
         error = "not while the guards are shooting";
+    } else if (goal == "Carry" || goal == "Deliver") {
+        return false;  // carried and seated like anybody who is down
+    } else if (goal == "Talk" && enemyNear(pawn, kStoryCityFoeM, true)) {
+        error = "not with an armed guard in the room";
     }
     return true;
 }
@@ -181,6 +208,9 @@ bool Sim::storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::str
     std::string label;
     if (!storyUsable(story, pawn, thing, label, error) || !error.empty()) {
         return false;
+    }
+    if (story.wantsPerson(things_->registry().get<StoryPerson>(thing).key) == "Seize") {
+        return storyBind(pawn, thing);
     }
     StoryPerson& person = things_->registry().get<StoryPerson>(thing);
     if (story.wantsPerson(person.key) != "Talk") {
@@ -193,9 +223,18 @@ bool Sim::storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::str
 
 bool Sim::storyTalk(const std::string& scene, const std::string& who) {
     for (const OtherMap& m : otherMaps_) {
-        if (const Entity person = m.sim->storyPerson(who); person != kNoEntity) {
+        std::vector<Entity> people;  // `who` may name several, with commas between
+        bool all = true;
+        for (size_t at = 0; all && at <= who.size();) {
+            const size_t end = std::min(who.find(',', at), who.size());
+            const Entity person = m.sim->storyPerson(who.substr(at, end - at));
+            all = person != kNoEntity;
+            people.push_back(person);
+            at = end + 1;
+        }
+        if (all) {
             std::string ignored;
-            return startTalk(scene, {person}, ignored);
+            return startTalk(scene, people, ignored);
         }
     }
     return false;
@@ -283,11 +322,18 @@ void Sim::stepStoryCity() {
         for (const size_t i : wanted) {
             const std::string key = def->text(path(i, "key").c_str());
             CrowdPlace place;
-            if (storyCityTile(def->text(path(i, "district").c_str())) != m.tile || map.storyPerson(key) != kNoEntity || !map.storyPlace(key, place)) {
+            if (storyCityTile(def->text(path(i, "district").c_str())) != m.tile) {
+                continue;
+            }
+            map.storyCastPlace(*def, i);
+            if (key == def->text("mission.prisoner") && std::any_of(otherMaps_.begin(), otherMaps_.end(), [&](const OtherMap& o) { return o.sim->storyPerson(key) != kNoEntity; })) {
+                continue;  // she is being carried off just now
+            }
+            if ( map.storyPerson(key) != kNoEntity || !map.storyPlace(key, place)) {
                 continue;
             }
             GuestInfo who;
-            who.seed = storyCitySeed(quest->kind + key);
+            who.seed = storyCitySeed(quest->kind + def->text(path(i, "as").c_str(), key));  // `as`: the same person somewhere else, later on
             who.first = def->text(path(i, "first").c_str());
             who.nick = def->text(path(i, "nick").c_str(), who.first);
             who.last = def->text(path(i, "last").c_str());
@@ -295,7 +341,10 @@ void Sim::stepStoryCity() {
             std::string error;
             const Entity made = map.trade_->placePerson(def->text(path(i, "kind").c_str()), place.cell, who, static_cast<int>(def->integer(path(i, "age").c_str(), 0)), error);
             if (made != kNoEntity) {
-                reg.emplace_or_replace<StoryPerson>(made, StoryPerson{key, false});
+                reg.emplace_or_replace<StoryPerson>(made, StoryPerson{key, false, false});
+                if (def->flag(path(i, "bound").c_str())) {
+                    (void)map.storyBind(kNoEntity, made);
+                }
             }
         }
     }

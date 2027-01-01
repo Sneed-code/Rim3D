@@ -55,6 +55,7 @@ inline constexpr float kStoryTalkM = 3.4f;
 struct StoryPerson {
     std::string key;
     bool talked = false;  // the main character has spoken to them, and the quest hasn't looked yet
+    bool bound = false;   // tied up and searched (StoryMission.cpp): lies where put, is carried on the back, sits where seated
 };
 
 // Makes `pawn` its faction's chief when it is of that kind (`chief.kind`): its name, and the mark.

@@ -889,6 +889,22 @@ def check_talks(defs_by_kind):
     return problems
 
 
+def check_drafts(defs_by_kind):
+    """A chapter whose words are still drafts (`draft` on a log, "DRAFT:" in a line) stays `held`: nobody ever plays it."""
+    logs = {d["defName"] for _, d in defs_by_kind.get("StoryLogs", {}).values() if d.get("draft")}
+    persona = {}
+    for _, d in defs_by_kind.get("Personas", {}).values():
+        for q in d.get("guide", []):
+            persona.setdefault(q.get("quest"), []).extend(q.get("steps", []))
+    problems = []
+    for _, quest in defs_by_kind.get("Quests", {}).values():
+        used = {log for step in quest.get("steps", []) if isinstance(step, dict) for log in step.get("logs", [])} & logs
+        said = [t for t in persona.get(quest["defName"], []) + [str(quest.get("text", "")), str(quest.get("doneText", ""))] if "DRAFT:" in t]
+        if (used or said) and not quest.get("held"):
+            problems.append(f"Quests '{quest['defName']}' is not held, but {len(used)} of its logs and {len(said)} of its lines are still drafts")
+    return problems
+
+
 def check_build_menu(defs_by_kind, blueprints):
     """Pieces of pre-made buildings are only in Blueprints, never in the Build menu (docs/design/build-menu.md).
 
@@ -998,6 +1014,7 @@ def main() -> int:
         problems.extend(check_solid_shapes(defs_by_kind))
 
     if CHECK_REFERENCES and "Rules" in defs_by_kind:
+        problems.extend(check_drafts(defs_by_kind))
         problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
         problems.extend(check_ability_menu(defs_by_kind))
         problems.extend(check_talks(defs_by_kind))

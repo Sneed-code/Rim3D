@@ -60,6 +60,24 @@ def bustier(hem, top, dip, behind):
     return inside
 
 
+def torn(inside, hem, deep=.007):
+    """The same top with its hem torn off by hand: no two centimetres of it end at one height."""
+    def ragged(X, arms, J, along):
+        turn = np.arctan2(X[:, 0], -X[:, 1] + .02)
+        up = deep * (np.sin(turn * 7 + .6) + .6 * np.sin(turn * 17 + 2.1) + .4 * np.sin(turn * 31)) / 2
+        return np.where(X[:, 2] < hem + .06, np.minimum(inside(X, arms, J, along), X[:, 2] - hem - up - deep), inside(X, arms, J, along))
+    return ragged
+
+
+def open_front(inside, top, foot, high, low):
+    """The same top left open down the middle: half so wide at the height `high`, and at `low`."""
+    def parted(X, arms, J, along):
+        half = np.interp(X[:, 2], (low, high), (foot, top))
+        front = X[:, 1] < J["upperarm_l"][1]
+        return np.where(front, np.minimum(inside(X, arms, J, along), np.abs(X[:, 0]) - half), inside(X, arms, J, along))
+    return parted
+
+
 def legs(waist, hem, rise=.012):
     def inside(X, arms, J, along):
         w = waist + rise * np.clip((X[:, 1] - J["thigh_l"][1]) / .1, -1, 1)
@@ -105,6 +123,15 @@ CUTS = {
         {"kind": "cut", "inside": sleeveless(.985, .078, .088, .055, .126, .045, scoop=.080), "gap": .0034, "taut": 12},
         {"kind": "skirt", "top": .998, "hem": .420, "gap": .0046, "flare": .0, "folds": .0030, "waves": (3, 5, 7), "band": .006, "rows": 38},
         under(.850, .598)]},
+    # Wren Kessock's outfit (docs/design/story.md): a band's shirt with sleeves and hem torn off, studded tartan, a cut-off denim jacket.
+    "PunkTop": {"sex": "f", "cloth": "tour", "parts": [
+        {"kind": "cut", "inside": torn(sleeveless(.985, .088, .082, .030, .138, .078, scoop=.060), .985), "gap": .0036, "taut": 12, "from": 1.115, "loose": .007, "taper": .12, "folds": .004}]},
+    "PunkSkirt": {"sex": "f", "cloth": "tartan", "parts": [
+        {"kind": "skirt", "top": .965, "hem": .580, "gap": .0050, "flare": .30, "folds": .015, "pleats": 22, "band": .040, "columns": 220},
+        under(.850, .598)]},
+    "PunkVest": {"sex": "f", "cloth": "battle", "parts": [
+        {"kind": "cut", "inside": open_front(sleeveless(.965, .080, .070, .018, .150, .070, scoop=.050), .046, .062, 1.20, .965), "gap": .0105, "taut": 12, "from": 1.115, "loose": .022,
+         "taper": .12, "folds": .003, "least": .0095}]},
     "ShortsChino": {"sex": "m", "cloth": "twill", "parts": [
         {"kind": "cut", "inside": legs(1.040, .560), "legs": True, "gap": .0045, "hem": .018, "low": .560, "crotch": .791, "taut": 9}]},
     "MuscleTee": {"sex": "m", "cloth": "jersey", "parts": [

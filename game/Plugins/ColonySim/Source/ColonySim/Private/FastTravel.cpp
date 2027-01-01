@@ -1,6 +1,7 @@
 // Fast travel between the places the player's character has been to (sneed 2026-12-23, docs/design/fast-travel.md). Moving
 // between maps is DevTravel.cpp's walkAcross; this file has what is unlocked, when it is allowed and where one arrives.
 #include "ColonySim/FastTravel.h"
+#include "ColonySim/Errands.h"
 
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
@@ -105,6 +106,14 @@ bool Sim::freeTraveller(const Traveller& t, std::string& error) {
     if (t.from->pawnCarrier_->carrying(t.pawn) != kNoEntity || t.from->things_->registry().all_of<HandCarried>(t.pawn)) {
         error = "put down who you carry first";
         return false;
+    }
+    if (const Rider* const on = t.from->riding_->of(t.pawn); on != nullptr && on->craft != 0 && joined()) {
+        for (const auto [e, held, seat] : t.from->things_->registry().view<const StoryPerson, const Rider>().each()) {
+            if (e != t.pawn && held.bound && seat.craft == on->craft) {
+                error = "not with a prisoner in the car: drive her there";
+                return false;
+            }
+        }
     }
     std::string ignored;
     if (t.from->riding_->of(t.pawn) != nullptr) {

@@ -20,6 +20,7 @@ ROAD, PAVE = 14, 5  # an avenue: carriageway, and the pavement either side
 LANE = 12           # between the quarters of a block, wall to wall
 QUARTER = 42        # a quarter's side
 CORE, MIDDLE = 1, 2 # blocks from the middle one, either way
+HOUSE = "LN.b6_4.ne"
 SQUARE = 6          # of the raised floor; everything in the core lies on multiples of it
 
 
@@ -109,6 +110,12 @@ def plan(seed):
                 elif use == "old":
                     plot(key, rng.choice(["Office", "HighRise", "Megablock", "Tenement"]), qx, qy, 34, 34, out, rng.randrange(9, 24))
 
+    # The tower of the main story's seventh chapter (docs/design/story.md "The Count's mission") has a quarter of the middle ring.
+    del plots[HOUSE]
+    hx, hy = 2 * STEP, 0
+    venue = {"id": "regency_house", "type": "Preset", "preset": "story/FT_RegencyTower", "x": hx + QUARTER / 2 + LANE / 2, "y": hy + BLOCK - 18, "yaw": 180,
+             "wide": 30, "deep": 28, "street": 8, "over": {"rule": "nc_over_regency", "storeys": 46, "wide": 30, "deep": 24, "y": 5, "z": 12.3}}
+
     # Over the avenues: a bridge as wide as the lanes in the middle of every block's side; one stretch is roofed over from end to end.
     for k in range(-CORE, CORE + 1):
         for side in (-1, 1):
@@ -119,7 +126,7 @@ def plan(seed):
             floors.append([lo, at - covered, hi, at + covered])
             floors.append([at - SQUARE, lo, at + SQUARE, hi])
     return {"focus": [0.0, 0.0], "radius": 215.0, "seed": seed, "streets": streets, "plots": plots, "terrain": {"water": []}, "character": "lanterns", "pieces": [],
-            "raised": {"floors": floors, "holes": holes, "stairs": stairs}}
+            "raised": {"floors": floors, "holes": holes, "stairs": stairs}, "venues": [venue]}
 
 
 def picture(scene, path):

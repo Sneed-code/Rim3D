@@ -14,6 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOGS = ROOT / "data/defs/StoryLogs/Thalassa.json"
 MOODS = ROOT / "tools/story/thalassa_moods.json"
 OUT = ROOT / "data/defs/Scenes/ThalassaTalks.json"
+COLORS = [[0.8, 0.9, 1.0], [1.0, 0.78, 0.82], [0.85, 1.0, 0.82]]
 PERSONA = "{persona:ShipPersona}"
 LETTERS = {"p": "plain", "w": "warm", "h": "happy", "c": "curious", "u": "urgent", "s": "serious", "y": "uneasy", "f": "afraid", "d": "sad", "l": "cold",
            "a": "angry", "g": "disgusted", "r": "surprised"}
@@ -22,15 +23,16 @@ ANSWERS = {"a": "serious", "d": "sad", "r": "curious", "u": "curious", "c": "cur
 
 def talk(log, plan):
     """One scene; raises when the moods don't fit the lines."""
-    here = plan.get("them", "")
+    here = plan.get("them", {})
+    here = here if isinstance(here, dict) else {here: "them"}     # several people: {name: key}, in the order of the step's `with`
     moods = list(plan["moods"])
     speakers = {"you": {"name": "You", "color": [1.0, 0.95, 0.84]}}
-    if here:
-        speakers["them"] = {"name": here, "color": [0.8, 0.9, 1.0]}
+    for (name, key), color in zip(here.items(), COLORS):
+        speakers[key] = {"name": name, "color": color}
     lines = []
     for said in log["text"].split("\n\n"):
         name, text = said.split(": ", 1)
-        line = {"who": "persona" if name == PERSONA else "them" if name == here else "voice", "text": text}
+        line = {"who": "persona" if name == PERSONA else here.get(name, "voice"), "text": text}
         if line["who"] == "persona":
             speakers["persona"] = {"name": PERSONA, "color": [1.0, 0.82, 0.55], "machine": True}
         else:
@@ -45,7 +47,7 @@ def talk(log, plan):
         raise SystemExit(f"{log['defName']}: {len(moods)} mood(s) too many")
     return {"defName": plan.get("scene", log["defName"]), "source": "ours", "label": log["label"], "loose": True,
             "note": f"Made by tools/story/talks.py from the log {log['defName']}: change the words there.",
-            "speakers": speakers, "talk": {"people": ["you"] + (["them"] if here else []), "enter": plan.get("enter", False), "lines": lines}}
+            "speakers": speakers, "talk": {"people": ["you", *here.values()], "enter": plan.get("enter", False), **({"enemiesM": plan["enemiesM"]} if "enemiesM" in plan else {}), "lines": lines}}
 
 
 def main():

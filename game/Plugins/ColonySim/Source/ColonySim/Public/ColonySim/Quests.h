@@ -410,6 +410,8 @@ public:
     bool storyDone(const std::string& kind) const;
     // The chapter under way; nullptr when there is none.
     const Quest* storyQuest() const;
+    // Which step that is, by its `id` (-1: none of that name); the one under way for an empty name (-1: all are done).
+    int stepNamed(const Quest& quest, const Def& def, const std::string& id) const;
     // The steps of a Story quest the player can see now: all of them, or up to the first unfinished one when they are in order.
     std::vector<StoryStepView> storySteps(const Quest& quest) const;
     // The place its current step is about; false when it has none (or it is not known yet).

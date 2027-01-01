@@ -7,6 +7,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
@@ -1680,7 +1681,7 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
 void RidingSystem::passenger(Entity pawn, Rider& r) {
     entt::registry& reg = things_.registry();
     const Aircraft& a = *aircraft_.find(r.craft);
-    if (a.rider != kNoEntity || reg.all_of<PlayerControl>(pawn) || !reg.all_of<Fighter>(pawn) || a.vx * a.vx + a.vy * a.vy > 4.0f ||
+    if (a.rider != kNoEntity || reg.any_of<PlayerControl, StoryPerson>(pawn) || !reg.all_of<Fighter>(pawn) || a.vx * a.vx + a.vy * a.vy > 4.0f ||
         reg.any_of<KnockedDown, Stunned>(pawn)) {
         return;
     }

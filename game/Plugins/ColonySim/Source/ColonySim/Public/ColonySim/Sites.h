@@ -305,6 +305,11 @@ private:
     void wake(Site& site);
     void sleep(Site& site);
     Entity makeGuard(const Site& site, const SiteGuard& guard, uint64_t seed);
+public:
+    // Somebody of that side who belongs to no site, armed and dressed as its guards are: at ease at that cell until they see or hear
+    // something, or after the player's people from the first (`atEase` false). kNoEntity when there is no room.
+    Entity postGuard(const std::string& faction, const std::string& kind, CellPos cell, uint64_t seed, bool atEase);
+private:
     void wakeCaptives(Site& site);
     void watchCaptives(Site& site, bool near);
     void watchItems(Site& site);

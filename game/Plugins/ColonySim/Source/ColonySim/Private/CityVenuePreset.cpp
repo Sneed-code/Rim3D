@@ -34,4 +34,44 @@ void dressPreset(VenueSite& s) {
     }
 }
 
+void raiseOverVenues(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed) {
+    for (const Venue& v : in.venues) {
+        const auto rule = rules.buildings.find(v.over);
+        if (v.type != "Preset" || rule == rules.buildings.end()) {
+            continue;
+        }
+        const Vec2 mid = Frame(v.x, v.y, v.yaw).at(0.0, v.overY);
+        Site site;
+        site.id = v.id + ".over";
+        site.rule = &rule->second;
+        site.x = mid.x;
+        site.y = mid.y;
+        site.yaw = v.yaw;
+        site.w = v.overWide;
+        site.d = v.overDeep;
+        site.storeys = v.overStoreys;
+        if (!rule->second.finishes.empty()) {
+            site.finish = rule->second.finishes.front();
+        }
+        std::vector<Site> one{site};
+        std::vector<Lot> none;
+        planStories(one, none, in, rules, packer, seed);
+        // Built on the ground, then lifted whole onto the roof. It is no house of its own: nothing at its foot could bring it down.
+        Output tower;
+        raiseBuilding(one.front(), tower, seed);
+        const float up = static_cast<float>(v.overZ);
+        for (auto& [name, list] : tower.pieces) {
+            std::vector<Instance>& all = out.pieces[name];
+            for (Instance& p : list) {
+                p.z += up;
+                all.push_back(p);
+            }
+        }
+        for (Light& l : tower.lights) {
+            l.z += up;
+            out.lights.push_back(std::move(l));
+        }
+    }
+}
+
 }  // namespace colony::district

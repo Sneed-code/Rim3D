@@ -1,7 +1,9 @@
-// The main story's seventh chapter, "the count of Thalassa" (docs/design/story.md "In the city"): the call, four ways past a queue of
-// eleven months, the Count, and what the city does about somebody who brings company.
+// The main story's seventh chapter, "the count of Thalassa" (docs/design/story.md "In the city"): the call, the Count, her mission (a tower,
+// one woman in it, the way back with her), and what the city does about somebody who brings company.
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Errands.h"
@@ -12,13 +14,18 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/TalkSight.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Water.h"
 #include "ColonySim/World.h"
 
 #include <doctest.h>
@@ -57,14 +64,16 @@ std::shared_ptr<const DefDatabase> thalassaDefs() {
 struct ThalassaGame {
     std::unique_ptr<Sim> sim;
 
-    explicit ThalassaGame(int generator = World::kHomeGenerator) {
+    explicit ThalassaGame(int generator = World::kHomeGenerator, bool joined = false) {
         SimSettings settings;
         settings.seed = 42;
-        settings.mapSize = 64;
+        settings.mapSize = joined ? 256 : 64;
         settings.flatMap = true;
         settings.scenario = "Crashlanded";
         settings.world.enabled = true;
         settings.world.generator = generator;
+        settings.world.joined = joined;
+        settings.flatMap = !joined;
         sim = std::make_unique<Sim>(settings, thalassaDefs());
         run(2);
         std::string error;
@@ -176,6 +185,7 @@ struct ThalassaGame {
         }
         reg.get<Position>(she).x = static_cast<float>(spot.x) + 0.5f;
         reg.get<Position>(she).y = static_cast<float>(spot.y) + 0.5f;
+        reg.get<Position>(she).level = spot.level;
         return true;
     }
     // Speaks to somebody the way the player does: F at them. False if it wasn't taken.
@@ -200,7 +210,7 @@ struct ThalassaGame {
         god(GodModeAction::Travel, std::to_string(tile(scene)));
         run(16);
     }
-    // To the counter of the petition hall, with the four ways before her.
+    // To the counter of the petition hall.
     void toTheCounter() {
         god(GodModeAction::SafeOn);
         hoursPass(10);
@@ -228,7 +238,7 @@ Entity thalassaFriend(Sim& map, Entity she) {
 
 }  // namespace
 
-TEST_CASE("thalassa: a night's rest, the call, and a registrar who has a queue of eleven months") {
+TEST_CASE("thalassa: a night's rest, the call, and a registrar who sends her on") {
     ThalassaGame game;
     THALASSA_NEED(game.begun);
     CHECK(game.step() == "wait");
@@ -250,8 +260,7 @@ TEST_CASE("thalassa: a night's rest, the call, and a registrar who has a queue o
     CHECK(game.step() == "clerk");
     Sim* const city = game.map("palatine");
     THALASSA_NEED(city != nullptr);
-    CHECK(city->city()->cast.size() >= 4);
-    for (const char* const key : {"hobday", "nan", "malpas", "count"}) {
+    for (const char* const key : {"hobday", "malpas", "count"}) {
         CAPTURE(key);
         const Entity who = ThalassaGame::person(*city, key);
         THALASSA_NEED(who != kNoEntity);
@@ -267,8 +276,8 @@ TEST_CASE("thalassa: a night's rest, the call, and a registrar who has a queue o
     CHECK(count.lastName == "Drummond");
 
     // Only who the step is about has anything to say, and F on them says so.
-    THALASSA_NEED(game.before("palatine", "nan"));
-    CHECK_FALSE(city->jobs().planHandsOn(ThalassaGame::her(*city), ThalassaGame::person(*city, "nan"), CellPos{}).ok());
+    THALASSA_NEED(game.before("palatine", "count"));
+    CHECK_FALSE(city->jobs().planHandsOn(ThalassaGame::her(*city), ThalassaGame::person(*city, "count"), CellPos{}).ok());
     Snapshot shown;
     city->writeSnapshot(shown);
     int waits = 0;
@@ -277,26 +286,19 @@ TEST_CASE("thalassa: a night's rest, the call, and a registrar who has a queue o
     }
     CHECK(waits == 1);
     CHECK(game.speak("palatine", "hobday"));
-    CHECK(game.step() == "choose");
+    CHECK(game.step() == "briefing");
     CHECK(game.log("Thalassa_Clerk"));
 
-    // The colony's snapshot has the question, and where it is asked.
+    // The colony's snapshot says where to go, and that it is hard and for one.
     game.sim->writeSnapshot(shown);
     const auto view = std::find_if(shown.quests.begin(), shown.quests.end(), [](const QuestView& q) { return q.kind == kSignature; });
     THALASSA_NEED(view != shown.quests.end());
-    CHECK(view->options.size() == 4);
-    CHECK(view->asksHere);
-    CHECK_FALSE(view->now.empty());
+    CHECK(view->partyMost == 1);
+    CHECK(view->effort >= 4);
+    CHECK(view->advice.find("level") != std::string::npos);
     CHECK(view->sitePlaced);
     CHECK(view->siteTile == game.tile("palatine"));
     CHECK_FALSE(view->siteHome);
-
-    // Nobody can hurt them, and she can't answer from the other end of the hall.
-    Entity she = ThalassaGame::her(*city);
-    city->things().registry().get<Position>(she) = Position{static_cast<float>(city->city()->arrival.x) + 0.5f, static_cast<float>(city->city()->arrival.y) + 0.5f, 0};
-    game.run(1);
-    game.quest("choose", "seal");
-    CHECK(game.step() == "choose");
 
     // A save in the middle of it, people and all.
     const SaveLoadResult loaded = loadSim(saveSim(*game.sim), thalassaDefs());
@@ -308,98 +310,371 @@ TEST_CASE("thalassa: a night's rest, the call, and a registrar who has a queue o
     CHECK(ThalassaGame::person(*again, "count") != kNoEntity);
 }
 
-TEST_CASE("thalassa: every way past the queue leads to the Count, and she gives away what she knows") {
-    for (const char* const way : {"wait", "bribe", "widow", "seal"}) {
-        CAPTURE(way);
-        ThalassaGame game;
-        THALASSA_NEED(game.begun);
-        std::vector<std::string> kept;  // what one can go back to
-        game.sim->setSaveKeeper([&](const Sim&, const std::string& text) { kept.push_back(text); });
-        game.toTheCounter();
-        THALASSA_NEED(game.step() == "clerk");
-        THALASSA_NEED(game.speak("palatine", "hobday"));
-        THALASSA_NEED(game.step() == "choose");
-        const std::string chosen = way;
-        game.run(12);  // she thinks it over: the game is kept meanwhile
-        if (chosen == "bribe") {
-            const int had = game.sim->trade().silverOnMap();
-            if (had >= 400) {  // spend it first: what one hasn't got can't be given
-                std::string error;
-                CHECK(game.sim->trade().paySilver(had - 399, error));
-            }
-            game.quest("choose", "bribe");
-            CHECK(game.step() == "choose");
-            const Entity more = game.sim->things().spawn("Silver", CellPos{20, 20, 0});
-            game.sim->things().registry().get<StackCount>(more).count = 300;
-            const int have = game.sim->trade().silverOnMap();
-            game.quest("choose", "bribe");
-            CHECK(game.sim->trade().silverOnMap() == have - 400);
-        } else {
-            game.quest("choose", way);
+namespace {
+
+// Everybody of the other side on that map.
+std::vector<Entity> thalassaFoes(Sim& map, bool onlyUp = true) {
+    std::vector<Entity> out;
+    const FactionId side = map.raids().factionId("Regency");
+    for (const auto [e, f] : map.things().registry().view<const Fighter>().each()) {
+        (void)f;
+        if (map.fighters().factionOf(e) == side && !(onlyUp && map.health().incapacitated(e))) {
+            out.push_back(e);
         }
-        game.run(11);
-        if (chosen == "wait") {
-            CHECK(game.step() == "bench");
-            game.hoursPass(12);
-            CHECK(game.step() == "called");
-            CHECK(game.speak("palatine", "hobday"));
-            CHECK(game.log("Thalassa_Waited"));
-        } else if (chosen == "widow") {
-            CHECK(game.step() == "nan");
-            CHECK(game.speak("palatine", "nan"));
-            CHECK(game.step() == "docks");
-            game.go("docks");
-            game.run(16);
-            CHECK(game.step() == "morgue");
-            CHECK(game.speak("docks", "skeel"));
-            CHECK(game.step() == "nanpaid");
-            game.go("palatine");
-            CHECK(game.speak("palatine", "nan"));
-            CHECK(game.log("Thalassa_NanPaid"));
-        }
-        CHECK(game.step() == "search");
-        // Only this way's own steps are in the list.
-        const auto steps = game.sim->quests().storySteps(*game.chapter());
-        CHECK(steps.size() < thalassaDefs()->find("Quests", kSignature)->count("steps"));
-        CHECK(game.speak("palatine", "malpas"));
-        CHECK(game.step() == "count");
-        CHECK(game.speak("palatine", "count"));
-        CHECK(game.step() == "answer");
-        game.before("palatine", "count");
-        game.quest("choose", "first");
-        game.run(11);
-        CHECK(game.log("Thalassa_First"));
-        CHECK_FALSE(game.log("Thalassa_Truth"));
-        CHECK(game.step() == "drink");
-        CHECK(game.speak("palatine", "count"));
-        CHECK(game.step() == "things");
-        const auto& items = game.sim->quests().state().items;
-        CHECK(std::any_of(items.begin(), items.end(), [](const auto& i) { return i.name == "TallySheet213"; }));
-        CHECK(game.speak("palatine", "malpas"));
-        CHECK(game.step() == "leave");
-        for (const char* const key : {"hobday", "malpas", "count"}) {
-            CAPTURE(key);
-            const Sim& city = *game.map("palatine");
-            CrowdPlace place;
-            CHECK(city.storyPlace(key, place));
-            CHECK(cellOf(city.things().registry().get<Position>(ThalassaGame::person(city, key))) == place.cell);
-        }
-        game.god(GodModeAction::Travel, std::to_string(game.sim->world()->startTile()));
-        game.run(16);
-        CHECK(game.step() == "done");
-        CHECK(game.chapter()->state == QuestState::Completed);
-        for (const char* const text : {"before you answer the registrar", "before you go in to the Count"}) {
-            CAPTURE(text);
-            CHECK(std::count(kept.begin(), kept.end(), std::string(text)) == 1);
-        }
-        // Every talk was a scene with the person themselves, and nobody left their place for it.
-        for (const char* const scene : {"Thalassa_Clerk", "Thalassa_Search", "Thalassa_Count_1", "Thalassa_First", "Thalassa_Count_2", "Thalassa_Leaving"}) {
-            CAPTURE(scene);
-            CHECK(game.played(scene));
-        }
-        CHECK(game.played("Thalassa_Morgue") == (chosen == "widow"));
-        CHECK(game.sim->trade().goodwill("Concord") == doctest::Approx(0.0f));
     }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+bool thalassaBare(const entt::registry& reg, Entity who) {
+    const Gear* const gear = reg.try_get<Gear>(who);
+    return gear == nullptr || (gear->apparel.empty() && gear->weapon == kNoEntity);
+}
+
+void thalassaClear(Sim& map) {
+    for (const Entity e : thalassaFoes(map, false)) {
+        map.raids().leaveMap(e);
+    }
+}
+
+void thalassaPut(Sim& map, Entity who, float x, float y, int level) {
+    Position& at = map.things().registry().get<Position>(who);
+    at.x = x;
+    at.y = y;
+    at.level = level;
+}
+
+}  // namespace
+
+TEST_CASE("thalassa: the Count's mission, from her desk to the tower and back") {
+    ThalassaGame game;
+    THALASSA_NEED(game.begun);
+    std::vector<std::string> kept;  // what one can go back to
+    game.sim->setSaveKeeper([&](const Sim&, const std::string& text) { kept.push_back(text); });
+    game.toTheCounter();
+    THALASSA_NEED(game.speak("palatine", "hobday"));
+    THALASSA_NEED(game.speak("palatine", "count"));
+    THALASSA_NEED(game.step() == "tower");
+    CHECK(game.played("Thalassa_Briefing"));
+
+    // The tower: real storeys with armed people on each, at ease; the woman on the top one; the car at the kerb.
+    game.go("lanterns");
+    game.run(40);
+    THALASSA_NEED(game.step() == "find");
+    Sim* const tower = game.map("lanterns");
+    THALASSA_NEED(tower != nullptr);
+    entt::registry& reg = tower->things().registry();
+    int on[4] = {0, 0, 0, 0};
+    for (const Entity e : thalassaFoes(*tower)) {
+        const int level = reg.get<Position>(e).level;
+        THALASSA_NEED(level >= 0);
+        THALASSA_NEED(level < 4);
+        ++on[level];
+        CHECK(reg.get<Gear>(e).weapon != kNoEntity);
+    }
+    for (const int n : on) {
+        CHECK(n >= 5);
+    }
+    const Entity wren = ThalassaGame::person(*tower, "wren");
+    THALASSA_NEED(wren != kNoEntity);
+    CHECK(reg.get<Position>(wren).level == 3);
+    CHECK(reg.get<Gear>(wren).apparel.size() == 3);
+    CHECK(tower->mapRules().regions().canReach(tower->city()->arrival, cellOf(reg.get<Position>(wren))));
+    uint32_t car = 0;
+    for (const Aircraft& a : tower->aircraft().all()) {
+        car = a.defName.empty() && thalassaDefs()->get(a.def).defName() == "Vehicle_Getaway" ? a.id : car;
+    }
+    THALASSA_NEED(car != 0);
+    game.run(300);
+    CHECK_FALSE(tower->health().incapacitated(wren));  // her own people leave her be
+    CHECK(thalassaFoes(*tower).size() == static_cast<size_t>(on[0] + on[1] + on[2] + on[3]));
+
+    // No word with her while a guard stands in the room.
+    Entity she = ThalassaGame::her(*tower);
+    THALASSA_NEED(she != kNoEntity);
+    const Position hers = reg.get<Position>(wren);
+    CHECK(game.before("lanterns", "wren"));
+    const Entity guard = thalassaFoes(*tower).front();
+    thalassaPut(*tower, guard, hers.x - 1.0f, hers.y + 1.0f, 3);
+    CHECK_FALSE(tower->jobs().planHandsOn(she, wren, CellPos{}).ok());
+    thalassaClear(*tower);
+    THALASSA_NEED(game.speak("lanterns", "wren"));
+    CHECK(game.played("Thalassa_Wren"));
+    THALASSA_NEED(game.step() == "seize");
+
+    // Tied and searched: her clothes are the player's, and she lies there awake.
+    const size_t had = reg.get_or_emplace<Gear>(she).inventory.size();
+    THALASSA_NEED(game.speak("lanterns", "wren"));
+    game.run(30);
+    CHECK(game.step() == "carry");
+    THALASSA_NEED(reg.valid(wren));
+    CHECK(thalassaBare(reg, wren));
+    CHECK(reg.get<Gear>(she).inventory.size() == had + 3);
+    CHECK(tower->health().incapacitated(wren));
+    CHECK_FALSE(reg.get<Health>(wren).dead);
+
+    // On her back, and nobody comes at once; then they do, and after the player.
+    thalassaPut(*tower, she, hers.x + 0.8f, hers.y, 3);
+    tower->submit(CarryPawnCommand{she, wren, false});
+    game.run(60);
+    CHECK(tower->pawnCarrier().carrying(she) == wren);
+    CHECK(thalassaFoes(*tower).empty());
+    {  // the game can be saved with her on it
+        const SaveLoadResult loaded = loadSim(saveSim(*game.sim), thalassaDefs());
+        INFO(loaded.error);
+        THALASSA_NEED(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == game.sim->stateHash());
+    }
+    game.run(450);
+    const std::vector<Entity> first = thalassaFoes(*tower);
+    CHECK(first.size() >= 3);
+    const auto nearest = [&] {
+        float least = 1.0e9f;
+        const Position at = reg.get<Position>(she);
+        for (const Entity e : thalassaFoes(*tower)) {
+            least = std::min(least, std::hypot(reg.get<Position>(e).x - at.x, reg.get<Position>(e).y - at.y));
+        }
+        return least;
+    };
+    const float far = nearest();
+    CHECK(far > 20.0f);
+    int top = 0;
+    for (int i = 0; i < 90 && top < 2; ++i) {  // in at the door and up every stair
+        game.run(30);
+        for (const Entity e : thalassaFoes(*tower)) {
+            top = std::max(top, reg.get<Position>(e).level);
+        }
+    }
+    CHECK(top >= 2);
+    thalassaClear(*tower);
+
+    // Down in the street: into the car with her, then the wheel.
+    const Aircraft* truck = tower->aircraft().find(car);
+    THALASSA_NEED(truck != nullptr);
+    thalassaPut(*tower, she, truck->x + 2.6f, truck->y, 0);
+    game.run(2);
+    RideCommand ride;
+    ride.pawn = she;
+    ride.craft = car;
+    tower->submit(ride);
+    game.run(60);
+    THALASSA_NEED(reg.all_of<Rider>(wren));
+    CHECK(reg.get<Rider>(wren).seat == 1);
+    CHECK_FALSE(tower->health().incapacitated(wren));
+    CHECK(game.step() == "drive");
+    THALASSA_NEED(reg.all_of<Rider>(she));
+    CHECK(reg.get<Rider>(she).seat == 0);
+
+    // They come after her on wheels.
+    game.run(900);
+    int drivers = 0;
+    for (const auto [e, r] : reg.view<const Rider>().each()) {
+        drivers += r.craft != car && r.seat == 0 && tower->fighters().factionOf(e) == tower->raids().factionId("Regency") ? 1 : 0;
+    }
+    CHECK(drivers >= 1);  // one may have driven into something by now
+    CHECK(thalassaFoes(*tower).size() >= 2);
+    const float began = nearest();
+    game.run(600);
+    CHECK((nearest() < began || nearest() < 40.0f));
+    CHECK(reg.all_of<Rider>(wren));  // she stays where she was put
+    // Thrown out of it she lies tied again.
+    tower->riding().throwOff(wren);
+    game.run(20);
+    CHECK(tower->health().incapacitated(wren));
+
+    // This test's world has no road from tile to tile: the rest is in the test of the whole drive.
+    game.go("palatine");
+    game.run(200);
+    CHECK(game.played("Thalassa_Verdict"));
+    CHECK(game.step() == "done");
+    CHECK(game.chapter()->state == QuestState::Completed);
+    Sim* const city = game.map("palatine");
+    THALASSA_NEED(city != nullptr);
+    const Entity captive = ThalassaGame::person(*city, "captive");
+    THALASSA_NEED(captive != kNoEntity);
+    CHECK(thalassaBare(city->things().registry(), captive));
+    CHECK(city->things().registry().get<Colonist>(captive).lastName == "Kessock");
+    CHECK_FALSE(city->health().incapacitated(captive));
+    she = ThalassaGame::her(*city);
+    int punk = 0;
+    for (const Entity item : city->things().registry().get<Gear>(she).inventory) {
+        punk += thalassaDefs()->get(city->things().registry().get<Thing>(item).def).defName().rfind("Apparel_Punk", 0) == 0 ? 1 : 0;
+    }
+    CHECK(punk == 3);  // hers to keep
+    for (const char* const text : {"before the tower", "after the capture", "before the chase"}) {
+        CAPTURE(text);
+        CHECK(std::count(kept.begin(), kept.end(), std::string(text)) == 1);
+    }
+}
+
+namespace {
+
+// The tiles from one to the other, each beside the last.
+std::vector<int> thalassaWay(const World& world, int from, int to) {
+    std::vector<std::pair<int, int>> seen{{from, -1}};  // tile, where in this list it was come to from
+    for (size_t i = 0; i < seen.size() && i < 4000; ++i) {
+        if (seen[i].first == to) {
+            std::vector<int> way;
+            for (int k = static_cast<int>(i); k >= 0; k = seen[static_cast<size_t>(k)].second) {
+                way.insert(way.begin(), seen[static_cast<size_t>(k)].first);
+            }
+            return way;
+        }
+        for (int dir = 0; dir < 8; ++dir) {
+            const int next = world.neighbour(seen[i].first, dir);
+            if (World::kNeighbourDx[dir] * World::kNeighbourDy[dir] == 0 && next >= 0 && std::none_of(seen.begin(), seen.end(), [&](const auto& s) { return s.first == next; })) {
+                seen.emplace_back(next, static_cast<int>(i));
+            }
+        }
+    }
+    return {};
+}
+
+bool thalassaLane(const Map& map, float x, float y, int dx, int dy, int from, int to) {
+    for (int a = from; a <= to; ++a) {
+        if (!swimmerFitsAt(map, x + static_cast<float>(dx * a), y + static_cast<float>(dy * a), 1.3f, 0)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void thalassaSet(Sim& map, uint32_t car, float x, float y, float yaw) {
+    Aircraft* const a = const_cast<Aircraft*>(map.aircraft().find(car));
+    a->x = x;
+    a->y = y;
+    a->z = map.map().heightAt(x, y);
+    a->yaw = yaw;
+    a->vx = a->vy = a->vz = 0.0f;
+}
+
+// Sets the car she drives down before the line to the next tile, where the way is clear on both sides, and drives it over.
+bool thalassaDriveOver(ThalassaGame& game, int from, int to) {
+    Sim* const here = game.sim->otherMap(from);
+    int ax = 0, ay = 0, bx = 0, by = 0, size = 0, side = 0;
+    if (here == nullptr || !game.sim->tilePlace(from, ax, ay, size) || !game.sim->tilePlace(to, bx, by, side)) {
+        return false;
+    }
+    const Entity she = ThalassaGame::her(*here);
+    const Aircraft* const ridden = she != kNoEntity ? here->aircraft().ridden(she) : nullptr;
+    if (ridden == nullptr) {
+        return false;
+    }
+    const uint32_t car = ridden->id;
+    const int dx = bx >= ax + size ? 1 : (bx + side <= ax ? -1 : 0);
+    const int dy = dx != 0 ? 0 : (by >= ay + size ? 1 : -1);
+    const int low = dx != 0 ? std::max(ay, by) - ay : std::max(ax, bx) - ax;
+    const int high = dx != 0 ? std::min(ay + size, by + side) - ay : std::min(ax + size, bx + side) - ax;
+    for (int k = low + 20; k < high - 20; ++k) {
+        const float edge = dx > 0 || dy > 0 ? static_cast<float>(size) : 0.0f;
+        const float x = dx != 0 ? edge : static_cast<float>(k) + 0.5f;
+        const float y = dx != 0 ? static_cast<float>(k) + 0.5f : edge;
+        if (!thalassaLane(here->map(), x, y, dx, dy, -18, -2)) {
+            continue;
+        }
+        thalassaSet(*here, car, x - 16.0f * static_cast<float>(dx), y - 16.0f * static_cast<float>(dy), std::atan2(static_cast<float>(dy), static_cast<float>(dx)));
+        for (int i = 0; i < 60 && game.sim->otherMap(to) == nullptr; ++i) {
+            game.run(1);
+        }
+        const Sim* const there = game.sim->otherMap(to);
+        if (there == nullptr || !thalassaLane(there->map(), x + static_cast<float>(ax - bx), y + static_cast<float>(ay - by), dx, dy, 2, 18)) {
+            continue;
+        }
+        for (int i = 0; i < 300; ++i) {
+            PilotCommand p;
+            p.pawn = she;
+            p.fx = static_cast<float>(dx) * 0.8f;
+            p.fy = static_cast<float>(dy) * 0.8f;
+            here->submit(p);
+            game.run(1);
+            if (ThalassaGame::her(*there) != kNoEntity) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("thalassa: the drive back through the joined city, hunted, and the Count's door") {
+    ThalassaGame game(World::kHomeGenerator, true);
+    THALASSA_NEED(game.begun);
+    game.god(GodModeAction::SafeOn);
+    for (int i = 0; i < 12 && game.step() != "tower"; ++i) {
+        game.quest("advanceStep");
+    }
+    THALASSA_NEED(game.step() == "tower");
+    game.go("lanterns");
+    game.run(40);
+    THALASSA_NEED(game.step() == "find");
+    Sim* const tower = game.map("lanterns");
+    THALASSA_NEED(tower != nullptr);
+    thalassaClear(*tower);
+    THALASSA_NEED(game.speak("lanterns", "wren"));
+    THALASSA_NEED(game.speak("lanterns", "wren"));
+    game.run(30);
+    THALASSA_NEED(game.step() == "carry");
+    entt::registry& reg = tower->things().registry();
+    const Entity she = ThalassaGame::her(*tower);
+    const Entity wren = ThalassaGame::person(*tower, "wren");
+    uint32_t car = 0;
+    for (const Aircraft& a : tower->aircraft().all()) {
+        car = thalassaDefs()->get(a.def).defName() == "Vehicle_Getaway" ? a.id : car;
+    }
+    THALASSA_NEED(car != 0);
+    reg.get<Position>(she) = reg.get<Position>(wren);
+    tower->submit(CarryPawnCommand{she, wren, false});
+    game.run(60);
+    THALASSA_NEED(tower->pawnCarrier().carrying(she) == wren);
+    thalassaPut(*tower, she, tower->aircraft().find(car)->x + 2.6f, tower->aircraft().find(car)->y, 0);
+    game.run(2);
+    RideCommand ride;
+    ride.pawn = she;
+    ride.craft = car;
+    tower->submit(ride);
+    game.run(60);
+    THALASSA_NEED(game.step() == "drive");
+    THALASSA_NEED(tower->aircraft().ridden(she) != nullptr);
+
+    // From tile to tile, she and her prisoner in the one car, and somebody after them on the way.
+    const std::vector<int> way = thalassaWay(*game.sim->world(), game.tile("lanterns"), game.tile("palatine"));
+    THALASSA_NEED(way.size() >= 2);
+    int hunted = 0;
+    for (size_t i = 1; i < way.size(); ++i) {
+        CAPTURE(i);
+        game.run(i == 1 ? 260 : i == 2 ? 120 : 20);
+        Sim* const last = game.sim->otherMap(way[i - 1]);
+        THALASSA_NEED(last != nullptr);
+        for (const auto [e, r] : last->things().registry().view<const Rider>().each()) {
+            hunted += r.craft != 0 && r.seat == 0 && last->fighters().factionOf(e) == last->raids().factionId("Regency") ? 1 : 0;
+        }
+        THALASSA_NEED(thalassaDriveOver(game, way[i - 1], way[i]));
+        const Sim& next = *game.sim->otherMap(way[i]);
+        const Entity with = ThalassaGame::person(next, "wren");
+        THALASSA_NEED(with != kNoEntity);
+        CHECK(next.things().registry().all_of<Rider>(with));
+        CHECK_FALSE(next.health().incapacitated(with));
+        CHECK(next.things().registry().get<StoryPerson>(with).bound);
+    }
+    CHECK(hunted >= 1);
+    CHECK(game.step() == "drive");  // over the line isn't at the door
+
+    // At the Count's door: nothing while it still rolls up out of reach, then the scene in the street and the one inside.
+    Sim* const city = game.map("palatine");
+    CellPos kerb;
+    THALASSA_NEED(city->storyKerb("malpas", kerb));
+    const Entity home = ThalassaGame::her(*city);
+    thalassaSet(*city, city->aircraft().ridden(home)->id, static_cast<float>(kerb.x) + 0.5f, static_cast<float>(kerb.y) + 0.5f, 0.0f);
+    game.run(40);
+    CHECK(game.played("Thalassa_Arrival"));
+    CHECK(game.step() == "verdict");
+    CHECK(thalassaFoes(*city).empty());
+    game.run(200);
+    CHECK(game.played("Thalassa_Verdict"));
+    CHECK(game.step() == "done");
+    CHECK(game.chapter()->state == QuestState::Completed);
 }
 
 TEST_CASE("thalassa: who comes with company is told, then shot at, and only the dead cost anything") {
@@ -476,7 +751,7 @@ TEST_CASE("thalassa: who comes with company is told, then shot at, and only the 
     CHECK_FALSE(city->trade().hostile("Concord"));
     CHECK(game.log("Thalassa_Peace"));
     CHECK(game.speak("palatine", "hobday"));
-    CHECK(game.step() == "choose");
+    CHECK(game.step() == "briefing");
 }
 
 TEST_CASE("thalassa: only the chapter minds company, and a world without the city has no such chapter") {
