@@ -45,6 +45,33 @@ struct TalkMood {
     std::vector<std::string> gestures;
 };
 
+// One way of filming a moment, and the moment it is for (docs/design/scenes.md "Camera techniques"). Rules/TalkScenes
+// `techniques`: the first in the list that fits the line, and that has a clear view all along its move, is used.
+struct TalkTechnique {
+    std::string name;
+    bool listener = false;             // it shows whoever listens, as the line ends; else whoever speaks
+    std::vector<std::string> moods;    // the line's mood is one of these; empty: any
+    std::vector<std::string> answers;  // and the listener's
+    std::vector<std::string> when;     // and all of these: last, turn, again, peak, question, toyou
+    bool voice = false;                // also for a voice that isn't there: the one who hears it is shown
+    std::string shot;                  // over, medium, close, two, wide; empty: whichever it would have been
+    float tight = 1.0f;                // less than 1: the face fills more of the picture
+    float push = 0.0f;                 // share of the way to them the camera goes; less than 0: away from them
+    float rise = 0.0f;                 // over the eyes (less than 0: under them), as a share of how far off the camera is
+    float roll = 0.0f;                 // degrees the picture leans, in the end
+    float shake = 0.25f;               // 1: a camera held in the hand
+    float lead = 1.0f;                 // room before the face, times the usual; less than 0: behind it
+    float lens = 0.0f;                 // mm, at least
+    float lensMost = 300.0f;           // and at most: short and near makes them loom
+    float fstop = 0.0f;                // 0: as usual for the shot
+    bool stretch = false;              // the lens goes against the move: the face stays as big, the place behind it grows or shrinks
+    float seconds = 0.0f;              // how long the listener is shown
+    float early = 0.0f;                // of those, before the line is over
+    float hold = 0.0f;                 // more quiet after the line
+    int gap = 3;                       // not again for so many shots
+    int most = 0;                      // times in one talk; 0: any
+};
+
 // Rules/TalkScenes. Ours (RimWorld has no such scenes).
 struct TalkRules {
     float lettersPerSecond = 15.0f;
@@ -64,7 +91,10 @@ struct TalkRules {
     float bodyClearM = 0.28f;       // and from the lens to anybody's skin
     float blockedShare = 0.3f;      // this much of the picture may be something in front
     float moveMaxM = 7.0f;          // as far as people are moved for a clear view
+    float cutMinSeconds = 2.5f;     // a picture stays at least this long before the same person is shown another way
+    float moveSpeed = 0.2f ;        // metres a second, the fastest a technique moves the camera
     std::vector<TalkMood> moods;
+    std::vector<TalkTechnique> techniques;
 
     COLONY_API const TalkMood& mood(const std::string& name) const;  // plain for one it doesn't know
 };
@@ -102,6 +132,7 @@ struct TalkPlan {
     int unsure = 0;                  // shots for which no clear view was found
     float cost = 0.0f;
     std::vector<std::string> notes;  // which, and why
+    std::vector<std::string> used;   // techniques, in turn
 };
 
 COLONY_API bool hasTalk(const Def& def);

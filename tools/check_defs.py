@@ -845,6 +845,9 @@ def inherited(kind_defs, name, field):
 
 
 TALK_SHOTS = {"over", "close", "medium", "two", "wide", "listener"}
+TALK_WHEN = {"last", "turn", "again", "peak", "question", "toyou"}
+TALK_TECHNIQUE = {"name", "look", "use", "listener", "moods", "answers", "when", "voice", "shot", "tight", "push", "rise", "roll", "shake", "lead", "lens",
+                  "lensMost", "fstop", "stretch", "seconds", "early", "hold", "gap", "most"}
 
 
 def check_talks(defs_by_kind):
@@ -852,13 +855,24 @@ def check_talks(defs_by_kind):
 
     The same as talkProblems() in TalkScene.cpp, so that whoever writes a talk hears of it without building the game."""
     problems = []
-    moods = set(defs_by_kind.get("Rules", {}).get("TalkScenes", (None, {}))[1].get("moods", {}))
+    rules_path, rules = defs_by_kind.get("Rules", {}).get("TalkScenes", (None, {}))
+    moods = set(rules.get("moods", {}))
+    techniques = rules.get("techniques", [])
+    for technique in techniques:  # a word nobody knows would only mean that it is never used
+        wrong = set(technique) - TALK_TECHNIQUE
+        wrong |= (set(technique.get("moods", [])) | set(technique.get("answers", []))) - moods
+        wrong |= set(technique.get("when", [])) - TALK_WHEN
+        wrong |= {technique.get("shot", "over")} - (TALK_SHOTS - {"listener"})
+        if not technique.get("name") or technique["name"] in TALK_SHOTS:
+            wrong.add("its name")
+        if wrong:
+            problems.append(f"{rules_path}: camera technique '{technique.get('name')}' has what there isn't: {', '.join(sorted(wrong))}")
     for path, scene in defs_by_kind.get("Scenes", {}).values():
         talk = scene.get("talk")
         if talk is None:
             continue
         people = talk.get("people", [])
-        shots = TALK_SHOTS | {shot.get("name") for shot in scene.get("shots", [])}
+        shots = TALK_SHOTS | {t.get("name") for t in techniques} | {shot.get("name") for shot in scene.get("shots", [])}
 
         def tell(what, path=path, name=scene.get("defName")):
             problems.append(f"{path}: Scenes '{name}' {what}")
@@ -883,7 +897,7 @@ def check_talks(defs_by_kind):
                 if key in line and line[key] not in moods:
                     tell(f"{said}: {key} '{line[key]}' is not one of Rules/TalkScenes moods")
             if "shot" in line and line["shot"] not in shots:
-                tell(f"{said}: shot '{line['shot']}' is not one of {', '.join(sorted(TALK_SHOTS))} or the scene's own")
+                tell(f"{said}: shot '{line['shot']}' is not one of {', '.join(sorted(TALK_SHOTS))}, a camera technique or the scene's own")
             if line.get("seconds", 0) > 0 and len(text) > line["seconds"] * 19:
                 tell(f"{said} is too long to read in {line['seconds']} s")
     return problems

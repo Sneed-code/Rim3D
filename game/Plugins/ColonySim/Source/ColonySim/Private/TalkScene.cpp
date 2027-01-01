@@ -15,6 +15,7 @@ namespace {
 constexpr float kTalkFilmWide = 36.0f;    // mm
 constexpr float kTalkHeadShare = 0.13f;   // a head's height, of the body's
 constexpr float kTalkFail = 1000.0f;      // a shot that can't be used costs at least this much
+constexpr float kTalkGoodView = 6.0f;     // a technique is only for where there is a good view for it: no dearer than this
 
 // ---- Vectors ---------------------------------------------------------------------------------------
 
@@ -131,6 +132,7 @@ struct TalkCamera {
     FilmVec look;
     FilmVec lookTo;
     float lens = 50.0f;
+    float lensTo = 0.0f;  // 0: the same
     float cost = kTalkFail * 10.0f;
     bool ok = false;
 };
@@ -142,8 +144,8 @@ public:
         : bodies_(bodies), sight_(sight), rules_(rules), shapes_(talkShapes(bodies)), high_(kTalkFilmWide / std::max(1.0f, aspect)) {}
 
     // The best camera for a shot of `who` with `other` (-1: nobody), which looks at `gaze`.
-    TalkCamera find(TalkShot shot, int who, int other, const FilmVec* entry = nullptr) {
-        const std::tuple<int, int, int, bool> key{static_cast<int>(shot), who, other, entry != nullptr};
+    TalkCamera find(TalkShot shot, int who, int other, const FilmVec* entry = nullptr, int technique = -1) {
+        const std::tuple<int, int, int, bool, int> key{static_cast<int>(shot), who, other, entry != nullptr, technique};
         const auto known = found_.find(key);
         if (known != found_.end()) {
             return known->second;
@@ -166,7 +168,7 @@ public:
             }
             setSide(who, other, side);
         }
-        best = search(shot, who, other, entry);
+        best = search(shot, who, other, entry, technique < 0 ? nullptr : &rules_.techniques[static_cast<size_t>(technique)]);
         found_[key] = best;
         return best;
     }
@@ -191,7 +193,7 @@ private:
     }
 
     // What is wrong with a camera there, looking there: from kTalkFail on it can't be used.
-    float judge(TalkShot shot, const FilmVec& at, const FilmVec& look, float lens, int who, int other, const FilmVec* entry, bool grid) const {
+    float judge(TalkShot shot, const FilmVec& at, const FilmVec& look, float lens, int who, int other, const FilmVec* entry, bool grid, float roll = 0.0f) const {
         if (sight_.blocked(at, rules_.cameraClearM)) {
             return kTalkFail * 3.0f;
         }
@@ -203,8 +205,14 @@ private:
             }
         }
         const FilmVec ahead = talkUnit(look - at);
-        const FilmVec right = talkUnit(FilmVec{ahead.y, -ahead.x, 0.0f});
-        const FilmVec up{right.y * ahead.z - right.z * ahead.y, right.z * ahead.x - right.x * ahead.z, right.x * ahead.y - right.y * ahead.x};
+        const FilmVec level = talkUnit(FilmVec{ahead.y, -ahead.x, 0.0f});
+        const FilmVec upright{level.y * ahead.z - level.z * ahead.y, level.z * ahead.x - level.x * ahead.z, level.x * ahead.y - level.y * ahead.x};
+        // The picture leans only a little: the first terms of the sine and cosine do.
+        const float lean = roll * 0.0174532925f;
+        const float leanSin = lean - lean * lean * lean / 6.0f;
+        const float leanCos = 1.0f - lean * lean * 0.5f;
+        const FilmVec right = level * leanCos + upright * leanSin;
+        const FilmVec up = upright * leanCos - level * leanSin;
         const float wideTan = 0.5f * kTalkFilmWide / lens;
         const float highTan = 0.5f * high_ / lens;
         const auto framed = [&](const FilmVec& p, float edge) {
@@ -296,20 +304,45 @@ private:
         return cost + share * 12.0f + bodies * 3.0f;
     }
 
-    void consider(TalkShot shot, const TalkCamera& tried, int who, int other, const FilmVec* entry, TalkCamera& best) const {
+    void consider(TalkShot shot, const TalkCamera& tried, int who, int other, const FilmVec* entry, TalkCamera& best, const TalkTechnique* how = nullptr) const {
         const float own = tried.cost;
         if (own >= best.cost) {
             return;
         }
-        float spoilt = judge(shot, tried.at, tried.look, tried.lens, who, other, entry, true);
+        const float roll = how != nullptr ? how->roll : 0.0f;
+        float spoilt = judge(shot, tried.at, tried.look, tried.lens, who, other, entry, true, roll);
         TalkCamera one = tried;
         if (spoilt < kTalkFail) {
-            // The far end of its move too, and the middle; else it stands still.
-            const FilmVec midAt = talkMix(one.at, one.to, 0.5f);
-            const FilmVec midLook = talkMix(one.look, one.lookTo, 0.5f);
-            if (judge(shot, one.to, one.lookTo, one.lens, who, other, nullptr, true) >= kTalkFail || judge(shot, midAt, midLook, one.lens, who, other, nullptr, false) >= kTalkFail) {
+            // The far end of its move too, and every 25 cm of the way; else half the move, else it stands still.
+            const auto wayClear = [&](const TalkCamera& c) {
+                const float end = c.lensTo > 0.0f ? c.lensTo : c.lens;
+                if (judge(shot, c.to, c.lookTo, end, who, other, nullptr, true, roll) >= kTalkFail) {
+                    return false;
+                }
+                const int steps = std::max(2, static_cast<int>(talkLength(c.to - c.at) / 0.25f) + 1);
+                for (int i = 1; i < steps; ++i) {
+                    const float t = static_cast<float>(i) / static_cast<float>(steps);
+                    if (judge(shot, talkMix(c.at, c.to, t), talkMix(c.look, c.lookTo, t), c.lens + (end - c.lens) * t, who, other, nullptr, false, roll) >= kTalkFail) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            bool moves = wayClear(one);
+            if (!moves && how != nullptr && how->push != 0.0f) {
+                one.to = talkMix(one.at, one.to, 0.5f);
+                one.lookTo = talkMix(one.look, one.lookTo, 0.5f);
+                one.lensTo = one.lensTo > 0.0f ? 0.5f * (one.lens + one.lensTo) : 0.0f;
+                spoilt += 0.3f;
+                moves = wayClear(one);
+                if (!moves && std::fabs(how->push) > 0.1f) {
+                    return;  // the move is what it is for
+                }
+            }
+            if (!moves) {
                 one.to = one.at;
                 one.lookTo = one.look;
+                one.lensTo = 0.0f;
                 spoilt += 0.3f;
             }
         }
@@ -320,16 +353,26 @@ private:
         }
     }
 
-    TalkCamera search(TalkShot shot, int who, int other, const FilmVec* entry) const {
+    TalkCamera search(TalkShot shot, int who, int other, const FilmVec* entry, const TalkTechnique* how = nullptr) const {
         TalkCamera best;
+        if (how != nullptr) {
+            best.cost = kTalkGoodView;
+        }
+        const float tight = how != nullptr ? how->tight : 1.0f;
+        const float lead = how != nullptr ? how->lead : 1.0f;
+        const float lensLeast = how != nullptr ? how->lens : 0.0f;
+        const float lensMost = how != nullptr ? how->lensMost : 300.0f;
+        const float rise = how != nullptr ? how->rise : 0.0f;
         const TalkBody& a = body(who);
         const float side = sideOf(who, other);
         const float head = headOf(a);
         const FilmVec gaze = gazeOf(who, other);
         const FilmVec across{-gaze.y * side, gaze.x * side, 0.0f};
-        const auto pushed = [](TalkCamera& c, float share) {
+        const auto pushed = [&](TalkCamera& c, float usual) {
+            const float share = how != nullptr && how->push != 0.0f ? how->push : usual;
             c.to = c.at + (c.look - c.at) * share;
             c.lookTo = c.look;
+            c.lensTo = how != nullptr && how->stretch ? std::clamp(c.lens * (1.0f - share), 18.0f, 135.0f) : 0.0f;
         };
         if (shot == TalkShot::Over) {
             if (other < 0) {
@@ -351,16 +394,16 @@ private:
                                 continue;
                             }
                             const float wide = (o.girth - 1.0f) * 0.12f * size;
-                            c.at = o.face + gaze * (kBack[i] * size) + across * (kOff[j] * size + wide) + FilmVec{0.0f, 0.0f, kUp[k] * size};
+                            c.at = o.face + gaze * (kBack[i] * size) + across * (kOff[j] * size + wide) + FilmVec{0.0f, 0.0f, kUp[k] * size + rise * talkLength(a.face - o.face)};
                             const float far = talkLength(a.face - c.at);
-                            const float want = far * high_ / (kHeads[h] * head);
+                            const float want = far * high_ / (kHeads[h] * tight * head);
                             c.lens = std::clamp(want, 26.0f, 85.0f);
                             c.cost += std::fabs(want - c.lens) * 0.02f;
                             // The face a third in from the side it looks away from, and above the middle.
                             const float tall = far * high_ / c.lens;
                             c.look = a.face - across * (tall * 0.16f) + FilmVec{0.0f, 0.0f, -0.1f * tall};
                             pushed(c, 0.03f);
-                            consider(shot, c, who, other, entry, best);
+                            consider(shot, c, who, other, entry, best, how);
                         }
                     }
                 }
@@ -368,7 +411,7 @@ private:
             return best;
         }
         if (shot == TalkShot::Close || shot == TalkShot::Medium) {
-            const float heads = shot == TalkShot::Close ? 2.1f : 4.2f;
+            const float heads = (shot == TalkShot::Close ? 2.1f : 4.2f) * tight;
             static constexpr int kAngles[] = {30, 40, 20, 50, 60, 10, 70};
             static constexpr float kLenses[] = {65.0f, 50.0f, 85.0f, 40.0f, 32.0f};
             static constexpr float kUp[] = {0.02f, 0.18f, -0.12f, 0.4f, -0.3f};
@@ -382,14 +425,14 @@ private:
                             if (c.cost >= best.cost) {
                                 continue;
                             }
-                            c.lens = kLenses[j];
+                            c.lens = std::min(std::max(kLenses[j], lensLeast), lensMost);
                             const float tall = heads * head;
                             const float far = tall * c.lens / high_;
                             const FilmVec way = talkTurn(gaze, kAngles[i], crossed ? -side : side);
-                            c.at = a.face + way * far + FilmVec{0.0f, 0.0f, kUp[k] * a.height / 1.8f};
-                            c.look = a.face + gaze * (tall * 0.14f) + FilmVec{0.0f, 0.0f, (shot == TalkShot::Close ? -0.06f : -0.2f) * tall};
+                            c.at = a.face + way * far + FilmVec{0.0f, 0.0f, kUp[k] * a.height / 1.8f + rise * far};
+                            c.look = a.face + gaze * (tall * 0.14f * lead) + FilmVec{0.0f, 0.0f, (shot == TalkShot::Close ? -0.06f : -0.2f) * tall};
                             pushed(c, shot == TalkShot::Close ? 0.07f : 0.05f);
-                            consider(shot, c, who, other, entry, best);
+                            consider(shot, c, who, other, entry, best, how);
                         }
                     }
                 }
@@ -438,7 +481,7 @@ private:
                                 }
                                 c.at = FilmVec{middle.x + way.x * far, middle.y + way.y * far, middle.z + kUp[k]};
                                 pushed(c, wide ? 0.14f : 0.05f);
-                                consider(shot, c, who, other, entry, best);
+                                consider(shot, c, who, other, entry, best, how);
                             }
                         }
                     }
@@ -466,7 +509,7 @@ private:
                         c.at = a.face + way * (tall * c.lens / high_) + FilmVec{0.0f, 0.0f, kUp[k] * a.height / 1.8f};
                         c.look = a.face + FilmVec{0.0f, 0.0f, -0.12f * tall};
                         pushed(c, 0.03f);
-                        consider(shot, c, who, other, entry, best);
+                        consider(shot, c, who, other, entry, best, how);
                     }
                 }
             }
@@ -480,7 +523,7 @@ private:
     std::vector<TalkShape> shapes_;
     float high_ = 15.06f;  // the film's height between the black bars, mm
     std::map<std::pair<int, int>, float> sides_;
-    std::map<std::tuple<int, int, int, bool>, TalkCamera> found_;
+    std::map<std::tuple<int, int, int, bool, int>, TalkCamera> found_;
 };
 
 int talkIndex(const std::vector<TalkBody>& bodies, const std::string& key) {
@@ -513,6 +556,74 @@ bool talkForced(const std::string& name, TalkShot& shot) {
         }
     }
     return false;
+}
+
+int talkTechnique(const TalkRules& rules, const std::string& name) {
+    for (size_t i = 0; !name.empty() && i < rules.techniques.size(); ++i) {
+        if (rules.techniques[i].name == name) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+// What a line is in its talk, for the techniques: the words of their `when`.
+struct TalkMoment {
+    bool last = false;      // nobody says anything after it
+    bool turn = false;      // whoever says it said the one before in another mood
+    bool peak = false;      // the strongest line of the talk
+    bool question = false;
+    bool toYou = false;     // said to the player's character, who answers only with her face
+    std::string mood;       // never empty
+    std::string before;     // the mood of the line before it, of somebody who stands there
+};
+
+bool talkListed(const std::vector<std::string>& list, const std::string& word) { return std::find(list.begin(), list.end(), word) != list.end(); }
+
+std::vector<TalkMoment> talkMoments(const TalkScript& script, const TalkRules& rules, const std::vector<TalkBody>& bodies) {
+    std::vector<TalkMoment> out(script.lines.size());
+    const auto weight = [&](const std::string& name) {
+        const TalkMood& m = rules.mood(name);
+        return m.amount * (m.strong ? 1.5f : 1.0f);
+    };
+    std::map<std::string, std::string> moodOf;
+    std::string before;
+    float most = 1.2f;  // a talk in which nothing happens has no peak
+    size_t peak = out.size();
+    for (size_t i = 0; i < out.size(); ++i) {
+        const TalkLine& said = script.lines[i];
+        TalkMoment& m = out[i];
+        m.mood = said.mood.empty() ? "plain" : said.mood;
+        m.last = i + 1 == out.size();
+        const auto known = moodOf.find(said.who);
+        m.turn = known != moodOf.end() && known->second != m.mood;
+        moodOf[said.who] = m.mood;
+        const size_t end = said.text.find_last_not_of(" \"'");
+        m.question = end != std::string::npos && said.text[end] == '?';
+        m.toYou = !script.people.empty() && said.who != script.people.front() && (said.to.empty() || said.to == script.people.front());
+        m.before = before;
+        if (talkIndex(bodies, said.who) >= 0) {
+            before = m.mood;
+        }
+        const float strength = weight(m.mood) + 0.7f * (said.answer.empty() ? 0.0f : weight(said.answer));
+        if (out.size() >= 4 && strength >= most) {
+            most = strength;
+            peak = i;
+        }
+    }
+    if (peak < out.size()) {
+        out[peak].peak = true;
+    }
+    return out;
+}
+
+bool talkFits(const TalkTechnique& t, const TalkLine& said, const TalkMoment& m) {
+    if ((!t.moods.empty() && !talkListed(t.moods, m.mood)) || (!t.answers.empty() && !talkListed(t.answers, said.answer))) {
+        return false;
+    }
+    return std::all_of(t.when.begin(), t.when.end(), [&](const std::string& w) {
+        return w == "last" ? m.last : w == "turn" ? m.turn : w == "peak" ? m.peak : w == "question" ? m.question : w == "toyou" ? m.toYou : w == "again" && talkListed(t.moods, m.before);
+    });
 }
 
 }  // namespace
@@ -626,6 +737,41 @@ TalkRules readTalkRules(const DefDatabase& defs) {
     set(r.bodyClearM, "bodyClearM");
     set(r.blockedShare, "blockedShare");
     set(r.moveMaxM, "moveMaxM");
+    set(r.cutMinSeconds, "cutMinSeconds");
+    set(r.moveSpeed, "moveSpeed");
+    for (size_t i = 0; i < def->count("techniques"); ++i) {
+        const std::string at = "techniques." + std::to_string(i) + ".";
+        const auto words = [&](std::vector<std::string>& to, const char* field) {
+            for (size_t k = 0; k < def->count((at + field).c_str()); ++k) {
+                to.push_back(def->text((at + field + "." + std::to_string(k)).c_str()));
+            }
+        };
+        const auto number = [&](float& to, const char* field) { to = static_cast<float>(def->number((at + field).c_str(), static_cast<double>(to))); };
+        TalkTechnique t;
+        t.name = def->text((at + "name").c_str());
+        t.listener = def->flag((at + "listener").c_str());
+        words(t.moods, "moods");
+        words(t.answers, "answers");
+        words(t.when, "when");
+        t.voice = def->flag((at + "voice").c_str());
+        t.shot = def->text((at + "shot").c_str());
+        number(t.tight, "tight");
+        number(t.push, "push");
+        number(t.rise, "rise");
+        number(t.roll, "roll");
+        number(t.shake, "shake");
+        number(t.lead, "lead");
+        number(t.lens, "lens");
+        number(t.lensMost, "lensMost");
+        number(t.fstop, "fstop");
+        t.stretch = def->flag((at + "stretch").c_str());
+        number(t.seconds, "seconds");
+        number(t.early, "early");
+        number(t.hold, "hold");
+        t.gap = static_cast<int>(def->number((at + "gap").c_str(), t.gap));
+        t.most = static_cast<int>(def->number((at + "most").c_str(), t.most));
+        r.techniques.push_back(std::move(t));
+    }
     for (const std::string& name : def->keys("moods")) {
         const std::string at = "moods." + name + ".";
         TalkMood m;
@@ -666,7 +812,7 @@ std::vector<std::string> talkProblems(const Film& base, const TalkScript& script
             }
         }
         TalkShot shot = TalkShot::Any;
-        if (!line.shot.empty() && line.shot != "listener" && !talkForced(line.shot, shot) &&
+        if (!line.shot.empty() && line.shot != "listener" && !talkForced(line.shot, shot) && talkTechnique(rules, line.shot) < 0 &&
             std::none_of(base.shots.begin(), base.shots.end(), [&](const FilmShot& s) { return s.name == line.shot; })) {
             tell("asks for the shot \"" + line.shot + "\", which there isn't");
         }
@@ -731,26 +877,38 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
         int who = -2;
         bool named = false;
         float since = 0.0f;  // seconds into it already filled
+        int technique = -1;
     } now;
+    // When each technique was last used (as a number of shots), and how often.
+    std::vector<std::pair<int, int>> spent(rules.techniques.size(), {-1000, 0});
     bool open = false;
     const auto close = [&] {
         if (open) {
             FilmShot& shot = film.shots.back();
             shot.seconds = std::max(0.5f, now.since);
+            // A short shot goes only part of its move: never hurried.
+            const float way = talkLength(shot.cameraTo.at - shot.camera.at);
+            if (now.technique >= 0 && way > rules.moveSpeed * shot.seconds) {
+                const float part = rules.moveSpeed * shot.seconds / way;
+                shot.cameraTo.at = talkMix(shot.camera.at, shot.cameraTo.at, part);
+                shot.lookTo.at = talkMix(shot.look.at, shot.lookTo.at, part);
+                shot.lensTo = shot.lens + (shot.lensTo - shot.lens) * part;
+            }
             film.seconds = shot.start + shot.seconds;
         }
         open = false;
     };
     // False: the picture would be the one there is, so it stays.
-    const auto begin = [&](TalkShot shot, int who, int other, bool entering) {
+    const auto begin = [&](TalkShot shot, int who, int other, bool entering, int technique = -1) {
         const TalkShot asked = shot;
-        const TalkCamera c = cameraFor(shot, who, other, entering);
-        if (open && !now.named && now.shot == shot && now.who == who) {
+        const TalkTechnique* how = technique < 0 ? nullptr : &rules.techniques[static_cast<size_t>(technique)];
+        const TalkCamera c = how != nullptr ? crew.find(shot, who, other, nullptr, technique) : cameraFor(shot, who, other, entering);
+        if (open && !now.named && now.shot == shot && now.who == who && (technique < 0 || technique == now.technique)) {
             return false;
         }
         close();
         FilmShot made;
-        made.name = std::to_string(film.shots.size() + 1) + " " + talkShotName(shot) + " " + bodies[static_cast<size_t>(who)].key;
+        made.name = std::to_string(film.shots.size() + 1) + " " + talkShotName(shot) + " " + (how != nullptr ? how->name + " " : std::string()) + bodies[static_cast<size_t>(who)].key;
         made.start = film.seconds;
         made.sure = true;
         made.any = true;
@@ -758,11 +916,20 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
         made.cameraTo.at = c.to;
         made.look.at = c.look;
         made.lookTo.at = c.lookTo;
-        made.lens = made.lensTo = c.lens;
-        made.ease = "even";
+        made.lens = c.lens;
+        made.lensTo = c.lensTo > 0.0f ? c.lensTo : c.lens;
+        made.ease = how != nullptr ? "soft" : "even";
         made.fstop = shot == TalkShot::Wide ? 5.6f : shot == TalkShot::Two ? 4.0f : 2.4f;
         made.focus = shot == TalkShot::Wide || shot == TalkShot::Two ? "" : "face:" + bodies[static_cast<size_t>(who)].key;
         made.shake = 0.25f;
+        if (how != nullptr) {
+            made.shake = how->shake;
+            made.roll = 0.35f * how->roll;
+            made.rollTo = how->roll;
+            made.fstop = how->fstop > 0.0f ? how->fstop : made.fstop;
+            spent[static_cast<size_t>(technique)] = {static_cast<int>(film.shots.size()), spent[static_cast<size_t>(technique)].second + 1};
+            plan.used.push_back(how->name);
+        }
         plan.cost += c.ok ? c.cost : 60.0f;
         if (!c.ok) {
             ++plan.unsure;
@@ -772,9 +939,45 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
             plan.notes.push_back("shot " + made.name + ": instead of " + talkShotName(asked));
         }
         film.shots.push_back(std::move(made));
-        now = Now{shot, who, false, 0.0f};
+        now = Now{shot, who, false, 0.0f, technique};
         open = true;
         return true;
+    };
+    // The first technique that fits a line, may be used again by now and has a clear view; -1: none. `shot`: the kind it would be without.
+    const auto techniqueFor = [&](bool listener, const TalkLine& said, const TalkMoment& moment, bool seen, int who, int other, TalkShot& shot) {
+        const int asked = talkTechnique(rules, said.shot);
+        for (int i = 0; i < static_cast<int>(rules.techniques.size()); ++i) {
+            const TalkTechnique& t = rules.techniques[static_cast<size_t>(i)];
+            const auto& [last, times] = spent[static_cast<size_t>(i)];
+            if (t.listener != listener || (i != asked && (!talkFits(t, said, moment) || (!seen && !t.voice)))) {
+                continue;
+            }
+            TalkShot kind = shot;
+            talkForced(t.shot, kind);
+            const bool goesOn = open && now.technique == i && now.who == who;
+            if (goesOn) {
+                kind = now.shot;
+                if (now.since + talkLineSeconds(said, rules) > rules.holdSeconds) {
+                    continue;  // held long enough
+                }
+            } else {
+                if (i != asked && (static_cast<int>(film.shots.size()) - last <= t.gap || (t.most > 0 && times >= t.most))) {
+                    continue;
+                }
+                // The same picture but for a little is a jump, not a cut: nearer or further off, then. Much nearer is a cut.
+                if (open && now.who == who && now.shot == kind && t.tight > 0.8f) {
+                    if (kind != TalkShot::Close && kind != TalkShot::Medium) {
+                        continue;
+                    }
+                    kind = kind == TalkShot::Close ? TalkShot::Medium : TalkShot::Close;
+                }
+            }
+            if (crew.find(kind, who, other, nullptr, i).ok) {
+                shot = kind;
+                return i;
+            }
+        }
+        return -1;
     };
     const auto cue = [&](float at, const char* what, const std::string& who, const std::string& value) {
         film.shots.back().cues.push_back(FilmCue{at, what, value, who});
@@ -810,8 +1013,10 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
     std::vector<std::string> faces(static_cast<size_t>(cast), "");
     int lastBody = second >= 0 ? second : 0;
     int cuts = 0;
+    const std::vector<TalkMoment> moments = talkMoments(script, rules, bodies);
     for (size_t i = 0; i < script.lines.size(); ++i) {
         const TalkLine& said = script.lines[i];
+        const TalkMoment& moment = moments[i];
         const int speaker = talkIndex(bodies, said.who);
         const int asked = talkIndex(bodies, said.to);
         // Said to whoever it says, else to the one who spoke before, else to the first who isn't the speaker.
@@ -820,7 +1025,7 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
             listener = speaker < 0 ? 0 : lastBody != speaker && lastBody >= 0 && lastBody < cast ? lastBody : speaker == 0 ? second : 0;
         }
         const float seconds = talkLineSeconds(said, rules);
-        const float quiet = said.pause >= 0.0f ? said.pause : rules.pauseSeconds;
+        float quiet = said.pause >= 0.0f ? said.pause : rules.pauseSeconds;
         const TalkMood& mood = rules.mood(said.mood);
         // Nobody speaks with an unseen mouth: for a voice from elsewhere, the picture is of the one who hears it.
         const int shown = speaker >= 0 ? speaker : listener;
@@ -838,7 +1043,7 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
             made.start = film.seconds;
             made.any = true;
             film.shots.push_back(std::move(made));
-            now = Now{TalkShot::Any, shown, true, 0.0f};
+            now = Now{TalkShot::Any, shown, true, 0.0f, -1};
             open = true;
             cut = false;
         } else if (talkForced(said.shot, want)) {
@@ -847,8 +1052,11 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
             want = TalkShot::Medium;
             subject = listener;
             partner = speaker >= 0 ? speaker : partner;
-        } else if (open && !now.named && now.who == shown && now.shot != TalkShot::Wide && now.shot != TalkShot::Two && now.since + seconds <= rules.holdSeconds && !(mood.strong && now.shot != TalkShot::Close)) {
+        } else if (open && !now.named && now.who == shown && now.shot != TalkShot::Wide && now.shot != TalkShot::Two && now.since + seconds <= rules.holdSeconds && !(mood.strong && now.shot != TalkShot::Close && now.technique < 0) &&
+                   !(moment.turn && now.since >= rules.cutMinSeconds)) {
             cut = false;  // it goes on speaking: the picture stays
+        } else if (partner < 0 && rules.twoEvery > 0 && cuts % rules.twoEvery == rules.twoEvery - 1 && now.shot != TalkShot::Wide && !moment.peak) {
+            want = TalkShot::Wide;  // one person and a voice: now and then how alone that is
         } else if (mood.strong) {
             want = TalkShot::Close;
         } else if (open && now.who == shown && !now.named && (now.shot == TalkShot::Over || now.shot == TalkShot::Medium)) {
@@ -860,8 +1068,21 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
         } else {
             want = cuts < 3 || cuts % 3 != 0 ? TalkShot::Over : TalkShot::Medium;
         }
+        int technique = -1;
+        if (!named && (said.shot.empty() || talkTechnique(rules, said.shot) >= 0) && (cut || !open || now.since >= (moment.peak ? 1.2f : rules.cutMinSeconds))) {
+            TalkShot kind = want;
+            technique = techniqueFor(false, said, moment, speaker >= 0, subject, partner, kind);
+            if (technique >= 0) {
+                cut = !(now.technique == technique && now.who == subject && now.shot == kind);
+                want = kind;
+                quiet += said.pause >= 0.0f ? 0.0f : rules.techniques[static_cast<size_t>(technique)].hold;
+            }
+        }
+        if (cut && technique < 0 && open && !now.named && said.shot.empty() && now.who == subject && now.shot == want && now.since + seconds > rules.holdSeconds) {
+            want = want == TalkShot::Close ? TalkShot::Medium : TalkShot::Close;  // held long enough: another picture of the same face
+        }
         if (cut) {
-            cuts += begin(want, subject, partner, false) ? 1 : 0;
+            cuts += begin(want, subject, partner, false, technique) ? 1 : 0;
         }
 
         // What they do with it.
@@ -904,7 +1125,9 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
         line.voice = said.voice;
         // A long speech: away to the one who listens, and back.
         const int hears = speaker >= 0 ? listener : -1;
-        if (!named && said.shot.empty() && hears >= 0 && seconds > rules.longLineSeconds) {
+        // (A slow move that has begun is not broken off, unless the speech is very long.)
+        const bool creeping = technique >= 0 && std::fabs(rules.techniques[static_cast<size_t>(technique)].push) > 0.1f && seconds < 1.7f * rules.longLineSeconds;
+        if (!named && !creeping && said.shot.empty() && hears >= 0 && seconds > rules.longLineSeconds) {
             const float first = seconds * 0.45f;
             const TalkShot talking = now.shot;
             line.carried = true;
@@ -926,6 +1149,26 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
         } else {
             film.shots.back().lines.push_back(line);
             now.since += seconds;
+        }
+        // And how it is taken: the listener's face, from just before the last word.
+        if (!named && said.shot.empty() && listener >= 0) {
+            TalkShot kind = TalkShot::Medium;
+            const int reaction = techniqueFor(true, said, moment, speaker >= 0, listener, speaker >= 0 ? speaker : (listener == 0 ? second : 0), kind);
+            const TalkTechnique* how = reaction < 0 ? nullptr : &rules.techniques[static_cast<size_t>(reaction)];
+            const float early = how != nullptr ? std::min(how->early, 0.3f * seconds) : 0.0f;
+            if (how != nullptr && now.since - early >= 1.2f) {
+                now.since -= early;
+                film.shots.back().lines.back().carried = true;
+                if (begin(kind, listener, speaker >= 0 ? speaker : (listener == 0 ? second : 0), false, reaction)) {
+                    ++cuts;
+                    line.carried = true;
+                    line.voice.clear();
+                    line.at = early - seconds;
+                    film.shots.back().lines.push_back(line);
+                    quiet = std::max(quiet, how->seconds - early);
+                }
+                now.since += early;
+            }
         }
         if (speaker >= 0) {
             cue(now.since, "hush", said.who, "");
@@ -1013,6 +1256,8 @@ constexpr int kTalkQuickMost = 15;
 
 TalkStaged stageTalk(const Film& base, const TalkScript& script, std::vector<TalkBody> bodies, const FilmSight& sight, const TalkStand& stand, const TalkRules& rules) {
     TalkStaged out;
+    TalkRules plainly = rules;  // the techniques fall back on these views where they have none of their own
+    plainly.techniques.clear();
     const int cast = static_cast<int>(std::count_if(bodies.begin(), bodies.end(), [](const TalkBody& b) { return !b.key.empty(); }));
     if (cast == 0) {
         return out;
@@ -1134,7 +1379,7 @@ TalkStaged stageTalk(const Film& base, const TalkScript& script, std::vector<Tal
     constexpr size_t kTalkTries = 6;
     float least = 1.0e9f;
     for (size_t i = 0; i < spots.size() && i < kTalkTries; ++i) {
-        const TalkPlan plan = planTalk(base, script, spots[i].bodies, sight, rules);
+        const TalkPlan plan = planTalk(base, script, spots[i].bodies, sight, plainly);
         const float cost = spots[i].cost + plan.cost / static_cast<float>(std::max<size_t>(1, plan.film.shots.size())) + 40.0f * static_cast<float>(plan.unsure);
         if (cost < least) {
             least = cost;
@@ -1170,7 +1415,7 @@ TalkStaged stageTalk(const Film& base, const TalkScript& script, std::vector<Tal
             if (++looks > 5) {
                 return out;  // no way in that a camera can follow: she stands there when it begins
             }
-            if (planTalk(base, script, out.bodies, sight, rules, &start).unsure <= out.unsure) {
+            if (planTalk(base, script, out.bodies, sight, plainly, &start).unsure <= out.unsure) {
                 out.walk = true;
                 out.from = start;
                 return out;
