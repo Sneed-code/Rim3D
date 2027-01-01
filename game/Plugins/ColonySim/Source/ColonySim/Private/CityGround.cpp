@@ -932,7 +932,13 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         place.seatM = p.seat;
         place.from = p.from;
         place.to = p.to;
-        if ((works || lives) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+        const bool plays = p.action.rfind("cast:", 0) == 0;
+        if ((works || lives || plays) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+            continue;
+        }
+        if (plays) {
+            place.action = p.action.substr(5);
+            out.cast.push_back(std::move(place));
             continue;
         }
         if (serves) {  // the garrison's own (docs/design/garrison.md)

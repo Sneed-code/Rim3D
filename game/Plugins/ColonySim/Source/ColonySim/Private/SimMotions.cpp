@@ -1,6 +1,7 @@
 // Which everyday motion each pawn plays and where its body goes while it does (docs/design/mocap-clips.md "In the game"):
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
+#include "ColonySim/CityGround.h"
 #include "ColonySim/CityLife.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Dread.h"
@@ -222,7 +223,7 @@ void Sim::addMotions(Snapshot& out) const {
     for (const auto [entity, visitor] : reg.view<const Visitor>().each()) {
         (void)visitor;
         CityPose at;
-        ThingView* v = cityLife_->pose(entity, at) ? viewOf(entity) : nullptr;
+        ThingView* v = cityLife_->pose(entity, at) || storyPose(entity, at) ? viewOf(entity) : nullptr;
         if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionFree(*v)) {
             continue;
         }

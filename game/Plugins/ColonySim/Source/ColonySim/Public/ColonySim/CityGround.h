@@ -104,6 +104,7 @@ struct CityGround {
     std::shared_ptr<district::Breaking> breaking;  // how it breaks (docs/design/city-breaking.md); null when data/city/breaking.json is no good
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
+    std::vector<CrowdPlace> cast;    // the story's people have their places here: `action` is the key of one (RoomCast::who)
     std::vector<CrowdPlace> homes;   // where those who live in the open homes eat, sit and sleep
     std::vector<CrowdPlace> garrison;  // the garrison's posts and quarters, by `action` (docs/design/garrison.md): post, patrol, mess, drill, rest, bunk
     std::vector<district::GuardedArea> guarded;  // in map metres

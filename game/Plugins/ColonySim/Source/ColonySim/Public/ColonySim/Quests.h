@@ -175,6 +175,25 @@ struct StoryChiefState {
     bool gone = false;     // the village stands empty: the chief can't come back to it
 };
 
+// How a place or a person of the big city stands for a step there (goals Visit, Talk, Choose, Leave), as the sim finds it.
+struct StoryCityState {
+    bool exists = false;  // the world has the city, and the district
+    bool done = false;    // the main character is there, or has spoken to them, or has left
+    bool near = false;    // she stands before them
+    int tile = -1;
+    bool placed = false;  // x and y are known (its map is loaded)
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// An answer a step with the goal Choose can be given.
+struct StoryOption {
+    std::string id;
+    std::string label;
+    std::string does;
+    std::string whyNot;  // empty when it can be chosen now
+};
+
 // Something of the story the player has for good (a QuestItems def). It is no thing on a map: it is never dropped, sold, stolen,
 // burnt or put on a shelf, whatever happens to the one who carries it. That is the rule for all of them, so no quest can be
 // broken by losing one.
@@ -310,6 +329,25 @@ public:
         villageReader_ = std::move(reader);
         chiefReader_ = std::move(chief);
     }
+    // `goal` of a step in the city, the key of somebody there (Talk, Choose) and the scene of a district (Visit, or where they are).
+    using CityReader = std::function<StoryCityState(const std::string& goal, const std::string& who, const std::string& scene)>;
+    using SilverTaker = std::function<bool(int count, bool really)>;  // whether the colony can pay it; `really`: and does
+    void setCity(CityReader reader, SilverTaker silver) {
+        cityReader_ = std::move(reader);
+        silverTaker_ = std::move(silver);
+    }
+    // Whether the step under way is about that person, and which goal it has ("Talk", "Choose"); empty when it isn't.
+    std::string wantsPerson(const std::string& who) const;
+    // What the step under way can be answered with; empty when it asks nothing. `asks`: the question.
+    std::vector<StoryOption> storyOptions(const Quest& quest, std::string& asks) const;
+    // The `cast` of the chapter under way that is wanted in the city by now: indices in its def.
+    std::vector<size_t> castNow(const Quest& quest, const Def& def) const;
+    // Said once by somebody in the city whatever step is under way (StoryCity.cpp): in the log book, and heard.
+    void sayLog(const std::string& name) { giveLog(name); }
+    void tell(const std::string& kind, const std::string& text, bool bad);
+    // What the chapter keeps about itself, by name; empty when there is nothing.
+    std::string note(const Quest& quest, const std::string& name) const;
+    void setNote(const std::string& kind, const std::string& name, const std::string& value);
     using XpGiver = std::function<void(int64_t amount)>;                                    // to the main character
     void setSites(SiteMaker maker, SiteReader reader) { siteMaker_ = std::move(maker); siteReader_ = std::move(reader); }
     void setHomeCounter(HomeCounter counter) { homeCounter_ = std::move(counter); }
@@ -427,6 +465,10 @@ private:
     void stepVillage(Quest& quest, const Def& def, size_t step);
     StoryVillage* villageOf(const std::string& kind);
     int currentStep(const Quest& quest, const Def& def) const;
+    bool stepOpen(const Quest& quest, const Def& def, size_t step) const;  // false for one of a way that wasn't chosen
+    void passSteps(Quest& quest, const Def& def) const;                    // those count as done
+    bool chooseStory(Quest& quest, const std::string& option, std::string& error);
+    StoryCityState cityState(const Def& def, size_t step) const;
     void stepPersona();
     bool personaMet(const std::string& when) const;
     bool personaOpen(const Def& def, const char* list, size_t i) const;
@@ -462,6 +504,8 @@ private:
     VillageMaker villageMaker_;
     VillageReader villageReader_;
     ChiefReader chiefReader_;
+    CityReader cityReader_;
+    SilverTaker silverTaker_;
     XpGiver xpGiver_;
     PointGiver pointGiver_;
     std::function<void(const std::string&)> teacher_;

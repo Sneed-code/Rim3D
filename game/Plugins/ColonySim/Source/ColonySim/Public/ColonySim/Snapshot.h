@@ -216,6 +216,7 @@ struct ThingView {
     // stays where it fell. A full health report is `Sim::healthReport`.
     bool downed = false;
     bool dead = false;
+    bool storyWaits = false;   // somebody of the story the main character is to speak to, or answer, now: F at them does it
     bool questBody = false;    // a dead body the story wants something of: F at it takes that (docs/design/story.md)
     bool downedAwake = false;  // downed but conscious (not knocked out): Unreal lets it moan and beg
     // Dead bodies (docs/design/spoilage.md "Corpses"): rot-days so far, the rot stage, and the flies and
@@ -1233,6 +1234,7 @@ struct QuestView {
     int siteTile = -1;
     std::string siteName;
     bool siteHome = false;
+    bool sitePlaced = false;  // a story's place: siteX and siteY are known, on the map of siteTile
     float siteX = 0.0f;
     float siteY = 0.0f;
     float siteRadius = 0.0f;

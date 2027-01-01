@@ -177,5 +177,51 @@
     ],
     "doneText": "The queen is dead and the ground has gone still. Whatever is left down there has nobody to lay its eggs.",
     "notes": "sneed 2026-12-23: a large insect lair on the home map, as a quest. The lair itself is the work of branch ud3xgp, which answers Sim::siteByKey for lair.home; without it nobody ever finds it and this quest never begins. ofTheMap: the map makes it, the story doesn't ask for it."
+  },
+  {
+    "defName": "Story_Signature",
+    "source": "ours",
+    "label": "the count of Thalassa",
+    "questType": "Story",
+    "story": true,
+    "inCity": true,
+    "chapter": 7,
+    "after": "Story_OpenEye",
+    "weight": 0,
+    "inOrder": true,
+    "effort": 2,
+    "party": [1, 1],
+    "advice": "Go alone and unhurried. There is no fight in this unless you bring one.",
+    "text": "You're back from the temple with mud drying on your heels and the mould's records spread across the table. At the bottom of every sheet somebody has printed the same round seal. {persona:ShipPersona} has been looking at it for twenty minutes, muttering that she knows the crest from an old shipping register and can't place the harbour.",
+    "company": {"withM": 120, "graceSeconds": 900, "quietSeconds": 900, "perKill": -1, "warnLog": "Thalassa_Warning", "warnText": "Thalassa is watching you come. Walk in with your people round you and the guards will take it for an attack and shoot. Leave them behind and go in alone.", "fireLog": "Thalassa_Shooting", "fireText": "You brought company into Thalassa and its guards have opened fire. Nobody holds it against you yet: your reputation only drops if you kill them. Get your people out.", "peaceLog": "Thalassa_Peace", "peaceText": "The guards of Thalassa have put their rifles away. Come back alone."},
+    "cast": [
+      {"key": "hobday", "district": "palatine", "kind": "ThalassaRegistrar", "first": "Lionel", "nick": "Hobday", "last": "Hobday", "age": 57, "from": "palace"},
+      {"key": "nan", "district": "palatine", "kind": "ThalassaWidow", "first": "Nan", "nick": "Nan", "last": "Prosser", "female": true, "age": 66, "from": "palace", "until": "nanpaid"},
+      {"key": "skeel", "district": "docks", "kind": "ThalassaAttendant", "first": "Davey", "nick": "Skeel", "last": "Skeel", "age": 23, "from": "choose", "until": "nanpaid"},
+      {"key": "malpas", "district": "palatine", "kind": "ThalassaDoorGuard", "first": "Bren", "nick": "Malpas", "last": "Malpas", "female": true, "age": 47, "from": "palace"},
+      {"key": "count", "district": "palatine", "kind": "ThalassaCount", "first": "Thekla", "nick": "Thekla", "last": "Drummond", "female": true, "age": 61, "from": "palace"}
+    ],
+    "steps": [
+      {"id": "wait", "goal": "Wait", "label": "Get some rest. Somebody will want to hear how it went", "hours": [5, 9]},
+      {"id": "call", "goal": "Scene", "label": "Answer the radio", "scene": "TheSeal", "button": "Answer the call", "logs": ["Call_Stranger_5"]},
+      {"id": "palace", "goal": "Visit", "label": "Go to the Palatine in Thalassa, alone: on foot, riding, by car or by train", "district": "palatine", "who": "hobday", "place": "the petition hall in the Palatine"},
+      {"id": "clerk", "goal": "Talk", "label": "Speak to the registrar at the counter of the petition hall", "who": "hobday", "place": "the petition hall", "logs": ["Thalassa_Clerk"]},
+      {"id": "choose", "goal": "Choose", "label": "Settle how you get past the queue", "who": "hobday", "place": "the petition hall", "checkpoint": true, "checkpointText": "Before you answer the registrar", "asks": "Eleven months and four days, says the registrar. How do you get in?", "far": "You have to stand at his counter.", "options": [{"id": "wait", "label": "Take the ticket and sit down", "does": "A night on the bench, and whatever happens to the people in front of you."}, {"id": "bribe", "label": "Give to the roof fund", "does": "400 silver from your colony's stores. He gives a receipt.", "silver": 400, "logs": ["Thalassa_Bribed"]}, {"id": "widow", "label": "Look round for Mrs Prosser", "does": "She is near the front, and she has the cushion. She'll want something for it."}, {"id": "seal", "label": "Show him the seal on the records", "does": "Straight in. He has to write down what you look like, in the other book.", "logs": ["Thalassa_Sealed"]}]},
+      {"id": "bench", "goal": "Wait", "if": "wait", "label": "Wait for your number. It will be most of a night", "hours": [8, 11]},
+      {"id": "called", "goal": "Talk", "if": "wait", "label": "Your number is up: go to the counter", "who": "hobday", "place": "the petition hall", "logs": ["Thalassa_Waited"]},
+      {"id": "nan", "goal": "Talk", "if": "widow", "label": "Speak to the woman with the cushion", "who": "nan", "place": "the petition hall", "logs": ["Thalassa_Nan"]},
+      {"id": "docks", "goal": "Visit", "if": "widow", "label": "Go to the city morgue at the docks", "district": "docks", "who": "skeel", "place": "the city morgue"},
+      {"id": "morgue", "goal": "Talk", "if": "widow", "label": "Get Col Prosser's release slip from the night attendant", "who": "skeel", "place": "the city morgue", "logs": ["Thalassa_Morgue"]},
+      {"id": "nanpaid", "goal": "Talk", "if": "widow", "label": "Bring Nan Prosser the slip, and what was in the sweet paper", "who": "nan", "place": "the petition hall", "logs": ["Thalassa_NanPaid"]},
+      {"id": "search", "goal": "Talk", "label": "Next door but one under the arches: let the sergeant search you", "who": "malpas", "place": "the Count's door", "checkpoint": true, "checkpointText": "Before you go in to the Count", "logs": ["Thalassa_Search"]},
+      {"id": "count", "goal": "Talk", "label": "Put the records in front of the Count", "who": "count", "place": "the Count's rooms", "logs": ["Thalassa_Count_1"]},
+      {"id": "answer", "goal": "Choose", "label": "She wants to know what you saw down there", "who": "count", "place": "the Count's rooms", "asks": "What the hell did you see down there? There is a pad and a stub of pencil by your elbow.", "far": "You have to stand at her desk.", "options": [{"id": "truth", "label": "Write down what was there", "does": "The white room, the mould, the hundred and twelve.", "logs": ["Thalassa_Truth"]}, {"id": "lie", "label": "Write that it was empty", "does": "Old bones, and the pages on a bench. She has been lied to by admirals.", "logs": ["Thalassa_Lie"]}, {"id": "first", "label": "Push the pencil back to her", "does": "She can go first.", "logs": ["Thalassa_First"]}]},
+      {"id": "drink", "goal": "Talk", "label": "Hear what the Count has to say", "who": "count", "place": "the Count's rooms", "gives": "TallySheet213", "logs": ["Thalassa_Count_2"]},
+      {"id": "things", "goal": "Talk", "label": "Get your things back from the sergeant", "who": "malpas", "place": "the Count's door", "logs": ["Thalassa_Leaving"]},
+      {"id": "leave", "goal": "Leave", "label": "Leave Thalassa before the Count's wire goes out at first light"}
+    ],
+    "rewards": [],
+    "doneText": "You leave Thalassa with a thirty-nine-year-old tally sheet folded flat inside your coat. Behind you on the hill a bad-tempered Count with stiff knuckles is tapping out a report. Somewhere up the coast a squat little steamer called the Courtesy is taking on ice at Kyrene.",
+    "notes": "sneed 2027-01-01: the voice says the records carry an imperial seal and sends her to Thalassa; the lord there is a woman, and one can't just walk in; she goes alone for now, and company near the city is warned and then shot at, without a loss of reputation but 1 for each of theirs killed (`company`). Nobody says who was in the crate: the Count knows when she moves the lamp, and doesn't say it either. Text by Neon, edited. docs/design/story.md \"In the city\"."
   }
 ]

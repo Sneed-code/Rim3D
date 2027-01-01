@@ -219,7 +219,7 @@ void raiseBuilding(const Site& site, Output& out, std::uint64_t seed) {
     const BuildingRule& rule = *site.rule;
     const Story& story = site.story;
     const std::size_t block = out.blocks.size();
-    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d, story, 0.0});
+    out.blocks.push_back({site.id, site.x, site.y, site.yaw, site.w, site.d, story, 0.0, rule.id});
     const double tall = 1.0 + rule.vary * story.tall;
     Rng rng(seedFor(seed, site.id + ".raise"));
     Emit e(out, Frame(site.x, site.y, site.yaw));

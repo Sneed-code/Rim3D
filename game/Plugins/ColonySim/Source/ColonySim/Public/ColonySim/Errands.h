@@ -47,6 +47,13 @@ struct StoryChief {
     bool headTaken = false;  // off the body, by the player's people
 };
 
+// Somebody of the city a chapter of the story is about (`cast` of its Quests def, StoryCity.cpp): they stand where the city keeps a
+// place for them (CityGround::cast), nobody can hurt them, and they have no part in any fight. Saved.
+struct StoryPerson {
+    std::string key;
+    bool talked = false;  // the main character has spoken to them, and the quest hasn't looked yet
+};
+
 // Makes `pawn` its faction's chief when it is of that kind (`chief.kind`): its name, and the mark.
 COLONY_API void markChief(entt::registry& reg, Entity pawn, const Def* faction, const std::string& kind);
 

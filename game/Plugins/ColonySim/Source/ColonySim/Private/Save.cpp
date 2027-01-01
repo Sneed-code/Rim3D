@@ -698,6 +698,7 @@ struct SaveEntity {
     std::optional<ClusterPart> clusterPart;      // section "clusters": of a Remnant cluster
     std::optional<HouseGuest> houseGuest;        // section "travellers"
     std::optional<QuestPrey> questPrey;
+    std::optional<StoryPerson> storyPerson;
     std::optional<StoryChief> storyChief;        // the same: a chief the story is about
     std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
@@ -6593,7 +6594,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("grudges", 1, [&] {  // people who strike back on this map (docs/design/factions.md)
+    ar.section("grudges", 2, [&] {  // people who strike back on this map (docs/design/factions.md)
         ar.list("grudges", d.trade.grudges, [&](Grudge& g) {
             ar.text("faction", g.faction);
             ar.value("strays", g.strays);
@@ -6601,6 +6602,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("until", g.until);
             ar.value("nextWave", g.nextWave);
             ar.value("waves", g.waves);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("company", g.company);
+            }
         });
     });
     ar.section("customs", 1, [&] {  // docs/design/customs.md
@@ -8446,6 +8450,12 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("headTaken", c.headTaken);
         });
     });
+    ar.section("storyPeople", 1, [&] {
+        saveParts(ar, "storyPerson", e, &SaveEntity::storyPerson, [&](StoryPerson& p) {
+            ar.text("key", p.key);
+            ar.value("talked", p.talked);
+        });
+    });
     ar.section("travellers", 1, [&] {  // guests nobody orders about, and the animal one of them is after (Travellers.h)
         saveParts(ar, "houseGuest", e, &SaveEntity::houseGuest, [&](HouseGuest& g) { ar.value("quest", g.quest); });
         saveParts(ar, "questPrey", e, &SaveEntity::questPrey, [&](QuestPrey& p) {
@@ -9118,6 +9128,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
         out.questGuest = *guest;
+    }
+    if (const StoryPerson* person = reg.try_get<StoryPerson>(e)) {
+        out.storyPerson = *person;
     }
     if (const StoryChief* chief = reg.try_get<StoryChief>(e)) {
         out.storyChief = *chief;
@@ -9862,6 +9875,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.questGuest) {
         reg.emplace<QuestGuest>(entity, *e.questGuest);
+    }
+    if (e.storyPerson) {
+        reg.emplace<StoryPerson>(entity, *e.storyPerson);
     }
     if (e.storyChief) {
         reg.emplace<StoryChief>(entity, *e.storyChief);

@@ -197,6 +197,9 @@ class CustomsSystem;
 class CallerSystem;
 class QuestSystem;
 struct StoryChiefState;
+struct StoryCityState;
+struct CityPose;
+struct CrowdPlace;
 struct StoryVillage;
 class ShipSystem;
 class StarshipSystem;
@@ -523,6 +526,19 @@ public:
     void settleVillage(const StoryVillage& village);  // on this map's world and every other map's
     bool atVillage(int tile) const;                   // somebody of the colony is up and about on that tile's map
     StoryChiefState chiefOf(const StoryVillage& village);
+    // The story in the big city (StoryCity.cpp, docs/design/story.md "In the city").
+    int storyCityTile(const std::string& scene) const;
+    StoryCityState storyCity(const std::string& goal, const std::string& who, const std::string& scene);
+    bool storySilver(int count, bool really);
+    int storySilverBrought() const;
+    void stepStoryCity();
+    std::string cityFaction() const;  // whose people live on this map's town; empty for none
+    std::string companyWarning(int tile) const;  // before she goes to that tile with others; empty: nothing to say
+    bool storyPlace(const std::string& key, CrowdPlace& out) const;
+    Entity storyPerson(const std::string& key) const;
+    bool storyUsable(const QuestSystem& story, Entity pawn, Entity thing, std::string& label, std::string& error) const;
+    bool storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::string& error);
+    bool storyPose(Entity pawn, CityPose& out) const;
     bool chiefMissing(const std::string& faction) const;
     bool headToTake(const QuestSystem& story, Entity thing) const;
     bool enemyNear(Entity pawn, float metres) const;
@@ -1525,6 +1541,8 @@ private:
         Entity pawn = kNoEntity;
     };
     Traveller findTraveller();
+    bool withCompany(const Traveller& she, float metres) const;      // StoryCity.cpp: somebody else of the colony's is near her
+    void stepCompany(const Quest& quest, const Def& def);
     bool freeTraveller(const Traveller& t, std::string& error);  // off its mount or machine; false: it can't be
     const TravelPoint* travelPoint(uint32_t id) const;
     void stepFastTravel();

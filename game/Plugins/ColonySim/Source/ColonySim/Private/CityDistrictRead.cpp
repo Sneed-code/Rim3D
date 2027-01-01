@@ -135,6 +135,12 @@ RoomPart readRoomPart(const nlohmann::json& q) {
     t.step = std::max(1.0, q.value("step", t.step));
     t.guests = readNames(q, "guests");
     t.staff = std::max(1, q.value("staff", t.staff));
+    for (const nlohmann::json& c : q.value("cast", nlohmann::json::array())) {
+        t.cast.push_back({c.value("who", ""), c.value("x", 0.0), c.value("y", 1.0), c.value("yaw", 0.0), c.value("seat", 0.0), c.value("act", ""), c.value("from", "")});
+    }
+    for (const nlohmann::json& c : q.value("place", nlohmann::json::array())) {
+        t.place.push_back({c.value("what", ""), c.value("x", 0.0), c.value("y", 1.0), c.value("yaw", 0.0), c.value("from", ""), c.value("uses", false)});
+    }
     return t;
 }
 
@@ -180,6 +186,8 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
         t.part = q.value("part", "");
         t.watts = q.value("watts", t.watts);
         t.spread = q.value("spread", t.spread);
+        t.late = q.value("late", t.late);
+        t.lot = q.value("lot", "");
         t.innerDoor = q.value("innerDoor", t.innerDoor);
         t.from = q.value("from", t.from);
         t.to = q.value("to", t.to);

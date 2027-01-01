@@ -23,6 +23,7 @@
 #include "ColonySim/CityGround.h"
 #include "ColonySim/CityDamage.h"
 #include "ColonySim/CityLife.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/TownChildren.h"
 #include "ColonySim/TransportPods.h"
 
@@ -1516,6 +1517,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     quests_->setVillages([this](const StoryVillage& village, int minHops, int maxHops) { return makeVillage(village, minHops, maxHops); },
                          [this](const StoryVillage& village) { return atVillage(village.tile); },
                          [this](const StoryVillage& village) { return chiefOf(village); });
+    quests_->setCity([this](const std::string& goal, const std::string& who, const std::string& scene) { return storyCity(goal, who, scene); },
+                     [this](int count, bool really) { return storySilver(count, really); });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     starship_ = std::make_unique<StarshipSystem>(*things_, *raids_, *starPorts_, *aircraft_, *defs_, time_);
@@ -5477,7 +5480,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         if (time_.seconds % 60 == 0) {
             stepQuestPlaces();
         }
-        { SimLap lap(profile_, "quests"); quests_->step(); newcomers_->step(); }
+        { SimLap lap(profile_, "quests"); quests_->step(); newcomers_->step(); stepStoryCity(); }
         { SimLap lap(profile_, "ship"); ship_->step(); starship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }
         { SimLap lap(profile_, "drugs"); drugs_->step(time_.seconds); }
@@ -6198,6 +6201,9 @@ void Sim::shareStory(const Sim& home) {
                 label = "take the head";
                 return true;
             }
+            if (storyUsable(*story, pawn, thing, label, error)) {
+                return true;
+            }
             return sites_->usable(pawn, thing, label, error);
         },
         [this, story](Entity pawn, Entity thing, std::string& error) {
@@ -6205,6 +6211,9 @@ void Sim::shareStory(const Sim& home) {
                 health_->takeHead(thing);
                 things_->registry().get<StoryChief>(thing).headTaken = true;  // the story sees it at its next look
                 return true;
+            }
+            if (things_->registry().all_of<StoryPerson>(thing)) {
+                return storyUse(*story, pawn, thing, error);
             }
             return sites_->use(pawn, thing, error);
         });
@@ -6498,9 +6507,13 @@ void Sim::writeQuests(Snapshot& out) const {
                 view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.have, step.need});
             }
             view.scene = quests_->sceneOf(quest, view.sceneButton);
+            for (StoryOption& option : quests_->storyOptions(quest, view.now)) {
+                view.options.push_back(QuestView::Option{std::move(option.id), std::move(option.label), std::move(option.does), std::move(option.whyNot)});
+            }
             StorySiteState site;
             if (quests_->storySite(quest, site, view.siteName)) {
                 view.siteTile = site.tile;
+                view.sitePlaced = site.placed;
                 view.siteHome = site.home && site.placed;
                 view.siteX = site.x;
                 view.siteY = site.y;
@@ -7241,6 +7254,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 }
             }
             view.dead = health->dead;
+            if (const StoryPerson* person = reg.try_get<StoryPerson>(entity)) {
+                view.storyWaits = !(home_ != nullptr ? *home_->quests_ : *quests_).wantsPerson(person->key).empty();
+            }
             view.questBody = view.dead && reg.all_of<StoryChief>(entity) && headToTake(home_ != nullptr ? *home_->quests_ : *quests_, entity);
             if (const CorpseRot* corpse = reg.try_get<CorpseRot>(entity)) {
                 const CorpseLook look = spoilage_->corpseLook(corpse->days, temperature_->temperatureAt(cellOf(reg.get<Position>(entity))));
@@ -8915,6 +8931,10 @@ uint64_t Sim::stateHash() const {
         }
         if (const QuestPrey* prey = reg.try_get<QuestPrey>(e)) {
             h.add(prey->quest);
+        }
+        if (const StoryPerson* person = reg.try_get<StoryPerson>(e)) {
+            h.add(person->key.data(), person->key.size());
+            h.add(person->talked);
         }
         if (const StoryChief* chief = reg.try_get<StoryChief>(e)) {
             h.add(chief->faction.data(), chief->faction.size());

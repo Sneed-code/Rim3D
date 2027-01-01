@@ -9,5 +9,6 @@
     "defName": "LongnoonChip", "source": "ours", "label": "a retrofitted joywire", "quest": "Story_Stranger",
     "mesh": "/Game/Rim3D/Generated/Buildings/LongnoonChip/SM_LongnoonChip.SM_LongnoonChip",
     "text": "Made to pump a brain full of cheap bliss, then hacked open to record eleven years of a life. It's wiped clean. The voice told you to keep it."
-  }
+  },
+  {"defName": "TallySheet213", "source": "ours", "label": "a tally sheet from Quay Nine", "quest": "Story_Signature", "text": "Heavy buff dock paper, torn rough along the binding edge and gone soft at the folds. Case two hundred and thirteen stands in a neat clerk's hand above a smudged blue fish stamp. Down the left margin run thirty-nine small pencil ticks in rows of five, and the last one still smudges under your thumb."}
 ]

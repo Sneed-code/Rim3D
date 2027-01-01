@@ -487,6 +487,9 @@ std::string QuestSystem::titleOf(const Quest& quest) const {
 
 bool QuestSystem::choose(uint32_t id, const std::string& option, std::string& error) {
     Quest* quest = findMutable(id);
+    if (quest != nullptr && quest->state == QuestState::Active && isStory(*quest)) {
+        return chooseStory(*quest, option, error);
+    }
     if (quest == nullptr || quest->state != QuestState::Active || quest->errand.decision.empty() || errands_ == nullptr) {
         error = "that quest has no choice waiting";
         return false;
