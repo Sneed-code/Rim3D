@@ -14,9 +14,11 @@ a Join / Leave button beside Draft, a P on the faces, the trip window starts wit
 **Decided here:** the two empty doors of 3nrc2z for the party (`travelCompanions`, `companionsTravelled`, with `bringCompanions`) are gone: the party follows by
 one rule however the player gets to another map, `sharePartyLead`. Its `freeSpotsRound` is used for where they stand.
 
-**Never compiled or run in Unreal.** Smokes: new `party` (what people do there is only written down, `PARTY CHECK`), then hud, panels, orders, protagonist,
-devtravel, joinedwalk, saves, load. Look at: the window at 1080p and 4K; forty people round you on a stair or in a small room; running bodies when they catch up;
+**Never compiled or run in Unreal.** Smokes: new `party` (what people do there is only written down, `PARTY CHECK`), then hud, orders, devtravel, joinedwalk,
+profile, saves, load. Look at: the window at 1080p and 4K; forty people round you on a stair or in a small room; running bodies when they catch up;
 the P on small faces; Enter after typing a name must not open the character page.
 
 **Clashes to expect:** `JobSystem.cpp` (step kinds, `pickCandidate`), `Fighters.cpp` draft, `Sim.cpp` step order (party after the commands and before field care),
 the end of `SaveData` and of the command list, `KeyBindings`, `PanelsPawnInspect.cpp` beside Draft. New duties for people must ask `partyWith(reg, pawn)`.
+
+Smokes to add by hand: `panels protagonist`
