@@ -1055,7 +1055,6 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{TEXT("nooutline"), TEXT("Pawns.SmoothOutlineMetres"), TEXT("0"), TEXT("7")},
 		{TEXT("nohair"), TEXT("r.HairStrands.Enable"), TEXT("0"), TEXT("1")},
 		{TEXT("nocontact"), TEXT("r.ContactShadows"), TEXT("0"), TEXT("1")},
-		{TEXT("stomach"), nullptr, nullptr, nullptr},
 		{TEXT("nolidshade"), TEXT("r.Shadow.Virtual.Enable"), TEXT("0"), TEXT("1")},
 	};
 	for (const FPaleShot& Pale : PaleShots)
@@ -1099,23 +1098,6 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Hud()->SetPeopleOrbitForTest((Turned ? -1.0f : 1.0f) * (Pale.Switch ? 12.0f : 30.0f));
 				Hud()->SetPeopleBoneForTest(TEXT("head"), 0.0f);
 				Hud()->SetPeopleLiftForTest(3.2f);
-				if (FCString::Strcmp(Pale.Name, TEXT("stomach")) == 0)
-				{
-					// The bare stomach alone, navel to ribs: is the navel there under the new skin (sneed 2027-01-01)? The frame is about 16 cm high and its
-					// middle 4 cm over the navel, which lies at 0.647 of the way from the ankle to the head's joint on this body.
-					const ASimPawnActor* Stood = Pawns()->FindPawn(People[0]);
-					const USkeletalMeshComponent* Body = Stood ? Stood->GetMakeHumanMesh() : nullptr;
-					const float HeadZ = Body ? static_cast<float>(Body->GetBoneLocation(TEXT("head")).Z) : 0.0f;
-					const float AnkleZ = Body ? static_cast<float>(Body->GetBoneLocation(TEXT("foot_l")).Z) : 0.0f;
-					if (HeadZ - AnkleZ > 90.0f)
-					{
-						Hud()->SetPeopleClothesForTest(false);
-						Hud()->SetPeopleDistanceForTest(38.0f);
-						Hud()->SetPeopleOrbitForTest(Turned ? -25.0f : 10.0f);
-						Hud()->SetPeopleLiftForTest((AnkleZ - HeadZ) * 0.353f + 4.0f);
-					}
-					UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: head joint %.1f, ankle %.1f"), *PhaseName, HeadZ, AnkleZ);
-				}
 			};
 			Phase.Verify = [=, this]()
 			{

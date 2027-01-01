@@ -47,15 +47,26 @@ powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases
 ## Third run (compile, two short art steps, then about 6 minutes of game)
 
 After the compile: `CMD -run=SkinRules -nullrhi` (2 min, the smudge under the inner eye corner) and `CMD -run=EyeLife -nullrhi` (1 min, thinner lashes). If one fails, go on all the same.
-`stomach`: the bare stomach alone, for the navel. The brows here are the old pack's drawing; the hair-by-hair ones come with arcana.
+The brows here are the old pack's drawing; the hair-by-hair ones come with arcana.
 Only code, `assets/eye_life/lash.png` and `DefaultEngine.ini` changed (`r.SSS.Checkerboard=1`). Proves the clear iris, in motion too, and looks for a dark speck in her left iris.
 
 ```
-powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_stomach+newgame_close_pale_left_stomach+newgame_close_pale_right_nooutline+newgame_close_pale_right_nohair+newgame_close_pale_right_nocontact+newgame_close_pale_right_nolidshade+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_eyecolour_lively_blue+newgame_eyecolour_lively_brown+newgame_close_woman_film -EyesFilm"
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_close_pale_right_nooutline+newgame_close_pale_right_nohair+newgame_close_pale_right_nocontact+newgame_close_pale_right_nolidshade+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_eyecolour_lively_blue+newgame_eyecolour_lively_brown+newgame_close_woman_film -EyesFilm"
 ```
 
 ## Fourth run (about 7 minutes): same as the third
 
 Compile, `SkinRules`, `EyeLife` (must say "made" for both; if it exits 1, stop and send the log: the eyes would be grey), then the third run's command without the
-four speck stills (`_nooutline`, `_nohair`, `_nocontact`, `_nolidshade`) only if time is short. The stomach stills are now framed from her own height, from about 4 cm under
-the navel up to the ribs; look at them first and leave out any that reaches lower.
+four speck stills (`_nooutline`, `_nohair`, `_nocontact`, `_nolidshade`) only if time is short.
+
+## Fifth and last run (about 20 minutes with the compile; no body is made again)
+
+Proves three mends: no red spot under the inner eye corner, lashes without dots, a blink that shuts. The dark speck in the left iris stays in these pictures: its mend needs the bodies
+made again, which the last pack does by itself. There are no stomach stills any more.
+Compile, `SkinRules`, `EyeLife` (if it exits 1, stop and send the log), then:
+
+```
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown+newgame_close_woman_film -EyesFilm"
+```
+
+Send back the `newgame_close_*` and `newgame_eyecolour_*` stills and the film frames 40 to 56; leave `newgame_people.png` out.
