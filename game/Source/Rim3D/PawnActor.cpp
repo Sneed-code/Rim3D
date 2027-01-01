@@ -8,6 +8,7 @@
 #include "ExecutionSubsystem.h"
 #include "FightSubsystem.h"
 #include "FrostSubsystem.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "WaterDraw.h"
 
@@ -7479,7 +7480,29 @@ void ASimPawnActor::UpdateRagdollRest(float DeltaTime)
 	{
 		if (Instance && Instance->IsInstanceSimulatingPhysics())
 		{
-			Fastest = FMath::Max(Fastest, static_cast<float>(Instance->GetUnrealWorldVelocity().Size()));
+			const float PartSpeed = static_cast<float>(Instance->GetUnrealWorldVelocity().Size());
+			if (PartSpeed > Fastest)
+			{
+				Fastest = PartSpeed;
+				RagdollFastestPart = Instance->BodySetup.IsValid() ? Instance->BodySetup->BoneName : NAME_None;
+			}
+		}
+	}
+	// Lying, and only its limbs still work against each other or the ground: flesh swallows that. Nothing that falls, flies or is
+	// drawn back to its spot is held up by it.
+	constexpr float RagdollCalmAfter = 3.5f;
+	constexpr float RagdollCalmBelow = 80.0f;
+	constexpr float RagdollCalmRate = 6.0f;
+	if (RagdollSeconds > RagdollCalmAfter && Fastest < RagdollCalmBelow && (!bRagdollDrawnBack || RagdollSeconds > 8.0f) && Body->RigidBodyIsAwake())
+	{
+		const float Keep = FMath::Exp(-RagdollCalmRate * RimPhysics::FrameSeconds(DeltaTime));
+		for (FBodyInstance* Instance : Body->Bodies)
+		{
+			if (Instance && Instance->IsInstanceSimulatingPhysics())
+			{
+				Instance->SetLinearVelocity(Instance->GetUnrealWorldVelocity() * Keep, false);
+				Instance->SetAngularVelocityInRadians(Instance->GetUnrealWorldAngularVelocityInRadians() * Keep, false);
+			}
 		}
 	}
 	// The floor follows the body while it moves (a blast throws it metres): laid again on the ground under its hips.
@@ -7574,13 +7597,25 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	FVector Off = SimSpot - At;
 	Off.Z = 0.0;
 	const double Dist = Off.Size();
+	RagdollOffSpotCm = Dist;
 	// After the fall (2.5 s) only a body still well off its spot (PC smoke 2026-11-30: lying 70 cm off it, so every blow
 	// at the downed came down beside it) is woken and drawn back, slowly, once; one close enough is left asleep.
 	constexpr double TetherLateCm = 30.0;
 	const bool bLate = RagdollSeconds > 2.5f;
-	if (bLate && Dist <= TetherLateCm && !Body->RigidBodyIsAwake())
+	if (bLate)
 	{
-		return;
+		// Awake or asleep: close enough is close enough. Pulled on towards the last 8 cm, a body caught on its own limbs never
+		// came to rest (the gore smoke, 2027-01-01: a corpse that twitched at 30 to 100 cm/s till its phase was over).
+		constexpr double TetherLateDoneCm = 20.0;
+		bRagdollDrawnBack = Dist > (bRagdollDrawnBack ? TetherLateDoneCm : TetherLateCm);
+		if (!bRagdollDrawnBack)
+		{
+			return;
+		}
+	}
+	else
+	{
+		bRagdollDrawnBack = false;
 	}
 	if (!bLate && !Body->RigidBodyIsAwake())
 	{
