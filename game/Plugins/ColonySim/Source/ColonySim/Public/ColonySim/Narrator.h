@@ -94,6 +94,7 @@ struct NarratorState {
     int64_t checkedAt = -1;           // game second the clocks last ran
     double hostileLeft = -1.0;        // seconds until the next event of each side, at the ordinary tick; -1: not drawn yet
     double friendlyLeft = -1.0;
+    double offerLeft = -1.0;          // the same for the next quest offer, which has a clock of its own
     double held = 0.0;                // seconds of events held off and not caught up yet
     int64_t quietUntil = 0;           // the last event still counts as under way until then
     int64_t restUntil = 0;            // nothing hostile before then: the breather after what held the events
@@ -120,6 +121,7 @@ struct NarratorRules {
     // When things happen (`pace`), sneed's own numbers; the player's settings multiply them (QuestTuning.h, "events.").
     float hostileDays = 2.0f;
     float friendlyDays = 1.0f;
+    float offerDays = 1.5f;       // and a quest offer, beside those two
     float overhang = 0.5f;        // held-off events tick at most this much faster
     float buildUpDays = 2.0f;     // days held for that much
     float breatherHours = 8.0f;   // nothing hostile this soon after what held them
@@ -170,6 +172,8 @@ public:
         float cooldownDays = 0.0f;
         float baseChance = 1.0f;
     };
+    // An offer that falls due waits while this is true (an attack on the colony). Nothing else holds offers: they are only word from outside.
+    void setOfferHold(std::function<bool()> hold) { offerHold_ = std::move(hold); }
     void setQuestPace(std::function<Pace()> pace) { questPace_ = std::move(pace); }
     bool hasWorker(const std::string& incident) const;
 
@@ -264,6 +268,7 @@ private:
     // Picks a hostile or a friendly incident by weight and makes it happen; false if none could.
     bool fireSide(const Narrator& narrator, bool hostile);
     double drawWait(const Narrator& narrator, bool hostile);
+    double drawDays(const Narrator& n, float days);
     int64_t dueAt(double left, const char* rate) const;
     float tuned(const std::string& key, float usual) const { return tuning_ ? tuning_(key, usual) : usual; }
     bool happen(const Incident& incident, float points, bool forced, std::string& error);
@@ -271,6 +276,7 @@ private:
     void applyAdaptation();
     void checkIncidents();
     void watchFight();
+    void checkOffer(const Narrator& n);
     bool raidWorker(IncidentFiring& firing);
     bool livesHere(const Def& faction) const;
     bool checkFirstRaid();
@@ -301,6 +307,7 @@ private:
     std::function<float(const std::string&)> raidDays_;
     std::function<bool()> hold_;
     std::function<bool()> fight_;
+    std::function<bool()> offerHold_;
     std::function<float(const std::string&, float)> tuning_;
 };
 

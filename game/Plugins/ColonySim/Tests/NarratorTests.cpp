@@ -220,6 +220,46 @@ TEST_CASE("Narrator: nothing comes while something is under way; it builds up, c
     CHECK(narratorTestSide(run, true).size() <= 35);
 }
 
+TEST_CASE("Narrator: quest offers have a clock of their own, take nothing from other events, and wait only for an attack") {
+    for (const char* who : {"Orrin", "Maren", "Jinx"}) {
+        std::vector<std::string> kinds = narratorTestKinds();
+        kinds.push_back("QuestOffer");
+        NarratorTestRun run(kinds);
+        std::string error;
+        NARRATOR_REQUIRE(run.narrator.setNarrator(who, "", error));
+        run.run(600.0);
+        const std::vector<double> offers = run.daysOf("QuestOffer");
+        MESSAGE(std::string(who), ": ", static_cast<double>(offers.size()) / 10.0, " offers in 60 days");
+        CHECK(offers.size() >= 340);
+        CHECK(offers.size() <= 440);
+        NARRATOR_REQUIRE(!offers.empty());
+        CHECK(offers.front() >= 2.0);
+        for (size_t i = 1; i < offers.size(); ++i) {
+            CHECK(offers[i] - offers[i - 1] >= 0.499);
+        }
+        CHECK(narratorTestSide(run, false).size() >= 500);  // still about one friendly event a day
+    }
+
+    std::vector<std::string> kinds = narratorTestKinds();
+    kinds.push_back("QuestOffer");
+    NarratorTestRun run(kinds);
+    bool away = true;
+    bool attack = false;
+    run.narrator.setHold([&] { return away || attack; });
+    run.narrator.setOfferHold([&] { return attack; });
+    std::string error;
+    NARRATOR_REQUIRE(run.narrator.setNarrator("Orrin", "", error));
+    run.run(20.0);
+    const size_t before = run.daysOf("QuestOffer").size();
+    CHECK(before >= 8);  // word comes while the main character is away
+    attack = true;
+    run.run(5.0);
+    CHECK(run.daysOf("QuestOffer").size() == before);
+    attack = false;
+    run.run(0.1);
+    CHECK(run.daysOf("QuestOffer").size() == before + 1);  // one, not a heap
+}
+
 TEST_CASE("Narrator: a fight that is no raid holds events for a day and a half at most, and a lull starts it anew") {
     NarratorTestRun run(narratorTestKinds());
     bool fight = false;

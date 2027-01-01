@@ -864,11 +864,11 @@ TEST_CASE("quest tuning: every quest, twist, enemy, place and ending has a knob,
         CHECK(keys.count(kind) == 1);
     }
     CHECK(keys.count("kind.Story_PlaceToStand") == 0);
-    CHECK(sim.quests().tuned("offers.gapDays") == doctest::Approx(3.0f));
+    CHECK(sim.quests().tuned("offers.gapDays") == doctest::Approx(0.5f));
     CHECK(sim.quests().tuned("enemies.most") == doctest::Approx(3000.0f));
 
     // Junk is dropped, values are held to their range, usual ones aren't kept, the last word counts.
-    const std::vector<QuestTune> tidy = tuning.tidy({{"pay.factor", 2.0f}, {"nonsense", 1.0f}, {"pay.factor", 99.0f}, {"offers.gapDays", 3.0f}, {"foe.Pirate", 0.0f}});
+    const std::vector<QuestTune> tidy = tuning.tidy({{"pay.factor", 2.0f}, {"nonsense", 1.0f}, {"pay.factor", 99.0f}, {"offers.gapDays", 0.5f}, {"foe.Pirate", 0.0f}});
     ERRAND_REQUIRE(tidy.size() == 2);
     CHECK(tidy[0].key == "pay.factor");
     CHECK(tidy[0].value == doctest::Approx(10.0f));

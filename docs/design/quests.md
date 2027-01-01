@@ -10,7 +10,7 @@ tests `Tests/QuestTests.cpp`. Own names: the Pirate faction, silver and steel as
 
 `Offered` (waits `offerDays`, then `Expired`) then the player answers: `Declined`, or `Active` once
 accepted, and an active quest ends `Completed` (paid) or `Failed`. The list keeps the newest 20
-finished quests. Limits (`QuestRules`): 4 open offers, 3 active quests, and never two open quests of
+finished quests. Limits (`QuestRules`): 6 open offers, 3 active quests, and never two open quests of
 one kind. A kind can have an `earliestDay` and `minColonists`, a project that must be done first
 (`needsResearch`) and things the colony mustn't have yet (`notWhileOwned`).
 
@@ -41,9 +41,9 @@ The main story's quests (`questType` `Story`, and the `Defend` ones flagged `sto
   Both fail with a reason in plain words when none can be offered.
 - The same through `QuestCommand` (`action` "offer", `kind` empty for random), so a replay
   records what the narrator did. `accept` and `decline` take `quest` (the id).
-- The `QuestOffer` incident (`Misc`, earliest day 2, 3 days between, a `PositiveEvent` letter) has
-  a worker that calls `offerRandom`, so the narrator offers quests by its usual chance and weights;
-  its letter text is the quest's text. `FireIncidentCommand` with "QuestOffer" offers one now.
+- **Offers come about every day and a half** (1 to 2 with Orrin), more than the colony can do: sneed wants to turn some down (2027-01-01). Saying no,
+  or not answering, costs nothing. The `QuestOffer` incident (a `PositiveEvent` letter with the quest's text) has a clock of its own in the narrator
+  ([narrator.md](narrator.md)), from day 2 on; its worker calls `offerRandom`. `FireIncidentCommand` with "QuestOffer" offers one now.
 
 ## What Unreal sees
 
