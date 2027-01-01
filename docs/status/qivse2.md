@@ -16,4 +16,8 @@ city"), `city-rooms.md` ("Rooms of the story"), `factions.md`. Built and tested 
 - **With them**: checkpoints before the answer to the registrar and before the Count; fast travel to the city warns only when somebody of the party would come along.
 - **No art steps and no PC files of its own** (the temple's: `spell-art` again). The morgue's drawers are metal lockers for now.
 - **Smokes**: quests, scenes, handson, devtravel. By hand: walk into the petition hall in the Palatine, pick an answer with the wheel, look at the Count behind her desk and at the morgue.
+- **Tests (Linux, whole join, 2027-01-01):** all simulated games and 4,249 of 4,251 unit tests pass. `FilmTests` didn't know that a talk has no shots of its own: mended here, passes.
+  `LooseJointTests` "a heap of limbs stays cheap" takes 67 ms where 60 is the limit, on this cloud machine, alone too (61 on the party's; not touched here). `check_defs`, `uecheck` and
+  `simcheck` of the files touched: 0 problems. No Windows run yet.
+- **Meets** 0a33ef (races of the city's people): `placePerson` must stay on `readKind`, so the chapter's people stay human.
 - The next chapter: the *Courtesy* takes on ice at Kyrene; the Count reports at first light. Which way was taken and what the Count was told stay in the save.
