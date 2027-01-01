@@ -23,6 +23,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -142,7 +143,9 @@ TalkVerdict talkWatch(const TalkPlan& plan, const std::vector<TalkBody>& bodies,
             const float side = (d.x * f.y - d.y * f.x) / std::hypot(f.x, f.y);
             const float up = std::sqrt(std::max(0.0f, d.x * d.x + d.y * d.y + d.z * d.z - deep * deep - side * side));
             const float wide = std::tan(view.fov * 0.00872664626f);
-            if (deep <= 0.0f || std::fabs(side) > deep * wide || up > deep * wide / 2.39f) {
+            // However the picture leans, to either side.
+            const float leanSin = std::fabs(std::sin(view.roll * 0.0174532925f));
+            if (deep <= 0.0f || std::fabs(side) + up * leanSin > deep * wide || up + std::fabs(side) * leanSin > deep * wide / 2.39f) {
                 tell(out.outside, "out of the picture");
             }
         }
@@ -170,6 +173,34 @@ TalkTrial talkTrial() {
     const Def& def = *talkDefs()->find("Scenes", "TalkTrial");
     return TalkTrial{readFilm(def), readTalk(def), readTalkRules(*talkDefs())};
 }
+
+// A talk in which every technique finds its moment, and then some.
+TalkScript talkAllTechniques() {
+    TalkScript out;
+    out.people = {"you", "them"};
+    const auto say = [&](const char* who, const char* text, const char* mood, const char* answer) {
+        TalkLine line;
+        line.who = who;
+        line.text = text;
+        line.mood = mood;
+        line.answer = answer;
+        out.lines.push_back(line);
+    };
+    say("them", "You found the door, then. Good.", "warm", "");
+    say("them", "Does anybody know that you came here tonight?", "plain", "");
+    say("them", "There was a second ship. It never landed anywhere.", "serious", "surprised");
+    say("them", "And I would forget I heard that, if I were you.", "cold", "");
+    say("them", "People who remember it do not grow old. I have buried four of them.", "cold", "");
+    say("them", "Something has been wrong in this house since the spring.", "uneasy", "");
+    say("them", "My brother went down to look. I packed him bread for the way.", "sad", "sad");
+    say("them", "You were on it! You let them die!", "angry", "afraid");
+    say("them", "Do not stand there and look at me like that!", "angry", "");
+    say("them", "Please. Put out the lamp. They can see the lamp.", "afraid", "");
+    say("them", "You have his eyes, do you know that.", "love", "");
+    say("them", "Go home now. Mind the step.", "warm", "");
+    return out;
+}
+bool talkUsed(const TalkPlan& plan, const char* name) { return std::find(plan.used.begin(), plan.used.end(), name) != plan.used.end(); }
 
 }  // namespace
 
@@ -222,10 +253,137 @@ TEST_CASE("talk: a def of lines becomes a film that fits") {
     }
 }
 
+TEST_CASE("talk: every camera technique comes by itself when its moment does") {
+    const TalkTrial trial = talkTrial();
+    const TalkBoxes open;
+    const std::vector<TalkBody> two{talkPerson("you", 1.2f, 0.0f, 1.7f, -1.0f, 0.0f), talkPerson("them", 0.0f, 0.0f, 1.8f, 1.0f, 0.0f)};
+    const float eyes = two[1].face.z;
+    const auto away = [&](const FilmVec& at, size_t who) { return std::hypot(at.x - two[who].face.x, at.y - two[who].face.y, at.z - two[who].face.z); };
+    std::vector<std::string> ever;
+    const auto talkOf = [&](std::vector<std::array<const char*, 4>> lines) {  // who, text, mood, answer
+        TalkScript script;
+        script.people = {"you", "them"};
+        for (const auto& [who, text, mood, answer] : lines) {
+            TalkLine line;
+            line.who = who;
+            line.text = text;
+            line.mood = mood;
+            line.answer = answer;
+            script.lines.push_back(line);
+        }
+        TalkPlan plan = planTalk(trial.base, script, two, open, trial.rules);
+        ever.insert(ever.end(), plan.used.begin(), plan.used.end());
+        CHECK(filmProblems(plan.film).empty());
+        CHECK(plan.unsure == 0);
+        return plan;
+    };
+    const auto shotOf = [](const TalkPlan& plan, const char* name) {
+        const std::string part = std::string(" ") + name + " ";
+        const auto it = std::find_if(plan.film.shots.begin(), plan.film.shots.end(), [&](const FilmShot& s) { return s.name.find(part) != std::string::npos; });
+        INFO(name);
+        CHECK(it != plan.film.shots.end());
+        return it == plan.film.shots.end() ? FilmShot{} : *it;
+    };
+    const char* mild = "The stairs are at the back of the house.";
+    SUBCASE("each of them") {
+        const FilmShot threat = shotOf(talkOf({{"them", mild, "", ""}, {"them", "You will leave it where it is.", "cold", ""}, {"them", mild, "", ""}}), "threat");
+        CHECK(threat.camera.at.z < eyes - 0.25f);
+        const TalkPlan told = talkOf({{"them", mild, "", ""}, {"them", "The ship was never lost. We sank it.", "serious", "surprised"}, {"them", mild, "", ""}});
+        const FilmShot secret = shotOf(told, "secret");
+        CHECK(away(secret.cameraTo.at, 1) < away(secret.camera.at, 1) * 0.88f);
+        const FilmShot hit = shotOf(told, "hit");
+        CHECK(hit.name.ends_with(" you"));
+        CHECK(hit.seconds >= 1.5f);
+        const FilmShot weak = shotOf(talkOf({{"them", mild, "", ""}, {"them", "They are still down there.", "afraid", ""}, {"them", mild, "", ""}}), "weak");
+        CHECK(weak.camera.at.z > eyes + 0.2f);
+        const FilmShot alone = shotOf(talkOf({{"them", mild, "", ""}, {"them", "He would have been nine in the spring.", "sad", ""}, {"them", mild, "", ""}}), "alone");
+        CHECK(away(alone.cameraTo.at, 1) > away(alone.camera.at, 1) * 1.05f);
+        const FilmShot crooked = shotOf(talkOf({{"them", mild, "", ""}, {"them", "That door was shut when I came in.", "uneasy", ""}, {"them", mild, "", ""}}), "crooked");
+        CHECK(crooked.rollTo > 3.0f);
+        CHECK(crooked.rollTo < 8.0f);
+        const FilmShot quarrel = shotOf(talkOf({{"them", "You had one thing to do!", "angry", ""}, {"them", "One thing, and you slept!", "angry", ""}, {"them", mild, "", ""}}), "quarrel");
+        CHECK(quarrel.shake > 1.0f);
+        const FilmShot tender = shotOf(talkOf({{"them", mild, "", ""}, {"them", "I kept your coat.", "love", ""}, {"them", mild, "", ""}}), "tender");
+        CHECK(tender.lens >= 85.0f);
+        shotOf(talkOf({{"them", mild, "", ""}, {"them", "It is good to have you here.", "warm", ""}, {"them", mild, "", ""}}), "together");
+        shotOf(talkOf({{"them", "Put it on the table.", "cold", ""}, {"them", "I did not ask for your reasons, and I have no use for them today or on any other day.", "cold", ""}, {"them", mild, "", ""}}), "apart");
+        const FilmShot parting = shotOf(talkOf({{"them", mild, "", ""}, {"them", "Mind the step.", "warm", ""}}), "parting");
+        CHECK(away(parting.cameraTo.at, 1) > away(parting.camera.at, 1));
+        const TalkPlan grave = talkOf({{"them", mild, "", ""}, {"them", "Then may they find you first.", "serious", ""}});
+        CHECK(shotOf(grave, "lastword").seconds > 3.0f);
+        const FilmShot silence = shotOf(talkOf({{"them", "Did you close the gate behind you?", "", ""}, {"them", mild, "", ""}}), "silence");
+        CHECK(silence.name.ends_with(" you"));
+        const TalkPlan high = talkOf({{"them", mild, "", ""}, {"them", mild, "", ""}, {"them", "You were on it! You let them die!", "afraid", "afraid"}, {"them", mild, "", ""}, {"them", mild, "", ""}});
+        shotOf(high, "peak");
+        const FilmShot blow = shotOf(high, "blow");
+        CHECK(blow.name.ends_with(" you"));
+        CHECK(blow.lensTo < blow.lens * 0.95f);
+        // The face stays as big while the lens goes against the move.
+        CHECK(blow.lensTo / blow.lens == doctest::Approx(away(blow.cameraTo.at, 0) / away(blow.camera.at, 0)).epsilon(0.06));
+        for (const TalkTechnique& t : trial.rules.techniques) {
+            INFO(t.name);
+            CHECK(std::find(ever.begin(), ever.end(), t.name) != ever.end());
+        }
+    }
+    SUBCASE("other words, another film") {
+        const TalkPlan before = talkOf({{"them", mild, "", ""}, {"them", "I sold your horse.", "", ""}, {"them", mild, "", ""}});
+        CHECK(before.used == std::vector<std::string>{"parting"});
+        CHECK(talkUsed(talkOf({{"them", mild, "", ""}, {"them", "I sold your horse.", "cold", ""}, {"them", mild, "", ""}}), "threat"));
+        CHECK(talkUsed(talkOf({{"them", mild, "", ""}, {"them", "I sold your horse. Do you mind?", "", ""}, {"them", mild, "", ""}}), "silence"));
+        CHECK(talkUsed(talkOf({{"them", mild, "", ""}, {"them", "I sold your horse.", "", "sad"}, {"them", mild, "", ""}}), "hit"));
+    }
+    SUBCASE("asked for by name") {
+        TalkScript script = trial.script;
+        script.lines[1].shot = "crooked";
+        CHECK(talkProblems(trial.base, script, trial.rules).empty());
+        CHECK(planTalk(trial.base, script, two, open, trial.rules).film.shots[2].name.find("crooked") != std::string::npos);
+        script.lines[1].shot = "upside down";
+        CHECK(talkProblems(trial.base, script, trial.rules).size() == 1);
+    }
+    SUBCASE("a voice: whoever hears it is shown, and nobody looms") {
+        const TalkPlan plan = talkOf({{"radio", mild, "", ""}, {"radio", "They have found the ship.", "serious", "afraid"}, {"radio", "Stay where you are.", "cold", ""}, {"radio", mild, "", ""}});
+        CHECK(shotOf(plan, "secret").name.ends_with(" you"));
+        CHECK_FALSE(talkUsed(plan, "threat"));
+        // One person, a voice, and nothing but grave lines: still no picture that is held for ever.
+        TalkScript alone;
+        alone.people = {"you"};
+        for (int i = 0; i < 12; ++i) {
+            TalkLine line;
+            line.who = "radio";
+            line.text = "They are at the gate now, and there are more of them than yesterday.";
+            line.mood = "serious";
+            alone.lines.push_back(line);
+        }
+        for (const FilmShot& shot : planTalk(trial.base, alone, {two[0]}, open, trial.rules).film.shots) {
+            CHECK(shot.seconds < trial.rules.holdSeconds + 5.0f);
+        }
+    }
+    SUBCASE("all in one talk: none wears out, none is hurried") {
+        const TalkPlan plan = planTalk(trial.base, talkAllTechniques(), two, open, trial.rules);
+        CHECK(filmProblems(plan.film).empty());
+        for (const FilmShot& shot : plan.film.shots) {
+            if (std::getenv("TALK_PRINT") != nullptr) {
+                std::printf("%5.1f %4.1fs %-24s lens %.0f-%.0f  cam %.2f %.2f %.2f  %s\n", static_cast<double>(shot.start), static_cast<double>(shot.seconds), shot.name.c_str(), static_cast<double>(shot.lens),
+                            static_cast<double>(shot.lensTo), static_cast<double>(shot.camera.at.x), static_cast<double>(shot.camera.at.y), static_cast<double>(shot.camera.at.z), shot.lines.empty() ? "" : shot.lines.back().text.c_str());
+            }
+            CHECK(std::hypot(shot.cameraTo.at.x - shot.camera.at.x, shot.cameraTo.at.y - shot.camera.at.y, shot.cameraTo.at.z - shot.camera.at.z) < 0.35f * shot.seconds);
+            CHECK(shot.seconds >= 1.2f);
+        }
+        for (const TalkTechnique& t : trial.rules.techniques) {
+            CHECK((t.most == 0 || std::count(plan.used.begin(), plan.used.end(), t.name) <= t.most));
+        }
+        const TalkVerdict seen = talkWatch(plan, two, open);
+        INFO(seen.first);
+        CHECK(seen.inside + seen.hidden + seen.outside == 0);
+    }
+}
+
 TEST_CASE("talk: small to huge, winged, tailed, horned and heavy bodies are all seen") {
     const TalkTrial trial = talkTrial();
     const TalkBoxes open;
+    const TalkScript all = talkAllTechniques();
     int films = 0;
+    int techniques = 0;
     int unsure = 0;
     int bad = 0;
     std::string first;
@@ -244,7 +402,13 @@ TEST_CASE("talk: small to huge, winged, tailed, horned and heavy bodies are all 
                 TALK_NEED(staged.ok);
                 CHECK(staged.walk);
                 const TalkPlan plan = planTalk(trial.base, trial.script, staged.bodies, open, trial.rules, &staged.from);
-                const TalkVerdict seen = talkWatch(plan, staged.bodies, open);
+                TalkVerdict seen = talkWatch(plan, staged.bodies, open);
+                if (seen.first.empty()) {
+                    const TalkPlan rich = planTalk(trial.base, all, staged.bodies, open, trial.rules);
+                    seen = talkWatch(rich, staged.bodies, open);
+                    unsure += rich.unsure;
+                    techniques += static_cast<int>(rich.used.size());
+                }
                 ++films;
                 unsure += plan.unsure;
                 if (seen.inside + seen.hidden + seen.outside > 0) {
@@ -256,6 +420,7 @@ TEST_CASE("talk: small to huge, winged, tailed, horned and heavy bodies are all 
     }
     INFO(first);
     CHECK(films == 210);
+    CHECK(techniques > 210 * 8);  // of some twelve: the bodies hardly ever rule one out
     CHECK(unsure == 0);
     CHECK(bad == 0);
 }
@@ -441,6 +606,9 @@ struct TalkTally {
     int moved = 0;
     double worstMs = 0.0;
     double allMs = 0.0;
+    double richMs = 0.0;  // planning once the talk with every technique
+    double richWorstMs = 0.0;
+    int techniques = 0;
     std::string first;
     std::string why;
 };
@@ -488,12 +656,21 @@ void talkHere(TalkMapGame& g, TalkTally& t, const std::string& where) {
     const TalkTrial trial = talkTrial();
     const TalkMapSight sight(*g.sim, frame);
     const TalkPlan plan = planTalk(trial.base, trial.script, bodies, sight, trial.rules, staged.walk ? &from : nullptr);
-    t.unsure += plan.unsure > 0 ? 1 : 0;
-    const TalkVerdict seen = talkWatch(plan, bodies, sight);
+    TalkVerdict seen = talkWatch(plan, bodies, sight);
+    const auto richBegan = std::chrono::steady_clock::now();
+    const TalkPlan rich = planTalk(trial.base, talkAllTechniques(), bodies, sight, trial.rules);
+    const double richMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - richBegan).count();
+    t.richMs += richMs;
+    t.richWorstMs = std::max(t.richWorstMs, richMs);
+    t.techniques += static_cast<int>(rich.used.size());
+    t.unsure += plan.unsure + rich.unsure > 0 ? 1 : 0;
+    if (seen.first.empty()) {
+        seen = talkWatch(rich, bodies, sight);
+    }
     const bool bad = seen.inside + seen.hidden + seen.outside > 0;
     t.bad += bad ? 1 : 0;
     if ((bad || plan.unsure > 0) && t.first.empty()) {
-        t.first = where + ": " + (bad ? seen.first : plan.notes.front());
+        t.first = where + ": " + (bad ? seen.first : plan.notes.empty() ? "in the one with every technique" : plan.notes.front());
     }
     if ((bad || plan.unsure > 0) && std::getenv("TALK_PRINT") != nullptr) {
         std::printf("  %s: %s | %s | staged unsure %d\n", where.c_str(), seen.first.c_str(), plan.notes.empty() ? "" : plan.notes.front().c_str(), staged.unsure);
@@ -505,8 +682,8 @@ void talkHere(TalkMapGame& g, TalkTally& t, const std::string& where) {
 
 void talkTell(const char* name, const TalkTally& t) {
     if (std::getenv("TALK_PRINT") != nullptr) {
-        std::printf("%-22s %3d talks, %d refused (%s), %d with an unsure shot, %d seen wrong, %d moved, %.0f ms usual, %.0f ms worst; %s\n", name, t.asked, t.refused, t.why.c_str(), t.unsure, t.bad,
-                    t.moved, t.allMs / std::max(1, t.asked), t.worstMs, t.first.c_str());
+        std::printf("%-22s %3d talks, %d refused (%s), %d with an unsure shot, %d seen wrong, %d moved, %.0f ms usual, %.0f ms worst; %.1f techniques a talk, %.0f ms, %.0f worst; %s\n", name, t.asked, t.refused, t.why.c_str(), t.unsure, t.bad,
+                    t.moved, t.allMs / std::max(1, t.asked), t.worstMs, static_cast<double>(t.techniques) / std::max(1, t.asked), t.richMs / std::max(1, t.asked), t.richWorstMs, t.first.c_str());
     }
 }
 
