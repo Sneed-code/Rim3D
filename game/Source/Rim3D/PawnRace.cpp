@@ -243,7 +243,12 @@ void ASimPawnActor::UpdateRaceBlink()
 	float Shut = 0.0f;
 	for (const FName Lid : Lids)
 	{
+		// With MetaHuman's face shapes on, the same lid goes by its other name (FPawnFaceMocapLibrary::ToMetaHumanShapes).
 		const float* Found = Curves.Find(Lid);
+		if (!Found || *Found <= 0.0f)
+		{
+			Found = Curves.Find(Lid == Lids[0] ? FName(TEXT("Face_MH_eyeBlinkLeft")) : FName(TEXT("Face_MH_eyeBlinkRight")));
+		}
 		Shut += Found ? 0.5f * FMath::Clamp(*Found, 0.0f, 1.0f) : 0.0f;
 	}
 	const bool bHead = RaceEarCover < 2 && !(bSuitDrawn && bHeadwearDrawn);  // as UpdateRaceCover

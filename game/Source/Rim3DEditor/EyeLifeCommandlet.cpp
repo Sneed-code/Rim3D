@@ -10,6 +10,8 @@
 #include "MakeHumanArt.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
+#include "Misc/OutputDevice.h"
+#include "Misc/OutputDeviceRedirector.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionCustom.h"
@@ -29,6 +31,8 @@
 #include "ShaderCompiler.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+
+#include <atomic>
 
 DEFINE_LOG_CATEGORY_STATIC(LogEyeLife, Log, All);
 
@@ -320,7 +324,9 @@ namespace
 			"float2 at = float2(UV.x, (band + min(reach, 0.995)) / 3.0); float2 k = float2(1.0, -1.0 / max(Long, 0.2));\n"
 			"float4 hair = LashTex.SampleGrad(LashTexSampler, at, ddx(UV) * k, ddy(UV) * k);\n"
 			// Further off a hair is thinner than a pixel: what it covers is drawn a little stronger, so lashes don't fade away.
-			"float wide = max(length(ddx(UV)), length(ddy(UV))) * 2048.0; OutCover = reach < 1.0 ? saturate(hair.a * lerp(1.0, 1.9, saturate((wide - 1.0) / 6.0))) : 0.0;\n"
+			"float wide = max(length(ddx(UV)), length(ddy(UV))) * 2048.0; float far = saturate((wide - 1.0) / 6.0);\n"
+			// A part-covered pixel is drawn as dots: clumps are made whole and the gaps between them open, as much hair in all.
+			"OutCover = reach < 1.0 ? saturate((saturate(hair.a * lerp(1.0, 1.55, far)) - 0.4) * lerp(1.0, 2.4, far) + 0.4) : 0.0;\n"
 			"return Tint * lerp(0.6, 1.1, hair.r);\n");
 		Look->PostEditChange();
 		auto* Rough = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -800, 300));
@@ -337,7 +343,18 @@ namespace
 	UMaterial* EyeLifeStart(const TCHAR* Name)
 	{
 		UMaterial* Material = EyeLifeAsset<UMaterial>(Name);
+		// Deleting them all skips some (it walks the list it takes them from), and an old Tangent output beside the new one turned every eye grey
+		// (PC 2027-01-01): what is left goes one at a time.
 		UMaterialEditingLibrary::DeleteAllMaterialExpressions(Material);
+		for (int32 Left = Material->GetExpressions().Num(); Left > 0 && Material->GetExpressions().Num() > 0; --Left)
+		{
+			UMaterialEditingLibrary::DeleteMaterialExpression(Material, Material->GetExpressions().Last().Get());
+		}
+		if (Material->GetExpressions().Num() > 0)
+		{
+			UE_LOG(LogEyeLife, Error, TEXT("%s: %d old nodes could not be taken out"), Name, Material->GetExpressions().Num());
+			return nullptr;
+		}
 		bool bRecompile = false;
 		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
 		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_MorphTargets, bRecompile);
@@ -345,8 +362,27 @@ namespace
 		return Material;
 	}
 
+	/** Hears a failed compile in the log: without a screen the material itself reports none (PC 2027-01-01). */
+	class FEyeLifeEar final : public FOutputDevice
+	{
+	public:
+		FEyeLifeEar() { GLog->AddOutputDevice(this); }
+		virtual ~FEyeLifeEar() override { GLog->RemoveOutputDevice(this); }
+		virtual void Serialize(const TCHAR* Line, ELogVerbosity::Type Verbosity, const FName& Category) override
+		{
+			if (FCString::Stristr(Line, TEXT("Failed to compile")))
+			{
+				++Failures;
+			}
+		}
+		virtual bool CanBeUsedOnAnyThread() const override { return true; }
+		virtual bool CanBeUsedOnMultipleThreads() const override { return true; }
+		std::atomic<int32> Failures{0};
+	};
+
 	bool EyeLifeFinish(UMaterial* Material)
 	{
+		FEyeLifeEar Ear;
 		Material->PostEditChange();
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		if (GShaderCompilingManager)
@@ -359,6 +395,12 @@ namespace
 			{
 				UE_LOG(LogEyeLife, Error, TEXT("%s: %s"), *Material->GetName(), *Error);
 			}
+			return false;
+		}
+		GLog->Flush();
+		if (Ear.Failures.load() > 0)
+		{
+			UE_LOG(LogEyeLife, Error, TEXT("%s does not compile (the lines above say why); the saved one stays as it was"), *Material->GetName());
 			return false;
 		}
 		const bool bSaved = EyeLifeSave(Material);
@@ -387,9 +429,13 @@ int32 UEyeLifeCommandlet::Main(const FString& Params)
 		return 1;
 	}
 	UMaterial* Eye = EyeLifeStart(MakeHumanEyeLifeMaterial);
+	UMaterial* Lash = EyeLifeStart(MakeHumanLashLifeMaterial);
+	if (!Eye || !Lash)
+	{
+		return 1;
+	}
 	Eye->SetShadingModel(MSM_Eye);
 	Eye->SubsurfaceProfile = Profile;
-	UMaterial* Lash = EyeLifeStart(MakeHumanLashLifeMaterial);
 	Lash->TwoSided = true;
 	Lash->DitherOpacityMask = true;
 	Lash->OpacityMaskClipValue = 0.2f;
