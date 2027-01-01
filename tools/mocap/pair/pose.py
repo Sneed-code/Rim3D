@@ -1,5 +1,7 @@
 """A captured clip onto a body: the game's retarget (directions kept, hips by leg length), joints and skin."""
-import numpy as np
+import numpy as np,sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[2]/'melee'))
 from paths import WORK
 from body import BONES,PAR
 I={b:i for i,b in enumerate(BONES)}
@@ -38,7 +40,7 @@ class Retarget:
         hs=N['Hips']; s.k=H[I['pelvis']][2]/H0[hs][2]; s.hs=hs
         s.leg=(H[I['thigh_l']][2]-H[I['foot_l']][2])/(H0[N['LeftUpLeg']][2]-H0[N['LeftFoot']][2])
         s.foot=(N['LeftFoot'],N['RightFoot'])
-    def at(s,f):
+    def at(s,f,hang=True):
         """World rotations of each bone (from its rest) and joint positions; about the clip's own origin."""
         c=s.c; f=max(0,min(c.L-1,f)); i=int(f); j=min(i+1,c.L-1); u=f-i
         def rot(k): 
@@ -48,7 +50,10 @@ class Retarget:
             k=s.src[n]
             D[n]=(rot(k)@c.R0[k].T@s.A[n]) if k>=0 else (np.eye(3) if PAR[n]<0 else D[PAR[n]])
         P=c.P[i]*(1-u)+c.P[j]*u; hip=P[s.hs]*s.k; hip[2]=P[s.hs][2]*s.k
-        return np.array(D),fk(s.b,np.array(D),hip)
+        D=np.array(D); X=fk(s.b,D,hip)
+        if not hang: return D,X  # as recorded
+        from shoulders import ease  # as in the game, straight after the retarget: nobody hunches, no shoulder sinks
+        return ease(s.b['head'],D,X)
 def fk(body,D,hip):
     H=body['head']; X=np.zeros_like(H); ip=I['pelvis']
     for n in range(len(BONES)):

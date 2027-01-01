@@ -793,6 +793,29 @@ def check_build_menu(defs_by_kind, blueprints):
     return problems
 
 
+def check_shoulders(root):
+    """No recorded move, old or new, leaves the shoulders hunched or sunk (sneed 2027-01-01): every clip of assets/animations.json has been
+    through tools/mocap/shoulder_check.py --write, with the very numbers the game's rule has now."""
+    path = root / "assets" / "shoulders_checked.json"
+    header = root / "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ShoulderHang.h"
+    if not path.is_file() or not header.is_file():
+        return []
+    checked = json.loads(path.read_text(encoding="utf-8"))
+    now = {k: float(v) for k, v in re.findall(r"double (free|full|low|high|sunk|soft|kept) = (-?[0-9.]+);", header.read_text(encoding="utf-8"))}
+    out = []
+    if now != checked["rule"]:
+        out.append(f"assets/shoulders_checked.json: the shoulder rule changed ({checked['rule']} is now {now}): same numbers in tools/melee/shoulders.py, then run tools/mocap/shoulder_check.py --write")
+    for clip in json.loads((root / "assets" / "animations.json").read_text(encoding="utf-8"))["clips"]:
+        name = clip["name"]
+        if name in checked["onlyOnPc"]:
+            continue
+        if name not in checked["clips"]:
+            out.append(f"assets/animations.json: nobody looked at the shoulders of '{name}': tools/mocap/pair/extract.py, then tools/mocap/shoulder_check.py {name} --write")
+        elif not checked["clips"][name]["passed"]:
+            out.append(f"assets/animations.json: '{name}' leaves a shoulder too high or too low (tools/mocap/shoulder_check.py {name})")
+    return out
+
+
 def main() -> int:
     problems = []
     defs_by_kind = {}
@@ -871,6 +894,9 @@ def main() -> int:
                 used = used | set(walk(scene, path.split(".")))
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
+
+    if CHECK_REFERENCES and "Motions" in defs_by_kind:
+        problems.extend(check_shoulders(ROOT.parent.parent))
 
     for problem in problems:
         print(problem)
