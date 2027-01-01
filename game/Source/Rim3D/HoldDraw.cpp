@@ -548,7 +548,9 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
 	{
 		*OutDeepest = 0.0;
 	}
-	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
+	// Not on the creator bodies (no spine_05): their holds were fitted with the gun left at its place. Pushed out of the ribcage
+	// it went 3 to 30 cm aside and the forearm through it (gun range, PC 2027-01-01).
+	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("spine_05")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
 		!HdHas(Mesh, TEXT("upperarm_r")))
 	{
 		return 0.0;
@@ -568,7 +570,7 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
 	}
 	TArray<colony::arm::Capsule> Body;
 	const FVector Bottom = HdBone(Mesh, TEXT("spine_01"));
-	const FVector Top = HdHas(Mesh, TEXT("spine_05")) ? HdBone(Mesh, TEXT("spine_05")) : (ShoulderL + ShoulderR) * 0.5;
+	const FVector Top = HdBone(Mesh, TEXT("spine_05"));
 	Body.Add(colony::arm::Capsule{colony::arm::V3{Bottom.X, Bottom.Y, Bottom.Z}, colony::arm::V3{Top.X, Top.Y, Top.Z}, 0.42 * Spread});
 	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
 	const double Mass = Anim ? FMath::Clamp(static_cast<double>(Anim->GetBreastMass()), 0.2, 3.0) : 1.0;
