@@ -64,6 +64,7 @@
     {"paths": ["game/Source/Rim3D/*TravelPanel*", "game/Source/Rim3D/*DefensePanel*", "game/Source/Rim3D/*WorldScreen*", "game/Source/Rim3D/*SmokeTestScreens*"], "smokes": ["screens"]},
     {"paths": ["game/Source/Rim3D/*Water*", "game/Source/Rim3D/*Flood*", "game/Plugins/ColonySim/Source/*Flood*", "game/Plugins/ColonySim/Source/*RiverKit*"], "smokes": ["water", "flood"]},
     {"paths": ["game/Source/Rim3D/*Power*"], "smokes": ["power"]},
+    {"paths": ["game/Source/Rim3D/BodyLife*", "game/Source/Rim3D/SmokeTestGaze*", "game/Source/Rim3D/PawnExpressions.h", "game/Plugins/ColonySim/Source/*BodyLife*", "data/defs/Rules/BodyLife.json"], "smokes": ["gaze"]},
     {"paths": ["game/Source/Rim3D/*Belt*", "game/Source/Rim3D/*FieldBubble*", "game/Plugins/ColonySim/Source/*Belt*", "game/Source/Rim3DEditor/*Belt*", "game/Source/Rim3DEditor/FieldBubbleShader.hlsl"], "smokes": ["belts"]},
     {"paths": ["game/Source/Rim3D/*Wire*", "game/Plugins/ColonySim/Source/*Wire*", "game/Source/Rim3DEditor/*Wire*"], "smokes": ["wires"]},
     {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*", "game/Plugins/ColonySim/Source/*CityRooms*", "game/Plugins/ColonySim/Source/*CityVenue*", "game/Plugins/ColonySim/Source/*CityLife*"], "smokes": ["district"]},
