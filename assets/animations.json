@@ -2108,6 +2108,50 @@
       "loop": true,
       "comment": "Video mocap (grok_196_water_pipe, 8.0 s, 0.1-8.1 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/WaterPipe/WaterPipe.fbx"
+    },
+    {
+      "name": "PairPassJoint",
+      "fbx": "game/Saved/Mocap/PairPassJoint/PairPassJoint.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_198_pass_joint_pair, 7.1 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPassJointPartner starts [0.015, -0.876] m away.",
+      "source": "project files Mocap/clean/PairPassJoint/PairPassJoint.fbx",
+      "pair": {
+        "initiator": "PairPassJoint",
+        "partner": "PairPassJointPartner",
+        "offset": [
+          0.015,
+          -0.876
+        ]
+      }
+    },
+    {
+      "name": "PairPassJointPartner",
+      "fbx": "game/Saved/Mocap/PairPassJointPartner/PairPassJointPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_198_pass_joint_pair, 7.1 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairPassJoint: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPassJointPartner/PairPassJointPartner.fbx",
+      "pair": {
+        "initiator": "PairPassJoint",
+        "partner": "PairPassJointPartner",
+        "offset": [
+          0.015,
+          -0.876
+        ]
+      }
+    },
+    {
+      "name": "Snort",
+      "fbx": "game/Saved/Mocap/Snort/Snort.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_202_snort, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Snort/Snort.fbx"
+    },
+    {
+      "name": "InjectArm",
+      "fbx": "game/Saved/Mocap/InjectArm/InjectArm.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_210_inject_arm2, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/InjectArm/InjectArm.fbx"
     }
   ],
   "sets": [
