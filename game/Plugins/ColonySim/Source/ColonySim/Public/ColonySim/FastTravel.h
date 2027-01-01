@@ -37,11 +37,23 @@ struct TravelPoint {
     int64_t foundAt = 0;  // game second
 };
 
+// The way home at a quest's end: everybody of the colony who is still out there, the hurt and the dead too, in the dark of a short
+// fade (sneed 2027-01-01, docs/design/fast-travel.md "The way home"). Where it stands follows from `step` alone.
+struct HomeReturn {
+    uint32_t quest = 0;       // whose end it is; 0: nothing of the kind is under way
+    int step = 0;             // sim steps since it began
+    std::vector<int> tiles;   // whom it fetches: everybody on these world tiles
+    int walked = 0;           // who came home on their feet, carried, and dead
+    int carried = 0;
+    int dead = 0;
+};
+
 // Saved in the "fastTravel" section.
 struct FastTravelState {
     uint32_t nextId = 1;
     std::vector<TravelPoint> points;  // in the order they were found
     int64_t foughtAt = -1;            // the step the character last struck, shot, or was hurt; -1 never
+    HomeReturn way;
 };
 
 // The numbers (WorldTravelRules in data/defs/Rules). All of them ours.
@@ -51,6 +63,13 @@ struct FastTravelRules {
     float calmSeconds = 10.0f;   // real seconds at 1x since the character's last blow, shot or wound
     float minDistance = 20.0f;   // a point on the same map nearer than this: walk
     int noteSteps = 15;          // how often the sim looks where the character stands
+    // The way home, in sim steps (30 a real second at 1x): until the picture starts to go, until it is black, black, and until it is back.
+    int returnWait = 150;
+    int returnFade = 45;
+    int returnDark = 105;
+    int returnLight = 75;
+    // How dark the picture is at that step, 0 to 1.
+    COLONY_API float darkAt(int step) const;
     static FastTravelRules read(const DefDatabase& defs);
 };
 

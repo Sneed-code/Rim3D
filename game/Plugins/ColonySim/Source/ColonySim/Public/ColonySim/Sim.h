@@ -59,6 +59,9 @@ class ApparelSystem;
 class Construction;
 struct CityGround;
 struct ShipDeck;
+class Def;
+struct Quest;
+struct Site;
 class DefDatabase;
 class ArtillerySystem;
 class DefenseSystem;
@@ -1007,6 +1010,12 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    // The way home at a quest's end, while it is under way: how dark the picture is (0 to 1), and who came. Null otherwise.
+    const HomeReturn* homeReturn() const { return fastTravel_.way.quest != 0 ? &fastTravel_.way : nullptr; }
+    // Checkpoints (docs/design/saves.md): called between two steps, just before something that can't be taken back. `text` is what
+    // the player reads ("before the bronze door"). Nothing in the game depends on it; replays and other maps have none.
+    using SaveKeeper = std::function<void(const Sim& sim, const std::string& text)>;
+    void setSaveKeeper(SaveKeeper keeper) { saveKeeper_ = std::move(keeper); }
     // The player's own mounts and what else they could take, on the colony's sim (docs/design/mount-calls.md).
     std::vector<CallView> mountCalls() const;
     const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
@@ -1530,6 +1539,17 @@ private:
     void putAt(Entity pawn, CellPos cell);
     Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);
+    void putAbout(Entity pawn, CellPos round, int gap, std::vector<CellPos>& taken);
+    bool fetchHome(const Quest& quest, const Def& def);  // begins it; true once nobody is left out there
+    void stepHomeReturn();
+    bool bringEverybody(HomeReturn& way, std::string& error);
+    // QuestStages.cpp: what a quest's step sends at you, and the checkpoints.
+    Sim* questMap(const Quest& quest, const Def& def, const std::string& path, Site** site);
+    bool sendFight(const Quest& quest, const Def& def, const std::string& path);
+    bool fightOver(const Quest& quest, const Def& def, const std::string& path);
+    void arriveAt(const Quest& quest);  // somebody is the first to get to its place
+    void watchSavePoints();
+    void keepSavePoint();
     bool raiseCityPresets(std::string& error);  // the city's pre-made buildings, as finished ones (CityPresets.cpp)
     void stepCityLines();  // on foot from one district of the city into the next (CityLines.cpp)
     void hashFastTravel(StateHasher& h) const;
@@ -1860,6 +1880,16 @@ private:
     DevOptions dev_;
     FastTravelState fastTravel_;      // the colony's sim only
     FastTravelRules fastTravelRules_;
+    SaveKeeper saveKeeper_;
+    struct SavePoint {  // a checkpoint that is due; none of this is saved
+        std::string text;
+        uint32_t quest = 0;
+        int step = -1;     // the step it has to come before, -1: any time soon
+        int64_t at = 0;    // sim step
+    };
+    std::vector<SavePoint> savePointsDue_;
+    std::vector<std::pair<uint32_t, int>> savePointsKept_;  // quest, step: kept since somebody came near
+    bool savePointsSeen_ = false;
     DevEventState devEvents_;  // docs/design/dev-events.md
 };
 

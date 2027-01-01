@@ -4887,6 +4887,9 @@ void saveSites(Ar& ar, SiteState& state) {
                 if (ar.sectionVersion() >= 4) {  // 4: when, for what stands there afterwards
                     ar.value("usedAt", u.usedAt);
                 }
+                if (ar.sectionVersion() >= 6) {  // 6: things with a second use, places with nothing to take
+                    ar.value("again", u.again);
+                }
             });
         }
         if (ar.sectionVersion() >= 5) {  // 5: gates, and guards who wait behind them
@@ -4941,6 +4944,9 @@ void saveSites(Ar& ar, SiteState& state) {
                 ar.text("thing", u.thing);
                 ar.text("room", u.room);
             });
+        }
+        if (ar.sectionVersion() >= 6) {
+            ar.value("bare", p.ask.bare);
         }
     });
 }
@@ -8421,7 +8427,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
-    ar.section("sites", 5, [&] {  // places to explore (docs/design/explore-sites.md)
+    ar.section("sites", 6, [&] {  // places to explore (docs/design/explore-sites.md)
         saveSites(ar, d.sites);
         saveParts(ar, "siteStock", e, &SaveEntity::siteStock, [&](SiteStock& s) { saveCell(ar, s.at); });
         saveParts(ar, "sitePost", e, &SaveEntity::sitePost, [&](SaveMark&) {});
@@ -8686,7 +8692,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
         saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
     });
-    ar.section("fastTravel", 1, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
+    ar.section("fastTravel", 2, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
         ar.value("nextId", d.fastTravel.nextId);
         ar.value("foughtAt", d.fastTravel.foughtAt);
         ar.list("points", d.fastTravel.points, [&](TravelPoint& p) {
@@ -8699,6 +8705,16 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.id != kBasePoint && p.id < d.fastTravel.nextId && static_cast<int>(p.kind) <= static_cast<int>(TravelPointKind::Site),
                        "the save file has a bad fast travel point");
         });
+        if (ar.sectionVersion() >= 2) {  // 2: the way home at a quest's end
+            HomeReturn& way = d.fastTravel.way;
+            ar.value("wayQuest", way.quest);
+            ar.value("wayStep", way.step);
+            ar.list("wayTiles", way.tiles, [&](int& tile) { ar.value(nullptr, tile); });
+            ar.value("walked", way.walked);
+            ar.value("carried", way.carried);
+            ar.value("dead", way.dead);
+            ar.require(way.step >= 0, "the save file has a bad way home");
+        }
     });
     ar.section("jobTitles", 1, [&] {  // the work people have done and their titles (docs/design/job-titles.md)
         saveParts(ar, "records", e, &SaveEntity::workRecord, [&](WorkRecord& record) {
@@ -11958,6 +11974,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     for (const TravelPoint& p : d.fastTravel.points) {
         if (p.tile >= 0 && (sim.world_ == nullptr || p.tile >= sim.world_->tileCount())) {
             error = "the save has a fast travel point off the world";
+            return false;
+        }
+    }
+    for (const int tile : d.fastTravel.way.tiles) {
+        if (sim.world_ == nullptr || tile < 0 || tile >= sim.world_->tileCount()) {
+            error = "the save has a way home from off the world";
             return false;
         }
     }

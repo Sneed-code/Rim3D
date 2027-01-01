@@ -1478,6 +1478,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             ask.maxHops = want.maxHops;
             ask.points = want.threatPoints;
             ask.guards = want.guards;
+            ask.bare = want.bare;
             if (want.home) {
                 ask.minDistanceM = want.minDistance;
                 ask.maxDistanceM = want.maxDistance;
@@ -1513,6 +1514,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             out.itemsTaken = status->itemsTaken;
             return true;
         });
+    quests_->setFights([this](const Quest& quest, const Def& def, const std::string& path) { return sendFight(quest, def, path); },
+                       [this](const Quest& quest, const Def& def, const std::string& path) { return fightOver(quest, def, path); });
+    quests_->setReturner([this](const Quest& quest, const Def& def) { return fetchHome(quest, def); });
     quests_->setVillages([this](const StoryVillage& village, int minHops, int maxHops) { return makeVillage(village, minHops, maxHops); },
                          [this](const StoryVillage& village) { return atVillage(village.tile); },
                          [this](const StoryVillage& village) { return chiefOf(village); });
@@ -5052,6 +5056,17 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->decline(quest->quest, error);
         } else if (quest->action == "start") {
             ok = startQuest(quest->quest, error);
+        } else if (quest->action == "come_home") {
+            // (dev: the way home a quest like `kind` ends with, for somebody developer travel took along)
+            const Def* like = defs_->find("Quests", quest->kind);
+            const int tile = findTraveller().tile;
+            if (like == nullptr || std::none_of(dev_.maps.begin(), dev_.maps.end(), [&](const DevMap& m) { return m.tile == tile; })) {
+                error = "only from where developer travel has gone";
+            } else {
+                Quest rehearsal;
+                rehearsal.id = ~0u;
+                ok = !fetchHome(rehearsal, *like);
+            }
         } else if (quest->action == "choose") {
             ok = quests_->choose(quest->quest, quest->kind, error);
         } else if (quest->action == "abandon") {
@@ -5303,6 +5318,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (profile_ != nullptr) {
         ++profile_->steps;
     }
+    keepSavePoint();
     if (!keepEvents) {
         events_.clear();
     }
@@ -5713,6 +5729,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
     stepMountCalls();  // the player's own mounts, on whatever map (mount-calls.md)
+    stepHomeReturn();
+    watchSavePoints();
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     personaHears();
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
@@ -6063,6 +6081,9 @@ void Sim::stepQuestPlaces() {
             quest.committed = false;
         }
         if ((quest.startedAt > 0 || !attacked) && atQuestPlace(quest)) {
+            if (quest.startedAt <= 0) {
+                arriveAt(quest);
+            }
             quest.seenAt = time_.seconds;
             quest.startedAt = quest.startedAt > 0 ? quest.startedAt : time_.seconds;
         }
@@ -6427,9 +6448,13 @@ void Sim::writeQuests(Snapshot& out) const {
         if (const QuestRules::Effort* effort = quests_->effortOf(quest)) {
             view.effort = quest.effort;
             view.effortName = effort->label;
-            view.effortWho = effort->who;
             view.xp = quests_->xpOf(quest);
         }
+        QuestSystem::Advice advice = quests_->adviceOf(quest);
+        view.effortWho = std::move(advice.who);
+        view.partyLeast = advice.least;
+        view.partyMost = advice.most;
+        view.advice = std::move(advice.text);
         for (const Quest::Reward& reward : quest.rewards) {
             const int n = static_cast<int>(std::lround(static_cast<float>(reward.count) * quest.errand.payFactor));
             if (n > 0) {

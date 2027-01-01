@@ -5,6 +5,7 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Areas.h"
+#include "ColonySim/Caravans.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -21,6 +22,9 @@
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/Prisoners.h"
+#include "ColonySim/Quests.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/ShipDeck.h"
@@ -29,6 +33,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Travel.h"
+#include "ColonySim/Travellers.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/World.h"
 
@@ -60,8 +65,23 @@ FastTravelRules FastTravelRules::read(const DefDatabase& defs) {
         r.calmSeconds = std::max(0.0f, static_cast<float>(d->number("calmSeconds", r.calmSeconds)));
         r.minDistance = std::max(0.0f, static_cast<float>(d->number("minDistance", r.minDistance)));
         r.noteSteps = std::max(1, static_cast<int>(d->integer("noteSteps", r.noteSteps)));
+        const auto seconds = [&](const char* key, int& steps) {
+            steps = std::max(1, static_cast<int>(std::lround(d->number(key, static_cast<double>(steps) / kStepsPerRealSecondAt1x) * kStepsPerRealSecondAt1x)));
+        };
+        seconds("returnWaitSeconds", r.returnWait);
+        seconds("returnFadeSeconds", r.returnFade);
+        seconds("returnDarkSeconds", r.returnDark);
+        seconds("returnLightSeconds", r.returnLight);
     }
     return r;
+}
+
+float FastTravelRules::darkAt(int step) const {
+    const auto ease = [](float t) { return t * t * (3.0f - 2.0f * t); };
+    const int fading = step - returnWait;
+    const int lifting = fading - returnFade - returnDark;
+    const float down = ease(std::clamp(static_cast<float>(fading) / static_cast<float>(returnFade), 0.0f, 1.0f));
+    return lifting <= 0 ? down : 1.0f - ease(std::clamp(static_cast<float>(lifting) / static_cast<float>(returnLight), 0.0f, 1.0f));
 }
 
 double worldTileScale(const DefDatabase& defs) { return FastTravelRules::read(defs).tileMetres / 1000.0; }
@@ -421,7 +441,213 @@ bool Sim::travelToPoint(uint32_t point, std::string& error) {
     return true;
 }
 
+// ---- The way home at a quest's end -----------------------------------------------------------------------------------------
+
+namespace {
+
+// How long after the picture is black they are moved: one more step would do, a slow computer shows black for certain.
+constexpr int kReturnMoveAfter = 15;
+
+// Who is fetched from a map: everybody of the colony's, on their feet or not, dead or alive, its prisoners and its animals.
+std::vector<Entity> returnParty(const Things& things, const FighterSystem& fighters) {
+    std::vector<Entity> out;
+    const entt::registry& reg = things.registry();
+    for (const auto [e, thing, health, pos] : reg.view<const Thing, const Health, const Position>().each()) {
+        (void)health;
+        (void)pos;
+        if (thing.category == ThingCategory::Pawn && things.spawned(e) && !reg.all_of<HouseGuest>(e) &&
+            (fighters.factionOf(e) == kPlayerFaction || reg.all_of<Prisoner>(e))) {
+            out.push_back(e);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+}  // namespace
+
+// Begins it, if anybody is still out there. True once they are home (or nobody was away).
+bool Sim::fetchHome(const Quest& quest, const Def& def) {
+    HomeReturn& way = fastTravel_.way;
+    const int moves = fastTravelRules_.returnWait + fastTravelRules_.returnFade + kReturnMoveAfter;
+    if (world_ == nullptr || settings_.world.visit) {
+        return true;
+    }
+    if (way.quest != 0) {
+        return way.quest == quest.id && way.step > moves;
+    }
+    const int homeTile = world_->startTile();
+    std::vector<int> tiles;
+    const auto add = [&](int tile) {
+        const Sim* map = tile >= 0 && tile != homeTile ? otherMap(tile) : nullptr;
+        if (map != nullptr && std::find(tiles.begin(), tiles.end(), tile) == tiles.end() && !returnParty(*map->things_, *map->fighters_).empty()) {
+            tiles.push_back(tile);
+        }
+    };
+    add(findTraveller().tile);  // where the main character is comes first
+    for (size_t i = 0; i < def.count("sites"); ++i) {
+        if (const std::optional<SiteStatus> site = siteByKey(def.text(("sites." + std::to_string(i) + ".key").c_str()))) {
+            add(site->tile);
+        }
+    }
+    if (tiles.empty()) {
+        return true;
+    }
+    way = HomeReturn{};
+    way.quest = quest.id;
+    way.tiles = std::move(tiles);
+    Event e;
+    e.type = EventType::QuestReturn;
+    e.count = static_cast<int>(quest.id);
+    e.message = "begins";
+    events_.push_back(std::move(e));
+    return false;
+}
+
+// Somewhere for one of them round a cell: under the open sky if there is such a place near, never on top of another.
+void Sim::putAbout(Entity pawn, CellPos round, int gap, std::vector<CellPos>& taken) {
+    const auto clear = [&](CellPos c, bool open) {
+        return map_.inBounds(c) && map_.walkable(c) && map_.obstacleDm(c) == 0 && map_.buildingAt(c) == kNoEntity && !map_.isDoor(c) &&
+               (!open || map_.roof(c) == Roof::None) && pawnFitsAt(map_, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, kPawnRadius, c.level) &&
+               !waterContactAt(map_, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level, kPersonHeightM).swimming() &&
+               std::none_of(taken.begin(), taken.end(), [&](CellPos t) { return std::max(std::abs(t.x - c.x), std::abs(t.y - c.y)) < gap; }) &&
+               map_.regions().canReach(c, round);
+    };
+    for (const bool open : {true, false}) {
+        for (int ring = 0; ring <= 30; ++ring) {
+            for (int y = round.y - ring; y <= round.y + ring; ++y) {
+                for (int x = round.x - ring; x <= round.x + ring; x += std::abs(y - round.y) == ring || ring == 0 ? 1 : 2 * ring) {
+                    if (const CellPos c{x, y, 0}; clear(c, open)) {
+                        putAt(pawn, c);
+                        taken.push_back(c);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+    putAt(pawn, round);  // no room at all: with the others
+}
+
+bool Sim::bringEverybody(HomeReturn& way, std::string& error) {
+    const int homeTile = world_->startTile();
+    CellPos middle;
+    if (!freeSpotNear(arrivalWant(Traveller{this, homeTile, kNoEntity}, nullptr), middle)) {
+        error = "there is nowhere to stand at the colony";
+        return false;
+    }
+    const Traveller hero = findTraveller();
+    Entity heroHome = hero.from == this ? hero.pawn : kNoEntity;
+    std::vector<CellPos> taken;
+    if (heroHome != kNoEntity) {
+        taken.push_back(cellOf(things_->registry().get<Position>(heroHome)));
+    }
+    std::vector<Entity> walkers;
+    std::vector<Entity> lying;
+    for (const int tile : way.tiles) {
+        Sim* const from = tile == homeTile ? nullptr : otherMap(tile);
+        if (from == nullptr) {
+            continue;
+        }
+        std::vector<Entity> party = returnParty(*from->things_, *from->fighters_);
+        // Hands empty, out of the saddle, off any caravan that was only just being packed.
+        std::string ignored;
+        for (const Entity pawn : party) {
+            from->pawnCarrier_->drop(pawn);
+            if (from->riding_->of(pawn) != nullptr) {
+                from->riding_->dismount(pawn, ignored);
+            }
+            if (from->riding_->of(pawn) != nullptr) {
+                from->riding_->throwOff(pawn);
+            }
+            if (from->aircraft_->ridden(pawn) != nullptr) {
+                from->aircraft_->dismount(pawn, ignored);
+            }
+            from->caravans_->forget(pawn);
+        }
+        std::erase_if(party, [&](Entity pawn) { return !from->things_->spawned(pawn) || from->aircraft_->ridden(pawn) != nullptr; });
+        if (party.empty()) {
+            continue;
+        }
+        CellPos landed;
+        const std::vector<Entity> home = bringAcross(tile, party, homeTile, middle, landed, error);
+        if (home.empty()) {
+            continue;  // they are where they were
+        }
+        for (size_t i = 0; i < home.size(); ++i) {
+            const Health& health = things_->registry().get<Health>(home[i]);
+            const bool person = things_->registry().all_of<Colonist>(home[i]);
+            (health_->incapacitated(home[i]) ? lying : walkers).push_back(home[i]);
+            if (person) {
+                ++(health.dead ? way.dead : health_->incapacitated(home[i]) ? way.carried : way.walked);
+            }
+            if (from == hero.from && party[i] == hero.pawn) {
+                heroHome = home[i];
+            }
+        }
+        for (DevMap& m : dev_.maps) {
+            m.leftAt = m.tile == tile ? time_.steps : m.leftAt;
+        }
+    }
+    if (walkers.empty() && lying.empty()) {
+        error = error.empty() ? "nobody is left to fetch" : error;
+        return false;
+    }
+    dev_.homeX = -1;  // developer travel's way back is used up
+    dev_.homeY = -1;
+    if (!godMode_.on) {
+        godModeTakeWeapons();
+    }
+    // The main character in the middle, the others round her, and those who were carried laid down beside them, a step apart.
+    std::stable_partition(walkers.begin(), walkers.end(), [&](Entity e) { return e == heroHome; });
+    for (const Entity pawn : walkers) {
+        putAbout(pawn, middle, pawn == heroHome ? 1 : 2, taken);
+    }
+    for (const Entity pawn : lying) {
+        putAbout(pawn, middle, 2, taken);
+    }
+    Event e;
+    e.type = EventType::OtherMapEntered;
+    e.amount = -1.0f;
+    e.cell = middle;
+    events_.push_back(std::move(e));
+    if (heroHome != kNoEntity && !health_->incapacitated(heroHome)) {
+        applyCommand(ControlPawnCommand{heroHome}, 0);
+    }
+    return true;
+}
+
+void Sim::stepHomeReturn() {
+    HomeReturn& way = fastTravel_.way;
+    if (way.quest == 0) {
+        return;
+    }
+    const FastTravelRules& r = fastTravelRules_;
+    ++way.step;
+    const auto tell = [&](const char* what, int count) {
+        Event e;
+        e.type = EventType::QuestReturn;
+        e.count = count;
+        e.message = what;
+        events_.push_back(std::move(e));
+    };
+    if (way.step == r.returnWait + r.returnFade + kReturnMoveAfter) {
+        std::string error;
+        bringEverybody(way, error);  // whoever can't be fetched is where they were, and can walk
+        way.tiles.clear();
+        tell("home", way.walked + way.carried + way.dead);
+    }
+    if (way.step >= r.returnWait + r.returnFade + r.returnDark + r.returnLight) {
+        way = HomeReturn{};
+        tell("over", 0);
+    }
+}
+
 void Sim::hashFastTravel(StateHasher& h) const {
+    if (fastTravel_.way.quest != 0) {
+        h.add(fastTravel_.way.quest);
+        h.add(fastTravel_.way.step);
+    }
     if (fastTravel_.points.empty()) {
         return;  // so hashes recorded before it still match
     }

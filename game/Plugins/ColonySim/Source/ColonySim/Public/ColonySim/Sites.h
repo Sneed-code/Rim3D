@@ -72,6 +72,7 @@ struct SiteAsk {
     std::vector<GuestInfo> captives;  // people held in the deepest room, set free by walking up to them once it is clear
     std::string captiveSide;   // whose people they are (Factions); empty for nobody's
     std::string leader;        // what the first of its guards is called, when they are people
+    bool bare = false;         // nothing to take lies about in it
     // On the home map: how far from the map's middle. Where nothing fits between them, the farthest place that does.
     float minDistanceM = 130.0f;
     float maxDistanceM = 230.0f;
@@ -138,6 +139,7 @@ struct SiteUse {
     Rot4 rot = Rot4::North;
     Entity entity = kNoEntity;
     bool used = false;
+    bool again = false;  // and used the second time, for what its def's `use.again` says
     int64_t usedAt = 0;  // game second; a def with `use.becomes` is swapped for that a little later
 };
 

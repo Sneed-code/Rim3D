@@ -374,3 +374,43 @@ TEST_CASE("void rift: the picture has the hole and whoever is climbing") {
     }
     CHECK(seen == 1);
 }
+
+TEST_CASE("hive breach: two holes never run into each other, and it has a light of its own") {
+    RiftWorld w;
+    const FactionId side = w.sim->raids().factionId("Chitinid");
+    const RiftSpec* spec = w.sim->rifts().spec("HiveBreach");
+    CHECK(spec != nullptr);
+    if (spec == nullptr) {
+        return;
+    }
+    RiftSystem::Wish wish;
+    wish.points = 400.0f;
+    for (uint64_t pick = 1; pick <= 3; ++pick) {
+        CellPos where;
+        std::string why;
+        const bool room = w.sim->rifts().place(CellPos{64, 64, 0}, spec->hole, 4.0f, 11.0f, pick, where);
+        CHECK(room);
+        CHECK_MESSAGE(w.sim->rifts().open("HiveBreach", static_cast<float>(where.x) + 0.5f, static_cast<float>(where.y) + 0.5f, 0, kNoEntity, side, wish, why) != 0, why);
+    }
+    const auto& all = w.sim->rifts().all();
+    CHECK(all.size() == 3);
+    for (const Rift& a : all) {
+        for (const Rift& b : all) {
+            CHECK((a.id == b.id || std::hypot(a.x - b.x, a.y - b.y) >= 2.0f * spec->hole));
+        }
+    }
+    Snapshot snap;
+    w.sim->writeSnapshot(snap);
+    CHECK(snap.rifts.size() == 3);
+    CHECK(snap.rifts.front().light[0] > snap.rifts.front().light[2]);
+    for (int i = 0; i < 1500; ++i) {
+        w.sim->step();
+    }
+    int out = 0;
+    for (const auto [e, thing, fighter] : w.reg().view<const Thing, const Fighter>().each()) {
+        (void)thing;
+        (void)fighter;
+        out += w.sim->fighters().factionOf(e) == side ? 1 : 0;
+    }
+    CHECK(out >= 3);
+}

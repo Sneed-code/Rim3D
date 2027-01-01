@@ -342,6 +342,9 @@ void Sim::writeSpells(Snapshot& out) const {
         view.open = rifts_->openness(rift);
         view.age = static_cast<float>(rift.age) / kSpellSimSteps;
         view.shutting = rift.shutAt < 0 ? -1.0f : static_cast<float>(rift.age - rift.shutAt) / kSpellSimSteps;
+        if (const RiftSpec* spec = rifts_->spec(rift.def)) {
+            std::copy(std::begin(spec->light), std::end(spec->light), std::begin(view.light));
+        }
         out.rifts.push_back(view);
     }
     out.darkZones.clear();

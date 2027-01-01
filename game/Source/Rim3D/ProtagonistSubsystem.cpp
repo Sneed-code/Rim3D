@@ -1172,6 +1172,28 @@ bool UProtagonistSubsystem::LeaveDeathScreen()
 	return true;
 }
 
+bool UProtagonistSubsystem::ReturnToCheckpoint()
+{
+	USimSubsystem* Bridge = BridgeSource.Get();
+	UWorld* World = GetWorld();
+	if (!bDead || !Bridge || !World || DebugScenes::IsGunRangeScene())
+	{
+		return false;
+	}
+	const FString Slot = Bridge->GetLastCheckpoint();
+	if (Slot.IsEmpty() || !Bridge->LoadGame(Slot))
+	{
+		return false;
+	}
+	EndDeathScreen();
+	if (UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>())
+	{
+		Hud->SetMainMenuOpen(false);
+	}
+	UE_LOG(LogProtagonist, Log, TEXT("Death screen: back to %s"), *Slot);
+	return true;
+}
+
 void UProtagonistSubsystem::TickDeathScreen()
 {
 	UWorld* World = GetWorld();
@@ -1196,6 +1218,10 @@ void UProtagonistSubsystem::TickDeathScreen()
 		if (Seconds >= kProtagonistDeathPromptAt && PC->WasInputKeyJustPressed(EKeys::SpaceBar))
 		{
 			LeaveDeathScreen();
+			return;
+		}
+		if (Seconds >= kProtagonistDeathPromptAt && PC->WasInputKeyJustPressed(EKeys::C) && ReturnToCheckpoint())
+		{
 			return;
 		}
 	}
@@ -1280,10 +1306,23 @@ void UProtagonistSubsystem::DrawDeathScreen(float Seconds, bool bHasSave)
 		const float PromptY = CentreY + BandHalf + 14.0f * Scale;
 		Front->AddText(ImVec2(CentreX - PromptSize.x * 0.5f, PromptY), IM_COL32(226, 220, 205, PromptAlpha), Prompt);
 		ImGui::PopFont();
+		// The checkpoint, where that isn't the last save anyway.
+		const USimSubsystem* Bridge = BridgeSource.Get();
+		const FString Checkpoint = Bridge && !DebugScenes::IsGunRangeScene() ? Bridge->GetLastCheckpoint() : FString();
+		float HintY = PromptY + PromptSize.y + 6.0f * Scale;
+		if (!Checkpoint.IsEmpty() && Checkpoint != DeathSaveSlot)
+		{
+			const FTCHARToUTF8 Back8(*(TEXT("C: back to the c") + USimSubsystem::GetSlotTitle(Checkpoint).Mid(1).Replace(TEXT(":"), TEXT(","))));
+			ImGui::PushFont(nullptr, TextSize * 0.2f * ToFont);
+			const ImVec2 BackSize = ImGui::CalcTextSize(Back8.Get());
+			Front->AddText(ImVec2(CentreX - BackSize.x * 0.5f, HintY), IM_COL32(226, 220, 205, PromptAlpha), Back8.Get());
+			ImGui::PopFont();
+			HintY += BackSize.y + 6.0f * Scale;
+		}
 		ImGui::PushFont(nullptr, TextSize * 0.14f * ToFont);
 		const char* const MenuHint = "Esc: menu";
 		const ImVec2 HintSize = ImGui::CalcTextSize(MenuHint);
-		Front->AddText(ImVec2(CentreX - HintSize.x * 0.5f, PromptY + PromptSize.y + 6.0f * Scale), IM_COL32(150, 150, 142, PromptAlpha), MenuHint);
+		Front->AddText(ImVec2(CentreX - HintSize.x * 0.5f, HintY), IM_COL32(150, 150, 142, PromptAlpha), MenuHint);
 		ImGui::PopFont();
 	}
 }

@@ -9,5 +9,10 @@
     "defName": "LongnoonChip", "source": "ours", "label": "a retrofitted joywire", "quest": "Story_Stranger",
     "mesh": "/Game/Rim3D/Generated/Buildings/LongnoonChip/SM_LongnoonChip.SM_LongnoonChip",
     "text": "Made to pump a brain full of cheap bliss, then hacked open to record eleven years of a life. It's wiped clean. The voice told you to keep it."
+  },
+  {
+    "defName": "MouldTelemetry", "source": "ours", "label": "the mould's telemetry", "quest": "Story_OpenEye",
+    "mesh": "/Game/Rim3D/Generated/Buildings/LongnoonChip/SM_LongnoonChip.SM_LongnoonChip",
+    "text": "A hundred and thirteen sets of measurements, taken by a hole in the floor. A hundred and twelve of them stop on the day they were taken. Yours is still counting."
   }
 ]

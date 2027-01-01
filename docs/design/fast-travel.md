@@ -31,6 +31,17 @@ something else: a walk on one map with the time it takes; nothing on screen uses
 On screen: the world map's Travel part starts with **Fast travel**: Home base, the places of the picked tile, the rest.
 Unlocked tiles have a small jade dot. Finding a place gives a notice. Smoke test: `devtravel` (phases `fasthome`, `fastback`).
 
+## The way home
+
+A quest with a step `Return` ends with it (sneed 2027-01-01: "it fades cutscene and you fast travel back to base (it takes back dead or injured
+pawns)"). Five seconds to hear Tamsin out, then the picture goes black; in the dark everybody of the colony on the main character's map and at the
+quest's places is moved: on their feet, down or dead, with own animals and prisoners. The main character arrives where fast travel would put them, the
+others around, the hurt laid down beside. A line says who walked, who was carried and who is dead; then it is light again and the quest is done.
+Riders get off first. Own animals come along, machines stay where they are.
+
+`FastTravelState::way` (saved), `Sim::homeReturn()`, `FastTravelRules::darkAt(step)`, event `QuestReturn` ("begins", "home", "over"); lengths in
+`WorldTravelRules` (`return...Seconds`). Drawn by `UHomeReturnSubsystem`. Smoke `temple`, phase `temple_home` (dev order `come_home`).
+
 ## Real time
 
 A caravan's times are RimWorld's per tile (4412 ticks at full load on easy ground). With 1 km tiles that is 212 real seconds,

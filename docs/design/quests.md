@@ -45,6 +45,14 @@ The main story's quests (`questType` `Story`, and the `Defend` ones flagged `sto
   a worker that calls `offerRandom`, so the narrator offers quests by its usual chance and weights;
   its letter text is the quest's text. `FireIncidentCommand` with "QuestOffer" offers one now.
 
+## Who should come
+
+Every quest with an `effort` says so in the quest window, on offers too: "Very hard: bring a squad (5 to 9 people, you counted)". The words and
+numbers are the effort's (`who`, `party` in `QuestRules`); a quest may have its own `party` and a sentence of `advice`. `QuestSystem::adviceOf`,
+`QuestView::partyLeast`, `partyMost`, `advice`.
+
+Every fight also has a checkpoint before you say yes and when you first get to its place ([saves.md](saves.md) "Checkpoints").
+
 ## What Unreal sees
 
 Snapshot `quests` (`QuestView`: id, kind, label, state, expiresAt, deadline, people, points,

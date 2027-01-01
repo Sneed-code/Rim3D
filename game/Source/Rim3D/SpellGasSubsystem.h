@@ -105,7 +105,7 @@ public:
 	 * The miasma of a void rift (docs/design/void-rift.md): `HoleM` metres from its middle to its edge once it is open, lying out to `ReachM`
 	 * over the ground there and round whatever stands on it. `Seed`, a small number, is the shape of its edge. 0 when it can't be worked out here.
 	 */
-	uint32 OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed);
+	uint32 OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed, const FLinearColor& Light);
 	/** Each frame it is open: how far, 0 to 1. False: it is not there (any more). */
 	bool KeepRift(uint32 Number, float Open);
 	void ShutRift(uint32 Number);
@@ -137,6 +137,7 @@ private:
 		bool bElectric = false;
 		bool bBlown = false;                // of a ball in flight: its burst has caught its tail
 		TSharedPtr<FLiveGasFire> Live;      // worked out live; none: played from the volume textures
+		FLinearColor Glow = FLinearColor(0.40f, 0.21f, 0.95f);  // of a miasma: what shines up out of it
 		float See = 1.0f;                   // a starless maw: 1, seen through darkly; 0, black
 		int32 Slot = INDEX_NONE;            // of LiveLook and LiveMore
 		int32 Level = 0;
