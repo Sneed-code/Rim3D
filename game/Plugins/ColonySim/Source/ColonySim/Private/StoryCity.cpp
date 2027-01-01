@@ -111,6 +111,14 @@ Entity Sim::storyPerson(const std::string& key) const {
 
 StoryCityState Sim::storyCity(const std::string& goal, const std::string& who, const std::string& scene) {
     StoryCityState out;
+    if (goal == "Heard") {
+        for (const OtherMap& m : otherMaps_) {
+            if (const Entity heard = m.sim->storyPerson(who); heard != kNoEntity) {
+                m.sim->things_->registry().get<StoryPerson>(heard).talked = false;
+            }
+        }
+        return out;
+    }
     out.tile = storyCityTile(scene);
     out.exists = out.tile >= 0;
     if (!out.exists) {
@@ -147,7 +155,7 @@ StoryCityState Sim::storyCity(const std::string& goal, const std::string& who, c
         const Position& hers = reg.get<Position>(she.pawn);
         out.near = hers.level == at.level && std::hypot(hers.x - at.x, hers.y - at.y) <= kStoryCityTalkM;
     }
-    out.done = goal == "Talk" && std::exchange(reg.get<StoryPerson>(person).talked, false);
+    out.done = goal == "Talk" && reg.get<StoryPerson>(person).talked;
     return out;
 }
 

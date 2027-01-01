@@ -708,7 +708,8 @@ TEST_CASE("story: every chapter's data holds together") {
             const std::string base = "steps." + std::to_string(i) + ".";
             const std::string goal = def.text((base + "goal").c_str());
             const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage" || goal == "People" || goal == "Ask" ||
-                                 goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene";  // needs no place of its own
+                                 goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene" ||
+                                 goal == "Visit" || goal == "Talk" || goal == "Choose" || goal == "Leave";  // needs no place of its own
             CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear" || goal == "Use"));
             const std::string site = def.text((base + "site").c_str());
             bool known = site.empty() && counted;
@@ -716,6 +717,22 @@ TEST_CASE("story: every chapter's data holds together") {
                 known = known || def.text(("sites." + std::to_string(n) + ".key").c_str()) == site;
             }
             CHECK(known);
+            // Who is spoken to in the city is one of the chapter's people, and `if` names an answer that can be given before it.
+            const std::string who = def.text((base + "who").c_str());
+            bool person = who.empty() && goal != "Talk" && goal != "Choose";
+            for (size_t n = 0; n < def.count("cast"); ++n) {
+                person = person || def.text(("cast." + std::to_string(n) + ".key").c_str()) == who;
+            }
+            CHECK(person);
+            const std::string only = def.text((base + "if").c_str());
+            bool given = only.empty();
+            for (size_t n = 0; n < i; ++n) {
+                const std::string list = "steps." + std::to_string(n) + ".options";
+                for (size_t o = 0; o < def.count(list.c_str()); ++o) {
+                    given = given || def.text((list + "." + std::to_string(o) + ".id").c_str()) == only;
+                }
+            }
+            CHECK(given);
         }
     }
     CHECK(chapters >= 4);

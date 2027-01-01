@@ -391,6 +391,9 @@ void QuestSystem::completeStep(Quest& quest, const Def& def, size_t step) {
     quest.stepsHave.resize(quest.stepsDone.size(), 0);
     quest.stepsHave[step] = stepNeed(def, step);
     quest.stepAt = now();
+    if (def.text(storyStepPath(step, "goal").c_str()) == "Talk" && cityReader_) {
+        (void)cityReader_("Heard", def.text(storyStepPath(step, "who").c_str()), std::string());  // the next talk with them is another one
+    }
     if (def.text(storyStepPath(step, "goal").c_str()) == "Choose" && note(quest, kStoryPick + std::to_string(step)).empty()) {
         // Passed over by a tool: the first answer. (chooseStory has written hers down already.)
         const std::string first = storyStepPath(step, "options.0");

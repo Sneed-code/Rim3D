@@ -32,7 +32,7 @@ using namespace colony;
 #define THALASSA_NEED(...)                                      \
     do {                                                        \
         const bool thalassaOk = static_cast<bool>(__VA_ARGS__); \
-        REQUIRE(thalassaOk);                                    \
+        CHECK(thalassaOk);                                      \
         if (!thalassaOk) {                                      \
             return;                                             \
         }                                                       \
@@ -149,7 +149,7 @@ struct ThalassaGame {
                 const CellPos c{static_cast<int>(std::floor(at.x)) + dx, static_cast<int>(std::floor(at.y)) + dy, at.level};
                 const float away = std::hypot(static_cast<float>(c.x) + 0.5f - at.x, static_cast<float>(c.y) + 0.5f - at.y);
                 // Whoever comes in from the square has to be able to get to where she stands.
-                if (away > 1.0f && away < best && away < kStoryTalkM && there->map().walkable(c) && there->map().regions().canReach(there->city()->arrival, c)) {
+                if (away > 1.0f && away < best && away < kStoryTalkM && there->map().walkable(c) && there->mapRules().regions().canReach(there->city()->arrival, c)) {
                     best = away;
                     spot = c;
                 }
@@ -402,8 +402,11 @@ TEST_CASE("thalassa: who comes with company is told, then shot at, and only the 
     std::sort(theirs.begin(), theirs.end());
     THALASSA_NEED(theirs.size() >= 2);
     for (size_t i = 0; i < 2; ++i) {
-        city->health().kill(theirs[i], DeathCause::BloodLoss);
-        game.run(2);
+        for (int hits = 0; hits < 40 && !city->things().registry().get<Health>(theirs[i]).dead; ++hits) {
+            city->submit(DamagePawnCommand{theirs[i], "Bullet", 60.0f, -1});
+            game.run(1);
+        }
+        CHECK(city->things().registry().get<Health>(theirs[i]).dead);
         ++killed;
         CHECK(game.sim->trade().goodwill("Concord") == doctest::Approx(static_cast<float>(-killed)));
     }
@@ -440,7 +443,10 @@ TEST_CASE("thalassa: only the chapter minds company, and a world without the cit
     Sim bare(settings, thalassaDefs());
     bare.step();
     std::string error;
-    (void)bare.quests().beginStory(kSignature, error);
+    CHECK(bare.quests().beginStory("Story_OpenEye", error));
+    QuestCommand over;
+    over.action = "advanceStory";
+    bare.submit(over);
     for (int i = 0; i < 40; ++i) {
         bare.step();
     }
