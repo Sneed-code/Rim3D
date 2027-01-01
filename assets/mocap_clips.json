@@ -3014,7 +3014,7 @@
     {
      "name": "YokeWalk",
      "from": 0.1,
-     "to": 4.9,
+     "to": 3.3,
      "loop": true,
      "blend": 0.6
     }
@@ -3077,7 +3077,7 @@
     {
      "name": "WaiterTray",
      "from": 0.1,
-     "to": 4.9,
+     "to": 2.35,
      "loop": true,
      "blend": 0.6
     }

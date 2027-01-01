@@ -2509,6 +2509,48 @@
       "loop": false,
       "comment": "Video mocap (omni_171_draw_well, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DrawWell/DrawWell.fbx"
+    },
+    {
+      "name": "YokeWalk",
+      "fbx": "game/Saved/Mocap/YokeWalk/YokeWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_172_yoke_walk, 1.97 s, 0.67-2.63 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/YokeWalk/YokeWalk.fbx"
+    },
+    {
+      "name": "GuardSpear",
+      "fbx": "game/Saved/Mocap/GuardSpear/GuardSpear.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_173_guard_spear, 8.47 s, 0.1-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GuardSpear/GuardSpear.fbx"
+    },
+    {
+      "name": "PottersWheel",
+      "fbx": "game/Saved/Mocap/PottersWheel/PottersWheel.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_174_potters_wheel, 4.37 s, 2.4-6.77 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PottersWheel/PottersWheel.fbx"
+    },
+    {
+      "name": "NightWatch",
+      "fbx": "game/Saved/Mocap/NightWatch/NightWatch.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_175_night_watch, 2.5 s, 0.9-3.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/NightWatch/NightWatch.fbx"
+    },
+    {
+      "name": "GraveFlowers",
+      "fbx": "game/Saved/Mocap/GraveFlowers/GraveFlowers.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_176_grave_flowers, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GraveFlowers/GraveFlowers.fbx"
+    },
+    {
+      "name": "WaiterTray",
+      "fbx": "game/Saved/Mocap/WaiterTray/WaiterTray.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_177_waiter_tray, 2.17 s, 0.13-2.3 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaiterTray/WaiterTray.fbx"
     }
   ],
   "sets": [
