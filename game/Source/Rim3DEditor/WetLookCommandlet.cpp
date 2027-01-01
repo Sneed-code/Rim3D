@@ -898,7 +898,7 @@ namespace
 
 	/** Leftover wrap nodes with nothing of the wrap on the material's base colour or roughness (a material its own
 	 *  commandlet just built again, like GunArt's M_GunPBR, PC 2026-11-22): the leftovers are deleted so it is wrapped
-	 *  afresh. False if the wrap still feeds a property (that one needs WetLookUnwrap). */
+	 *  afresh. False if the wrap still feeds one of those two (that one needs WetLookUnwrap). */
 	bool WetLookClearLeftovers(UMaterial* Material)
 	{
 		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
@@ -911,9 +911,18 @@ namespace
 			const UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression);
 			return (Custom && Custom->Description.StartsWith(WetLookTag)) || (Expression && Expression->Desc.StartsWith(WetLookTag));
 		};
-		if (Tagged(Data->BaseColor.Expression) || Tagged(Data->Roughness.Expression) || Tagged(Data->Metallic.Expression) || Tagged(Data->Normal.Expression))
+		if (Tagged(Data->BaseColor.Expression) || Tagged(Data->Roughness.Expression))
 		{
 			return false;
+		}
+		// Built again by a commandlet that gives no metal or no normal of its own (LairHide, PC 2027-01-01): what hangs there is the old wrap's.
+		if (Tagged(Data->Metallic.Expression))
+		{
+			Data->Metallic.Expression = nullptr;
+		}
+		if (Tagged(Data->Normal.Expression))
+		{
+			Data->Normal.Expression = nullptr;
 		}
 		TArray<UMaterialExpression*> Gone;
 		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
