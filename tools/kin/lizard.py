@@ -3,7 +3,7 @@ kin, but scales instead of fur. The pawn's own body stays as it is; the head goe
 Writes kin_lizard_<sex>.npz, T_KinLizardCoat.png (the colour masks, as parts.py), T_KinLizardFur_<sex>.png (RG which way the scales lie,
 B bare, A whose colour bare skin has) and T_KinLizardScales_<sex>.png (R a number of each scale's own, G its height in 2 mm, B its light).
 Holds shapes taken from the scan: stays out of Git.    KIN=lizard|snake python3 lizard.py <folder> [CreatorFemale|CreatorMale] [size of the scale sheet]"""
-import numba,os,sys,frill; os.environ.setdefault("KIN","lizard")
+import numba,os,sys,frill; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","makehuman")); import head_only; os.environ.setdefault("KIN","lizard")
 from face import *
 SNAKE=KIN=='snake'; NAME=KIN.capitalize()      # KIN=snake: the Serpentrix (python's head and its own scales and head plates, broad belly plates, no crest)
 from paws import FN,claws
@@ -361,7 +361,7 @@ def tail_masks(P,x,up,pc,N):
 def write(sex,folder,size=4096):
     w=sex=='CreatorFemale'; G=design(sex); D=G['D']; V,Y,near,c=G['V'],G['Y'],G['near'],G['c']; J=carry(G); g=list(D['body_g']); W=D['body_w']; V0=D['body_co'].astype(float)*100; B={b:p*100 for b,p in zip(D['bones'],D['bh'])}; T=G['T']
     def sparse(o,name,d,least=2e-5): i=np.where(np.abs(d).max(1)>least)[0]; o[name+'_i']=i.astype('i4'); o[name+'_d']=d[i].astype('f4')
-    Y=over_eye(G,Y); G['Y']=Y; out=dict(body=D['body_co'],c=c); sparse(out,'KinHead',(Y-V)/100); hy,t1=fingers(V0,W,g,B); fy,t2=toes(V0,G['A'],B,W,g); sparse(out,'KinBody',np.zeros_like(V0)); sparse(out,'KinHands',(hy-V0)/100); sparse(out,'KinFeet',(fy-V0)/100)
+    Y=over_eye(G,Y); G['Y']=Y; out=dict(body=D['body_co'],c=c); sparse(out,'KinHead',(Y-V)/100*head_only.held(D['body_co'],c)[:,None]); hy,t1=fingers(V0,W,g,B); fy,t2=toes(V0,G['A'],B,W,g); sparse(out,'KinBody',np.zeros_like(V0)); sparse(out,'KinHands',(hy-V0)/100); sparse(out,'KinFeet',(fy-V0)/100)
     done=[]; K=list(D['body_keys'])
     for k in K:
         if not k.startswith('Face_AK_'): continue

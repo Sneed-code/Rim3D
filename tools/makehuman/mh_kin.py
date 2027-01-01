@@ -19,6 +19,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import head_only  # noqa: E402
 import mh_kin_faces  # noqa: E402
 
 RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
@@ -74,11 +75,16 @@ def shapes(plain, kin, name, log=print):
         log("kin: %.0f%% of the body's points moved since the kin were shaped: run tools/kin/shapes.py again" % (lost.mean() * 100))
         return {}
 
+    # Head, face units and looks move nothing of the body, whatever the file holds.
+    head_share = head_only.held(skin, kin["c"])[:, None]
+
     def moved(name):
         full = np.zeros_like(kin["body"], dtype=np.float64)
         full[kin[name + "_i"]] = kin[name + "_d"]
         d = full[source]
         d[lost] = 0.0
+        if name == "KinHead" or name.startswith("Face_"):
+            d = d * head_share
         return ((skin + d - shift) / size).astype(np.float32).ravel()
 
     head = {body: moved("KinHead")}
@@ -109,8 +115,28 @@ def shapes(plain, kin, name, log=print):
     for slider in mh_kin_faces.SLIDERS:
         d = np.zeros_like(skin)
         d[near] = face.move(slider, there[near])
+        d *= head_share
         d[lost | (np.abs(d).max(1) < 2e-6)] = 0.0
         out["Look" + slider] = {body: ((skin + d - shift) / size).astype(np.float32).ravel(), **looks.get(slider, {})}
+    return out
+
+
+def body_moved(plain, kin, made):
+    """{part: how many body points it moves} for the parts of shapes() that belong to the head; empty when all is well."""
+    if not made:
+        return {}
+    name = next(n for n in made["Hands"])
+    own = np.asarray(plain[name], dtype=np.float64).reshape(-1, 3)
+    metres = np.asarray(kin["body"], dtype=np.float64)
+    size = float(np.median(np.ptp(metres, axis=0) / np.maximum(np.ptp(own, axis=0), 1e-9)))
+    under = head_only.body(own * size + metres.min(0) - own.min(0) * size, kin["c"])
+    still = own[under].astype(np.float32)
+    out = {}
+    for part, data in made.items():
+        if part not in ("Hands", "Feet", "Body"):
+            n = int((np.abs(data[name].reshape(-1, 3)[under] - still).max(1) * size > 1e-6).sum())
+            if n:
+                out[part] = n
     return out
 
 
@@ -227,8 +253,8 @@ def files(base):
     if not os.path.isdir(RAW):
         return []
     import hashlib
-    faces = hashlib.sha256(open(mh_kin_faces.__file__, "rb").read()).hexdigest()
-    return [["mh_kin_faces.py", faces]] + [[f, hashlib.sha256(open(os.path.join(RAW, f), "rb").read()).hexdigest()] for f in sorted(os.listdir(RAW)) if f.endswith("_%s.npz" % base)]
+    rules = [[os.path.basename(m.__file__), hashlib.sha256(open(m.__file__, "rb").read()).hexdigest()] for m in (mh_kin_faces, head_only)]
+    return rules + [[f, hashlib.sha256(open(os.path.join(RAW, f), "rb").read()).hexdigest()] for f in sorted(os.listdir(RAW)) if f.endswith("_%s.npz" % base)]
 
 
 def add(plain_npz, morphs, base, folder, log=print):
@@ -243,7 +269,11 @@ def add(plain_npz, morphs, base, folder, log=print):
             log("kin: no", os.path.relpath(path, os.path.join(HERE, "..", "..")), "(docs/design/kin.md); left out")
             continue
         with np.load(path) as kin:
-            for part, data in shapes(plain, kin, name, log).items():
+            made_of = shapes(plain, kin, name, log)
+            strays = body_moved(plain, kin, made_of)
+            if strays:
+                raise SystemExit("kin: the %s's head step moves the body (head_only.py): %s" % (name, strays))
+            for part, data in made_of.items():
                 if part in ("Hands", "Feet") and name in LIKE:
                     continue
                 morph = "Kin" + part if part in ("Hands", "Feet") and name not in OWN_PAWS else "Kin" + name.capitalize() + part
