@@ -365,6 +365,54 @@ namespace
 		return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MetaHumanHair"));
 	}
 
+	// How many different places the strands start at, of Counts.Num() strands. A head of hair has nearly as many as strands.
+	int32 ScanSkinRoots(const TArray<int32>& Counts, const TArray<float>& Points)
+	{
+		TSet<FIntVector> Roots;
+		int64 First = 0;
+		for (const int32 Count : Counts)
+		{
+			if (Count < 1 || (First + Count) * 3 > Points.Num())
+			{
+				return 0;
+			}
+			const float* P = &Points[First * 3];
+			Roots.Add(FIntVector(FMath::RoundToInt32(P[0] * 1000.0f), FMath::RoundToInt32(P[1] * 1000.0f), FMath::RoundToInt32(P[2] * 1000.0f)));
+			First += Count;
+		}
+		return Roots.Num();
+	}
+
+	bool ScanSkinIsHair(int32 Roots, int32 Strands)
+	{
+		return Strands > 0 && Roots * 20 > Strands;
+	}
+
+	/** A strands file written before is one head of hair, and not the same strand over and over (every one before 2027-01 may be). */
+	bool ScanSkinGroomFileGood(const FString& File)
+	{
+		TArray<uint8> Bytes;
+		int32 Head[3] = {};
+		if (!FFileHelper::LoadFileToArray(Bytes, *File, FILEREAD_Silent) || Bytes.Num() < static_cast<int32>(sizeof(Head)))
+		{
+			return false;
+		}
+		FMemory::Memcpy(Head, Bytes.GetData(), sizeof(Head));
+		const int64 Curves = Head[1];
+		const int64 Floats = static_cast<int64>(Head[2]) * 3;
+		if (Curves < 1 || Floats < 1 || Bytes.Num() != static_cast<int64>(sizeof(Head)) + (Curves + Floats) * 4)
+		{
+			return false;
+		}
+		TArray<int32> Counts;
+		TArray<float> Points;
+		Counts.SetNumUninitialized(static_cast<int32>(Curves));
+		Points.SetNumUninitialized(static_cast<int32>(Floats));
+		FMemory::Memcpy(Counts.GetData(), Bytes.GetData() + sizeof(Head), Curves * 4);
+		FMemory::Memcpy(Points.GetData(), Bytes.GetData() + sizeof(Head) + Curves * 4, Floats * 4);
+		return ScanSkinIsHair(ScanSkinRoots(Counts, Points), Counts.Num());
+	}
+
 	// One groom's strands, every group, as Unreal has them before any build (centimetres, the groom's own space, which is
 	// the MetaHuman head's component space): "RHS1", curve count, point count (int32), the points per curve (int32 each),
 	// then x, y, z per point (float32). grow_hair.py moves them onto the creator's heads.
@@ -383,10 +431,14 @@ namespace
 		{
 			const FHairStrandsRawDatas& Strands = Group.Strands;
 			const int32 Curves = static_cast<int32>(Strands.GetNumCurves());
+			// The strands lie one after the other. CurvesOffset is only filled in when Unreal builds the groom: read before that it
+			// is 0 for every strand, and the whole head became one strand 78,000 times over (bald people, 2027-01-01).
+			int32 Next = 0;
 			for (int32 c = 0; c < Curves; ++c)
 			{
 				const int32 Count = static_cast<int32>(Strands.StrandsCurves.CurvesCount[c]);
-				const int32 Offset = static_cast<int32>(Strands.StrandsCurves.CurvesOffset[c]);
+				const int32 Offset = Next;
+				Next += Count;
 				if (Count < 2 || Offset + Count > Strands.StrandsPoints.PointsPosition.Num())
 				{
 					continue;
@@ -404,6 +456,11 @@ namespace
 		if (Counts.IsEmpty())
 		{
 			UE_LOG(LogScanSkin, Error, TEXT("Groom %s has no strands in its hair description"), *AssetPath);
+			return false;
+		}
+		if (const int32 Roots = ScanSkinRoots(Counts, Points); !ScanSkinIsHair(Roots, Counts.Num()))
+		{
+			UE_LOG(LogScanSkin, Error, TEXT("Groom %s: %d strands start at only %d places, that is no head of hair"), *AssetPath, Counts.Num(), Roots);
 			return false;
 		}
 		TArray<uint8> Bytes;
@@ -455,7 +512,7 @@ namespace
 				}
 				const FString GroomName = (*Entry)->GetStringField(TEXT("groom"));
 				const FString File = ScanSkinHairOutDir() / GroomName + TEXT(".strands");
-				if (!bForce && IFileManager::Get().FileExists(*File))
+				if (!bForce && ScanSkinGroomFileGood(File))
 				{
 					continue;
 				}
