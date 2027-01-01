@@ -108,6 +108,10 @@ struct FSimPawnAnimInputs
 	/** The body is placed from its own pose after each frame (a fall's landing, a parkour move's warp: the actor's
 	 *  RefreshTraverseSetBack): the settle layer's gap carry leaves its place alone then, or the two would fight. */
 	bool bPlacedFromPose = false;
+	/** A whole-body clip (or one fading out) has its travel taken out of the body's place, and that is made exact only after
+	 *  the pose (RefreshMotionSetBack): until then the mesh stands where the estimate put it, so a hips' jump measured
+	 *  from it is the estimate's miss, not a jump. The settle layer measures no jump of the place while it is so. */
+	bool bPlaceEstimated = false;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */
