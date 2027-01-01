@@ -226,6 +226,9 @@ def main(argv=None):
             print(f"[mh_faceshapes] {curve}: MetaHuman's mapping has no pose; the faceunits shape stays")
             continue
         d = tr.delta(poses[key])
+        if curve.startswith("eyeBlink"):
+            # The eyeball gives way 0.9 mm as the lids shut, as a real one does: else it comes through the lids of big eyes.
+            d[tr.helpers["helper-l-eye" if curve.endswith("Left") else "helper-r-eye"], 2] -= 0.009
         n = write_target(os.path.join(args.out, curve + ".target"), d)
         made[curve] = d
         print(f"[mh_faceshapes] {curve}: {n} vertices, largest move {np.linalg.norm(d, axis=1).max() * 10:.2f} cm")

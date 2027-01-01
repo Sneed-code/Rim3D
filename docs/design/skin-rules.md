@@ -60,6 +60,12 @@ sizes and a quarter turned, so no repeat shows. It gives relief, colour and shin
 With it come rosier lids and drier temples. The blush is .85 of the person's own instead of 1.5 there: the scans are flushed already and noses came out orange. Per person `SkinClose` (1 on humans while "Lifelike people" is ticked, 0 on everybody else for now).
 The relief picture `assets/people_skin/relief.png` was cleaned of the scanned man's nostril ring, scars and ear outlines (`relief_clean.py`).
 
+## Livelier skin
+
+`Pawns.SkinLively` (0 until sneed has judged it in the game) sets `SkinClose` to 2: more shine on cheekbones, nose, lids, forehead and chin, glossier lips, deeper pores (on dark
+skin too), 1.45 times the blood, more uneven tone, lashes at 0.78. sneed, 2026-12-31, liked the dark-skinned woman of the "six skin tones" preview better and found the later faces doll-like: "why
+did you remove the shine and unevenness?". Before and after in the cloud: `skin_preview.py ... live=1`, `face_preview.py ... light=side lash=.78`. A low light from one side is half of that look: flat light hides shine and relief.
+
 ## Before and after in the game
 
 `newgame` smoke, phases `newgame_skin_<fair|dark>_<part>_old` and `_new`: the same person in the same light with the tick box off and

@@ -1,7 +1,7 @@
 """A close look at one man's or woman's eyes and skin without Unreal: the game's own shapes, eye shader text (eye_preview.py), eye pieces, lashes, brows and skin sheets, drawn by
 Blender's Cycles with our own light and the game's picture curve. A PREVIEW: the light and the skin's inner glow are Blender's, so the last word is the game's own picture.
 
-    python3 tools/makehuman/face_preview.py <work folder> <MakeHuman data> f|m [seed=7] [yaw=18] [px=1500] [s=64] [old]
+    python3 tools/makehuman/face_preview.py <work folder> <MakeHuman data> f|m [seed=7] [yaw=18] [px=1500] [s=64] [old] [light=side] [lash=]
 Work folder: eye/ (eye_sheet.py, lash_cards.py picture), Creator*.npz (the game's bodies), skin_ and trunk_<f|m>_*.png (skin_preview.py), brow_<f|m>.raw"""
 import gzip
 import json
@@ -89,7 +89,8 @@ def main(work, data, sex, opt):
         for end in ("Left", "Right"):
             if much:
                 p += target(os.path.join(REPO, "assets", "mh_faceshapes", shape + end + ".target"), n) * much
-    print("iris off the middle, mm:", [round(mh_eyes.measure(p, mh_eyes.triangles(human), s)["off"] * 1000, 2) for s in (1, -1)])
+    seen = [mh_eyes.measure(p, mh_eyes.triangles(human), s) for s in (1, -1)]
+    print("iris off the middle, mm:", [round(m["off"] * 1000, 2) if m else "shut" for m in seen])
     skin = mh_builds.SKIN
     f = np.array([a for a, b in zip(human.faces, human.uv_faces) if max(a) < skin and p[a][:, 2].min() > p[:skin, 2].max() - 0.36])
     fu = np.array([human.uv[b] for a, b in zip(human.faces, human.uv_faces) if max(a) < skin and p[a][:, 2].min() > p[:skin, 2].max() - 0.36]).reshape(-1, 2)
@@ -115,7 +116,7 @@ def main(work, data, sex, opt):
         c0 = fit[:3]
         q = q - c0 + mid[s]
         way = cam - mid[s]
-        col, rough, open_, lean = e.bake(s, (way[0], -way[1], way[2]), (np.radians(turn), np.radians(lift), 0, 0), pixel=0.012, Seed=0.21 if sex == "f" else 0.64, Pupil=0.30, **EYES[sex])
+        col, rough, open_, lean = e.bake(s, (way[0], -way[1], way[2]), (np.radians(turn), np.radians(lift), 0, 0), pixel=0.012, Seed=0.21 if sex == "f" else 0.64, Pupil=0.30, **({"Colour": tuple(float(x) for x in g("iris", "").split(","))} if g("iris", "") else EYES[sex]))
         d = (ET.look(raw(PV), s, np.radians(turn), np.radians(lift)) - ET.CENTRE[s]) / ET.IRIS_R
         r = np.hypot(d[..., 0], d[..., 1])
         dome = 0.075 * np.clip(1 - (r / 1.12) ** 2, 0, 1) ** 1.5
@@ -152,7 +153,7 @@ def main(work, data, sex, opt):
     tag = f"{sex}{'_old' if old else ''}{g('tag', '')}"
     np.savez(os.path.join(work, f"scene_{tag}.npz"), **out)
     job = dict(scene=os.path.join(work, f"scene_{tag}.npz"), sex=sex, work=work, cam=cam.tolist(), look=look.tolist(), centre=centre.tolist(), px=g("px", 1500), py=g("py", 1000), wide=g("wide", 0.150),
-               samples=g("s", 64), skip=g("skip", "none").split(","), micro=g("micro", 1.0), parts={k: v[0] for k, v in skin_preview.PARTS.items()}, shine=g("shine", 1.2), lash=LASH[sex], hair=[0.8 * float(x) for x in g("tone", "").split(",")] if g("tone", "") else HAIR[sex], out=os.path.join(work, f"raw_{tag}.png"), key=g("key", -42.0), tone=[float(x) for x in g("tone", {"f": "0.16,0.075,0.032", "m": "0.055,0.030,0.017"}[sex]).split(",")], **extra)
+               samples=g("s", 64), skip=g("skip", "none").split(","), micro=g("micro", 1.0), parts={k: v[0] for k, v in skin_preview.PARTS.items()}, shine=g("shine", 1.2), lash=g("lash", LASH[sex]), light=g("light", "window"), hair=[0.8 * float(x) for x in g("tone", "").split(",")] if g("tone", "") else HAIR[sex], out=os.path.join(work, f"raw_{tag}.png"), key=g("key", -42.0), tone=[float(x) for x in g("tone", {"f": "0.16,0.075,0.032", "m": "0.055,0.030,0.017"}[sex]).split(",")], **extra)
     path = os.path.join(work, f"job_{tag}.json")
     json.dump(job, open(path, "w"))
     done = subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", path], capture_output=True, text=True)
@@ -376,9 +377,13 @@ def draw(job):
         a.location = at + Vector((np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el), np.sin(el))) * far
         a.rotation_euler = (a.location - at).to_track_quat("Z", "Y").to_euler()
         s.collection.objects.link(a)
-    area(job["key"], 30, 1.5, 0.45, 26, (1.0, 0.965, 0.92))
-    area(50, 8, 1.8, 1.6, 7, (0.80, 0.90, 1.0))
-    area(150, 25, 1.2, 0.5, 9, (0.88, 0.94, 1.0))
+    if job["light"] == "side":        # a low warm sun from one side behind, the sky from the other: shine and relief show
+        area(82, 24, 1.5, 0.35, 34, (1.0, 0.86, 0.70))
+        area(-35, 28, 1.6, 0.5, 16, (0.84, 0.92, 1.0))
+    else:
+        area(job["key"], 30, 1.5, 0.45, 26, (1.0, 0.965, 0.92))
+        area(50, 8, 1.8, 1.6, 7, (0.80, 0.90, 1.0))
+        area(150, 25, 1.2, 0.5, 9, (0.88, 0.94, 1.0))
     w = bpy.data.worlds.new("w")
     s.world, w.use_nodes = w, True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.72, 1)
