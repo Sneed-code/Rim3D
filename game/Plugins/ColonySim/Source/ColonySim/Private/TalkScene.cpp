@@ -956,6 +956,7 @@ TalkPlan planTalk(const Film& base, const TalkScript& script, const std::vector<
             talkForced(t.shot, kind);
             const bool goesOn = open && now.technique == i && now.who == who;
             if (goesOn) {
+                kind = now.shot;
                 if (now.since + talkLineSeconds(said, rules) > rules.holdSeconds) {
                     continue;  // held long enough
                 }
