@@ -1,23 +1,16 @@
-# Main quest seven: the count of Thalassa (2027-01-01)
+# Main quest seven: the Count's mission (2027-01-01, remade)
 
-sneed 2027-01-01: after the temple the voice on the radio says the records carry an imperial signature; go to Thalassa. In a government building there sits its lord, a
-woman. One can't barge in, so there is a process and more than one way through it. She goes alone: coming with a party gets a warning, then the guards shoot, without a loss
-of reputation but 1 for each of theirs killed ("at least atm": numbers in `company` of `Story_Signature`). Text by Neon, edited here. Design: `docs/design/story.md` ("In the
-city"), `city-rooms.md` ("Rooms of the story"), `factions.md`. Built and tested in the cloud, **never compiled in Unreal**. No PR until the line is clear.
+sneed scrapped the four ways past the queue and asked for a solo combat mission: the Count sends the player to a tower in the city to fetch a woman who sells secrets to a rival power, carry her out on their back
+through people who want her back, and drive her home hunted. Design: `docs/design/story.md` ("In the city", "The mission"). Built and tested in the cloud, **never compiled in Unreal**. No PR until the line is clear.
 
-- **Sim**: `StoryCity.cpp` (the people, F at them, silver, company near the city), `Story.cpp` (goals `Visit`, `Talk`, `Choose`, `Leave`; steps with `if`; `inCity`), `Trade`
-  (`openFire`, `ceaseFire`, `placePerson`), city rooms with `cast`, `place`, `late`, `lot`, `apart`. Save sections `storyPeople` (new) and `grudges` 2. Tests `ThalassaTests.cpp`.
-- **Data**: chapter `Story_Signature`, 18 logs (`StoryLogs/Thalassa.json`), 15 talk scenes made from them (`tools/story/talks.py`), quest item `TallySheet213` (no model yet, only its name), five PawnKinds, Tamsin's 17 lines, three rooms
-  in `data/city/districts.json`. Every other room of the city stays where it was.
-- **Unreal**: `QuestPanelSubsystem` (the question with its answers, walking and in the overseer's window; the marker works on the city's maps), `HandsOnSubsystem` (F at the story's people),
-  `ProtagonistPawn` (the wheel goes through the answers).
-- **Holds** the named travel points (3nrc2z), the scenes that film themselves with the looks between people (k8bd1r, buo47y), the temple's new ending with the
-  checkpoints (fkwbfi) and the player's party (gd0lpy), on `mks6fz-next` bbaf45282. Taking this branch takes all of them; their notes name their own smokes and art steps.
-- **With them**: checkpoints before the answer to the registrar and before the Count; fast travel to the city warns only when somebody of the party would come along.
-- **No art steps and no PC files of its own** (the temple's: `spell-art` again). The morgue's drawers are metal lockers for now.
-- **Smokes**: quests, scenes, handson, devtravel. By hand: walk into the petition hall in the Palatine, pick an answer with the wheel, look at the Count behind her desk and at the morgue.
-- **Tests (Linux, whole join, 2027-01-01):** all simulated games and 4,249 of 4,251 unit tests pass. `FilmTests` didn't know that a talk has no shots of its own: mended here, passes.
-  `LooseJointTests` "a heap of limbs stays cheap" takes 67 ms where 60 is the limit, on this cloud machine, alone too (61 on the party's; not touched here). `check_defs`, `uecheck` and
-  `simcheck` of the files touched: 0 problems. No Windows run yet.
-- **Meets** 0a33ef (races of the city's people): `placePerson` must stay on `readKind`, so the chapter's people stay human.
-- The next chapter: the *Courtesy* takes on ice at Kyrene; the Count reports at first light. Which way was taken and what the Count was told stay in the save.
+- **HELD: the words are drafts.** All talk, log and guide lines of the new part are placeholders (`"draft": true`, "DRAFT:"). Neon (high, AI Studio, system instruction FR1) writes them; then the marks and `held` go.
+- **Sim**: `StoryMission.cpp` (new: guards, tying, car, waves, chase, arrival), `RideFit.cpp` (new: drivers take streets a car fits through), `StoryCity.cpp`, `Story.cpp` (goals `Seize`, `Carry`, `Deliver`, steps with
+  several people), a venue's `over`, `Health.cpp` (an environment hediff with `lethalSeverity` 0 never kills). Save section `storyPeople` is 2. Snapshot `carrySeatNear`.
+- **Data**: chapter `Story_Signature`, faction `Regency`, its PawnKinds, `Vehicle_Getaway`, `Apparel_PunkTop`, `PunkSkirt`, `PunkJacket`, blueprint `story/FT_RegencyTower`, the Lanterns scene.
+- **Unreal**: only the prompt "put in the car" (`HandsOnSubsystem`).
+- **PC files**: project files `qivse2/punk-clothes.tar.gz` (6 pictures, in `assets/pc_files.txt`). **Art steps**: makehuman-garments (three new garments), the getaway car (`assets/aircraft.json`, made of the technical's art), the
+  city scene again; the temple's `spell-art`.
+- **Holds** 3nrc2z, k8bd1r 9daeaa19f (camera techniques), buo47y, fkwbfi, gd0lpy, on `mks6fz-next` bbaf45282.
+- **Smokes**: quests, scenes, handson, devtravel. By hand: fight up the tower once and judge how hard it is, get into the car with her, the chase, the scene at the kerb and the one inside.
+- **Meets** 0a33ef: `placePerson` must stay on `readKind`.
+- **Known**: pursuers sometimes ram something and go on on foot.
