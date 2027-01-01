@@ -27,6 +27,8 @@ namespace
 	constexpr float CarryArmsFollowRate = 14.0f;
 	/** Metres the carrier may go between two frames; more is no walk but a jump, and swings nobody's arms. */
 	constexpr float CarryArmsFarthest = 1.5f;
+	/** How far up (0 to 1) somebody hangs on the carrier's chest. */
+	constexpr float CarryArmsHangs = 0.999f;
 	/** Metres a bed's mattress is over the floor. */
 	constexpr float CarryArmsBedUp = 0.5f;
 
@@ -113,7 +115,7 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 			Joint->DestroyComponent();
 			Carry.Joint = nullptr;
 		}
-		if (!Carried->GlueRagdoll(Mesh, CarryArmsChest))
+		if (!Carried->GlueRagdoll(Mesh, NAME_None))
 		{
 			return;
 		}
@@ -279,7 +281,15 @@ void UBodyCarrySubsystem::HoldInArms(FCarry& Carry, const colony::ThingView& Car
 	const FTransform BodyWorld = PelvisRest.Inverse() * Hips;
 	const FTransform SeatWorld = Mesh->GetSocketTransform(CarryArmsChest);
 	Carry.Rel = BodyWorld.GetRelativeTransform(SeatWorld);
-	Carried->SetGluedRelative(Carry.Rel);
+	// Up in its arms they hang on the chest and move with it. On the way up and down their place is one over the ground, by where
+	// the carrier stands: hung on the chest there, they were swung along with its next bend and put back a frame later, 40 cm and
+	// more after a slow frame (flight_front, PC 2027-01-01).
+	const bool bHangs = Carry.Held >= CarryArmsHangs;
+	if (const FName On = bHangs ? CarryArmsChest : NAME_None; Limp->GetAttachSocketName() != On)
+	{
+		Limp->AttachToComponent(Mesh, FAttachmentTransformRules::KeepWorldTransform, On);
+	}
+	Carried->SetGluedRelative(bHangs ? Carry.Rel : BodyWorld.GetRelativeTransform(MeshWorld));
 	Carried->SetGluedPose(Local);
 	if (USphereComponent* Anchor = Carry.Anchor.Get())
 	{
