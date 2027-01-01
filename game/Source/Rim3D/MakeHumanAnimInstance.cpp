@@ -2270,7 +2270,10 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		if (bChestUse[0] || bChestUse[1])
 		{
 			double Best = 0.0, BestCost = ChestCost(0.0);
-			for (int32 Step = -16; Step <= 16; ++Step)
+			// A gun on the creator bodies: every hold's place was fitted to a chest that stays as the animation has it. Turned to
+			// bring the hands nearer, the shoulder went 11 cm round the gun and the forearm through it (gun range, PC 2027-01-01).
+			const bool bGunFitted = WeaponShape.Num() > 0 && Spine.BoneName == FName(TEXT("spine_03"));
+			for (int32 Step = -16; Step <= 16 && !bGunFitted; ++Step)
 			{
 				const double Radians = FMath::DegreesToRadians(2.5 * Step);
 				const double Cost = ChestCost(Radians);
