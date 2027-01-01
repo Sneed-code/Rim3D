@@ -58,6 +58,9 @@ namespace
 		bool bLast = false;
 		FString WorstAt;  // the frame of the worst jump and the one before it, in numbers
 		FString LastAt;
+		float LastSeatYaw = 0.0f;   // the carrying chest, and how far it turned in the frame before
+		float LastSeatTurn = 0.0f;
+		int32 Shakes = 0;           // frames in which it turned back what it had just turned, both more than 8 degrees
 	};
 
 	/** Somebody put on the map as a bare thing has no looks: no body of its own is drawn, and it can't become another people. */
@@ -503,6 +506,11 @@ void USmokeTestSubsystem::BuildFlightPhases()
 				Front->WorstAt = Front->LastAt + TEXT(" | ") + At;
 			}
 		}
+		const float SeatYaw = static_cast<float>(Seat.Rotator().Yaw);
+		const float SeatTurn = Front->bLast ? static_cast<float>(FMath::FindDeltaAngleDegrees(Front->LastSeatYaw, SeatYaw)) : 0.0f;
+		Front->Shakes += FMath::Abs(SeatTurn) > 8.0f && FMath::Abs(Front->LastSeatTurn) > 8.0f && SeatTurn * Front->LastSeatTurn < 0.0f ? 1 : 0;
+		Front->LastSeatYaw = SeatYaw;
+		Front->LastSeatTurn = SeatTurn;
 		Front->LastAt = At;
 		Front->LastApart = Hips;
 		Front->LastPassed = Passed;
@@ -519,6 +527,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		PhaseNumbers.Add(TEXT("frontWalking"), Front->AloftFrames);
 		PhaseNumbers.Add(TEXT("frontFarthestCm"), Front->Farthest);
 		PhaseNumbers.Add(TEXT("frontWorstJumpCm"), Front->WorstJump);
+		PhaseNumbers.Add(TEXT("frontShakes"), Front->Shakes);
 		if (Front->HeldFrames == 0 || Front->AloftFrames == 0)
 		{
 			Fail(FString::Printf(TEXT("flight_front: in both arms for %d frames, %d of them walking"), Front->HeldFrames, Front->AloftFrames));
