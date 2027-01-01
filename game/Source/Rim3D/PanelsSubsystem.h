@@ -147,7 +147,12 @@ public:
 	/** Moves a bill to a place in the building's list (0 is tried first). */
 	bool MoveBill(colony::Entity Building, uint32 BillId, int32 Index);
 	/** The bill whose details window is open beside the bills panel, or 0. */
-	void OpenBillDetails(uint32 BillId) { DetailsBill = BillId; }
+	/** Opens the details of a bench's bill (as its Details button does), also before the bench's panel was ever drawn. */
+	void OpenBillDetails(colony::Entity Bench, uint32 BillId)
+	{
+		DetailsBill = BillId;
+		DetailsBench = Bench;
+	}
 	uint32 GetBillDetails() const { return DetailsBill; }
 	bool AssignBed(colony::Entity Bed, colony::Entity Pawn);
 	/** Sets a heater's or cooler's target temperature (SetThermostatCommand), or with `bClear` goes back to the def's own limit. False if the building has no thermostat (nothing is sent). */
@@ -246,6 +251,7 @@ private:
 
 	// The "add a bill" form of the bills panel.
 	uint32 DetailsBill = 0;
+	colony::Entity DetailsBench = colony::kNoEntity;
 	int32 NewRecipe = 0;
 	int32 NewMode = 0;
 	int32 NewCount = 1;

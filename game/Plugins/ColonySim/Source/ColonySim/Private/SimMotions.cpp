@@ -48,7 +48,7 @@ constexpr float kMotionStill = 1.0e-4f;     // metres per step
 bool motionAble(const ThingView& v) {
     return !v.dead && !v.downed && !v.knockedDown && v.fightTarget == kNoEntity && !v.fighting && !v.cover.on && !v.hang.on &&
            !v.wallClimb && v.climb <= 0.0f && v.traverse.kind == TraverseKind::None && v.rollPhase == 0 && v.riding == 0 && !v.swimming &&
-           v.carriedBy == kNoEntity && !v.motionClip.valid() && !v.lovin && v.stunnedFor <= 0 &&
+           v.carriedBy == kNoEntity && !v.motionClip.valid() && (!v.lovin || v.posture == PawnPosture::Lie) && v.stunnedFor <= 0 &&
            std::fabs(v.vx) < kMotionStill && std::fabs(v.vy) < kMotionStill;
 }
 
