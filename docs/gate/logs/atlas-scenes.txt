@@ -1,5 +1,5 @@
-commit 39bb6033269137dce49eec3c297cc4688c34dce5
-Sim half of the quests test's telephone chapter, against this pack's own library, 12-31.
+commit 8d3ee967dce703053932add606a954865fb02872
+Sim half of the quests test's telephone chapter, against this pack's own library, played again 2027-01-01 after more's fixes came in.
 
 --- quests_call.cpp
 world 0 chapter 1 steps 3
