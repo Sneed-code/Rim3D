@@ -2194,6 +2194,27 @@
       "loop": true,
       "comment": "Video mocap (grok_213_shakes, 6.33 s, 0.33-6.67 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/Shakes/Shakes.fbx"
+    },
+    {
+      "name": "DrinkSeated",
+      "fbx": "game/Saved/Mocap/DrinkSeated/DrinkSeated.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_214_drink_seated, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DrinkSeated/DrinkSeated.fbx"
+    },
+    {
+      "name": "AmpedIdle",
+      "fbx": "game/Saved/Mocap/AmpedIdle/AmpedIdle.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_215_amped, 9.4 s, 0.1-9.5 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/AmpedIdle/AmpedIdle.fbx"
+    },
+    {
+      "name": "HoldHead",
+      "fbx": "game/Saved/Mocap/HoldHead/HoldHead.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_216_hold_head, 4.97 s, 0.1-5.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/HoldHead/HoldHead.fbx"
     }
   ],
   "sets": [
