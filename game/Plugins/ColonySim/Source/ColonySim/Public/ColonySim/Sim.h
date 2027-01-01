@@ -121,7 +121,11 @@ struct HighwayLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
+class PlayerParty;
 class SquadSystem;
+struct PartyCommand;
+struct PartyMember;
+struct PartyPerson;
 class CommanderSystem;
 class FieldCare;
 class HauntSystem;
@@ -809,6 +813,11 @@ public:
     RaidSystem& raids() { return *raids_; }
     const RaidSystem& raids() const { return *raids_; }
     // The RTS command layer: squads, control groups, formations and squad goals (docs/design/squads.md).
+    // Those who go along with the player's character (docs/design/party.md). This map's part of it; party() is the one list of
+    // everybody in it on every map, the hurt and the dead too, asked of the colony's sim.
+    PlayerParty& playerParty() { return *party_; }
+    const PlayerParty& playerParty() const { return *party_; }
+    std::vector<PartyPerson> party() const;
     SquadSystem& squads() { return *squads_; }
     const SquadSystem& squads() const { return *squads_; }
     CommanderSystem& commander() { return *commander_; }
@@ -1528,6 +1537,20 @@ private:
     bool freeTraveller(const Traveller& t, std::string& error);  // off its mount or machine; false: it can't be
     const TravelPoint* travelPoint(uint32_t id) const;
     void stepFastTravel();
+    // SimParty.cpp (docs/design/party.md), on the colony's sim.
+    void sharePartyLead();
+    void stepParty();
+    void partyGlide(Entity pawn, float x, float y);
+    void partyTravellers(const Sim& map, std::vector<Entity>& with) const;
+    static void partyFree(Sim& map, const std::vector<Entity>& with);
+    void bringParty(int fromTile, int toTile, Entity lead);
+    void gatherParty(Entity lead);
+    static void partyArrived(Sim& map, const std::vector<std::pair<Entity, Entity>>& moved);
+    static void partyForget(PartyMember& m);
+    bool partyCommand(const PartyCommand& c, std::string& error);
+    bool partyHome(const std::vector<std::pair<int, Entity>>& who, std::string& error);
+    int partyLeadTile_ = -2;        // where he was a step ago: -1 the colony's map, -2 nowhere. Not saved
+    bool partyWalkedOver_ = false;  // he went over a line between two tiles on his own feet or wheels since then
     std::string travellerFight(const Traveller& t) const;
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
     bool freeSpotNear(CellPos want, CellPos& spot);
@@ -1709,6 +1732,7 @@ private:
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
+    std::unique_ptr<PlayerParty> party_;       // after the fighters, riding, aircraft and carrying
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<HauntSystem> haunts_;

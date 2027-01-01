@@ -1671,6 +1671,15 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		Air->map = (ViewedTile >= 0 && ViewedSim() != Sim.get()) ? ViewedTile : -1;
 		return Sim->submit(std::move(Command));
 	}
+	// The party is the colony's (docs/design/party.md): the command names the map its people are on.
+	if (colony::PartyCommand* Party = std::get_if<colony::PartyCommand>(&Command))
+	{
+		if (Party->map == -1 && !Party->pawns.empty() && ViewedTile >= 0 && ViewedSim() != Sim.get())
+		{
+			Party->map = ViewedTile;
+		}
+		return Sim->submit(std::move(Command));
+	}
 	// Developer travel and its two switches (docs/design/dev-travel.md) are the colony's to run, whichever map is viewed.
 	if (const colony::GodModeCommand* God = std::get_if<colony::GodModeCommand>(&Command);
 		God && God->action >= colony::GodModeAction::SafeOn && God->action <= colony::GodModeAction::Travel)

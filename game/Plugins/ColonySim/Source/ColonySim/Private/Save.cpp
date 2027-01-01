@@ -65,6 +65,7 @@
 #include "ColonySim/Hunter.h"
 #include "ColonySim/Gatherings.h"
 #include "ColonySim/GearChoice.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Squads.h"
 #include "ColonySim/Filth.h"
@@ -642,6 +643,7 @@ struct SaveEntity {
     std::optional<ExecutionVictim> executionVictim;
     std::optional<Grudges> grudges;
     std::optional<BodyLies> bodyLies;
+    std::optional<PartyMember> party;       // section "party" (party.md)
     std::optional<GearChoice> gearChoice;   // section "gearChoice" (gear-choice.md)
     std::optional<ApparelOwner> apparelOwner;  // section "gearChoice"
     std::optional<MedicalSettings> medical;  // section "medicine"
@@ -895,6 +897,7 @@ struct SaveData {
     LairState lair;
     std::string skyTown;               // section "skyTown": the town scene whose mountain island is part of this map (docs/design/sky-towns.md)
     MoundState mounds;                   // section "mounds" (docs/design/monsters.md)
+    PartyState party;                  // section "party": the player's party (docs/design/party.md)
     SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
     HusbandrySaved husbandry;          // section "husbandry": animal zones and counters
@@ -1967,7 +1970,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
                                              std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand> ||
-                                             std::is_same_v<Type, SquadCommand> ||
+                                             std::is_same_v<Type, SquadCommand> || std::is_same_v<Type, PartyCommand> ||
                                              std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> || std::is_same_v<Type, TrafficCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
@@ -2160,6 +2163,13 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("group", c.group);
         ar.require(static_cast<int>(c.action) <= static_cast<int>(SquadAction::SetGroup) && c.goal <= 5 && c.formation <= 4,
                    "the save file has a bad squad command");
+    } else if constexpr (std::is_same_v<Type, PartyCommand>) {
+        ar.value("action", c.action);
+        ar.list("pawns", c.pawns, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.value("map", c.map);
+        ar.value("group", c.group);
+        ar.value("on", c.on);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(PartyAction::SendHome), "the save file has a bad party command");
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("bed", c.bed);
@@ -8575,6 +8585,42 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("squads", 2, [&] {  // the RTS command layer (docs/design/squads.md)
         saveSquads(ar, d.squads);
     });
+    ar.section("party", 1, [&] {  // who goes along with the player (docs/design/party.md)
+        PartyState& s = d.party;
+        ar.value("called", s.called);
+        ar.list("trail", s.trail, [&](CellPos& c) { saveCell(ar, c); });
+        ar.value("camped", s.camped);
+        ar.value("campX", s.campX);
+        ar.value("campY", s.campY);
+        ar.value("campLevel", s.campLevel);
+        ar.value("campAt", s.campAt);
+        ar.value("attackAt", s.attackAt);
+        ar.value("fightAt", s.fightAt);
+        ar.value("fighting", s.fighting);
+        ar.value("copy", s.copy);
+        ar.text("copyDef", s.copyDef);
+        ar.text("copyWork", s.copyWork);
+        ar.group("copyCell", [&] { saveCell(ar, s.copyCell); });
+        ar.value("copyAt", s.copyAt);
+        ar.require(s.copy <= JobType::Last, "the save file has a bad party");
+        saveParts(ar, "members", e, &SaveEntity::party, [&](PartyMember& m) {
+            ar.value("in", m.in);
+            ar.value("order", m.order);
+            ar.value("groups", m.groups);
+            ar.group("post", [&] { saveCell(ar, m.post); });
+            ar.value("with", m.with);
+            ar.value("low", m.low);
+            ar.value("ride", m.ride);
+            ar.value("fight", m.fight);
+            ar.value("behind", m.behind);
+            ar.value("hurry", m.hurry);
+            ar.value("slot", m.slot);
+            ar.group("to", [&] { saveCell(ar, m.to); });
+            ar.group("mark", [&] { saveCell(ar, m.mark); });
+            ar.value("carry", m.carry);
+            ar.require(static_cast<int>(m.order) <= static_cast<int>(PartyOrder::Wait) && m.groups < 512, "the save file has a bad party member");
+        });
+    });
     ar.section("commander", 2, [&] {  // armies under a commander (docs/design/commander.md)
         saveCommander(ar, d.commander);
     });
@@ -9581,6 +9627,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const InCover* inCover = reg.try_get<InCover>(e)) {
         out.inCover = *inCover;
     }
+    if (const PartyMember* party = reg.try_get<PartyMember>(e)) {
+        out.party = *party;
+    }
     if (const GearChoice* gearChoice = reg.try_get<GearChoice>(e)) {
         out.gearChoice = *gearChoice;
     }
@@ -10548,6 +10597,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.inCover) {
         reg.emplace<InCover>(entity, *e.inCover);
     }
+    if (e.party) {
+        reg.emplace<PartyMember>(entity, *e.party);
+    }
     if (e.gearChoice) {
         reg.emplace<GearChoice>(entity, *e.gearChoice);
     }
@@ -11209,6 +11261,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     }
     d.raids = sim.raids_->state();
     d.squads = sim.squads_->state();
+    d.party = sim.party_->state();
     d.commander = sim.commander_->state();
     d.mounds = sim.mounds_->state();
     d.insectLair = sim.settings_.insectLair;
@@ -11699,6 +11752,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.squads_->restore(std::move(d.squads), error)) {
         return false;
     }
+    sim.party_->state() = std::move(d.party);
     if (!sim.commander_->restore(std::move(d.commander), error)) {
         return false;
     }

@@ -157,6 +157,7 @@
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Executions.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Regions.h"
@@ -1816,6 +1817,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     artillery_->setFuel(&jobs_->fuel());
     raids_->setSiegeParts(construction_.get(), artillery_.get(), &jobs_->fuel());
     fieldCare_ = std::make_unique<FieldCare>(*things_, map_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_);
+    party_ = std::make_unique<PlayerParty>(*things_, map_, *health_, *jobs_, *fighters_, *combat_, *riding_, *aircraft_, *pawnCarrier_, *rooms_, *defs_, time_);
+    jobs_->setParty(party_.get());
     jobs_->setFieldCare(fieldCare_.get());
     narrator_ = std::make_unique<NarratorSystem>(*raids_, *defs_, time_, settings.seed);
     narrator_->setEventLog(&events_);
@@ -3689,8 +3692,11 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* point = std::get_if<TravelToPointCommand>(&command)) {
         std::string why;
+        const Entity before = findTraveller().pawn;
         if (!travelToPoint(point->point, why)) {
             commandFailed(id, why);
+        } else if (const Entity after = findTraveller().pawn; after == before && things_->spawned(after)) {
+            gatherParty(after);  // within one map; to another they follow by sharePartyLead
         }
         return;
     }
@@ -3709,6 +3715,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* tuned = std::get_if<AbilityTuningCommand>(&command)) {
         tuneAbilities(tuned->set);
+        return;
+    }
+    if (const auto* party = std::get_if<PartyCommand>(&command)) {
+        std::string why;
+        if (!partyCommand(*party, why)) {
+            commandFailed(id, why);
+        }
         return;
     }
     if (const auto* squad = std::get_if<SquadCommand>(&command)) {
@@ -5347,6 +5360,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     applying.clear();
     pending_.swap(applying);
+    sharePartyLead();
     if (things_->stopped()) {
         stepStill();
         return;
@@ -5422,6 +5436,16 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             if (time_.seconds % 600 == 0) {
                 stepOutings(false);
             }
+        }
+    }
+    {
+        SimLap lap(profile_, "party");  // who goes along with the player, before those who help them and the fighters think
+        party_->step(events_, firstEvent);
+        fieldCare_->setPartyFights(party_->state().fighting);
+        if (party_->takeMarksChanged()) {
+            Event marks;
+            marks.type = EventType::DesignationsChanged;
+            events_.push_back(std::move(marks));
         }
     }
     { SimLap lap(profile_, "fieldCare"); fieldCare_->step(); }
@@ -5708,6 +5732,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "sites"); sites_->step(); }
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); stepPassages(); }  // W5: in step with the colony's clock
+    { SimLap lap(profile_, "party"); stepParty(); }
     if (joined()) {
         SimLap lap(profile_, "joined");
         stepJoined();
@@ -7950,6 +7975,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
 
+    out.partyCalled = party_->state().called;
+    for (const auto [e, m] : things_->registry().view<const PartyMember>().each()) {
+        const auto it = std::lower_bound(out.things.begin(), out.things.end(), e,
+                                         [](const ThingView& thing, Entity value) { return thing.id < value; });
+        if (it != out.things.end() && it->id == e) {
+            it->party = !m.in ? 0 : m.order == PartyOrder::Wait ? 3 : m.with ? 2 : 1;
+            it->partyGroups = m.groups;
+        }
+    }
     out.rtsOn = squads_->enabled();
     out.commandSquads.clear();
     for (const CommandSquad& s : squads_->state().squads) {
@@ -8561,6 +8595,7 @@ uint64_t Sim::stateHash() const {
     research_->hashState(h);
     raids_->hashState(h);
     squads_->hashState(h);
+    party_->hashState(h);
     commander_->hashState(h);
     mounds_->hashState(h);
     lair_->hashState(h);
@@ -9125,6 +9160,7 @@ uint64_t Sim::stateHash() const {
         combat_->hashThing(e, h);
         explosives_->hashThing(e, h);
         fighters_->hashThing(e, h);
+        party_->hashThing(e, h);
         animals_->hashThing(e, h);
         raids_->hashThing(e, h);
         prisoners_->hashThing(e, h);
@@ -9351,6 +9387,8 @@ float Sim::pawnMoveFactor(Entity pawn) const {
             gait = gaitRules_.sprintFactor;
         } else if (const Fighter* fighter = reg.try_get<Fighter>(pawn); fighter != nullptr && !fighter->known.empty()) {
             gait = gaitRules_.runFactor;
+        } else if (const PartyMember* member = reg.try_get<PartyMember>(pawn); member != nullptr && member->with && member->hurry > 0) {
+            gait = gaitRules_.runFactor;  // behind the player, who waits for nobody
         } else {
             gait = gaitRules_.aiEverydayFactor;
         }
@@ -9479,6 +9517,10 @@ bool Sim::pawnWantsSprint(Entity pawn) const {
     }
     // Emergencies at work (sneed 2026-11-17, controls.md): rescuing a downed colonist, beating out a fire.
     if (const Worker* worker = reg.try_get<Worker>(pawn)) {
+        if (worker->job.type == JobType::FollowPlayer) {
+            const PartyMember* member = reg.try_get<PartyMember>(pawn);
+            return member != nullptr && member->with && member->hurry > 1;  // far behind the player
+        }
         return worker->job.type == JobType::Rescue || worker->job.type == JobType::ExtinguishFire;
     }
     return false;

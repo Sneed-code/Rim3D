@@ -21,6 +21,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/RoadTraffic.h"
@@ -1347,7 +1348,8 @@ void RidingSystem::prepare() {
             r.idle = 0;
             continue;
         }
-        if (reg.all_of<PlayerControl>(pawn) || f != nullptr) {
+        const PartyMember* party = reg.try_get<PartyMember>(pawn);
+        if (reg.all_of<PlayerControl>(pawn) || f != nullptr || (party != nullptr && party->with && party->ride)) {
             r.trip = false;
             r.idle = 0;
         } else if (r.trip) {
@@ -1393,6 +1395,8 @@ float RidingSystem::wantedPace(Entity pawn, Rider& r, float own) const {
     } else if (f != nullptr && (!f->known.empty() || f->moveOrdered || f->fallingBack || f->mode == FightMode::Flee)) {
         const bool hurry = way > 12.0f || f->fallingBack || f->mode == FightMode::Flee || f->target != kNoEntity;
         factor = hurry && !r.blown ? rules_.gallop : rules_.run;
+    } else if (const PartyMember* party = reg.try_get<PartyMember>(pawn); party != nullptr && party->with && party->hurry > 0) {
+        factor = party->hurry > 1 && !r.blown ? rules_.gallop : rules_.run;
     }
     float want = own * factor;
     if (way < look) {

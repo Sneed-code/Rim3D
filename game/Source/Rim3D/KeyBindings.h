@@ -64,7 +64,7 @@ enum class ERim3DAction : uint8
 	PowersWindow,    // Insert: resonance powers and machines (PowersPanelSubsystem)
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
-	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
+	CharacterProfile, // Enter (P until 2027-01-01, sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
 	FlyMode,         // F4 (sneed 2026-12-23): fly anywhere through everything, and back to your colonist (fly-mode.md)
 	QuestList,       // ; (sneed 2026-12-23): the quest list on the right side, show or hide
 	ActionSlot1,     // the action bar's slots (sneed 2026-12-26, ActionBar.h): 1 to 9, 0, -, =, [, ] and /. What sits in one answers to its key
@@ -105,6 +105,7 @@ enum class ERim3DAction : uint8
 	ActionSlot36,
 	CallMount,
 	Parry,           // the timed parry (sneed 2026-12-29, docs/design/parry.md); the right mouse button does it too without a shield
+	Party,           // P (sneed 2027-01-01, docs/design/party.md): the selected ones into the party or out of it; Shift+P calls it to you
 	Count
 };
 

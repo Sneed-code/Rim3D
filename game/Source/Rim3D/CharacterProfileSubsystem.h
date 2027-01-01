@@ -71,7 +71,7 @@ struct FCharacterProfileStats
  *   within reach. Health: the body zone by zone, wounds, capacities. Skills: the twelve, out of 20. Talents: the tree.
  *   Workshop: mending gear and fitting upgrade parts to guns. Persona: talking to the ship's persona once it is found.
  * - The level and its bar at the top are the talent XP: a level is a talent point (docs/design/talents.md).
- * - Opened by the Character tab (right of Blueprint), P (ERim3DAction::CharacterProfile), I while you are the main
+ * - Opened by the Character tab (right of Blueprint), Enter (ERim3DAction::CharacterProfile), I while you are the main
  *   character, or the Gear and Health tabs of the main character's own box in the overseer view.
  *
  * Console: Profile.Open [gear|workshop|health|skills|talents|persona], Profile.Close, Profile.UI 0|1.
@@ -155,6 +155,7 @@ private:
 	ECharacterPage Page = ECharacterPage::Gear;
 	int32 SpeedBefore = 1;
 	uint64 EscFrame = 0;
+	uint64 TypedFrame = 0;
 	FCharacterProfileStats Stats;
 
 	/** The piece picked on the Workshop page, and what the sim says about the gear, asked again after every sim second. */

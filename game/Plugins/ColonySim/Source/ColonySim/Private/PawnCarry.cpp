@@ -8,6 +8,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Things.h"
 
@@ -174,7 +175,7 @@ Entity PawnCarrier::coreLootable(Entity pawn) const {
 
 bool PawnCarrier::pickUp(Entity pawn, Entity target, std::string& error) {
     entt::registry& reg = things_.registry();
-    if (!things_.spawned(pawn) || !reg.all_of<PlayerControl, Position>(pawn)) {
+    if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || !(reg.all_of<PlayerControl>(pawn) || partyWith(reg, pawn))) {
         error = "that pawn isn't under direct control";
         return false;
     }
@@ -400,7 +401,8 @@ void PawnCarrier::step() {
     things_.dropStill(carriers);
     for (const Entity pawn : carriers) {
         HandCarry& c = reg.get<HandCarry>(pawn);
-        const bool carrierOk = things_.spawned(pawn) && !health_.incapacitated(pawn) && reg.all_of<PlayerControl>(pawn);
+        const bool carrierOk = things_.spawned(pawn) && !health_.incapacitated(pawn) &&
+                               (reg.all_of<PlayerControl>(pawn) || partyWith(reg, pawn));
         const Health* body = things_.spawned(c.carried) ? reg.try_get<Health>(c.carried) : nullptr;
         // A body that got up lets go; one that died on the back is still carried (and laid down as a corpse).
         const bool bodyOk = body != nullptr && (body->downed || body->dead);

@@ -4,6 +4,7 @@
 #include "ColonySim/Sim.h"
 
 #include "ColonySim/AirTraffic.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Boats.h"
@@ -125,16 +126,19 @@ std::vector<Entity> Sim::shuttlePassengers(uint32_t aircraftId, int map, Entity 
     const entt::registry& reg = from->things_->registry();
     const int level = from->airTraffic_->levelAt(a->x, a->y, a->z);  // on a roof pad, those up there
     std::vector<std::pair<float, Entity>> near;
+    constexpr float kPartyReachM = 15.0f;  // the player's party stands round him, not all of them at the hatch: they go first
     for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
         (void)colonist;
         const float dx = pos.x - a->x;
         const float dy = pos.y - a->y;
         const float d2 = dx * dx + dy * dy;
-        if (e == a->rider || e == pilot || d2 > spec->boardReach * spec->boardReach || pos.level != level || reg.all_of<PlayerControl>(e) ||
+        const bool party = partyWith(reg, e);
+        const float reach = party ? std::max(spec->boardReach, kPartyReachM) : spec->boardReach;
+        if (e == a->rider || e == pilot || d2 > reach * reach || pos.level != level || reg.all_of<PlayerControl>(e) ||
             from->health_->incapacitated(e) || from->aircraft_->ridden(e) != nullptr) {
             continue;
         }
-        near.emplace_back(d2, e);
+        near.emplace_back(party ? d2 - 1.0e6f : d2, e);
     }
     std::sort(near.begin(), near.end(), [](const auto& l, const auto& r) {
         return l.first != r.first ? l.first < r.first : entt::to_integral(l.second) < entt::to_integral(r.second);
