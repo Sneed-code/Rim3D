@@ -106,7 +106,7 @@ size (`visual.size` of the lineage, [race-towns.md](race-towns.md)). Cloth for t
 A race's or a kin's head, face, eye and ear shapes move the head and the neck it stands on, never the body: below 26 cm under the eyes, and from
 18 cm beside the middle under the jaw, every point stays exactly the original (sneed 2027-01-01: nothing of the body changes unasked). The rule is
 `tools/makehuman/head_only.py`. `tools/tests/test_head_only.py` fails on any shape file that breaks it, and the body build stops if an animal head
-does (`mh_kin.body_moved`). A body that should differ is a shape of its own (`..._body`), asked for and written down.
+does (`mh_kin.body_moved`). An animal's thicker neck is meant and stays whole, out to 16 cm beside the middle. A body that should differ is a shape of its own (`..._body`), asked for and written down.
 
 ## A race fitted to pictures (the orc, sneed 2026-12-29)
 
