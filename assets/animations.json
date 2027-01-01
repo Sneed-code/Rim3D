@@ -2007,6 +2007,13 @@
       "fbx": "game/Saved/Mocap/SmokeCough/SmokeCough.fbx",
       "comment": "Smokes, and it goes down the wrong way: a cough",
       "source": "project files Mocap/clean/SmokeCough/SmokeCough.fbx"
+    },
+    {
+      "name": "SmokePipe",
+      "fbx": "game/Saved/Mocap/SmokePipe/SmokePipe.fbx",
+      "loop": true,
+      "comment": "Smokes a pipe standing, points with its stem",
+      "source": "project files Mocap/clean/SmokePipe/SmokePipe.fbx"
     }
   ],
   "sets": [
