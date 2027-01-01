@@ -58,6 +58,7 @@ namespace
 		float Farthest = 0.0f;  // held hips from the carrier's chest while in the air, cm
 		FVector LastApart = FVector::ZeroVector;
 		float LastPassed = 0.0f;  // the frame before: a pose seen now was made with its length
+		float BeforePassed = 0.0f;  // and the one before that: whoever is carried goes after the chest as drawn then, a frame later
 		bool bLast = false;
 		double HeadSize = 0.0;  // the carrier's head as drawn, times its art
 		FString WorstAt;  // the frame of the worst jump and the one before it, in numbers
@@ -513,7 +514,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		if (Front->bLast)
 		{
 			// Over the ground: as fast as a walk and a lift together, no faster.
-			const float Over = static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * FMath::Max(Passed, Front->LastPassed));
+			const float Over = static_cast<float>(FVector::Dist(Hips, Front->LastApart)) - (12.0f + 900.0f * FMath::Max3(Passed, Front->LastPassed, Front->BeforePassed));
 			if (Over > Front->WorstJump)
 			{
 				Front->WorstJump = Over;
@@ -527,6 +528,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 		Front->LastSeatTurn = SeatTurn;
 		Front->LastAt = At;
 		Front->LastApart = Hips;
+		Front->BeforePassed = Front->LastPassed;
 		Front->LastPassed = Passed;
 		Front->bLast = true;
 		if (By->carryPhase == 2)
