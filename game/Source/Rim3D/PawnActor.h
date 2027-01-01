@@ -946,6 +946,7 @@ private:
 	float RagdollPinSeconds = 0.0f;   // PinRagdoll: damped still until this runs out
 	bool bRagdollBlastThrown = false; // thrown by a blast: left where it flew, not steered back over its spot
 	bool bRagdollDrawnBack = false;   // late, and so far off its spot that it is drawn back
+	bool bRagdollWasDrawnBack = false;  // and that has been done since it fell or was last pushed
 	double RagdollOffSpotCm = 0.0;    // how far its hips lie from the sim's spot (the tether's, for the smokes)
 	FName RagdollFastestPart;
 	float RagdollFastest = 0.0f;
