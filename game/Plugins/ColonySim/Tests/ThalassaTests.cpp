@@ -219,6 +219,7 @@ Entity thalassaFriend(Sim& map, Entity she) {
         if (map.map().walkable(c)) {
             const Entity made = map.things().spawn("Human", c);
             (void)map.things().registry().get_or_emplace<Colonist>(made);
+            map.jobs().addWorker(made, {}, false);
             return made;
         }
     }
@@ -319,6 +320,7 @@ TEST_CASE("thalassa: every way past the queue leads to the Count, and she gives 
         THALASSA_NEED(game.speak("palatine", "hobday"));
         THALASSA_NEED(game.step() == "choose");
         const std::string chosen = way;
+        game.run(12);  // she thinks it over: the game is kept meanwhile
         if (chosen == "bribe") {
             const int had = game.sim->trade().silverOnMap();
             if (had >= 400) {  // spend it first: what one hasn't got can't be given
