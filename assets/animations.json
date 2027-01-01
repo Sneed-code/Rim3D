@@ -2152,6 +2152,27 @@
       "loop": false,
       "comment": "Video mocap (grok_210_inject_arm2, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/InjectArm/InjectArm.fbx"
+    },
+    {
+      "name": "TakePill",
+      "fbx": "game/Saved/Mocap/TakePill/TakePill.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_204_pill, 6.1 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TakePill/TakePill.fbx"
+    },
+    {
+      "name": "TeaSip",
+      "fbx": "game/Saved/Mocap/TeaSip/TeaSip.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_205_tea_sip, 7.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TeaSip/TeaSip.fbx"
+    },
+    {
+      "name": "DreamySway",
+      "fbx": "game/Saved/Mocap/DreamySway/DreamySway.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_206_dreamy_sway, 9.6 s, 0.1-9.7 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DreamySway/DreamySway.fbx"
     }
   ],
   "sets": [
