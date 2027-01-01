@@ -1614,7 +1614,7 @@ void FMakeHumanShoulderNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePo
 		FTransform ClavicleT = Output.Pose.GetComponentSpaceTransform(ClavicleI);
 		FTransform UpperT = Output.Pose.GetComponentSpaceTransform(UpperI);
 		FTransform LowerT = Output.Pose.GetComponentSpaceTransform(LowerI);
-		const FTransform HandT = Output.Pose.GetComponentSpaceTransform(HandI);
+		FTransform HandT = Output.Pose.GetComponentSpaceTransform(HandI);
 		colony::arm::HangInput In;
 		In.clavicle = MhV(ClavicleT.GetLocation());
 		In.shoulder = MhV(UpperT.GetLocation());
@@ -1624,7 +1624,7 @@ void FMakeHumanShoulderNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePo
 		In.rest = Rest[Side];
 		In.weight = static_cast<double>(Weight);
 		const colony::arm::HangResult Hang = colony::arm::letShoulderHang(In);
-		if (Hang.lowered <= 0.0)
+		if (Hang.lowered == 0.0)
 		{
 			continue;
 		}
@@ -1636,13 +1636,15 @@ void FMakeHumanShoulderNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePo
 		const FVector ShoulderWas = UpperT.GetLocation(), ElbowWas = LowerT.GetLocation(), Wrist = HandT.GetLocation();
 		Turned(ClavicleT, ShoulderWas - ClavicleT.GetLocation(), Shoulder - ClavicleT.GetLocation());
 		Turned(UpperT, ElbowWas - ShoulderWas, Elbow - Shoulder);
-		Turned(LowerT, Wrist - ElbowWas, Wrist - Elbow);
+		const FVector WristIs(Hang.hand.x, Hang.hand.y, Hang.hand.z);
+		Turned(LowerT, Wrist - ElbowWas, WristIs - Elbow);
+		HandT.SetLocation(WristIs);
 		UpperT.SetLocation(Shoulder);
 		LowerT.SetLocation(Elbow);
 		OutBoneTransforms.Add(FBoneTransform(ClavicleI, ClavicleT));
 		OutBoneTransforms.Add(FBoneTransform(UpperI, UpperT));
 		OutBoneTransforms.Add(FBoneTransform(LowerI, LowerT));
-		OutBoneTransforms.Add(FBoneTransform(HandI, HandT));  // as it was: what it holds doesn't move
+		OutBoneTransforms.Add(FBoneTransform(HandI, HandT));  // as it was, but for an arm that just hangs from a lifted shoulder
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
