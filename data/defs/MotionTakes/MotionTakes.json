@@ -114,7 +114,7 @@
   {"defName": "SmokeLean", "seconds": 9.767, "loop": true, "draws": [0.0, 3.0], "breaths": [3.7]},
   {"defName": "SmokeLounge", "seconds": 0, "loop": true},
   {"defName": "SmokePipe", "seconds": 0, "loop": false},
-  {"defName": "SmokeSquat", "seconds": 0, "loop": false},
+  {"defName": "SmokeSquat", "seconds": 6.4, "loop": true, "draws": [0.0, 0.87, 5.13, 6.4], "breaths": [2.9]},
   {"defName": "SmokeStand", "seconds": 8.933, "loop": true, "draws": [1.8, 4.07], "breaths": [6.9]},
   {"defName": "SmokeStandB", "seconds": 19.9, "loop": true, "draws": [7.8, 9.2, 13.0, 14.57]},
   {"defName": "SmokeStub", "seconds": 0, "loop": false},

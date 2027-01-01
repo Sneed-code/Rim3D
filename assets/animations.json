@@ -1988,6 +1988,13 @@
       "loop": true,
       "comment": "Sits on the ground and smokes",
       "source": "project files Mocap/clean/SmokeGround/SmokeGround.fbx"
+    },
+    {
+      "name": "SmokeSquat",
+      "fbx": "game/Saved/Mocap/SmokeSquat/SmokeSquat.fbx",
+      "loop": true,
+      "comment": "Squats on the heels and smokes",
+      "source": "project files Mocap/clean/SmokeSquat/SmokeSquat.fbx"
     }
   ],
   "sets": [
