@@ -2427,6 +2427,19 @@
      "to": 7.5
     }
    ]
+  },
+  {
+   "video": "cmu_80_28",
+   "name": "SmokeStandB",
+   "pieces": [
+    {
+     "name": "SmokeStandB",
+     "from": 0.2,
+     "to": 20.1,
+     "loop": true,
+     "autoLoop": false
+    }
+   ]
   }
  ]
 }

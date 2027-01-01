@@ -18,3 +18,6 @@ No PR until the line is clear.
 2026-12-30, everyday life for towns, villages and the fantasy city: 17 more clips from the free CMU recordings (246 registered in all),
 37 videos filmed (9 Omni, 12 Meta Muse, 16 Grok; to 2027-01-01), not tracked yet: they wait on the PC's Desktop for a gap between tests. What was filmed and what
 comes next: project files `Mocap/prompts/batch8.md`. The one index of all clips: project files `Mocap/INDEX.md` (`tools/mocap/clip_index.py`).
+
+## 1 Jan, smoking and drugs (sneed, first in line)
+28 videos filmed with Grok (Muse used up until about 6 Jan, Omni until 2 Jan 6pm), 27 good, waiting on the PC desktop; names and plan: project files Mocap/prompts/batch9_smoking.md. SmokeStandB (free CMU 80_28) is finished and passes the clipping check on 7 bodies. Game side: thread "Add smoking and drug motions".

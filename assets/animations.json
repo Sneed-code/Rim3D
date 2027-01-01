@@ -2010,6 +2010,13 @@
           -0.639
         ]
       }
+    },
+    {
+      "name": "SmokeStandB",
+      "fbx": "game/Saved/Mocap/SmokeStandB/SmokeStandB.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_28, 19.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeStandB/SmokeStandB.fbx"
     }
   ],
   "sets": [

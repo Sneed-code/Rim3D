@@ -143,6 +143,7 @@ fetches a take and writes it where `clip_clean.py` looks (`cmu_<take>` in `asset
 | ShiverCold, LaughHard, SwatBugs | arms wrapped, shivering (loop); doubles over laughing, slaps the knees; fights off insects | 79_68, 14_17, 76_05 |
 | DirectTraffic (loop), SitGroundRelax (loop) | waves and points carts along; sits on the ground, knees up | 14_24, 82_05 |
 | PairPassDrink (+ Partner) | one hands the other a drink, who drinks it | 22_13 + 23_13 |
+| SmokeStandB | 80_28 | stands and smokes with the right hand (at the mouth about 8 to 9.5 s and 13 to 15 s), drinks with the left (10 to 12 s); hands down at both ends, loops |
 
 The salsa couples (60 and 61) look right but don't pass `tools/clipping/check.py pairs`: 8 to 18 cm of clipping between different body sizes.
 
