@@ -15,13 +15,33 @@
   "proof": "commit:bb89c7f55"
  },
  "same-frame": {
-  "digest": "5fccceb2e6",
-  "answer": "Looked at 12-26 by thread 90pglz: flight_arms and flight_front take both people's bones in the same call; gunrange puts elbow and mesh in the mesh's own frame and only notes it; jump, rest and spells follow one body over time, and their limits now use the longer of this frame and the one before (this patch).",
+  "digest": "ed08d96a74",
+  "answer": "Looked at 12-26 by thread 90pglz: flight_arms and flight_front take both people's bones in the same call; gunrange puts elbow and mesh in the mesh's own frame and only notes it; jump, rest and spells follow one body over time, and their limits now use the longer of this frame and the one before (this patch). Added 2027-01-01: flight_front also reads the carrying chest (Seat) in that same call, only for its log line and the count of shakes; its jump limit uses the longer of this frame and the one before.",
   "proof": "commit:bb89c7f55"
  },
  "old-rule": {
   "digest": "bd2ddd6c28",
   "answer": "Looked at each on 2027-01-01. Damage types got only a cloth mark (how a hit tears cloth), the tests use their names. Peoples' sizes, a race's fall and gun kicks are no test's number: feel asks that the camera lifts 0.3 degrees and comes back, and measured 3.2 on the PC. Jab and cross are played by name, for the time the def says. PackJump, the assault armour and the hammer are only worn or held. Lizard-kin and harpy eggs are what rest was written for.",
   "proof": "commit:ed48e84b3"
+ },
+ "art-run": {
+  "digest": "a558d01f20",
+  "answer": "All due steps ran on the PC with the real files after the pack's own code was built, 2026-12-31 and 2027-01-01, nothing due afterwards. Two failed on the way: surface-materials (a race inside the engine, passed unchanged) and wet-look (an old wrap left in the lair hide, mended). The hair was found bald by looking, not by a step: CreatorHair now refuses strands that aren't hair, all 38 files good, hair-grow really ran, 244 grooms, 0 failed.",
+  "proof": "log:docs/gate/logs/more-art.txt"
+ },
+ "compiled": {
+  "digest": "6f8e18019e",
+  "answer": "The whole game built in the trial's copy on the PC on d31c230d0, 0 errors; since then only docs and the list of passes changed.",
+  "proof": "log:docs/gate/logs/more-compiled.txt"
+ },
+ "files-there": {
+  "digest": "da38406103",
+  "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing, before the art and after it.",
+  "proof": "log:docs/gate/logs/more-files.txt"
+ },
+ "scene": {
+  "digest": "d5be02b9df",
+  "answer": "All but four passed on the PC on this very commit, each at the first try: fights, feel, flight (twice), gore, gunrange, holsters, jump, melee, mind, motion, panels, rest, spells. Flight, fights, rest, mind, the insect lair's way in and water's land were also played in the cloud with this pack's library. Creator, duel and its recorder are play modes that never end; hurt got one line (the hit reaction) and is not asked for. Insectlair and water are in the PC's list now going, before the PR enters the line.",
+  "proof": "log:docs/gate/logs/more-scenes.txt"
  }
 }

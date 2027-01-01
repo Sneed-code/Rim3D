@@ -1,4 +1,5 @@
 commit ed48e84b3a12015491b05d8bafb40571b9b0c40c
+commit d31c230d0113ac90f233f20bba4500b9864b7cd7: the same 593 lines, compared one by one with the list of ed48e84b3, no difference.
 Lines of main (c09e12f1d) that more no longer has, 2027-01-01. Which ordinary commit took each out (count, file, commit, title), and for the rest which joined branch still holds the line at its own ti
 
 15 Abilities.cpp aa371a9f7 Fireball and Thunderbolt: sim, drawing, sounds and a practice test
