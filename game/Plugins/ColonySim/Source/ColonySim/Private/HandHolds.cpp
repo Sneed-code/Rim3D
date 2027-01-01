@@ -131,7 +131,9 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
         }
         case Hold::Pill:
         case Hold::None: {
-            out.at = mul(add(hand.index3, hand.thumb3), 0.5);
+            // On the open palm; tossed in, it runs out along the fingers.
+            const V3 pads = add(mul(add(hand.index2, hand.middle2), 0.5), mul(palm, 0.9 * hand.size + thick));
+            out.at = add(mul(fist, 1.0 - w), mul(pads, w));
             out.x = thumbSide;
             out.z = holdSquare(fingers, out.x, up);
             break;

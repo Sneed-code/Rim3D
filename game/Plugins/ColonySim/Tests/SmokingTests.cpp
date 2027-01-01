@@ -426,6 +426,8 @@ TEST_CASE("Smoking: whatever is held points at the face when it gets there, and 
     CHECK(at(Hold::Cup, 1.0).x.z > 0.6);
     CHECK(at(Hold::Cup, 1.0).x.x < -0.5);              // tipped toward the one who drinks
     CHECK(at(Hold::Straw, 1.0).x.z > 0.8);             // up to the nose
+    CHECK(smokingGap(at(Hold::Pill, 0.0).at, arm::mul(arm::add(hand.index1, hand.pinky1), 0.5)) < 2.6);   // on the palm
+    CHECK(smokingGap(at(Hold::Pill, 1.0).at, arm::mul(arm::add(hand.index2, hand.middle2), 0.5)) < 2.1);  // tossed off the fingers
 
     const holds::Face nose = holds::under(face, 1.0);
     CHECK(nose.goal.z > face.goal.z + 1.5);

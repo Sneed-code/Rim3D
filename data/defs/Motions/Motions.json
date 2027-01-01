@@ -170,7 +170,7 @@
   {"defName": "DrinkOnFeet", "order": 11, "jobs": ["Ingest"], "uses": ["Drink"], "clip": "DrinkStanding", "tool": "Bottle"},
   {"defName": "TeaSitting", "order": 10, "jobs": ["Ingest"], "uses": ["Sip"], "seated": true, "clip": "DrinkSeated", "anchor": "seat", "enter": "SitDown", "exit": "StandUp", "tool": "Cup"},
   {"defName": "TeaOnFeet", "order": 11, "jobs": ["Ingest"], "uses": ["Sip"], "clip": "TeaSip", "tool": "Cup"},
-  {"defName": "Snorting", "order": 10, "jobs": ["Ingest"], "uses": ["Snort"], "clip": "Snort", "once": true, "tool": "Tube"},
+  {"defName": "Snorting", "order": 10, "jobs": ["Ingest"], "uses": ["Snort"], "clip": "SnortOver", "once": true, "tool": "Tube"},
   {"defName": "Injecting", "order": 10, "jobs": ["Ingest"], "uses": ["Inject"], "clip": "InjectArm", "once": true, "tool": "Syringe"},
   {"defName": "PillTaking", "order": 10, "jobs": ["Ingest"], "uses": ["Pill"], "clip": "TakePill", "once": true, "tool": "Pill"},
   {"defName": "Withdrawn", "face": "Sad", "order": 18, "hediffs": ["SmokeleafWithdrawal", "AlcoholWithdrawal", "PsychiteWithdrawal", "GoJuiceWithdrawal", "WakeUpWithdrawal", "AmbrosiaWithdrawal", "LuciferiumWithdrawal"], "fromSeverity": 0.01, "every": 1300, "clip": "Shakes", "fadeIn": 0.6, "fadeOut": 0.6, "note": "Going without: now and then, standing about."},

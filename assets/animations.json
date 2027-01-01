@@ -2034,6 +2034,24 @@
       "loop": false,
       "comment": "One of the pair PairPassJoint, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairPassJointPartner.",
       "source": "project files Mocap/clean/PairPassJointB/PairPassJointB.fbx"
+    },
+    {
+      "name": "InjectArm",
+      "fbx": "game/Saved/Mocap/InjectArm/InjectArm.fbx",
+      "comment": "An injector into the left forearm, then stretches the arm (Grok)",
+      "source": "project files Mocap/clean/InjectArm/InjectArm.fbx"
+    },
+    {
+      "name": "TakePill",
+      "fbx": "game/Saved/Mocap/TakePill/TakePill.fbx",
+      "comment": "Looks at the pill in the palm, throws it in and swallows (Grok)",
+      "source": "project files Mocap/clean/TakePill/TakePill.fbx"
+    },
+    {
+      "name": "SnortOver",
+      "fbx": "game/Saved/Mocap/SnortOver/SnortOver.fbx",
+      "comment": "Bends over with a tube at the nose, the other hand below, head up, wipes the nose (Grok, mirrored: the tube is in the right hand)",
+      "source": "project files Mocap/clean/SnortOver/SnortOver.fbx"
     }
   ],
   "sets": [

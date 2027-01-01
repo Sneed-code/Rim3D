@@ -52,3 +52,9 @@ Of two who share, one draws and hands it over, the other draws: one round of `Pa
 each round (`MotionBook::turnAbout`) and whoever draws is always who has it. `passes` says when it changes hands; `find_touches.py SmokeShared` turns that into a
 touch, the giver's hand on the other's, since the tracking left them a hand's breadth or two apart. A pair filmed together is cut by `game_prep.py` first: the other
 one becomes `...B`, about its own spot (`PairPassJointB`).
+
+## Sniffing, pills, injectors
+
+`SnortOver` is the filmed `Snort` mirrored (`tools/mocap/mirror_clip.py`), since the one filmed had the nose hand on the left and the game holds things in the
+right. Its other hand hovers below the face: a mirror with powder belongs there once there is a model. A pill lies on the open palm and runs out along the
+fingers when tossed. `draws` of a thing that goes to the arm or the nose are written by hand, as `draws.py` measures to the lips.
