@@ -33,6 +33,8 @@ namespace
 	constexpr double PawnEggSpin = 9.0;
 	constexpr double PawnEggBedSpin = 2.0;
 	constexpr float PawnEggBedInSeconds = 0.3f;
+	/** Down off the bed, at most this fast: she walks over its edge in a fifth of a second, and 60 cm in that time is no step but a jerk. */
+	constexpr float PawnEggDownCmPerSecond = 230.0f;
 	constexpr float PawnEggSinkCm = 2.0f;        // her feet in the bedding
 	constexpr float PawnEggDrySeconds = 60.0f;   // real seconds at 1x: half an hour
 	/** The damp patch it leaves: small enough to stay clear of her feet, a hand and a half to either side. */
@@ -101,6 +103,7 @@ void ASimPawnActor::UpdateEggBed(const USimSubsystem& Bridge, const colony::Thin
 			}
 		}
 	}
+	const float LiftWas = EggLiftCm;
 	EggLiftCm = 0.0f;
 	EggStepWeight = 0.0f;
 	if (EggBed == colony::kNoEntity)
@@ -125,7 +128,9 @@ void ASimPawnActor::UpdateEggBed(const USimSubsystem& Bridge, const colony::Thin
 	{
 		EggStepNow.down = EggStepNow.at < Was;
 	}
-	EggLiftCm = 100.0f * Size * colony::eggStepLift(EggStepNow) * EggBedShare;
+	// Up with the edge, or her feet go into the bed; down as somebody hops off.
+	EggLiftCm = FMath::Max(100.0f * Size * colony::eggStepLift(EggStepNow) * EggBedShare,
+		LiftWas - PawnEggDownCmPerSecond * DeltaTime);  // DeltaTime is the game's
 	// A bedroll is only a pad: she walks onto it.
 	const float Edge = EggStepNow.at < 0.0f ? -EggStepNow.at / colony::eggStepBefore(EggStepNow.rise) : EggStepNow.at / colony::kEggStepReach;
 	EggStepWeight = EggBedTopCm < 15.0f ? 0.0f : FMath::SmoothStep(0.0f, 1.0f, (1.0f - Edge) * 4.0f) * EggBedShare;
