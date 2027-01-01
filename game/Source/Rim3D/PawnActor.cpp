@@ -950,6 +950,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.Detail = Detail;
 		In.bTeleported = bTeleported;
 		In.bPlacedFromPose = TraverseMontage.IsValid() || LandFadeMontage.IsValid() || MixamoFadeMontage.IsValid() || IsJumping() || JumpLandLegsLeft > 0.0f;
+		In.bPlaceEstimated = !MotionOffset.IsNearlyZero(0.01) || MotionMontage.IsValid() || MotionOutMontage.IsValid();
 		In.bHoldFacing = bHoldFacing;
 		In.bCarriedStep = bCarriedStep;
 		const FQuat MeshFrame = Body->GetComponentQuat();
@@ -3408,13 +3409,14 @@ void ASimPawnActor::UpdateSmoothOutline()
 	const int32 Wanted = bNear ? 2 : 1;  // counted from 1
 	if (bNear)
 	{
-		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level.
+		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level. The second number is a section of that
+		// level, which wins over the slot where the level has a slot list of its own (an imported level can): none, so the slot counts.
 		for (int32 Slot = 0; Slot < Asset->GetMaterials().Num(); ++Slot)
 		{
 			const bool bShown = Mesh->IsMaterialSectionShown(Slot, 0);
 			if (Mesh->IsMaterialSectionShown(Slot, 1) != bShown)
 			{
-				Mesh->ShowMaterialSection(Slot, 0, bShown, 1);
+				Mesh->ShowMaterialSection(Slot, MAX_int32, bShown, 1);
 			}
 		}
 	}

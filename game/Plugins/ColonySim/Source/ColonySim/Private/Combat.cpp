@@ -4042,7 +4042,9 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         int pieces = 1;
         if (corpse) {
             // A blast at a corpse tears it whole (sneed, 2026-11-20: a rocket at a corpse must take it apart): one piece,
-            // all of it piling past 0 on the part it meets.
+            // all of it piling past 0 on the part it meets. What it meets may be an ear or an eye, which shows nothing: then
+            // the next part takes it too, until something has come off (the gore smoke, 2027-01-01: one rocket in 30).
+            pieces = 4;
         } else if (amount >= blast.fragmentMinDamage && blast.fragmentsMax > blast.fragmentsMin) {
             pieces = blast.fragmentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(blast.fragmentsMax - blast.fragmentsMin + 1)));
         } else if (amount >= blast.fragmentMinDamage) {
@@ -4056,6 +4058,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             weightSum += weights[i];
         }
         float dealt = 0.0f;
+        const uint16_t tornBefore = corpse ? health_.severed(pawn) : uint16_t{0};
         const std::vector<std::string> zoneNamesOf = corpse ? health_.zoneNames(pawn) : std::vector<std::string>{};
         for (int i = 0; i < pieces; ++i) {
             int part = pickOutsidePart(pawn, rng);
@@ -4071,7 +4074,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             if (part < 0) {
                 break;
             }
-            const float share = amount * weights[i] / weightSum;
+            const float share = corpse ? amount : amount * weights[i] / weightSum;
             PawnHitResult piece = armorPass(pawn, part, ex.damageType, share, ex.penetration, rng, true, HitFrom{true, bx, by});
             if (corpse) {
                 // Clothes don't keep a blast from tearing a dead body apart (the gore smoke's rocket at a dressed corpse
@@ -4099,10 +4102,13 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
                     ++result.limbsTorn;
                 }
             }
-            if (!alive) {
+            if (!alive && !corpse) {
                 break;
             }
             dealt += piece.amount;
+            if (corpse && health_.severed(pawn) != tornBefore) {
+                break;
+            }
         }
         if (dealt > 0.0f && !corpse) {
             ++result.pawnsHurt;

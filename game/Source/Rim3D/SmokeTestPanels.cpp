@@ -407,7 +407,7 @@ void USmokeTestSubsystem::BuildPanelsPhases()
 		{
 			Fail(FString::Printf(TEXT("panels_bills: the top bill is %u (skill from %d, radius %.1f), wanted %u with 6 and 15"), Top.id, Top.skillMin, Top.radius, Details.id));
 		}
-		P->OpenBillDetails(Details.id);
+		P->OpenBillDetails(State->Stove, Details.id);
 	};
 	Bills.Verify = [=, this]()
 	{
