@@ -33,6 +33,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace
@@ -196,12 +197,13 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 	AddPhase(TEXT("devtravel_fastback"), [=, this]()
 	{
 		const std::vector<colony::TravelPoint>& Points = Bridge()->GetColonySim()->fastTravel().points;
-		if (Points.empty() || Points.front().tile != State->Friend)
+		const auto Town = std::find_if(Points.begin(), Points.end(), [&](const colony::TravelPoint& P) { return P.tile == State->Friend; });
+		if (Town == Points.end())
 		{
 			Fail(TEXT("devtravel_fastback: the visited town is no fast travel point"));
 			return;
 		}
-		Fast(TEXT("devtravel_fastback"), Points.front().id);
+		Fast(TEXT("devtravel_fastback"), Town->id);
 	}, 8.0f, 1.0f, [=]() { CheckTown(TEXT("devtravel_fastback"), State->Friend); });
 	AddPhase(TEXT("devtravel_enemy"), [=]() { GoTo(TEXT("devtravel_enemy"), State->Enemy); }, 8.0f, 2.0f,
 		[=]() { CheckTown(TEXT("devtravel_enemy"), State->Enemy); });
@@ -224,6 +226,21 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 		const FDistrictStats& S = District->GetStats();
 		Notes.Add(FString::Printf(TEXT("devtravel_city: %d pieces, rules %.0f ms, drawing %.0f ms, %d models missing"), S.Instances, S.RulesMs, S.DrawMs, S.Missing.Num()));
 	});
+
+	// Home from there, and back to the landmark the square is (docs/design/fast-travel.md): in the same district, on clear ground.
+	AddPhase(TEXT("devtravel_cityhome"), [=]() { Fast(TEXT("devtravel_cityhome"), colony::kBasePoint); }, 5.0f, 1.0f,
+		[=]() { CheckWalking(TEXT("devtravel_cityhome"), -1); });
+	AddPhase(TEXT("devtravel_landmark"), [=, this]()
+	{
+		const std::vector<colony::TravelPoint>& Points = Bridge()->GetColonySim()->fastTravel().points;
+		const auto Mark = std::find_if(Points.begin(), Points.end(), [&](const colony::TravelPoint& P) { return P.tile == State->City && P.kind == colony::TravelPointKind::Landmark; });
+		if (Mark == Points.end())
+		{
+			Fail(TEXT("devtravel_landmark: standing on the city's square unlocked no landmark"));
+			return;
+		}
+		Fast(TEXT("devtravel_landmark"), Mark->id);
+	}, 15.0f, 2.0f, [=]() { CheckTown(TEXT("devtravel_landmark"), State->City); });
 
 	// A house of the city is blown open a street away (docs/design/city-breaking.md): what the sim says goes, goes from the picture.
 	AddPhase(TEXT("devtravel_break"), [=, this]()
