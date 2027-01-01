@@ -6222,7 +6222,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
 	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
-		!Now.lovin && !Now.felling;
+		(!Now.lovin || Now.posture == colony::PawnPosture::Lie) && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
 		return;
@@ -6327,6 +6327,8 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 			Anim->Montage_Stop(bFromMotion ? MoveLoopBlendOut : 0.25f, MoveLoopMontage.Get());
 			MoveLoopFadeMontage = MoveLoopMontage;
 			MoveLoopFadeFull = MoveLoopFull;
+			MoveLoopFadePlace = MoveLoopPlace;
+			bMoveLoopFadePlaced = bMoveLoopPlaced;
 		}
 		MoveLoopMontage.Reset();
 		MoveLoopClip = nullptr;
@@ -6342,6 +6344,8 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		{
 			MoveLoopFadeMontage = MoveLoopMontage;  // the last clip's travel fades out with it, under the new one's
 			MoveLoopFadeFull = MoveLoopFull;
+			MoveLoopFadePlace = MoveLoopPlace;
+			bMoveLoopFadePlaced = bMoveLoopPlaced;
 		}
 		MoveLoopClip = Want;
 		bMoveLoopHeld = bHold;
@@ -6390,6 +6394,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		// climb, a shimmy, a walk) has its travel taken out.
 		// The standing fidgets (a yawn, a swat at the bugs) are still clips too: their steps never carry the body off.
 		const bool bTravels = !bEveryday || SpeedCm > 0.0f || Want->GetPathName().Contains(TEXT("/Mixamo/Idle/"));
+		bMoveLoopPlaced = false;
 		MoveLoopFull = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height : FVector::ZeroVector;
 		if (Now.gliding.on && Bridge.GetSim())
 		{
@@ -6430,7 +6435,13 @@ FVector ASimPawnActor::MoveLoopFadeOffsetNow()
 		MoveLoopFadeMontage.Reset();
 		return FVector::ZeroVector;
 	}
-	return MoveLoopFadeFull * Fading->GetWeight();
+	FVector Full = MoveLoopFadeFull;
+	if (bMoveLoopFadePlaced)
+	{
+		const FVector Flat = GetActorRotation().UnrotateVector(MoveLoopFadePlace);
+		Full = FVector(Flat.X, Flat.Y, Full.Z);  // where the bed is, however the body turns away from it
+	}
+	return Full * Fading->GetWeight();
 }
 
 float ASimPawnActor::GetSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now)
@@ -6504,6 +6515,8 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 		{
 			MoveLoopFadeMontage = MoveLoopMontage;  // the last clip's place fades out with it, under the new one's
 			MoveLoopFadeFull = MoveLoopFull;
+			MoveLoopFadePlace = MoveLoopPlace;
+			bMoveLoopFadePlaced = bMoveLoopPlaced;
 		}
 		const float Fade = Frame.serial != MotionShown || Frame.serial != Before ? Frame.fade : 0.2f;
 		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Clip, FAnimSlotGroup::DefaultSlotName, FMath::Max(Fade, 0.01f), 0.3f, 1.0f, 100000);
@@ -6542,13 +6555,23 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 	}
 	else if (!Wanted)
 	{
+		if (bMoveLoopPlaced)
+		{
+			MoveLoopFull = GetActorRotation().UnrotateVector(MoveLoopPlace);
+		}
 		MoveLoopFull.Z = 0.0;  // getting up from a chair: stays where it sat, the height follows below
 	}
 	else
 	{
 		MoveLoopFull = FVector::ZeroVector;
+		bMoveLoopPlaced = false;
 	}
 	const colony::MotionAnchor Anchor = MotionTrack.anchor();
+	if (View && View->placed)
+	{
+		bMoveLoopPlaced = Anchor != colony::MotionAnchor::Feet && !PawnOverPoolEdge(Now);
+		MoveLoopPlace = GetActorRotation().RotateVector(FVector(MoveLoopFull.X, MoveLoopFull.Y, 0.0));
+	}
 	if (Anchor != colony::MotionAnchor::Feet && View)
 	{
 		MotionSeatCm = View->seatM * 100.0f;
@@ -6599,7 +6622,7 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	}
 	// Asleep (sneed 2026-12-07: "my pawns sleeping. it just stands!"): lying in one of twelve sleeping poses
 	// (tools/makehuman/sleep_poses.py), a new one each day for each pawn; in a bed, lifted onto its mattress (UpdateMoreMoves).
-	if (Now.asleep && Now.posture == PawnPosture::Lie && !Now.downed && !Now.lovin)
+	if (Now.asleep && Now.posture == PawnPosture::Lie && !Now.downed)
 	{
 		return PickBedPose(Bridge, Now);
 	}
