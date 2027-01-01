@@ -184,7 +184,9 @@ TEST_CASE("Looks: stood by and watched, it looks back, turns its head after you,
         f.frame();
     }
     CHECK(f.why(me) == LookWhy::Watcher);
-    CHECK(f.pose(me).headYaw > 30.0f);
+    CHECK(f.pose(me).headYaw > 10.0f);  // in its own time
+    f.run(0.7f);
+    CHECK(f.pose(me).headYaw > 20.0f);
     CHECK(f.feel(me, LookFeel::Uneasy) < 0.1f);
     // In the first quarter of a minute it mostly looks back; by then it is uneasy; in the end it has had enough.
     int early = 0;
@@ -331,4 +333,66 @@ TEST_CASE("Looks: no head or eye jumps at any frame rate, and a crowd of 80 cost
             }
         }
     }
+}
+
+TEST_CASE("Looks: the head goes gently and only part of the way, a little up to the tall and down to the small, and the eyes still get there") {
+    struct Look {
+        float yaw = 0.0f, pitch = 0.0f;  // where the head comes to rest
+        float fastest = 0.0f;            // degrees a second
+        float off = 90.0f;               // how near the eyes get to the other's eyes
+    };
+    const auto look = [](float round, float eyeM, float step, int seed) {
+        GlanceField f;
+        for (int i = 0; i < seed; ++i) f.add(2.5f + static_cast<float>(i) * 0.1f, 2.5f);
+        f.bodies.clear();
+        const size_t me = f.add(20.5f, 20.5f);
+        const float angle = round / 57.29578f;
+        const size_t you = f.addPlayer(20.5f + 1.5f * std::cos(angle), 20.5f + 1.5f * std::sin(angle), me);
+        f.bodies[you].eyeM = eyeM;
+        f.bodies[you].z += step;
+        const float up = std::atan2(f.bodies[you].z + eyeM - f.bodies[me].z - f.bodies[me].eyeM, 1.5f) * 57.29578f;
+        Look out;
+        int held = 0;
+        for (int i = 0; i < 60 * 12; ++i) {
+            const bool before = f.life.poseOf(f.bodies[me].id) != nullptr;
+            const float yaw = before ? f.pose(me).headYaw : 0.0f;
+            const float pitch = before ? f.pose(me).headPitch : 0.0f;
+            f.frame();
+            const BodyLifePose& p = f.pose(me);
+            out.fastest = std::max(out.fastest, std::hypot(p.headYaw - yaw, p.headPitch - pitch) * 60.0f);
+            held = f.why(me) == LookWhy::Watcher ? held + 1 : 0;
+            if (held > 90) {
+                out.yaw = p.headYaw;
+                out.pitch = p.headPitch;
+                out.off = std::min(out.off, std::hypot(p.headYaw + p.eyeYaw - round, p.headPitch + p.eyePitch - up));
+            }
+        }
+        return out;
+    };
+    std::vector<float> turns;
+    for (int seed = 0; seed < 6; ++seed) {
+        const Look level = look(50.0f, 1.62f, 0.0f, seed);
+        turns.push_back(level.yaw);
+        CHECK(level.yaw > 20.0f);
+        CHECK(level.yaw < 40.0f);
+        CHECK(std::fabs(level.pitch) < 1.5f);
+        CHECK(level.fastest < 110.0f);
+        CHECK(level.off < 3.0f);
+        const Look tall = look(20.0f, 2.1f, 0.0f, seed);
+        CHECK(tall.pitch > 4.0f);
+        CHECK(tall.pitch < 10.0f);
+        CHECK(tall.off < 3.0f);
+        const Look small = look(20.0f, 1.05f, 0.0f, seed);  // or sitting
+        CHECK(small.pitch < -5.0f);
+        CHECK(small.pitch > -12.0f);
+        CHECK(small.off < 3.0f);
+        const Look steps = look(0.0f, 1.62f, 1.0f, seed);  // up on a step or a wall
+        CHECK(steps.pitch > 8.0f);
+        CHECK(steps.pitch < 14.0f);
+        const Look side = look(80.0f, 1.62f, 0.0f, seed);
+        CHECK(side.yaw < 42.0f);
+    }
+    const auto [least, most] = std::minmax_element(turns.begin(), turns.end());
+    MESSAGE("turned " << *least << " to " << *most << " degrees for somebody 50 round");
+    CHECK(*most - *least > 2.0f);  // no two alike
 }

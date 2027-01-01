@@ -2,6 +2,8 @@
 // eyes and head, its face goes by what it thinks of the player, and it lets go when the player turns away.
 #include "SmokeTest.h"
 
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 
@@ -14,9 +16,11 @@
 #include "ColonySim/BodyLife.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Grime.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
@@ -25,6 +29,7 @@
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <string>
 #include <vector>
 
 namespace
@@ -36,6 +41,7 @@ namespace
 		colony::CellPos Home{48, 48, 0};
 		colony::Entity Me = colony::kNoEntity;
 		TArray<colony::Entity> Others;  // the first is the one the player watches
+		TArray<TPair<FString, colony::Entity>> Races;  // one of every lineage in the data
 		int32 Frames = 0;
 		int32 Looking = 0;
 		int32 LiveFaces = 0;
@@ -271,4 +277,79 @@ void USmokeTestSubsystem::BuildGazePhases()
 	};
 	Bloody.Verify = [=]() { Write(TEXT("covered in blood"), 0.3f, static_cast<int32>(colony::LookFeel::Disgust)); };
 	Phases.Add(MoveTemp(Bloody));
+
+	// Everybody who can be a person: one woman and one man of every lineage in the data, so a race added later is looked at too.
+	FPhase Races;
+	Races.Name = TEXT("gaze_races");
+	Races.PopGuardOff = TEXT("the test put everybody where they stand");
+	Races.WarmupSeconds = 6.0f;
+	Races.MeasureSeconds = 2.0f;
+	Races.ScreenshotAt = 1.0f;
+	Races.Setup = [=, this]()
+	{
+		colony::Sim* const Sim = SimOf();
+		entt::registry& Reg = Sim->things().registry();
+		int32 Place = 0;
+		for (const colony::DefId Id : Sim->defs().idsOfKind("Lineages"))
+		{
+			const std::string Lineage = Sim->defs().get(Id).defName();
+			for (const bool bFemale : {true, false})
+			{
+				if (!bFemale && Sim->defs().get(Id).flag("womenOnly"))
+				{
+					continue;
+				}
+				const colony::CellPos At{State->Home.x - 8 + Place % 12, State->Home.y + 4 + Place / 12 * 2, 0};
+				++Place;
+				colony::PawnLooks Looks;
+				std::string Error;
+				const colony::Entity Who = Sim->things().spawn("Human", At);
+				if (Who == colony::kNoEntity || !colony::generateLooks(Sim->defs(), 7, bFemale, Lineage, Looks, Error))
+				{
+					Notes.Add(FString::Printf(TEXT("GAZE CHECK (advisory): no %s could be made: %s"), UTF8_TO_TCHAR(Lineage.c_str()), UTF8_TO_TCHAR(Error.c_str())));
+					continue;
+				}
+				Reg.emplace_or_replace<colony::PawnLooks>(Who, std::move(Looks));
+				Reg.emplace_or_replace<colony::Stunned>(Who, colony::Stunned{1000000});
+				Bridge()->Submit(colony::SetLineageCommand{Who, Lineage});
+				State->Races.Emplace(FString(UTF8_TO_TCHAR(Lineage.c_str())) + (bFemale ? TEXT(" woman") : TEXT(" man")), Who);
+			}
+		}
+		const FVector Middle = Bridge()->SimToWorld(static_cast<float>(State->Home.x) - 2.0f, static_cast<float>(State->Home.y) + 6.0f, 0) + FVector(0.0, 0.0, 140.0);
+		const FVector Eye = Bridge()->SimToWorld(static_cast<float>(State->Home.x) + 7.0f, static_cast<float>(State->Home.y) + 6.0f, 0) + FVector(0.0, 0.0, 240.0);
+		ViewFrom(Eye, (Middle - Eye).Rotation());
+	};
+	Races.Ready = [=]()
+	{
+		for (const TPair<FString, colony::Entity>& One : State->Races)
+		{
+			const ASimPawnActor* const Actor = ActorOf(One.Value);
+			if (!Actor || !Actor->GetMakeHumanMesh() || !Actor->GetMakeHumanMesh()->GetSkeletalMeshAsset())
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	Races.Verify = [=, this]()
+	{
+		int32 Whole = 0;
+		for (const TPair<FString, colony::Entity>& One : State->Races)
+		{
+			const ASimPawnActor* const Actor = ActorOf(One.Value);
+			const TArray<FString> Missing = Actor ? Actor->MissingFeelings() : TArray<FString>{TEXT("a body")};
+			Whole += Missing.Num() == 0 ? 1 : 0;
+			if (Missing.Num() > 0)
+			{
+				Notes.Add(FString::Printf(TEXT("GAZE CHECK (advisory): the face of a %s can't show: %s"), *One.Key, *FString::Join(Missing, TEXT(", "))));
+			}
+		}
+		PhaseNumbers.Add(TEXT("gazeRaces"), State->Races.Num());
+		PhaseNumbers.Add(TEXT("gazeRacesWhole"), Whole);
+		if (State->Races.Num() == 0)
+		{
+			Notes.Add(TEXT("GAZE CHECK (advisory): nobody of any race stood there"));
+		}
+	};
+	Phases.Add(MoveTemp(Races));
 }

@@ -114,8 +114,8 @@ TEST_CASE("BodyLife: the player's body never ducks, and its head follows the vie
     f.bodies[me].mine = true;
     f.bodies[me].hasView = true;
     f.bodies[me].viewYaw = 0.7f;
-    f.run(1.0f);
-    CHECK(f.pose(me).headYaw == doctest::Approx(36.0f).epsilon(0.12));
+    f.run(2.0f);
+    CHECK(f.pose(me).headYaw == doctest::Approx(34.0f).epsilon(0.1));
     f.life.bang(22.0f, 20.0f, f.bodies[me].z, 28.0f, 1.0f);
     f.run(0.1f);
     CHECK(f.life.duckOf(f.bodies[me].id) == doctest::Approx(0.0f));
@@ -391,7 +391,7 @@ TEST_CASE("BodyLife: the eyes get there before the head and hold on while it com
     CHECK(cornered);
     CHECK(headAtLanding > 5.0f);
     CHECK(headAtLanding < 32.0f);  // still on its way
-    CHECK(seconds < 0.4f);
+    CHECK(seconds < 0.5f);
     // The head has come round: the eyes are nearly straight in it again, and still on them.
     int on = 0;
     int still = 0;

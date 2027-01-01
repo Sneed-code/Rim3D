@@ -1207,6 +1207,9 @@ public:
 	void ShowFacePreview(const TArray<TPair<FName, float>>& Units) { FacePreview.ShowUnits(Units); }
 	/** Whether its body carries ARKit's 52 face shapes (Face_AK_<curve>, docs/design/faces-mocap.md "The face shapes"). */
 	bool HasArkitFace() const { return FPawnFaceMocapLibrary::HasDirectShapes(MakeHumanMesh.Get() ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr); }
+	/** What its face can't show of the feelings in PawnFeelCurves (docs/design/looks-between-people.md, "Every race"): a line for each face
+	 *  shape its body lacks, and for each feeling an animal's own head hardly has. Empty: it shows them all. */
+	TArray<FString> MissingFeelings() const;
 	void ShowFacePreviewCaptured(FName Emotion) { FacePreview.ShowCaptured(Emotion); }
 	/** The character screen's "MetaHuman expressions" tick box: MetaHuman's own emotion loops instead of the capture's
 	 *  while not talking (assets/face_mocap/mh_clips.json). */

@@ -14,6 +14,7 @@
 #include "KinArt.h"
 #include "KinHead.h"
 #include "MakeHumanAnimInstance.h"
+#include "PawnExpressions.h"
 #include "PawnFaceMocap.h"
 #include "MakeHumanArt.h"
 
@@ -291,6 +292,39 @@ void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)
 	{
 		Weights.Add(Weight.Key, Weight.Value);
 	}
+}
+
+TArray<FString> ASimPawnActor::MissingFeelings() const
+{
+	TArray<FString> Missing;
+	const USkeletalMesh* const Shown = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Shown)
+	{
+		Missing.Add(TEXT("a body with a face"));
+		return Missing;
+	}
+	for (int32 I = 0; I < colony::kLookFeels; ++I)
+	{
+		const colony::LookFeel Feel = static_cast<colony::LookFeel>(I);
+		const TArrayView<const FPawnArkitWeight> Curves = PawnFeelCurves(Feel);
+		int32 Own = 0;
+		for (const FPawnArkitWeight& Curve : Curves)
+		{
+			const FName Shape(*FString::Printf(TEXT("Face_AK_%s"), Curve.Curve));
+			if (!Shown->FindMorphTarget(Shape))
+			{
+				Missing.AddUnique(Shape.ToString());
+			}
+			const FName Unit = Kin.Kin > 0 ? KinFaceUnit(Kin.Kin, Shape) : NAME_None;
+			Own += !Unit.IsNone() && Shown->FindMorphTarget(Unit) ? 1 : 0;
+		}
+		// An animal's head leaves out what would hardly move it, so half of them will do.
+		if (Curves.Num() == 0 || (Kin.Kin > 0 && Own * 2 < Curves.Num()))
+		{
+			Missing.Add(FString::Printf(TEXT("%s (%d of %d)"), UTF8_TO_TCHAR(colony::lookFeelName(Feel)), Own, Curves.Num()));
+		}
+	}
+	return Missing;
 }
 
 float ASimPawnActor::GetMuzzleReach() const

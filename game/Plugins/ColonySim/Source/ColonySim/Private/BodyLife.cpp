@@ -151,6 +151,14 @@ BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
     num("people.standOut", p.standOut);
     num("people.headFullM", p.headFullM);
     num("people.headNoneM", p.headNoneM);
+    num("people.turn.talk", p.turnTalk);
+    num("people.turn.most", p.turnMost);
+    num("people.turn.behind", p.turnBehind);
+    num("people.turn.spring", p.turnSpring);
+    num("people.turn.vary", p.turnVary);
+    num("people.turn.view", p.viewSpring);
+    num("people.turn.tilt", p.tilt);
+    num("people.turn.tiltMost", p.tiltMost);
     num("people.watch.m", p.watchM);
     num("people.watch.degrees", p.watchDegrees);
     num("people.watch.speed", p.watchSpeed);
@@ -190,6 +198,7 @@ BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
     num("people.face.bloodFrom", p.bloodFrom);
     num("people.face.bloodFull", p.bloodFull);
     num("people.face.hardened", p.hardened);
+    span("people.turn.share", p.turnMin, p.turnMax);
     span("people.passSeconds", p.passMin, p.passMax);
     span("people.metSeconds", p.metMin, p.metMax);
     span("people.averseSeconds", p.averseMin, p.averseMax);
@@ -349,6 +358,7 @@ void BodyLife::choose(State& s, const BodyLifeBody& me, const ThingView& view, c
             offer(LookWhy::Threat, other.id, d);
             continue;
         }
+        if (round > people.turnBehind) continue;  // nobody cranes their neck for anything less
         if (view.talkWith == other.id) {
             // Nobody stares through a whole talk: now and then the eyes go elsewhere.
             if (s.hold > 0.0f) {
@@ -498,7 +508,11 @@ void BodyLife::greet(State& s, const BodyLifeBody& me, const ThingView& view, co
 void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds) {
     float yaw = 0.0f;
     float pitch = 0.0f;
+    const LookSocialRules& p = rules_.people;
     float omega = rules_.headSpring;
+    // A look that isn't a fright: the head goes gently, and only part of the way.
+    const bool fright = s.why == LookWhy::Threat || s.why == LookWhy::Bang || s.why == LookWhy::Suspect;
+    const bool easy = !me.aiming && !me.hasView && !fright;
     s.toM = 0.0f;
     const auto aimAt = [&](float x, float y, float z) {
         const float dx = x - me.x;
@@ -524,6 +538,7 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view,
     } else if (me.hasView) {
         s.why = LookWhy::View;
         s.hold = 0.0f;
+        omega = p.viewSpring;
         yaw = lifeWrapDeg((me.viewYaw - me.yaw) * kLifeDeg);
         pitch = me.viewPitch * kLifeDeg;
         // Looking back past its own shoulder it gives up and faces ahead, easing over the last stretch, so the head never
@@ -556,7 +571,7 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view,
                     break;
                 }
                 aimAt(them->x, them->y, them->z + (s.why == LookWhy::Body ? 0.2f : them->eyeM));
-                if (std::fabs(yaw) > rules_.loseBehind + 8.0f) {
+                if (std::fabs(yaw) > (easy ? p.turnBehind : rules_.loseBehind) + 8.0f) {
                     s.hold = 0.0f;
                     yaw = 0.0f;
                     pitch = 0.0f;
@@ -605,31 +620,47 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const ThingView& view,
     // The eyes take small looks nearly by themselves; the further round it is, the more of the way the head goes.
     const float eyesTake = rules_.eyeFirst * rules_.eyeFirst;
     yaw *= yaw * yaw / (yaw * yaw + eyesTake);
-    pitch *= pitch * pitch / (pitch * pitch + eyesTake);
+    const bool tilts = easy && raised <= 0.0f;
+    if (tilts) {
+        // No two looks alike: each goes its own share of the way, at its own pace.
+        if (s.why != s.turnWhy || s.at != s.turnAt || (s.why == LookWhy::Glance && s.gYaw != s.turnTo)) {
+            s.turnWhy = s.why;
+            s.turnAt = s.at;
+            s.turnTo = s.gYaw;
+            s.turnShare = s.headRng.range(p.turnMin, p.turnMax);
+            s.turnPace = s.headRng.range(1.0f - p.turnVary, 1.0f + p.turnVary);
+        }
+        omega = p.turnSpring * s.turnPace;
+        yaw *= s.why == LookWhy::Talk ? std::max(s.turnShare, p.turnTalk) : s.turnShare;
+        pitch *= p.tilt;
+    } else {
+        pitch *= pitch * pitch / (pitch * pitch + eyesTake);
+    }
     // Somebody further off gets the eyes alone, and so do people looked at from work: the head only does what the eyes can't reach.
     float headShare = 1.0f;
     if (s.why == LookWhy::Passer || s.why == LookWhy::Company || s.why == LookWhy::Watcher) {
-        const LookSocialRules& p = rules_.people;
         headShare = 1.0f - lifeEase((s.toM - p.headFullM) / (p.headNoneM - p.headFullM));
         if (s.why == LookWhy::Company) headShare *= 0.75f;
         if (lifeBusy(view)) headShare *= s.why == LookWhy::Watcher ? 0.6f : 0.15f;
     }
     s.headShare = headShare;
     const auto shared = [&](float head, float whole, float eyeMax) {
-        const float most = std::max(std::fabs(head) * headShare, std::min(std::fabs(head), std::max(0.0f, std::fabs(whole) - 0.8f * eyeMax)));
+        const float rest = std::max(0.0f, std::fabs(whole) - 0.8f * eyeMax);
+        const float most = std::max(std::fabs(head) * headShare, tilts ? rest : std::min(std::fabs(head), rest));
         return std::copysign(most, head);
     };
     yaw = shared(yaw, s.toYaw, rules_.eyeYawMax);
     pitch = shared(pitch, s.toPitch, pitch > 0.0f ? rules_.eyeUpMax : rules_.eyeDownMax);
+    if (tilts) pitch = p.tiltMost * std::tanh(pitch / p.tiltMost);
     // A nod, a third of a second after it has seen who it is.
     if (s.nodAt >= 0.0f) {
         s.nodAt += seconds;
-        const float through = (s.nodAt - 0.3f) / rules_.people.nodSeconds;
-        if (through > 0.0f) pitch -= rules_.people.nodDegrees * std::sin(kLifePi * lifeClamp01(through));
+        const float through = (s.nodAt - 0.3f) / p.nodSeconds;
+        if (through > 0.0f) pitch -= p.nodDegrees * std::sin(kLifePi * lifeClamp01(through));
         if (through >= 1.0f || me.aiming) s.nodAt = -1.0f;
     }
     // Soft at the ends, so a target going round doesn't stop the head dead.
-    const float most = rules_.headYawMax;
+    const float most = tilts ? p.turnMost : rules_.headYawMax;
     yaw = most * std::tanh(yaw / most * 1.05f);
     pitch = std::clamp(pitch, -rules_.headDownMax, rules_.headUpMax);
     lifeSpring(s.pose.headYaw, s.yawRate, yaw * s.on, omega, rules_.headRateMax, seconds);
@@ -957,6 +988,7 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
             s.lipIn = s.rng.range(3.0f, rules_.lipMax);
             s.flickIn = s.rng.range(1.0f, rules_.flickMax);
             s.groomIn = s.rng.range(10.0f, rules_.groomMax);
+            s.headRng = Rng(static_cast<uint64_t>(me.id) * 2654435761u + 133u, 79);
             s.eyeRng = Rng(static_cast<uint64_t>(me.id) * 2654435761u + 91u, 78);
             s.blinkIn = s.eyeRng.range(0.2f, rules_.blinkMax);
             s.expressive = s.eyeRng.range(0.65f, 1.1f);
