@@ -223,7 +223,7 @@ struct QuestSystemState {
 // The numbers (QuestRules in data/defs/Rules/QuestRules.json). All ours: RimWorld's quests are far more varied.
 struct COLONY_API QuestRules {
     bool present = false;
-    int maxOffered = 4;             // offers waiting at one time
+    int maxOffered = 6;             // offers waiting at one time
     int maxActive = 3;              // accepted quests under way at one time
     int historyKept = 20;           // finished quests kept in the list
     int rewardSpread = 6;           // cells round the colony's middle a reward may land in

@@ -1,7 +1,7 @@
 [
   {
     "defName": "QuestRules", "source": "ours",
-    "maxOffered": 4, "maxActive": 3, "historyKept": 20, "rewardSpread": 6, "deliverySearch": 800, "edgeDepth": 2,
+    "maxOffered": 6, "maxActive": 3, "historyKept": 20, "rewardSpread": 6, "deliverySearch": 800, "edgeDepth": 2,
     "pointsRoll": 0.15,
     "effort": [
       {"label": "quick", "who": "you can do this alone", "party": [1, 1], "xp": 5, "enemies": 0.6, "fromDay": 0},

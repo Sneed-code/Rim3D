@@ -6031,7 +6031,7 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "artillery", e, &SaveEntity::artillery, [&](Artillery& a) { saveArtilleryPart(ar, a); });
         saveParts(ar, "shell", e, &SaveEntity::shell, [&](SaveShell& s) { saveShellPart(ar, s); });
     });
-    ar.section("narrator", 3, [&] {
+    ar.section("narrator", 4, [&] {
         d.hasNarrator = true;
         NarratorState& n = d.narrator;
         ar.text("narrator", n.narrator);
@@ -6055,6 +6055,9 @@ void saveSections(Ar& ar, SaveData& d) {
         if (ar.sectionVersion() >= 3) {  // 3: how long a fight that is no raid has gone on
             ar.value("fightFrom", n.fightFrom);
             ar.value("fightAt", n.fightAt);
+        }
+        if (ar.sectionVersion() >= 4) {  // 4: quest offers have a clock of their own
+            ar.value("offerLeft", n.offerLeft);
         }
         ar.list("fired", n.fired, [&](IncidentFired& f) {
             ar.text("incident", f.incident);

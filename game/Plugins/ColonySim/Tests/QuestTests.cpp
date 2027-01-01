@@ -350,6 +350,33 @@ TEST_CASE("quests: the narrator's QuestOffer incident offers a quest") {
     CHECK(sim->quests().count(QuestState::Offered) == 1);
 }
 
+TEST_CASE("quests: several offers wait side by side, and saying no or nothing costs nothing") {
+    auto sim = questSim();
+    const_cast<GameTime&>(sim->time()).seconds = 21 * kSecondsPerDay;
+    const size_t standing = sim->trade().state().goodwillLog.size();
+    std::vector<uint32_t> ids;
+    std::string error;
+    for (int i = 0; i < 12; ++i) {
+        uint32_t id = 0;
+        if (sim->quests().offerRandom(id, error)) {
+            ids.push_back(id);
+        }
+    }
+    CHECK(ids.size() >= 4);
+    CHECK(static_cast<int>(ids.size()) <= sim->quests().rules().maxOffered);
+    for (size_t i = 0; i < ids.size(); ++i) {
+        if (i % 2 == 0) {
+            CHECK(sim->quests().decline(ids[i], error));
+        }
+    }
+    const_cast<GameTime&>(sim->time()).seconds += 6 * kSecondsPerDay;  // the rest run out
+    sim->quests().step();
+    CHECK(sim->quests().count(QuestState::Offered) == 0);
+    CHECK(sim->trade().state().goodwillLog.size() == standing);  // nobody holds it against the colony
+    uint32_t id = 0;
+    CHECK(sim->quests().offerRandom(id, error));  // and the next one comes all the same
+}
+
 TEST_CASE("quests: the Sleeper shard is offered once its core is researched, until the colony has one") {
     auto sim = questSim();
     // Straight to the quest's earliest day; stepping 21 days takes minutes.

@@ -24,7 +24,7 @@ sneed 2026-12-23: **a hostile event about every two days, a friendly one daily, 
 `Rules/NarratorRules.json`. (Until then the narrators followed RimWorld's mean times and threat cycles.)
 
 Two clocks run, one for hostile events (raids, packs, mad animals, diseases, incidents with a negative letter) and one for friendly ones (the
-rest: traders, visitors, wanderers, quest offers, nature). The narrator looks at them every 24 game minutes. When one runs out, one event of that
+rest: traders, visitors, wanderers, nature). The narrator looks at them every 24 game minutes. When one runs out, one event of that
 side comes and a new wait is drawn: `hostileDays` 2 or `friendlyDays` 1, times the narrator's own `pace` (Orrin steady, +-25%; Maren
 hostile ones half as rare again, +-40%; Jinx no rhythm, +-90%). If nothing of that side can happen, it looks again 6 hours later.
 
@@ -41,6 +41,13 @@ pot, 40 of them left only 2 raids in the first 60 days where there had been 7. N
 - The hostile clock is the same, so there is no more trouble altogether.
 
 Jinx's roll never takes a monster below its `minPoints` once the colony has reached them. A new monster only adds variety, not more attacks.
+
+### Quest offers have a clock of their own
+
+`QuestOffer` is never drawn with the other events: a third clock (`pace.offerDays` 1.5, varied like the others, `offerLeft`) brings one every day and a
+half, 40 in 60 days, and takes nothing from traders, visitors and luck. It runs while the main character is away or on a quest, since an offer is only
+word from outside, and waits while the colony is attacked. With 6 offers waiting it looks again 6 hours later. Sliders: `offers.chance` (how often),
+`offers.gapDays`, `offers.firstDay`, `offers.maxWaiting`.
 
 ### One thing at a time
 

@@ -1904,8 +1904,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     setUpVolcano(settings.seed);
     setUpCyclones(settings.seed);
+    narrator_->setOfferHold([this] { return homeAttacked() || narrator_->fightHolds(); });
     narrator_->setQuestPace([this] {
-        return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
+        return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 0.5f), quests_->tuned("offers.chance")};
     });
     narrator_->setWorker("TravellerArrives", [this](IncidentFiring& f) {
         uint32_t id = 0;
