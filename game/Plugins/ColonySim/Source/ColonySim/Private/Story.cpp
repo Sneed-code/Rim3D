@@ -48,7 +48,7 @@ bool QuestSystem::isStory(const Quest& quest) const {
 
 int QuestSystem::countOrdinary(QuestState state) const {
     return static_cast<int>(std::count_if(state_.quests.begin(), state_.quests.end(),
-                                          [&](const Quest& q) { return q.state == state && !isStory(q); }));
+                                          [&](const Quest& q) { return q.state == state && !isStory(q) && !isNewcomer(q); }));
 }
 
 bool QuestSystem::storyDone(const std::string& kind) const {

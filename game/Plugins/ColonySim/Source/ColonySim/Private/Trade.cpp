@@ -16,6 +16,7 @@
 #include "ColonySim/Landing.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Newcomers.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
@@ -625,6 +626,14 @@ void TradeSystem::noteArrested(Entity pawn) {
 // ---- One traveller ----------------------------------------------------------------------------
 
 Entity TradeSystem::sendTraveller(const std::string& faction, float hours, std::string& error) {
+    return sendOne(faction, std::string(), std::string(), false, hours, error);
+}
+
+Entity TradeSystem::sendNewcomer(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error) {
+    return sendOne(faction, kind, lineage, strong, hours, error);
+}
+
+Entity TradeSystem::sendOne(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error) {
     const Def* def = defs_.find("Factions", faction);
     if (def == nullptr) {
         error = "no Factions def '" + faction + "'";
@@ -652,10 +661,15 @@ Entity TradeSystem::sendTraveller(const std::string& faction, float hours, std::
     // Somebody who can look after themselves, when the faction has guards.
     std::vector<std::pair<std::string, VisitorRole>> bring;
     KindInfo info;
-    if ((!pickKinds(*def, "guardKinds", VisitorRole::Visitor, 1, bring, error) && !pickKinds(*def, "visitorKinds", VisitorRole::Visitor, 1, bring, error)) ||
+    if (!kind.empty()) {
+        bring.emplace_back(kind, VisitorRole::Visitor);
+    }
+    if ((bring.empty() && !pickKinds(*def, "guardKinds", VisitorRole::Visitor, 1, bring, error) && !pickKinds(*def, "visitorKinds", VisitorRole::Visitor, 1, bring, error)) ||
         !readKind(bring.front().first, info, error)) {
         return kNoEntity;
     }
+    info.lineage = lineage;
+    info.trainedBy = strong ? defs_.find("Factions", info.def->text("faction")) : nullptr;
     visit.id = state_.nextVisit++;
     visit.arrivedAt = now();
     visit.leaveAt = now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour));
@@ -844,17 +858,22 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     std::string ignored;
     ColonistGenOptions options;
     options.traitPoints = traitPoints_;
-    const std::string lineage = troopLineage(defs_, visit.faction, kind.def);
+    const std::string lineage = kind.lineage.empty() ? troopLineage(defs_, visit.faction, kind.def) : kind.lineage;
     options.women = womenOnlyLineage(defs_, lineage);
-    if (!generateColonist(defs_, base, false, person, ignored, options)) {
+    bool made = generateColonist(defs_, base, false, person, ignored, options);
+    const auto peaceful = [&] { return std::find(person.disabledWorkTags.begin(), person.disabledWorkTags.end(), "Violent") != person.disabledWorkTags.end(); };
+    for (int tries = 0; tries < 20 && made && kind.trainedBy != nullptr && peaceful(); ++tries) {
+        made = generateColonist(defs_, ++base, false, person, ignored, options);
+    }
+    if (!made) {
         things_.destroy(pawn);
         return false;
     }
     if (looks_) {
         looks_(pawn, base, person.female, lineage);
     }
-    const TroopSpec troops = readTroops(defs_.find("Factions", visit.faction), kind.def);
-    const bool soldier = troops.any() && (role == VisitorRole::Guard || defending);
+    const TroopSpec troops = readTroops(kind.trainedBy != nullptr ? kind.trainedBy : defs_.find("Factions", visit.faction), kind.def);
+    const bool soldier = troops.any() && (role == VisitorRole::Guard || defending || kind.trainedBy != nullptr);
     if (soldier) {
         trainTroop(defs_, troops, base, person);
     }
@@ -1060,11 +1079,16 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
             return false;
         }
     }
+    const Def* seller = defs_.find("TraderKinds", visit.traderKind);
+    const bool peopleOfAnyRace = seller != nullptr && seller->flag("peopleOfAnyRace");
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
         KindInfo info;
         if (!readKind(m.first, info, error)) {
             return false;
+        }
+        if (m.second == VisitorRole::Slave && peopleOfAnyRace) {
+            info.lineage = NewcomerSystem::anyRace(defs_, rng_);
         }
         infos.push_back(std::move(info));
     }

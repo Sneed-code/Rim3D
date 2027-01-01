@@ -1240,6 +1240,11 @@ struct QuestView {
     std::string scene;
     std::string sceneButton;
     // A quest that uses the world (docs/design/world-quests.md): `label` is its own title and `rewards` what it pays by now.
+    // Somebody who asks to live with the colony (docs/design/newcomers.md): what race they are, and the sound of them saying
+    // `text`, empty while there are no voices.
+    bool newcomer = false;
+    std::string race;
+    std::string voice;
     bool errand = false;
     std::string text;    // the offer
     std::string giver;   // who asks

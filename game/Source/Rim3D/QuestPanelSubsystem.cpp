@@ -858,6 +858,10 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 					FString::Printf(TEXT("%s  %s"), Step.done ? TEXT("[x]") : TEXT("[  ]"), UTF8_TO_TCHAR(Step.label.c_str())));
 			}
 		}
+		if (Quest.newcomer && !Quest.race.empty())
+		{
+			QpTextColored(QpGrey, FString::Printf(TEXT("Race: %s."), UTF8_TO_TCHAR(Quest.race.c_str())));
+		}
 		// What comes of it.
 		const colony::Def* Faction = Def ? Sim.defs().find("Factions", Def->text("faction", "Pirate")) : nullptr;
 		const FString Raiders = Faction ? UTF8_TO_TCHAR(Faction->label().c_str()) : TEXT("raiders");
@@ -898,12 +902,12 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	if (Quest.state == QuestOffered)
 	{
 		QpTextColored(QpGrey, FString::Printf(TEXT("The offer stands for %s."), *QpSpan(FMath::Max<int64>(0, Quest.expiresAt - Now))));
-		if (ImGui::Button("Accept"))
+		if (ImGui::Button(Quest.newcomer ? "Take them in" : "Accept"))
 		{
 			Accept(Quest.id);
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Decline"))
+		if (ImGui::Button(Quest.newcomer ? "Turn them away" : "Decline"))
 		{
 			Decline(Quest.id);
 		}
