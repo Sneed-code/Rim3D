@@ -31,8 +31,14 @@ on any body, whatever the clip's own body was. The lips are measured on each bod
 
 The water pipe's hose (`holds::hose`) hangs from the pipe to what is held, laid of short pieces, never under the floor.
 
-The things are `WorkTools.json` `motionTools` (hold, goal, half width, the point that meets the lips, the lit end), models from
-`tools/smoking/props.py`. A new one: a piece there, a row here, a row in `assets/codex_art.json`.
+The things are `WorkTools.json` `motionTools` (hold, goal, half width, the point that meets the lips, the lit end; Unreal's axes, so y is the other
+way round than in Blender). `looks` names other rows: each person has one of them (four pipes, two bottles and a mug, two lighters). `fresh` is
+drawn before it is lit, `end` when it is dropped. Models by Astra (2027-01-01), laid out by `tools/smoking/pack.py`, listed in
+`assets/smoking_art.json`, art steps `smoking-models` and `smoking-art`. A new one: its name in `pack.py`, a row here.
+
+A take says what is in the hands and when: `held` (a start or an end that brings it to the mouth has it all through), `litFrom`, `drops` (let go of, it
+falls and lies there to be trodden on), and a second thing in the left hand: `other`, `otherHeld`, `otherAt`. The left hand brings that thing's `meets`
+to the lit or `far` end of the first one, by the same rule as the right hand goes to the lips: the lighter's flame to the joint, the mirror under the tube.
 
 ## Smoke (`Exhale.h`, drawn by `USmokingSubsystem`)
 
@@ -56,5 +62,8 @@ one becomes `...B`, about its own spot (`PairPassJointB`).
 ## Sniffing, pills, injectors
 
 `SnortOver` is the filmed `Snort` mirrored (`tools/mocap/mirror_clip.py`), since the one filmed had the nose hand on the left and the game holds things in the
-right. Its other hand hovers below the face: a mirror with powder belongs there once there is a model. A pill lies on the open palm and runs out along the
+right. Its other hand, below the face, has the mirror with the powder. A pill lies on the open palm and runs out along the
 fingers when tossed. `draws` of a thing that goes to the arm or the nose are written by hand, as `draws.py` measures to the lips.
+
+Made but not used yet (project files `ro6qp7/smoking/pieces`): ashtrays, matches, papers, pouch, flask, glass, cigar, spirit bottles, teapot, pill bottle (an open
+hand does not close round it), vial, snuff box, a water pipe to stand on a table.

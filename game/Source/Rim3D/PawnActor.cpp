@@ -8653,17 +8653,18 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 		return;
 	}
 	const colony::MotionTrack::Frame& Frame = MotionTrack.now();
-	USimPawnSubsystem* Pawns = Now.motionTool && !bRagdoll && MotionTrack.atMain() && Frame.take >= 0 && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	USimPawnSubsystem* Pawns = Now.motionTool && !bRagdoll && Frame.take >= 0 && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const colony::MotionBook* Book = Pawns ? &Pawns->GetMotionBook() : nullptr;
 	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
 	FaceHold::FThing Held;
 	FaceHold::FPlaced Placed;
 	colony::pairfit::Body Drawn;
 	float Near = 0.0f;
-	if (Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && FaceHold::Of(Bridge.GetDefs().get(), Motion->tool, Held))
+	const colony::MotionTake* Take = Motion && static_cast<size_t>(Frame.take) < Book->takes.size() ? &Book->takes[static_cast<size_t>(Frame.take)] : nullptr;
+	const uint32 Who = static_cast<uint32>(entt::to_integral(Now.id));
+	if (Take && Take->inHand(MotionTrack.atMain(), Frame.time) && FaceHold::Of(Bridge.GetDefs().get(), FaceHold::RowFor(Bridge.GetDefs().get(), Motion->tool, Who), Held))
 	{
-		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
-		Near = colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds);
+		Near = colony::exhale::atLips(Take->draws, Frame.time, Take->seconds, Take->loop, colony::exhale::kToLipsSeconds);
 	}
 	const bool bDoes = Near > 0.0f && GetFitBody(Drawn) && FaceHold::Place(*this, Held, 1.0f, Placed);
 	if (!bDoes)
@@ -8671,6 +8672,7 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 		if (bHandToFace && !bPairFitOn)
 		{
 			Anim->SetPairShift(true, 0.0f);
+			Anim->SetPairShift(false, 0.0f);
 		}
 		bHandToFace = false;
 		LipsRound = 0.0f;
@@ -8683,6 +8685,14 @@ void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::
 	PutClipArms(Clip);
 	const FVector Meets = Placed.Meets + PawnFitF(Clip.wrist[1]) - PawnFitF(Drawn.wrist[1]);
 	Anim->SetPairShift(true, Near, (Placed.Goal - Meets).GetClampedToMaxSize(ToFaceMostCm));
+	// The lighter to its end, the mirror under the tube: the other hand, the same way.
+	FaceHold::FOther Other;
+	const bool bOther = FaceHold::PlaceOther(*this, Bridge.GetDefs().get(), *Take, Frame.time, Who, Held, Placed, Other) && Other.Near > 0.0f;
+	const FVector OtherMeets = Other.Placed.Meets + PawnFitF(Clip.wrist[0]) - PawnFitF(Drawn.wrist[0]);
+	if (bOther || !bPairFitOn)
+	{
+		Anim->SetPairShift(false, bOther ? FMath::Min(Near, Other.Near) : 0.0f, bOther ? (Other.Placed.Goal - OtherMeets).GetClampedToMaxSize(ToFaceMostCm) : FVector::ZeroVector);
+	}
 }
 
 FVector ASimPawnActor::PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm)

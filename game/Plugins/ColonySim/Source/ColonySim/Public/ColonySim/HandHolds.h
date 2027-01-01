@@ -15,7 +15,7 @@ namespace colony::holds {
 
 using arm::V3;
 
-enum class Hold : uint8_t { None, Pinch, Pipe, Bottle, Cup, Needle, Straw, Pill, Hose };
+enum class Hold : uint8_t { None, Pinch, Pipe, Bottle, Cup, Needle, Straw, Pill, Hose, Upright, Tray };
 COLONY_API Hold holdFrom(const std::string& name);
 
 // Where the thing goes.

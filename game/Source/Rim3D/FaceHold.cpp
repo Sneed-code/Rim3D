@@ -7,15 +7,19 @@
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/WorkMotions.h"
 
 namespace
 {
 	colony::arm::V3 FaceHoldV(const FVector& P) { return colony::arm::V3{P.X, P.Y, P.Z}; }
 	FVector FaceHoldF(const colony::arm::V3& P) { return FVector(P.x, P.y, P.z); }
 
-	bool FaceHoldHand(const USkeletalMeshComponent& Mesh, double Size, colony::holds::Hand& Out)
+	bool FaceHoldHand(const USkeletalMeshComponent& Mesh, double Size, bool bRight, colony::holds::Hand& Out)
 	{
-		static const FName Bones[] = {TEXT("hand_r"), TEXT("index_01_r"), TEXT("index_02_r"), TEXT("index_03_r"), TEXT("middle_01_r"), TEXT("middle_02_r"), TEXT("pinky_01_r"), TEXT("thumb_03_r")};
+		static const FName Sides[2][8] = {
+			{TEXT("hand_l"), TEXT("index_01_l"), TEXT("index_02_l"), TEXT("index_03_l"), TEXT("middle_01_l"), TEXT("middle_02_l"), TEXT("pinky_01_l"), TEXT("thumb_03_l")},
+			{TEXT("hand_r"), TEXT("index_01_r"), TEXT("index_02_r"), TEXT("index_03_r"), TEXT("middle_01_r"), TEXT("middle_02_r"), TEXT("pinky_01_r"), TEXT("thumb_03_r")}};
+		const FName (&Bones)[8] = Sides[bRight ? 1 : 0];
 		colony::arm::V3* const Joints[] = {&Out.wrist, &Out.index1, &Out.index2, &Out.index3, &Out.middle1, &Out.middle2, &Out.pinky1, &Out.thumb3};
 		static_assert(UE_ARRAY_COUNT(Bones) == UE_ARRAY_COUNT(Joints), "one joint for each bone");
 		for (int32 I = 0; I < UE_ARRAY_COUNT(Bones); ++I)
@@ -26,7 +30,7 @@ namespace
 			}
 			*Joints[I] = FaceHoldV(Mesh.GetBoneLocation(Bones[I]));
 		}
-		Out.right = true;
+		Out.right = bRight;
 		Out.size = Size;
 		return true;
 	}
@@ -35,6 +39,14 @@ namespace
 	{
 		return FVector(Tools.number((At + ".x").c_str(), 0.0), Tools.number((At + ".y").c_str(), 0.0), Tools.number((At + ".z").c_str(), 0.0)) * 100.0;
 	}
+}
+
+std::string FaceHold::RowFor(const colony::DefDatabase* Defs, const std::string& Tool, uint32 Who)
+{
+	const colony::Def* Tools = Defs && !Tool.empty() ? Defs->find("Rules", "WorkTools") : nullptr;
+	const std::string At = "motionTools." + Tool + ".looks";
+	const size_t Looks = Tools ? Tools->count(At.c_str()) : 0;
+	return Looks == 0 ? Tool : Tools->textAt(At.c_str(), (Who * 2654435761u >> 16) % Looks);
 }
 
 bool FaceHold::Of(const colony::DefDatabase* Defs, const std::string& Tool, FThing& Out)
@@ -57,17 +69,19 @@ bool FaceHold::Of(const colony::DefDatabase* Defs, const std::string& Tool, FThi
 	Out.bLit = !Out.Lit.IsNearlyZero();
 	Out.Tail = FaceHoldPoint(*Tools, At + ".tail");
 	Out.bHose = !Out.Tail.IsNearlyZero();
+	Out.Far = Out.bLit ? Out.Lit : FaceHoldPoint(*Tools, At + ".far");
+	Out.bFlame = Tools->flag((At + ".flame").c_str(), false);
 	Out.bGone = Tools->flag((At + ".swallowed").c_str(), false);
 	return true;
 }
 
-bool FaceHold::Place(const ASimPawnActor& Actor, const FThing& Thing, float Near, FPlaced& Out)
+bool FaceHold::Place(const ASimPawnActor& Actor, const FThing& Thing, float Near, FPlaced& Out, bool bRight)
 {
 	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
 	const double Size = Actor.GetBodyScale();
 	colony::holds::Hand Hand;
 	FVector Lips, Ahead;
-	if (!Mesh || !FaceHoldHand(*Mesh, Size, Hand) || !Actor.GetLips(Lips, Ahead))
+	if (!Mesh || !FaceHoldHand(*Mesh, Size, bRight, Hand) || !Actor.GetLips(Lips, Ahead))
 	{
 		return false;
 	}
@@ -91,5 +105,24 @@ bool FaceHold::Place(const ASimPawnActor& Actor, const FThing& Thing, float Near
 	Out.Thing = FTransform(FRotationMatrix::MakeFromXZ(FaceHoldF(Placed.x), FaceHoldF(Placed.z)).ToQuat(), FaceHoldF(Placed.at));
 	Out.Meets = Out.Thing.TransformPosition(Thing.Meets);
 	Out.Goal = FaceHoldF(Face.goal);
+	return true;
+}
+
+bool FaceHold::PlaceOther(const ASimPawnActor& Actor, const colony::DefDatabase* Defs, const colony::MotionTake& Take, float Time, uint32 Who, const FThing& First,
+	const FPlaced& FirstPlaced, FOther& Out)
+{
+	if (!Take.otherInHand(Time))
+	{
+		return false;
+	}
+	Out.Row = RowFor(Defs, Take.other, Who);
+	Out.Near = Take.otherNear(Time);
+	if (!Of(Defs, Out.Row, Out.Thing) || !Place(Actor, Out.Thing, Out.Near, Out.Placed, false))
+	{
+		return false;
+	}
+	// Where the first one's end is once it is at the face itself. A flame burns upward: the wick stays a little under it.
+	Out.Placed.Goal = FirstPlaced.Thing.TransformPosition(First.Far) + (FirstPlaced.Goal - FirstPlaced.Meets);
+	Out.Placed.Goal.Z -= Out.Thing.bFlame ? 1.2 * Actor.GetBodyScale() : 0.0;
 	return true;
 }

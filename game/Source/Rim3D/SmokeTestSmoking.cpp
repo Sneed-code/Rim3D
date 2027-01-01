@@ -80,7 +80,7 @@ void USmokeTestSubsystem::BuildSmokingPhases()
 			FaceHold::FThing Small;
 			FaceHold::FPlaced Placed;
 			const float Near = colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds);
-			if (Row && Near >= 1.0f && FaceHold::Of(Bridge()->GetDefs().get(), Row->tool, Small) && FaceHold::Place(*Actor, Small, Near, Placed))
+			if (Row && Near >= 1.0f && FaceHold::Of(Bridge()->GetDefs().get(), FaceHold::RowFor(Bridge()->GetDefs().get(), Row->tool, static_cast<uint32>(entt::to_integral(State->People[I]))), Small) && FaceHold::Place(*Actor, Small, Near, Placed))
 			{
 				State->Nearest[I] = FMath::Min(State->Nearest[I], FVector::Dist(Placed.Meets, Placed.Goal));
 			}

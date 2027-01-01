@@ -404,7 +404,7 @@ TEST_CASE("Smoking: whatever is held points at the face when it gets there, and 
     face.goal = {6.0, 0.0, 150.0};
     face.ahead = {1.0, 0.0, 0.0};
     const auto at = [&](Hold hold, double near) { return holds::place(hold, hand, face, 1.0, near); };
-    for (const Hold hold : {Hold::Pinch, Hold::Pipe, Hold::Bottle, Hold::Cup, Hold::Needle, Hold::Straw, Hold::Pill, Hold::Hose}) {
+    for (const Hold hold : {Hold::Pinch, Hold::Pipe, Hold::Bottle, Hold::Cup, Hold::Needle, Hold::Straw, Hold::Pill, Hold::Hose, Hold::Upright, Hold::Tray}) {
         arm::V3 last = at(hold, 0.0).x;
         for (double near = 0.0; near <= 1.0; near += 0.02) {
             const holds::Placed p = at(hold, near);
@@ -428,6 +428,10 @@ TEST_CASE("Smoking: whatever is held points at the face when it gets there, and 
     CHECK(at(Hold::Straw, 1.0).x.z > 0.8);             // up to the nose
     CHECK(smokingGap(at(Hold::Pill, 0.0).at, arm::mul(arm::add(hand.index1, hand.pinky1), 0.5)) < 2.6);   // on the palm
     CHECK(smokingGap(at(Hold::Pill, 1.0).at, arm::mul(arm::add(hand.index2, hand.middle2), 0.5)) < 2.1);  // tossed off the fingers
+
+    CHECK(at(Hold::Upright, 1.0).x.z > 0.9);           // a lighter burns upright
+    CHECK(at(Hold::Tray, 0.0).z.z == doctest::Approx(1.0));  // nothing slides off a mirror
+    CHECK(at(Hold::Tray, 1.0).z.z == doctest::Approx(1.0));
 
     const holds::Face nose = holds::under(face, 1.0);
     CHECK(nose.goal.z > face.goal.z + 1.5);
@@ -564,4 +568,47 @@ TEST_CASE("Smoking: a hose reaches from the pipe to the hand, as long as it is, 
     // Too far off for it: straight, not broken.
     const std::vector<holds::V3> tight = holds::hose(from, {1.0, 0.0, 0.0}, {250.0, 0.0, 50.0}, {1.0, 0.0, 0.0}, 170.0, 1.2, 46);
     CHECK(tight[23].z == doctest::Approx(50.0).epsilon(0.02));
+}
+
+TEST_CASE("Smoking: what is in the hands and when, as the clips were filmed") {
+    const auto defs = smokingDefs();
+    const MotionBook book = MotionBook::read(*defs);
+    const Def& tools = *defs->find("Rules", "WorkTools");
+    const auto take = [&](const char* name) {
+        const auto found = std::find_if(book.takes.begin(), book.takes.end(), [&](const MotionTake& t) { return t.name == name; });
+        CHECK_MESSAGE(found != book.takes.end(), name);
+        return found != book.takes.end() ? *found : MotionTake();
+    };
+    const MotionTake light = take("LightUp");
+    CHECK(light.inHand(false, 0.1f));  // a start that brings it to the mouth has it in the hand
+    CHECK((!light.draws.empty() && light.litFrom > light.draws.front().from));
+    CHECK(light.otherInHand(light.litFrom));
+    CHECK(light.otherNear(light.litFrom) == doctest::Approx(1.0f));  // the flame is there when it catches
+    CHECK_FALSE(light.otherInHand(light.seconds));                   // then it goes back in the pocket
+    const MotionTake stub = take("SmokeStub");
+    CHECK(stub.inHand(false, 0.1f));
+    CHECK_FALSE(stub.inHand(false, 1.0f));
+    CHECK(stub.dropped(1.0f));
+    CHECK_FALSE(take("SitDown").inHand(false, 0.5f));
+    CHECK(take("SmokeStand").inHand(true, 0.5f));
+    float last = 0.0f;
+    for (float t = 0.0f; t < light.seconds; t += 0.02f) {
+        const float near = light.otherNear(t);
+        CHECK(std::abs(near - last) < 0.12f);  // the hand never jumps
+        last = near;
+    }
+    for (const MotionTake& t : book.takes) {
+        if (!t.other.empty()) {
+            CHECK_MESSAGE(holds::holdFrom(tools.text(("motionTools." + t.other + ".hold").c_str())) != holds::Hold::None, t.name);
+            CHECK_MESSAGE(t.otherHeld.to <= t.seconds, t.name);
+        }
+        CHECK_MESSAGE(t.held.to <= t.seconds, t.name);
+    }
+    for (const char* tool : {"Pipe", "Bottle", "Lighter"}) {
+        const std::string looks = std::string("motionTools.") + tool + ".looks";
+        CHECK(tools.count(looks.c_str()) > 1);
+        for (size_t i = 0; i < tools.count(looks.c_str()); ++i) {
+            CHECK(holds::holdFrom(tools.text(("motionTools." + tools.textAt(looks.c_str(), i) + ".hold").c_str())) != holds::Hold::None);
+        }
+    }
 }

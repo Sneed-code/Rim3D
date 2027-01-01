@@ -91,6 +91,23 @@ JobType motionJob(const std::string& name) {
 
 }  // namespace
 
+bool MotionTake::inHand(bool main, float time) const {
+    return held.to > 0.0f ? time >= held.from && time <= held.to : main || !draws.empty();
+}
+
+bool MotionTake::otherInHand(float time) const {
+    return !other.empty() && (otherHeld.to <= 0.0f || (time >= otherHeld.from && time <= otherHeld.to));
+}
+
+float MotionTake::otherNear(float time) const {
+    constexpr float kThere = 0.45f;  // the hand takes as long to get there as to the mouth
+    if (otherAt.to <= 0.0f || !otherInHand(time)) {
+        return 0.0f;
+    }
+    const float t = std::clamp(1.0f - std::max(otherAt.from - time, time - otherAt.to) / kThere, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 MotionBook MotionBook::read(const DefDatabase& defs) {
     MotionBook book;
     book.bodyHeightM = kPersonHeightM;
@@ -106,6 +123,15 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         for (size_t i = 0; i < def.count("breaths"); ++i) {
             take.breaths.push_back(static_cast<float>(def.numberAt("breaths", i, 0.0)));
         }
+        const auto span = [&def](const char* key) {
+            return def.count(key) < 2 ? MotionTake::Draw{} : MotionTake::Draw{static_cast<float>(def.numberAt(key, 0, 0.0)), static_cast<float>(def.numberAt(key, 1, 0.0))};
+        };
+        take.held = span("held");
+        take.litFrom = static_cast<float>(def.number("litFrom", 0.0));
+        take.drops = def.flag("drops");
+        take.other = def.text("other");
+        take.otherHeld = span("otherHeld");
+        take.otherAt = span("otherAt");
         if (take.seconds > 0.0f) {
             book.takes.push_back(std::move(take));
         }

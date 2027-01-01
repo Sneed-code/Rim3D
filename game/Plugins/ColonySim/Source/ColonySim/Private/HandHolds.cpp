@@ -46,6 +46,8 @@ Hold holdFrom(const std::string& name) {
     if (name == "straw") return Hold::Straw;
     if (name == "pill") return Hold::Pill;
     if (name == "hose") return Hold::Hose;
+    if (name == "upright") return Hold::Upright;
+    if (name == "tray") return Hold::Tray;
     return Hold::None;
 }
 
@@ -108,11 +110,11 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
             break;
         }
         case Hold::Needle: {
-            // The thumb on its plunger, the needle out of the other side of the fist and straight at the arm.
-            out.at = fist;
-            const V3 away = holdMix(holdUnit(sub(fist, face.goal), thumbSide), ahead, 0.35);
-            out.x = holdMix(thumbSide, away, w);
-            out.z = holdSquare(fingers, out.x, up);
+            // It points on from the fingers, as a pen does, and its back end lies clear under the palm.
+            out.at = add(mul(add(hand.index2, hand.middle2), 0.5), mul(palm, 2.2 * hand.size + thick));
+            const V3 away = holdMix(mul(fingers, -1.0), holdMix(holdUnit(sub(out.at, face.goal), thumbSide), ahead, 0.15), w);
+            out.x = holdUnit(add(away, mul(palm, 0.35)), away);
+            out.z = holdSquare(palm, out.x, up);  // its two finger rests across the hand, not through it
             break;
         }
         case Hold::Straw: {
@@ -127,6 +129,20 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
             out.at = fist;
             out.x = holdMix(holdUnit(add(thumbSide, mul(up, 0.4)), up), holdUnit(add(mul(ahead, -1.0), mul(up, 0.45)), up), w);
             out.z = holdSquare(ahead, out.x, fingers);
+            break;
+        }
+        case Hold::Upright: {
+            // Out of the top of the fist: a lighter, straight up where it burns.
+            out.at = fist;
+            out.x = holdMix(holdUnit(add(thumbSide, mul(up, 0.3)), up), up, 0.75 * w);
+            out.z = holdSquare(palm, out.x, ahead);
+            break;
+        }
+        case Hold::Tray: {
+            // Level, by its edge, reaching on from the fingers: here `thick` is how far its middle is from that edge.
+            out.x = holdFlat(add(fingers, mul(ahead, 0.3)), up, ahead);
+            out.z = up;
+            out.at = add(mul(add(hand.index3, hand.thumb3), 0.5), mul(out.x, thick));
             break;
         }
         case Hold::Pill:

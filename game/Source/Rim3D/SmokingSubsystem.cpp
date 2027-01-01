@@ -206,6 +206,7 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 		One.Ahead = Ahead;
 		One.FeetZ = static_cast<float>(Actor->GetActorLocation().Z);
 		One.bEmber = false;
+		One.Burns = 0.0f;
 		colony::exhale::Person Person;
 		Person.size = Actor->GetBodyScale();
 		Person.mouth = SmokingM(Mouth);
@@ -215,7 +216,7 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 		Person.close = Away < SmokingWispCm;
 		const colony::MotionTrack& Track = Actor->GetMotionTrack();
 		const colony::MotionTrack::Frame& Frame = Track.now();
-		if (Track.playing() == Motion->def && Track.atMain() && Frame.take >= 0 && static_cast<size_t>(Frame.take) < Book.takes.size())
+		if (Track.playing() == Motion->def && Frame.take >= 0 && static_cast<size_t>(Frame.take) < Book.takes.size())
 		{
 			const colony::MotionTake& Take = Book.takes[static_cast<size_t>(Frame.take)];
 			Person.kind = colony::exhale::kindFrom(Motion->smokes);
@@ -226,7 +227,8 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 			Person.loop = Take.loop;
 			FaceHold::FThing Thing;
 			FaceHold::FPlaced Placed;
-			if (View.motionTool && FaceHold::Of(Defs, Motion->tool, Thing) && (Thing.bLit || Thing.bHose) &&
+			const std::string Row = FaceHold::RowFor(Defs, Motion->tool, Who);
+			if (View.motionTool && Take.inHand(Track.atMain(), Frame.time) && FaceHold::Of(Defs, Row, Thing) && (Thing.bLit || Thing.bHose) &&
 				FaceHold::Place(*Actor, Thing, colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds), Placed))
 			{
 				if (Thing.bHose)
@@ -234,7 +236,13 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 					ReadHose(Source, Motion->tool, Placed.Thing.TransformPosition(Thing.Tail), Placed.Thing.GetUnitAxis(EAxis::X), One.FeetZ);
 				}
 			}
-			if (Thing.bLit && !Placed.Meets.IsZero())
+			FaceHold::FOther Lighter;
+			if (!Placed.Meets.IsZero() && FaceHold::PlaceOther(*Actor, Defs, Take, Frame.time, Who, Thing, Placed, Lighter) && Lighter.Thing.bFlame && Lighter.Near > 0.0f)
+			{
+				One.Flame = Lighter.Placed.Meets;
+				One.Burns = FMath::Min(1.0f, 2.0f * Lighter.Near);
+			}
+			if (Thing.bLit && !Placed.Meets.IsZero() && Frame.time >= Take.litFrom)
 			{
 				One.Ember = Placed.Thing.TransformPosition(Thing.Lit);
 				One.bEmber = true;
@@ -350,9 +358,25 @@ void USmokingSubsystem::Draw(const FVector& Camera)
 	SmokingPush(*Smoke, Places, Data, BreathFxData::DataCount);
 	Places.Reset();
 	Data.Reset();
+	int32 Flames = 0;
 	for (const TPair<uint32, FSmokerDrawn>& Pair : Smokers)
 	{
 		const FSmokerDrawn& One = Pair.Value;
+		if (One.Burns > 0.0f)
+		{
+			// A lighter's flame: a few glows one over the other, smaller and restless toward its tip.
+			const FVector To = (Camera - One.Flame).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+			const double When = GetWorld()->GetTimeSeconds() * 11.0 + Pair.Key;
+			for (int32 Step = 0; Step < 4; ++Step)
+			{
+				const double High = Step / 3.0;
+				const FVector Sway(FMath::Sin(When + Step) * 0.12 * High, FMath::Cos(When * 1.3 + Step) * 0.12 * High, 0.4 + (1.5 + 0.25 * FMath::Sin(When * 0.7)) * High);
+				Places.Emplace(FRotationMatrix::MakeFromZ(To).ToQuat(), One.Flame + Sway * One.Burns + To * 0.3, FVector((0.017 - 0.010 * High) * One.Burns));
+				const float Lights[BreathFxData::EmberCount] = {2.2f, 1.0f};
+				Data.Append(Lights, BreathFxData::EmberCount);
+			}
+			++Flames;
+		}
 		if (!One.bEmber)
 		{
 			continue;
@@ -363,7 +387,8 @@ void USmokingSubsystem::Draw(const FVector& Camera)
 		const float Row[BreathFxData::EmberCount] = {0.35f + 2.4f * Glow, Glow};
 		Data.Append(Row, BreathFxData::EmberCount);
 	}
-	Stats.Embers = Places.Num();
+	Stats.Embers = Places.Num() - 4 * Flames;
+	Stats.Flames = FMath::Max(Stats.Flames, Flames);
 	SmokingPush(*Embers, Places, Data, BreathFxData::EmberCount);
 }
 
@@ -407,6 +432,7 @@ void USmokingSubsystem::Tick(float DeltaTime)
 		}
 		// Done smoking: what it still holds goes out where it stood.
 		One.bEmber = false;
+		One.Burns = 0.0f;
 		One.Rule.stop();
 		colony::exhale::Person Person;
 		Person.mouth = SmokingM(One.Mouth);

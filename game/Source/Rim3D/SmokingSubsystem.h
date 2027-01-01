@@ -23,6 +23,7 @@ struct FSmokingStats
 	int32 Puffs = 0;       // in the air
 	float Oldest = 0.0f;   // seconds the oldest of them has hung there
 	int32 Embers = 0;
+	int32 Flames = 0;      // most lighters that burned at once
 };
 
 /**
@@ -56,6 +57,8 @@ private:
 		FVector Ember = FVector::ZeroVector;
 		float FeetZ = 0.0f;
 		bool bEmber = false;
+		FVector Flame = FVector::ZeroVector;  // of the lighter in the other hand
+		float Burns = 0.0f;                   // how high, 0 when it is out
 		bool bBreathed = false;
 		uint64 Seen = 0;
 	};

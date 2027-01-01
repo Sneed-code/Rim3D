@@ -9,7 +9,8 @@ How it works: `docs/design/smoking.md`.
   not filmed yet and is left out by itself.** Clips in so far stand in `MotionTakes.json`.
 - **Unreal:** `SmokingSubsystem`, `FaceHold`, hand brought to the face, lips that close and blow, faces for the highs. Passes uecheck and simcheck,
   **never compiled in Unreal**.
-- **PC:** files in `assets/pc_files.txt` (folder 2zbqeb: 7 small models); art steps `breath-art`, `codex-models`, `codex-art`, and the clips' own import.
+- **PC:** put project files `2zbqeb/codex/_smoking` (19 models, 87 pictures, 39 MB) in `Rim3D_Codex\_smoking`, listed in `assets/pc_files.txt`; art steps
+  `breath-art`, `smoking-models`, `smoking-art`, and the clips' own import.
 - **Smoke:** `smoking`, new, records only.
 - **Shoulders** (sneed 2027-01-01): commit af286d078 stands alone and can go into any pack that has `ShoulderHang` (docs/design/weapon-hold.md "Nor do they sink"). Needs `assets/shoulders_checked.json` for every clip.
 - **Joining:** `PawnActor.cpp` `UpdateLiveFace` and the hand after `UpdatePairFit` also change in buo47y (looks) and h25p5u (eyes): keep all. The

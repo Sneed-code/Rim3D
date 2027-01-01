@@ -17,7 +17,7 @@
 namespace colony {
 
 // What was measured off one clip (tools/mocap/game_prep.py writes data/defs/Motions/MotionTakes.json).
-struct MotionTake {
+struct COLONY_API MotionTake {
     std::string name;      // /Game/Rim3D/Generated/Animations/<name>/A_<name>
     float seconds = 0.0f;
     bool loop = false;     // its last frame is its first: it may repeat without a seam
@@ -29,6 +29,20 @@ struct MotionTake {
     std::vector<Draw> draws;
     // When the one filmed breathes out again, where the film shows it (the head goes back for it); else the rule chooses.
     std::vector<float> breaths;
+    // What it holds: in the hand from when to when (`held`; both 0: all through the motion itself, and through a start or an end that
+    // brings it to the mouth), lit from `litFrom` on. `drops`: let go of after that, it falls to the ground.
+    Draw held;
+    float litFrom = 0.0f;
+    bool drops = false;
+    // A second thing, in the other hand (WorkTools motionTools): a lighter, a mirror. There in `otherHeld` (both 0: all through),
+    // at the far end of the first one in `otherAt`.
+    std::string other;
+    Draw otherHeld;
+    Draw otherAt;
+    bool inHand(bool main, float time) const;
+    bool dropped(float time) const { return drops && time > held.to; }
+    bool otherInHand(float time) const;
+    float otherNear(float time) const;  // 0 by itself, 1 at the first one
 };
 
 enum class MotionAnchor : uint8_t {

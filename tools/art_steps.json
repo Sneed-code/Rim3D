@@ -256,8 +256,17 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json", "assets/temple_kit.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/eggs_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json", "assets/temple_kit.json", "assets/smoking_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "smoking-models",
+      "what": "Turn what people smoke, drink and take, made by Astra (2027-01-01), into game files in Blender (docs/design/smoking.md)",
+      "after": ["codex-models"],
+      "inputs": ["tools/codex_prep.py", "assets/smoking_art.json"],
+      "raw": ["{codex}/_smoking"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}/_smoking", "-List=assets/smoking_art.json"]}]
     },
     {
       "name": "robot-models",
@@ -972,6 +981,16 @@
       "rawNamedIn": {"assets/raw/codex": "assets/codex_art.json"},
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
+    },
+    {
+      "name": "smoking-art",
+      "what": "What people smoke, drink and take, as game meshes",
+      "inputs": ["assets/smoking_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
+      "after": ["lamp-art", "smoking-models", "prop-detail", "codex-art"],
+      "raw": ["assets/raw/codex"],
+      "rawSubdirsFrom": {"file": "assets/smoking_art.json", "key": "prep"},
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/smoking_art.json", "-nullrhi"]}]
     },
     {
       "name": "rock-kit-install",

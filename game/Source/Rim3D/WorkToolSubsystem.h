@@ -13,6 +13,7 @@ class UMaterialInterface;
 class UMeshComponent;
 class UPointLightComponent;
 class USimSubsystem;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -100,10 +101,15 @@ private:
 	const colony::WorkMotion* MotionFor(const colony::ThingView& View, EWork Work, UAnimSequence*& Clip);
 	/** A tool only an everyday motion draws (WorkTools.motionTools: the broom), or one of the toolkit's, by name; TipCm is
 	 *  how far its head reaches from the fist. */
-	UStaticMesh* MotionToolMesh(const std::string& Name, float& TipCm);
+	UStaticMesh* MotionToolMesh(const std::string& Name, float& TipCm, const char* Look = "visual");
 	/** The rod or the instrument a pawn's everyday motion holds (ThingView::motionTool), put where the hands are; false while
 	 *  it has none (sitting down to it, its clip or model not on this machine). */
 	bool PlaceHeld(const ASimPawnActor& Actor, const colony::ThingView& View, UStaticMesh*& OutMesh, FTransform& Fist);
+	/** What the other hand has beside it, a lighter or a mirror (MotionTakes `other`), put where that hand is. */
+	void HoldOther(ASimPawnActor& Actor, const colony::ThingView& View, USkeletalMeshComponent& Mesh);
+	/** A thing put in an actor's hand, its component made on first use. */
+	void ShowInHand(TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>>& Things, ASimPawnActor& Actor, USkeletalMeshComponent& Mesh, const TCHAR* Bone,
+		UStaticMesh* Shape, const FTransform& World);
 	UAnimSequence* LoadClip(const FString& Path);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
@@ -118,6 +124,11 @@ private:
 	TSet<FString> ClipsTried;
 	/** Per working pawn actor: its tool. Weak, so a pawn that goes away takes its tool with it. */
 	TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>> Axes;
+	/** What they have in the other hand, and who had it this tick. */
+	TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>> Others;
+	TSet<TWeakObjectPtr<ASimPawnActor>> WithOther;
+	/** The end of a smoke somebody let go of: where it left the hand. */
+	TMap<TWeakObjectPtr<ASimPawnActor>, FTransform> LetGo;
 	/** Pawns playing a work loop last tick. */
 	TSet<TWeakObjectPtr<ASimPawnActor>> Looped;
 	/** A welder's kit (sneed 2026-12-07 "base work 2"): the welding mask over its head, the headgear hidden under it (shown
