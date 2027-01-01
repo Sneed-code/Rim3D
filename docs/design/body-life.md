@@ -4,7 +4,7 @@ One rule for everybody near the camera, laid over whatever clip plays. Cosmetic:
 
 - **Looks.** The head (15% chest, 35% neck, 50% head) turns to the strongest of: the player's own view (their body), a bang, an
   enemy close by, whom it talks with (glancing away a quarter of the time), what it suspects, a body, whoever stands and watches them, a
-  passer-by (once, then not for 25 s), those around them ([looks-between-people.md](looks-between-people.md), faces too), or just a glance round. At most 72 degrees; what is behind is let go. It follows by a spring, so it never jumps.
+  passer-by (once, then not for 25 s), those around them ([looks-between-people.md](looks-between-people.md), faces too), or just a glance round. At most 55 degrees (42, and gently, for anything but a fright); what is behind is let go. It follows by a spring, so it never jumps.
 - **Bangs.** Shots, blasts and falling buildings within reach: heads turn, the unarmed duck (fighters a third as much, the
   player's body not at all). Each bang takes 45% of the jump out of the next; it comes back over 14 s.
 - **Breath.** Sprinting winds them in about 9 s: chest and shoulders heave, and standing spent they stoop. Back in about 17 s.

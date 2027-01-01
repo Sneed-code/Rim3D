@@ -70,6 +70,16 @@ struct LookSocialRules {
     float standOut = 1.6f;        // times that for a partner, somebody bloody, a big beast
     float headFullM = 3.0f;       // up to here the head turns along, past headNoneM only the eyes do (as far as they reach)
     float headNoneM = 5.0f;
+    // How the head goes along with any look that isn't a fright: part of the way and in its own time, the eyes do the rest
+    float turnMin = 0.6f, turnMax = 0.82f;     // the share of the way, drawn anew for each look
+    float turnTalk = 0.86f;       // at least this much towards somebody it talks with
+    float turnMost = 42.0f;       // degrees either side
+    float turnBehind = 88.0f;     // further round than this they aren't followed
+    float turnSpring = 4.6f;      // how briskly, 1/s; each look up to turnVary off it
+    float turnVary = 0.2f;
+    float viewSpring = 6.5f;      // the player's own body, after the camera
+    float tilt = 0.42f;           // the share of the way up or down to whoever is taller, smaller, sitting or on a step
+    float tiltMost = 13.0f;
     // Meeting its eye
     float metMin = 0.35f, metMax = 0.8f;       // seconds until somebody it doesn't know well looks away
     float averseMin = 0.6f, averseMax = 1.3f;  // and for how long
@@ -117,7 +127,7 @@ struct LookSocialRules {
 
 struct BodyLifeRules {
     // Looking
-    float headYawMax = 72.0f;     // degrees either side; the chest gives a little of it
+    float headYawMax = 55.0f;     // degrees either side; the chest gives a little of it
     float headUpMax = 32.0f;
     float headDownMax = 38.0f;
     float loseBehind = 115.0f;    // further round than this it doesn't try (a bang and the player's view are clamped instead)
@@ -367,6 +377,10 @@ private:
         float eyeOn = 0.0f, squint = 0.0f, sinceHit = 100.0f;
         // Between people.
         float sinceThink = 0.0f;
+        Rng headRng{1};               // how far and how briskly the head goes, for the look going on
+        LookWhy turnWhy = LookWhy::Count;
+        Entity turnAt = kNoEntity;
+        float turnTo = 0.0f, turnShare = 0.7f, turnPace = 1.0f;
         float headShare = 1.0f;       // how much of its part of a look the head does
         std::vector<Seen> hidden;     // behind a wall when it last wanted to look
         float met = 0.0f, metFor = 0.0f;            // seconds of meeting its eye, and how many it bears
