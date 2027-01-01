@@ -11,5 +11,6 @@ How it works: `docs/design/smoking.md`.
   **never compiled in Unreal**.
 - **PC:** files in `assets/pc_files.txt` (folder 2zbqeb: 7 small models); art steps `breath-art`, `codex-models`, `codex-art`, and the clips' own import.
 - **Smoke:** `smoking`, new, records only.
+- **Shoulders** (sneed 2027-01-01): commit af286d078 stands alone and can go into any pack that has `ShoulderHang` (docs/design/weapon-hold.md "Nor do they sink"). Needs `assets/shoulders_checked.json` for every clip.
 - **Joining:** `PawnActor.cpp` `UpdateLiveFace` and the hand after `UpdatePairFit` also change in buo47y (looks) and h25p5u (eyes): keep all. The
   face of a high should give way to buo47y's feelings where both want it.
