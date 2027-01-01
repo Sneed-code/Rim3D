@@ -2024,6 +2024,27 @@
       "loop": true,
       "comment": "Video mocap (grok_212_smoke_plain, 8.97 s, 0.1-9.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeStand/SmokeStand.fbx"
+    },
+    {
+      "name": "LightUp",
+      "fbx": "game/Saved/Mocap/LightUp/LightUp.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_190_light_up, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LightUp/LightUp.fbx"
+    },
+    {
+      "name": "SmokeArms",
+      "fbx": "game/Saved/Mocap/SmokeArms/SmokeArms.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_191_smoke_stand, 8.87 s, 0.1-8.97 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeArms/SmokeArms.fbx"
+    },
+    {
+      "name": "SmokeLean",
+      "fbx": "game/Saved/Mocap/SmokeLean/SmokeLean.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_192_smoke_lean, 6.63 s, 0.1-6.73 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeLean/SmokeLean.fbx"
     }
   ],
   "sets": [
