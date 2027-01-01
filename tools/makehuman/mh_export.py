@@ -516,6 +516,10 @@ try:
             json.dump(manifest, f, indent=1)
     for g in garments:
         g.select_set(False)
+    import mh_eye_uv
+    for o in export:
+        if o.type == "MESH" and ("-poly" in o.name.lower() or "eyes" in o.name.lower()):
+            mh_eye_uv.mend(o, log=log)
     bpy.ops.export_scene.fbx(filepath=cfg["out"], use_selection=True, object_types={"ARMATURE", "MESH"},
                              apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
                              mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="COPY", embed_textures=False,

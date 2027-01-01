@@ -89,7 +89,8 @@ def main(work, data, sex, opt):
         for end in ("Left", "Right"):
             if much:
                 p += target(os.path.join(REPO, "assets", "mh_faceshapes", shape + end + ".target"), n) * much
-    print("iris off the middle, mm:", [round(mh_eyes.measure(p, mh_eyes.triangles(human), s)["off"] * 1000, 2) for s in (1, -1)])
+    seen = [mh_eyes.measure(p, mh_eyes.triangles(human), s) for s in (1, -1)]
+    print("iris off the middle, mm:", [round(m["off"] * 1000, 2) if m else "shut" for m in seen])
     skin = mh_builds.SKIN
     f = np.array([a for a, b in zip(human.faces, human.uv_faces) if max(a) < skin and p[a][:, 2].min() > p[:skin, 2].max() - 0.36])
     fu = np.array([human.uv[b] for a, b in zip(human.faces, human.uv_faces) if max(a) < skin and p[a][:, 2].min() > p[:skin, 2].max() - 0.36]).reshape(-1, 2)

@@ -104,7 +104,7 @@ float lips = 0.0, sheen = 0.0;
       float2 cheek = float2(0.8690, UV.y < 0.5166 ? 0.4862 : 0.5470);
       float3 clear = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, cheek, 6).rgb;
       float3 here = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 3).rgb;
-      Base *= lerp(1.0, clamp(clear * 0.94 / max(here, 0.001), 1.0, 2.5), mend * 0.8);
+      Base = lerp(Base, clear * 0.94 * clamp(Base / max(here, 0.001), 0.7, 1.35), mend);
     }
     float4 paint = Texture2DSampleGrad(MakeupMap, View.MaterialTextureBilinearClampedSampler, face, DX / 0.1500, DY / 0.1500);
     // Powder lets the skin through; pencil and lipstick cover it.

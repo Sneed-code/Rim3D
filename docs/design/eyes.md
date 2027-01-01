@@ -68,6 +68,8 @@ the same face, to compare. The "MetaHuman eyes" box still wins where it is ticke
 - **Lids** `EyesSet` (`mh_eyes.py`: `folded`, numbers `LIDS` per sex): a crease above the lid, the skin over it hanging a little, the upper lid over the top
   of the iris, the lower one lowest at its outer third. Blinks were measured on both bodies: they close as before. The same shape carries `FORM`: a little of MakeHuman's
   own groove over the lip, lip edges, cheekbones, jaw and a slimmer bridge, so a face reads as bone under skin. Too much groove on a man is a slit (.28, not .55).
+- **MakeHuman's left eyeball is faulty** (two faces with turned texture places, a dark speck in any eye material): `mh_eye_uv.py` copies the right eye's places on every export.
+- **Shut means shut:** lids drive to 1.1 on MetaHuman's shapes (`mhGain`), the ball gives way 0.9 mm in `eyeBlink*.target`. A new race or eye size: nothing may show at 1.1 (`mh_eyes.shows`).
 - **Lashes** `assets/eye_lashes/` (`lash_cards.py`): three bands of single hairs hung on the lids' edge, slot `eyelash_life`, material `M_MH_LashLife`; `LashLong`
   .72 on men. The old lashes hide while they show.
 - **Without Unreal:** `eye_preview.py` runs the shader text itself (slangpy on Vulkan), `face_preview.py` draws a whole face in Blender with the game's shapes,
