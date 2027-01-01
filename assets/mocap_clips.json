@@ -2440,6 +2440,329 @@
      "autoLoop": false
     }
    ]
+  },
+  {
+   "video": "grok_190_light_up",
+   "name": "LightUp",
+   "pieces": [
+    {
+     "name": "LightUp",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_191_smoke_stand",
+   "name": "SmokeArms",
+   "pieces": [
+    {
+     "name": "SmokeArms",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_192_smoke_lean",
+   "name": "SmokeLean",
+   "pieces": [
+    {
+     "name": "SmokeLean",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_193_smoke_bench",
+   "name": "SmokeBench",
+   "pieces": [
+    {
+     "name": "SmokeBench",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_194_smoke_ground",
+   "name": "SmokeGround",
+   "pieces": [
+    {
+     "name": "SmokeGround",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_195_pipe",
+   "name": "SmokePipe",
+   "pieces": [
+    {
+     "name": "SmokePipe",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_196_water_pipe",
+   "name": "WaterPipe",
+   "pieces": [
+    {
+     "name": "WaterPipe",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_197_cough_stub",
+   "name": "SmokeStub",
+   "pieces": [
+    {
+     "name": "SmokeCough",
+     "from": 0.1,
+     "to": 7.3
+    },
+    {
+     "name": "SmokeStub",
+     "from": 7,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_198_pass_joint_pair",
+   "name": "PairPassJoint",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairPassJoint",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_199_give_light_pair",
+   "name": "PairGiveLight",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairGiveLight",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_200_share_bench_pair",
+   "name": "PairShareBench",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairShareBench",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_201_talk_smoke_pair",
+   "name": "PairTalkSmoke",
+   "takes": ["_p1", "_p2"],
+   "pieces": [
+    {
+     "name": "PairTalkSmoke",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_202_snort",
+   "name": "Snort",
+   "pieces": [
+    {
+     "name": "Snort",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_210_inject_arm2",
+   "name": "InjectArm",
+   "pieces": [
+    {
+     "name": "InjectArm",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_204_pill",
+   "name": "TakePill",
+   "pieces": [
+    {
+     "name": "TakePill",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_205_tea_sip",
+   "name": "TeaSip",
+   "pieces": [
+    {
+     "name": "TeaSip",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_206_dreamy_sway",
+   "name": "DreamySway",
+   "pieces": [
+    {
+     "name": "DreamySway",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_207_wired",
+   "name": "WiredIdle",
+   "pieces": [
+    {
+     "name": "WiredIdle",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_208_nod_off",
+   "name": "NodOff",
+   "pieces": [
+    {
+     "name": "NodOff",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_209_smoke_walk",
+   "name": "SmokeWalk",
+   "pieces": [
+    {
+     "name": "SmokeWalk",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_211_smoke_squat",
+   "name": "SmokeSquat",
+   "pieces": [
+    {
+     "name": "SmokeSquat",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_212_smoke_plain",
+   "name": "SmokeStand",
+   "pieces": [
+    {
+     "name": "SmokeStand",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_213_shakes",
+   "name": "Shakes",
+   "pieces": [
+    {
+     "name": "Shakes",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_214_drink_seated",
+   "name": "DrinkSeated",
+   "pieces": [
+    {
+     "name": "DrinkSeated",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_215_amped",
+   "name": "AmpedIdle",
+   "pieces": [
+    {
+     "name": "AmpedIdle",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "grok_216_hold_head",
+   "name": "HoldHead",
+   "pieces": [
+    {
+     "name": "HoldHead",
+     "from": 0.1,
+     "to": 9.9
+    }
+   ]
+  },
+  {
+   "video": "grok_217_smoke_lounge",
+   "name": "SmokeLounge",
+   "pieces": [
+    {
+     "name": "SmokeLounge",
+     "from": 0.1,
+     "to": 9.9,
+     "loop": true
+    }
+   ]
   }
  ]
 }

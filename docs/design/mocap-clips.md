@@ -150,3 +150,36 @@ The salsa couples (60 and 61) look right but don't pass `tools/clipping/check.py
 Already covered, so not made again: stripping a body (Mixamo `Rummaging`), picking things up (Mixamo `PickingUp`), hugs,
 kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in each other's arms stays with the lovin
 poses the game has (side by side, spooning, embracing).
+
+## Smoking and drugs (1 Jan 2027, filmed with Grok)
+Right hand holds the thing. Seats 45 cm. Ready only when also in `assets/animations.json`.
+
+| Clip | What it shows | Video |
+|---|---|---|
+| SmokeStand (loop) | arms at the sides, one slow draw, hand down, breathes out | grok_212 |
+| LightUp | cigarette to the mouth, left hand shields, lighter, first draw, head back, breathes out | grok_190 |
+| SmokeArms (loop) | left arm across the belly holding the right elbow, draws, flicks the ash | grok_191 |
+| SmokeLean (loop) | back against a wall, one foot on it, draws, long breath out | grok_192 |
+| SmokeBench (loop) | on a bench, elbows on the knees, draws, looks at the tip | grok_193 |
+| SmokeGround (loop) | on the ground, one knee up, leaning back on the left hand | grok_194 |
+| SmokeSquat (loop) | on the heels, forearms on the knees, two draws | grok_211 |
+| SmokeCough, SmokeStub | a big draw and a coughing fit; grinds it out with the right foot | grok_197 |
+| SmokeWalk (loop, on the spot) | strolls, draws while walking | grok_209 |
+| SmokeLounge (loop) | far back in an armchair, feet crossed, smoke rings | grok_217 |
+| SmokePipe (loop) | short pipe: puffs, takes it out, points with the stem | grok_195 |
+| WaterPipe (loop) | cross-legged on the floor, hose in the right hand, leans back to breathe out | grok_196 |
+| PairPassJoint (+ Partner) | one draws and hands it over, the other draws | grok_198 |
+| PairGiveLight (+ Partner) | gives a light to the other, who bends forward | grok_199 |
+| PairShareBench (+ Partner) | side by side on a bench, passes it across | grok_200 |
+| PairTalkSmoke (+ Partner, loop) | two smokers chatting 1.2 m apart | grok_201 |
+| Snort | bends over a table 90 cm high, sniffs along it, head back, rubs the nose | grok_202 |
+| InjectArm | presses an injector into the left elbow, stretches the arm, rolls the shoulders | grok_210 |
+| TakePill | tosses a pill from the right palm into the mouth, swallows, wipes the mouth | grok_204 |
+| TeaSip | bowl in both hands, blows, sips twice | grok_205 |
+| DreamySway (loop) | high: sways, watches its own hand | grok_206 |
+| WiredIdle (loop) | jittery: looks about, scratches, rubs the nose | grok_207 |
+| NodOff (loop) | on a bench against a wall, head sinks, jerks half awake | grok_208 |
+| Shakes (loop) | withdrawal: hugs itself, shivers, scratches | grok_213 |
+| DrinkSeated (loop) | bottle on the right thigh, two sips | grok_214 |
+| AmpedIdle (loop) | bounces, rolls the shoulders, shakes out the arms | grok_215 |
+| HoldHead | hangover: rubs the temples, hands down with a heavy breath | grok_216 |
