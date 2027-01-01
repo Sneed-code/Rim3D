@@ -502,7 +502,8 @@ public:
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
-    bool underWay(std::string* why = nullptr) const;      // that, or the main character is away, or a quest is being done
+    bool homeFought() const;                              // monsters, a mad pack, insects or machines that no raid brought are after the colony
+    bool underWay(std::string* why = nullptr) const;      // either, or the main character is away, or a quest is being done
     bool gatheringHolds(std::string* why = nullptr) const;  // people sit at a feast or a wedding (Gatherings.h)
     bool homeBusy(std::string* why = nullptr) const;      // or an event has only just begun: whoever wants to send a raid waits
     bool eventsHeld(std::string* why = nullptr) const;    // under way, or a quest's raid is about to come: no chance events

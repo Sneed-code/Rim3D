@@ -220,6 +220,33 @@ TEST_CASE("Narrator: nothing comes while something is under way; it builds up, c
     CHECK(narratorTestSide(run, true).size() <= 35);
 }
 
+TEST_CASE("Narrator: a fight that is no raid holds events for a day and a half at most, and a lull starts it anew") {
+    NarratorTestRun run(narratorTestKinds());
+    bool fight = false;
+    run.narrator.setFight([&fight] { return fight; });
+    std::string error;
+    NARRATOR_REQUIRE(run.narrator.setNarrator("Orrin", "", error));
+    run.run(20.0);
+    CHECK_FALSE(run.narrator.fightHolds());
+    fight = true;
+    CHECK(run.narrator.fightHolds());  // at once, before the next check
+    run.run(1.0);
+    CHECK(run.narrator.fightHolds());
+    fight = false;
+    CHECK_FALSE(run.narrator.fightHolds());
+    run.run(0.05);  // a short lull: still the same fight
+    fight = true;
+    CHECK(run.narrator.fightHolds());
+    run.run(0.6);
+    CHECK_FALSE(run.narrator.fightHolds());  // whatever it is, it is stuck
+    run.run(5.0);
+    CHECK_FALSE(run.narrator.fightHolds());
+    fight = false;
+    run.run(0.3);
+    fight = true;
+    CHECK(run.narrator.fightHolds());  // another one
+}
+
 TEST_CASE("Narrator: the player's settings change how often events come, and which") {
     const auto count = [](const std::map<std::string, float>& set, const char* only) {
         NarratorTestRun run(narratorTestKinds());

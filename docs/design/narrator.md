@@ -46,9 +46,15 @@ Jinx's roll never takes a monster below its `minPoints` once the colony has reac
 
 Both clocks stand still while (`Sim::eventsHeld`):
 
-- enemies are on the colony's map;
+- a raid is on the colony's map (`homeAttacked`);
+- anything else is after the colony (`homeFought`): a monster, a mad pack or a mad animal, roused insects, Remnant machines walking in or a woken
+  cluster that attacks. Not: a cluster asleep or at its post, calm insects in their mound, what lies in wait, whoever is on the way out;
 - the main character is away: on another map, in a caravan or flying;
 - a quest is under way at its place, or a quest's own raid is due within 6 hours.
+
+**A fight that is no raid holds events for 36 hours at most** (`fightHoldHours`), so something stuck behind a wall, or a mound beside a corridor,
+can't stop them for good. 4 hours without one (`fightLullHours`) and the next counts from its own start. Raids have no such limit: they end by
+themselves. A quest may still be started by hand during such a fight, not during a raid.
 
 An event counts as under way for at least 4 hours (friendly: 1): the clocks run on, but nothing else starts.
 

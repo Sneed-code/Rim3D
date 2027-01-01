@@ -105,6 +105,8 @@ NarratorSystem::NarratorSystem(RaidSystem& raids, const DefDatabase& defs, const
         pace("overhang", rules_.overhang);
         pace("buildUpDays", rules_.buildUpDays);
         pace("breatherHours", rules_.breatherHours);
+        pace("fightHoldHours", rules_.fightHoldHours);
+        pace("fightLullHours", rules_.fightLullHours);
         pace("hostileHours", rules_.hostileHours);
         pace("friendlyHours", rules_.friendlyHours);
         pace("retryHours", rules_.retryHours);
@@ -560,7 +562,26 @@ void NarratorSystem::checkIncidents() {
     }
 }
 
+// A fight that never ends (something stuck behind a wall, a mound beside a corridor) must not stop events for good.
+void NarratorSystem::watchFight() {
+    if (fight_ && fight_()) {
+        state_.fightFrom = state_.fightFrom > 0 ? state_.fightFrom : std::max<int64_t>(1, now());
+        state_.fightAt = now();
+    } else if (state_.fightFrom > 0 && static_cast<double>(now() - state_.fightAt) >= static_cast<double>(rules_.fightLullHours) * static_cast<double>(kSecondsPerHour)) {
+        state_.fightFrom = 0;
+        state_.fightAt = 0;
+    }
+}
+
+bool NarratorSystem::fightHolds() const {
+    return fight_ && (state_.fightFrom == 0 || static_cast<double>(now() - state_.fightFrom) < static_cast<double>(rules_.fightHoldHours) * static_cast<double>(kSecondsPerHour)) &&
+           fight_();
+}
+
 void NarratorSystem::step() {
+    if (now() % rules_.checkSeconds == 0) {
+        watchFight();
+    }
     if (!state_.narrator.empty() && now() % rules_.checkSeconds == 0) {
         checkIncidents();
     }
@@ -575,6 +596,10 @@ void NarratorSystem::postpone(int64_t seconds) {
     }
     state_.quietUntil += seconds;
     state_.restUntil += seconds;
+    if (state_.fightFrom > 0) {
+        state_.fightFrom += seconds;
+        state_.fightAt += seconds;
+    }
     for (IncidentFired& fired : state_.fired) {
         fired.at += seconds;
     }
@@ -843,6 +868,10 @@ void NarratorSystem::hashState(StateHasher& h) const {
     h.add(state_.quietUntil);
     h.add(state_.restUntil);
     h.add(state_.waiting);
+    if (state_.fightFrom != 0) {
+        h.add(state_.fightFrom);
+        h.add(state_.fightAt);
+    }
     h.add(static_cast<uint64_t>(state_.fired.size()));
     for (const IncidentFired& f : state_.fired) {
         h.add(f.incident.data(), f.incident.size());

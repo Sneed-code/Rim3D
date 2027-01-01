@@ -552,3 +552,27 @@ TEST_CASE("The wraith, the guard and the knight come and land their blows") {
         CHECK(hurt);
     }
 }
+
+TEST_CASE("Haunts: a monster that is after the colony holds other events, one that lies in wait doesn't, and only so long") {
+    HauntWorld w(22.0f);
+    (void)w.person(CellPos{64, 64, 0});
+    std::string why;
+    CHECK_FALSE(w.sim->homeFought());
+    CHECK_FALSE(w.sim->underWay(&why));
+    const Entity prey = w.person(CellPos{70, 64, 0});
+    const Entity beast = w.monster("Troll", "Haunts", CellPos{20, 20, 0}, prey);
+    CHECK(w.sim->homeFought());
+    CHECK(w.sim->underWay(&why));
+    CHECK(why == "the colony is fighting something off");
+    CHECK(w.sim->eventsHeld());
+    w.reg().emplace<Lurker>(beast);
+    CHECK_FALSE(w.sim->homeFought());
+    w.reg().remove<Lurker>(beast);
+    w.reg().get<Fighter>(beast).mode = FightMode::Flee;
+    CHECK_FALSE(w.sim->homeFought());  // on its way out
+    w.reg().get<Fighter>(beast).mode = FightMode::Fight;
+    CHECK(w.sim->homeFought());
+    w.sim->things().destroy(beast);
+    CHECK_FALSE(w.sim->homeFought());
+    CHECK_FALSE(w.sim->eventsHeld());
+}

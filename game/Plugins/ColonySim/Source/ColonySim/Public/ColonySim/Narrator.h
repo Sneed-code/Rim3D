@@ -98,6 +98,8 @@ struct NarratorState {
     int64_t quietUntil = 0;           // the last event still counts as under way until then
     int64_t restUntil = 0;            // nothing hostile before then: the breather after what held the events
     bool waiting = false;             // something held the events at the last check
+    int64_t fightFrom = 0;            // since when creatures or machines have been fought at home, short lulls and all; 0: they aren't
+    int64_t fightAt = 0;              // the last check that saw it
     std::vector<IncidentFired> fired; // by incident name
     uint32_t incidents = 0;           // incidents that happened so far
     float wealth = 0.0f;              // the colony's wealth and threat points at the last check
@@ -121,6 +123,8 @@ struct NarratorRules {
     float overhang = 0.5f;        // held-off events tick at most this much faster
     float buildUpDays = 2.0f;     // days held for that much
     float breatherHours = 8.0f;   // nothing hostile this soon after what held them
+    float fightHoldHours = 36.0f;  // a fight that is no raid (monsters, packs, insects, machines) holds events this long at most
+    float fightLullHours = 4.0f;   // this long without one, and the next counts from its own start
     float hostileHours = 4.0f;    // an event counts as under way at least this long
     float friendlyHours = 1.0f;
     float retryHours = 6.0f;      // nothing could happen: look again then
@@ -148,6 +152,9 @@ public:
 
     // Something is under way that no event may come on top of (Sim::eventsHeld).
     void setHold(std::function<bool()> hold) { hold_ = std::move(hold); }
+    // Something that is no raid is being fought at home (Sim::homeFought). `fightHolds`: and it has not gone on for too long.
+    void setFight(std::function<bool()> fight) { fight_ = std::move(fight); }
+    bool fightHolds() const;
     // The player's settings: "events.hostileRate", "events.friendlyRate", "events.overhang", "events.breatherHours" and
     // "incident.<defName>", each with what it is when untouched.
     void setTuning(std::function<float(const std::string&, float)> tuning) { tuning_ = std::move(tuning); }
@@ -263,6 +270,7 @@ private:
     float pointsFor(const Incident& incident, float points, bool roll);
     void applyAdaptation();
     void checkIncidents();
+    void watchFight();
     bool raidWorker(IncidentFiring& firing);
     bool livesHere(const Def& faction) const;
     bool checkFirstRaid();
@@ -292,6 +300,7 @@ private:
     std::function<bool(const std::string&)> hostile_;
     std::function<float(const std::string&)> raidDays_;
     std::function<bool()> hold_;
+    std::function<bool()> fight_;
     std::function<float(const std::string&, float)> tuning_;
 };
 
