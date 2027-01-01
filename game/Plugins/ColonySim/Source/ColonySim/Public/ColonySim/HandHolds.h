@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // How small things are held that go to the face: smoked, drunk, sniffed, swallowed, or pushed into an arm
 // (docs/design/smoking.md). By the kind of thing and the bones of the hand alone, nothing set per clip or per body: between the
@@ -53,5 +54,9 @@ COLONY_API Placed place(Hold hold, const Hand& hand, const Face& face, double th
 // The goals, worked out from the lips and the other arm.
 COLONY_API Face under(const Face& lips, double size);                                              // the nostril over those lips
 COLONY_API Face crook(const V3& elbow, const V3& wrist, const V3& from, double girth, double size);  // the crook of an arm, on the side `from` is on
+
+// A hose from one thing to another as it hangs: `links` points from `from` to `to`, leaving the one along `out`, coming into the other
+// along `in`, `length` long where there is slack, straight where there is none, never under `floor` (its height along `up`).
+COLONY_API std::vector<V3> hose(const V3& from, const V3& out, const V3& to, const V3& in, double length, double floor, int links);
 
 }  // namespace colony::holds

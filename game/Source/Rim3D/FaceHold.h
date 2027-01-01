@@ -22,6 +22,8 @@ namespace FaceHold
 		FVector Meets = FVector::ZeroVector;      // the point of it that meets the lips, in its own axes
 		FVector Lit = FVector::ZeroVector;        // the lit end
 		bool bLit = false;
+		bool bHose = false;                       // a hose runs from `From` to its Tail
+		FVector Tail = FVector::ZeroVector;
 		bool bGone = false;                       // swallowed: no longer in the hand after it has been there
 	};
 

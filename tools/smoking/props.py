@@ -29,6 +29,7 @@ LOOKS = {
     "BrownGlass": ("Glaze", .16, (.34, .17, .04), 0, .3), "Label": ("Paper", .07, (1.0, .93, .74), 0, 1.0), "LabelInk": ("Cloth", .05, (.34, .09, .06), 0, 1.0),
     "TeaGlaze": ("Pottery", .12, (1, 1, 1), 0, .7), "TeaDip": ("Glaze", .07, (.80, .86, .74), 0, .6), "TeaFoot": ("Clay", .08, (1, 1, 1), 0, 1.0), "Tea": ("Liquid", .1, (.42, .22, .07), 0, .5),
     "InjectSteel": ("SteelBrushed", .07, (1, 1, 1), 1, 1.0), "InjectGrip": ("Rubber", .05, (1, 1, 1), 0, 1.0), "InjectGlass": ("Glaze", .08, (.95, .42, .08), 0, .35),
+    "HoseCord": ("Cloth", .035, (.42, .10, .09), 0, 1.0), "HoseThread": ("Cloth", .02, (.86, .66, .26), 0, .9),
     "CapsuleA": ("Porcelain", .03, (.72, .10, .07), 0, .8), "CapsuleB": ("Porcelain", .03, (1, .97, .9), 0, .8),
 }
 
@@ -263,7 +264,32 @@ def straw():
     tube([(x, 0, .0006 * math.sin(x * 40)) for x in xs] + [(x, 0, .0006 * math.sin(x * 40)) for x in reversed(xs)], [.0034] * 45 + [.0027] * 45, 24, "RollPaper", False, wrinkle=rolled)
 
 
-TOOLS = {"Tool_Joint": joint, "Tool_Pipe": pipe, "Tool_BeerBottle": bottle, "Tool_TeaCup": cup, "Tool_Injector": injector, "Tool_Pill": pill, "Tool_Straw": straw}
+def hose():
+    # What is held of the water pipe: a horn tip, a turned grip with brass at both ends, the cord-bound hose going in below.
+    turned(fine([(.0385, .0062), (.044, .0066), (.070, .0049), (.098, .0044), (.108, .0058), (.1125, .0060), (.1150, .0048), (.1153, .0024), (.108, .0022)], .002), "Vulcanite", 26, caps=False, lump=.00008)
+    turned([(.0345, .0074), (.0350, .0088), (.0362, .0091), (.0374, .0086), (.0384, .0092), (.0396, .0090), (.0402, .0070)], "Band", 30)
+    grip = [(-.046, .0078), (-.044, .0096), (-.036, .0104), (-.032, .0090), (-.029, .0103), (-.010, .0118), (.006, .0113), (.020, .0094), (.026, .0089), (.029, .0101), (.032, .0098), (.035, .0078)]
+    turned(fine(grip, .0016), "Briar", 32, lump=.00012, start=2)
+    turned([(-.0530, .0082), (-.0524, .0100), (-.0505, .0103), (-.0490, .0095), (-.0475, .0103), (-.0455, .0100), (-.0450, .0080)], "Band", 30, start=1)
+    bound(-.078, -.0505, 7)
+
+
+def bound(x0, x1, turns):
+    """A piece of hose bound round with cord, a gold thread between the turns."""
+    k = 14 * turns
+    ridge = lambda t, a: .0011 * abs(math.sin(math.pi * (t * turns + a)))
+    xs = [x0 + (x1 - x0) * i / k for i in range(k + 1)]
+    tube([(x, 0, 0) for x in xs], [.0084] * (k + 1), 22, "HoseCord", wrinkle=ridge, lump=.0002)
+    n = 20 * turns
+    spin = lambda i: (x0 + (x1 - x0) * i / n, .0087 * math.cos(-2 * math.pi * i / 20), .0087 * math.sin(-2 * math.pi * i / 20))
+    tube([spin(i) for i in range(n + 1)], [.0009] * (n + 1), 6, "HoseThread", lump=.0001)
+
+
+def link():
+    bound(-.0205, .0205, 10)
+
+
+TOOLS = {"Tool_Hose": hose, "Tool_HoseLink": link, "Tool_Joint": joint, "Tool_Pipe": pipe, "Tool_BeerBottle": bottle, "Tool_TeaCup": cup, "Tool_Injector": injector, "Tool_Pill": pill, "Tool_Straw": straw}
 
 
 def stage():

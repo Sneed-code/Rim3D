@@ -20,6 +20,7 @@
 #include "WindSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/HandHolds.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -56,7 +57,10 @@ namespace
 	{
 		UInstancedStaticMeshComponent* Out = NewObject<UInstancedStaticMeshComponent>(&Owner);
 		Out->SetStaticMesh(Quad);
-		Out->SetMaterial(0, Look);
+		if (Look)
+		{
+			Out->SetMaterial(0, Look);
+		}
 		Out->SetMobility(EComponentMobility::Movable);
 		Out->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Out->SetGenerateOverlapEvents(false);
@@ -116,6 +120,7 @@ void USmokingSubsystem::Deinitialize()
 	Holder = nullptr;
 	Smoke = nullptr;
 	Embers = nullptr;
+	Hoses = nullptr;
 	Smokers.Reset();
 	Super::Deinitialize();
 }
@@ -221,8 +226,15 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 			Person.loop = Take.loop;
 			FaceHold::FThing Thing;
 			FaceHold::FPlaced Placed;
-			if (View.motionTool && FaceHold::Of(Defs, Motion->tool, Thing) && Thing.bLit &&
+			if (View.motionTool && FaceHold::Of(Defs, Motion->tool, Thing) && (Thing.bLit || Thing.bHose) &&
 				FaceHold::Place(*Actor, Thing, colony::exhale::atLips(Take.draws, Frame.time, Take.seconds, Take.loop, colony::exhale::kToLipsSeconds), Placed))
+			{
+				if (Thing.bHose)
+				{
+					ReadHose(Source, Motion->tool, Placed.Thing.TransformPosition(Thing.Tail), Placed.Thing.GetUnitAxis(EAxis::X), One.FeetZ);
+				}
+			}
+			if (Thing.bLit && !Placed.Meets.IsZero())
 			{
 				One.Ember = Placed.Thing.TransformPosition(Thing.Lit);
 				One.bEmber = true;
@@ -241,8 +253,76 @@ void USmokingSubsystem::ReadPeople(const USimSubsystem& Source, float DeltaTime,
 	}
 }
 
+void USmokingSubsystem::ReadHose(const USimSubsystem& Source, const std::string& Tool, const FVector& Tail, const FVector& Into, float FloorZ)
+{
+	const colony::DefDatabase& Defs = *Source.GetDefs();
+	const colony::Def* Tools = Defs.find("Rules", "WorkTools");
+	const std::string At = "motionTools." + Tool;
+	if (!Tools || bNoHose || !Holder)
+	{
+		return;
+	}
+	// The pipe it stands at: the nearest one within reach of the hose.
+	const double Length = Tools->number((At + ".lengthM").c_str(), 1.5) * 100.0;
+	const colony::DefId Pipe = Defs.idOf("Things", Tools->text((At + ".from.thing").c_str()).c_str());
+	FVector Foot = FVector::ZeroVector;
+	double Nearest = Length;
+	for (const colony::ThingView& View : Source.GetCurrentSnapshot().things)
+	{
+		FVector Here;
+		if (View.def == Pipe && Source.GetBlendedLocation(View.id, Here))
+		{
+			if (const double Away = FVector::Dist2D(Here, Tail); Away < Nearest && FMath::Abs(Here.Z - FloorZ) < 120.0)
+			{
+				Nearest = Away;
+				Foot = Here;
+			}
+		}
+	}
+	if (Nearest >= Length)
+	{
+		return;
+	}
+	if (!Hoses)
+	{
+		UStaticMesh* Link = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Tools->text((At + ".link.mesh").c_str()).c_str()), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Link)
+		{
+			bNoHose = true;
+			return;
+		}
+		Hoses = SmokingInstances(*Holder, Link, nullptr, 0);
+		Hoses->SetCastShadow(true);
+	}
+	const FVector Out = (Tail - Foot).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector From = FVector(Foot.X, Foot.Y, FloorZ) + Out * Tools->number((At + ".from.out").c_str(), 0.25) * 100.0 + FVector(0.0, 0.0, Tools->number((At + ".from.up").c_str(), 0.5) * 100.0);
+	const double Piece = FMath::Max(1.0, Tools->number((At + ".linkM").c_str(), 0.04) * 100.0);
+	const int32 Links = FMath::Clamp(FMath::CeilToInt32(Length / Piece) + 1, 8, 90);
+	const auto V = [](const FVector& P) { return colony::arm::V3{P.X, P.Y, P.Z}; };
+	const std::vector<colony::arm::V3> Line = colony::holds::hose(V(From), V(Out), V(Tail), V(Into), Length, FloorZ + 1.2, Links);
+	for (size_t I = 0; I + 1 < Line.size(); ++I)
+	{
+		const FVector A(Line[I].x, Line[I].y, Line[I].z);
+		const FVector B(Line[I + 1].x, Line[I + 1].y, Line[I + 1].z);
+		// A little over each other where it is pulled out long.
+		HoseLinks.Emplace(FRotationMatrix::MakeFromX(B - A).ToQuat(), 0.5 * (A + B), FVector(FMath::Max(0.3, FVector::Dist(A, B) / Piece), 1.0, 1.0));
+	}
+}
+
 void USmokingSubsystem::Draw(const FVector& Camera)
 {
+	if (Hoses)
+	{
+		if (Hoses->GetInstanceCount() != HoseLinks.Num())
+		{
+			Hoses->ClearInstances();
+			Hoses->AddInstances(HoseLinks, false, true);
+		}
+		else if (!HoseLinks.IsEmpty())
+		{
+			Hoses->BatchUpdateInstancesTransforms(0, HoseLinks, true, true, true);
+		}
+	}
 	// Far ones first, as what is see-through has to be drawn.
 	const std::vector<colony::exhale::Puff>& Puffs = Cloud.puffs();
 	TArray<TPair<double, int32>> Order;
@@ -306,10 +386,11 @@ void USmokingSubsystem::Tick(float DeltaTime)
 	}
 	const FVector Camera = SmokingCamera(*GetWorld());
 	const float Delta = FMath::Min(DeltaTime, 0.1f) * static_cast<float>(FMath::Clamp(Source->GetSpeed(), 0, 3));
+	HoseLinks.Reset();
 	ReadPeople(*Source, Delta, Camera);
 	if (Smokers.IsEmpty() && Cloud.puffs().empty())
 	{
-		if (Holder && (Smoke->GetInstanceCount() > 0 || Embers->GetInstanceCount() > 0))
+		if (Holder && (Smoke->GetInstanceCount() > 0 || Embers->GetInstanceCount() > 0 || (Hoses && Hoses->GetInstanceCount() > 0)))
 		{
 			Draw(Camera);
 		}

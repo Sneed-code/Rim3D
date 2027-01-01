@@ -76,6 +76,10 @@
 630069	assets/raw/codex/Tool_Pill/preview_34.png	2zbqeb
 228200	assets/raw/codex/Tool_Straw/Tool_Straw.glb	2zbqeb
 545259	assets/raw/codex/Tool_Straw/preview_34.png	2zbqeb
+878408	assets/raw/codex/Tool_Hose/Tool_Hose.glb	2zbqeb
+546768	assets/raw/codex/Tool_Hose/preview_34.png	2zbqeb
+541232	assets/raw/codex/Tool_HoseLink/Tool_HoseLink.glb	2zbqeb
+717427	assets/raw/codex/Tool_HoseLink/preview_34.png	2zbqeb
 2188222	assets/raw/codex/Tool_FishingRod/T_Tool_FishingRod_0_BaseColor.png	bc2w0h
 2349111	assets/raw/codex/Tool_FishingRod/T_Tool_FishingRod_0_Normal.png	bc2w0h
 954372	assets/raw/codex/Tool_FishingRod/T_Tool_FishingRod_0_ORM.png	bc2w0h

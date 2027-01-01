@@ -515,3 +515,32 @@ TEST_CASE("Smoking: what is noted of a clip lies inside it, in order") {
         CHECK(last < take.seconds + 0.001f);
     }
 }
+
+TEST_CASE("Smoking: a hose reaches from the pipe to the hand, as long as it is, and lies on the floor at most") {
+    const holds::V3 from{0.0, 0.0, 50.0};
+    for (const double away : {40.0, 80.0, 130.0}) {
+        for (const double high : {30.0, 90.0, 150.0}) {
+            const holds::V3 to{away, 15.0, high};
+            const std::vector<holds::V3> line = holds::hose(from, {1.0, 0.0, 0.0}, to, {-0.3, 0.0, 1.0}, 170.0, 1.2, 46);
+            SMOKING_REQUIRE(line.size() == 46u);
+            CHECK(arm::length(arm::sub(line.front(), from)) < 0.01);
+            CHECK(arm::length(arm::sub(line.back(), to)) < 0.01);
+            double total = 0.0;
+            double longest = 0.0;
+            double lowest = 1000.0;
+            for (size_t i = 1; i < line.size(); ++i) {
+                const double piece = arm::length(arm::sub(line[i], line[i - 1]));
+                total += piece;
+                longest = std::max(longest, piece);
+                lowest = std::min(lowest, line[i].z);
+            }
+            CHECK(total == doctest::Approx(170.0).epsilon(0.02));
+            CHECK(longest < 3.9);  // pieces of one length
+            CHECK(lowest >= 1.19);
+            CHECK(line[20].z < std::max(from.z, high));  // it hangs
+        }
+    }
+    // Too far off for it: straight, not broken.
+    const std::vector<holds::V3> tight = holds::hose(from, {1.0, 0.0, 0.0}, {250.0, 0.0, 50.0}, {1.0, 0.0, 0.0}, 170.0, 1.2, 46);
+    CHECK(tight[23].z == doctest::Approx(50.0).epsilon(0.02));
+}

@@ -6,6 +6,8 @@
 #include "ColonySim/Exhale.h"
 #include "ColonySim/Things.h"
 
+#include <string>
+
 #include "SmokingSubsystem.generated.h"
 
 class AActor;
@@ -61,6 +63,8 @@ private:
 	bool EnsureScene();
 	void ReadPeople(const USimSubsystem& Source, float DeltaTime, const FVector& Camera);
 	void Draw(const FVector& Camera);
+	/** The hose from a water pipe to what somebody holds of it (WorkTools.json `link`, `from`). */
+	void ReadHose(const USimSubsystem& Source, const std::string& Tool, const FVector& Tail, const FVector& Into, float FloorZ);
 
 	TMap<uint32, FSmokerDrawn> Smokers;
 	colony::exhale::Cloud Cloud;
@@ -74,4 +78,8 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> Smoke = nullptr;
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> Embers = nullptr;
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> Hoses = nullptr;
+	TArray<FTransform> HoseLinks;
+	bool bNoHose = false;
 };

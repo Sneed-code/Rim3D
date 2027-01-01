@@ -55,6 +55,8 @@ bool FaceHold::Of(const colony::DefDatabase* Defs, const std::string& Tool, FThi
 	Out.Meets = FaceHoldPoint(*Tools, At + ".meets");
 	Out.Lit = FaceHoldPoint(*Tools, At + ".lit");
 	Out.bLit = !Out.Lit.IsNearlyZero();
+	Out.Tail = FaceHoldPoint(*Tools, At + ".tail");
+	Out.bHose = !Out.Tail.IsNearlyZero();
 	Out.bGone = Tools->flag((At + ".swallowed").c_str(), false);
 	return true;
 }

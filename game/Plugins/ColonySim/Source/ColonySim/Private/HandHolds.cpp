@@ -157,4 +157,46 @@ Face crook(const V3& elbow, const V3& wrist, const V3& from, double girth, doubl
     return out;
 }
 
+std::vector<V3> hose(const V3& from, const V3& out, const V3& to, const V3& in, double length, double floor, int links) {
+    links = std::max(2, links);
+    const int fine = links * 4;
+    std::vector<V3> curve(static_cast<size_t>(fine));
+    const V3 leaves = holdUnit(out, V3{1.0, 0.0, 0.0});
+    const V3 comes = holdUnit(in, V3{1.0, 0.0, 0.0});
+    // Four points of a curve; the two inner ones go further out, and down, until it is as long as the hose.
+    const auto bend = [&](double slack) {
+        const V3 a = add(add(from, mul(leaves, slack)), V3{0.0, 0.0, -0.55 * slack});
+        const V3 b = add(sub(to, mul(comes, slack)), V3{0.0, 0.0, -0.55 * slack});
+        double total = 0.0;
+        for (int i = 0; i < fine; ++i) {
+            const double t = static_cast<double>(i) / static_cast<double>(fine - 1);
+            const double s = 1.0 - t;
+            V3 p = add(add(mul(from, s * s * s), mul(a, 3.0 * s * s * t)), add(mul(b, 3.0 * s * t * t), mul(to, t * t * t)));
+            p.z = std::max(p.z, std::min(floor, std::min(from.z, to.z)));
+            total += i > 0 ? arm::length(sub(p, curve[static_cast<size_t>(i - 1)])) : 0.0;
+            curve[static_cast<size_t>(i)] = p;
+        }
+        return total;
+    };
+    double low = 0.0;
+    double high = std::max(1.0, length);
+    for (int i = 0; i < 18; ++i) {
+        const double mid = 0.5 * (low + high);
+        (bend(mid) < length ? low : high) = mid;
+    }
+    // Cut into pieces of one length.
+    const double piece = bend(low) / static_cast<double>(links - 1);
+    std::vector<V3> line{curve.front()};
+    double gone = 0.0;
+    for (size_t i = 1; i < curve.size(); ++i) {
+        const double step = arm::length(sub(curve[i], curve[i - 1]));
+        while (static_cast<int>(line.size()) < links - 1 && piece * static_cast<double>(line.size()) <= gone + step) {
+            line.push_back(add(curve[i - 1], mul(sub(curve[i], curve[i - 1]), (piece * static_cast<double>(line.size()) - gone) / std::max(1e-9, step))));
+        }
+        gone += step;
+    }
+    line.resize(static_cast<size_t>(links), curve.back());
+    return line;
+}
+
 }  // namespace colony::holds

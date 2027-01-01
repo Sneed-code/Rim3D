@@ -29,6 +29,8 @@ round the bottle, a needle, a straw, a pill, a hose. `exhale::atLips` is 0 away 
 the thing to its goal: lips, nostril or the crook of the other arm. Then the arm brings its end there (`ASimPawnActor::UpdateHandToFace`),
 on any body, whatever the clip's own body was. The lips are measured on each body shape (`BodyTubes::Of`). They close round the thing and round off to blow.
 
+The water pipe's hose (`holds::hose`) hangs from the pipe to what is held, laid of short pieces, never under the floor.
+
 The things are `WorkTools.json` `motionTools` (hold, goal, half width, the point that meets the lips, the lit end), models from
 `tools/smoking/props.py`. A new one: a piece there, a row here, a row in `assets/codex_art.json`.
 

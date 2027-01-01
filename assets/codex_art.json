@@ -4110,6 +4110,12 @@
   "Tool_Pipe": {
    "kind": "gun"
   },
+  "Tool_Hose": {
+   "kind": "gun"
+  },
+  "Tool_HoseLink": {
+   "kind": "gun"
+  },
   "Tool_BeerBottle": {
    "kind": "gun"
   },
@@ -24825,6 +24831,28 @@
     "fbx": "assets/raw/codex/Tool_Pipe/Tool_Pipe_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Tool_Pipe",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_Hose",
+    "fbx": "assets/raw/codex/Tool_Hose/Tool_Hose_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Hose",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/smoking/props.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_HoseLink",
+    "fbx": "assets/raw/codex/Tool_HoseLink/Tool_HoseLink_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_HoseLink",
     "normalOpenGL": true
    }
   },
