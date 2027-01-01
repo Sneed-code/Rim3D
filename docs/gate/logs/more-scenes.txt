@@ -1,0 +1,79 @@
+The new and changed PC tests of more, 2027-01-01, commit d31c230d0113ac90f233f20bba4500b9864b7cd7.
+
+1. Sim halves played in the cloud with this pack's own library and data (sim source and data unchanged since ed48e84b3):
+
+== flight: a Serpentrix fetches, flies and lays down; a colonist carries a friend to bed
+stage 1 at 12.3 s
+stage 2 at 26.1 s
+stage 3 at 27.7 s
+arms held 462 aloft 336 high 3.6 stage 3
+front 191 walking 65 first 201
+exit 0
+
+== flight: the nest and the raid (seed 5 is the one the test uses); the last line of it, arms, is played in flight_arms with looks given
+seed 5 nests 4
+fly from step 0 most 5 high 192.7 first blow 1512 (151 frames of 10) blow steps 59 held 0
+seed 8 nests 6
+fly from step 0 most 5 high 196.5 first blow -1 (-0 frames of 10) blow steps 0 held 0
+  FAILED: that thing has no looks to change
+arms held 0 aloft 0 high 0.0 stage 0
+exit 0
+
+== fights
+equip        me 64.5 64.5 face 0 hp dn0|12.0 -5.0|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+<0 0><0 0>s2 h2 <0 0>s1 h1 <0 0>s1 h1 <13 0>s1 h2 s0 h0 <0 0>s1 h1 <0 0><0 0>s2 h2 refill seen 0
+fire         me 64.5 64.5 face -23 hp dn0|12.0 -5.0|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+<2 1><4 1><2 1>head: 3 shots 4 injuries
+head         me 64.5 64.5 face -22 hp dn0|12.9 -4.9|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+west -12.0 0.0
+shot west, sim faces 180
+<0 0>high shot in the air 10 steps
+<0 0>hit after 2 steps
+frozen_hit   me 64.5 64.5 face -21 hp dn0|12.8 -4.9 dn cr|12.0 -3.0|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+400 damage: dn0 cr0 dd1
+ragdoll      me 64.5 64.5 face -21 hp dn0|12.8 -4.9 dn cr|12.0 -3.0 DD|12.0 -1.0|12.0 1.0|12.0 3.0|12.0 5.0
+raiders 4 rifles 8
+<0 0><25 0><0 0><0 0><14 0><0 0><0 0><19 0>21 <0 0><0 0><14 0><13 0><0 0><18 0><0 0><1 0><28 0><46 0><0 0><36 0><36 0><23 0><55 0><27 0><55 0><25 0><17 0><7 1><33 0><28 0>45 <23 0><0 0><0 0><21 0><0 0><0 0><20 0><0 0><0 0><0 0><0 0>34 <0 0>
+me alive 1, me injured? 
+exit 0
+
+== rest: sofas, beds, eggs
+T 70
+people 3
+sit first 68 most 3 steps 832
+sit each 68 165 190 lie each 74 137 164
+lie first 74 most 3 steps 2326
+female 0
+colonist 1 age 21 female 0
+female 0
+colonist 1 age 37 female 0
+female 0
+colonist 1 age 18 female 0
+eggs 2 after 534 steps (17.8 s), bare steps 677 bed 766
+exit 0
+
+== mind: telekinesis
+knows 1
+steel 3.6 person 2.0
+steel hung 1 at 14 thrown at 97 flew 0 drag 0.00 flung most 1 impacts 10, now there at 70.2 71.8
+person hung 1 at 14 thrown at 97 flew 1 drag 7.90 flung most 1 impacts 8, now there at 71.4 65.8
+exit 0
+
+== insectlair: the way in
+rooms 25 wall 11.2 from 221,99
+visitor 1
+entered 1
+exit 0
+
+== water: the test picks the first seed whose river and flood place serve
+seed 51 open 3700 fast 710 max 1.87 | river 1 score 53.7 wade 270 268 deep 261 270 far 35 | flood rise 2.95 at 273,252 | 2.8s
+exit 0
+
+2. Passed on the PC on this very commit, C:\Dev\Rim3D-base733, 2027-01-01 7:38pm to 8:49pm QLD, each at the first try (seconds):
+flight 316, gunrange 372, motion 247, suits 177, carry 196, feel 235, holsters 182, fights 190, melee 210, gore 242, animals 263, mind 171, clothes 226, panels 204, spells 196, rest 294, jump 199; flight a second time in 281.
+
+3. Not played on the PC on this commit:
+creator, duel and the duel's recorder are play modes that never end, no smoke of the line; changed only in looks, wings and what is filmed.
+hurt: one line more, the hit reaction is played with the kick; not asked for (no pass on main yet, pr-lessons 43).
+insectlair: only the camera's exposure check changed; passed in the town pack's trial 2026-12-31, its way in is played above.
+water: its people and its flood are in this commit as in main's passing test but for the choice of the seed, played above.
