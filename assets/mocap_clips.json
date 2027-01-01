@@ -2829,10 +2829,11 @@
    "pieces": [
     {
      "name": "CarryOnHead",
-     "from": 0.1,
-     "to": 4.9,
+     "from": 0.93,
+     "to": 4.2,
      "loop": true,
-     "blend": 0.6
+     "blend": 0.6,
+     "mend": [[1.4, 2.37, "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"], [2.77, 3.7, "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"]]
     }
    ]
   },
