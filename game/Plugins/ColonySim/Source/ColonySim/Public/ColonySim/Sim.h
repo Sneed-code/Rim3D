@@ -534,6 +534,7 @@ public:
     void stepStoryCity();
     std::string cityFaction() const;  // whose people live on this map's town; empty for none
     std::string companyWarning(int tile) const;  // before she goes to that tile with others; empty: nothing to say
+    void companyTold();  // she has been told, and goes all the same
     bool storyPlace(const std::string& key, CrowdPlace& out) const;
     Entity storyPerson(const std::string& key) const;
     bool storyUsable(const QuestSystem& story, Entity pawn, Entity thing, std::string& label, std::string& error) const;

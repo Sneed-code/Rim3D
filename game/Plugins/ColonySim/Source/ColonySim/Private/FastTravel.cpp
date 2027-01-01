@@ -442,10 +442,18 @@ Entity Sim::enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std
 }
 
 // What to tell the player before they go to a point, or nothing. The Travel panel asks once more when there is something. Main quest
-// chapter seven fills it: the city takes a party for an attack.
+// chapter seven: the city takes a party for an attack (StoryCity.cpp).
 std::string Sim::fastTravelWarning(uint32_t point) const {
-    (void)point;
-    return std::string();
+    const TravelPoint* const to = point == kBasePoint ? nullptr : travelPoint(point);
+    std::string warning = to != nullptr && to->tile >= 0 && !settings_.world.visit ? companyWarning(to->tile) : std::string();
+    if (!warning.empty()) {
+        std::vector<Traveller> with;
+        travelCompanions(const_cast<Sim*>(this)->findTraveller(), with);  // looking changes nothing
+        if (with.empty()) {
+            warning.clear();
+        }
+    }
+    return warning;
 }
 
 // Who comes along: the party fills it. Each with the map it stands on; whoever can't be got off a mount or a machine stays behind.
@@ -541,6 +549,9 @@ bool Sim::travelToPoint(uint32_t point, std::string& error) {
     std::vector<std::pair<Entity, Entity>> moved{{t.pawn, arrived}};
     bringCompanions(with, *map, toTile, spot, moved);
     companionsTravelled(moved);
+    if (!with.empty() && !companyWarning(toTile).empty()) {
+        companyTold();  // the panel has said it
+    }
     map->applyCommand(ControlPawnCommand{arrived}, 0);  // the player walks on, in third person
     return true;
 }

@@ -386,4 +386,12 @@ std::string Sim::companyWarning(int tile) const {
     return def != nullptr && world_ != nullptr && cityDistrictAt(*world_, *defs_, tile).any() ? def->text("company.warnText") : std::string();
 }
 
+void Sim::companyTold() {
+    if (const Quest* const quest = quests_->storyQuest(); quest != nullptr && quests_->note(*quest, "company").empty()) {
+        const std::string kind = quest->kind;
+        quests_->setNote(kind, "company", "told");
+        quests_->setNote(kind, "companyAt", std::to_string(time_.seconds));
+    }
+}
+
 }  // namespace colony
