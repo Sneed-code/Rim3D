@@ -7461,8 +7461,11 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	{
 		// Awake or asleep: close enough is close enough. Pulled on towards the last 8 cm, a body caught on its own limbs never
 		// came to rest (the gore smoke, 2027-01-01: a corpse that twitched at 30 to 100 cm/s till its phase was over).
+		// And once only, until the next push: lying on something it slides off again, and every pull back set it moving anew.
 		constexpr double TetherLateDoneCm = 20.0;
-		bRagdollDrawnBack = Dist > (bRagdollDrawnBack ? TetherLateDoneCm : TetherLateCm);
+		const bool bWasDrawn = bRagdollDrawnBack;
+		bRagdollDrawnBack = Dist > (bWasDrawn ? TetherLateDoneCm : TetherLateCm) && !bRagdollWasDrawnBack;
+		bRagdollWasDrawnBack |= bWasDrawn && !bRagdollDrawnBack;
 		if (!bRagdollDrawnBack)
 		{
 			return;
@@ -7470,7 +7473,7 @@ void ASimPawnActor::UpdateRagdollTether(const FVector& SimSpot, float DeltaTime)
 	}
 	else
 	{
-		bRagdollDrawnBack = false;
+		bRagdollDrawnBack = bRagdollWasDrawnBack = false;
 	}
 	if (!bLate && !Body->RigidBodyIsAwake())
 	{
