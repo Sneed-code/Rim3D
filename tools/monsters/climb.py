@@ -59,7 +59,11 @@ class Climber:
         for leg in art["rig"]["legs"]:
             b = [self.id[n] for n in leg["bones"]]
             t = leg["tip"]
-            tip = m.at[b[-1]] + np.array((t[1], -t[0], t[2]))
+            if len(t) == 3:
+                tip = m.at[b[-1]] + np.array((t[1], -t[0], t[2]))
+            else:  # the insects' way: outward from the leg's root, and up
+                out = (m.at[b[-1]] - m.at[b[0]]) * (1, 1, 0)
+                tip = m.at[b[-1]] + out / max(np.linalg.norm(out), 1e-9) * t[0] + np.array((0, 0, t[1]))
             fingers = []
             for n, f in leg.get("fingers", []):
                 w = m.at[self.id[f]] - m.at[self.id[n]]

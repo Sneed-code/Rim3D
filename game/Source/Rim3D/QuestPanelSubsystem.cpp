@@ -149,12 +149,22 @@ namespace
 	// Whether the list on the right side shows, kept over games in GameUserSettings.ini.
 	constexpr const TCHAR* QpPrefsSection = TEXT("Rim3D.Quests");
 
-	/** "Hard: bring a few people.   Pays you 20 XP." Nothing for a quest that asks nothing. */
+	/** "Hard: bring a squad (5 to 8 people, you counted).   250 XP for you.", and a line of advice where the quest has one. */
 	void QpEffortLine(const colony::QuestView& Quest)
 	{
 		if (Quest.effort > 0)
 		{
-			QpTextColored(ColonyHud::Ember(), FString::Printf(TEXT("%s: %s.   %d XP for you."), *QpCapital(Quest.effortName), UTF8_TO_TCHAR(Quest.effortWho.c_str()), Quest.xp));
+			FString People;
+			if (Quest.partyMost > 1)
+			{
+				People = Quest.partyLeast < Quest.partyMost ? FString::Printf(TEXT(" (%d to %d people, you counted)"), Quest.partyLeast, Quest.partyMost)
+					: FString::Printf(TEXT(" (%d people, you counted)"), Quest.partyMost);
+			}
+			QpTextWrapped(ColonyHud::Ember(), FString::Printf(TEXT("%s: %s%s.   %d XP for you."), *QpCapital(Quest.effortName), UTF8_TO_TCHAR(Quest.effortWho.c_str()), *People, Quest.xp));
+		}
+		if (!Quest.advice.empty())
+		{
+			QpTextWrapped(ColonyHud::Ember(), UTF8_TO_TCHAR(Quest.advice.c_str()));
 		}
 	}
 }

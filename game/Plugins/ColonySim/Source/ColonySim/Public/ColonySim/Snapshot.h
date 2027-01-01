@@ -1212,6 +1212,9 @@ struct QuestView {
     int effort = 0;           // 1 to 5, or 0 for one that asks nothing (docs/design/difficulty.md)
     std::string effortName;   // "hard"
     std::string effortWho;    // who to bring
+    int partyLeast = 0;       // and how many that is, you counted (0: it doesn't say)
+    int partyMost = 0;
+    std::string advice;       // a sentence more about it, or empty
     int xp = 0;               // what the main character gets for it
     std::vector<std::pair<std::string, int>> rewards;
     // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
@@ -1816,6 +1819,7 @@ struct RiftView {
     float open = 0.0f;                // 0 shut to 1 as wide as it gets
     float age = 0.0f;                 // real seconds at 1x
     float shutting = -1.0f;           // since it began to shut; under 0: it hasn't
+    float light[3] = {0.42f, 0.22f, 1.0f};  // the colour that comes up out of it
 };
 
 // Somebody who just blinked: the way feet would have taken, first point where they left.

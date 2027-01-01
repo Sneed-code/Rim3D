@@ -684,6 +684,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ShieldShoved: return "ShieldShoved";
         case EventType::MeleeParried: return "MeleeParried";
         case EventType::Volcano: return "Volcano";
+        case EventType::QuestReturn: return "QuestReturn";
     }
     return "?";
 }

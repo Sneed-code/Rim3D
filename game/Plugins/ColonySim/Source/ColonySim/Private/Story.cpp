@@ -104,6 +104,7 @@ bool QuestSystem::askSites(const Def& def, bool onlyFromStart) const {
         }
         ask.kind = text("kind");
         ask.label = text("label");
+        ask.bare = def.flag((base + "bare").c_str());
         ask.guards = text("guards");
         // A place that has been there from the start is manned when somebody first comes near it, for how strong the colony
         // is then; one asked for now is as strong as the chapter's effort says.
@@ -367,6 +368,17 @@ void QuestSystem::stepStory(Quest& quest) {
                 quest.stepsHave[i] = now() >= quest.stepAt + static_cast<int64_t>((low + (high - low) * roll) * static_cast<float>(kSecondsPerHour)) ? 1 : 0;
             } else if (storyAtVillage(goal)) {
                 stepVillage(quest, *def, i);
+            } else if (goal == "Fight") {
+                // What its `fight` says comes at whoever is there; done when nothing of it is left.
+                const std::string path = storyStepPath(i, "");
+                if (!quest.launched) {
+                    quest.launched = fightSender_ && fightSender_(quest, *def, path);
+                } else if (fightOver_ && fightOver_(quest, *def, path)) {
+                    quest.stepsHave[i] = 1;
+                    quest.launched = false;
+                }
+            } else if (goal == "Return") {
+                quest.stepsHave[i] = !returner_ || returner_(quest, *def) ? 1 : 0;
             } else {
                 quest.stepsHave[i] = stepHave(*def, i);
             }
@@ -671,6 +683,26 @@ std::string QuestSystem::sceneOf(const Quest& quest, std::string& label) const {
     }
     label = def->text(storyStepPath(static_cast<size_t>(step), "button").c_str());
     return def->text(storyStepPath(static_cast<size_t>(step), "scene").c_str());
+}
+
+int QuestSystem::checkpointStep(const Quest& quest, std::string& text) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    if (!storyIsChapter(def) || quest.state != QuestState::Active) {
+        return -1;
+    }
+    for (size_t i = 0; i < quest.stepsDone.size(); ++i) {
+        if (quest.stepsDone[i] != 0) {
+            continue;
+        }
+        if (def->flag(storyStepPath(i, "checkpoint").c_str())) {
+            text = def->text(storyStepPath(i, "checkpointText").c_str(), def->label());
+            return static_cast<int>(i);
+        }
+        if (def->flag("inOrder")) {
+            break;
+        }
+    }
+    return -1;
 }
 
 bool QuestSystem::takeCall(uint32_t id, std::string& scene, std::string& error) {

@@ -24,8 +24,8 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | 2 | `Story_LongMercy` "find and investigate the ship you came on" | walk to the wreck on the home map, past one to five of its own broken security machines (`ShipSecurity`); read three logs | effort 2, 10 XP; the beacon calls the Vigil: `Story_VigilScouts`, two or three days later |
 | 3 | `Story_ShipCore` "the voice in the wreck" | find the records room in the wreck and put a hand on the casing in it; the scene plays ([scenes.md](scenes.md)) | **talents open, and the first point comes, at any level; Tamsin comes along** ([persona.md](persona.md)); effort 1 |
 | 4 | `Story_Stranger` "somebody who knows the ship" | ask Tamsin who might know (topic `radio`); call from the radio in the wreck; 8 to 20 hours later somebody answers; have nine people; get to the village of Bask within three days, or it comes to you; kill Marl Longnoon; take the head; answer the call (scene `TheChip`) | the head becomes the chip; effort 3 |
-| 5 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
-| 6 | `Story_OpenEye` | the old temple nearby, through its bronze door into the great temple: two seals, the tombs, the old Onlooker, the white room under it all ([great-temple.md](great-temple.md)) | effort 4 |
+| 5 | `Story_ColdDeck` | travel one tile to the rear half, there and back in a day (Remnant guards); read two records | effort 3, 20 XP |
+| 6 | `Story_OpenEye` | the old temple nearby, through its bronze door into the great temple: two seals, the tombs, the old Onlooker, the white room under it all; a hand in the mould; insectoids out of the floor; download the mould's data; home with everybody ([great-temple.md](great-temple.md)) | effort 4 |
 | 7 | `Story_Signature` "the count of Thalassa" | some hours after the temple the voice calls: the records carry an imperial seal; go to the Palatine in Thalassa alone; one of four ways past a queue of eleven months; be searched; show the Count the records; answer her; leave | she gives the tally sheet of case 213 (`TallySheet213`) and names the steamer *Courtesy*, taking on ice at Kyrene; she has to report by first light; effort 2 |
 | 8 | not built | the *Courtesy* at Kyrene, or the listening post; off world | BACKLOG.md |
 
@@ -103,10 +103,15 @@ shown under "Quest items" beside the bag with their own model as the picture. Us
 | `Talk` | she has spoken to `who` of the chapter's `cast`: F at them; `scene` plays |
 | `Choose` | she has given one of the `options` (`label`, `does`, `silver`, `logs`) standing before `who`, who asks `asks` |
 | `Leave` | she is out of the city |
-| `Use` | the main character has put her hand on the thing `use` there (`uses` of the site); before its chapter the player reads `notYet` |
+| `Use` | the main character has put her hand on the thing `use` there (`uses` of the site); before its chapter the player reads `notYet`. A thing whose def has `use.again {id, label}` can be used a second time under that id |
+| `Fight` | the ground opened near the main character (`fight`: `rift` a Rifts def, `side` whose they are, `holes`, `nearM` [from, to], `share` of the quest's raid points, at least `least` points a hole) and everybody who climbed out is dead or down. Waits until she is at `site` |
+| `Return` | everybody who came along is home: the fade and the way home ([fast-travel.md](fast-travel.md)). Done at once if nobody is away |
 
 - A step with `if` is only there when that option was chosen earlier; the others count as passed and aren't listed.
 - Any step may have `logs` and `doneText` (given when it is done), `gives` (a quest item) and `afterHours` (never sooner after the step before).
+- `checkpoint` on a step, with `checkpointText` ("before the bronze door"): the game is saved just before it ([saves.md](saves.md) "Checkpoints").
+- `party` [from, to] and `advice` on the quest: who should come, where its effort doesn't say it well ([quests.md](quests.md)).
+- `bare` on a site or its PlaceKind: nothing to carry off in there.
 - `sites` are the places it needs, asked of the site system ([explore-sites.md](explore-sites.md), `Sim::askSite`) by `key`: on the home map between two
   distances, or on the world between two hop counts. `fromStart` ones are made with the new game. One that is refused is asked
   for again every hour. What is read at a place before its chapter still counts.

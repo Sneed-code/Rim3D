@@ -124,6 +124,7 @@ struct StorySiteAsk {
     std::vector<Item> items;
     std::vector<Clue> clues;
     std::vector<Use> uses;
+    bool bare = false;  // nothing to take lies about in it
 };
 
 struct StorySiteState {
@@ -232,6 +233,8 @@ struct COLONY_API QuestRules {
     struct Effort {
         std::string label;     // "hard"
         std::string who;       // who to bring
+        int least = 0;         // and how many that is, you counted; 0 when it doesn't say
+        int most = 0;
         int xp = 0;            // for the main character when it is done
         float enemies = 1.0f;  // times RaidSystem::questPoints
         int fromDay = 0;       // no side quest of this effort is offered sooner
@@ -310,6 +313,15 @@ public:
     // What the quest pays the main character when it is done, and its step of effort (nullptr for none).
     int xpOf(const Quest& quest) const;
     const QuestRules::Effort* effortOf(const Quest& quest) const;
+    // What the player is told before going (sneed 2027-01-01): alone, with a friend or with a squad, how many that is, and a sentence more.
+    // From the quest's effort, unless its def says so itself (`party`, `advice`).
+    struct Advice {
+        std::string who;
+        int least = 0;
+        int most = 0;
+        std::string text;
+    };
+    Advice adviceOf(const Quest& quest) const;
     // Raid points for a quest of this step of effort now: the main character's level, the colony, the day and the player's
     // settings are all in it. Whoever guards something a quest is about is sized with this.
     float questPointsFor(int effort) const;
@@ -353,6 +365,14 @@ public:
     // What the chapter keeps about itself, by name; empty when there is nothing.
     std::string note(const Quest& quest, const std::string& name) const;
     void setNote(const std::string& kind, const std::string& name, const std::string& value);
+    // A step with the goal Fight: what comes is sent (true once it is on its way), and whether it is over.
+    using FightSender = std::function<bool(const Quest& quest, const Def& def, const std::string& path)>;
+    using FightReader = std::function<bool(const Quest& quest, const Def& def, const std::string& path)>;
+    void setFights(FightSender sender, FightReader over) { fightSender_ = std::move(sender); fightOver_ = std::move(over); }
+    // A step with the goal Return: everybody is fetched home; true once they are.
+    void setReturner(std::function<bool(const Quest& quest, const Def& def)> returner) { returner_ = std::move(returner); }
+    // The step under way that can't be taken back (`checkpoint` in the def), with what the player reads beside it; -1 for none.
+    int checkpointStep(const Quest& quest, std::string& text) const;
     using XpGiver = std::function<void(int64_t amount)>;                                    // to the main character
     void setSites(SiteMaker maker, SiteReader reader) { siteMaker_ = std::move(maker); siteReader_ = std::move(reader); }
     void setHomeCounter(HomeCounter counter) { homeCounter_ = std::move(counter); }
@@ -513,6 +533,9 @@ private:
     CityReader cityReader_;
     SilverTaker silverTaker_;
     Talker talker_;
+    FightSender fightSender_;
+    FightReader fightOver_;
+    std::function<bool(const Quest&, const Def&)> returner_;
     XpGiver xpGiver_;
     PointGiver pointGiver_;
     std::function<void(const std::string&)> teacher_;

@@ -49,6 +49,7 @@ struct RiftSpec {
     int rise = 96;               // or this, for one that floats
     int atOnce = 2;              // climbing at the same time
     float slow = 0.75f;          // how fast others wade through the miasma
+    float light[3] = {0.42f, 0.22f, 1.0f};  // the colour that comes up out of it
     std::vector<Comer> comers;
 };
 
@@ -103,6 +104,8 @@ public:
     };
     // Opens one. `caster` may be nobody. 0, with `why`, when there is no such def or no room for it there.
     uint32_t open(const std::string& def, float x, float y, int level, Entity caster, FactionId side, const Wish& wish, std::string& why);
+    // A place with room for one, between `least` and `most` metres from `near` and never nearer than `least` to anybody; none: false.
+    bool place(CellPos near, float hole, float least, float most, uint64_t pick, CellPos& out) const;
     // Begins to shut it now; whatever is climbing still gets out.
     void shut(uint32_t id);
     // The incident's worker (its def has a `rift` block).
@@ -131,7 +134,6 @@ public:
 
 private:
     bool room(float x, float y, int level, float hole) const;
-    bool place(CellPos near, float hole, float least, float most, uint64_t pick, CellPos& out) const;
     bool sendOne(Rift& rift, const RiftSpec& spec);
     void climb();
     void spread(Rift& rift) const;

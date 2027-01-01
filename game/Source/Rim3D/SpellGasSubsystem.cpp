@@ -510,7 +510,7 @@ float USpellGasSubsystem::GroundOf(const USimSubsystem& Source, const FCloud& Cl
 	return Cloud.Level == 0 ? Source.GetSim()->map().heightAt(X, Y) : static_cast<float>((Cloud.At.Z - Source.GetWorldOrigin().Z) * 0.01);
 }
 
-uint32 USpellGasSubsystem::OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed)
+uint32 USpellGasSubsystem::OpenRift(const FVector& Floor, float ReachM, float HoleM, int32 Level, uint32 Seed, const FLinearColor& Light)
 {
 	const USimSubsystem* Source = GetWorld()->GetSubsystem<USimSubsystem>();
 	FCloud Cloud;
@@ -518,6 +518,7 @@ uint32 USpellGasSubsystem::OpenRift(const FVector& Floor, float ReachM, float Ho
 	{
 		return 0;
 	}
+	Cloud.Glow = Light * 0.95f;
 	Cloud.Level = Level;
 	Cloud.Reach = FMath::Clamp(ReachM, 2.0f, 12.0f);
 	Cloud.At = Floor;
@@ -854,6 +855,7 @@ bool USpellGasSubsystem::TickLive(FCloud& Cloud, const USimSubsystem& Source, fl
 		Material->SetScalarParameterValue(TEXT("High"), Box.High());
 		Material->SetScalarParameterValue(TEXT("GroundLow"), Rift.GroundLow);
 		Material->SetScalarParameterValue(TEXT("GroundSpan"), Rift.GroundSpan);
+		Material->SetVectorParameterValue(TEXT("Glow"), Cloud.Glow);
 		Material->SetScalarParameterValue(TEXT("Throat"), Rift.Hole * Fire.GetOpen());
 		Material->SetScalarParameterValue(TEXT("Seed"), static_cast<float>(Fire.GetSeed()));
 		Material->SetScalarParameterValue(TEXT("Grain"), LiveGasPlan::Miasma::Grain);

@@ -247,6 +247,13 @@ public:
 	 *  dead state. Cleared when a game starts or loads. */
 	void SetSavingBlocked(bool bBlocked) { bSavingBlocked = bBlocked; }
 	bool IsSavingBlocked() const { return bSavingBlocked; }
+	/** The newest checkpoint of this game (docs/design/saves.md "Checkpoints"): the slot of its save, or empty if there is none. */
+	const FString& GetLastCheckpoint() const { return LastCheckpoint; }
+	/** What a save is called where the player picks one: "Checkpoint: before the bronze door", or the slot's own name. */
+	static FString GetSlotTitle(const FString& Slot);
+	/** Smokes keep no checkpoints (a save takes a moment) unless one asks for them. */
+	void SetCheckpointsInSmokes(bool bOn) { bCheckpointsInSmokes = bOn; }
+	static constexpr int32 kCheckpointSlots = 5;
 	/** The slot of the newest .save file in the saves folder (quicksave, autosave-N or a manual one), or empty if none. */
 	static FString FindNewestSaveSlot();
 	/** Number of autosave files in the rotation. */
@@ -436,6 +443,10 @@ private:
 	double AutosaveRealSeconds = 900.0;
 	double AutosaveRealClock = 0.0;
 	bool bSavingBlocked = false;
+	bool bCheckpointsInSmokes = false;
+	FString LastCheckpoint;
+	void KeepCheckpoint(const FString& Text);
+	static FString FindNewestCheckpoint(const FDateTime& NotAfter);
 	int64 EventCount = 0;
 	int32 SimGeneration = 0;
 	int32 LandGeneration = 0;

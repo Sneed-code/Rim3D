@@ -15,10 +15,16 @@ and stands in a building that is far too big for it. Its layout is drawn from th
 5. **The hall of the open eye**, 10 m down. The guardian is the old Onlooker. The white door opens when it is dead.
 6. A passage whose stone skin has come off, then two metres of smooth white ribs and the **white room**: what the round hall was copied
    from. One shaft of light falls through a nearly shut eye in its dome, the niches glow low down, the rest is dark. Its walls are tall
-   staves covered in signs. In the middle the **cradle**, both halves of a mould for one person (the chapter's last step). A latch opens the
+   staves covered in signs. In the middle the **cradle**, both halves of a mould for one person. A latch opens the
    short way back to the great hall. It must stay older and stranger than the temple: no gold, no colour, no lamps, nothing broken by hand.
 
-Which rooms there are, what is in them, where seals, traps, loot and records lie, the shape of the tombs and which side things are on: by
+## How it ends (sneed 2027-01-01)
+Her hand in the mould lights it up, and the ground opens in three places round her (rift `HiveBreach`, amber light): insectoids climb out. When
+they are dead Tamsin says the mould's telemetry can be downloaded. Hand in again (`use.again` of the thing): the quest item `MouldTelemetry`. Then
+the picture fades, and everybody is home, the hurt and the dead too ([fast-travel.md](fast-travel.md) "The way home"). The quest is done there.
+**There is no loot in the temple**: `bare` on its places. Checkpoints: before the bronze door and before the mould ([saves.md](saves.md) "Checkpoints").
+
+Which rooms there are, what is in them, where seals, traps and records lie, the shape of the tombs and which side things are on: by
 the seed. `templeplan <seed> [--json | --count n]` draws a plan or proves n of them finishable (walks each one, opening only what its keys
 allow); ctest runs 1500.
 
@@ -27,9 +33,9 @@ allow); ctest runs 1500.
 |---|---|
 | The plan | `TempleGen.cpp`: `templePlanText(seed)`, the same JSON a ship's plan is. `templePlanSound` proves it |
 | The map | `ShipDeck.cpp` with the rules `TempleDeckRules` (`data/defs/Rules`), tile `templeDeckTile` |
-| Guards, loot, records | five `PlaceKinds` (TempleHall, -Wings, -Tombs, -Eye, -White), one Site each; the later ones stand behind a gate (`behind`) and nobody of them is there before it opens |
+| Guards, records | five `PlaceKinds` (TempleHall, -Wings, -Tombs, -Eye, -White), one Site each; the later ones stand behind a gate (`behind`) and nobody of them is there before it opens |
 | Seals, gates, cradle, doors | `data/defs/Things/Sites.json`; `SiteUse`, `SiteGate` in `Sites.h`; event `SiteGateOpened` |
-| Story | `Story_OpenEye` in `data/defs/Quests/Story.json` (six steps), five `StoryLogs`, Tamsin's lines in `Personas.json` |
+| Story | `Story_OpenEye` in `data/defs/Quests/Story.json` (nine steps), five `StoryLogs`, Tamsin's lines in `Personas.json` |
 | Drawn by | `UGreatTempleSubsystem`: instanced pieces, 10 to 36 real lights by quality (0 to 5 with shadows), flames of the nearest 12 bowls through `UFireSubsystem`, gates on their way |
 | Models | `tools/temple` (see below), `assets/temple_kit.json`, art steps `temple-kit-models` and `temple-kit-art` |
 | Looking at it | Debug, travel: "Go into the great temple". Smoke test `temple` |
