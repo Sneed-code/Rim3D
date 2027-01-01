@@ -31,7 +31,7 @@ Hobday and the four hundred silver.
 She shows the seal. Hobday changes. He gets the other book out. He has used it twice in thirty years. He is not allowed to tell her who reads it, and tells her, by being kind.
 
 ## NAN (8 to 11)
-Nan offers her place in the queue if the player goes to the morgue in the Lido district and gets Col's release slip, because Nan can't leave the bench without losing it, and because she doesn't want to see him, and she'd sooner say the first than the second.
+Nan offers her place in the queue if the player goes to the morgue in the docks district and gets Col's release slip, because Nan can't leave the bench without losing it, and because she doesn't want to see him, and she'd sooner say the first than the second.
 
 ## MORGUE (9 to 12)
 Skeel. Col is in drawer 31. There is something missing from him. Skeel needs to be frightened or shamed into the slip and the thing, by a woman who just stands there. Ugly, funny, then suddenly sad.
@@ -57,16 +57,16 @@ She sees the face. She loses the sentence she was in. She sends the guards out, 
 Outside. {persona:ShipPersona} and, for the first line or two, Malpas giving things back. {persona:ShipPersona} has noticed what the Count would not say, and decides, kindly, not to say it either, only that she noticed.
 
 ## WARNING (2 to 3)
-A city guard (speaker: City Guard) finds armed strangers of the player's in the street. One clear chance to get them out of the city. Polite once.
+A city guard (speaker: City Guard) at the edge of the city sees that the player has armed company. Polite, once: bring them any closer and it will be taken as hostile, and the guard would have to start shooting people before lunch.
 
-## WAR (2 to 3)
-Registrar Hobday on a public address system, regretfully, as the city goes to war with the player.
+## SHOOTING (2 to 3)
+Registrar Hobday on the public address, regretfully, as the city guard opens fire on the player's party. This is a matter of public order, not a war. Citizens should step indoors. There is a form for damaged awnings.
 
 ## PEACE (3 to 4)
-Days later. Thekla Drummond by radio, calling it off on terms: come alone this time, you stupid cow. She has had to bury people over it.
+A day later. Thekla Drummond by radio. Her guards have stopped shooting. She isn't at war with anybody, she hasn't the budget. Come alone this time, you stupid cow.
 
 ## STEPS (one line each, `Tamsin n: words`, 1 or 2 sentences, her advice to the player for each stage)
-1 waiting to be called. 2 answer the radio. 3 travel to Thalassa alone. 4 find the petition hall in the Palatine, the big palace on the hill. 5 speak to the clerk. 6 choose a way in. 7 wait out the night. 8 speak to Nan Prosser. 9 go to the morgue in the Lido. 10 speak to the night attendant. 11 back to Nan. 12 let the guard search you. 13 speak to the Count. 14 answer her. 15 hear her out. 16 get out of the city before first light.
+1 waiting to be called. 2 answer the radio. 3 travel to Thalassa alone. 4 find the petition hall in the Palatine, the big palace on the hill. 5 speak to the clerk. 6 choose a way in. 7 wait out the night. 8 speak to Nan Prosser. 9 go to the morgue in the docks. 10 speak to the night attendant. 11 back to Nan. 12 let the guard search you. 13 speak to the Count. 14 answer her. 15 hear her out. 16 get out of the city before first light.
 
 ## TEXTS (one line each, `name: words`, narrator, a dry woman who says "you")
 start: 2 or 3 sentences that open the chapter: home from the temple, the records read, a seal at the bottom of every page that Tamsin half recognises.
