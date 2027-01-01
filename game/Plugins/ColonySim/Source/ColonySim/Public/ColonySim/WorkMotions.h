@@ -21,6 +21,12 @@ struct MotionTake {
     std::string name;      // /Game/Rim3D/Generated/Animations/<name>/A_<name>
     float seconds = 0.0f;
     bool loop = false;     // its last frame is its first: it may repeat without a seam
+    // When what it holds is at the mouth, seconds into the clip (tools/mocap/draws.py measures it): draws on a smoke, sips.
+    struct Draw {
+        float from = 0.0f;
+        float to = 0.0f;
+    };
+    std::vector<Draw> draws;
 };
 
 enum class MotionAnchor : uint8_t {
@@ -97,7 +103,12 @@ struct WorkMotion {
     // once in that many game seconds (being sick), each pawn at its own moment.
     std::vector<DefId> hediffs;
     float fromSeverity = 0.0f;
-    int every = 0;
+    int every = 0;                  // (for a job's motion too: a cough between two draws)
+    std::vector<std::string> uses;  // how the drug in hand is taken (Things `drug.use`, docs/design/smoking.md): "Smoke", "Sip"
+    int wall = -1;                  // 1 only with a wall right behind it to lean on, 0 only without one
+    float backM = 0.0f;             // its middle this far from that wall, metres at 1.80 m
+    std::string smokes;             // it breathes smoke after each draw: "joint", "pipe" or "bong" (Exhale.h); empty: none
+    std::vector<float> passes;      // of a pair: when the thing in hand goes to the other one, seconds into the clip
     bool older = false;             // no clip of its own: Unreal's older motions play on, but the pawn keeps its seat
     std::vector<int> variants;      // other motions that do as well: one is taken by pawn
 };
@@ -119,6 +130,9 @@ struct MotionAsk {
     bool low = false;
     bool tight = false;
     bool talking = false;
+    bool wall = false;      // a wall right behind it
+    std::string use;        // how the drug it is at is taken; empty for anything else
+    int64_t step = 0;       // the sim's step, for a motion with `every`
     uint32_t who = 0;       // picks among variants
 };
 
@@ -135,6 +149,10 @@ struct COLONY_API MotionBook {
     const WorkMotion* solo(const MotionAsk& ask) const;
     // The motion for a state (WorkMotion::when), or null.
     const WorkMotion* during(const char* when) const;
+    // Whether `who` is in its moment of a motion played only once in `every` game seconds (always, for one without).
+    bool momentOf(const WorkMotion& motion, uint32_t who, int64_t step) const;
+    // Which of a pair has the thing in hand at `sync` real seconds: it changes hands at each of `passes`, loop after loop.
+    bool leadHolds(const WorkMotion& motion, float sync) const;
     // The one for two at a gathering's act, or null.
     const WorkMotion* pairAct(const std::string& act) const;
     // The two-person motion for a talk, or null. `at`: the seat, table or bed it is done on, if there is one; `onBed`: that is a

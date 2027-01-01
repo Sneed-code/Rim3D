@@ -997,6 +997,21 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setDeepResources(deepResources_.get());
     jobs_->setMedicine(medicine_.get());
     jobs_->setDrugs(drugs_.get());
+    jobs_->setRaining([this] { return weather_->deteriorationFactor() > 1.0f; });
+    jobs_->setShared([this](Entity pawn, Entity other, const std::string& use) {
+        const Def* rules = defs_->find("Rules", "DrugRules");
+        const std::string at = use == "Smoke" ? "leisure.sharedSmoke." : "leisure.sharedDrink.";
+        const std::string label = rules != nullptr ? rules->text((at + "label").c_str()) : std::string();
+        if (label.empty()) {
+            return;
+        }
+        const float offset = static_cast<float>(rules->number((at + "opinion").c_str(), 0.0));
+        const float days = static_cast<float>(rules->number((at + "days").c_str(), 1.0));
+        for (const Entity who : {pawn, other}) {
+            mood_->remember(who, use == "Smoke" ? "SharedSmoke" : "SharedDrink", time_.seconds);
+            social_->remember(who, who == pawn ? other : pawn, label, offset, days, 1);
+        }
+    });
     jobs_->setSurgery(surgery_.get());
     jobs_->setRoomStats(roomStats_.get());
     jobs_->setTalents(talents_.get());

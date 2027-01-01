@@ -122,7 +122,8 @@ void Sim::addMotions(Snapshot& out) const {
         v.motion = static_cast<int32_t>(out.motions.size());
         const WorkMotion* motion = motionBook_.find(motionView.def);
         // Of a pair only the one who leads holds the tool.
-        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty() && motionView.side != static_cast<uint8_t>(MotionSide::Partner);
+        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty() &&
+                       (motionView.side != static_cast<uint8_t>(MotionSide::Partner)) == motionBook_.leadHolds(*motion, motionView.sync);
         out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
@@ -465,6 +466,43 @@ void Sim::addMotions(Snapshot& out) const {
             continue;
         }
 
+        // Two who smoke side by side on their feet pass one between them (docs/design/smoking.md).
+        if (working && !played && v->posture != PawnPosture::Sit && jobs_->drugUse(job) == "Smoke") {
+            const WorkMotion* share = motionBook_.during("sharing a smoke");
+            const Entity mate = share != nullptr ? jobs_->smokesWith(entity) : kNoEntity;
+            ThingView* o = mate != kNoEntity && looksOf(mate) != nullptr ? viewOf(mate) : nullptr;
+            if (o != nullptr && o->motion < 0 && motionFree(*o) && o->posture != PawnPosture::Sit && !reg.all_of<PlayerControl>(mate)) {
+                ThingView& lead = v->id < o->id ? *v : *o;  // the same one leads whoever is asked first
+                ThingView& partner = v->id < o->id ? *o : *v;
+                const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f / motionBook_.bodyHeightM;
+                const PairPlace place =
+                    placePair(*share, lead.x, lead.y, partner.x, partner.y, height, kMotionPairStep, motionGirth(looksOf(lead.id), looksOf(partner.id)));
+                if (place.ok) {
+                    MotionView a;
+                    a.def = share->def;
+                    a.with = partner.id;
+                    a.side = static_cast<uint8_t>(MotionSide::Lead);
+                    a.placed = true;
+                    a.x = place.leadX;
+                    a.y = place.leadY;
+                    a.faceX = place.leadFaceX;
+                    a.faceY = place.leadFaceY;
+                    const int64_t since = time_.seconds - std::max(reg.get<Worker>(lead.id).job.startedAt, reg.get<Worker>(partner.id).job.startedAt);
+                    a.sync = static_cast<float>(std::max<int64_t>(0, since)) / static_cast<float>(kStepsPerRealSecondAt1x);
+                    MotionView b = a;
+                    b.with = lead.id;
+                    b.side = static_cast<uint8_t>(MotionSide::Partner);
+                    b.x = place.partnerX;
+                    b.y = place.partnerY;
+                    b.faceX = place.partnerFaceX;
+                    b.faceY = place.partnerFaceY;
+                    add(lead, a);
+                    add(partner, b);
+                    continue;
+                }
+            }
+        }
+
         // Two who are together, side by side on one couch: close, facing the way it does.
         if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity) {
             const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
@@ -567,12 +605,8 @@ void Sim::addMotions(Snapshot& out) const {
                 if (w.hediffs.empty() || w.main < 0 || motionSeverity(*health_, entity, w.hediffs) < std::max(0.001f, w.fromSeverity)) {
                     continue;
                 }
-                if (w.every > 0) {
-                    const int64_t at = (time_.steps + static_cast<int64_t>((static_cast<uint32_t>(entity) * 2654435761u) >> 12)) % w.every;
-                    const float seconds = motionBook_.takes[static_cast<size_t>(w.main)].seconds / w.rate;
-                    if (at >= static_cast<int64_t>(seconds * static_cast<float>(kStepsPerRealSecondAt1x))) {
-                        continue;
-                    }
+                if (!motionBook_.momentOf(w, static_cast<uint32_t>(entity), time_.steps)) {
+                    continue;
                 }
                 ill = &w;
                 break;
@@ -598,6 +632,8 @@ void Sim::addMotions(Snapshot& out) const {
         ask.high = v->workHigh;
         ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;
         ask.who = static_cast<uint32_t>(entity);
+        ask.step = time_.steps;
+        ask.use = working ? jobs_->drugUse(job) : std::string();
         const GatherPlace* party = working && job.type == JobType::Party ? gatherings_->placeOf(entity) : nullptr;
         if (const TownChore* chore = working && job.type == JobType::TownChore ? townLife_->chore(job) : nullptr) {
             ask.act = chore->act;
@@ -662,6 +698,9 @@ void Sim::addMotions(Snapshot& out) const {
         } else if (underDef != nullptr && underDef->flag("building.isSittable")) {
             // On the seat: over the middle of its cell across, its back to the backrest. A stool is sat on facing the table.
             ask.seated = true;
+            if (!ask.use.empty()) {
+                ask.at = defOf(under);  // what it sits back in, not what it holds
+            }
             float lx = 0.0f;
             float ly = 0.0f;
             const CellRect rect = underAt->rect();
@@ -724,6 +763,11 @@ void Sim::addMotions(Snapshot& out) const {
                 m.seatM = map_.waterSurface(water) - feet;
             }
             motionFace(m, tx - v->x, ty - v->y);
+            if (const Dir8Step back = !ask.use.empty() ? jobs_->wallBehind(here) : Dir8Step{0, 0}; back.dx != 0 || back.dy != 0) {
+                ask.wall = true;  // its back to it, smoking or not
+                m.faceX = static_cast<float>(-back.dx);
+                m.faceY = static_cast<float>(-back.dy);
+            }
             if (party != nullptr) {
                 m.faceX = party->faceX;
                 m.faceY = party->faceY;
@@ -759,6 +803,12 @@ void Sim::addMotions(Snapshot& out) const {
                 }
                 m.x += m.faceX * go;
                 m.y += m.faceY * go;
+            }
+            if (motion->wall == 1 && m.placed) {
+                // The back against it: the wall's face is the cell's edge.
+                const float off = motion->backM * bodyHeightM(entity) / motionBook_.bodyHeightM;
+                m.x = m.faceX != 0.0f ? static_cast<float>(here.x) + (m.faceX > 0.0f ? off : 1.0f - off) : m.x;
+                m.y = m.faceY != 0.0f ? static_cast<float>(here.y) + (m.faceY > 0.0f ? off : 1.0f - off) : m.y;
             }
         } else if (!m.placed || (m.faceX == 0.0f && m.faceY == 0.0f)) {
             continue;

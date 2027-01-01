@@ -28,6 +28,7 @@ namespace colony {
 
 struct Position;
 
+struct Dir8Step;
 class GlideSystem;
 struct Footprint;
 class GlideWay;
@@ -407,6 +408,16 @@ public:
     // A player order: go and take this drug (an Ingest job; docs/design/drugs.md). Refused for a pawn the player controls.
     bool orderTakeDrug(Entity pawn, Entity thing, std::string& error);
     void setDrugs(DrugSystem* drugs) { drugs_ = drugs; }
+    // Smoking and drinking together (docs/design/smoking.md). How the drug in this job's hand is taken (Things `drug.use`),
+    // while it is taken; empty for food and every other job.
+    const std::string& drugUse(const Job& job) const;
+    // The wall right behind somebody who stands on this cell, as the step to it; 0, 0 for none.
+    Dir8Step wallBehind(CellPos cell) const;
+    // Who smokes on the next cell, on their feet and with this one; none when there is nobody (each has one mate at most).
+    Entity smokesWith(Entity pawn) const;
+    void setRaining(std::function<bool()> raining) { raining_ = std::move(raining); }
+    // Called when a pawn has finished a smoke or a drink with others close by who have one too.
+    void setShared(std::function<void(Entity, Entity, const std::string&)> shared) { shared_ = std::move(shared); }
     // Hands-on work (HandsOnCommand, docs/design/handson.md). What the controlled pawn would do with
     // its hands on this blueprint, frame or item (`thing`), else on the rock or plant in `cell`.
     HandsOnPlan planHandsOn(Entity pawn, Entity thing, CellPos cell) const;
@@ -1320,6 +1331,8 @@ private:
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
     std::function<bool(CellPos)> gale_;
+    std::function<bool()> raining_;
+    std::function<void(Entity, Entity, const std::string&)> shared_;
     std::function<bool(CellPos, bool)> galeShelter_;
     std::function<bool(const Position&)> dangerNear_;
     std::function<bool(Entity)> cutOff_;
@@ -1417,6 +1430,26 @@ private:
     std::vector<float> nutrition_;
     std::vector<uint16_t> maxIngest_;
     std::vector<float> ingestSeconds_;
+    std::vector<std::string> drugUse_;  // per def id: `drug.use`
+    struct LeisureRules {  // DrugRules (docs/design/smoking.md)
+        int spotRadius = 12;
+        float farAway = 1.0f;
+        float company = 9.0f;
+        float companyM = 2.9f;
+        float chair = 4.0f;
+        float drinkChair = 9.0f;
+        float wall = 3.0f;
+        float openAir = 5.0f;
+        float rain = 12.0f;
+        float coldC = -5.0f;
+        float cold = 9.0f;
+        float whereOthersSleep = 12.0f;
+        float whim = 2.5f;
+    } leisure_;
+    void loadLeisure();
+    void sharedLeisure(Entity pawn, const std::string& use);
+    // Where it has its smoke, drink or cup of tea: out.cell, and out.chair if on a seat. False: right where it lies.
+    bool leisureSpot(Entity pawn, CellPos item, const std::string& use, Job& out) const;
     std::vector<uint8_t> isBed_;
     std::vector<uint8_t> isMedical_;  // per def id: a bed with `building.medical`
     std::vector<uint8_t> isTable_;

@@ -2,6 +2,7 @@
 // (docs/design/mocap-clips.md "In the game").
 #include "ColonySim/WorkMotions.h"
 
+#include "ColonySim/Clock.h"
 #include "ColonySim/Water.h"
 
 #include <algorithm>
@@ -98,6 +99,9 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         take.name = def.defName();
         take.seconds = static_cast<float>(def.number("seconds", 0.0));
         take.loop = def.flag("loop");
+        for (size_t i = 0; i + 1 < def.count("draws"); i += 2) {
+            take.draws.push_back(MotionTake::Draw{static_cast<float>(def.numberAt("draws", i, 0.0)), static_cast<float>(def.numberAt("draws", i + 1, 0.0))});
+        }
         if (take.seconds > 0.0f) {
             book.takes.push_back(std::move(take));
         }
@@ -159,6 +163,15 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.fromSeverity = static_cast<float>(def.number("fromSeverity", 0.0));
         m.every = static_cast<int>(def.integer("every", 0));
         m.when = def.text("when");
+        for (size_t i = 0; i < def.count("uses"); ++i) {
+            m.uses.push_back(def.textAt("uses", i));
+        }
+        m.wall = motionTri(def, "wall");
+        m.backM = static_cast<float>(def.number("backM", 0.0));
+        m.smokes = def.text("smokes");
+        for (size_t i = 0; i < def.count("passes"); ++i) {
+            m.passes.push_back(static_cast<float>(def.numberAt("passes", i, 0.0)));
+        }
         // A list that names nothing this game has must not turn into "any".
         if ((m.at.empty() && def.count("at") > 0) || (m.activities.empty() && def.count("activities") > 0) ||
             (m.talks.empty() && def.count("talks") > 0) || (m.breaks.empty() && def.count("breaks") > 0) ||
@@ -241,7 +254,13 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         }
         if (!motionHas(m.at, ask.at) || !motionHas(m.talks, ask.talk) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
-            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking)) {
+            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking) || !motionIs(m.wall, ask.wall)) {
+            continue;
+        }
+        if (!m.uses.empty() && std::find(m.uses.begin(), m.uses.end(), ask.use) == m.uses.end()) {
+            continue;
+        }
+        if (!momentOf(m, ask.who, ask.step)) {
             continue;
         }
         if (!m.variants.empty()) {
@@ -251,6 +270,29 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         return &m;
     }
     return nullptr;
+}
+
+bool MotionBook::momentOf(const WorkMotion& motion, uint32_t who, int64_t step) const {
+    if (motion.every <= 0 || motion.main < 0) {
+        return true;
+    }
+    const int64_t at = (step + static_cast<int64_t>((who * 2654435761u) >> 12)) % motion.every;
+    const float seconds = takes[static_cast<size_t>(motion.main)].seconds / motion.rate;
+    return at < static_cast<int64_t>(seconds * static_cast<float>(kStepsPerRealSecondAt1x));
+}
+
+bool MotionBook::leadHolds(const WorkMotion& motion, float sync) const {
+    if (motion.passes.empty() || motion.main < 0) {
+        return true;
+    }
+    const float length = std::max(0.1f, takes[static_cast<size_t>(motion.main)].seconds);
+    const float t = std::max(0.0f, sync) * motion.rate;
+    const int loops = static_cast<int>(t / length);
+    size_t gone = static_cast<size_t>(loops) * motion.passes.size();
+    for (const float pass : motion.passes) {
+        gone += t - static_cast<float>(loops) * length >= pass ? 1 : 0;
+    }
+    return gone % 2 == 0;
 }
 
 const WorkMotion* MotionBook::during(const char* when) const {

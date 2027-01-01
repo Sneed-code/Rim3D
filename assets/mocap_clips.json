@@ -1396,6 +1396,17 @@
      "to": 12.8
     }
    ]
+  },
+  {
+   "video": "cmu_80_28",
+   "name": "SmokeDraw",
+   "pieces": [
+    {
+     "name": "SmokeDraw",
+     "from": 12.1,
+     "to": 18.1
+    }
+   ]
   }
  ]
 }

@@ -1933,6 +1933,20 @@
       "loop": false,
       "comment": "Video mocap (grok_165_scream_cower, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ScreamCower/ScreamCower.fbx"
+    },
+    {
+      "name": "SmokeStandB",
+      "fbx": "game/Saved/Mocap/SmokeStandB/SmokeStandB.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_28, 19.9 s): smokes with the right hand, a sip from the left in between.",
+      "source": "project files Mocap/clean/SmokeStandB/SmokeStandB.fbx"
+    },
+    {
+      "name": "SmokeEasy",
+      "fbx": "game/Saved/Mocap/SmokeEasy/SmokeEasy.fbx",
+      "loop": true,
+      "comment": "A draw on a smoke, standing; then the arm held out at ease for a while. Cut by tools/mocap/game_prep.py from SmokeDraw 0.5-4.2 s, SmokeDraw 4.2-3.5 s backwards.",
+      "source": "project files Mocap/clean/SmokeEasy/SmokeEasy.fbx"
     }
   ],
   "sets": [

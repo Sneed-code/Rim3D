@@ -53,6 +53,8 @@ CLIPS = {
                     "comment": "One overhand stroke with a step, right hand, over and over."},
     "CaneStrokes": {"parts": [("CaneStroke", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
                     "comment": "One sideways stroke with the right hand, over and over."},
+    "SmokeEasy": {"parts": [("SmokeDraw", 0.5, 4.2, False), ("SmokeDraw", 4.2, 3.5, True, 5)], "origin": "start", "loop": True, "close": True,
+                    "comment": "A draw on a smoke, standing; then the arm held out at ease for a while."},
     "PairCuddleB": {"parts": [("PairCuddlePartner", 0.0, None, False)], "own": True, "pair": "PairCuddle", "loop": True},
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
@@ -301,7 +303,10 @@ def register(out):
         length = report["clips"].get(name, {}).get("seconds") or seconds.get(name) or takes.get(name, {}).get("seconds")
         if not length:
             raise SystemExit(f"{name}: its length is not known (MOCAP_SECONDS)")
-        lines.append(json.dumps({"defName": name, "seconds": round(length, 3), "loop": bool(rows[name].get("loop"))}))
+        row = {"defName": name, "seconds": round(length, 3), "loop": bool(rows[name].get("loop"))}
+        if takes.get(name, {}).get("draws"):
+            row["draws"] = takes[name]["draws"]  # tools/mocap/draws.py
+        lines.append(json.dumps(row))
     takes_path.parent.mkdir(parents=True, exist_ok=True)
     takes_path.write_text("[\n  " + ",\n  ".join(lines) + "\n]\n", encoding="utf-8")
     print(len(report["clips"]), "prepared clips registered,", len(lines), "takes")
