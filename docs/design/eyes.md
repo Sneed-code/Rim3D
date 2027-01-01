@@ -93,3 +93,6 @@ Random people have a colour of their own by where they are from (`CreatorEthnici
 warmer or cooler, clearer or greyer (`CreatorIrisShade`, from their skin and hair, so nobody else changes), and with MetaHuman's eyes a ring of their own. A picked colour stays exact. A person without one keeps the base's: green for the woman, brown for the man, in the
 lifelike eye too. Smoke `newgame`, phases `newgame_eyecolour_*`: fails when 200 random people have fewer than 60 shades or no blue, brown or green, or when a picked colour does not reach the eye drawn: lifelike, the one
 before it or MetaHuman's, near and far.
+
+**Grey or white irises from the side** (seen in Unreal 2026-12-31): `r.SSS.Checkerboard 0` did it, for every eye with a scattering white. It stays 1; the
+`newgame_eyecolour_*` phases fail on anything else. **The white** follows the skin: darker and warmer on deep skin, where one fixed white glows.

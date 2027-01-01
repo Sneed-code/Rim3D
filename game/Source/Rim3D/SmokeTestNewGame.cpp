@@ -1253,6 +1253,11 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			{
 				Fail(FString::Printf(TEXT("%s: no eyes found"), *PhaseName));
 			}
+			const IConsoleVariable* Scatter = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SSS.Checkerboard"));
+			if (Scatter && Scatter->GetInt() != 1)
+			{
+				Fail(FString::Printf(TEXT("%s: r.SSS.Checkerboard is %d; anything but 1 turns irises grey from the side (docs/design/eyes.md)"), *PhaseName, Scatter->GetInt()));
+			}
 			SetLifelikeCloseOn(true);
 			if (IConsoleVariable* Lively = IConsoleManager::Get().FindConsoleVariable(TEXT("Pawns.SkinLively")))
 			{

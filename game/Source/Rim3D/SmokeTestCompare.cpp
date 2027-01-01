@@ -147,7 +147,7 @@ namespace
 			TEXT("r.AntiAliasingMethod 4"), TEXT("r.DynamicGlobalIlluminationMethod 1"), TEXT("r.ReflectionMethod 1"),
 			TEXT("r.Lumen.Reflections.HierarchicalScreenTraces 1"), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 8"),
 			TEXT("r.Lumen.Reflections.DownsampleFactor 1"), TEXT("r.Lumen.TraceMeshSDFs 1"), TEXT("r.Shadow.Virtual.Enable 1"),
-			TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional 16"), TEXT("r.SSS.Quality 1"), TEXT("r.SSS.HalfRes 0"), TEXT("r.SSS.Checkerboard 0"),
+			TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional 16"), TEXT("r.SSS.Quality 1"), TEXT("r.SSS.HalfRes 0"), TEXT("r.SSS.Checkerboard 1"),
 			TEXT("r.ContactShadows 1"), TEXT("Pawns.FullDetail 20")})
 		{
 			PC->ConsoleCommand(Command);

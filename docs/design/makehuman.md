@@ -289,8 +289,8 @@ repeat doesn't show, and cavities from the pores' slopes that dim the specular (
 colour a little (`CavityColour` 0.12), as the MetaHumans' cavity map does. Scanned skin (MetaHuman's scanned body
 textures in `MetaHumanCharacter/Content/Optional/BodyTextures` projected onto MakeHuman's layout) is its own task.
 The limit is the source: MakeHuman's skins are painted 2K textures, not scans, so pores, fine veins, freckles and real
-colour variation are faked. Quick wins added now: subsurface scattering at full resolution and quality (no half-res or
-checkerboard: `r.SSS.*` in DefaultEngine.ini); per person a sheen that follows the skin tone (deeper skin gets a stronger,
+colour variation are faked. Quick wins added now: subsurface scattering at full resolution and quality (no half-res; checkerboard
+back on since 2027-01-01, or irises turn grey, `eyes.md`: `r.SSS.*` in DefaultEngine.ini); per person a sheen that follows the skin tone (deeper skin gets a stronger,
 tighter specular, as melanin-rich skin has), its own oiliness, and older skin shows its pores more (`MicroStrength`).
 The big step would be scanned skin: project a free photoscanned head and body's colour, normal and specular maps onto
 MakeHuman's texture layout in Blender (a few sittings), with separate textures per skin tone, plus a cavity map and
