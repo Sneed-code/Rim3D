@@ -11,8 +11,9 @@ city"), `city-rooms.md` ("Rooms of the story"), `factions.md`. Built and tested 
   in `data/city/districts.json`. Every other room of the city stays where it was.
 - **Unreal**: `QuestPanelSubsystem` (the question with its answers, walking and in the overseer's window; the marker works on the city's maps), `HandsOnSubsystem` (F at the story's people),
   `ProtagonistPawn` (the wheel goes through the answers).
-- **Holds** the named travel points (3nrc2z) and the scenes that film themselves with the looks between people (k8bd1r, buo47y); their notes name their own smokes.
-- **To do when they are there**: temple (checkpoint on the steps that have `checkpoint`), party (`withCompany` in `StoryCity.cpp` should ask who goes with the player).
-- **No art steps and no PC files.** The morgue's drawers are metal lockers for now.
+- **Holds** the named travel points (3nrc2z), the scenes that film themselves with the looks between people (k8bd1r, buo47y), the temple's new ending with the
+  checkpoints (fkwbfi) and the player's party (gd0lpy), on `mks6fz-next` bbaf45282. Taking this branch takes all of them; their notes name their own smokes and art steps.
+- **With them**: checkpoints before the answer to the registrar and before the Count; fast travel to the city warns only when somebody of the party would come along.
+- **No art steps and no PC files of its own** (the temple's: `spell-art` again). The morgue's drawers are metal lockers for now.
 - **Smokes**: quests, scenes, handson, devtravel. By hand: walk into the petition hall in the Palatine, pick an answer with the wheel, look at the Count behind her desk and at the morgue.
 - The next chapter: the *Courtesy* takes on ice at Kyrene; the Count reports at first light. Which way was taken and what the Count was told stay in the save.

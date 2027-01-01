@@ -28,8 +28,8 @@ station at Thalassa and other landmarks"; towns and special locations too; first
   rename an `id`, saves hold it. `FastTravelTests` stamps all ten districts and checks every one of them.
 - **The colony:** beside the character's own bed, in the same room, on the bed's floor; without a bed the free cell nearest the middle of the Home area.
 - **The party** arrives round the character on clear cells one can walk to from it (`freeSpotsRound`): on one map at once (`gatherParty`), on another a step later, as through a door (`SimParty.cpp`).
-- **A warning first:** `Sim::fastTravelWarning(point)` may return a text; the Travel panel shows it with "Go anyway" and "Stay". Empty until main quest chapter seven
-  fills it (coming to Thalassa with a party). The command itself doesn't ask: the panel does.
+- **A warning first:** `Sim::fastTravelWarning(point)` may return a text; the Travel panel shows it with "Go anyway" and "Stay". Main quest
+  chapter seven uses it: going to Thalassa with somebody of the party ([story.md](story.md) "In the city"). The command itself doesn't ask: the panel does.
 - **Refused**, with the reason in words: an alert enemy within 60 m or aiming at you; within 10 real seconds of your last blow,
   shot or wound; downed, burning, in a mental break; on the road in a caravan; carrying somebody; in a machine in the air.
   An enemy far off on the same map doesn't stop you, so you can go home to a colony that is under attack, and leave one.
