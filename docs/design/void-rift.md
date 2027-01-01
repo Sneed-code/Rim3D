@@ -20,7 +20,7 @@ What comes out fights for the side that opened it, so a caster of ours would get
 - No room (rock, walls, water within the hole): no rift, and `why` says so.
 - Others wade through the vapour at 70% of their pace. Walls keep it out, doors that stand open let it in.
 - One that is killed before its body is over the edge falls back in and leaves nothing. That is the way to fight it: shoot the hands.
-- `light` [r, g, b] is the colour that shines out of it and tints the vapour: violet for the void, amber for the insects.
+- `light` [r, g, b] is the colour that shines out of it and tints the vapour: violet for the void, amber (ochre dust) for the insects.
 - It is saved and loaded at any moment, also with somebody half way out.
 
 ## Climbing out (`ClimbOut.h`)

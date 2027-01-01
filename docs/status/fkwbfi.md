@@ -46,3 +46,7 @@ On `mks6fz-next` (27caec79a). sneed's words of that evening; what was built is i
   (its last phase is new), `spells` (rift), `saves`, `protagonist`, `quests`.
 - Look at: the fade over the HUD, the amber holes on the white floor, the two lines under YOU DIED, a hitch when a checkpoint is saved in a big colony.
 - No new PC files. Never compiled in Unreal.
+- Tests in the cloud (2027-01-01, on that commit): all 4,195 unit tests, 50 of 50 other ctest runs, 558 tool tests (`test_voices` not run: no scipy here), `uecheck`, `simcheck`,
+  `check_lessons`, `check_defs`, the look shaders compile. Not run: the online check (Windows). It merges with `mks6fz-next` bbaf45282 without a clash; not built together.
+- The party system (gd0lpy) brings the party along on its own whenever the main character changes maps. The way home moves everybody in one go before that looks, so
+  nobody is left for it; run `TempleTests` once both are in.
