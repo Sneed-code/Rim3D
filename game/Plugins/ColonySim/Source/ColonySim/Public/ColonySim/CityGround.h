@@ -50,8 +50,23 @@ struct CityRules {
     int people = 60;      // living pawns; they go from one crowd place to the next
     std::vector<std::string> workAt;    // pieces of a pre-made building somebody of the city works at, on the side one uses,
     std::vector<std::string> workBehind;  // and those one stands behind: counters
+    // What its people are (docs/design/city-districts.md "Who lives here").
+    struct Races {
+        struct Share {
+            std::string lineage;
+            float weight = 1.0f;
+        };
+        float human = 1.0f;         // the share of plain humans in this district
+        std::vector<Share> others;  // everybody else's race, by weight
+    };
     static CityRules read(const DefDatabase& defs);
 };
+
+// Who lives in the district round `scene`: every Lineages def that isn't the plain human is among the others unless the rules say no.
+// Without the rule everybody is human.
+COLONY_API CityRules::Races cityRaces(const DefDatabase& defs, const std::string& scene);
+// One of them, by a drawn number: a Lineages defName.
+COLONY_API const std::string& cityRace(const CityRules::Races& races, uint64_t roll);
 
 // The world tile of the city: the best-fitting town (on the coast, in the right biome, of the right faction, flat), the
 // first of equals; -1 when there is no city. The same world always gives the same tile.

@@ -268,6 +268,34 @@ Thalassa. Fringe tiles use the town planner with a "homestead" template, as in t
 | The Furnace | pipe racks, chain-link, steam, chimneys, pylons, tank farms, trucks | shift workers |
 | Drowned Coast | boardwalks, boats, nets, rafts, stilt shacks, half-sunk cars, lanterns, flooded lobbies | the poor, smugglers |
 
+## Who lives here
+
+sneed 2027-01-01: Thalassa is mostly human, and the other races live there too. One rule, `races` in `data/defs/Rules/CityRules.json`, read by `cityRaces` and
+`cityRace` (`CityGround.cpp`) and used wherever somebody of the city is made (`TradeSystem::readTownKind`): the street crowd, those who work and live in the rooms,
+the garrison, its recruits, the pit's fighters, the market's guards and the people for sale.
+
+| District | Human | Seen more often there |
+|---|---|---|
+| Palatine | 92 % | |
+| Highgarden | 88 % | |
+| Greenbelt | 84 % | wolf-kin, Frostkin |
+| Crown Centre | 80 % | |
+| The square with the Night Market (`harbourside`) | 74 % | fox-kin, cat-strain |
+| The Stacks | 74 % | Ashborn, Delvers |
+| The Furnace | 72 % | Impids, Delvers, Ashborn |
+| The Lanterns | 72 % | drow, cat-strain |
+| Drowned Coast | 70 % | lizard-kin, Serpentrix |
+| The docks | 66 % | Orcoids, wolf-kin |
+
+- All ten together: about 77 % human. Each person is drawn by themselves, so a visit can be a few percent off.
+- **Another race needs nothing here.** Every Lineages def that isn't the plain human is among the others with weight 1. `weights` changes one everywhere (0 keeps it
+  out), `moreByDistrict` multiplies it in one district. Winged people are rarer; a harpy is the rarest, since her people live in nests.
+- **Who keeps their own:** a pawn kind or a town's faction with a `lineage`, and everybody the story names. The Concord's visitors, traders and troops elsewhere
+  stay human. The children are scenery and plain humans.
+- **Bodies:** a race is the pawn's own body with a shape on it, so its clothes, armour, seats and beds are the ones everybody has (races.md, kin.md). Hips are laid on a
+  seat by the person's own height. Most of these people draw one skinned piece more than a human (ears, tail, horns or wings).
+- People of the city in an older save keep the race they had; new ones follow the rule.
+
 ## Concept art (ChatGPT in sneed's Chrome)
 
 Made 20 December: pictures 1, 2 and 4 below plus layout B's, side by side in `city-layout-b.md` (chat "THALASSA

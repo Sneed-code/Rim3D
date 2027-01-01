@@ -6,6 +6,7 @@
 #include "ColonySim/CityVenues.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/World.h"
@@ -23,6 +24,7 @@ namespace colony {
 
 namespace {
 
+const std::string kCityHuman = "Baseline";  // the Lineages def of plain humans
 constexpr double kCityGroundDeg = 57.29577951308232;
 
 bool cityGroundRead(const std::string& path, std::string& text) {
@@ -536,6 +538,43 @@ CityRules CityRules::read(const DefDatabase& defs) {
         r.districts.push_back(std::move(d));
     }
     return r;
+}
+
+CityRules::Races cityRaces(const DefDatabase& defs, const std::string& scene) {
+    CityRules::Races r;
+    const Def* rules = defs.find("Rules", "CityRules");
+    if (rules == nullptr || !rules->has("races")) {
+        return r;
+    }
+    const auto own = [&](const std::string& path, double fallback) { return rules->number(path.c_str(), fallback); };
+    r.human = std::clamp(static_cast<float>(own("races.humanByDistrict." + scene, own("races.human", 1.0))), 0.0f, 1.0f);
+    for (const DefId id : defs.idsOfKind("Lineages")) {
+        const std::string& name = defs.get(id).defName();
+        const double weight = name == kCityHuman ? 0.0 : own("races.weights." + name, 1.0) * own("races.moreByDistrict." + scene + "." + name, 1.0);
+        if (weight > 0.0) {
+            r.others.push_back({name, static_cast<float>(weight)});
+        }
+    }
+    return r;
+}
+
+const std::string& cityRace(const CityRules::Races& races, uint64_t roll) {
+    Rng rng(roll, 23);
+    if (rng.unit() < races.human || races.others.empty()) {
+        return kCityHuman;
+    }
+    float left = 0.0f;
+    for (const CityRules::Races::Share& s : races.others) {
+        left += s.weight;
+    }
+    left *= rng.unit();
+    for (const CityRules::Races::Share& s : races.others) {
+        left -= s.weight;
+        if (left < 0.0f) {
+            return s.lineage;
+        }
+    }
+    return races.others.back().lineage;
 }
 
 int cityTile(const World& world, const DefDatabase& defs) {

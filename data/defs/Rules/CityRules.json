@@ -19,6 +19,20 @@
   },
   "mapSize": 1000,
   "people": 60,
+  "races": {
+   "human": 0.78,
+   "humanByDistrict": {"harbourside": 0.74, "crown_centre": 0.8, "stacks": 0.74, "palatine": 0.92, "furnace": 0.72, "highgarden": 0.88, "drowned_coast": 0.7, "docks": 0.66, "greenbelt": 0.84, "lanterns": 0.72},
+   "weights": {"Harpy": 0.25, "Serpentrix": 0.6, "Buteos": 0.6},
+   "moreByDistrict": {
+    "docks": {"Orcoid": 4, "WolfKin": 2},
+    "furnace": {"Emberkin": 4, "Delver": 2, "Ashborn": 2},
+    "drowned_coast": {"LizardKin": 4, "Serpentrix": 2},
+    "stacks": {"Ashborn": 2, "Delver": 2},
+    "harbourside": {"FoxKin": 2, "CatStrain": 2},
+    "lanterns": {"Drow": 3, "CatStrain": 2},
+    "greenbelt": {"WolfKin": 2, "Frostkin": 2}
+   }
+  },
   "railHighM": 9.0,
   "railOverM": 7.5,
   "railSlope": 0.04,
@@ -26,7 +40,7 @@
   "roadM": 9.0,
   "workAt": ["DeskComputer", "DrugLab", "FT_H_ScanDesk", "FT_A_MendBench"],
   "workBehind": ["FT_H_NurseDesk"],
-  "ours": ["workAt", "workBehind", "scene", "name", "faction", "biomes", "mapSize", "people", "districts", "railHighM", "railOverM", "railSlope", "highwayM", "roadM"],
-  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns. `railHighM` and the rest: the world's railway goes over the city on a viaduct, its roads come in over the sides. `districts` are the city's other tiles: scene, name, and how many tiles east and south of the city's own they lie. `workAt` and `workBehind`: the pieces of a pre-made building in the city (its hospital, its hangar) that have somebody at work, on the side one uses or behind them."
+  "ours": ["races", "workAt", "workBehind", "scene", "name", "faction", "biomes", "mapSize", "people", "districts", "railHighM", "railOverM", "railSlope", "highwayM", "roadM"],
+  "notes": "`races`: what the city's people are (docs/design/city-districts.md \"Who lives here\"). `human` is the share of plain humans, `humanByDistrict` a scene's own. Everybody else is of one of the other Lineages, all of them alike, a new one too, unless `weights` says how much one counts (0: none here) and `moreByDistrict` how many times as often a district has it. One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns. `railHighM` and the rest: the world's railway goes over the city on a viaduct, its roads come in over the sides. `districts` are the city's other tiles: scene, name, and how many tiles east and south of the city's own they lie. `workAt` and `workBehind`: the pieces of a pre-made building in the city (its hospital, its hangar) that have somebody at work, on the side one uses or behind them."
  }
 ]

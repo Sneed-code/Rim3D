@@ -125,6 +125,7 @@ REFERENCES = [
     ("NewcomerTales", "voice", "SoundCues"),
     ("Rules", "hosts[]", "Factions"),
     ("Rules", "races[].lineage", "Lineages"),
+    ("Rules", "races.weights{}", "Lineages"),
     ("Rules", "races[].kinds[]", "PawnKinds"),
     ("Rules", "races[].strong[]", "PawnKinds"),
     ("Quests", "rewards[].thing", "Things"),
@@ -446,6 +447,24 @@ def check_research_unlocks(defs_by_kind):
     for kind, name, project in sorted(listed):
         if project in projects and project not in gate_of(defs_by_kind.get(kind, {}), name):
             problems.append(f"{projects[project][0]}: Research '{project}' unlocks {kind} '{name}' but its researchPrerequisite does not name it")
+    return problems
+
+
+def check_city_races(defs_by_kind):
+    """The city's people (CityRules `races`, docs/design/city-districts.md "Who lives here"): districts and races there are."""
+    problems = []
+    lineages = defs_by_kind.get("Lineages", {})
+    for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
+        races = entry.get("races")
+        if not isinstance(races, dict):
+            continue
+        scenes = {entry.get("scene"), *entry.get("districts", {})}
+        for field in ("humanByDistrict", "moreByDistrict"):
+            for scene in sorted(set(races.get(field, {})) - scenes):
+                problems.append(f"{file}: Rules '{name}' races.{field} names unknown district '{scene}'")
+        for scene, more in races.get("moreByDistrict", {}).items():
+            for race in sorted(set(more) - set(lineages)):
+                problems.append(f"{file}: Rules '{name}' races.moreByDistrict.{scene} names unknown Lineages def '{race}'")
     return problems
 
 
@@ -1015,6 +1034,7 @@ def main() -> int:
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
         problems.extend(check_first_person(defs_by_kind))
+        problems.extend(check_city_races(defs_by_kind))
         problems.extend(check_garment_cuts(defs_by_kind))
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:

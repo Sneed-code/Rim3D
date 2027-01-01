@@ -839,6 +839,16 @@ bool TradeSystem::readKind(const std::string& kindName, KindInfo& out, std::stri
     return true;
 }
 
+bool TradeSystem::readTownKind(const std::string& faction, const std::string& kindName, KindInfo& out, std::string& error) const {
+    if (!readKind(kindName, out, error)) {
+        return false;
+    }
+    if (townRace_ && out.race == "Human" && out.lineage.empty() && troopLineage(defs_, faction, out.def).empty()) {
+        out.lineage = townRace_((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+    }
+    return true;
+}
+
 bool TradeSystem::nearestFree(float x, float y, CellPos from, int radius, CellPos& out) const {
     const CellPos c0{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
     Regions& regions = map_.regions();
@@ -1522,7 +1532,7 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
         KindInfo info;
-        if (!readKind(m.first, info, error)) {
+        if (!readTownKind(faction, m.first, info, error)) {
             return false;
         }
         infos.push_back(std::move(info));
@@ -1599,7 +1609,7 @@ Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, s
     if (!kind.empty()) {
         bring.front().first = kind;
     }
-    if (!readKind(bring.front().first, info, error)) {
+    if (!readTownKind(visit->faction, bring.front().first, info, error)) {
         return kNoEntity;
     }
     const size_t before = visit->members.size();

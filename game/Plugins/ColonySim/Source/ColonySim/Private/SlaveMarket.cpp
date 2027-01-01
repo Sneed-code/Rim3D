@@ -289,12 +289,12 @@ uint32_t TradeSystem::marketVisit() const {
 }
 
 bool TradeSystem::fillStalls(Visit& visit, std::string& error) {
-    KindInfo kind;
-    if (!readKind(marketRules_.slaveKind, kind, error)) {
-        return false;
-    }
     CellPos stall;
     while (freeStall(visit, stall)) {
+        KindInfo kind;
+        if (!readTownKind(visit.faction, marketRules_.slaveKind, kind, error)) {
+            return false;
+        }
         const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
         if (!spawnPawn(visit, kind, VisitorRole::Slave, stall, base)) {
             error = "the people for sale couldn't be made";
@@ -348,7 +348,7 @@ bool TradeSystem::startSlaveMarket(const std::string& faction, uint32_t& id, std
     visit.id = state_.nextVisit;
     for (size_t i = 0; i < bring.size(); ++i) {
         KindInfo info;
-        if (!readKind(bring[i].first, info, error)) {
+        if (!readTownKind(faction, bring[i].first, info, error)) {
             return false;
         }
         const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
@@ -401,7 +401,7 @@ bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kin
     for (size_t i = 0; i < kinds.size(); ++i) {
         KindInfo info;
         const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
-        if (!readKind(kinds[i], info, error)) {
+        if (!readTownKind(visit.faction, kinds[i], info, error)) {
             break;
         }
         if (!map_.walkable(cells[i]) || !spawnPawn(visit, info, role, cells[i], base)) {
@@ -463,7 +463,7 @@ Entity TradeSystem::placePerson(const std::string& kind, CellPos cell, const Gue
 Entity TradeSystem::arenaStandIn(uint32_t id, const std::string& kind, CellPos cell, std::string& error, VisitorRole role) {
     const auto found = std::find_if(state_.visits.begin(), state_.visits.end(), [&](const Visit& v) { return v.id == id; });
     KindInfo info;
-    if (found == state_.visits.end() || !readKind(kind, info, error)) {
+    if (found == state_.visits.end() || !readTownKind(found->faction, kind, info, error)) {
         return kNoEntity;
     }
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
