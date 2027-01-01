@@ -2354,6 +2354,87 @@
       "loop": true,
       "comment": "Video mocap (grok_178_paint_wall, 3.13 s, 0.1-3.23 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/PaintWall/PaintWall.fbx"
+    },
+    {
+      "name": "ReadNotice",
+      "fbx": "game/Saved/Mocap/ReadNotice/ReadNotice.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_179_notice_board, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ReadNotice/ReadNotice.fbx"
+    },
+    {
+      "name": "SitSteps",
+      "fbx": "game/Saved/Mocap/SitSteps/SitSteps.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_180_sit_steps, 5.9 s, 0.23-6.13 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SitSteps/SitSteps.fbx"
+    },
+    {
+      "name": "ShearWool",
+      "fbx": "game/Saved/Mocap/ShearWool/ShearWool.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_181_shear, 5.3 s, 0.1-5.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShearWool/ShearWool.fbx"
+    },
+    {
+      "name": "PairPickpocket",
+      "fbx": "game/Saved/Mocap/PairPickpocket/PairPickpocket.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_182_pickpocket_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPickpocketPartner starts [-0.464, -1.237] m away.",
+      "source": "project files Mocap/clean/PairPickpocket/PairPickpocket.fbx",
+      "pair": {
+        "initiator": "PairPickpocket",
+        "partner": "PairPickpocketPartner",
+        "offset": [
+          -0.464,
+          -1.237
+        ]
+      }
+    },
+    {
+      "name": "PairPickpocketPartner",
+      "fbx": "game/Saved/Mocap/PairPickpocketPartner/PairPickpocketPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_182_pickpocket_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairPickpocket: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPickpocketPartner/PairPickpocketPartner.fbx",
+      "pair": {
+        "initiator": "PairPickpocket",
+        "partner": "PairPickpocketPartner",
+        "offset": [
+          -0.464,
+          -1.237
+        ]
+      }
+    },
+    {
+      "name": "PairGiveBread",
+      "fbx": "game/Saved/Mocap/PairGiveBread/PairGiveBread.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_183_give_bread_pair, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairGiveBreadPartner starts [-0.322, -0.909] m away.",
+      "source": "project files Mocap/clean/PairGiveBread/PairGiveBread.fbx",
+      "pair": {
+        "initiator": "PairGiveBread",
+        "partner": "PairGiveBreadPartner",
+        "offset": [
+          -0.322,
+          -0.909
+        ]
+      }
+    },
+    {
+      "name": "PairGiveBreadPartner",
+      "fbx": "game/Saved/Mocap/PairGiveBreadPartner/PairGiveBreadPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_183_give_bread_pair, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairGiveBread: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairGiveBreadPartner/PairGiveBreadPartner.fbx",
+      "pair": {
+        "initiator": "PairGiveBread",
+        "partner": "PairGiveBreadPartner",
+        "offset": [
+          -0.322,
+          -0.909
+        ]
+      }
     }
   ],
   "sets": [
