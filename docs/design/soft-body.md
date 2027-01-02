@@ -39,12 +39,37 @@ Other bones' weights are scaled down to make room, as for the buttock bones.
 
 | Bone | Stiffness (1/s²) | Damping (1/s) | Room (cm) | Body softness scales it |
 | --- | --- | --- | --- | --- |
-| breast_l/r | 150 (breast slider down to 65) | 5.5 (to 3.2) | 4 (to 7.5) | no |
+| breast_l/r | 165 (jiggle slider down to 72), less with size | 6.7 (to 3.9) | 7 (to 11), more with size | no; see "Breasts" |
 | butt_l/r | 110 | 5 | 4 | yes |
 | genital | 70 | 3.5 | 3.5 | no |
 | belly | 120 | 5 | 3 | yes |
 | thigh_soft_l/r | 220 | 7 | 1.8 | yes |
 | arm_soft_l/r | 240 | 7 | 1.5 | yes |
+
+**Breasts** (sneed 2027-01-02: twice the movement, with more real weight, more of it the larger they are) have a rule of their own, in the sim's
+`ColonySim/SoftSwing.h` (tested there; the node only calls it):
+
+- Damped against the body's own speed, not the world. Before, walking alone pressed them back 4 cm, to the end of their room, and held them
+  there, so they hardly swung (half a centimetre up and down). Now steady movement does nothing; starts, stops, turns, steps and landings do.
+- The spring gets harder towards the end of the room and the drawn move flattens out there: nothing stops dead or jumps. Firmer sideways
+  (1.3 times) and in and out (1.7), and only 0.4 of a move towards the ribs is drawn.
+- What swings is the middle of the breast (`breastMiddle`), so turning the body throws them too. Half of the move is the bone turning about the breastbone,
+  half shifting: the far end moves most, the root hardly.
+- Heavier is slower, settles later and goes further: `breastMass` (the slider and the body's weight), `breastSpring`.
+- Hits push them as they do the other parts. Cost: two bones with 2 to 4 small sums each per frame and only within `Pawns.SoftBodyFar`.
+
+How far, by `python tools/softbody/swing.py` (the game's own code on real walking and running clips; what the skin shows, cm, up and down):
+
+| Size on the slider | Mass | Swings a second | Walk, before / now | Run, before / now | Jump, before / now |
+| --- | --- | --- | --- | --- | --- |
+| -0.5 | 0.66 | 2.52 | 0.4 / 1.4 | 0.8 / 3.4 | 2.5 / 4.1 |
+| +0.0 | 1.00 | 2.04 | 0.5 / 1.8 | 1.0 / 4.1 | 3.2 / 5.1 |
+| +0.5 | 1.52 | 1.66 | 0.7 / 2.8 | 1.2 / 5.0 | 4.1 / 6.2 |
+| +1.0 | 2.30 | 1.35 | 0.8 / 3.3 | 1.6 / 6.1 | 5.3 / 7.7 |
+| +1.5 | 3.48 | 1.22 | - / 3.4 | - / 6.6 | - / 9.5 |
+| +2.0 | 5.28 | 1.10 | - / 3.4 | - / 7.3 | - / 11.7 |
+
+Clothes follow by the skin's weights. Suits of armour don't: their plates hang on the trunk's bones.
 
 **Body softness** (`UMakeHumanAnimInstance::SetBodySoftness(Weight, Muscle, Age)`, the creator calls it from its
 sliders): 0.5 + 0.4 weight - 0.3 muscle + 0.1 older, clamped 0 to 1. At 1 the soft parts' stiffness is 0.42 times and

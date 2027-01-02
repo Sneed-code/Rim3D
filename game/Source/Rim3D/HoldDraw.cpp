@@ -14,6 +14,7 @@
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/GearShown.h"
+#include "ColonySim/SoftSwing.h"
 
 #include <array>
 #include <vector>
@@ -573,15 +574,17 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
 	const FVector Top = HdBone(Mesh, TEXT("spine_05"));
 	Body.Add(colony::arm::Capsule{colony::arm::V3{Bottom.X, Bottom.Y, Bottom.Z}, colony::arm::V3{Top.X, Top.Y, Top.Z}, 0.42 * Spread});
 	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
-	const double Mass = Anim ? FMath::Clamp(static_cast<double>(Anim->GetBreastMass()), 0.2, 3.0) : 1.0;
-	const double Ball = 0.2 * Spread * FMath::Pow(Mass, 1.0 / 3.0);
+	const double Mass = Anim ? static_cast<double>(Anim->GetBreastMass()) : 1.0;
 	const FVector Ahead = FVector::CrossProduct(ShoulderR - ShoulderL, Top - Bottom).GetSafeNormal();  // the body's front
 	for (const TCHAR* Breast : {TEXT("breast_l"), TEXT("breast_r")})
 	{
 		if (HdHas(Mesh, Breast))
 		{
-			const FVector At = HdBone(Mesh, Breast) + Ahead * (0.5 * Ball);
-			Body.Add(colony::arm::Capsule{colony::arm::V3{At.X, At.Y, At.Z}, colony::arm::V3{At.X, At.Y, At.Z}, Ball});
+			const FVector Start = HdBone(Mesh, Breast);
+			const colony::soft::Ball Ball = colony::soft::breastBall({ShoulderL.X, ShoulderL.Y, ShoulderL.Z}, {ShoulderR.X, ShoulderR.Y, ShoulderR.Z},
+				{Ahead.X, Ahead.Y, Ahead.Z}, Mass, FCString::Strcmp(Breast, TEXT("breast_r")) == 0);
+			const colony::arm::V3 At = colony::arm::add({Start.X, Start.Y, Start.Z}, Ball.middle);
+			Body.Add(colony::arm::Capsule{At, At, Ball.radius});
 		}
 	}
 	TArray<colony::arm::Capsule> Gun;

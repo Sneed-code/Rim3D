@@ -1279,8 +1279,8 @@ UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset
 		HeadShape = StrandHairHeadShapeOf(*Body, HeadFit);
 		if (CollisionMode == 1 && Body->GetSkeletalMeshAsset())
 		{
-			// This person's bust against the base's: the breast sliders (BreastsLarge grows it, BreastsSmall shrinks it).
-			const float BreastScale = FMath::Clamp(1.0f + 0.45f * Body->GetMorphTarget(TEXT("BreastsLarge")) - 0.3f * Body->GetMorphTarget(TEXT("BreastsSmall")), 0.6f, 1.6f);
+			// This person's bust against the base's: the breast sliders (BreastsLarge grows it, BreastsFull more still, BreastsSmall shrinks it).
+			const float BreastScale = FMath::Clamp(1.0f + 0.45f * Body->GetMorphTarget(TEXT("BreastsLarge")) + 0.4f * Body->GetMorphTarget(TEXT("BreastsFull")) - 0.3f * Body->GetMorphTarget(TEXT("BreastsSmall")), 0.6f, 2.0f);
 			Collision = StrandHairFittedCollision(*Body->GetSkeletalMeshAsset(), HeadFit, StrandHairWornCloth(*Body), BreastScale, HeadShape,
 				StrandHairBodyMovesOf(*Body, HeadFit));
 		}

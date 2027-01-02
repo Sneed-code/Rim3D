@@ -1,4 +1,4 @@
-"""The preview's people (the last three wear the game's builds), and a pair placed as the game did it before pair-motions.md."""
+"""The preview's people (the last four wear the game's builds), and a pair placed as the game did it before pair-motions.md."""
 import json, math
 from paths import REPO
 from body import *
@@ -16,7 +16,8 @@ def who(k):
      bigwoman=lambda:P(.96,0.,1.,.45,['female_sportsuit01'],None,'bob02','young_lightskinned_female_diffuse3.png',cup=.8),
      giant=lambda:P(1.05,1.,.45,.55,['male_worksuit01'],None,'short02','young_lightskinned_male_diffuse.png',builds=dict(massive=1.,bigboned=.5)),
      giantobese=lambda:P(1.05,1.,.45,.55,['male_worksuit01'],None,'short02','young_lightskinned_male_diffuse.png',builds=dict(massive=.85,obese=.75)),
-     obesewoman=lambda:P(.96,0.,.38,.45,['female_casualsuit01'],None,'bob01','young_darkskinned_female_diffuse.png',builds=dict(obese=1.)))
+     obesewoman=lambda:P(.96,0.,.38,.45,['female_casualsuit01'],None,'bob01','young_darkskinned_female_diffuse.png',builds=dict(obese=1.)),
+     fullwoman=lambda:P(.94,0.,.38,.45,['female_casualsuit01'],None,'bob01','young_darkskinned_female_diffuse.png',cup=1.,builds=dict(breasts_full=1.)))
     _c[k]=f[k](); return _c[k]
 MOT={m['defName']:m for m in json.load(open(REPO+'/data/defs/Motions/Motions.json'))}
 _cl={}

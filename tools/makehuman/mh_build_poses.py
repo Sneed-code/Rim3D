@@ -25,6 +25,9 @@ BODIES = {
     "massive arms": {"Massive": 1.0, "MuscleArms": 1.0, "MuscleTorso": 1.0, "MuscleLegs": -0.5},
     "massive and obese": {"Massive": 0.85, "Obese": 0.75},
 }
+# Large breasts (mh_build_keys.CHEST_LIFTS) are looked at on the plain body and a fat one, in the poses that move the chest.
+CHEST_BODIES = {"": {}, "obese, ": {"Obese": 0.7}}
+CHEST_POSES = ("stand", "aim", "arms_up", "run")
 OVER = 0.006                 # metres a coat or a shirt keeps off the trousers under it
 LEAST, MOST = 0.004, 0.008   # metres the cloth keeps off the skin: as much as at rest, between these
 COAT_LIFT = 0.07             # ... of a coat, which has the trousers' lift to clear as well
@@ -248,9 +251,10 @@ def split(morphs, keys):
     return {k: w / total for k, w in on.items()}
 
 
-def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
+def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS, bodies=None, garments=None):
     """Lifts the garments' build keys in `fit` (in place) until the cloth clears the drawn skin in every pose. `only`: these of the
-    BODIES; `sweeps` 0: only what still comes through (the finer level, whose garments were lifted already)."""
+    BODIES; `sweeps` 0: only what still comes through (the finer level, whose garments were lifted already). `bodies`, `garments`:
+    those instead, in CHEST_POSES."""
     faces = fit.d["body/tris"].astype(np.int64)
     corner = np.concatenate([faces, np.stack([faces[:, 0], faces[:, 1], faces[:, 1]], axis=1)])   # middles, and edges
     base = fit.d["body/base"].astype(np.float64)
@@ -287,10 +291,11 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
         r = np.array(rows)
         face = tris[r[:, 1].astype(int)]
         return r[:, 0].astype(int), face, barycentric(p[face], r[:, 2:5]), r[:, 5] + LEAST
-    bodies = {b: m for b, m in BODIES.items() if split(m, keys) and (only is None or b in only)}
+    poses = [p for p in fit.meta["poses"] if bodies is None or p in CHEST_POSES]
+    bodies = {b: m for b, m in (bodies or BODIES).items() if split(m, keys) and (only is None or b in only)}
     # Only spots some garment lies over with the skin still drawn.
     lying = {}
-    for g in fit.meta["garments"]:
+    for g in garments or fit.meta["garments"]:
         if g in fit.meta["cover"]:       # (hair and the like: nothing is meant to be hidden under it)
             hidden = ((bits >> fit.meta["cover"][g]) & 1) | crotch_hidden(g, bits)
             lying[g] = under(fit, g, skin, dirs, np.tile(hidden == 0, 2))
@@ -302,11 +307,11 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
         wanted[v[0]] = True
     moved = {}
     for b, m in bodies.items():
-        for pose in fit.meta["poses"]:
+        for pose in poses:
             p = fit.posed("body", m, pose)
             q, n = spots(p)
             moved[b, pose] = q, n, in_sight(p, q, n)
-    joints = {(b, pose): fit.matrices(m, pose) for b, m in bodies.items() for pose in fit.meta["poses"]}
+    joints = {(b, pose): fit.matrices(m, pose) for b, m in bodies.items() for pose in poses}
     hips = float(np.mean([fit.d["heads"][fit.meta["bones"].index("thigh_" + s)][2] for s in "lr"]))
     done, trousers, poses_of = {}, {}, {}
 
@@ -352,7 +357,7 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
             worst = 0.0
             for b, morphs in bodies.items():
                 shares = split(morphs, keys)
-                for pose in reversed(list(fit.meta["poses"])):      # standing last: it is seen the most
+                for pose in reversed(poses):      # standing last: it is seen the most
                     a, back = frames[b, pose]
                     p = np.einsum("nij,nj->ni", a[:, :, :3], fit.shaped(tag, morphs, pose)) + a[:, :, 3]
                     q, n, look = (v[at] for v in moved[b, pose])
@@ -398,5 +403,5 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
         if legwear(fit, g):
             trousers[g] = lifted
         size = max(float(np.linalg.norm(v, axis=1).max()) for v in lifted.values())
-        log("garment", g, "lifted for the poses of the big builds, at most %.1f mm, still short %.1f mm" % (size * 1000, worst * 1000))
+        log("garment", g, "lifted for the poses of", "the big builds," if garments is None else keys[0] + ",", "at most %.1f mm, still short %.1f mm" % (size * 1000, worst * 1000))
     return done

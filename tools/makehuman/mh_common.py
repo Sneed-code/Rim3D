@@ -3027,7 +3027,9 @@ def make_rule_garments(rig, body, garments, log=print):
         spec.loader.exec_module(rule)
         mesh = body.data
         mesh.calc_loop_triangles()
-        tris = np.array([t.vertices[:] for t in mesh.loop_triangles], dtype=np.int64)
+        # (Every four-sided face cut the same way on every body: Blender turns the cut where a shape folds a face.)
+        tris = np.array([[q.vertices[0], *q.vertices[i:i + 2]] for q in mesh.polygons if len(q.vertices) < 5 for i in range(1, len(q.vertices) - 1)]
+                        + [t.vertices[:] for t in mesh.loop_triangles if len(mesh.polygons[t.polygon_index].vertices) > 4], dtype=np.int64)
         pts = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
         mesh.vertices.foreach_get("co", pts)
         m = np.array(body.matrix_world)
@@ -3227,11 +3229,22 @@ def _arm_skin(body):
     soft bones)."""
     names = {g.index: g.name.lower() for g in body.vertex_groups}
     arm = ("upperarm", "lowerarm", "hand_", "arm_soft", "index_", "middle_", "ring_", "pinky_", "thumb_")
+    # Only bones count: MakeHuman's own body, used in the cloud in place of ours, also has groups of parts ("body", all of it),
+    # and the clothes made by a rule then wrapped its wrists.
+    rig = body.find_armature()
+    # Not the soft bones, and a limb's twist bones count with the limb: how much either carries differs from body to body, and a
+    # point that changed sides gave a garment made by a rule another number of points on an obese body, which then had no
+    # shape for it at all (PunkTop).
+    bones = {n for n in ((b.name.lower() for b in rig.data.bones) if rig else names.values()) if "_soft" not in n}
     out = []
     for v in body.data.vertices:
-        best = max(v.groups, key=lambda e: e.weight) if len(v.groups) else None
-        name = names.get(best.group, "") if best is not None else ""
-        out.append(name.startswith(arm))
+        share = {}
+        for e in v.groups:
+            name = names.get(e.group, "")
+            if name in bones:
+                limb = name.replace("_twist_01", "").replace("_twist_02", "")
+                share[limb] = share.get(limb, 0.0) + e.weight
+        out.append(max(share, key=share.get, default="").startswith(arm))
     return out
 
 

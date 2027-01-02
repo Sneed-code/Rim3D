@@ -15,6 +15,7 @@
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/RestPose.h"
+#include "ColonySim/SoftSwing.h"
 #include "PawnCastNode.h"
 #include "UnclipNode.h"
 
@@ -65,6 +66,15 @@ struct FMakeHumanJiggleNode : public FAnimNode_SkeletalControlBase
 		FVector Velocity = FVector::ZeroVector;
 		FVector LastGoal = FVector::ZeroVector;  // world, the bone's spot last evaluation
 		bool bStarted = false;
+		// Hangs from the chest (the breasts): the sim's SoftSwing.h moves it, by the middle of the part, and it turns about
+		// its bone's start as much as it shifts. The body's directions and that middle are in the bone's own frame.
+		bool bHangs = false;
+		FVector HangAhead = FVector::ZeroVector;
+		FVector HangUp = FVector::ZeroVector;
+		FVector HangSide = FVector::ZeroVector;  // to the part's own side
+		FVector HangMiddle = FVector::ZeroVector;
+		float HangShoulders = 0.0f;  // cm between the shoulder joints, for HangMiddle
+		colony::soft::Swing Hang;
 	};
 	TArray<FBody> Bodies;
 	/** Kicks waiting for the next evaluation (a hit, a blast), handed over from the game thread in PreUpdate. */
@@ -695,7 +705,7 @@ public:
 	bool IsSoftTissueEnabled() const { return GetProxyOnGameThread<FMakeHumanAnimProxy>().Jiggle.bEnabled; }
 	/** Breast jiggle, 0 (the default: firm, a small lag) to 1 (softer, looser and bouncier, still damped). */
 	void SetBreastJiggle(float Amount);
-	/** How big the breasts are (the creator's breast slider, -1 small .. 1 large, with the body's weight -1 .. 1 adding a
+	/** How big the breasts are (the creator's breast slider, -1 small .. 1 large .. 2 largest, with the body's weight -1 .. 1 adding a
 	 *  little): bigger breasts are heavier, so they swing lower, slower and further (sneed 2026-11-26: "larger breasts need
 	 *  to jiggle more proportionate to size"); small ones hardly move. On top of SetBreastJiggle's looseness. */
 	void SetBreastSize(float Size, float Weight = 0.0f);
@@ -962,7 +972,7 @@ private:
 	float LimpArm[2] = {0.0f, 0.0f};
 	float BodySoftness = 0.5f;
 	float BreastLooseness = 0.0f;  // SetBreastJiggle
-	float BreastMass = 1.0f;       // SetBreastSize: the breasts' mass against the default body's (about 0.35 .. 2.6)
+	float BreastMass = 1.0f;       // SetBreastSize: the breasts' mass against the default body's (about 0.35 .. 6)
 	float ButtMass = 1.0f;         // SetButtSize: the buttocks' mass against the default body's (about 0.5 .. 2)
 	void ApplyButtSpring();
 	void ApplyBreastSpring();

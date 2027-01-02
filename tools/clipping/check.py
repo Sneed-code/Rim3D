@@ -4,7 +4,7 @@ from multiprocessing import Pool
 from rule import *
 from cast import who
 from pose import *
-CAST=['smallwoman','man','bigman','bigwoman','giant','giantobese','obesewoman']; FPS=30
+CAST=['smallwoman','man','bigman','bigwoman','giant','giantobese','obesewoman','fullwoman']; FPS=30
 _s={}
 def solid(k):
     if k not in _s: _s[k]=person(who(k))
