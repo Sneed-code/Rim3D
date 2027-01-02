@@ -135,7 +135,7 @@ namespace
 		TEXT("1 plays facial capture on MakeHuman faces near the camera (docs/design/faces-mocap.md), 0 still faces."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnLiveFaceMetres(TEXT("Pawns.LiveFaceMetres"), 15.0f,
 		TEXT("How near the camera (metres) a face plays its facial capture."), ECVF_Default);
-	TAutoConsoleVariable<float> GPawnSmoothOutlineMetres(TEXT("Pawns.SmoothOutlineMetres"), 7.0f,
+	TAutoConsoleVariable<float> GPawnSmoothOutlineMetres(TEXT("Pawns.SmoothOutlineMetres"), 5.0f,
 		TEXT("How near the camera (metres) a body is drawn with its rounder outline (docs/design/body-builds.md); 0 never."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnLipSync(TEXT("Pawns.LipSync"), 1,
 		TEXT("1 moves a pawn's mouth with whatever voice clip it plays (docs/design/faces-mocap.md \"Lip sync\"), 0 off."), ECVF_Default);

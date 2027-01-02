@@ -147,6 +147,22 @@ def mhbody_key(basemesh, rig, name, weight):
     log("MetaHuman body", name, f"weight {weight}", f"unit {unit}")
 
 
+def export_smooth(body, out):
+    """What is selected, with this body made finer (mh_smooth.py), as <out>_Smooth.fbx; the body itself stays as it was."""
+    from mh_smooth import smooth_body
+    whole = body.data
+    body.data = whole.copy()
+    smooth_body(body, log=log)
+    out_smooth = os.path.splitext(out)[0] + "_Smooth.fbx"
+    bpy.ops.export_scene.fbx(filepath=out_smooth, use_selection=True, object_types={"ARMATURE", "MESH"},
+                             apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
+                             mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="STRIP", embed_textures=False,
+                             axis_forward="-Y", axis_up="Z")
+    done, body.data = body.data, whole
+    bpy.data.meshes.remove(done)
+    log("done", out_smooth)
+
+
 try:
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -527,18 +543,7 @@ try:
     log("done", cfg["out"])
     # The same body with a rounder outline for near the camera ("smooth_outline", mh_smooth.py): written beside this one.
     if cfg.get("smooth_outline") and cfg.get("morphs"):
-        from mh_smooth import smooth_body
-        whole = body.data
-        body.data = whole.copy()
-        smooth_body(body, log=log)
-        out_smooth = os.path.splitext(cfg["out"])[0] + "_Smooth.fbx"
-        bpy.ops.export_scene.fbx(filepath=out_smooth, use_selection=True, object_types={"ARMATURE", "MESH"},
-                                 apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
-                                 mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="STRIP", embed_textures=False,
-                                 axis_forward="-Y", axis_up="Z")
-        done, body.data = body.data, whole
-        bpy.data.meshes.remove(done)
-        log("done", out_smooth)
+        export_smooth(body, cfg["out"])
     if garments:
         export_garments(rig, garments, cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments"), log=log)
     # The same character with a real MetaHuman head mesh welded on at the neck ("mh_head_topology": the prepared head,
@@ -565,6 +570,8 @@ try:
                                  mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="COPY", embed_textures=False,
                                  axis_forward="-Y", axis_up="Z")
         log("done", out_mh)
+        if cfg.get("smooth_outline"):
+            export_smooth(body, out_mh)
     elif cfg.get("mh_head_topology"):
         log("MetaHuman head mesh skipped: no MetaHumanHead morph on the body")
     if cfg.get("save_blend"):

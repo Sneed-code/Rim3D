@@ -1,0 +1,115 @@
+"""The body's finer mesh for near the camera (tools/makehuman/mh_smooth.py): plain numpy, no Blender."""
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "makehuman"))
+import mh_smooth as sm  # noqa: E402
+
+
+def ball(rings=8, around=12, radius=0.07):
+    """A ball of quads with a fan of triangles at each end."""
+    p = [(0, 0, radius)]
+    for i in range(1, rings):
+        a = np.pi * i / rings
+        p += [(radius * np.sin(a) * np.cos(b), radius * np.sin(a) * np.sin(b), radius * np.cos(a))
+              for b in 2 * np.pi * np.arange(around) / around]
+    p.append((0, 0, -radius))
+    at = lambda i, j: 1 + (i - 1) * around + j % around  # noqa: E731
+    faces = [(0, at(1, j), at(1, j + 1)) for j in range(around)]
+    faces += [(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)) for i in range(1, rings - 1) for j in range(around)]
+    faces += [(at(rings - 1, j), len(p) - 1, at(rings - 1, j + 1)) for j in range(around)]
+    return np.array(p, float), faces
+
+
+def sheet(n=6, size=0.1):
+    x, y = np.meshgrid(np.linspace(0, size, n), np.linspace(0, size, n), indexing="ij")
+    q = np.arange(n * n).reshape(n, n)
+    faces = [(q[i, j], q[i + 1, j], q[i + 1, j + 1], q[i, j + 1]) for i in range(n - 1) for j in range(n - 1)]
+    return np.stack([x, y, 0 * x], -1).reshape(-1, 3), faces
+
+
+def finer(p, faces, shapes=None, **k):
+    return sm.Finer([v for f in faces for v in f], [len(f) for f in faces], len(p), shapes or [p], **k)
+
+
+class Smooth(unittest.TestCase):
+    def test_no_old_point_moves_and_the_ball_gets_round(self):
+        p, faces = ball()
+        made = finer(p, faces)
+        q = made(p)
+        self.assertTrue(np.array_equal(q[:len(p)], p))
+        self.assertGreater(len(q), 3 * len(p))
+        self.assertLess(np.abs(np.linalg.norm(q, axis=1) - 0.07).max(), 0.0006)     # flat faces were 2.6 mm inside it
+        old, _ = sm.fan(made.surface.net)
+        new, _ = sm.fan(sm.Net(made.faces, made.sizes, made.points))
+        before = sm.corner_sizes(p, old, sm.shared_sides(old))
+        after = sm.corner_sizes(q, new, sm.shared_sides(new))
+        self.assertGreater(before[1].max(), 0.0006)
+        self.assertLess(after[1].max(), 0.0003)
+        self.assertLess(np.median(after[0]), np.median(before[0]) / 2)
+
+    def test_the_mesh_stays_closed(self):
+        p, faces = ball()
+        lump = p * (1 + 0.5 * (p[:, :1] > 0.03))                 # finer on one side only
+        for shapes in ([p], [lump], [p * 0.3, lump]):
+            made = finer(p, faces, shapes)
+            net = sm.Net(made.faces, made.sizes, made.points)
+            self.assertTrue((net.uses == 2).all())
+            self.assertEqual(net.points - len(net.ends) + len(net.size), 2)        # one closed ball, no gap and no stray point
+
+    def test_a_flat_sheet_stays_as_it_is(self):
+        p, faces = sheet()
+        self.assertEqual(finer(p, faces).points, len(p))
+
+    def test_a_shape_that_bulges_decides_where(self):
+        p, faces = sheet()
+        bulge = p.copy()
+        bulge[:, 2] = 0.03 * np.exp(-((p[:, 0] - 0.02) ** 2 + (p[:, 1] - 0.02) ** 2) / 0.02 ** 2)
+        made = finer(p, faces, [p, bulge])
+        new = made(p)[len(p):]
+        self.assertGreater(len(new), 10)
+        self.assertTrue(np.allclose(new[:, 2], 0, atol=1e-9))                     # flat as long as the bulge is off
+        self.assertLess(made.deep.reshape(5, 5)[4, 4], made.deep.reshape(5, 5)[0, 0])
+
+    def test_sliders_still_add_up(self):
+        p, faces = ball()
+        one, two = p * [0, 0, 0.5], np.abs(p) * [0.3, 0, 0]
+        made = finer(p, faces, [p, p + one, p + two])
+        both = made(p + 0.7 * one + 0.4 * two)
+        self.assertTrue(np.allclose(both, made(p) + 0.7 * made(one) + 0.4 * made(two), atol=1e-12))
+        self.assertTrue(np.allclose(made(np.ones((len(p), 1))), 1.0, atol=1e-5))      # weights that add up to one still do
+
+    def test_an_open_rim_keeps_its_line(self):
+        p, faces = sheet()
+        bulge = p.copy()
+        bulge[:, 2] = 0.03 * np.sin(p[:, 0] / 0.1 * np.pi) * np.sin(p[:, 1] / 0.1 * np.pi)
+        q = finer(p, faces, [bulge])(bulge)
+        self.assertGreaterEqual(q[:, :2].min(), -1e-9)
+        self.assertLessEqual(q[:, :2].max(), 0.1 + 1e-9)
+
+    def test_a_tight_fold_never_turns_a_face_over(self):
+        p, faces = sheet(n=9)
+        fold = p.copy()
+        fold[:, 2] = np.where(np.arange(len(p)) // 9 == 4, 0.03, 0.0)
+        fold[:, 0] = np.where(np.arange(len(p)) // 9 == 4, fold[:, 0], 0.05 + (fold[:, 0] - 0.05) * 0.1)
+        made = finer(p, faces, [p, fold])
+        left, _ = made.lay_folds([p, fold])
+        self.assertEqual(left, 0)
+        self.assertTrue(np.array_equal(made(fold)[:len(p)], fold))
+
+    def test_texture_places_lie_between_the_old_ones(self):
+        p, faces = ball()
+        made = finer(p, faces)
+        uv = np.array([p[v][:2] for f in faces for v in f])
+        new = made.corners(uv)
+        self.assertEqual(len(new), len(made.faces))
+        old = made.faces < len(p)
+        self.assertTrue(np.allclose(new[old], p[made.faces[old]][:, :2]))
+        self.assertLess(np.abs(new - made(p)[made.faces][:, :2]).max(), 0.004)
+
+
+if __name__ == "__main__":
+    unittest.main()
