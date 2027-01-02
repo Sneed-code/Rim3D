@@ -84,8 +84,8 @@
     "shots": [
         {"name": "1 your other left", "seconds": 11, "lens": 35, "camera": [2.6, 1.1, 1.75], "cameraTo": [2.4, 1.0, 1.65], "look": [0.6, 0, 1.1], "ease": "soft", "fstop": 4, "focus": "you", "shake": 0.15,
           "lines": [
-            {"at": 2.0, "for": 3.0, "who": "persona", "text": "Big switch on the left."},
-            {"at": 6.2, "for": 3.0, "who": "persona", "text": "No. Your other left."}
+            {"at": 2.0, "for": 3.0, "who": "persona", "text": "Left-hand toggle. Give it a proper shove."},
+            {"at": 6.2, "for": 3.0, "who": "persona", "text": "Other side. Honestly, it's a wonder we ever get dressed."}
           ],
           "cues": [{"at": 3.4, "do": "hand"}, {"at": 5.0, "do": "sound", "sound": "Scene_Relay"}, {"at": 8.2, "do": "sound", "sound": "Scene_Relay"}, {"at": 9.6, "do": "handDown"}],
           "tracks": {
@@ -97,14 +97,14 @@
           }},
         {"name": "2 all channels", "seconds": 14, "lens": 50, "camera": {"near": "face", "at": [-1.0, 0.75, -0.05]}, "cameraTo": {"near": "face", "at": [-0.9, 0.65, -0.05]}, "look": {"near": "face", "at": [0, 0, -0.05]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.12,
           "lines": [
-            {"at": 0.5, "for": 4.4, "who": "ship", "text": "This is the hospital ship Long Mercy, on all channels."},
-            {"at": 5.2, "for": 3.4, "who": "ship", "text": "She came down. Some of us didn't."},
-            {"at": 9.2, "for": 4.0, "who": "ship", "text": "If you knew her, say so."}
+            {"at": 0.5, "for": 4.4, "who": "ship", "text": "All bands, this is hospital vessel Long Mercy calling."},
+            {"at": 5.2, "for": 3.4, "who": "ship", "text": "The ship broke up. We're still breathing down here."},
+            {"at": 9.2, "for": 4.0, "who": "ship", "text": "Anyone who knew her, come back on this channel."}
           ]},
         {"name": "3 a big nothing", "seconds": 13, "lens": 35, "camera": [1.0, 2.2, 1.55], "cameraTo": [1.1, 2.6, 1.6], "look": [0.9, 0, 1.25], "ease": "even", "fstop": 4, "focus": "you", "shake": 0.12,
           "lines": [
-            {"at": 1.6, "for": 4.6, "who": "narrator", "text": "Nothing comes back. Just dead air, and the casing getting warm in your hand."},
-            {"at": 7.2, "for": 4.4, "who": "persona", "text": "Give it a day. Guilty people take a while to find the microphone."}
+            {"at": 1.6, "for": 4.6, "who": "narrator", "text": "Nobody answers. Only flat hiss, and the metal housing warming against your knuckles."},
+            {"at": 7.2, "for": 4.4, "who": "persona", "text": "Give it a day. People with something to hide always dither over the button."}
           ],
           "tracks": {
             "light": [[0, 0.5], [13, 0.35]],

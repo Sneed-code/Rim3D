@@ -4,7 +4,7 @@
   "label": "old bunker",
   "layout": "Bunker",
   "weight": 3,
-  "found": "The ground here has been dug out and roofed with old concrete. There is a blast door, and it is not quite shut.",
+  "found": "Someone dug into the hillside here and capped the trench with stained old concrete. A heavy blast door sits in the front wall, cracked open just enough to let the damp in.",
   "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.35, "every": 5},
   "materials": [
    {"wall": "ST_WallConcrete", "door": "Door", "doorStuff": "Steel"},
@@ -121,7 +121,7 @@
   "label": "hidden laboratory",
   "layout": "Lab",
   "weight": 2,
-  "found": "There is a door here, in the hill, where nobody would put a door unless they meant it not to be found.",
+  "found": "Set straight into the slope is a flush hatch, placed in the exact sort of ditch you pick when you want everybody walking right past without noticing.",
   "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.3, "every": 5},
   "materials": [
    {"wall": "ST_WallPeeling", "door": "Door", "doorStuff": "Steel"},
@@ -246,7 +246,7 @@
   "label": "crashed ship",
   "layout": "Ship",
   "weight": 3,
-  "found": "A ship came down here, a long time before you or a short one. It broke its back when it hit, and it is lying open.",
+  "found": "No telling whether this hull dropped out of the sky years back or only months ago. Either way, the landing snapped her spine clean through and left her insides split open.",
   "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.4, "every": 5},
   "materials": [
    {"wall": "ST_WallShip", "door": "Door", "doorStuff": "Steel"},
@@ -347,7 +347,7 @@
   "label": "forgotten temple",
   "layout": "Temple",
   "weight": 2,
-  "found": "Cut stone, under the roots. Somebody built this to last, and then stopped coming.",
+  "found": "Dressed blocks locked tight under jungle roots. Whoever raised this built it to outlast everybody, then walked away.",
   "materials": [
    {"wall": "ST_WallMossStone", "door": "Door", "doorStuff": "WoodLog"},
    {"wall": "ST_WallOldBlocks", "door": "Door", "doorStuff": "WoodLog"},

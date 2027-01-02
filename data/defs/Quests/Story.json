@@ -1,7 +1,7 @@
 [
   {
     "defName": "Story_PlaceToStand", "source": "ours", "label": "establish a colony", "questType": "Story", "story": true, "chapter": 1, "weight": 0,
-    "text": "You can't remember your own name, though your hands still know how to dress a wound. Before anything else your people need beds with walls round them, a dry place for what you own, and enough growing to eat.",
+    "text": "Your own name is gone, though your fingers still know how to wrap a clean bandage without being told. Before you chase answers, get your people cots behind four walls with dry storage for your supplies, and put enough crops in the dirt to keep everyone fed.",
     "steps": [
       { "goal": "Bedrooms", "label": "Give everyone a bed in a bedroom of their own, with a roof over it" },
       { "goal": "Storage", "label": "Make 20 cells of storage under a roof", "count": 20 },
@@ -9,12 +9,12 @@
     ],
     "logs": ["Primer_ColdPrimer", "Primer_Hush", "Primer_Remnant", "Primer_Concord"],
     "effort": 1,
-    "doneText": "The roof leaks in the corners, but it beats the mud. From here you can see the black smoke that has been greasing the sky since the crash. Your ship came down over there.",
+    "doneText": "Water still drips down the corner posts, which beats waking up in wet mud. Out past the treeline you can spot the greasy column of black smoke that has hung there since you dropped out of the sky. That is where your ship landed.",
     "notes": "sneed 2026-12-23: the first quest is to establish a colony: bedrooms for the pawns, storage under cover, at least 100 cells growing food, roofs over it all. Steps in any order. docs/design/story.md."
   },
   {
     "defName": "Story_LongMercy", "source": "ours", "label": "find and investigate the ship you came on", "questType": "Story", "story": true, "chapter": 2, "after": "Story_PlaceToStand", "weight": 0, "inOrder": true,
-    "text": "The front half of the ship you fell from is still burning, close enough to walk to. Somebody on board must have written down who you were. A few of her security machines survived the drop, half crushed, and they shoot at anything warm.",
+    "text": "The bow of your wreck is within an easy hike, and oil fires are still spitting inside it. Somebody on that hull had to keep a log with your name in it. A few squashed security machines made it through the fall, and they shoot at anything warm enough to show up on a sensor.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home", "fromStart": true,
@@ -33,19 +33,19 @@
     ],
     "rewards": [],
     "effort": 2,
-    "doneText": "The hospital paint was a lie. She was carrying one subject, under armed guard, to a place called the Still House. The beacon you woke has stored the spot where her back half hit the ground.",
+    "doneText": "Those clinic stripes on the hull were pure theatre. She was hauling a single subject under armed escort to somewhere called the Still House. The beacon you switched on did one useful thing, though: it logged the patch of ground where her stern broke off and fell.",
     "then": ["Story_VigilScouts"],
     "notes": "sneed 2026-12-23: find and investigate the ship you came on, guarded by something low level: a few of the ship's own security machines, half broken by the crash (Factions ShipSecurity), as many as the quest difficulty says when somebody first comes near. On the home map, reached on foot. docs/design/story.md."
   },
   {
     "defName": "Story_VigilScouts", "source": "ours", "label": "the Vigil's scouts", "questType": "Defend", "story": true, "weight": 0,
-    "text": "That beacon didn't call for rescue. It called the people who were guarding the ship, and their scouts will be here within a few days.",
+    "text": "Anyone hoping for a rescue shuttle is out of luck. That signal pinged the outfit that manned the guns on board, and their scouts will be at your fence in a few days.",
     "faction": "Vigil", "points": [90, 180], "effort": 2, "delayHours": [48, 84], "deadlineHours": 24,
     "notes": "One or two scouts early on; as strong as a fair quest if that is more. All numbers ours."
   },
   {
     "defName": "Story_ShipCore", "source": "ours", "label": "the voice in the wreck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
-    "text": "The Long Mercy's engines are slag, and yet the beacon had power. One cramped little room in the wreck is still drawing current, and the deck plan pretends it isn't there.",
+    "text": "The Long Mercy's drives melted into useless scrap, so something else had to feed that beacon. One tight compartment deep in the hulk is still pulling juice off the batteries, even though the deck plans swear that space is solid bulkhead.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
@@ -59,19 +59,19 @@
     ],
     "steps": [
       { "goal": "Use", "label": "Find the room with no number in the wreck and put your own hand on the machine in it", "site": "story.long_mercy", "use": "core",
-        "notYet": "it has no power: find out what happened to the ship first" }
+        "notYet": "no power yet: work out what happened to the ship first" }
     ],
     "rewards": [],
     "effort": 1,
     "talentPoints": 1,
     "persona": "ShipPersona",
     "doneLogs": ["Log_ShipCore"],
-    "doneText": "{persona:ShipPersona} rides in your coat from here on. She has a page of her own on your character screen, where you can talk to her or read back what she told you. You can learn talents now, too: you have 1 talent point to spend.",
+    "doneText": "{persona:ShipPersona} lives in your coat pocket now, heavy as a cob loaf. Check your character screen for her tab whenever you want a word or need to look back over what she has told you. Talents are open to you as well, and you have 1 talent point waiting to be spent.",
     "notes": "sneed 2026-12-24: the quest after investigating the ship is where talents open and the first point comes, even at level 1. The machine is the core of the ship's persona: `persona` makes her the player's for good (docs/design/persona.md). Touching it plays data/defs/Scenes/ShipCore.json, which can be skipped."
   },
   {
     "defName": "Story_Stranger", "source": "ours", "label": "somebody who knows the ship", "questType": "Story", "story": true, "chapter": 4, "after": "Story_ShipCore", "weight": 0, "inOrder": true, "effort": 3,
-    "text": "Somebody paid for the Long Mercy, loaded her and signed the manifest. {persona:ShipPersona} can't pull a name. Whoever lost a ship might still be listening.",
+    "text": "Somebody paid for the Long Mercy and signed her cargo papers, though {persona:ShipPersona} finds no name in the files. Whoever is down one expensive ship might still be listening on the air.",
     "sites": [
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
@@ -85,13 +85,13 @@
     ],
     "village": {
       "faction": "LowWater", "name": "Bask", "minHops": 1, "maxHops": 2, "prefer": [76, 30], "days": 3, "points": 700,
-      "raidText": "Your three days are up. The people of Bask have come to you instead, with Marl Longnoon in front.",
-      "awayText": "Longnoon got away and will be back in Bask by nightfall. The village is on your map. Nobody has said there's a hurry any more."
+      "raidText": "Your three days ran out. Rather than wait any longer, the folk from Bask have marched to your doorstep with Marl Longnoon leading the line.",
+      "awayText": "Longnoon slipped clear and will reach Bask before dark. The village is pinned on your map now, and nobody is holding a stopwatch over you any more."
     },
     "steps": [
       { "goal": "Ask", "label": "Ask {persona:ShipPersona} who might know about the ship", "topic": "radio" },
       { "goal": "Use", "label": "Put out a call from the radio in the wreck of the Long Mercy", "site": "story.long_mercy", "use": "radio",
-        "notYet": "it hums, and that's all it does: {persona:ShipPersona} might know more about it" },
+        "notYet": "all it does is hum: ask {persona:ShipPersona} if she knows what it is" },
       { "goal": "Wait", "label": "Wait for somebody to answer", "hours": [8, 20], "logs": ["Call_Stranger_1"] },
       { "goal": "People", "label": "Have nine people in your colony, counting you", "count": 9, "afterHours": 3, "logs": ["Call_Stranger_2"] },
       { "goal": "Reach", "label": "Get to Bask before its people get to you" },
@@ -102,12 +102,12 @@
     "rewards": [],
     "itemsTurn": [{ "from": "LongnoonHead", "to": "LongnoonChip" }],
     "doneLogs": ["Call_Stranger_4"],
-    "doneText": "The chip is wiped clean. Eleven years of what Marl Longnoon saw and heard just went to a voice with no name. They say you both want the same thing, and they hung up before saying what.",
+    "doneText": "The chip is blank now. Eleven years of Marl Longnoon's eyes and ears just drained straight down the line to a caller with no name. They told you the two of you want the same thing, then cut the connection before bothering to mention what.",
     "notes": "sneed 2026-12-25: find somebody who knows about the ship. The persona suggests the radio; a while later a masked voice answers, wants the colony at nine people first, then the head of a village's leader within three days, or the village comes to you. The village is not on the world map until it is asked for. Who the voice is, what they are and which side they are on is said nowhere: always 'they'. docs/design/story.md."
   },
   {
     "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 5, "after": "Story_Stranger", "weight": 0, "inOrder": true,
-    "text": "The back half of the Long Mercy holds the sealed deck where they kept the subject. It came down close enough to walk there and be back for supper, and Remnant war machines have moved into the ribs.",
+    "text": "Remnant war machines have already moved into the cracked stern of the Long Mercy, right where the sealed subject deck came down. You can make the hike out and still get back in time for supper, once you are ready to argue with them over the wreckage.",
     "sites": [
       {
         "key": "story.cold_deck", "label": "the cold deck", "kind": "CrashedShip", "where": "world", "minHops": 1, "maxHops": 1,
@@ -121,12 +121,12 @@
     ],
     "rewards": [],
     "effort": 3,
-    "doneText": "The Vigil hunts anything a Sleeper has touched. Their subject was an ordinary person until one did. Nobody on that deck ever wrote down a name.",
+    "doneText": "Anyone brushed by a Sleeper goes straight onto the Vigil's hunt list. Before that happened, their subject was nobody out of the ordinary. Not a single clerk on that deck ever troubled to write down a name.",
     "notes": "The trail of who sent the ship leads on to chapter 6, Story_OpenEye (docs/design/story.md)."
   },
   {
     "defName": "Story_OpenEye", "source": "ours", "label": "the open eye", "questType": "Story", "story": true, "chapter": 6, "after": "Story_ColdDeck", "weight": 0, "inOrder": true,
-    "text": "One sheet from the cold deck is a map. In 6609 the Vigil took their subject out from under a hill a few hours from here, behind an old stone temple the locals walk around. Somebody has drawn a circle there, and gone over it until the pencil tore the paper.",
+    "text": "Tucked among the cold deck files is a battered map with a ring scored so hard into it that the graphite tore right through the page. The mark sits on a hill a few hours off, past an old stone temple the locals steer clear of, where the Vigil pulled their subject out of the earth in 6609.",
     "sites": [
       { "key": "story.old_temple", "label": "the old temple", "kind": "Temple", "where": "world", "minHops": 1, "maxHops": 2, "guards": "None", "bare": true,
         "uses": [{ "id": "great_door", "thing": "GreatDoorOutside", "room": "sanctum" }] },
@@ -138,30 +138,30 @@
       { "goal": "Enter", "label": "Travel to the old temple", "site": "story.old_temple" },
       { "goal": "Use", "label": "Open the bronze door at the back of its sanctum and go in with everybody you brought", "site": "story.old_temple", "use": "great_door",
         "checkpoint": true, "checkpointText": "before the bronze door",
-        "notYet": "it is a very big door, and it is shut" },
+        "notYet": "that is a very heavy door, and it is closed tight" },
       { "goal": "Enter", "label": "Turn the two seals in the side wings, then go down through the great gate", "site": "story.temple_tombs" },
       { "goal": "Enter", "label": "Turn the seal among the tombs, then go through the bronze gate", "site": "story.temple_eye" },
       { "goal": "Enter", "label": "Kill what floats under the open eye and go through the white gate", "site": "story.temple_white" },
       { "goal": "Use", "label": "Lay your own hand in the mould", "site": "story.temple_white", "use": "cradle",
         "checkpoint": true, "checkpointText": "before the mould",
-        "notYet": "it is a hollow in the floor, and it is cold",
-        "doneText": "It lit up under your hand and stayed lit. A hundred and twelve people had lain down in that hollow, and it fits you at the shoulders. Then the floor moved." },
+        "notYet": "just a cold hollow pressed into the floor",
+        "doneText": "The moment your palm touched it, the hollow flared bright and stayed glowing. A hundred and twelve people lay in that dip before you, yet the curve of it catches your shoulder blades dead on. Then the floor moved." },
       { "goal": "Fight", "label": "Kill what comes up through the floor", "site": "story.temple_white",
         "fight": { "rift": "HiveBreach", "side": "Chitinid", "holes": 3, "nearM": [4, 11], "share": 1.0, "least": 130 } },
       { "goal": "Use", "label": "Put your hand back in the mould and download its data", "site": "story.temple_white", "use": "mould_data", "gives": "MouldTelemetry",
-        "notYet": "not while something is trying to eat you" },
+        "notYet": "deal with the things trying to chew on you first" },
       { "goal": "Return", "label": "Go home with everybody you brought" }
     ],
     "rewards": [],
     "effort": 4,
     "party": [5, 8],
-    "advice": "Bring somebody who can sew people up. There's nothing in there worth carrying home.",
-    "doneText": "Everybody is home, on their own feet or on somebody else's. The mould took its measurements the moment you touched it, and it had a hundred and twelve others on file already. {persona:ShipPersona} has all of it now. There are lines pressed into your knuckles, and they're taking their time to fade.",
+    "advice": "Fetch someone who knows their way round a suture needle. Nothing inside that place is worth hauling back.",
+    "doneText": "Everyone made it back to camp, walking under their own steam or draped over a mate's shoulder. The instant you touched the mould it logged your measurements alongside a hundred and twelve older records, and {persona:ShipPersona} copied the lot. Faint ridges are still dented across your knuckles, taking their sweet time to smooth out.",
     "notes": "sneed 2026-12-27: 'if temples not big do a big one for a main quest etc at the end theres a spacer room'. The great temple is a map of its own, drawn anew from the world's seed (docs/design/great-temple.md). The four places inside are its tiers (PlaceKinds). What the subject is stays unsaid: the player may put it together. sneed 2027-01-01: after the mould the ground opens and insectoids come; then the telemetric data is downloaded, a short fade, and all are home, the hurt and the dead too. No loot anywhere in the temple."
   },
   {
     "defName": "Side_DataPack", "side": true, "source": "ours", "label": "nobody told the laboratory", "questType": "Story", "story": true, "weight": 0, "inOrder": true, "effort": 2,
-    "text": "{persona:ShipPersona} can hear a laboratory a few hours' walk off that has been giving its name every nine minutes for three hundred years. Places like that kept their drawings on data packs.",
+    "text": "For three hundred years a lab a few hours' march away has been calling out its own name every nine minutes, and {persona:ShipPersona} can hear the signal plain as day. Old workshops of that sort kept their blueprints on data packs.",
     "sites": [
       {
         "key": "side.data_pack", "label": "the laboratory that still answers", "kind": "HiddenLab", "where": "world", "minHops": 1, "maxHops": 3,
@@ -173,19 +173,19 @@
       { "goal": "Read", "label": "Find a data pack that still reads", "site": "side.data_pack", "clues": ["Data_PowerAndLight"] }
     ],
     "teaches": ["Electricity", "Battery", "WatermillGenerator", "SolarPanel", "Pumping", "AirConditioning", "GeothermalPower"],
-    "doneText": "{persona:ShipPersona} read the data pack to your builders. They swore at the maths all night, and this morning they know how to make something they didn't.",
+    "doneText": "{persona:ShipPersona} talked your builders through the data pack. They spent all night cursing at the sums on chalkboards, and by breakfast they knew how to put together something none of them could build yesterday.",
     "notes": "Given by the persona when asked where to look (Personas topic `packs`), never by itself. sneed 2026-12-24: the persona lacks schematics, but many such data packs can exist in the world. `teaches`: the first of these the colony hasn't researched is done at once."
   },
   {
     "defName": "Place_InsectLair", "side": true, "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,
     "whenFound": "lair.home", "effort": 4,
-    "text": "There is a hole in the ground here, and you can feel the hum of it through your boots. Whatever dug it has been down there for years. Don't go alone.",
+    "text": "A dark shaft drops into the mud here, thrumming hard enough to tickle the soles of your boots. Whatever gnawed this warren out has been busy down there for years. Bring backup.",
     "sites": [{ "key": "lair.home", "label": "the insect lair", "ofTheMap": true }],
     "steps": [
       { "goal": "Enter", "label": "Go down into the lair", "site": "lair.home" },
       { "goal": "Clear", "label": "Kill the queen", "site": "lair.home" }
     ],
-    "doneText": "The queen is dead and the ground has gone still. Whatever is left down there has nobody to lay its eggs.",
+    "doneText": "The queen is dead, and the earth under your boots has stopped thrumming. Any stragglers left crawling in the tunnels have nobody left to lay fresh eggs.",
     "notes": "sneed 2026-12-23: a large insect lair on the home map, as a quest. The lair itself is the work of branch ud3xgp, which answers Sim::siteByKey for lair.home; without it nobody ever finds it and this quest never begins. ofTheMap: the map makes it, the story doesn't ask for it."
   },
   {
