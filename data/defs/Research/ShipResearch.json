@@ -8,22 +8,7 @@
    "Fabrication"
   ],
   "benchTier": 2,
-  "unlocks": {
-   "Things": [
-    "ShipStructuralBeam",
-    "ShipSensorCluster",
-    "StarshipDockSlab",
-    "StarshipCrane"
-   ],
-   "Recipes": [
-    "MakeStarHullPlate",
-    "MakeStarHeatTile",
-    "Starship_Frame",
-    "Starship_Plating",
-    "Starship_Fuel",
-    "Starship_Mend"
-   ]
-  },
+  "unlocks": {"Things": ["ShipStructuralBeam", "ShipSensorCluster", "StarshipDockSlab", "StarshipCrane"], "Recipes": ["MakeStarHullPlate", "MakeStarHeatTile", "Starship_Frame", "Starship_Plating", "Starship_Fuel", "Starship_Mend", "Starship_Computer"]},
   "unverified": [
    "baseCost",
    "prerequisites"
@@ -123,6 +108,7 @@
  },
  {
   "defName": "LiftTechBasic",
+  "shelved": "part of the lift ship, which can't fly yet (docs/design/star-port.md)",
   "label": "basic lift tech",
   "techLevel": "Spacer",
   "baseCost": 3000,
@@ -130,15 +116,7 @@
    "Fabrication"
   ],
   "benchTier": 2,
-  "unlocks": {
-   "Things": [
-    "PilotConsole",
-    "ChemfuelTankSmall",
-    "ThrusterSmall",
-    "LiftFieldExtender",
-    "LiftAnchor"
-   ]
-  },
+  "unlocks": {},
   "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
   "unverified": [
    "baseCost",
@@ -147,6 +125,7 @@
  },
  {
   "defName": "LiftTechStandard",
+  "shelved": "part of the lift ship, which can't fly yet (docs/design/star-port.md)",
   "label": "standard lift tech",
   "techLevel": "Spacer",
   "baseCost": 4000,
@@ -154,14 +133,7 @@
    "LiftTechBasic"
   ],
   "benchTier": 2,
-  "unlocks": {
-   "Things": [
-    "ChemfuelTankLarge",
-    "ThrusterLarge",
-    "SignalJammer",
-    "LiftEngine"
-   ]
-  },
+  "unlocks": {},
   "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
   "unverified": [
    "baseCost",
@@ -170,6 +142,7 @@
  },
  {
   "defName": "LiftTechAdvanced",
+  "shelved": "part of the lift ship, which can't fly yet (docs/design/star-port.md)",
   "label": "advanced lift tech",
   "techLevel": "Spacer",
   "baseCost": 5000,
@@ -177,11 +150,7 @@
    "LiftTechStandard"
   ],
   "benchTier": 2,
-  "unlocks": {
-   "Recipes": [
-    "MakeLiftPanel"
-   ]
-  },
+  "unlocks": {},
   "source": "RimWorld (Odyssey) gravtech and orbital tech projects; 'lift' is our name for grav (docs/design/naming.md)",
   "unverified": [
    "baseCost",
@@ -193,9 +162,7 @@
   "label": "orbital tech",
   "techLevel": "Spacer",
   "baseCost": 4000,
-  "prerequisites": [
-   "LiftTechBasic"
-  ],
+  "prerequisites": ["Fabrication"],
   "benchTier": 2,
   "unlocks": {
    "Things": [
@@ -208,6 +175,7 @@
   "unverified": [
    "baseCost",
    "prerequisites"
-  ]
+  ],
+  "ours": ["prerequisites: fabrication instead of the shelved lift tech"]
  }
 ]

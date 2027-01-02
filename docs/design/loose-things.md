@@ -59,6 +59,15 @@ A loose head's jaw, tongue and ears are pendulums on the part that carries them.
   (it was 29), about 2.5 ms once per head on the cloud machine.
 - **`grips`**: soft things flatten under their own weight, so a round head lies still on a slope of 0.35 instead of rolling to the bottom.
 
+## Cloth on the dead
+
+A robe, a cape or a sleeve weighs nothing on a body and must not hold it up. Bones of the kind `drape` (in `rig.carry.limp`: `["Cloth", "drape"]`) are no part
+of the limp body's shape; class `Drape` (LooseDrape.cpp) hangs them on it instead. It starts from just how the cloth was drawn, falls over the limbs and onto the
+ground, keeps its length and width, and stops being worked out once it lies. In a body that wears cloth, each limb's shape is the flesh near its bone, not
+the robe skinned to it, and a thigh nobody ever sees gets a plain rod. The limbs a cloth goes all the way round (legs in a robe, an arm in a sleeve) take it
+along as trousers do (`Drape::wear`), and it hangs and folds freely only a third as far from there as it was from the leg: so no leg comes out through it,
+however it falls. Lines across the cloth (`weave`) keep a knee from poking out between its bones. Tests: LooseDrapeTests.cpp. Look at it with `tools/monsters/limp.py`.
+
 ## Wheels
 
 A wheel is a pusher that knows its radius. It climbs what is low enough for its size and grip and shoves what is not. What lies under it

@@ -1,0 +1,24 @@
+commit bf21f8c4848c5ee7cdff82e84439891ec5be8d57
+Compared 2027-01-01 with commit 9ebc4e87dcdfa15050f9dacf51dc27eda03767bb: the two steps' entries against the pack below still differ only in "ramGB".
+Art steps whose entry changed against the pack below: only "ramGB" was added (how much memory update.py keeps for them); command, inputs and order are the same:
+diff --git a/tools/art_steps.json b/tools/art_steps.json
+index f6152acbc..0fecf239f 100644
+--- a/tools/art_steps.json
++++ b/tools/art_steps.json
+@@ -551,7 +551,7 @@
+       "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
+     },
+     {
+-      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
++      "name": "scan-skin-bake", "ramGB": 8, "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
+       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
+       "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
+@@ -754,6 +754,7 @@
+     },
+     {
+       "name": "kin-parts",
++      "ramGB": 8,
+       "what": "Make the panther-, wolf-, fox- and lizard-kin's and the Serpentrix's ears, teeth, claws, horns, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
+       "inputs": ["tools/kin/build_parts.py", "tools/makehuman/mh_kin_faces.py"],
+       "after": ["creator-bodies"],

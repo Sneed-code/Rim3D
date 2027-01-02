@@ -14,6 +14,7 @@
 #include <functional>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 namespace colony {
@@ -39,13 +40,13 @@ struct Event;
 // a % against each class and an extra % against each subtype; damage is divided by (1 + %) for every
 // piece, so it never reaches 0. A negative % multiplies the damage by (1 + |%|) instead.
 enum class DamageClass : uint8_t { Blunt, Sharp, Elemental };
-enum class DamageSub : uint8_t { None, Fire, Cold, Toxic, Electric, Psionic };
+enum class DamageSub : uint8_t { None, Fire, Cold, Toxic, Electric, Psionic, Shadow };
 constexpr int kDamageClasses = 3;
-constexpr int kMitigationFields = 8;  // blunt, sharp, elemental, fire, cold, toxic, electric, psionic
+constexpr int kMitigationFields = 9;  // blunt, sharp, elemental, fire, cold, toxic, electric, psionic, shadow
 
 // Percentages, by field: the three classes, then the five subtypes (field 3 + subtype - 1).
 struct COLONY_API Mitigation {
-    float pct[kMitigationFields] = {0, 0, 0, 0, 0, 0, 0, 0};
+    float pct[kMitigationFields] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 
     // Reads {"blunt": 15, "sharp": 30, "elemental": 15, "fire": 10, ...} at `path`; missing fields are 0.
     static Mitigation read(const Def& def, const std::string& path);
@@ -251,6 +252,14 @@ public:
     float attackTimeFactor(const entt::registry& reg, Entity pawn) const;
     float workFactor(const entt::registry& reg, Entity pawn) const;
     float hungerFactor(const entt::registry& reg, Entity pawn) const;
+    // What worn things do to shooting (`equippedStatOffsets`: gunlink, cyberscope, bandolier): skill levels added to the
+    // aim, and times the aiming time and the cooldown.
+    struct GunAids {
+        float skill = 0.0f;
+        float aiming = 1.0f;
+        float cooldown = 1.0f;
+    };
+    GunAids gunAids(const entt::registry& reg, Entity pawn) const;
     // Shields (docs/design/shields.md). A shield is armour in the Arm slot with a catch chance; its material gives
     // the flat block (`shieldStuff.block`) and a weight factor (`shieldStuff.mass`). A two-handed weapon in the hands
     // (`twoHanded` on the weapon's def) slings it on the back: it still weighs but neither protects nor blocks.
@@ -335,6 +344,7 @@ private:
     float starvingFactor_ = 1.0f;
     float workWeightShare_ = 0.25f;
     std::vector<float> weaponKg_;  // by Things DefId value: stats.mass of anything else (the weapon in hand)
+    std::unordered_map<uint32_t, GunAids> gunAids_;  // by Things DefId value: only what has any
     std::vector<bool> twoHanded_;  // by Things DefId value: a weapon held in both hands
     ShieldRules shieldRules_;
     BeltModel belts_;

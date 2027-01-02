@@ -93,7 +93,7 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
         recipe.def = id;
         recipe.defName = def.defName();
         recipe.label = def.label();
-        for (size_t i = 0; i < def.count("recipeUsers"); ++i) {
+        for (size_t i = 0; i < def.count("recipeUsers") && !def.has("shelved"); ++i) {  // a shelved one is on no bench
             const DefId user = defs_.idOf("Things", def.textAt("recipeUsers", i));
             if (user.valid()) {
                 recipe.users.push_back(user);

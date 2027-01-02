@@ -32,7 +32,7 @@ float apparelNum(const Def& def, const char* path, float fallback) {
 }
 
 const char* const kApparelMitigationNames[kMitigationFields] = {"blunt", "sharp", "elemental", "fire",
-                                                                 "cold",  "toxic", "electric",  "psionic"};
+                                                                 "cold",  "toxic", "electric",  "psionic", "shadow"};
 
 uint8_t apparelSlotBit(const std::string& name) {
     return name == "Head" ? kGearHead : name == "Chest" ? kGearChest : name == "Legs" ? kGearLegs : name == "Arm" ? kGearArm : 0;
@@ -74,6 +74,7 @@ DamageMix DamageMix::read(const Def& def, const std::string& path) {
               : sub == "Toxic"    ? DamageSub::Toxic
               : sub == "Electric" ? DamageSub::Electric
               : sub == "Psionic"  ? DamageSub::Psionic
+              : sub == "Shadow"   ? DamageSub::Shadow
                                   : DamageSub::None;
     return mix;
 }
@@ -187,6 +188,15 @@ ApparelStats::ApparelStats(const DefDatabase& defs) : belts_(defs) {
         const Def& def = defs.get(id);
         weaponKg_[id.value] = apparelNum(def, "stats.mass", 0.0f);
         twoHanded_[id.value] = def.flag("twoHanded");
+        if (def.has("equippedStatOffsets")) {
+            GunAids aids;
+            aids.skill = apparelNum(def, "equippedStatOffsets.shootingAccuracyPawn", 0.0f);
+            aids.aiming += apparelNum(def, "equippedStatOffsets.aimingDelayFactor", 0.0f);
+            aids.cooldown += apparelNum(def, "equippedStatOffsets.rangedCooldownFactor", 0.0f);
+            if (aids.skill != 0.0f || aids.aiming != 1.0f || aids.cooldown != 1.0f) {
+                gunAids_[id.value] = aids;
+            }
+        }
         if (def.has("apparel")) {
             Apparel& a = apparel_[id.value];
             a.valid = true;
@@ -392,6 +402,26 @@ float ApparelStats::wornKg(const entt::registry& reg, Entity pawn) const {
 
 float ApparelStats::moveFactor(const entt::registry& reg, Entity pawn) const {
     return hungerFactor(reg, pawn) / (1.0f + wornKg(reg, pawn) / kgPerSlowdown_);
+}
+
+ApparelStats::GunAids ApparelStats::gunAids(const entt::registry& reg, Entity pawn) const {
+    GunAids sum;
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear == nullptr || gunAids_.empty()) {
+        return sum;
+    }
+    for (const Entity piece : gear->apparel) {
+        const Thing* thing = reg.valid(piece) ? reg.try_get<Thing>(piece) : nullptr;
+        const auto it = thing != nullptr ? gunAids_.find(thing->def.value) : gunAids_.end();
+        if (it != gunAids_.end()) {
+            sum.skill += it->second.skill;
+            sum.aiming += it->second.aiming - 1.0f;
+            sum.cooldown += it->second.cooldown - 1.0f;
+        }
+    }
+    sum.aiming = std::max(0.1f, sum.aiming);
+    sum.cooldown = std::max(0.1f, sum.cooldown);
+    return sum;
 }
 
 float ApparelStats::hungerFactor(const entt::registry& reg, Entity pawn) const {

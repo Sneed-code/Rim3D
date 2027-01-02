@@ -42,7 +42,10 @@ enum class FlightAimKind : uint8_t;
 enum class FlightAttack : uint8_t;
 class StateHasher;
 class Things;
+class AbilitySystem;
+class FrostNovaSystem;
 class GazeSystem;
+class SpellSystem;
 class WallRunSystem;
 class Weather;
 struct GameTime;
@@ -69,6 +72,13 @@ struct Faction {
 // (sneed 2026-12-03, docs/design/battlefield.md "You in the battle"). Shots that miss or pass through still hit it, and
 // fighters keep it out of their line of fire as they do a friend. Not saved (the battle scene is never saved).
 struct NobodysTarget {};
+
+// People from the developer menu's "Fights and targets" (docs/design/dev-events.md). DevStill: a target that stands where it is
+// and does nothing, whatever happens to it. DevApart: one of two sides that fight each other and nobody else; whoever isn't in
+// such a fight is nothing to them, and they are nothing to him (stray shots still hit). Not saved: Sim::markDevPeople puts them
+// back from the menu's own records.
+struct DevStill {};
+struct DevApart {};
 
 // An enemy a fighter knows about: where it was last seen (metres) and when (game second).
 struct KnownEnemy {
@@ -356,6 +366,10 @@ public:
     // The pawn runs from danger for `seconds` and doesn't fight (a handler a failed taming turned the animal on, sneed
     // 2026-12-15): called up as a defender if it wasn't fighting, so the alarm's end stands it down again.
     void runAway(Entity pawn, float seconds);
+    // Out of their mind with fear (Dread.h). Told who did it, they know where that one is; and a straight run from there, no
+    // farther than `most` metres and `turn` radians beside straight away. The metres it is, 0 when every way is shut.
+    void shaken(Entity pawn, Entity by);
+    float bolt(Entity pawn, float fromX, float fromY, float most, float turn);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
     // Developer option (docs/design/dev-travel.md): nobody is anybody's enemy. standDown makes every fighter drop its target and
@@ -372,9 +386,12 @@ public:
         int level = 0;
         int age = 0;
         float half = 0.0f;  // half its size
+        bool falls = true;  // false: it flies straight, whatever it weighs
     };
     // One rule for every attack that can be seen coming (docs/design/abilities.md "Getting clear"): whoever makes one adds
     // it here each step, and everybody who can see it, friend or foe, tries to be somewhere else.
+    const std::vector<GrenadeDanger>& comingBlasts() const { return blasts_; }  // of this step, once it has thought
+    const std::vector<FlyingThing>& comingBodies() const { return flying_; }
     void setWarnings(std::function<void(std::vector<GrenadeDanger>&, std::vector<FlyingThing>&)> hook) { warnings_ = std::move(hook); }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -401,7 +418,14 @@ public:
     }
     // Wall running (docs/design/wall-running.md, FighterWalls.cpp): a fighter that runs on walls comes over them.
     void setWallRun(WallRunSystem* walls) { walls_ = walls; }
+    void setBusy(std::function<bool(Entity)> hook) { busy_ = std::move(hook); }  // whom a move of their own keeps from everything else
     void setGaze(GazeSystem* gaze) { gaze_ = gaze; }
+    // Whoever knows a spell that fighters can use by themselves uses it (FighterSpells.cpp).
+    void setSpells(AbilitySystem* abilities, SpellSystem* spells, const FrostNovaSystem* nova) {
+        abilities_ = abilities;
+        spells_ = spells;
+        nova_ = nova;
+    }
     uint64_t wallRunCount() const { return wallRuns_; }
     // Whether somebody a pawn comes down on goes down under it (def `pounce`).
     void landedOn(Entity pawn, Entity target) { landPounce(pawn, target); }
@@ -531,6 +555,7 @@ private:
         bool able = false;    // not downed
         bool fighter = false;
         bool animal = false;  // wild animals are nobody's enemy unless ordered or provoked (animal-life.md, N5)
+        bool apart = false;   // DevApart: only the others who are too are its enemies
         bool turret = false;  // the colony's turret: an enemy to shoot at, never charged or carried off (fighters.md)
         float speed = 0.0f;   // metres a step it moves at now: its footsteps are heard (stealth.md)
         Stance stance = Stance::Standing;  // as it stands now (prone when downed)
@@ -551,12 +576,14 @@ private:
         int level;
         int age;
         float half = 0.0f;  // half its size: nothing for a bullet
+        bool falls = true;
     };
 
     void plan(Entity pawn, Fighter& f);
     void planGoal(Entity pawn, Fighter& f, const PawnInfo& self);
     void setCourse(Entity pawn, Fighter& f, CellPos at, CellPos goal);
     bool dodge(Entity pawn, Fighter& f);
+    bool spellStep(Entity pawn, Fighter& f);
     // Skill tiers (sneed 2026-12-04): a skilled melee fighter closing on a gunman steps aside as the gun is aimed at it.
     bool jukeAim(Entity pawn, Fighter& f);
     bool dive(Entity pawn, Fighter& f);
@@ -723,6 +750,10 @@ private:
     FlightSystem* flight_ = nullptr;
     WallRunSystem* walls_ = nullptr;
     GazeSystem* gaze_ = nullptr;
+    AbilitySystem* abilities_ = nullptr;
+    SpellSystem* spells_ = nullptr;
+    const FrostNovaSystem* nova_ = nullptr;
+    std::function<bool(Entity)> busy_;
     uint64_t wallRuns_ = 0;
     Rng* flyRng_ = nullptr;
     const DefenseSystem* defense_ = nullptr;

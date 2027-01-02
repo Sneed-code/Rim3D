@@ -465,7 +465,7 @@ sneed: "we have 7 we need a total of 50 ... gendered ... does meta human have et
 MetaHuman Creator plugin ships 38 strand grooms (`/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/<Name>/<Name>`, one folder per groom in UE 5.8), among them
 360 waves, afro fade, coil, coil buzz cut, cornrows, curly fade, twisted braids and long afro curls.
 
-- **Export** (art step `metahuman-hair-export`, `ScanSkin -Hair`): reads `assets/metahuman_hair.json`, writes the groom
+- **Export** (art step `metahuman-hair-export`: `CreatorHair` writes the strands, `ScanSkin -Hair` the head): reads `assets/metahuman_hair.json`, writes the groom
   head (`mesh_head.json`) and each groom's strands from its hair description (`<Groom>.strands`: `RHS1`, curve count,
   point count, points per curve, xyz in cm) to `game/Saved/MetaHumanHair`.
 - **Onto our heads** (`tools/makehuman/mh_hair_import.py`, called by `grow_hair.py --metahuman`): the MetaHuman head is
@@ -541,3 +541,11 @@ Long with bangs and Bob with bangs, "trim" for the pixie); otherwise a style wit
 down in front of the eyes is a bangs style and those strands are cut back to a 1.5 cm stub at their roots (the undercoat
 keeps the scalp covered), and one with fewer is only cut at the brows as before. The grow log prints each style's share.
 
+## Styles of our own (2026-12-29)
+
+`assets/hair_own.json` lists styles whose strands come from our own files (`assets/hair_own/<style>.strands.xz`, read by
+`tools/makehuman/hair_own.py`), grown on a head of ours and carried onto each creator body by the same steps as the MetaHuman ones
+(`grow_hair_cached.py --own`). They were made for the orcs by `tools/races/orc/hairgame.py`: Topknot, Crest, Heavy braids, Tousled crop,
+Crown braids, Tight curls, Long sweep. Everybody can pick them in the creator; by chance only the races whose row in `RaceFaces.json` names
+them get them. A strand's first point lies in the skin (`rooted`), or the import would pull a plait flat onto the head. `loosen_hair.py`
+leaves them as they are.

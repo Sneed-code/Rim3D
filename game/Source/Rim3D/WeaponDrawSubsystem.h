@@ -10,6 +10,7 @@
 #include "ColonySim/GunRecoil.h"
 #include "ColonySim/Hold.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/ParryArm.h"
 
 #include "BeyondBodies.h"
 #include "MeleePose.h"
@@ -98,6 +99,8 @@ public:
 	bool GetSightDot(FLinearColor& Out) const;
 	/** What the scope of the gun held in first person shows across, degrees; 0 for a gun whose hold has no scope. */
 	float GetViewScopeFov() const;
+	/** How much of the usual narrowing of the view aiming brings with the weapon now held in first person (1: all of it). */
+	float GetViewAimZoom() const;
 	/** Tests: frames a gun was held before the eyes and the body was looked out of, where that gun is in the view (cm: ahead,
 	 *  right, up), and how far short of it a hand stayed (cm). */
 	int32 GetViewGunFrames() const { return ViewGunFrames; }
@@ -137,6 +140,12 @@ public:
 	FString DescribePawn(colony::Entity Pawn) const;
 	/** Tests: frames an impale's blade was turned fully through a chest, and how far its line passed from the chest's centre (cm). */
 	int32 GetImpaleFrames() const { return ImpaleFrames; }
+	/** Presses parry for the person you play; false if this step already has an order or it can't. */
+	bool ParryPress();
+	/** The timed parry (smoke tests): presses sent, parries told by the sim, frames the weapon was drawn fully up. */
+	int32 GetParryOrders() const { return ParryOrders; }
+	int32 GetMeleeParries() const { return MeleeParries; }
+	int32 GetParryFramesDrawn() const { return ParryFramesDrawn; }
 	/** Zeushammer slams that burst the ground where the head landed. */
 	int32 GetSlamBursts() const { return SlamBursts; }
 	/** Glowing blades (defs `visual.glow`) lit last frame. */
@@ -414,6 +423,14 @@ private:
 		FTransform WeaponInNeck = FTransform::Identity;
 		bool bWeaponInNeck = false;
 		float ClipRide = 0.0f;
+		bool bShaftRide = false;   // the shaft runs through both fists of a recorded move (executions)...
+		float ShaftSlide = 0.0f;   // ...the upper one this far down it from its usual grip, cm
+		// A two-handed weapon whose swing a stagger cut off: where that swing had it on the neck, and for how long it has ridden from there.
+		FTransform AloneInNeck = FTransform::Identity;
+		bool bAloneInNeck = false;
+		FTransform RideFrom = FTransform::Identity;
+		bool bRideFrom = false;
+		float RideSeconds = 0.0f;
 		bool bPinned = false;
 		/** A held weapon drawn away from its hand this long (real seconds), and how long it is kept on the hand's own
 		 *  grip after that (no place, no pinned hands) so it never floats. */
@@ -432,6 +449,15 @@ private:
 		 *  centimetre or two each frame; aimed at it raw the arm and blade jittered, sneed 2026-11-30), and whose. */
 		FVector ImpaleChest = FVector::ZeroVector;
 		colony::Entity ImpaleChestOf = colony::kNoEntity;
+		/** The timed parry (WeaponDrawParry.cpp): its arms' rule and what that was last given, whom it is with, and this
+		 *  weapon's grip and tip and the hands on it in the world without any parry, and the frame they are of. */
+		colony::ParryArm Parry;
+		colony::ParryArmIn ParryIn;
+		colony::Entity ParryFoe = colony::kNoEntity;
+		FVector ParryGrip = FVector::ZeroVector;
+		FVector ParryTip = FVector::ZeroVector;
+		colony::ParryHands ParryHands;
+		uint64 ParryFrame = 0;
 		FVector PinMain = FVector::ZeroVector;
 		FVector PinTip = FVector::ZeroVector;
 		/** The weapon's widest cross axis in its own frame (a hammer head's face to face): Z (true) or Y (false), from its box. */
@@ -526,6 +552,25 @@ private:
 	 *  differ for a reverse grip: the blade comes out under the fist), and how much of it shows. False if none. */
 	/** Through an impale: the weapon in the hand turned about its grip so the blade runs through the victim's chest. */
 	FTransform ImpaleAim(const colony::ThingView& View, FPawnWeapons& Pawn, const FTransform& Weapon);
+	/** The timed parry (WeaponDrawParry.cpp, docs/design/parry.md): the weapon brought up across the blow that comes, or, for the
+	 *  one who struck it, stopped on the other's. `Placed` is the weapon at its place, `InHand` in the main hand bone's space,
+	 *  `Free` how far a clip has the hand; `Hands` where it is drawn without a parry. */
+	FTransform DrawParry(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const FTransform& Placed,
+						 const FTransform& InHand, float Free, float Size, const FMakeHumanShape* Shape, const FTransform& Hands);
+	bool ParryPoints(const ASimPawnActor& Actor, const FPawnWeapons& Pawn, const colony::WeaponHold& Hold,
+					 const USkeletalMeshComponent* Mesh, colony::ParryArmIn& Out) const;
+	void OnMeleeParried(const colony::Event& Event);
+	/** Who parries whom this frame: by the attacker, the defender and the frame it was drawn. */
+	struct FParried
+	{
+		uint32 Pawn = 0;
+		uint64 Frame = 0;
+	};
+	TMap<uint32, FParried> ParriedBy;
+	double ParryPressedAt = -1.0;
+	int32 ParryOrders = 0;
+	int32 MeleeParries = 0;
+	int32 ParryFramesDrawn = 0;
 	/** Impales drawn into a chest (frames), and how far the last one's blade line passed from the chest's centre (cm). */
 	int32 ImpaleFrames = 0;
 	int32 SlamBursts = 0;

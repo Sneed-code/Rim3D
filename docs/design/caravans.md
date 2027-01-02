@@ -48,6 +48,8 @@ items still on the map are packed (taken off the map) and the caravan sets out.
 - The cost of a tile is fixed when the caravan sets out for it; the path is the cheapest by Dijkstra
   (ties to the lower tile index) in the season it was asked.
 
+With cars (`cars`, `rides`; [road-traffic.md](road-traffic.md)) the caravan drives: its speed follows the slowest car's, and the tanks burn.
+
 ## On the road
 
 Members keep their needs and health. A member whose food falls below `foodSeekBelow` eats the best

@@ -1,5 +1,7 @@
 """A captured clip onto a body: the game's retarget (directions kept, hips by leg length), joints and skin."""
-import numpy as np
+import numpy as np,sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[2]/'melee'))
 from paths import WORK
 from body import BONES,PAR
 I={b:i for i,b in enumerate(BONES)}
@@ -8,7 +10,7 @@ for s,S in(('l','Left'),('r','Right')):
     MAP|={f'clavicle_{s}':S+'Shoulder',f'upperarm_{s}':S+'Arm',f'lowerarm_{s}':S+'ForeArm',f'hand_{s}':S+'Hand',f'thigh_{s}':S+'UpLeg',f'calf_{s}':S+'Leg',f'foot_{s}':S+'Foot',f'ball_{s}':S+'ToeBase'}
     for f,F in(('thumb','Thumb'),('index','Index'),('middle','Middle'),('ring','Ring'),('pinky','Pinky')):
         for j in(1,2,3): MAP[f'{f}_0{j}_{s}']=f'{S}Hand{F}{j}'
-CHILD={'upperarm':'lowerarm','lowerarm':'hand','thigh':'calf','calf':'foot','foot':'ball'}
+CHILD={'clavicle':'upperarm','upperarm':'lowerarm','lowerarm':'hand','thigh':'calf','calf':'foot','foot':'ball'}
 def between(a,b):
     a=a/np.linalg.norm(a);b=b/np.linalg.norm(b);v=np.cross(a,b);c=a@b
     K=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return np.eye(3)+K+K@K/(1+c)
@@ -38,7 +40,7 @@ class Retarget:
         hs=N['Hips']; s.k=H[I['pelvis']][2]/H0[hs][2]; s.hs=hs
         s.leg=(H[I['thigh_l']][2]-H[I['foot_l']][2])/(H0[N['LeftUpLeg']][2]-H0[N['LeftFoot']][2])
         s.foot=(N['LeftFoot'],N['RightFoot'])
-    def at(s,f):
+    def at(s,f,hang=True):
         """World rotations of each bone (from its rest) and joint positions; about the clip's own origin."""
         c=s.c; f=max(0,min(c.L-1,f)); i=int(f); j=min(i+1,c.L-1); u=f-i
         def rot(k): 
@@ -48,7 +50,10 @@ class Retarget:
             k=s.src[n]
             D[n]=(rot(k)@c.R0[k].T@s.A[n]) if k>=0 else (np.eye(3) if PAR[n]<0 else D[PAR[n]])
         P=c.P[i]*(1-u)+c.P[j]*u; hip=P[s.hs]*s.k; hip[2]=P[s.hs][2]*s.k
-        return np.array(D),fk(s.b,np.array(D),hip)
+        D=np.array(D); X=fk(s.b,D,hip)
+        if not hang: return D,X  # as recorded
+        from shoulders import ease  # as in the game, straight after the retarget: nobody hunches, no shoulder sinks
+        return ease(s.b['head'],D,X)
 def fk(body,D,hip):
     H=body['head']; X=np.zeros_like(H); ip=I['pelvis']
     for n in range(len(BONES)):

@@ -5,13 +5,23 @@
   "proof": "commit:cc50c454f"
  },
  "both-sides": {
-  "digest": "528a8dcc58",
-  "answer": "Read 12-26 by thread 90pglz: all 19 merged functions and the whole game-side change against atlas. Muzzle reach keeps the person's face and the bigger head, the piece cut off keeps the kin's skin and the limb's size, the far crowd keeps bodies past the map's edge, the save writes both sides. One fault of a branch itself found and fixed in this patch: the lamp's glow was put on a hidden body.",
-  "proof": "commit:cc50c454f"
+  "digest": "5ab33e3bee",
+  "answer": "The pack's own changes were read whole on 12-26; compared line by line on 12-31, only 22 lines are new since: the lamp's glow on the visible body, and the kin's head sizes in a file of their own. The other merged functions carry the same lines as then beside atlas's. Read again 2027-01-01 after more's fixes came in: 20 of the 23 functions are the same; chooseSwivel, the arms' solver and the torn-off piece carry more's lines unchanged, and the pack's own line beside them (the head's size of a body) has nothing to do with them.",
+  "proof": "commit:2023ae715"
  },
  "lost-lines": {
   "digest": "07c01a66a9",
   "answer": "Looked at 12-26 by thread 90pglz against both parents of each merge: the 14 lines are older forms. The Tollgate was taken out on purpose, Clatter, Undertow, body.py and rigs.json were made again in the newer commit, the muzzle's line stands in GetMuzzleReach with both sides in it. Nothing is missing.",
   "proof": "commit:cc50c454f"
+ },
+ "old-rule": {
+  "digest": "eb8829ae7d",
+  "answer": "Looked at 12-31: only words changed (creeds, habits, holidays, tastes, quest texts, subtitles; in TheChip the shots' lengths, moves and things held are the same). The named PC tests compare none of these texts.",
+  "proof": "commit:4d08e3c34"
+ },
+ "scene": {
+  "digest": "7dcb6ec823",
+  "answer": "Flight: played in the cloud 12-31 (on the arcana pack's library, which holds this pack): the carried one is held in the arms 462 steps, aloft 336. New in the test is only the drawn size of the carrier's head, which the cloud can't show. Battle: its field is made by setUpBattlefield, which BattlefieldTests runs in the online run; the smoke only writes more counts down.",
+  "proof": "log:docs/gate/logs/fights-scenes.txt"
  }
 }

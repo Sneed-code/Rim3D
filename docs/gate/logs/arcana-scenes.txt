@@ -1,0 +1,60 @@
+commit 235774a051f968dc630f8899b1458b7d945ea27a
+Sim halves of belts, spells, mind and focus, run again 2027-01-02 against this pack's own library and data, all four; the same numbers as on 12-31.
+
+--- belts.cpp
+people 6
+Apparel_ShieldBeltLight on 1  equip 1
+Apparel_ShieldBelt on 1  equip 1
+Apparel_ShieldBeltHeavy on 1  equip 1
+gun 1
+up 1 at 45.3 48.5 r 1.00
+up 1 at 48.5 48.5 r 1.09
+up 1 at 51.7 48.5 r 1.23
+up 0 at 54.4 65.6 r 0.00
+up 0 at 50.0 62.0 r 0.00
+up 0 at 55.4 63.8 r 0.00
+ hit at 51.22 47.37 0.89 dmg 6.0
+ hit at 51.38 47.31 1.03 dmg 6.0
+ hit at 51.56 47.29 1.16 dmg 6.0
+ hit at 51.74 47.31 1.30 dmg 6.0
+blocked 4 broke 0
+ hit at 51.39 47.35 1.30 dmg 0.7
+broke 1 up 0
+wearer 1 up 1
+dome 1 r 6.0 fill 1.00 def C
+0.8 s
+exit 0
+
+--- spells4.cpp: knell, frostbolt, starless maw, blink, on three maps
+Knell 1 Frostbolt 1 StarlessMaw 1 Blink 1 
+seed 42 target 1 pulses 3 knocks 3 moved 9.6
+ shatter 1 cold steps 50 frozen 1
+ maw open 1 zones 1
+ <leave> <arrive> blinks 1 went 12.0
+Knell 1 Frostbolt 1 StarlessMaw 1 Blink 1 
+seed 7 target 1 pulses 3 knocks 3 moved 8.5
+ shatter 1 cold steps 54 frozen 0
+ maw open 1 zones 1
+ <leave> <arrive> blinks 1 went 12.0
+Knell 1 Frostbolt 1 StarlessMaw 1 Blink 1 
+seed 3 target 1 pulses 3 knocks 3 moved 2.3
+ shatter 1 cold steps 64 frozen 2
+ maw open 1 zones 1
+ <leave> <arrive> blinks 1 went 11.4
+exit 0
+
+--- mind.cpp, with the numbers the test judges
+knows 1
+steel 3.6 person 2.0
+steel hung 1 at 14 thrown at 97 flew 0 drag 0.00 flung most 1 impacts 10, now there at 70.2 71.8
+person hung 1 at 14 thrown at 97 flew 1 drag 7.90 flung most 1 impacts 8, now there at 71.4 65.8
+exit 0
+
+--- focus.cpp: the new phase mind_focus
+seed 42 rifle there 1 in hand 1
+ has move 1
+ on from step 0 to 22 (23 steps, 3.8 s of the player's own time at world speed 0.20), charge at the end 0.04
+seed 7 rifle there 1 in hand 1
+ has move 1
+ on from step 0 to 22 (23 steps, 3.8 s of the player's own time at world speed 0.20), charge at the end 0.04
+exit 0

@@ -65,6 +65,7 @@ namespace
 	// 24000 cd: brighter (60000 until 2026-11-27) pushed lit dark skin past what the subsurface scattering keeps and it came
 	// out white (the brightest of 0.3x/0.4x/0.5x with no white on the Melanesian preset; 0.5x clipped on the chest).
 	constexpr float NgPreviewLampIntensity = 24000.0f;
+	constexpr float NgPreviewLampShine = 0.45f;
 	constexpr float NgPreviewClearMetres = 5.5f;
 	// Plants within this many metres of a person on show are not drawn while the screen is open (a cosmetic clearing).
 	constexpr float NgPreviewClearingMetres = 3.5f;
@@ -877,7 +878,7 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * FocusShare);
 		if (!PeopleBoneForTest.IsNone())
 		{
-			Focus = Mesh->GetBoneLocation(PeopleBoneForTest);
+			Focus = Mesh->GetBoneLocation(PeopleBoneForTest) + FVector(0.0, 0.0, PeopleLiftForTest);
 			PeoplePitch = PeopleBonePitchForTest;
 		}
 	}
@@ -910,6 +911,7 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 			const float Radius = FMath::Max(GNgPreviewLampRadius.GetValueOnGameThread(), 0.0f);
 			Lamp->PointLightComponent->SetSourceRadius(Radius);
 			Lamp->PointLightComponent->SetSoftSourceRadius(Radius * 2.0f);
+			Lamp->PointLightComponent->SetSpecularScale(NgPreviewLampShine);  // a near, big lamp mirrors as a hard-edged oily patch on deep skin
 			Lamp->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.95f, 0.88f));
 			Lamp->PointLightComponent->SetCastShadows(GNgPreviewLampShadows.GetValueOnGameThread() != 0);
 			Lamp->PointLightComponent->bTransmission = GNgPreviewLampTransmission.GetValueOnGameThread() != 0;
@@ -1339,10 +1341,6 @@ void UColonyHudSubsystem::DrawTitlePage(USimSubsystem& Bridge, float Scale)
 	{
 		bSettingsOpen = !bSettingsOpen;
 	}
-	if (Item(TEXT("Debug"), FString(), false, 0.0f))
-	{
-		MainMenuPage = 5;
-	}
 	if (Item(TEXT("Quit"), FString(), false, ItemHeight * 0.35f))
 	{
 		UKismetSystemLibrary::QuitGame(GetWorld(), GetWorld()->GetFirstPlayerController(), EQuitPreference::Quit, false);
@@ -1578,65 +1576,6 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 	if ((NgButton(bNewRandomWorld ? TEXT("Choose landing site") : TEXT("Next"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
 	{
 		StartNewColony(bNewRandomWorld);
-	}
-	NgEndPanel();
-}
-
-// ---- Debug scenes -----------------------------------------------------------------------------------
-
-void UColonyHudSubsystem::DrawDebugPage(float Scale)
-{
-	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const ImVec2 Size(FMath::Min(1000.0f * Scale, Viewport->Size.x - 80.0f * Scale), FMath::Min(640.0f * Scale, Viewport->Size.y - 120.0f * Scale));
-	const ImVec2 Pos(Viewport->Pos.x + (Viewport->Size.x - Size.x) * 0.5f, Viewport->Pos.y + (Viewport->Size.y - Size.y) * 0.5f);
-	if (!NgBeginPanel("##NgDebug", Pos, Size))
-	{
-		NgEndPanel();
-		return;
-	}
-	NgTitle(TEXT("Debug scenes"));
-	ColonyHud::TextColored(NgStyle::Dim, TEXT("Test scenes inside this game, so every update reaches them. F10 in a scene comes back here."));
-	NgRule();
-
-	const TConstArrayView<DebugScenes::FScene> Scenes = DebugScenes::All();
-	DebugScenePicked = FMath::Clamp(DebugScenePicked, 0, Scenes.Num() - 1);
-	const float ListW = 340.0f * Scale;
-	const float FooterH = ImGui::GetFrameHeightWithSpacing() * 1.6f;
-	ImGui::BeginChild("##NgDebugList", ImVec2(ListW, -FooterH), ImGuiChildFlags_None);
-	const TCHAR* Group = nullptr;
-	for (int32 i = 0; i < Scenes.Num(); ++i)
-	{
-		if (!Group || FCString::Strcmp(Group, Scenes[i].Group) != 0)
-		{
-			Group = Scenes[i].Group;
-			NgLabel(FCString::Strcmp(Group, TEXT("Play")) == 0 ? TEXT("Play") : TEXT("Watch (ends by itself)"));
-		}
-		if (NgButton(FString::Printf(TEXT("%s##dbg%d"), Scenes[i].Label, i), i == DebugScenePicked, ImVec2(ListW - 8.0f * Scale, 0.0f)))
-		{
-			DebugScenePicked = i;
-		}
-	}
-	ImGui::EndChild();
-	ImGui::SameLine();
-	ImGui::BeginChild("##NgDebugInfo", ImVec2(0.0f, -FooterH), ImGuiChildFlags_None);
-	const DebugScenes::FScene& Picked = Scenes[DebugScenePicked];
-	NgHeading(Picked.Label);
-	ImGui::PushTextWrapPos(0.0f);
-	ColonyHud::Text(Picked.Tip);
-	ImGui::Spacing();
-	ColonyHud::TextColored(NgStyle::Dim, TEXT("The scene loads inside this game. F10 in the scene, or the scene ending, comes back to this title screen."));
-	ImGui::PopTextWrapPos();
-	ImGui::EndChild();
-	NgRule();
-	const float FooterRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
-	if (NgButton(TEXT("Back"), false, ImVec2(160.0f * Scale, 0.0f)))
-	{
-		MainMenuPage = 0;
-	}
-	ImGui::SameLine(FooterRight - 260.0f * Scale);
-	if (NgButton(TEXT("Start scene"), false, ImVec2(260.0f * Scale, 0.0f), true))
-	{
-		DebugScenes::Launch(GetWorld(), Picked);
 	}
 	NgEndPanel();
 }

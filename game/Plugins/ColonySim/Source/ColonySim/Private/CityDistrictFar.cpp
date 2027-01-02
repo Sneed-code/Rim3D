@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 
+#include <nlohmann/json.hpp>
+
 #include "CityDistrictEmit.h"
 
 namespace colony::district {
@@ -127,6 +129,55 @@ void farPlot(const Plot& plot, int storeys, const Rules& rules, Output& out, std
                 .style = static_cast<float>(finish);
         }
     }
+}
+
+bool addSkyline(const std::string& text, const LinkAsk::Next& next, Vec2 focus, Output& theirs) {
+    const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
+    if (!root.is_object() || !root.contains("towers") || !root["towers"].is_array() || !root.contains("pieces") || !root["pieces"].is_object()) {
+        return false;
+    }
+    struct Tower {
+        double x, y, w, d, high;
+    };
+    std::vector<Tower> towers;
+    const double x0 = focus.x + next.x;
+    const double y0 = focus.y + next.y;
+    for (const nlohmann::json& t : root["towers"]) {  // [x, y, w, d, height], from the district's middle
+        if (!t.is_array() || t.size() != 5) {
+            return false;
+        }
+        towers.push_back({x0 + t[0].get<double>(), y0 + t[1].get<double>(), t[2].get<double>(), t[3].get<double>(), t[4].get<double>()});
+    }
+    for (auto& [mesh, list] : theirs.pieces) {
+        if (mesh.rfind("DX_House", 0) != 0 && mesh.rfind("DX_Slab", 0) != 0 && mesh.rfind("CC_Far", 0) != 0) {
+            continue;
+        }
+        std::erase_if(list, [&](const Instance& i) {
+            return std::any_of(towers.begin(), towers.end(), [&](const Tower& t) {
+                return std::fabs(static_cast<double>(i.x) - t.x) < t.w * 0.5 + 16.0 && std::fabs(static_cast<double>(i.y) - t.y) < t.d * 0.5 + 16.0;
+            });
+        });
+    }
+    std::erase_if(theirs.pieces, [](const auto& entry) { return entry.second.empty(); });
+    Rng rng(seedFor(static_cast<std::uint64_t>(towers.size()), "skyline"));
+    Emit e(theirs, Frame(x0, y0, 0.0));
+    for (const Tower& t : towers) {
+        const int step = nearestSize(kEstateTall, t.high, estateTowerHeight);
+        const auto index = std::find(kEstateTall.begin(), kEstateTall.end(), step) - kEstateTall.begin();
+        e.piece("CC_FarTower" + std::to_string(index), t.x - x0, t.y - y0, 0.0, rng, 0.0, t.w / kEstateFoot, t.d / kEstateFoot, t.high / estateTowerHeight(step)).style =
+            static_cast<float>(rng.below(4));  // the walls of the Core
+    }
+    for (const auto& [mesh, rows] : root["pieces"].items()) {  // [x, y, z, yaw, seed, style]
+        for (const nlohmann::json& r : rows) {
+            if (!r.is_array() || r.size() != 6) {
+                return false;
+            }
+            Instance& i = e.piece(mesh, r[0].get<double>(), r[1].get<double>(), r[2].get<double>(), r[3].get<double>());
+            i.seed = r[4].get<float>();
+            i.style = r[5].get<float>();
+        }
+    }
+    return true;
 }
 
 // Past the packed streets the city still goes on, in bigger houses with gaps between them and nothing behind.

@@ -11,6 +11,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "RailwaySubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
@@ -528,10 +529,25 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		Phase.Verify = [=, this]()
 		{
 			Judge(TEXT("joinedwalk_train_over"), State->TrainTo);
-			if (!Bridge()->GetSim()->riding().of(Prot()->GetControlled()))
+			const colony::Rider* const Aboard = Bridge()->GetSim()->riding().of(Prot()->GetControlled());
+			if (!Aboard)
 			{
 				Fail(TEXT("joinedwalk_train_over: the colonist is no longer on the train"));
+				return;
 			}
+			// The carriage from the inside. Only written down until it has been good once on the PC (docs/setup/record-only-checks.md).
+			int32 Strangers = 0;
+			for (const auto [E, Folk] : Bridge()->GetSim()->things().registry().view<const colony::TrainFolk>().each())
+			{
+				Strangers += Folk.craft == Aboard->craft && E != colony::kNoEntity ? 1 : 0;
+			}
+			FTransform Carriage;
+			const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
+			const bool bCarriage = Player && Player->PlayerCameraManager && URailwaySubsystem::GetCarriage(*Bridge(), Aboard->craft, Aboard->seat, Carriage);
+			const FVector Eye = bCarriage ? Carriage.InverseTransformPosition(Player->PlayerCameraManager->GetCameraLocation()) : FVector::ZeroVector;
+			const URailwaySubsystem* const Rails = GetWorld()->GetSubsystem<URailwaySubsystem>();
+			Notes.Add(FString::Printf(TEXT("joinedwalk_train_over: %d strangers aboard, %d open cars drawn, the camera at %.0f %.0f %.0f in the carriage, %s"), Strangers,
+				Rails ? Rails->GetStats().OpenCars : -1, Eye.X, Eye.Y, Eye.Z, bCarriage && URailwaySubsystem::IsInCarriage(Eye, 2.0) ? TEXT("inside") : TEXT("OUTSIDE")));
 		};
 		Phases.Add(MoveTemp(Phase));
 	}

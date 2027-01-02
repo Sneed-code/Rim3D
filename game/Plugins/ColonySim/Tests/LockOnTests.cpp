@@ -285,9 +285,10 @@ LockTestRecovery lockTestRecovery(bool turnLock) {
     auto sim = lockTestSim(97);
     const Entity hero = lockTestHero(*sim, 30.5f, 30.5f, "Melee_Longsword");
     const Entity enemy = lockTestPawn(*sim, 31.7f, 30.5f);  // to its east, in reach
-    if (!turnLock) {
-        sim->submit(SetCombatOptionsCommand{false});
-    }
+    SetCombatOptionsCommand options;
+    options.recoveryTurnLock = turnLock;
+    options.hitStop = 0.0f;  // held still for the blow nobody turns either way
+    sim->submit(options);
     sim->submit(FocusCommand{hero, enemy, FocusMode::Set});
     sim->step();
     if (sim->melee().focusOf(hero) != enemy) {

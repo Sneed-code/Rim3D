@@ -29,6 +29,8 @@ struct FCameraFeel
 	FVector Location = FVector::ZeroVector;
 	/** Post-process: motion blur amount (0.5 is the engine's default), vignette and chromatic fringe pulses. */
 	float MotionBlur = 0.5f;
+	/** 0 to 1: the blur of a very fast move (a dash, a whirl), on top of the other and with a switch of its own. */
+	float MoveBlur = 0.0f;
 	float Vignette = 0.0f;
 	float Fringe = 0.0f;
 	/** Degrees added to the field of view: a first person dash widens it. */
@@ -75,6 +77,8 @@ public:
 	/** The settings (also the console variables Feel.*). */
 	static float GetShakeScale();
 	static float GetBlurScale();
+	/** Speed blur in the fast moves: on or off (Feel.MoveBlur, the Feel page). */
+	static bool IsMoveBlurOn();
 	static float GetKickScale();
 	static bool IsAimFirstPerson();
 	static float GetAimFov();
@@ -113,6 +117,9 @@ public:
 	/** The camera's motion blur now. */
 	float GetBlurNow() const { return Feel.MotionBlur; }
 	float GetLargestShakeSeen() const { return LargestShake; }
+	/** How strong the shakes under way are (degrees, their sum without the swing's own moment: a picture can catch a shake
+	 *  just as it crosses the middle). */
+	float GetShakeStrength() const { return ShakeStrength; }
 	/** The debris clod shapes (dark soil, brown soil, stones), made on first use; UBlastFxSubsystem builds crater rims from them. */
 	const TArray<TObjectPtr<UStaticMesh>>& GetClodMeshes();
 	/** Chunks knocked off walls and buildings by blasts (sneed 2026-12-09), made so far. */
@@ -237,9 +244,11 @@ private:
 	float KickYaw = 0.0f;
 	float ShakeNow = 0.0f;
 	float LargestShake = 0.0f;
+	float ShakeStrength = 0.0f;
 	float DashKick = 0.0f;
 	float RollDip = 0.0f;
 	float BlurPulse = 0.0f;
+	float MoveFast = 0.0f;
 	float VignettePulse = 0.0f;
 	float FlashIntensity = 0.0f;
 	float FlashAge = 99.0f;

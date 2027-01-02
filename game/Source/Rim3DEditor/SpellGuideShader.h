@@ -9,7 +9,7 @@
  * floats, float2/3/4, and one function a line start, or it can't read it.
  *
  * Part 0 the way (P.x metres from the hand, P.y -1..1 across), 1 where it lands (P from -1 to 1), 2 round a person (the same).
- * Look 0 the mind, 1 fire, 2 storm, 3 a plain throw (grenades), 4 frost, 5 a starless maw (the ground only), 6 a blink, 7 a knell. Colours are premultiplied: rgb is added, a is how much of what lies behind goes.
+ * Look 0 the mind, 1 fire, 2 storm, 3 a plain throw (grenades), 4 frost, 5 a starless maw (the ground only), 6 a blink, 7 a knell, 8 a dimensional door, 9 a shadowbolt. Colours are premultiplied: rgb is added, a is how much of what lies behind goes.
  */
 inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"float Hash(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, float3(q.y, q.z, q.x) + 33.33); return frac((q.x + q.y) * q.z); }\n"
@@ -193,11 +193,49 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"  float haze = exp(-(r - 0.72) * (r - 0.72) * 40.0) * Cloud(p * 5.0 - d * T); c += sea * haze * 0.25; cover += haze * 0.25;\n"
 	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.94, r);\n"
 	"}\n"
+	// Dimensional door: a cord laid of three strands that runs off to where it will open, with a loop drawn tight at every metre, a bigger one
+	// at every fifth and a double one at every tenth, so the way can be counted.
+	"float3 DoorTint(float x) { return lerp(float3(0.30, 0.62, 1.0), float3(0.70, 0.90, 1.0), saturate(x)) + float3(0.30, -0.10, 0.10) * (0.5 + 0.5 * sin(x * 7.0)) * 0.6; }\n"
+	"float DoorLoop(float u, float v, float step1, float tall, float thin) { float near = floor(u / step1 + 0.5) * step1; float on = near > 0.5 ? 1.0 : 0.0; float x = (u - near) / tall; float r = length(float2(x * 2.6, v / tall)); return Thread((r - 0.86) * tall, thin) * smoothstep(1.35, 1.0, r) * on; }\n"
+	"float4 DoorWay(float u, float v, float share, float T, float Charge) {\n"
+	"  float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
+	"  for (int i = 0; i < 3; ++i) { float k = float(i); float s = u * 3.6 + k * 2.0944 - T * 1.6; float at = sin(s) * (0.15 + 0.03 * sin(u * 0.7 + T)); float front = 0.5 + 0.5 * cos(s); float run = frac(u * 0.11 - T * (0.75 + 0.09 * k) + Hash(float2(k, 6.0))); float lit = exp(-run * 6.0) * smoothstep(0.0, 0.03, run); float fibre = 0.65 + 0.7 * Soft(float2(u * 17.0 + s * 2.0, (v - at) * 40.0 + k * 9.0)); float on = Thread(v - at, 0.022 + 0.018 * front) * (0.30 + 0.70 * front) * fibre; c += DoorTint(frac(s * 0.16 + k * 0.3)) * on * (0.62 + 2.4 * lit); cover += on * (0.35 + 0.4 * lit); }\n"
+	// Loose ends that fray off the cord and are drawn along.
+	"  for (int j = 0; j < 2; ++j) { float k = float(j); float g = u * 1.7 - T * 0.9 + k * 0.5; float cell = floor(g); float in1 = frac(g); float side = Hash(float2(cell, k + 31.0)) - 0.5; float at = side * 1.5 * in1 * in1 + 0.08 * (Soft(float2(u * 9.0, k + cell)) - 0.5); float on = Thread(v - at, 0.010) * (1.0 - in1) * smoothstep(0.0, 0.15, in1) * step(0.10, abs(side)); c += DoorTint(0.7) * on * 0.55; cover += on * 0.2; }\n"
+	"  float loops = DoorLoop(u, v, 1.0, 0.30, 0.018) * 0.75 + DoorLoop(u, v, 5.0, 0.56, 0.022) * 1.2 + DoorLoop(u, v, 10.0, 0.82, 0.026) * 1.5; float glint = 0.75 + 0.5 * Soft(float2(v * 9.0, floor(u + 0.5) * 3.0 + T * 2.0)); c += float3(0.80, 0.93, 1.0) * loops * glint; cover += loops * 0.5;\n"
+	"  float2 g2 = float2(u * 5.0 - T * 3.4, v * 5.0); float2 gi = floor(g2); float h = Hash(gi); float2 gp = frac(g2) - 0.5 - 0.6 * (float2(h, Hash(gi + 5.0)) - 0.5); c += float3(0.85, 0.94, 1.0) * exp(-dot(gp * float2(0.5, 1.0), gp * float2(0.5, 1.0)) * 380.0) * step(0.80, h) * 1.5;\n"
+	"  float air = Cloud(float2(u * 0.9 - T * 0.6, v * 1.7)) * exp(-v * v * 5.0); c += float3(0.10, 0.26, 0.60) * air * 0.35; cover += air * 0.25;\n"
+	"  return float4(c, saturate(cover * 0.8));\n"
+	"}\n"
+	"float4 DoorSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float a = atan2(p.y, p.x); float2 d = p / max(r, 0.001); float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
+	// In the air: the edge the ball will have, of threads that run round it. On the ground: only where it hangs over.
+	"  for (int i = 0; i < 5; ++i) { float k = float(i); float turn = k > 2.5 ? -1.0 : 1.0; float2 e = float2(cos(a - T * turn * (0.5 + 0.12 * k)), sin(a - T * turn * (0.5 + 0.12 * k))); float at = 0.88 + 0.075 * (Soft(e * (1.6 + 0.5 * k) + k * 7.0) - 0.5) + 0.02 * (Soft(e * 7.0 + k * 3.0) - 0.5); float run = pow(0.5 + 0.5 * dot(e, float2(cos(k * 1.9), sin(k * 1.9))), 6.0); float on = Thread(r - at, 0.008 + 0.006 * run); c += DoorTint(frac(k * 0.31 + 0.2 * e.x)) * on * (0.40 + 1.7 * run); cover += on * (0.20 + 0.3 * run); }\n"
+	"  float film = smoothstep(0.55, 0.88, r) * smoothstep(0.90, 0.86, r); float swirl = Cloud(d * 2.6 + float2(r * 5.0 - T * 0.4, T * 0.2)); c += DoorTint(swirl) * film * swirl * 0.40; cover += film * swirl * 0.25;\n"
+	"  float cut = Thread(p.x, 0.010) * smoothstep(0.30, 0.10, abs(p.y)) + Thread(p.y, 0.010) * smoothstep(0.30, 0.10, abs(p.x)); c += float3(0.75, 0.9, 1.0) * cut * 0.5 * round; cover += cut * 0.3 * round;\n"
+	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.95, r) * lerp(1.0, 0.65, round);\n"
+	"}\n"
+	// Shadowbolt: ink drawn out along the way, torn to threads at its edges, with violet light in its cracks that runs ahead.
+	"float4 ShadowWay(float u, float v, float share, float T, float Charge) {\n"
+	"  float3 violet = float3(0.42, 0.15, 1.0); float3 c = float3(0.0, 0.0, 0.0); float2 q = float2(u * 0.9 - T * 1.5, v * 2.6); float w = Cloud(q + 3.0); float ink = Cloud(q * float2(1.7, 1.3) + w * 1.3 - float2(T * 0.8, 0.0)); float room = 0.30 + 0.22 * Charge;\n"
+	"  float body = smoothstep(room + 0.16, room - 0.22, abs(v) + (ink - 0.47) * 0.75); float cover = body * (0.62 + 0.4 * w);\n"
+	"  float run = frac(u * 0.22 - T * 1.35); float lit = 0.30 + 1.9 * exp(-run * 5.5) * smoothstep(0.0, 0.03, run); float crack = pow(saturate(1.0 - abs(ink - 0.47) * 13.0), 3.0) * smoothstep(room, 0.0, abs(v)); c += violet * crack * lit * 0.95;\n"
+	"  float mid = Thread(v + 0.07 * (Soft(float2(u * 3.0 - T * 4.0, 2.0)) - 0.5) + 0.03 * (Soft(float2(u * 11.0 - T * 9.0, 5.0)) - 0.5), 0.014); c += lerp(violet, float3(0.80, 0.68, 1.0), 0.55) * mid * lit * 0.85; cover += mid * 0.3;\n"
+	"  for (int i = 0; i < 3; ++i) { float k = float(i); float g = u * (1.1 + 0.3 * k) - T * (1.2 + 0.2 * k) + k * 0.4; float cell = floor(g); float x = frac(g); float side = Hash(float2(cell, k + 11.0)) - 0.5; float at = side * (0.35 + 1.3 * (1.0 - x) * (1.0 - x)) + 0.10 * (Soft(float2(u * 6.0, k * 5.0 + cell)) - 0.5); float on = Thread(v - at, 0.020) * smoothstep(0.0, 0.3, x) * smoothstep(1.0, 0.7, x); cover += on * 0.55; }\n"
+	"  return float4(c, saturate(cover));\n"
+	"}\n"
+	"float4 ShadowSeal(float2 p, float T, float Charge, float round) {\n"
+	"  float r = length(p); float2 d = p / max(r, 0.001); float3 violet = float3(0.42, 0.15, 1.0); float w = Cloud(p * 2.3 + float2(T * 0.16, 3.0)); float arm = Cloud(d * 2.7 + float2(w * 1.5, r * 1.6 - T * 0.3)); float reach = lerp(0.60, 0.74, Charge) + 0.52 * (arm - 0.47);\n"
+	"  float dark = smoothstep(reach + 0.05, reach - 0.20, r) * (0.60 + 0.45 * w) * lerp(0.35 * smoothstep(0.35, 0.60, r), 1.0, round);\n"
+	"  float crack = pow(saturate(1.0 - abs(Cloud(p * 3.6 + w * 1.6) - 0.47) * 12.0), 3.0) * smoothstep(reach, reach - 0.35, r) * smoothstep(0.02, 0.2, r); float3 c = violet * crack * round * (0.45 + 0.6 * (0.5 + 0.5 * sin(T * 4.0 - r * 10.0))) * 0.9;\n"
+	"  float rim = Thread(r - 0.92 - 0.035 * (Cloud(d * 5.0 + T * 0.25) - 0.47), 0.011) * (0.35 + 0.65 * Soft(d * 4.0 - T * 0.8)); c += lerp(violet, float3(0.8, 0.7, 1.0), 0.35) * rim * 1.0; float spot = exp(-r * r * 260.0) * round; c += float3(0.7, 0.55, 1.0) * spot;\n"
+	"  return float4(c, saturate(dark + rim * 0.45)) * smoothstep(1.0, 0.95, r);\n"
+	"}\n"
 	"float4 Draw(float Part, float Look, float2 P, float Share, float T, float Charge, float Reach, float Fade) {\n"
 	"  float4 o = float4(0.0, 0.0, 0.0, 0.0);\n"
-	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else if (Look < 2.5) { o = StormWay(P.x, v, Share, T, Charge); } else if (Look < 3.5) { o = ThrowWay(P.x, v, Share, T, Charge); } else if (Look < 5.5) { o = FrostWay(P.x, v, Share, T, Charge); } else if (Look < 6.5) { o = BlinkWay(P.x, v, Share, T, Charge); } else { o = KnellWay(P.x, v, Share, T, Charge); }\n"
+	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else if (Look < 2.5) { o = StormWay(P.x, v, Share, T, Charge); } else if (Look < 3.5) { o = ThrowWay(P.x, v, Share, T, Charge); } else if (Look < 5.5) { o = FrostWay(P.x, v, Share, T, Charge); } else if (Look < 6.5) { o = BlinkWay(P.x, v, Share, T, Charge); } else if (Look < 7.5) { o = KnellWay(P.x, v, Share, T, Charge); } else if (Look < 8.5) { o = DoorWay(P.x, v, Share, T, Charge); } else { o = ShadowWay(P.x, v, Share, T, Charge); }\n"
 	"    o *= smoothstep(1.0, 0.72, abs(v)) * smoothstep(0.0, 0.7, P.x) * lerp(0.55, 1.0, Share) * smoothstep(1.0, 0.93, Share + 0.05 * abs(v)); }\n"
-	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else if (Look < 2.5) { o = StormSeal(P, T, Charge, round); } else if (Look < 3.5) { o = ThrowSeal(P, T, Charge, round); } else if (Look < 4.5) { o = FrostSeal(P, T, Charge, round); } else if (Look < 5.5) { o = MawSeal(P, T, Charge, round); } else if (Look < 6.5) { o = BlinkSeal(P, T, Charge, round); } else { o = KnellSeal(P, T, Charge, round); } }\n"
+	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else if (Look < 2.5) { o = StormSeal(P, T, Charge, round); } else if (Look < 3.5) { o = ThrowSeal(P, T, Charge, round); } else if (Look < 4.5) { o = FrostSeal(P, T, Charge, round); } else if (Look < 5.5) { o = MawSeal(P, T, Charge, round); } else if (Look < 6.5) { o = BlinkSeal(P, T, Charge, round); } else if (Look < 7.5) { o = KnellSeal(P, T, Charge, round); } else if (Look < 8.5) { o = DoorSeal(P, T, Charge, round); } else { o = ShadowSeal(P, T, Charge, round); } }\n"
 	// Out of reach: the colour goes out of it and it gutters.
 	"  float grey = dot(o.xyz, float3(0.3, 0.5, 0.2)); float3 dead = grey * float3(1.0, 0.22, 0.16); o.xyz = lerp(dead * (0.45 + 0.3 * Soft(float2(T * 9.0, 1.0))), o.xyz, Reach);\n"
 	"  return o * Fade;\n"

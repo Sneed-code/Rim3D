@@ -7,16 +7,24 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Gravity.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/Narrator.h"
+#include "ColonySim/Portals.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/SpawnWish.h"
 #include "ColonySim/Spells.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Volcano.h"
 #include "ColonySim/Weather.h"
 
@@ -92,6 +100,50 @@ void Sim::setUpCyclones(uint64_t seed) {
         c.seed = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32)));
         cyclones_->start(c);
     });
+    // Singularities pull with the same rules for what flies and what stands (abilities.md "Singularity").
+    gravity_ = std::make_unique<GravitySystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *cyclones_, *plants_, *rooms_, *defs_, time_);
+    gravity_->setEventLog(&events_);
+    gravity_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    spells_->setGravity([this](const SpellCast& cast, const SpellNumbers& n) {
+        GravityWell w;
+        w.x = cast.aimX;
+        w.y = cast.aimY;
+        w.level = cast.level;
+        w.core = n.stormCore;
+        w.reach = n.stormOuter;
+        w.peak = n.stormPeak;
+        w.life = n.life;
+        w.caster = cast.caster;
+        w.seed = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32) ^ 0x57454C4CULL));
+        gravity_->open(w);
+    });
+    // Shockwaves, blast waves and dragon's breath push by the same rules (abilities.md "Shockwave").
+    surge_ = std::make_unique<SurgeSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *cyclones_, *fire_, *plants_, *defs_, time_);
+    surge_->setEventLog(&events_);
+    surge_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    surge_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
+    spells_->setSurge(surge_.get());
+    // Crushing waves: water that flows, and pushes by the same rules (abilities.md "Crushing wave").
+    waves_ = std::make_unique<WaveSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *cyclones_, *fire_, *plants_, *defs_, time_);
+    waves_->setEventLog(&events_);
+    spells_->setWave([this](const SpellCast& cast, float x, float y, float dx, float dy, int level) { waves_->start(cast.caster, cast.ability, x, y, dx, dy, level); });
+    // Meteors go through what people built and burst on the ground (abilities.md "Meteor").
+    meteors_ = std::make_unique<MeteorSystem>(*things_, map_, *combat_, *health_, *flung_, *thrown_, *fire_, *floors_, *rooms_, *roofCollapse_, *plants_, *defs_, time_);
+    meteors_->setEventLog(&events_);
+    meteors_->setUnseat([this](Entity pawn) { riding_->throwOff(pawn); });
+    meteors_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, float& t) {
+        return shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, damage, t, FieldFlyer::Shell);
+    });
+    spells_->setMeteor(
+        [this](const SpellCast& cast, const SpellNumbers& n) {
+            const Position* at = things_->exists(cast.caster) ? things_->registry().try_get<Position>(cast.caster) : nullptr;
+            const uint32_t roll = static_cast<uint32_t>(splitMix64(static_cast<uint64_t>(time_.steps) ^ (static_cast<uint64_t>(entt::to_integral(cast.caster)) << 32) ^ 0x4D455445ULL));
+            meteors_->call(cast.caster, cast.aimX, cast.aimY, cast.level, at != nullptr ? cast.aimX - at->x : 0.0f, at != nullptr ? cast.aimY - at->y : 0.0f,
+                           static_cast<float>(n.life) / meteor::kStepsASecond, n.radius[1], n.damage[1], n.damageType.valid() ? defs_->get(n.damageType).defName() : std::string(), roll);
+        },
+        [this](float x, float y, int& level, float& z, std::string& why) { return meteors_->canCall(x, y, level, z, why); });
+    setUpPortals();
+    setUpMartial();
     for (const CycloneKind kind : {CycloneKind::Twister, CycloneKind::Cyclone}) {
         const std::string name = kind == CycloneKind::Twister ? "Twister" : "Cyclone";
         narrator_->setWorker(name, [this, seed, kind](IncidentFiring& f) {
@@ -201,6 +253,11 @@ void Sim::stepCyclones() {
         }
     }
     cyclones_->step(rng_);
+    gravity_->step(rng_);
+    portals_->step();
+    surge_->step(rng_);
+    waves_->step(rng_);
+    meteors_->step(rng_);
     if (before && !cyclones_->weatherOn()) {
         disasters_->endNow(DisasterKind::Cyclone);
     }
@@ -254,6 +311,13 @@ void Sim::applyCycloneCommand(const CycloneCommand& command, uint64_t id) {
     }
 }
 
-void Sim::writeCyclones(Snapshot& out) const { out.cyclones = cyclones_->storms(); }
+void Sim::writeCyclones(Snapshot& out) const {
+    out.cyclones = cyclones_->storms();
+    out.wells = gravity_->wells();
+    out.portals = portals_->pairs();
+    out.portalPasses = portals_->passes();
+    surge_->write(out.surges);
+    out.meteors = meteors_->all();
+}
 
 }  // namespace colony

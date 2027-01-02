@@ -268,13 +268,16 @@ void TownChildren::decide(TownChild& c) {
                 }
             }
         }
-        for (int attempt = 0; attempt < 12; ++attempt) {
-            const CellPos p = playPlaces_[rng_.below(static_cast<uint32_t>(playPlaces_.size()))];
+        std::vector<CellPos> nearby;  // the city is large: a place drawn out of all of them would hardly ever be near the door
+        for (const CellPos& p : playPlaces_) {
             if (childDistance(p, static_cast<float>(c.door.x), static_cast<float>(c.door.y)) < rules_.playRange && map_.walkable(p)) {
-                enter(c, ChildDoing::ToPlay, 120);
-                goTo(c, p);
-                return;
+                nearby.push_back(p);
             }
+        }
+        if (!nearby.empty()) {
+            enter(c, ChildDoing::ToPlay, 120);
+            goTo(c, nearby[rng_.below(static_cast<uint32_t>(nearby.size()))]);
+            return;
         }
     }
     if (roll < 90 && childDistance(c.door, c.x, c.y) < 1.0f) {

@@ -1,6 +1,7 @@
 #include "ColonySim/BodyMotion.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
@@ -127,6 +128,7 @@ BodyMotionSystem::BodyMotionSystem(Things& things, Map& map) : things_(things), 
         c.anim = def.text("anim");
         c.from = std::max(0.0f, static_cast<float>(def.number("from", 0.0)));
         c.hitSeconds = static_cast<float>(def.number("hitSeconds", -1.0));
+        c.loop = def.number("loop", 0.0) != 0.0;
         c.handsAhead = blows != nullptr ? static_cast<float>(blows->number(("clips." + c.name).c_str(), 0.0)) : 0.0f;
         c.weaponAfter = blows != nullptr ? static_cast<float>(blows->number(("after." + c.name).c_str(), 0.0)) : 0.0f;
         c.keepWhenDown = def.flag("keepWhenDown", false);
@@ -220,6 +222,22 @@ bool BodyMotionSystem::playTimed(Entity pawn, DefId clipDef, float atSeconds, in
     m.turnBody = turnBody;
     const float at = std::clamp(atSeconds, kMotionStepSeconds, c->seconds);
     m.rate = std::clamp(at / (static_cast<float>(std::max(1, steps)) * kMotionStepSeconds), 0.05f, 20.0f);
+    return true;
+}
+
+bool BodyMotionSystem::carryClip(Entity pawn, float metres) {
+    entt::registry& reg = things_.registry();
+    BodyMotion* m = reg.valid(pawn) ? reg.try_get<BodyMotion>(pawn) : nullptr;
+    const MotionClip* c = m != nullptr ? clip(m->clip) : nullptr;
+    if (c == nullptr || !std::isfinite(metres)) {
+        return false;
+    }
+    float forward = 0.0f, right = 0.0f, turn = 0.0f;
+    c->sample(c->seconds, forward, right, turn);
+    const float own = std::hypot(forward, right) * m->scale;
+    if (own > 0.05f) {
+        m->scale *= std::clamp(metres / own, 0.25f, 2.0f);
+    }
     return true;
 }
 
@@ -484,7 +502,8 @@ void BodyMotionSystem::gatherBodies(Entity pawn, float x, float y, int level, fl
             continue;
         }
         const float r = range + bodyRadius(e);
-        if (dx * dx + dy * dy <= r * r) {
+        // (A killer kneels on its victim, and stands over it: the two don't push each other away.)
+        if (dx * dx + dy * dy <= r * r && !executionPair(reg, pawn, e)) {
             near_.push_back(e);
         }
     }
@@ -602,6 +621,7 @@ void BodyMotionSystem::step() {
         return;
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         BodyMotion& m = reg.get<BodyMotion>(pawn);
         const MotionClip* c = clip(m.clip);

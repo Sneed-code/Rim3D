@@ -1,0 +1,8 @@
+# tools/makehuman/lash_cards.py; the game's own material: M_MH_LashLife (EyeLifeCommandlet.cpp)
+name eyelash_life
+
+diffuseColor 0.03 0.02 0.02
+specularColor 0.3 0.3 0.3
+shininess 0.4
+opacity 1.0
+transparent True

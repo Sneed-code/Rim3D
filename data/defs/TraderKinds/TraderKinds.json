@@ -18,7 +18,7 @@
   {
     "defName": "ExoticGoods", "source": "RimWorld wiki", "label": "exotic goods trader",
     "silver": [2000, 4000],
-    "stock": [ { "thing": "ComponentIndustrial", "count": [20, 60] }, { "thing": "ComponentSpacer", "count": [3, 8] }, { "thing": "Neutroamine", "count": [100, 500] }, { "thing": "Plasteel", "count": [100, 400] }, { "thing": "Gold", "count": [200, 400] }, { "thing": "MedicineLumen", "count": [5, 30] }, { "thing": "Hyperweave", "count": [-100, 200] }, { "thing": "Luciferium", "count": [0, 15] }, { "thing": "SleeperShard", "count": [-4, 1] }, { "thing": "StarChart", "count": [-4, 1] }, { "thing": "BlocksVoidstone", "count": [40, 150] }, { "thing": "ResonantSeed", "count": [-4, 1] }, { "thing": "BinderLink", "count": [-1, 1] }, { "thing": "Apparel_AirwireHeadset", "count": [-1, 1] }, { "thing": "Apparel_ArmorHelmetMechCommander", "count": [-2, 1] }, { "thing": "Primer_Stun", "count": [-2, 1] }, { "thing": "Primer_Numb", "count": [-2, 1] }, { "thing": "Primer_Burden", "count": [-2, 1] }, { "thing": "Primer_Douse", "count": [-2, 1] }, { "thing": "Primer_Scatter", "count": [-2, 1] }, { "thing": "Primer_Jump", "count": [-2, 1] }, { "thing": "Primer_Frenzy", "count": [-3, 1] }, { "thing": "Primer_FrenzyPulse", "count": [-3, 1] }, { "thing": "Primer_MassScatter", "count": [-3, 1] }, { "thing": "Apparel_PackJump", "count": [0, 1] }, { "thing": "Melee_Monosword", "count": [-2, 1] }, { "thing": "Melee_Plasmasword", "count": [-2, 1] }, { "thing": "Melee_Zeushammer", "count": [-2, 1] }, { "thing": "BionicArm", "count": [0, 1] }, { "thing": "BionicLeg", "count": [0, 1] }, { "thing": "MechanicalArm", "count": [0, 1] }, { "thing": "MechanicalLeg", "count": [0, 1] }, { "thing": "BionicEye", "count": [0, 1] }, { "thing": "BionicEar", "count": [0, 1] }, { "thing": "ProstheticArm", "count": [0, 2] }, { "thing": "ProstheticLeg", "count": [0, 2] } ],
+    "stock": [{"thing": "ComponentIndustrial", "count": [20, 60]}, {"thing": "ComponentSpacer", "count": [3, 8]}, {"thing": "Neutroamine", "count": [100, 500]}, {"thing": "Plasteel", "count": [100, 400]}, {"thing": "Gold", "count": [200, 400]}, {"thing": "MedicineLumen", "count": [5, 30]}, {"thing": "Hyperweave", "count": [-100, 200]}, {"thing": "Luciferium", "count": [0, 15]}, {"thing": "SleeperShard", "count": [-4, 1]}, {"thing": "StarChart", "count": [-4, 1]}, {"thing": "BlocksVoidstone", "count": [40, 150]}, {"thing": "ResonantSeed", "count": [-4, 1]}, {"thing": "BinderLink", "count": [-1, 1]}, {"thing": "Apparel_AirwireHeadset", "count": [-1, 1]}, {"thing": "Apparel_ArmorHelmetMechCommander", "count": [-2, 1]}, {"thing": "Primer_Stun", "count": [-2, 1]}, {"thing": "Primer_Numb", "count": [-2, 1]}, {"thing": "Primer_Burden", "count": [-2, 1]}, {"thing": "Primer_Douse", "count": [-2, 1]}, {"thing": "Primer_Scatter", "count": [-2, 1]}, {"thing": "Primer_Jump", "count": [-2, 1]}, {"thing": "Primer_Frenzy", "count": [-3, 1]}, {"thing": "Primer_FrenzyPulse", "count": [-3, 1]}, {"thing": "Primer_MassScatter", "count": [-3, 1]}, {"thing": "Apparel_PackJump", "count": [0, 1]}, {"thing": "Melee_Monosword", "count": [-2, 1]}, {"thing": "Melee_Plasmasword", "count": [-2, 1]}, {"thing": "Melee_Zeushammer", "count": [-2, 1]}, {"thing": "BionicArm", "count": [0, 1]}, {"thing": "BionicLeg", "count": [0, 1]}, {"thing": "MechanicalArm", "count": [0, 1]}, {"thing": "MechanicalLeg", "count": [0, 1]}, {"thing": "BionicEye", "count": [0, 1]}, {"thing": "BionicEar", "count": [0, 1]}, {"thing": "ProstheticArm", "count": [0, 2]}, {"thing": "ProstheticLeg", "count": [0, 2]}, {"thing": "PsychicShockLance", "count": [-2, 1]}, {"thing": "PsychicInsanityLance", "count": [-2, 1]}, {"thing": "PsychicAnimalPulser", "count": [-2, 1]}, {"thing": "Apparel_PsychicFoilHelmet", "count": [-2, 1]}],
     "buys": ["Drugs", "Bionics", "AdvancedComponents", "Artifacts", "Metals"], "sells": ["Drugs", "Bionics", "AdvancedComponents", "Artifacts", "Metals"], "refusesRawPlants": true,
     "unverified": ["stock", "buys", "sells"],
     "notes": "Artifacts, bionics, advanced components, drugs, skill trainers, plasteel, gold, uranium. Does not take raw plant material. Silver, advanced components, neutroamine, plasteel, gold and glitterworld medicine are the wiki's (Orbital Exotic Goods Trader, checked 2026-12-22); the other counts are ours. A count that rolls under 1 is not in stock: a Sleeper shard comes with one trader in six (RimWorld stopped selling the persona core; ours is the dear way round the quest, docs/design/ship.md)."
@@ -38,6 +38,15 @@
     "buys": ["Prisoners", "Weapons", "Medicine", "Drugs", "BodyParts"], "sells": ["Prisoners", "Weapons", "Medicine", "Drugs", "BodyParts"],
     "unverified": ["silver", "stock", "buys", "sells"],
     "notes": "Prisoners (a healthy one is worth about 1000 silver, an injured one down toward 100), weapons, body parts, medicine, drugs. The free hold's own kind of caller."
+  },
+  {
+    "defName": "PassingSlaver", "source": "ours", "label": "slaver in a hurry",
+    "silver": [300, 700],
+    "stock": [ { "thing": "MedicineIndustrial", "count": [1, 4] }, { "thing": "Gun_Revolver", "count": [0, 1] } ],
+    "buys": ["Weapons", "Medicine", "Drugs"], "sells": ["Prisoners", "Weapons", "Medicine", "Drugs"],
+    "personPrice": 0.45, "peopleOfAnyRace": true,
+    "ours": ["everything"],
+    "notes": "Passes a colony that is still small and sells up to three people of any race for about half of what a slaver asks (docs/design/newcomers.md). Buys none, so nobody can sell his bargains back to him."
   },
   {
     "defName": "WarMerchant", "source": "RimWorld wiki", "label": "war merchant",
@@ -61,5 +70,12 @@
     "buys": ["Foods", "Textiles", "Apparel", "Metals", "Stuff", "Medicine", "Drugs", "Weapons", "Furniture"], "sells": ["Foods", "Textiles", "Apparel", "Metals", "Stuff", "Medicine", "Drugs", "Weapons", "Furniture"],
     "ours": ["silver", "stock", "buys", "sells"],
     "notes": "Who leads the goods wagons and goods trains between the towns (docs/design/convoys.md). The stock is what the towns really sent, so none is listed here."
+  },
+  {
+    "defName": "RoadTraveller", "source": "ours", "label": "traveller",
+    "silver": [20, 120], "stock": [],
+    "buys": ["Foods", "Medicine", "Drugs", "Apparel"], "sells": ["Foods", "Medicine", "Drugs", "Apparel"],
+    "ours": ["silver", "stock", "buys", "sells"],
+    "notes": "Somebody on the road between two towns (docs/design/road-traffic.md). They carry nothing to sell and a little silver."
   }
 ]

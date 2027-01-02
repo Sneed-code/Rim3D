@@ -1,0 +1,11 @@
+commit fd7887b7465225472cc2bf9e7a04a45be98fafb9
+Compared 2027-01-01 with commit 056e21ea3d873a3da317ff2c996d6fa3ff054ec3: the sim and its data have not changed since; of the smokes only flight's jump limit, its log line (flight_front) and gore's measuring came with more, where both passed on the PC on 2027-01-01.
+Sim half of flight_arms (flight_arms.cpp), against this pack's own library, 2027-01-01, with more's fixes in.
+
+--- flight_arms.cpp
+stage 1 at 12.3 s
+stage 2 at 26.1 s
+stage 3 at 27.7 s
+arms held 462 aloft 336 high 3.6 stage 3
+front 191 walking 65 first 201
+exit 0

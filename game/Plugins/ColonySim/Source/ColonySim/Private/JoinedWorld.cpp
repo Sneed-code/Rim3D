@@ -12,6 +12,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Convoys.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Economy.h"
 #include "ColonySim/Farming.h"
@@ -265,6 +266,7 @@ Sim* Sim::letInMap(int tile) {
         ++joinedStats_.woken;
     }
     sim->time_.steps = time_.steps;
+    sim->time_.held = time_.held;
     sim->time_.dayMinutes = time_.dayMinutes;
     adoptOtherMap(tile, job->madeAt, std::move(job->sim), job->fresh);
     if (job->fresh && !joinedPlace(tile)) {
@@ -410,6 +412,8 @@ void Sim::sleepMaps(const std::vector<int>& near) {
         p->sim->allies_->setOwner(nullptr);
         p->sim->trade_->setEconomy(nullptr, p->map.tile);
         p->sim->convoys_->setEconomy(nullptr, nullptr, p->map.tile, false);
+        p->sim->traffic_->setEconomy(nullptr, nullptr, p->map.tile, false);
+        p->sim->traffic_->setOwner(nullptr);
         p->sim->caller_->setOwner(nullptr);
         p->sim->wildlife_->setOwner(nullptr);
         p->sim->talents_->setStoryGate({});
@@ -526,6 +530,8 @@ void Sim::stepJoined() {
         }
     }
     crossTrains();
+    crossTrainFolk();
+    stepTrainFolk();
     crossTiles();
     passShots();
 }

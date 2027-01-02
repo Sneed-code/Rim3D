@@ -710,6 +710,14 @@ std::vector<TradeLine> ConvoySystem::goodsOf(const EconomyFreight& f, float& wor
 
 // Its way over the map: along the roads where there are some, in from one side and out by the other. `wide`: a wagon has to get
 // through. `road`: most of it is one.
+bool ConvoySystem::wayOver(int in, int out, bool call, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const {
+    ConvoyPassage p;
+    p.in = in;
+    p.out = out;
+    p.call = call;
+    return world_ != nullptr && (in >= 0 || out >= 0) && plan(p, wide, truck, path, callAt, road);
+}
+
 bool ConvoySystem::plan(const ConvoyPassage& p, bool wide, const AircraftSpec* truck, std::vector<CellPos>& path, int& callAt, bool& road) const {
     const int nx = map_.width() / kConvoyNode;
     const int ny = map_.height() / kConvoyNode;
@@ -1518,9 +1526,12 @@ void ConvoySystem::follow() {
                 if (!inside(x, y)) {
                     continue;
                 }
-                k.here = true;
                 const DefId kind = defs_.idOf("Things", c.beast);
                 k.beast = kind.valid() ? things_.spawn(kind, CellPos{static_cast<int>(x), static_cast<int>(y), 0}) : kNoEntity;
+                if (kind.valid() && k.beast == kNoEntity) {
+                    continue;  // rock or deep water at the very edge: it comes a step further in, where the leader walked
+                }
+                k.here = true;
                 if (k.beast != kNoEntity && reg.all_of<Position, Mover, Posture>(k.beast)) {
                     Position& at = reg.get<Position>(k.beast);
                     at.x = x;

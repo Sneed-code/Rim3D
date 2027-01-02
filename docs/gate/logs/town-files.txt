@@ -1,0 +1,4 @@
+commit a6063fb6b1c830b01be62430bcde3b14ddb5d7f7
+0 missing
+PC, 2026-12-30 11:26pm QLD: python tools/pack_files.py in C:\Dev\Rim3D-base733, after the plant library (935 files), town-pc.tar (430 files) and the four joined children were compared by sha256
+On a6063fb6b nothing in assets/pc_files.txt had changed.

@@ -5,6 +5,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Convoys.h"
+#include "ColonySim/CityLife.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
@@ -115,7 +116,7 @@ void Sim::refreshAllies() {
         const Relation relation = trade_->relation(faction);
         // Those who came to help are on its side until they are home, unless the colony made enemies of them.
         const bool called = relation != Relation::Hostile &&
-                            (allies_->fighting(faction) || convoys_->beside(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
+                            (allies_->fighting(faction) || cityLife_->standsTo(faction) || convoys_->beside(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
         if (called || relation == Relation::Ally) {
             allies.push_back(static_cast<FactionId>(i + 2));  // RaidState: faction id = index + 2
         }

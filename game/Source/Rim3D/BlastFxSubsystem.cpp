@@ -2,6 +2,7 @@
 
 #include "FrameCost.h"
 #include "GameClock.h"
+#include "SlowTime.h"
 #include "WindSubsystem.h"
 
 #include "GoreOrgans.h"
@@ -28,6 +29,7 @@
 
 #include "BlastFxData.h"
 #include "FxArtData.h"
+#include "InsectLairSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ShooterFeelSubsystem.h"
@@ -217,6 +219,7 @@ bool UBlastFxSubsystem::EnsureScene()
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Holder = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	UInsectLairSubsystem::KeepWithLair(Holder);
 	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("BlastRoot"));
 	Holder->SetRootComponent(Root);
 	Root->RegisterComponent();
@@ -2648,15 +2651,16 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 	for (int32 Index = Drops.Num() - 1; Index >= 0; --Index)
 	{
 		FFuelDrop& Drop = Drops[Index];
-		Drop.Age += DeltaTime;
-		Drop.Velocity.Z -= 980.0f * DeltaTime;
-		Drop.Velocity *= FMath::Max(0.0f, 1.0f - (Drop.bDebris ? 0.6f : 0.35f) * DeltaTime);
-		Drop.Position += Drop.Velocity * DeltaTime;
+		const float DropDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Drop.Age, DeltaTime);
+		Drop.Age += DropDelta;
+		Drop.Velocity.Z -= 980.0f * DropDelta;
+		Drop.Velocity *= FMath::Max(0.0f, 1.0f - (Drop.bDebris ? 0.6f : 0.35f) * DropDelta);
+		Drop.Position += Drop.Velocity * DropDelta;
 		const double Floor = GroundZAt(Drop.Position);
-		const int32 Puffs = BlastTake(Drop.bDebris ? 30.0f : 45.0f, DeltaTime, Drop.Debt);
+		const int32 Puffs = BlastTake(Drop.bDebris ? 30.0f : 45.0f, DropDelta, Drop.Debt);
 		for (int32 I = 0; bRoom && I < Puffs; ++I)
 		{
-			const FVector Back = Drop.Position - Drop.Velocity * DeltaTime * Random.FRand();
+			const FVector Back = Drop.Position - Drop.Velocity * DropDelta * Random.FRand();
 			if (Drop.bDebris && Random.FRand() < 0.6f)
 			{
 				FSprite& Smoke = Add(EKind::Smoke);
@@ -2738,7 +2742,8 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 	for (int32 Index = Pools.Num() - 1; Index >= 0; --Index)
 	{
 		FFuelPool& Pool = Pools[Index];
-		Pool.Age += DeltaTime;
+		const float PoolDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Pool.Age, DeltaTime);
+		Pool.Age += PoolDelta;
 		if (Pool.Age >= Pool.Life)
 		{
 			Pools.RemoveAt(Index);
@@ -2753,7 +2758,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		const bool bLivePool = LiveFire && LiveFire->AddGroundFire(Pool.Centre, Radius, FMath::Clamp(Burn * 1.4f, 0.2f, 1.75f));
 		// Flames over the patch: more on a bigger one, packed so the whole patch burns as one sheet of fire.
 		const float FlameRate = FMath::Clamp(AreaM2 * 30.0f, 6.0f, 80.0f) * FMath::Max(Left, 0.15f) * (Pool.bSmoulder ? 0.6f : 1.0f);
-		const int32 Flames = BlastTake(FlameRate, DeltaTime, Pool.FlameDebt);
+		const int32 Flames = BlastTake(FlameRate, PoolDelta, Pool.FlameDebt);
 		for (int32 I = 0; bRoom && !bLivePool && I < Flames; ++I)
 		{
 			const float Angle = Random.FRand() * 2.0f * PI;
@@ -2768,7 +2773,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 		}
 		// The column of black smoke burning fuel gives (a smoulder's is greyer and thinner).
 		const float SmokeRate = FMath::Clamp(AreaM2 * 2.5f, 0.6f, 5.0f) * Left;
-		const int32 Puffs = BlastTake(SmokeRate, DeltaTime, Pool.SmokeDebt);
+		const int32 Puffs = BlastTake(SmokeRate, PoolDelta, Pool.SmokeDebt);
 		for (int32 I = 0; bRoom && !bLivePool && I < Puffs; ++I)
 		{
 			const FVector At = Pool.Centre + FVector(Random.FRandRange(-0.6f, 0.6f) * Radius, Random.FRandRange(-0.6f, 0.6f) * Radius, Random.FRandRange(90.0f, 150.0f));
@@ -2779,7 +2784,7 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 			}
 		}
 		// Embers lifting off now and then.
-		if (bRoom && Random.FRand() < 3.0f * DeltaTime * Left)
+		if (bRoom && Random.FRand() < 3.0f * PoolDelta * Left)
 		{
 			FSprite& Ember = Add(EKind::Spark);
 			Ember.Position = Pool.Centre + FVector(Random.FRandRange(-1.0f, 1.0f) * Radius, Random.FRandRange(-1.0f, 1.0f) * Radius, 30.0);
@@ -3216,15 +3221,16 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 	for (int32 Index = Sprites.Num() - 1; Index >= 0; --Index)
 	{
 		FSprite& Sprite = Sprites[Index];
-		if (Sprite.Hold > 0 && DeltaTime > 0.0f)
+		const float SpriteDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), Sprite.Age, DeltaTime);
+		if (Sprite.Hold > 0 && SpriteDelta > 0.0f)
 		{
 			// A flash shorter than a slow frame would never be seen.
 			--Sprite.Hold;
-			Sprite.Age = FMath::Min(Sprite.Age + DeltaTime, Sprite.Life * 0.4f);
+			Sprite.Age = FMath::Min(Sprite.Age + SpriteDelta, Sprite.Life * 0.4f);
 		}
 		else
 		{
-			Sprite.Age += DeltaTime;
+			Sprite.Age += SpriteDelta;
 		}
 		if (Sprite.Age >= Sprite.Life)
 		{
@@ -3235,16 +3241,16 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 		{
 			continue;
 		}
-		Sprite.Velocity.Z -= Sprite.Gravity * DeltaTime;
-		Sprite.Velocity *= FMath::Max(0.0f, 1.0f - Sprite.Drag * DeltaTime);
+		Sprite.Velocity.Z -= Sprite.Gravity * SpriteDelta;
+		Sprite.Velocity *= FMath::Max(0.0f, 1.0f - Sprite.Drag * SpriteDelta);
 		// The wind carries it downwind (as the fire's smoke), easing in.
 		{
-			const float Ease = FMath::Min(1.0f, Sprite.Wind * 0.4f * DeltaTime);
+			const float Ease = FMath::Min(1.0f, Sprite.Wind * 0.4f * SpriteDelta);
 			Sprite.Velocity.X += (WindDir.X * Wind * 60.0f - Sprite.Velocity.X) * Ease;
 			Sprite.Velocity.Y += (WindDir.Y * Wind * 60.0f - Sprite.Velocity.Y) * Ease;
 		}
-		Sprite.Position += Sprite.Velocity * DeltaTime;
-		Sprite.Roll += Sprite.Spin * DeltaTime;
+		Sprite.Position += Sprite.Velocity * SpriteDelta;
+		Sprite.Roll += Sprite.Spin * SpriteDelta;
 	}
 	FlameTongues = 0;
 	FireSmoke = 0;
@@ -3372,7 +3378,7 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 
 void UBlastFxSubsystem::UpdateLight(float DeltaTime)
 {
-	FlashAge += DeltaTime;
+	FlashAge += Rim3DSlowTime::EffectSeconds(GetWorld(), FlashAge, DeltaTime);
 	MotorAge += DeltaTime;
 	if (MotorLight)
 	{

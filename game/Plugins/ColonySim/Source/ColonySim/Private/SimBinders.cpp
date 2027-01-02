@@ -1,4 +1,5 @@
 // The Sim's side of binders and resonance items (docs/design/binders.md, resonance.md): wiring, orders, and what Unreal sees.
+#include "ColonySim/Animals.h"
 #include "ColonySim/Binders.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Facilities.h"
@@ -9,6 +10,7 @@
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -17,6 +19,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -31,6 +35,46 @@ void Sim::wireBinders() {
                             [this]() { binders_->clearOrders(); });
     special_ = std::make_unique<SpecialWork>(*things_, map_, *health_, *jobs_, *defs_, time_, *resonance_, *binders_, *facilities_);
     jobs_->setSpecial(special_.get());
+    facilities_->setSensitivity([this](Entity pawn) { return resonance_->sensitivity(pawn); });
+    SpecialWork::Links links;
+    links.foeInSight = [this](Entity user, float metres) {
+        const entt::registry& reg = things_->registry();
+        const Position& at = reg.get<Position>(user);
+        Entity best = kNoEntity;
+        float bestM = metres;
+        for (const auto [foe, health, pos] : reg.view<const Health, const Position>().each()) {
+            const float d = std::hypot(pos.x - at.x, pos.y - at.y);
+            if (health.dead || pos.level != at.level || d > bestM || (d == bestM && best != kNoEntity && foe > best) || killSideOf(foe) != KillSide::Enemy ||
+                health_->incapacitated(foe) || defs_->get(reg.get<Thing>(foe).def).flag("race.mechanical") || defs_->get(reg.get<Thing>(foe).def).flag("race.monster") || ResonanceSystem::frenzied(reg, foe) ||
+                resonance_->sensitivity(foe) <= 0.0f || !resonance_->sees(user, foe)) {
+                continue;
+            }
+            best = foe;
+            bestM = d;
+        }
+        return best;
+    };
+    links.rageAnimals = [this](bool apply) {
+        std::vector<Entity> wild;
+        for (const auto [animal, state, health] : things_->registry().view<const Animal, const Health>().each()) {
+            if (state.wild && state.temper == AnimalTemper::Calm && !health.dead) {
+                wild.push_back(animal);
+            }
+        }
+        std::sort(wild.begin(), wild.end());
+        return !apply ? static_cast<int>(wild.size())
+                      : static_cast<int>(std::count_if(wild.begin(), wild.end(), [this](Entity animal) { return animals_->enrage(animal, AnimalTemper::Manhunter, kNoEntity); }));
+    };
+    links.researching = [this]() {
+        const ResearchProject* project = research_->find(research_->current());
+        return project != nullptr ? defs_->get(project->def).label() : std::string();
+    };
+    links.finishResearch = [this](Entity user) {
+        if (const ResearchProject* project = research_->find(research_->current())) {
+            research_->addProgress(research_->cost(*project), user, events_);
+        }
+    };
+    special_->setLinks(std::move(links));
     // The douse power: every fire in the square round the cell, and whoever burns there.
     resonance_->setDouse([this](CellPos cell, float radius) {
         const int r = static_cast<int>(radius);

@@ -1204,9 +1204,35 @@ void ASeveredPieceActor::Throw(const FVector& InVelocity, const FRotator& InSpin
 	bAtRest = false;
 }
 
+void ASeveredPieceActor::Hold()
+{
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Holds(LooseId))
+	{
+		Loose->Release(LooseId);
+	}
+	LooseId = 0;
+	bHeld = true;
+	bAtRest = false;
+	Velocity = FVector::ZeroVector;
+	Spin = FRotator::ZeroRotator;
+}
+
+void ASeveredPieceActor::Release(const FVector& InVelocity, const FRotator& InSpin)
+{
+	bHeld = false;
+	bAtRest = false;
+	Velocity = InVelocity;
+	Spin = InSpin;
+}
+
+void ASeveredPieceActor::AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest)
+{
+	LimpBones.Add({Mesh, Bone, Parent, Rest});
+}
+
 void ASeveredPieceActor::Push(const FVector& DeltaVelocity, const FVector& At)
 {
-	if (DeltaVelocity.IsNearlyZero())
+	if (bHeld || DeltaVelocity.IsNearlyZero())
 	{
 		return;
 	}
@@ -1705,6 +1731,10 @@ void ASeveredPieceActor::BendJoints(const ULooseSubsystem& Loose)
 void ASeveredPieceActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bHeld)
+	{
+		return;
+	}
 	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
 	{
 		// Moved by the one rule for loose things (docs/design/loose-things.md): this only bleeds as it lands.
@@ -1984,7 +2014,7 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 						{
 							for (int32 LodIndex = 0; LodIndex < AuthoredEnd->GetNumLODs(); ++LodIndex)
 							{
-								AuthoredEnd->ShowMaterialSection(Slot, 0, false, LodIndex);
+								AuthoredEnd->ShowMaterialSection(Slot, MAX_int32, false, LodIndex);  // by slot: UpdateSmoothOutline
 							}
 						}
 					}
@@ -2514,7 +2544,7 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 			{
 				for (int32 Lod = 0; Lod < Copy->GetNumLODs(); ++Lod)
 				{
-					Copy->ShowMaterialSection(Material, 0, false, Lod);
+					Copy->ShowMaterialSection(Material, MAX_int32, false, Lod);
 				}
 			}
 		}
@@ -2533,7 +2563,7 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 				{
 					for (int32 Lod = 0; Lod < Copy->GetNumLODs(); ++Lod)
 					{
-						Copy->ShowMaterialSection(Section, 0, true, Lod);
+						Copy->ShowMaterialSection(Section, MAX_int32, true, Lod);
 					}
 				}
 			}

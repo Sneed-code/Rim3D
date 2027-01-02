@@ -13,6 +13,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Genes.h"
@@ -454,8 +455,14 @@ bool FighterSystem::orderMove(Entity pawn, CellPos cell, std::string& error) {
         return false;
     }
     if (!map_.regions().canReach(cellOf(reg.get<Position>(pawn)), cell)) {
-        error = "the pawn can't get there";
-        return false;
+        // No way on foot; through a dimensional door there may be one (Pathfinder::setDoorway answers at once).
+        const PathTicket door = pathfinder_.request(cellOf(reg.get<Position>(pawn)), cell);
+        const bool through = pathfinder_.status(door) == PathStatus::Found;
+        pathfinder_.cancel(door);
+        if (!through) {
+            error = "the pawn can't get there";
+            return false;
+        }
     }
     if (f->onJob) {
         f->onJob = false;
@@ -628,7 +635,7 @@ FactionId FighterSystem::fightingSide(Entity e, bool& calm) const {
     // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
     // Visitors and traders (C23) are nobody's target either.
     calm = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-           reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
+           reg.all_of<NobodysTarget>(e) || (clusterAsleep(reg, e) && !reg.all_of<DevApart>(e)) || peace_;
     if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
         // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
         // others, its side, never saw it as an enemy (seed 42 of the year run).
@@ -654,7 +661,7 @@ bool FighterSystem::foes(Entity one, Entity other) const {
     const FactionId mine = sideOf(one);
     if (reg.get<Thing>(other).category == ThingCategory::Pawn) {
         const FactionId side = fightingSide(other, calm);
-        return !calm && side != mine;
+        return !calm && side != mine && reg.all_of<DevApart>(one) == reg.all_of<DevApart>(other);
     }
     if (!reg.all_of<Turret>(other) || reg.all_of<ConstructionSite>(other) || peace_) {
         return false;
@@ -705,6 +712,7 @@ void FighterSystem::step() {
         PawnInfo p;
         p.pawn = e;
         p.faction = fightingSide(e, p.animal);
+        p.apart = reg.all_of<DevApart>(e);
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;
@@ -745,7 +753,7 @@ void FighterSystem::step() {
 
     incoming_.clear();
     for (const auto [shot, p] : reg.view<const Projectile>().each()) {
-        incoming_.push_back(Incoming{shot, p.launcher, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, 0.0f});
+        incoming_.push_back(Incoming{shot, p.launcher, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, 0.0f, true});
     }
     std::sort(incoming_.begin(), incoming_.end(), [](const Incoming& a, const Incoming& b) { return a.shot < b.shot; });
     if (explosives_ != nullptr) {
@@ -755,7 +763,7 @@ void FighterSystem::step() {
     }
     suppressionStep();  // team play: shots passing close keep heads down
     for (const FlyingThing& p : flying_) {  // whatever else flies is stepped aside from, but keeps nobody's head down
-        incoming_.push_back(Incoming{p.thing, p.by, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, p.half});
+        incoming_.push_back(Incoming{p.thing, p.by, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.age, p.half, p.falls});
     }
 
     order_.clear();
@@ -781,15 +789,31 @@ void FighterSystem::step() {
             }
             continue;
         }
+        if (reg.all_of<DevStill>(pawn)) {  // a target of the developer menu's
+            if (f.walk != 0 || f.hasSpot) {
+                stop(pawn, f);
+                f.hasSpot = false;
+            }
+            continue;
+        }
         // Doing a job the player gave it while drafted (DraftOrderCommand): the job system runs it.
         if (f.onJob) {
             continue;
         }
         // Thrown to the ground by a blast, stunned, or winding up a power (X2): nothing until it is over.
-        if (reg.any_of<KnockedDown, Stunned, Casting, Patching, InPod, GotOff>(pawn)) {  // or patching a wound, still in its landing pod, or climbing down from a horse
+        if (reg.any_of<KnockedDown, Stunned, Casting, Patching, InPod, GotOff>(pawn) || (busy_ && busy_(pawn))) {  // or patching a wound, still in its landing pod, or climbing down from a horse
             if (f.walk != 0) {
                 stop(pawn, f);
             }
+            continue;
+        }
+        // Out of its mind with fear, it runs where DreadSystem sends it and does nothing else (abilities.md "Psychic scream").
+        if (reg.all_of<Terrified>(pawn)) {
+            if (f.mode == FightMode::Rescue) {
+                endRescue(pawn, f, false);
+            }
+            combat_.cancelAim(pawn);
+            f.nextPlan = now();
             continue;
         }
         // Alight, it runs about instead of fighting, drafted or not (wiki: "the effects of fire take precedence over
@@ -852,6 +876,9 @@ void FighterSystem::step() {
         if (now() >= f.nextPlan ? !waits || attacked : attacked) {
             f.nextPlan = now() + rules_.planEvery;
             plan(pawn, f);
+        }
+        if (spells_ != nullptr && spellStep(pawn, f)) {
+            continue;  // both hands and all of its mind on a spell
         }
         shieldAct(pawn, f);
         considerThrow(pawn, f);
@@ -943,6 +970,9 @@ bool FighterSystem::sprinting(Entity pawn) const {
     const Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr;
     if (f == nullptr || f->walk != 2 || reg.all_of<PlayerControl>(pawn)) {
         return false;
+    }
+    if (reg.all_of<Terrified>(pawn)) {
+        return true;  // for its life
     }
     if (f->mode == FightMode::Flee || f->mode == FightMode::Shelter) {
         // Running from enemies it knows of, or routed; an ally going home when all is over just walks.
@@ -1107,7 +1137,7 @@ void FighterSystem::see(Entity pawn, Fighter& f, const PawnInfo& self) {
     float stepsY = 0.0f;
     learned_.clear();
     for (const PawnInfo& p : pawns_) {
-        if (p.faction == self.faction || p.animal || p.level != self.level || (p.turret && !turrets)) {
+        if (p.faction == self.faction || p.animal || p.apart != self.apart || p.level != self.level || (p.turret && !turrets)) {
             continue;
         }
         const float dx = p.x - self.x;
@@ -1703,7 +1733,7 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
             const PawnInfo* nearest = nullptr;
             float bestD = 0.0f;
             for (const PawnInfo& p : pawns_) {
-                if (p.faction == self.faction || p.animal || !p.able || p.level != self.level) {
+                if (p.faction == self.faction || p.animal || p.apart != self.apart || !p.able || p.level != self.level) {
                     continue;
                 }
                 const float d = fightDist(p.x, p.y, self.x, self.y);
@@ -2529,7 +2559,7 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
             if (hunts && info(f.target) != nullptr && !threatensInMelee(p.pawn, pawn)) {
                 continue;
             }
-            if (self == nullptr || at == nullptr || p.animal || p.faction == self->faction || !p.able || p.level != self->level ||
+            if (self == nullptr || at == nullptr || p.animal || p.apart != self->apart || p.faction == self->faction || !p.able || p.level != self->level ||
                 !fightWithin(reg, at, p.pawn, bound) || !melee_->inReach(pawn, p.pawn)) {
                 continue;
             }
@@ -2676,7 +2706,7 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
     uint64_t swingSeed = 0;
     float nearest = 0.0f;
     for (const PawnInfo& p : pawns_) {
-        if (p.pawn == pawn || p.faction == self->faction || p.animal || !p.able || p.level != self->level) {
+        if (p.pawn == pawn || p.faction == self->faction || p.animal || p.apart != self->apart || !p.able || p.level != self->level) {
             continue;
         }
         const Shooter* s = reg.try_get<Shooter>(p.pawn);
@@ -2710,7 +2740,7 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
             const float bound = melee_->reachBound(pawn);
             const Position* at = reg.try_get<Position>(pawn);
             for (const PawnInfo& p : pawns_) {
-                if (p.faction != self->faction && !p.animal && p.able && p.level == self->level && !p.turret &&
+                if (p.faction != self->faction && !p.animal && p.apart == self->apart && p.able && p.level == self->level && !p.turret &&
                     at != nullptr && fightWithin(reg, at, p.pawn, bound) && melee_->inReach(pawn, p.pawn)) {
                     strike = true;
                     break;
@@ -2825,7 +2855,7 @@ bool FighterSystem::dodge(Entity pawn, Fighter& f) {
         const float cx = p.x + p.vx * t - pos.x;
         const float cy = p.y + p.vy * t - pos.y;
         const float miss = std::sqrt(cx * cx + cy * cy);
-        const float z = p.z + p.vz * t - 0.5f * g * t * t - ground;
+        const float z = p.z + p.vz * t - (p.falls ? 0.5f * g * t * t : 0.0f) - ground;
         if (miss > rules_.dodgeRadius + p.half || z < -0.2f - p.half || z > top + p.half) {
             continue;
         }
@@ -3124,6 +3154,61 @@ void FighterSystem::runTo(Entity pawn, CellPos best, float distance) {
     }
     combat_.setStance(pawn, Stance::Standing);
     things_.registry().get<Mover>(pawn).walkTo(pos.x, pos.y, std::move(route));
+}
+
+void FighterSystem::shaken(Entity pawn, Entity by) {
+    entt::registry& reg = things_.registry();
+    Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr;
+    if (f == nullptr) {
+        return;
+    }
+    stop(pawn, *f);
+    f->hasSpot = false;
+    f->dodgeUntil = 0;
+    if (!things_.spawned(by) || !reg.all_of<Position>(by) || !foes(pawn, by)) {
+        return;
+    }
+    const Position& at = reg.get<Position>(by);
+    const KnownEnemy seen{by, at.x, at.y, at.level, now(), true};
+    const auto it = std::lower_bound(f->known.begin(), f->known.end(), by, [](const KnownEnemy& k, Entity e) { return k.pawn < e; });
+    if (it != f->known.end() && it->pawn == by) {
+        *it = seen;
+    } else {
+        f->known.insert(it, seen);
+    }
+}
+
+float FighterSystem::bolt(Entity pawn, float fromX, float fromY, float most, float turn) {
+    entt::registry& reg = things_.registry();
+    if (!things_.spawned(pawn) || !reg.all_of<Position, Mover>(pawn)) {
+        return 0.0f;
+    }
+    const Position pos = reg.get<Position>(pawn);
+    const float away = std::atan2(pos.y - fromY, pos.x - fromX) + turn;
+    for (const float share : {1.0f, 0.65f, 0.35f}) {
+        for (const float aside : {0.0f, 0.4f, -0.4f, 0.8f, -0.8f, 1.25f, -1.25f}) {
+            const CellPos c{static_cast<int>(std::floor(pos.x + std::cos(away + aside) * most * share)), static_cast<int>(std::floor(pos.y + std::sin(away + aside) * most * share)), pos.level};
+            if (!map_.walkable(c) || map_.obstacleDm(c) > 0 || map_.isDoor(c)) {
+                continue;
+            }
+            const float distance = fightDist(pos.x, pos.y, fightCentre(c.x), fightCentre(c.y));
+            if (distance < 1.5f || !straightWalkIsClear(map_, pos.x, pos.y, fightCentre(c.x), fightCentre(c.y), kPawnRadius, pos.level)) {
+                continue;
+            }
+            const bool fresh = !reg.all_of<Fighter>(pawn);
+            Fighter& f = enlist(pawn, "out of their mind with fear");
+            if (fresh) {
+                f.defending = true;
+                f.leash = 0.0f;
+            }
+            stop(pawn, f);
+            combat_.cancelAim(pawn);
+            runTo(pawn, c, distance);
+            f.walk = 2;
+            return distance;
+        }
+    }
+    return 0.0f;
 }
 
 // People at work, not in the fight, get out of the way of a charged attack too; then they go back to what there is to do.

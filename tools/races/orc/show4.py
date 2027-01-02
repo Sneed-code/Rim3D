@@ -13,10 +13,12 @@ def one(n,hair=True):
     t=TUSK.get(n,{}); f=F.Face(n); W=ref.SEX=='f'
     for k in('line','small'):
         if t.get(k) and len(t[k])==4: a=np.array(t[k][0]); t[k]=[tuple(a+[-2,17,13])]+t[k]
-    P=uneven(np.load(f'face_{n}.npy'),n); q,_=L.pose(P,ref.turns(P)); parts=[X.eyes(q,L.base('f'),iris=(.21,.092,.007),white=(.24,.19,.145),ir_=.42,pupil=.21,lid=.9,spark=True,coat=.06)] if W else [X.eyes(q,L.base('m'),iris=(.24,.098,.007),white=(.24,.18,.13),ir_=.56,pupil=.19,lid=.45,spark=True,coat=.08),X.tusks(at=f.p,**TUSK[n])]; d={}
+    P=uneven(np.load(f'face_{n}.npy'),n); q,_=L.pose(P,ref.turns(P)); parts=[*X.eyes(q,None,iris=(.62,.27,.03),ir_=.43,pupil=.17),X.pieces(q,None)] if W else [*X.eyes(q,None,iris=(.62,.25,.03),ir_=.43,pupil=.16),X.pieces(q,None),X.tusks(at=f.p,**TUSK[n])]; d={}
     if hair and os.path.exists(f'hair_{n}.npz'): z=np.load(f'hair_{n}.npz',allow_pickle=True); d={k:z[k] for k in z.files if k.startswith('hair')}; parts+=[x.item() for k,x in z.items() if k.startswith('part')]
     if W: lh,lr=X.lashes(q); d.update(hair19=lh,hairr19=lr,haircol19=np.array([.006,.005,.004]))
     np.savez(f'/tmp/s_{n}.npz',p=q[:L.S],faces=L.H.faces,uv=L.H.uv[L.H.uv_faces].reshape(-1,2),parts=len(parts),**{f'part{i}':np.array(v,dtype=object) for i,v in enumerate(parts)},**d)
+    if os.environ.get('CLOSE'):
+        w,h,mm=[float(x) for x in os.environ['CLOSE'].split(',')]; e=(q[13365]+q[13377])/2; yaw=float(os.environ.get('YAW',0)); x=0 if w>900 and not yaw else e[0]; vs=[dict(view=(yaw,0),centre=(x*np.cos(np.radians(yaw))+e[1]*np.sin(np.radians(yaw))*-1*0,e[2]),scale=w/(mm/1000),size=(w,h),out=os.environ.get('OUT',f'/tmp/close_{n}.png'))]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',48)),lights=[((-.75,.75,.95),40),((.85,.35,.6),14),((.4,.9,-.9),12)],sky=.26); return
     vs=[{**{k:v for k,v in j.items() if k not in('p','sub')},'k':float(os.environ.get('RES',1))} for j in FF.jobs(q,f,n)]; show.render(f's_{n}',vs,tex=f'/tmp/tex_{n}',samples=int(os.environ.get('SPP',16)),**({'lights':[((-1.3,.35,.25),46),((.9,.2,-.6),5)],'sky':.12} if os.environ.get('LIGHT')=='side' else {'lights':[((-.95,.85,.75),44),((.95,.25,.45),9),((.5,.9,-.9),16)],'sky':.24})); OUT='s' if os.environ.get('LIGHT')=='side' else 't'; FF.sheet(f,n,f'{OUT}_{n}.png')
 if __name__=='__main__':
     for n in sys.argv[1:]: one(n)

@@ -4,6 +4,7 @@
 #include "InventoryPanelSubsystem.h"
 #include "LettersSubsystem.h"
 #include "KeyBindings.h"
+#include "SlowTime.h"
 #include "WeaponDrawSubsystem.h"
 
 #include "Camera/CameraComponent.h"
@@ -29,6 +30,7 @@
 #include "FightSubsystem.h"
 #include "FilmSubsystem.h"
 #include "FlyModeSubsystem.h"
+#include "MartialSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -604,14 +606,14 @@ void UProtagonistSubsystem::OnBeforeStep()
 	if (Push.IsNearlyZero() && Body->GetTargetSpeed() < 0.1f)
 	{
 		if (const colony::ThingView* Held = Bridge->GetCurrentSnapshot().find(Controlled);
-			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0))
+			Held && ((Held->motionClip.valid() && !Held->motionFreeFeet) || Held->meleeFinisher != 0 || Held->executing != colony::kNoEntity))
 		{
 			Position = FVector2D(Held->x, Held->y);
 		}
 	}
 	// Walking under an attack ("Move while attacking", sneed 2026-12-27): from the sim's own newest place, a step the way the
 	// keys say, each step of a long frame too.
-	if (const colony::ThingView* Swinging = Bridge->GetCurrentSnapshot().find(Controlled); Swinging && Swinging->meleeWalks)
+	if (const colony::ThingView* Swinging = Bridge->GetCurrentSnapshot().find(Controlled); Swinging && (Swinging->meleeWalks || UMartialSubsystem::Moves(Bridge->GetCurrentSnapshot(), Controlled)))
 	{
 		if (const colony::Position* At = Bridge->GetSim()->things().registry().try_get<colony::Position>(Controlled))
 		{
@@ -648,6 +650,16 @@ void UProtagonistSubsystem::OnSimEvent(const colony::Event& Event)
 	if (const USimSubsystem* const Teller = BridgeSource.Get(); Teller && !Teller->IsEventOfViewedMap())
 	{
 		return;  // the colony's, while another map is drawn: its thing numbers are other things here
+	}
+	// Its own gun or bow went off (not a grenade, a spell, or the guns of what it rides): "Shooting slows you down".
+	if (bDirect && !bDead && Event.type == colony::EventType::ShotFired && Event.thing == Controlled && IsValid(Body.Get()))
+	{
+		const USimSubsystem* const ShotBridge = BridgeSource.Get();
+		const colony::ThingView* const Shooter = ShotBridge ? ShotBridge->GetCurrentSnapshot().find(Controlled) : nullptr;
+		if (Shooter && Shooter->weapon == Event.def && !RideDraw::Rides(*Shooter))
+		{
+			Body->NoteOwnShot();
+		}
 	}
 	// Downed or dead: the sim lets the colonist go in the same step, so the player goes back to the
 	// overseer view (next frame, not in the middle of the sim's step).
@@ -952,9 +964,11 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	// The sim has the last word: once it has taken control, the local position follows it, up and down stairs too.
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
+		Body->PassDoors();  // before anything compares the two places
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
+		const bool bBareHanded = UMartialSubsystem::Moves(Bridge->GetCurrentSnapshot(), Controlled);  // a flurry or a guard: the sim has the body
 		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
-			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on || View->meleeWalks);
+			View->hang.on || View->cover.on || View->gliding.on || View->levitation.on || View->meleeWalks || bBareHanded);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).
@@ -965,7 +979,8 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		// began (sneed 2026-11-27: "the player jars suddenly").
 		const bool bSoulsSwing = View->meleeKind != 255;
 		const bool bWalksOutOfSwing = bStepInSwing && !bSoulsSwing && Body->GetTargetSpeed() > 0.5f;
-		if (!Body->IsClimbing() && !bWalksOutOfSwing && (((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->rollPhase != 0))
+		const bool bMartialGoes = UMartialSubsystem::Carries(Bridge->GetCurrentSnapshot(), Controlled);  // a dash, a steel wind strike
+		if (!Body->IsClimbing() && !bWalksOutOfSwing && (bMartialGoes || ((View->motionClip.valid() || View->motionPush) && !View->motionFreeFeet) || View->meleeFinisher != 0 || View->executing != colony::kNoEntity || View->rollPhase != 0))
 		{
 			// A roll too (sneed 2026-11-23: "at the last bit of a roll it resets my character"): the local body used to stay
 			// behind during the roll and was only pulled along a metre at a time, so where the roll ended the drawn body
@@ -978,7 +993,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			{
 				const float A = FMath::Clamp(Bridge->GetBlendAlpha(), 0.0f, 1.0f);
 				const FVector2D From(Prev->x, Prev->y);
-				if (FVector2D::Distance(From, SimAt) < 1.0)
+				if (FVector2D::Distance(From, SimAt) < (bMartialGoes ? 4.0 : 1.0))
 				{
 					SimAt = FMath::Lerp(From, SimAt, static_cast<double>(A));
 				}
@@ -1747,7 +1762,7 @@ void UProtagonistSubsystem::UpdateFlick(APlayerController& PC, USimSubsystem& Br
 		FlickAge = 0.0f;
 		return;  // with a gun the mouse aims freely (sneed): no flicks
 	}
-	const float Dt = World->GetDeltaSeconds();
+	const float Dt = Rim3DSlowTime::PlayerSeconds(World, World->GetDeltaSeconds());
 	FlickCooldown = FMath::Max(0.0f, FlickCooldown - Dt);
 	float MouseX = 0.0f, MouseY = 0.0f;
 	PC.GetInputMouseDelta(MouseX, MouseY);
@@ -1803,7 +1818,7 @@ void UProtagonistSubsystem::UpdateTurnAway(USimSubsystem& Bridge)
 		? FVector2D::DotProduct(View, Dir) < FMath::Cos(FMath::DegreesToRadians(LockTurnAwayDegrees))
 		: Player->IsSprinting();
 	const UWorld* World = GetWorld();
-	TurnAwaySeconds = (Away > LockTurnAwayMetresPerSecond && bTurned && World) ? TurnAwaySeconds + World->GetDeltaSeconds() : 0.0f;
+	TurnAwaySeconds = (Away > LockTurnAwayMetresPerSecond && bTurned && World) ? TurnAwaySeconds + Rim3DSlowTime::PlayerSeconds(World, World->GetDeltaSeconds()) : 0.0f;
 	if (TurnAwaySeconds >= LockTurnAwaySeconds)
 	{
 		TurnAwaySeconds = 0.0f;
@@ -1829,7 +1844,7 @@ bool UProtagonistSubsystem::GetFocusPoint(FVector& OutPoint) const
 
 void UProtagonistSubsystem::DrawCrosshair(USimSubsystem& Bridge, ImDrawList* Draw, const ImVec2& Centre, float Scale)
 {
-	const float Dt = GetWorld() ? FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f) : 0.016f;
+	const float Dt = GetWorld() ? FMath::Min(Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds()), 0.1f) : 0.016f;
 	const colony::ThingView* Me = Bridge.GetCurrentSnapshot().find(Controlled);
 	const colony::Sim* Sim = Bridge.GetSim();
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;

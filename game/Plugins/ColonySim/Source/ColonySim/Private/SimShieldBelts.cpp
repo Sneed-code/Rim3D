@@ -7,6 +7,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Martial.h"
 #include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -69,7 +70,7 @@ bool Sim::beltMayBeUp(Entity pawn) const {
     if (health == nullptr || health->dead || health_->incapacitated(pawn)) {
         return false;
     }
-    if (reg.all_of<HandsFree>(pawn)) {
+    if (reg.all_of<HandsFree>(pawn) && !martial_->standsGuard(pawn)) {
         return false;  // casting: nothing goes out through the field
     }
     if (const Thrower* arm = reg.try_get<Thrower>(pawn); arm != nullptr && arm->phase == ThrowPhase::Winding) {

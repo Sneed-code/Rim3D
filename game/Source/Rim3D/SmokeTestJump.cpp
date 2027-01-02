@@ -67,8 +67,6 @@ namespace
 		double HighAfterLow = -1.0e9;
 		double SecondDip = 0.0;
 		TArray<double> FootTrail;  // the lower foot over the last frames before the touchdown
-		// Hips, head and feet from the take-off to 1 s after the touchdown, for pops (the settle layer, body-motion.md).
-		FSmokePopMeter Pops;
 		double PopAfter = 0.0;  // the biggest in the 1 s after the touchdown
 		double PopAfterShare = 0.0;  // the same against what its frame allowed (FSmokePopMeter::Allowed; over 1: a pop)
 
@@ -87,7 +85,6 @@ namespace
 			HighAfterLow = -1.0e9;
 			SecondDip = 0.0;
 			FootTrail.Reset();
-			Pops.Reset();
 			PopAfter = 0.0;
 			PopAfterShare = 0.0;
 		}

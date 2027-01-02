@@ -327,6 +327,9 @@ def under(kind):
         return m
     if kind == 9:  # open: the room behind it is the rule's (docs/design/city-rooms.md)
         return under_open(m)
+    if kind == 10:  # open too, and somebody's home
+        import home_kit
+        return home_kit.under_home(m)
     m.box(-3, 3, .3, deep, -.02, .03, "TILEFLOOR")
     for a, b in ((-3, -2.95), (2.95, 3)):
         m.box(a, b, .3, deep, 0, 4.7, "INTERIOR")

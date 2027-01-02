@@ -38,7 +38,21 @@ namespace
 	const TCHAR* const DistrictMaterials = TEXT("/Game/Rim3D/Generated/District/Materials");
 	const TCHAR* const DistrictPlants = TEXT("/Game/Rim3D/Generated/Plants");
 	constexpr int32 DistrictCableParts = 8;
-	constexpr int32 DistrictDataFloats = 3;
+	constexpr int32 DistrictDataFloats = DistrictShared::PlainFloats;
+
+	/** Streets, yards and cables: nobody deals them a tone or a condition, they are in the middle. */
+	TArray<float> DistrictPlainData(int32 Count)
+	{
+		TArray<float> Data;
+		Data.SetNumZeroed(Count * DistrictDataFloats);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			Data[I * DistrictDataFloats + 3] = 0.5f;
+			Data[I * DistrictDataFloats + 4] = 0.6f;
+		}
+		return Data;
+	}
+
 	constexpr double DistrictLiftCm = 3.0;  // its paving lies this much over the map's own ground, which would show through
 
 	template <typename T>
@@ -90,6 +104,9 @@ void UDistrictSubsystem::Hide()
 	Lights.Reset();
 	OnGround.Reset();
 	Lamps.Reset();
+	Kinds.Reset();
+	Cables.Reset();
+	CableParts = nullptr;
 	Beyonds.Reset();
 	Seats.Reset();
 	Screens.Reset();
@@ -218,6 +235,19 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	for (std::size_t I = 0; Links && I < Links->next.size(); ++I)
 	{
 		Theirs.push_back(district::takeBeyond(Out, *Links, Links->next[I], Rules.focus));
+		// A district with a skyline of its own shows it from next door (docs/design/city-layers.md).
+		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+		if (const colony::Sim* const Core = Bridge ? Bridge->GetSim() : nullptr; Core && Core->world())
+		{
+			const FString There(UTF8_TO_TCHAR(colony::cityDistrictAt(*Core->world(), Core->defs(), Links->next[I].tile).scene.c_str()));
+			const FString Skyline = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/city/skylines"), There + TEXT(".json")));
+			FString Outline;
+			if (!There.IsEmpty() && FPaths::FileExists(Skyline) && FFileHelper::LoadFileToString(Outline, *Skyline) &&
+				!district::addSkyline(std::string(TCHAR_TO_UTF8(*Outline)), Links->next[I], Rules.focus, Theirs.back()))
+			{
+				UE_LOG(LogDistrict, Error, TEXT("%s is not a skyline"), *Skyline);
+			}
+		}
 	}
 	Stats.RulesMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 
@@ -245,12 +275,13 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 		{
 			return;
 		}
-		TArray<float> Data;
-		Data.SetNumZeroed(Where.Num() * DistrictDataFloats);
+		TArray<float> Data = DistrictPlainData(Where.Num());
 		UInstancedStaticMeshComponent* const Component = AddKind(Under, Plane, 0.0f, false, Where, Data);
 		const FString Surface = TEXT("MI_") + FString(UTF8_TO_TCHAR(Out.base.c_str()));
 		Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Surface), static_cast<float>(Origin.Z / 100.0)));
 	};
+	DrawnFocus = FVector2D(Rules.focus.x, Rules.focus.y);
+	DrawnOrigin = Origin;
 	LayYard(Root, -1);
 	Draw(Out, Rules.focus, Origin, Quality, Root, -1);
 	for (std::size_t I = 0; WantsBeyond() && I < Theirs.size(); ++I)
@@ -320,6 +351,90 @@ void UDistrictSubsystem::FollowBeyonds()
 	}
 }
 
+void UDistrictSubsystem::Dress(UInstancedStaticMeshComponent* Component, const FString& Finish, float GroundZ, bool bBroken)
+{
+	const TArray<FStaticMaterial>& Slots = Component->GetStaticMesh()->GetStaticMaterials();
+	for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+	{
+		UMaterialInterface* Material = Slots[Slot].MaterialInterface;
+		const FString SlotName = Slots[Slot].MaterialSlotName.ToString();
+		if (!Finish.IsEmpty() && (SlotName == TEXT("FINISH") || SlotName == TEXT("SR_Render")))  // the borrowed walls' own render too
+		{
+			UMaterialInterface* const Chosen = DistrictLoad<UMaterialInterface>(DistrictMaterials, FString::Printf(TEXT("MI_FINISH_%s"), *Finish));
+			Material = Chosen ? Chosen : Material;
+		}
+		if (bBroken && Material)
+		{
+			UMaterialInterface* const Cut = DistrictLoad<UMaterialInterface>(DistrictMaterials, Material->GetName() + TEXT("_BR"));
+			Material = Cut ? Cut : Material;
+		}
+		Component->SetMaterial(Slot, Grounded(Material, GroundZ));
+	}
+}
+
+FTransform UDistrictSubsystem::PlaceOf(const colony::district::Instance& I) const
+{
+	return DistrictTransform(I, colony::district::Vec2{DrawnFocus.X, DrawnFocus.Y});
+}
+
+UInstancedStaticMeshComponent* UDistrictSubsystem::AddEmpty(const FString& Name, USceneComponent* Under, bool bBroken)
+{
+	FString Base = Name;
+	FString Finish;
+	Name.Split(TEXT("@"), &Base, &Finish);
+	UStaticMesh* Mesh = DistrictLoad<UStaticMesh>(DistrictMeshes, Base);
+	Mesh = Mesh ? Mesh : DistrictLoad<UStaticMesh>(DistrictPlants, Base);
+	if (!Mesh || !Stage)
+	{
+		return nullptr;
+	}
+	UInstancedStaticMeshComponent* const Component = NewObject<UInstancedStaticMeshComponent>(Stage);
+	Component->SetStaticMesh(Mesh);
+	Component->SetMobility(EComponentMobility::Movable);
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->SetCanEverAffectNavigation(false);
+	Component->bAffectDistanceFieldLighting = false;
+	Component->SetNumCustomDataFloats(bBroken ? DistrictShared::BrokenFloats : DistrictShared::PlainFloats);
+	Component->SetupAttachment(Under);
+	Component->RegisterComponent();
+	Dress(Component, Finish, static_cast<float>(DrawnOrigin.Z / 100.0), bBroken);
+	return Component;
+}
+
+void UDistrictSubsystem::Light(const FVector& At, float Watts, float Kelvin)
+{
+	FLamp& Lamp = Lamps.AddDefaulted_GetRef();
+	Lamp.At = DrawnOrigin + At;
+	Lamp.Kelvin = Kelvin;
+	Lamp.Lumens = Watts * 60.0f;
+	Lamp.bIndoors = true;
+}
+
+void UDistrictSubsystem::PutOut(const FVector& At, double RadiusCm)
+{
+	const FVector World = DrawnOrigin + At;
+	for (FLamp& Lamp : Lamps)
+	{
+		if (Lamp.Beyond < 0 && FVector::DistSquared(Lamp.At, World) < FMath::Square(RadiusCm))
+		{
+			Lamp.Lumens = 0.0f;
+		}
+	}
+	UInstancedStaticMeshComponent* const Parts = CableParts.Get();
+	for (FCable& Cable : Cables)
+	{
+		if (!Parts || Cable.Num == 0 || FMath::Min(FVector::DistSquared(Cable.A, At), FVector::DistSquared(Cable.B, At)) > FMath::Square(RadiusCm))
+		{
+			continue;
+		}
+		for (int32 I = 0; I < Cable.Num; ++I)
+		{
+			Parts->UpdateInstanceTransform(Cable.First + I, FTransform(FQuat::Identity, (Cable.A + Cable.B) * 0.5, FVector::ZeroVector), false, I + 1 == Cable.Num, true);
+		}
+		Cable.Num = 0;
+	}
+}
+
 void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony::district::Vec2& Focus, const FVector& Origin, int32 Quality, USceneComponent* Under, int32 Beyond)
 {
 	namespace district = colony::district;
@@ -345,7 +460,7 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		for (const district::Instance& I : List)
 		{
 			Where.Add(DistrictTransform(I, Focus));
-			Data.Append({I.seed, I.style, I.lit});
+			Data.Append({I.seed, I.style, I.lit, I.tone, FMath::Max(I.wear, 0.0f)});
 		}
 		const bool bAir = Base == TEXT("DX_Steam") || Base == TEXT("DX_VentSteam") || Base == TEXT("DX_MistBank") || Base == TEXT("DX_LightTrail");
 		const float See = district::viewDistance(Key, Detail);
@@ -365,24 +480,26 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 				Seat.Yaw = static_cast<float>(Where[I].GetRotation().Rotator().Yaw) - 90.0f;  // the models look along -Y, pawns along +X
 			}
 		}
-		const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
-		for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
+		Dress(Component, Finish, GroundZ, false);
+		if (Beyond < 0)
 		{
-			UMaterialInterface* Material = Slots[Slot].MaterialInterface;
-			const FString SlotName = Slots[Slot].MaterialSlotName.ToString();
-			if (!Finish.IsEmpty() && SlotName == TEXT("FINISH"))
+			FKind& Kind = Kinds.Add(Name);
+			Kind.Drawn = Component;
+			Kind.At.Reserve(Where.Num());
+			for (const FTransform& Spot : Where)
 			{
-				UMaterialInterface* const Chosen = DistrictLoad<UMaterialInterface>(DistrictMaterials, FString::Printf(TEXT("MI_%s_%s"), *SlotName, *Finish));
-				Material = Chosen ? Chosen : Material;
+				Kind.At.Add(FVector3f(Spot.GetLocation()));
 			}
-			UMaterialInterface* const Laid = Grounded(Material, GroundZ);
-			Component->SetMaterial(Slot, Laid);
-			if (Beyond < 0 && SlotName == TEXT("VN_SCREEN"))
+			const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
+			for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
 			{
-				ScreenMaterial = Cast<UMaterialInstanceDynamic>(Laid);
-				for (const FTransform& Spot : Where)
+				if (Slots[Slot].MaterialSlotName == FName(TEXT("VN_SCREEN")))
 				{
-					Screens.Add(Mesh->GetBoundingBox().TransformBy(Spot * FTransform(Origin)));
+					ScreenMaterial = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Slot));
+					for (const FTransform& Spot : Where)
+					{
+						Screens.Add(Mesh->GetBoundingBox().TransformBy(Spot * FTransform(Origin)));
+					}
 				}
 			}
 		}
@@ -397,8 +514,11 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 			{
 				return;
 			}
-			TArray<float> Data;
-			Data.SetNumZeroed(Where.Num() * DistrictDataFloats);
+			TArray<float> Data = DistrictPlainData(Where.Num());
+			for (int32 I = 0; I < Where.Num(); ++I)
+			{
+				Data[I * DistrictDataFloats + 1] = static_cast<float>(Where[I].GetScale3D().Y);  // the strip's width: M_DistrictRoad lays its lanes by it
+			}
 			UInstancedStaticMeshComponent* const Component = AddKind(Under, Plane, 0.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, Material), GroundZ));
 		};
@@ -431,6 +551,7 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		TArray<FTransform> Where;
 		for (const district::Cable& C : Out.cables)
 		{
+			const int32 FirstPart = Where.Num();
 			const FVector A(C.ax - Focus.x, C.ay - Focus.y, C.az);
 			const FVector B(C.bx - Focus.x, C.by - Focus.y, C.bz);
 			const auto At = [&](int32 Part)
@@ -451,13 +572,20 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 				}
 			}
 			++Stats.Cables;
+			if (Beyond < 0)
+			{
+				Cables.Add(FCable{A * 100.0, B * 100.0, FirstPart, Where.Num() - FirstPart});
+			}
 		}
 		if (!Where.IsEmpty())
 		{
-			TArray<float> Data;
-			Data.SetNumZeroed(Where.Num() * DistrictDataFloats);
+			TArray<float> Data = DistrictPlainData(Where.Num());
 			UInstancedStaticMeshComponent* const Component = AddKind(Under, Rod, 12000.0f, false, Where, Data);
 			Component->SetMaterial(0, Grounded(DistrictLoad<UMaterialInterface>(DistrictMaterials, TEXT("MI_CABLE")), GroundZ));
+			if (Beyond < 0)
+			{
+				CableParts = Component;
+			}
 		}
 	}
 
@@ -468,6 +596,13 @@ void UDistrictSubsystem::Draw(const colony::district::Output& Out, const colony:
 		Lamp.Beyond = Beyond;
 		Lamp.Kelvin = L.kelvin;
 		Lamp.bIndoors = L.kind == "indoor";
+		if (L.kind == "neon")
+		{
+			// The rules deal a neon sign 3000 to 8000 K at random: here that picks one of the colours the signs burn in.
+			static const FLinearColor Neon[] = {{1.0f, 0.1f, 0.45f}, {1.0f, 0.38f, 0.06f}, {0.1f, 0.85f, 1.0f}, {0.5f, 0.14f, 1.0f}, {1.0f, 0.08f, 0.06f}};
+			Lamp.Colour = Neon[FMath::Clamp(FMath::FloorToInt32((L.kelvin - 3000.0f) / 1000.0f), 0, 4)];
+			Lamp.Kelvin = 6500.0f;
+		}
 		Lamp.Lumens = L.watts * 60.0f;  // the rules give an old bulb's watts scaled up; to be tuned in the first picture
 	}
 	Stats.People += static_cast<int32>(Out.people.size());
@@ -519,6 +654,7 @@ void UDistrictSubsystem::Tick(float DeltaTime)
 	{
 		Lights[I]->SetWorldLocation(Lamps[I].At);
 		Lights[I]->SetTemperature(Lamps[I].Kelvin);
+		Lights[I]->SetLightColor(Lamps[I].Colour);
 		Lights[I]->SetIntensity(Lamps[I].Lumens * (Lamps[I].bIndoors ? 1.0f : Night));
 	}
 	Stats.LitLamps = Lights.Num();

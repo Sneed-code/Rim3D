@@ -225,6 +225,14 @@ bool RoofCollapse::landingCell(CellPos around, CellPos* out) const {
     return false;
 }
 
+void RoofCollapse::breakFloors(const std::vector<CellPos>& cells, Rng& rng) {
+    for (const CellPos& c : cells) {
+        if (map_.upperFloor(c)) {
+            dropFloor(c, rng);
+        }
+    }
+}
+
 void RoofCollapse::dropFloor(CellPos c, Rng& rng) {
     entt::registry& reg = things_.registry();
     const CellPos below{c.x, c.y, c.level - 1};

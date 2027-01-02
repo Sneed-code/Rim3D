@@ -114,3 +114,16 @@ walk 1 parts 7
 exit 0
 
 devtravel: 'no such tile' is this harness asking for tile -1; the smoke's own way home uses the base point (Fast, kBasePoint). prof: Errand_Hunt can't be offered the first time, then it is drawn: the same as in progress.
+
+2026-12-30, commit ea8decde2d224b974e829248d89173dcfa7d09cd: of these tests only water changed since 355b0cb23. In the sim's code: how a carried body lies (CarryPose), riders (FighterRiding), Unclip; in the defs only places of guns in the hand.
+water: with this pack's land none of the old seeds has a river that serves. Played by thread "Stop merge tests from failing" with this pack's rules on seeds 14, 23 and 4 (and with sky's on 18 and 23): the two people start on the bank,
+  one wades and one swims, every time. If none of the four serves, seeds 1 to 40 are tried. orders, buildings, hud, clusters, mountains, flight, skyrocks, insectlair, railway, devevents, quests_errand and flood (seed 27) find their places too.
+
+2026-12-31, commit 948ff5653e26488d706e43d05d62325e63727bb3: compared line by line with ea8decde2, not played again: of these tests only insectlair changed, a (void) in front of one call whose result
+nobody uses, which does the same; the sky pack's skyrocks test came in with main and passed on the PC. The sim's code and the defs are the same.
+
+2026-12-31, commit a6063fb6b1c830b01be62430bcde3b14ddb5d7f7: three smokes failed in the trial and were mended; their sim halves were played again (with the last pack's library, which holds town's code, and town's changed Convoys.cpp in it):
+boats: 25 steel aboard, unload accepted, hold empty after 10 steps; water 0.5 m deep where the rod's float comes down.
+feasts: plan, put off, hold it here (at the smoke's table), call off, then a feast at once: under way after 775 steps with 12 plates.
+convoys: before the fix the horse could not be made at x 0 (not walkable) and the load was lost at step 31; now it is there with its load after 300 steps, and the caravan leaves the map after 13109 (ConvoyTests).
+insectlair changed in nothing the sim does; its crash was in the drawing (SkySubsystem.cpp).

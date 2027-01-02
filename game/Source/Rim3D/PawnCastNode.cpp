@@ -32,7 +32,7 @@ bool FPawnCastNode::Setup(const FReferenceSkeleton& Skeleton)
 
 bool FPawnCastNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	return Rig.ready() && (Pose.any() || Float.any()) && static_cast<int32>(Parent.size()) == RequiredBones.GetReferenceSkeleton().GetNum();
+	return Rig.ready() && (Pose.any() || Float.any() || KickShare > 0.001f) && static_cast<int32>(Parent.size()) == RequiredBones.GetReferenceSkeleton().GetNum();
 }
 
 void FPawnCastNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
@@ -68,6 +68,10 @@ void FPawnCastNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext
 	if (Float.any())
 	{
 		Rig.hang(Float, Ahead, Aside, Above, Bones);
+	}
+	if (KickShare > 0.001f)
+	{
+		Rig.kick(0, static_cast<double>(KickHigh), static_cast<double>(KickShare), Ahead, Aside, Above, Bones);
 	}
 	if (Pose.any())
 	{

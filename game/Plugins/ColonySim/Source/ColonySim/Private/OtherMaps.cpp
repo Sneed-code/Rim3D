@@ -6,6 +6,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Convoys.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
@@ -154,6 +155,8 @@ void Sim::linkOtherMap(Sim& map, int tile) {
     map.trade_->setGoodwillOwner(trade_.get());
     map.trade_->setEconomy(economy_.get(), tile);
     map.convoys_->setEconomy(economy_.get(), map.world_.get(), tile, false);
+    map.traffic_->setEconomy(economy_.get(), map.world_.get(), tile, false);
+    map.traffic_->setOwner(traffic_.get());
     map.caller_->setOwner(caller_.get());
     map.allies_->setOwner(allies_.get());
     map.volcano_->setOwner(volcano_.get());

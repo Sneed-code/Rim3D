@@ -1,4 +1,5 @@
 // Flight, the spell (docs/design/abilities.md "Flight").
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Levitate.h"
 
 #include "ColonySim/Abilities.h"
@@ -47,7 +48,12 @@ constexpr int kLevitateRiseMost = 60;     // steps, whatever holds it down
 LevitateSystem::LevitateSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, ParkourSystem& parkour, AbilitySystem& abilities,
                                const DefDatabase& defs)
     : things_(things), map_(map), combat_(combat), health_(health), parkour_(parkour), abilities_(abilities) {
-    for (const AbilityDef& a : abilities.abilities()) {
+    readNumbers(defs);
+}
+
+void LevitateSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
+    for (const AbilityDef& a : abilities_.abilities()) {
         if (a.kind != AbilityKind::Levitation) {
             continue;
         }
@@ -226,6 +232,10 @@ bool LevitateSystem::canRise(Entity pawn, std::string& why) const {
     }
     if (reg.any_of<Rider, Mount, Held, Thrown, KnockedDown>(pawn) || aloftNow(reg, pawn)) {
         why = "something else carries them";
+        return false;
+    }
+    if (reg.all_of<FeetHeld>(pawn)) {
+        why = "their feet are frozen to the ground";
         return false;
     }
     if (parkour_.busy(pawn)) {
@@ -451,6 +461,7 @@ void LevitateSystem::step() {
         order.push_back(e);
     }
     std::sort(order.begin(), order.end());
+    things_.dropStill(order);
     for (const Entity pawn : order) {
         Levitating& l = reg.get<Levitating>(pawn);
         const LevitateNumbers* n = numbers(l.ability);

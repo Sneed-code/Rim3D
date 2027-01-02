@@ -39,6 +39,7 @@ class Builds(unittest.TestCase):
         known = set(re.findall(r'\{"(\w+)", ', self.header))
         for base in self.bases.values():
             mine = [m for m in base["morphs"] if not re.match(r"Race|Real\d", m)]    # the races and the real faces came after
+            mine = [m for m in mine if not m.startswith("Uneven") and m != "EyesSet"]     # (one side of the face against the other, the set of the eyes: newer still)
             self.assertEqual(mine[-len(BUILDS):], BUILDS)    # last: the older morphs keep their places
             for m in BUILDS:
                 self.assertIn(m, known)
@@ -99,6 +100,43 @@ class Builds(unittest.TestCase):
         self.assertAlmostEqual(float(np.linalg.norm(mid)), 1.0, delta=0.002)     # on the circle, not on the chord
         flat = mh_smooth.curved_middles(p, np.tile([0.0, 0, 1], (2, 1)), np.array([[0, 1]]))[0]
         self.assertTrue(np.allclose(flat, p.mean(0)))
+
+
+class RaceWear(unittest.TestCase):
+    """Clothes and suits on a race whose build is far from a human's (docs/design/races.md "A race fitted to pictures")."""
+
+    def test_the_shapes_it_is_cut_clear_of_are_real_ones(self):
+        import mh_build_keys as keys
+        creator = json.loads(read("tools", "makehuman", "creator.json"))
+        known = set(creator["bases"][0]["morphs"])
+        for female in (True, False):
+            wear = keys.race_wear(female)
+            self.assertTrue(wear)
+            for shape, on in wear:
+                self.assertIn(shape, keys.race_keys())
+                self.assertLessEqual(set(on) | {shape}, known)
+
+    def test_cloth_comes_clear_and_its_seams_stay_shut(self):
+        import numpy as np
+        import mh_build_keys as keys
+        # Two sheets that share an edge, over a floor that rises in a bump under the seam.
+        x, y = np.meshgrid(np.linspace(0, 0.2, 11), np.linspace(0, 0.2, 11), indexing="ij")
+        one = np.stack([x, y, 0 * x + 0.004], -1).reshape(-1, 3)
+        q = np.arange(121).reshape(11, 11)
+        t = np.concatenate([np.stack([q[:-1, :-1], q[1:, :-1], q[1:, 1:]], -1).reshape(-1, 3), np.stack([q[:-1, :-1], q[1:, 1:], q[:-1, 1:]], -1).reshape(-1, 3)])
+        cloth, tris = np.concatenate([one - [0.2, 0, 0], one]), np.concatenate([t, t + 121])
+        spots = cloth[tris].mean(1) * [1, 1, 0]
+        spots[:, 2] = 0.02 * np.exp(-((spots[:, 0] ** 2 + (spots[:, 1] - 0.1) ** 2) / 0.003))
+        up, third = np.tile([0.0, 0, 1], (len(spots), 1)), np.full((len(spots), 3), 1 / 3)
+        lift = keys.lift_clear(spots, up, cloth, tris, np.arange(len(tris)), third, 0.004)
+        place = keys.seams(cloth)
+        lift = keys.together(lift, place)
+        self.assertEqual(place.max() + 1, 231)
+        self.assertGreater(((cloth + lift)[tris].mean(1) - spots)[:, 2].min(), 0.0)
+        even = keys.evened(lift, tris, place)
+        for i in range(11):
+            self.assertTrue(np.allclose(even[110 + i], even[121 + i]))
+        self.assertLess(np.abs(even).max(), np.abs(lift).max())
 
 
 if __name__ == "__main__":

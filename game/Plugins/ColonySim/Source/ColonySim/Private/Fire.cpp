@@ -369,7 +369,7 @@ bool Fire::ignite(CellPos cell, float size, bool force) {
     return true;
 }
 
-bool Fire::igniteRadius(float x, float y, int level, float radius, float chance, int64_t now) {
+bool Fire::igniteRadius(float x, float y, int level, float radius, float chance, int64_t now, const std::function<bool(CellPos)>& notHere, const std::function<bool(Entity)>& notHim) {
     bool any = false;
     const int r = static_cast<int>(std::ceil(radius));
     const int cx = static_cast<int>(std::floor(x));
@@ -386,13 +386,13 @@ bool Fire::igniteRadius(float x, float y, int level, float radius, float chance,
                 continue;
             }
             Rng rng(rngSeed(now, map_.index(c), 5), 5);
-            if (rng.unit() < chance && ignite(c)) {
+            if (rng.unit() < chance && !(notHere && notHere(c)) && ignite(c)) {
                 any = true;
             }
         }
     }
     // The cell the blast went off in always burns a moment, even on bare ground (the fuel was in the blast).
-    if (ignite(CellPos{cx, cy, level}, 0.0f, true)) {
+    if (!(notHere && notHere(CellPos{cx, cy, level})) && ignite(CellPos{cx, cy, level}, 0.0f, true)) {
         any = true;
     }
     const entt::registry& reg = things_.registry();
@@ -409,7 +409,7 @@ bool Fire::igniteRadius(float x, float y, int level, float radius, float chance,
     std::sort(pawns.begin(), pawns.end());
     for (const Entity pawn : pawns) {
         Rng rng(rngSeed(now, static_cast<int>(entt::to_integral(pawn)), 6), 6);
-        if (rng.unit() < chance && setPawnAlight(pawn, now)) {
+        if (rng.unit() < chance && !(notHim && notHim(pawn)) && setPawnAlight(pawn, now)) {
             any = true;
         }
     }
@@ -489,6 +489,12 @@ bool Fire::extinguish(CellPos cell, float amount, const char* how) {
 }
 
 // ---- Burnt ground ---------------------------------------------------------------------------
+
+void Fire::scorch(CellPos cell, int64_t now) {
+    if (map_.onGround(cell) && map_.terrain(cell) != Terrain::Water && map_.terrain(cell) != Terrain::Rock) {
+        markBurnt(map_.index(cell), now);
+    }
+}
 
 void Fire::markBurnt(int index, int64_t now) {
     burnt_[index] = now;
@@ -598,7 +604,13 @@ void Fire::step(int64_t now, size_t from) {
             } else if (type == EventType::Explosion && (*events_)[i].def.valid() && (*events_)[i].def.value < blastIgnites_.size() &&
                        blastIgnites_[(*events_)[i].def.value] > 0.0f) {
                 const Event e = (*events_)[i];
-                igniteRadius(e.x, e.y, e.cell.level, e.amount, blastIgnites_[e.def.value], now);
+                // An ability's blast is told by what burst: the Abilities def.
+                if (spares_ != nullptr && e.struckDef.valid() && defs_.get(e.struckDef).kind() == "Abilities") {
+                    igniteRadius(e.x, e.y, e.cell.level, e.amount, blastIgnites_[e.def.value], now, [&](CellPos c) { return spares_->ground(e.target, c); },
+                                 [&](Entity one) { return (*spares_)(e.target, one); });
+                } else {
+                    igniteRadius(e.x, e.y, e.cell.level, e.amount, blastIgnites_[e.def.value], now);
+                }
             }
         }
     }

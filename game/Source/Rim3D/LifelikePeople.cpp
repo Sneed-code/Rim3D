@@ -17,6 +17,10 @@ namespace
 {
 	TAutoConsoleVariable<int32> GPawnLifelike(TEXT("Pawns.Lifelike"), 1,
 		TEXT("1: faces of real people, living resting faces, real brow hairs, pores, no bare scalp (docs/design/photoreal-people.md); 0: people as they were. Live."), ECVF_Default);
+	TAutoConsoleVariable<int32> GPawnLifelikeClose(TEXT("Pawns.LifelikeClose"), 1,
+		TEXT("1: lifelike people have the deep eyes, lashes of single hairs, folded lids and sharp pores (docs/design/eyes.md). 0: as before them, to compare the two on the same face."), ECVF_Default);
+	TAutoConsoleVariable<int32> GPawnSkinLively(TEXT("Pawns.SkinLively"), 0,
+		TEXT("1: more shine, deeper pores, more blood and unevenness in the skin up close, shorter lashes (docs/design/skin-rules.md); 0: without. Needs Pawns.LifelikeClose."), ECVF_Default);
 
 	/** The running game's defs; null while there is none. */
 	std::shared_ptr<const colony::DefDatabase> LifelikeDefs()
@@ -72,6 +76,21 @@ namespace
 bool IsLifelikeOn()
 {
 	return GPawnLifelike.GetValueOnGameThread() != 0;
+}
+
+bool IsLifelikeCloseOn()
+{
+	return IsLifelikeOn() && GPawnLifelikeClose.GetValueOnGameThread() != 0;
+}
+
+bool IsSkinLivelyOn()
+{
+	return IsLifelikeCloseOn() && GPawnSkinLively.GetValueOnGameThread() != 0;
+}
+
+void SetLifelikeCloseOn(bool bOn)
+{
+	GPawnLifelikeClose.AsVariable()->Set(bOn ? 1 : 0, ECVF_SetByCode);
 }
 
 void SetLifelikeOn(bool bOn)
@@ -201,6 +220,11 @@ UTexture2D* LifelikePeople::Brows(bool bFemale, const colony::BrowStyle& Style, 
 FName LifelikePeople::RealMorph(int32 Way)
 {
 	return FName(*FString::Printf(TEXT("Real%02d"), Way));
+}
+
+FName LifelikePeople::UnevenMorph(int32 Way)
+{
+	return FName(*FString::Printf(TEXT("Uneven%s"), UTF8_TO_TCHAR(colony::kUnevenNames[FMath::Clamp(Way, 0, colony::kUnevenWays - 1)])));
 }
 
 void LifelikePeople::Uneven(const FPawnFaceMocapLibrary& Library, const colony::LivingFace& Face, FCurves& Curves)

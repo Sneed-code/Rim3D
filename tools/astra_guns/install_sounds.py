@@ -19,8 +19,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2", "Spell_Sounds_3", "World_Sounds_4"]
-OWN_NAMES = {"Weapon_Sounds_2", "Spell_Sounds_3", "World_Sounds_4"}  # its folders are cue names as they stand; the others get "AG_"
+SETS = ["Guns_Sounds_A", "Guns_Sounds_B", "Guns_Sounds_Shared", "Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4", "World_Sounds_4", "Spell_Sounds_TimeStop", "Spell_Sounds_Surge", "Spell_Sounds_Roots", "Spell_Sounds_Blizzard", "Meteor_Sounds_1", "Psychic_Sounds_1", "Melee_Sounds_Parry", "Martial_Sounds_1", "Spell_Sounds_Wave"]
+OWN_NAMES = {"Weapon_Sounds_2", "Spell_Sounds_3", "Spell_Sounds_4", "World_Sounds_4", "Spell_Sounds_TimeStop", "Spell_Sounds_Surge", "Spell_Sounds_Roots", "Spell_Sounds_Blizzard", "Meteor_Sounds_1", "Psychic_Sounds_1", "Melee_Sounds_Parry", "Martial_Sounds_1", "Spell_Sounds_Wave"}  # its folders are cue names as they stand; the others get "AG_"
 OUT = ROOT / "game/Content/ThirdParty/Sounds/astra"
 
 

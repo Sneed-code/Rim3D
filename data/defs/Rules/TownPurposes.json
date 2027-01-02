@@ -336,7 +336,16 @@
       4
      ],
      "share": 4
-    }
+    },
+    "upstairs": [
+     [
+      "$Lamp",
+      "Dresser",
+      "EndTable",
+      "$Seat",
+      "$Crate"
+     ]
+    ]
    },
    {
     "id": "home_yard",
@@ -621,6 +630,18 @@
         "$Chimney"
        ]
       }
+     ],
+     "beds": 1,
+     "above": "Housing",
+     "upstairs": [
+      [
+       "$Lamp",
+       "$Table",
+       "$Seat",
+       "Dresser",
+       "$Shelf",
+       "$Crate"
+      ]
      ]
     },
     "Spacer": {
@@ -753,7 +774,16 @@
       0,
       1
      ],
-     "storeys": 2
+     "storeys": 2,
+     "beds": 1,
+     "above": "Housing",
+     "upstairs": [
+      [
+       "Dresser",
+       "$Lamp",
+       "$Seat"
+      ]
+     ]
     },
     "Spacer": {
      "count": [
@@ -1142,6 +1172,19 @@
         "$Chimney"
        ]
       }
+     ],
+     "beds": 2,
+     "above": "Housing",
+     "upstairs": [
+      [
+       "$Lamp",
+       "Dresser",
+       "$Table",
+       "$Seat",
+       "$Seat",
+       "$Shelf",
+       "$Crate"
+      ]
      ]
     },
     "Spacer": {
@@ -1151,7 +1194,20 @@
       1,
       1
      ],
-     "storeys": 2
+     "storeys": 2,
+     "beds": 2,
+     "above": "Housing",
+     "upstairs": [
+      [
+       "$Lamp",
+       "Dresser",
+       "$Table",
+       "$Seat",
+       "$Seat",
+       "$Shelf",
+       "$Crate"
+      ]
+     ]
     }
    },
    {
@@ -1796,7 +1852,19 @@
       1,
       1
      ]
-    }
+    },
+    "upstairs": [
+     [
+      "TP_Sacks",
+      "TP_Sacks",
+      "$Crate"
+     ],
+     [
+      "TP_Sacks",
+      "$Shelf",
+      "$Lamp"
+     ]
+    ]
    },
    {
     "id": "warehouse",
@@ -1999,7 +2067,16 @@
       1,
       1
      ]
-    }
+    },
+    "upstairs": [
+     [
+      "TP_Sacks",
+      "TP_Sacks",
+      "TP_Sacks",
+      "$Jar",
+      "$Crate"
+     ]
+    ]
    },
    {
     "id": "coldstore",
@@ -2178,7 +2255,16 @@
       2
      ],
      "storeys": 2
-    }
+    },
+    "upstairs": [
+     [
+      "TP_HayRick",
+      "TP_HayRick",
+      "TP_Sacks",
+      "TP_Sacks",
+      "$Crate"
+     ]
+    ]
    },
    {
     "id": "stable",
@@ -2691,7 +2777,12 @@
       1,
       2
      ]
-    }
+    },
+    "upstairs": [
+     [
+      "$Seat"
+     ]
+    ]
    },
    {
     "id": "prison",
@@ -3304,7 +3395,19 @@
       1,
       2
      ]
-    }
+    },
+    "upstairs": [
+     [
+      "ServerRack",
+      "$Table",
+      "$Seat",
+      "$Seat",
+      "$Shelf",
+      "$Shelf",
+      "$Lamp",
+      "$Crate"
+     ]
+    ]
    },
    {
     "id": "elder",

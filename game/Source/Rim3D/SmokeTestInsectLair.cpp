@@ -8,6 +8,7 @@
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkySubsystem.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -155,7 +156,7 @@ void USmokeTestSubsystem::BuildInsectLairPhases()
 			Fail(TEXT("insectlair_start: nobody can stand in the lair"));
 			return;
 		}
-		Sim->things().registry().get_or_emplace<colony::Colonist>(Visitor);
+		(void)Sim->things().registry().get_or_emplace<colony::Colonist>(Visitor);
 		Bridge()->StepOnce();
 		if (!Sim->lair().state().entered)
 		{
@@ -208,7 +209,19 @@ void USmokeTestSubsystem::BuildInsectLairPhases()
 		{
 			Fail(TEXT("insectlair_down: no pod gives light"));
 		}
-	}, [=]() { return Lair()->GetStats().bGroundHidden && Lair()->GetStats().LightsOn > 0; });
+		// With the sky's exposure switched off the lair was drawn, and black.
+		const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+		PhaseNumbers.Add(TEXT("lair_exposure_ev"), Sky ? Sky->GetMeasuredExposure() : -99.0f);
+		if (!Sky || !Sky->IsExposureKept())
+		{
+			Fail(FString::Printf(TEXT("insectlair_down: the camera's exposure is %.2f EV, not one the sky allows: the lair stands black or white"),
+				Sky ? Sky->GetMeasuredExposure() : -99.0f));
+		}
+	}, [=, this]()
+	{
+		const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+		return Lair()->GetStats().bGroundHidden && Lair()->GetStats().LightsOn > 0 && Sky && Sky->IsExposureKept();
+	});
 
 	// 4. Paused, a wall is marked to be mined; then the marked cells and a few combs are broken, as picks and shots do it.
 	AddPhase(TEXT("insectlair_dig"), 2.0f, [=, this]()

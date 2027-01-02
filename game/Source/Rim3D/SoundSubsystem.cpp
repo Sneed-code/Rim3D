@@ -29,6 +29,7 @@
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "WeaponDrawSubsystem.h"
 #include "WideDoor.h"
 
@@ -122,6 +123,25 @@ namespace
 	uint64 SoundKey(ESoundKey Kind, uint64 Id) { return (static_cast<uint64>(Kind) << 56) | (Id & 0x00FFFFFFFFFFFFFFull); }
 	uint32 SoundEntityId(colony::Entity E) { return static_cast<uint32>(E); }
 	uint64 SoundCellId(const colony::CellPos& C) { return static_cast<uint64>(C.x & 0xFFFF) | (static_cast<uint64>(C.y & 0xFFFF) << 16) | (static_cast<uint64>(C.level & 0xFF) << 32); }
+	// Who makes a sound, for cues with an older voice beside the new one: never 0, which is nobody in particular.
+	uint64 SoundBySource(uint64 Id) { return Id + 1; }
+
+	/** Whoever is followed; else the spot, so a door keeps its voice. A blow is a new one each time. */
+	uint64 SoundSourceOf(const FString& Cue, const FVector& At, bool bEverywhere, colony::Entity Follow)
+	{
+		if (Follow != colony::kNoEntity)
+		{
+			return SoundBySource(SoundEntityId(Follow));
+		}
+		if (bEverywhere || Cue.StartsWith(TEXT("Hit_")) || Cue.StartsWith(TEXT("Impact_")) || Cue.StartsWith(TEXT("Melee_")) || Cue.StartsWith(TEXT("Block_")))
+		{
+			return 0;
+		}
+		const uint32 X = static_cast<uint32>(FMath::RoundToInt32(At.X / 100.0));
+		const uint32 Y = static_cast<uint32>(FMath::RoundToInt32(At.Y / 100.0));
+		return SoundBySource((static_cast<uint64>(X) << 32) | Y);
+	}
+
 	uint64 SoundNameId(const FString& Name) { return GetTypeHash(Name); }
 
 	TAutoConsoleVariable<float>& SoundGroupVar(ESoundMix Group)
@@ -284,6 +304,11 @@ namespace
 		return R;
 	}
 
+	constexpr float SoundRunsDown = 0.42f;      // stopped time: seconds a sound takes to run down to nothing
+	constexpr float SoundRunsUp = 0.26f;        // and to come up to speed again
+	constexpr float SoundBeginsFor = 0.12f;     // what a blow or a blast starts is heard this long before it runs down
+	constexpr double SoundOwnReachCm = 250.0;   // the free one's own doings: hands, feet, the gun
+
 	void SoundApplyFilter(UAudioComponent* Component, float Cutoff)
 	{
 		Component->SetLowPassFilterEnabled(Cutoff < 19000.0f);
@@ -361,6 +386,12 @@ int32 UCueVoiceWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSample
 	OutAudio.AddZeroed(NumSamples * sizeof(int16));
 	int16* Out = reinterpret_cast<int16*>(OutAudio.GetData());
 	const int64 Total = Clip ? Clip->Samples.Num() : 0;
+	if (Total > 0 && (Turn < 0.9999f || Turning.load() < 0.9999f))
+	{
+		GenerateBent(Out, NumSamples);
+		SamplesOut += NumSamples;
+		return NumSamples;
+	}
 	int64 At = Cursor.load();
 	if (bWide && Total > 0)
 	{
@@ -392,6 +423,56 @@ int32 UCueVoiceWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSample
 	Cursor = At;
 	SamplesOut += NumSamples;
 	return NumSamples;
+}
+
+void UCueVoiceWave::GenerateBent(int16* Out, int32 NumSamples)
+{
+	const int64 Total = Clip->Samples.Num();
+	const int32 Side = FMath::Max(1, Clip->Channels);
+	const int32 Ears = FMath::Max(1, NumChannels);
+	const int64 Frames = Total / Side;
+	int64 Frame = Cursor.load() / Side;
+	const float Want = Turning.load();
+	const float Step = 1.0f / (static_cast<float>(FMath::Max(Clip->SampleRate, 8000)) * (Want < Turn ? SoundRunsDown : SoundRunsUp));
+	const auto Sample = [this, Frames, Side](int64 At, int32 Channel) -> float
+	{
+		if (At >= Frames)
+		{
+			if (!bLoop)
+			{
+				return 0.0f;
+			}
+			At %= Frames;
+		}
+		return static_cast<float>(Clip->Samples[At * Side + FMath::Min(Channel, Side - 1)]);
+	};
+	for (int32 I = 0; I + Ears <= NumSamples && Frames > 0; I += Ears)
+	{
+		Turn = Turn < Want ? FMath::Min(Turn + Step, Want) : FMath::Max(Turn - Step, Want);
+		if (Turn <= 0.0f || (!bLoop && Frame >= Frames))
+		{
+			continue;  // (silence: the buffer is zeroed)
+		}
+		// So low that it is only a rumble it fades too, or it would end in a click.
+		const float Loud = FMath::SmoothStep(0.0f, 0.22f, Turn);
+		for (int32 Ear = 0; Ear < Ears; ++Ear)
+		{
+			const int64 At = bWide && Ear == 1 ? (Frame + Frames / 2) % Frames : Frame;
+			const int32 Channel = bWide ? 0 : Ear;
+			Out[I + Ear] = static_cast<int16>(FMath::Clamp(Loud * FMath::Lerp(Sample(At, Channel), Sample(At + 1, Channel), static_cast<float>(Between)), -32768.0f, 32767.0f));
+		}
+		Between += static_cast<double>(Turn);
+		if (Between >= 1.0)
+		{
+			Between -= 1.0;
+			++Frame;
+			if (bLoop && Frame >= Frames)
+			{
+				Frame = 0;
+			}
+		}
+	}
+	Cursor = FMath::Min(Frame * Side, Total);
 }
 
 // ---- Setup ----------------------------------------------------------------------------------------------------------
@@ -483,9 +564,11 @@ void USoundSubsystem::LoadCues()
 	}
 	// The cut files are read once; a new sim only brings new cue numbers.
 	TMap<FString, TArray<TSharedPtr<const FSoundClip>>> Files;
+	TMap<FString, TArray<TSharedPtr<const FSoundClip>>> OldFiles;
 	for (TPair<FString, FCue>& Old : Cues)
 	{
 		Files.Add(Old.Key, Old.Value.Clips);
+		OldFiles.Add(Old.Key, Old.Value.OldClips);
 	}
 	const bool bFirst = Cues.Num() == 0;
 	Cues.Reset();
@@ -509,37 +592,44 @@ void USoundSubsystem::LoadCues()
 		Cue.FarFromM = static_cast<float>(Def.number("farFrom", 0.0));
 		Cue.RepeatS = static_cast<float>(Def.number("repeat", 0.0));
 		Cue.EveryS = FVector2f(static_cast<float>(Def.number("every.0", 0.0)), static_cast<float>(Def.number("every.1", 0.0)));
+		Cue.OldShare = static_cast<float>(Def.number("older", 0.0));
 		Cue.Tone = SoundMakeTone(UTF8_TO_TCHAR(Def.text("tone.wave", "sine").c_str()), static_cast<float>(Def.number("tone.hz", 440.0)),
 			static_cast<float>(Def.number("tone.seconds", 0.2)), Cue.bLoop, GetTypeHash(Cue.Name));
 		if (const TArray<TSharedPtr<const FSoundClip>>* Have = Files.Find(Cue.Name); Have && !bFirst)
 		{
 			Cue.Clips = *Have;
+			Cue.OldClips = OldFiles.FindRef(Cue.Name);
 		}
 		else
 		{
 			// Sounds Astra made for this cue (guns, blasts, fire, war machines: tools/astra_guns/install_sounds.py,
 			// tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`, which the sounds step cuts afresh)
 			// replace every older recording of it. Mixed in with them, one gun would fire with the voices of several.
-			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name));
-			if (Paths.Num() == 0)
+			// `older` keeps those as another voice of their own (sneed 2026-12-28: "ok to have as alternative").
+			const auto LoadInto = [](const TArray<FString>& Paths, TArray<TSharedPtr<const FSoundClip>>& Into)
+			{
+				for (const FString& Path : Paths)
+				{
+					if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))
+					{
+						Into.Add(Clip);
+					}
+					else
+					{
+						UE_LOG(LogTemp, Warning, TEXT("Sound: %s is not a 16-bit PCM WAV, skipped"), *Path);
+					}
+				}
+			};
+			LoadInto(SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name)), Cue.Clips);
+			if (Cue.Clips.Num() == 0 || Cue.OldShare > 0.0f)
 			{
 				// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
-				Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
+				TArray<FString> Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
 				Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
-			}
-			for (const FString& Path : Paths)
-			{
-				if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))
-				{
-					Cue.Clips.Add(Clip);
-				}
-				else
-				{
-					UE_LOG(LogTemp, Warning, TEXT("Sound: %s is not a 16-bit PCM WAV, skipped"), *Path);
-				}
+				LoadInto(Paths, Cue.Clips.Num() == 0 ? Cue.Clips : Cue.OldClips);
 			}
 		}
-		FileCount += Cue.Clips.Num();
+		FileCount += Cue.Clips.Num() + Cue.OldClips.Num();
 		const std::string Also = Def.text("alsoPlays");
 		if (!Also.empty())
 		{
@@ -873,20 +963,23 @@ float USoundSubsystem::VoicePitchOf(colony::Entity Thing) const
 	return colony::soundVoicePitch(*Source->GetDefs(), PersonOf(Thing).lineage, GenderOf(Thing), Height, SoundEntityId(Thing));
 }
 
-TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue)
+TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue, uint64 By)
 {
-	if (Cue.Clips.Num() > 0)
+	const bool bOld = Cue.OldClips.Num() > 0 && colony::soundOlderTake(TCHAR_TO_UTF8(*Cue.Name), By != 0 ? By : static_cast<uint64>(Random.GetUnsignedInt()), Cue.OldShare);
+	const TArray<TSharedPtr<const FSoundClip>>& Takes = bOld ? Cue.OldClips : Cue.Clips;
+	if (Takes.Num() > 0)
 	{
 		// Never the same take twice in a row.
-		const int32 Count = Cue.Clips.Num();
-		const bool bSkipLast = Count > 1 && Cue.LastClip >= 0 && Cue.LastClip < Count;
+		int32& LastTake = bOld ? Cue.LastOldClip : Cue.LastClip;
+		const int32 Count = Takes.Num();
+		const bool bSkipLast = Count > 1 && LastTake >= 0 && LastTake < Count;
 		int32 Pick = Random.RandHelper(bSkipLast ? Count - 1 : Count);
-		if (bSkipLast && Pick >= Cue.LastClip)
+		if (bSkipLast && Pick >= LastTake)
 		{
 			++Pick;
 		}
-		Cue.LastClip = Pick;
-		return Cue.Clips[Pick];
+		LastTake = Pick;
+		return Takes[Pick];
 	}
 	const int32 Tones = GSoundTones.GetValueOnGameThread();
 	if (Tones >= 2 || (Tones >= 1 && !Cue.bLoop))
@@ -896,7 +989,7 @@ TSharedPtr<const FSoundClip> USoundSubsystem::PickClip(const FCue& Cue)
 	return nullptr;
 }
 
-int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay)
+int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay, uint64 By)
 {
 	FSound Sound;
 	Sound.Cue = &Cue;
@@ -904,7 +997,7 @@ int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool b
 	Sound.Location = Location;
 	Sound.Follow = Follow;
 	Sound.bEverywhere = bEverywhere || Cue.RangeM <= 0.0f;
-	Sound.Clip = PickClip(Cue);
+	Sound.Clip = PickClip(Cue, By != 0 ? By : SoundSourceOf(Cue.Name, Location, bEverywhere, Follow));
 	Sound.StartedAt = Now;
 	Sound.Pitch = Cue.bLoop || Cue.Group == ESoundMix::Ambience ? 1.0f : Random.FRandRange(0.95f, 1.05f);
 	++PlaysTotal;
@@ -932,6 +1025,15 @@ int32 USoundSubsystem::AddSound(const FCue& Cue, const FVector& Location, bool b
 		Layer.EndsAt = Layer.StartedAt + (Layer.Clip ? Layer.Clip->Seconds() / Layer.Pitch : 0.0) + 0.5;
 		Sound.Layer = 1;
 		Sounds.Add(MoveTemp(Layer));
+	}
+	if (bTimeStopped && !IsFreeSound(Sound))
+	{
+		// Only the free one starts anything now. The sound of the air and of things that were there all along waits with the rest; a loop
+		// somebody holds, this frame, is theirs.
+		FVector Hands;
+		const bool bFar = EntityLocation(StoppedFree, Hands) && FVector::DistSquared(Hands, Sound.Location) > FMath::Square(SoundOwnReachCm);
+		Sound.bStill = Cue.Group == ESoundMix::Ambience || (Cue.bLoop && (Key >> 56) != static_cast<uint64>(ESoundKey::Held));
+		Sound.HangsIn = !Cue.bLoop && !Sound.bEverywhere && bFar ? SoundBeginsFor : -1.0f;
 	}
 	const int32 Index = Sounds.Add(MoveTemp(Sound));
 	if (Key != 0)
@@ -1756,7 +1858,8 @@ void USoundSubsystem::KeepLoop(const FString& CueName, uint64 Key, const FVector
 void USoundSubsystem::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("sound");
-	Now += DeltaTime;
+	const float OwnDelta = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);
+	Now += OwnDelta;  // (what is heard in stopped time goes by in real seconds)
 	// The levels we took from Unreal's samples carry an ambient sound actor playing the Starter Content's music bed
 	// (/Game/Audio/Ambient/BackgroundMix: Starter_Music01 with wind and birds). sneed 2026-11-28: "remove all UE5 default
 	// music from my game". Every such actor is silenced and removed, now and whenever a level streams one in.
@@ -1836,8 +1939,9 @@ void USoundSubsystem::Tick(float DeltaTime)
 	UpdateBirds(*Source->GetSim(), Source->GetCurrentSnapshot());
 	UpdateScape(*Source->GetSim(), Source->GetCurrentSnapshot(), *Source, DeltaTime);
 	UpdateMuteKeys();
-	MixAndAssign(Source, DeltaTime);
-	UpdateMusic(Source->GetCurrentSnapshot(), DeltaTime);
+	UpdateStoppedTime(OwnDelta);
+	MixAndAssign(Source, OwnDelta);
+	UpdateMusic(Source->GetCurrentSnapshot(), OwnDelta);
 
 	if (GSoundDebug.GetValueOnGameThread() != 0 && GEngine)
 	{
@@ -2106,7 +2210,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 					}
 					if (const FCue* Cue = Step.IsEmpty() ? nullptr : FindCue(Step))
 					{
-						const int32 Index = AddSound(*Cue, Location + FVector(0.0, 0.0, 10.0), false, colony::kNoEntity, 0);
+						const int32 Index = AddSound(*Cue, Location + FVector(0.0, 0.0, 10.0), false, colony::kNoEntity, 0, 0.0, SoundBySource(SoundEntityId(View.id)));
 						Sounds[Index].Gain = (bAnimal ? FMath::Clamp(View.bodySize, 0.3f, 1.5f) : 1.0f) * StepGain;
 					}
 				}
@@ -2114,7 +2218,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 		}
 		// People lying downed and awake moan, groan and beg now and then (cosmetic, Unreal's own random): only while that
 		// pawn's voice is silent, so a hit grunt or a scream always wins.
-		if (!bAnimal && View.downedAwake && bNear)
+		if (!bAnimal && View.downedAwake && bNear && View.executedBy == colony::kNoEntity)  // their last words have their own voice
 		{
 			float& Next = NextMoan.FindOrAdd(Id);
 			const FString CueName = Source.GetDefs() && View.def.valid()
@@ -2547,6 +2651,10 @@ void USoundSubsystem::StartVoice(int32 VoiceIndex, int32 SoundIndex)
 	// A loop that comes back into range picks up where it would be by now.
 	const int64 Offset = Sound.Cue->bLoop && Sound.Clip ? static_cast<int64>((Now - Sound.StartedAt) * Sound.Clip->SampleRate) : 0;
 	Wave->Setup(Sound.Clip, Sound.Cue->bLoop, Offset, Sound.bWide);
+	if (Sound.bStill)
+	{
+		Wave->SetTurning(0.0f, true);
+	}
 	// The death sting keeps its own pitch and speed while the world is slowed to a fifth: Unreal's audio is never slowed
 	// by global time dilation (the voice wave is fed on the audio thread in real time), so nothing needs setting here.
 	UAudioComponent* Component = Voice.Component;
@@ -2567,7 +2675,7 @@ void USoundSubsystem::StartVoice(int32 VoiceIndex, int32 SoundIndex)
 	Voice.BusyUntil = 0.0;
 	Sound.Voice = VoiceIndex;
 	FIntPoint& Voiced = VoicedCounts.FindOrAdd(Sound.Cue->Name);
-	const bool bFromFile = Sound.Clip.IsValid() && Sound.Cue->Clips.Contains(Sound.Clip);
+	const bool bFromFile = Sound.Clip.IsValid() && (Sound.Cue->Clips.Contains(Sound.Clip) || Sound.Cue->OldClips.Contains(Sound.Clip));
 	Voiced.X += 1;
 	Voiced.Y += bFromFile ? 1 : 0;
 	UE_CLOG(GSoundDebug.GetValueOnGameThread() >= 1, LogTemp, Log, TEXT("Sound: %s playing (%s) %.0f m away, volume %.2f"), *Sound.Cue->Name,
@@ -2605,6 +2713,59 @@ int32 USoundSubsystem::GetVoicesInUse() const
 		N += Voice.Sound >= 0 ? 1 : 0;
 	}
 	return N;
+}
+
+bool USoundSubsystem::IsFreeSound(const FSound& Sound) const
+{
+	return Sound.Cue->Name.StartsWith(TEXT("Spell_Stop")) || Sound.Cue->Group == ESoundMix::Interface ||
+		(StoppedFree != colony::kNoEntity && (Sound.Follow == StoppedFree || Sound.VoiceOf == StoppedFree));
+}
+
+void USoundSubsystem::UpdateStoppedTime(float OwnDelta)
+{
+	const bool bStops = Rim3DSlowTime::IsStopped(GetWorld());
+	if (bStops != bTimeStopped)
+	{
+		bTimeStopped = bStops;
+		StoppedFree = bStops ? Rim3DSlowTime::GetFree(GetWorld()) : colony::kNoEntity;
+		for (FSound& Sound : Sounds)
+		{
+			Sound.bStill = bStops && !IsFreeSound(Sound);
+			Sound.HangsIn = -1.0f;
+		}
+		if (UCueVoiceWave* Music = MusicComponent ? Cast<UCueVoiceWave>(MusicComponent->Sound) : nullptr)
+		{
+			Music->SetTurning(bStops ? 0.0f : 1.0f);  // the music is part of the world
+		}
+	}
+	if (bStops)
+	{
+		MusicEndsAt += OwnDelta;
+		NextTrackAt += OwnDelta;
+	}
+	for (FSound& Sound : Sounds)
+	{
+		if (Sound.bDead)
+		{
+			continue;
+		}
+		if (Sound.HangsIn >= 0.0f && Now >= Sound.StartedAt)
+		{
+			Sound.HangsIn -= OwnDelta;
+			Sound.bStill = Sound.HangsIn < 0.0f;
+		}
+		if (Sound.bStill)
+		{
+			// Its clock waits too, also that of a sound still on its way here.
+			Sound.StartedAt += OwnDelta;
+			Sound.EndsAt += OwnDelta;
+			Sound.DoneAt += Sound.DoneAt >= 0.0 ? OwnDelta : 0.0;
+		}
+		if (UCueVoiceWave* Wave = Voices.IsValidIndex(Sound.Voice) ? Voices[Sound.Voice].Wave : nullptr)
+		{
+			Wave->SetTurning(Sound.bStill ? 0.0f : 1.0f);
+		}
+	}
 }
 
 void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
@@ -2714,6 +2875,10 @@ void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
 	{
 		const FSound& SA = Sounds[A];
 		const FSound& SB = Sounds[B];
+		if (SA.bStill != SB.bStill)
+		{
+			return SB.bStill;  // what waits, silent, in stopped time takes no voice from what is heard
+		}
 		if (SA.Cue->Priority != SB.Cue->Priority)
 		{
 			return SA.Cue->Priority < SB.Cue->Priority;

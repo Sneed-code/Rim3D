@@ -5,6 +5,8 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FightResponse.h"
+#include "ColonySim/HitStop.h"
+#include "ColonySim/Parry.h"
 #include "ColonySim/Souls.h"
 
 #include <cstdint>
@@ -162,6 +164,11 @@ struct Melee {
     float bufferedTurnX = 0.0f;
     float bufferedTurnY = 0.0f;
     float leadUsed = 0.0f;  // metres of extra step already taken to reach where its target will be (soulsLead)
+    // The timed parry (melee section 17, sneed 2026-12-29; docs/design/parry.md).
+    ParryState parry;
+    // Set while a strike of this one's lands that a parry stops but can't answer (steel wind, sneed 2026-12-30): never true
+    // from one step to the next, so not saved.
+    bool noAnswer = false;
     bool aimed() const { return turnX != 0.0f || turnY != 0.0f; }
 };
 
@@ -218,6 +225,24 @@ struct MeleeFinisher {
     bool sever = false;
     // How far to the attacker's left its clip's blow lands (metres at its size): it stands that far right of the aim.
     float blowLeft = 0.0f;
+};
+
+// A blow that is part of a move of its own (a dash, a whirlwind; Martial.h): it lands by the same rules as any swing (guards,
+// parries, dodges, armour, poise), at one body, with its own strength.
+struct MoveBlow {
+    Entity target = kNoEntity;
+    SoulsAttack kind = SoulsAttack::Heavy;  // whose point or edge it is struck with
+    float damage = 1.0f;  // times the weapon's
+    float poise = 1.0f;   // times the weapon's poise damage
+    float guard = 1.0f;   // times the stamina a guard pays for it
+    float push = 0.0f;    // times the push of an ordinary blow; 0 when the move pushes by itself (Push.h)
+    bool knocks = false;  // a broken stance goes down
+    bool noAnswer = false;  // a parry stops it and wins nothing by it
+    bool fists = false;     // struck with the body itself, whatever is in the hands
+    SoulsSwing swing = SoulsSwing::None;  // how whoever it meets reels, where the move's clip doesn't say
+    bool reels = false;     // with a stumble, not only a flinch
+    const char* part = nullptr;  // the part it is aimed at (a hitbox's name), if they stand; none: where it meets them
+    float stop = 0.0f;      // seconds of hitstop when it lands (HitStop.h); 0 none, whatever the weapon
 };
 
 // The numbers (MeleeRules in data/defs/Rules/MeleeRules.json). Ours and sneed's: RimWorld's hit and dodge
@@ -447,6 +472,22 @@ public:
     // attack or a guard counter), or keeps it for when the attack under way lets it chain. False, with a reason, if
     // it can't: out of stamina, staggered, nothing to swing.
     bool soulsAttack(Entity pawn, Entity target, bool player, const SoulsPress& press, std::string* why = nullptr);
+    // Moves of their own (Martial.h). moveBlow: one blow of the weapon in hand at that body, now; false with nothing to strike
+    // with. moveClip: the clip the weapon swings with for `kind` (the n-th of its chain), null: none. holdAttacks: no attack
+    // of its own for so long, a press meanwhile is kept. moveWarn: whoever can read a blow coming in `steps` does something
+    // about it, as with any swing.
+    bool moveBlow(Entity pawn, const MoveBlow& blow);
+    const MotionClip* moveClip(Entity pawn, SoulsAttack kind, int n = 0) const;
+    void holdAttacks(Entity pawn, int steps);
+    void moveWarn(Entity attacker, Entity target, int steps);
+    void freeAttacks(Entity pawn);  // what holdAttacks put off may come at once: the move was broken off
+    // What a blow of the body's own does, before armour; and whether what is in the hands stays there for blows of the fist (`fistWeapon`).
+    bool fistBlow(Entity pawn, DefId& type, float& power, float& penetration) const;
+    bool fistWeapon(Entity pawn) const;
+    void setOwnFacing(std::function<bool(Entity)> hook) { ownFacing_ = std::move(hook); }  // whom a move turns, not their lock
+    void setMoveArmour(std::function<bool(Entity)> hook) { moveArmour_ = std::move(hook); }  // whom a move of their own makes hard to stagger
+    bool armed(Entity pawn) const;     // a melee weapon in the hands
+    bool twoHander(Entity pawn) const;  // that takes both of them
     // The heavy's button let go: a held charge goes on (charged if held long enough).
     bool soulsRelease(Entity pawn);
     // Stamina (absent: full) and its share of the bar; poise's share of its meter.
@@ -504,6 +545,25 @@ public:
     // The player's block: raises the weapon (or a person's fists) for playerBlockSteps (after blockSteps); sent again
     // while it is up (the button held) it stays up playerBlockHoldSteps longer. Not with a gun in hand.
     bool block(Entity pawn, std::string* why = nullptr);
+
+    // The timed parry (Parry.h, docs/design/parry.md): a press that meets a blow landing in the next `windowSteps`. False,
+    // with a reason, if it can't be pressed now. Its numbers can be changed while the game runs.
+    bool parry(Entity pawn, std::string* why = nullptr);
+    ParryView parryView(Entity pawn) const;
+    const ParryRules& parryRules() const { return parry_; }
+    bool setParryRule(const std::string& name, double value) { return colony::setParryRule(parry_, name, value); }
+    void reloadParryRules(const DefDatabase& defs) { readParryRules(defs, parry_); }
+    // Hitstop (HitStop.h, docs/design/hitstop.md): its numbers, and the bodies this step's blows stop (taken once a step).
+    const HitStopRules& hitStopRules() const { return hitStop_; }
+    bool setHitStopRule(const std::string& name, double value) { return colony::setHitStopRule(hitStop_, name, value); }
+    void reloadHitStopRules(const DefDatabase& defs) { readHitStopRules(defs, hitStop_); }
+    void takeHolds(std::vector<HitHold>& out) {
+        out.clear();
+        out.swap(holds_);
+    }
+    uint64_t parries() const { return parries_; }          // blows stopped
+    uint64_t parriesPart() const { return parriesPart_; }  // blows only softened
+    uint64_t parryTries() const { return parryTries_; }    // presses
 
     // Whether the pawn could start a swing now (not winding up or recovering, able).
     bool ready(Entity pawn) const;
@@ -733,7 +793,7 @@ private:
     void turnToAim(Entity pawn, const Melee& m);
     SoulsAttack soulsKindFor(Entity pawn, const Melee* m, const SoulsPress& press) const;
     bool soulsGuard(Entity attacker, const Melee& m, Entity victim, float power, DefId damageType, Event& e);
-    void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from);
+    void soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from, float share = 1.0f);
     SoulsSwing soulsSwingOf(Entity attacker, const Melee& m, Entity victim) const;
     bool soulsReact(Entity attacker, const Melee& m, Entity victim, bool stagger);
     bool soulsStringEnds(Entity pawn, const Melee& m) const;
@@ -749,6 +809,14 @@ private:
     bool soulsFightPair(Entity a, Entity b) const;
     float soulsFightRoomFor(Entity a, Entity b) const;
     float bodySizeOf(Entity pawn) const;
+    // The parry (Parry.cpp).
+    enum class ParryOutcome : uint8_t { None, Clean, Part };
+    bool parryOn() const;
+    float parryBase(Entity pawn) const;  // the hardest its weapon in hand hits, by its def; 0 without a melee weapon
+    bool parryMeets(Entity attacker, const Melee& m, Entity victim, int64_t at) const;
+    ParryOutcome parryBlow(Entity attacker, Melee& m, Entity victim, float toolPower, float power, Event& e);
+    bool parryPlan(Entity defender, Entity attacker, int stepsToHit, uint64_t seed);
+    void parryPress(Entity defender, Melee& d);
     float bodyKg(Entity pawn) const;  // BodyMass.h
     bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
@@ -783,9 +851,18 @@ private:
     uint64_t seed_;
     MeleeRules rules_;
     SoulsRules souls_;
+    ParryRules parry_;
+    HitStopRules hitStop_;
+    std::vector<HitHold> holds_;  // asked for in this step; empty between steps
+    float hitStopWeapon(Entity pawn, const Melee& m) const;
+    bool hitStopNear(Entity a, Entity b) const;
+    void hitStopAfter(Entity pawn, const Melee& m, size_t from);
     std::vector<uint8_t> arcTypes_;  // by DamageTypes DefId value: 1 for a sweeping blow
     int dualSet_ = -1;   // the SoulsRules moveset of the style DualWield (a dual wielder's), or -1
     int dualLunge_ = -1; // and its lungeOnly set (its thrust), or -1
+    std::function<bool(Entity)> moveArmour_;
+    std::function<bool(Entity)> ownFacing_;
+    const MoveBlow* moveBlow_ = nullptr;  // the one being struck, within moveBlow alone
     std::vector<ToolSet> tools_;  // by Things DefId value: a melee weapon's tools, or a pawn def's body tools
     std::vector<Entity> order_;
     std::vector<Event>* events_ = nullptr;
@@ -797,6 +874,9 @@ private:
     uint64_t structureHits_ = 0;  // blows that hurt a building or a tree
     uint64_t corpseSureHits_ = 0;
     uint64_t dodges_ = 0;
+    uint64_t parries_ = 0;
+    uint64_t parriesPart_ = 0;
+    uint64_t parryTries_ = 0;
     uint64_t blocks_ = 0;
     uint64_t armBlocks_ = 0;
     uint64_t guardBreaks_ = 0;

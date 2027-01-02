@@ -22,6 +22,13 @@ Nothing is saved for this: whether it should be here follows from the clock, and
 | the Undertow | 12 | 400 | 12 | 21 to 5, out of the water |
 | the Clatter | 8 | 250 | 12 | 20 to 4, from the edge, three to five |
 | the Widow Fig | 14 | 420 | 18 | any, lies in wait among trees |
+| the Tor, the Firebox, the Hogshead, the Slip | 14, 20, 9, 12 | 650, 800, 360, 480 | 18, 20, 14, 16 | any, from the edge ([golems.md](golems.md)) |
+| the Gutterfiend | 10 | 340 | 14 | 18 to 6, lies in wait in the open, one to three ([gargoyles.md](gargoyles.md)) |
+| the Old Growth | 24 | 1050 | 26 | any, lies in wait among trees ([old-growth.md](old-growth.md)) |
+| the Slagheart, the Calving, the Fulgurite | 13, 13, 11 | 600, 600, 440 | 16, 16, 14 | by night; any; any, one or two ([elementals.md](elementals.md)) |
+
+Spiders, mimics, slimes and mindleeches: [dungeon-monsters.md](dungeon-monsters.md).
+Trolls: [troll.md](troll.md). The lich, the wraith and the walking dead, and how one monster calls up others (`race.raises`): [undead.md](undead.md).
 
 `haunt.count` ([3, 5]) and `haunt.pointsEach`: a pack, bigger with the colony's points.
 
@@ -33,6 +40,6 @@ They also come up out of the ground: [void-rift.md](void-rift.md).
 
 - It is put `nearest` to `furthest` metres from everyone, with `room` free cells round it, where one can walk to. `trees`: with trunks round it, the more the better.
   `open`: on firm ground (a road, a floor) if there is any, else as near as may be. With no such place it does not come.
-- It stands dead still (`Lurker`; drawn as the first picture of its Idle) and nobody shoots at it. Whoever comes within `range`, a raider or trader as soon as a colonist, wakes it
+- It stands dead still (`Lurker`; drawn as the first picture of its `Lurk` clip, or else its Idle; `Spring` as it wakes) and nobody shoots at it. Whoever comes within `range`, a raider or trader as soon as a colonist, wakes it
   after `seconds`; so does any wound. From then on it hunts as others do.
 - Not found for `days`, and nobody within 45 m, it goes.

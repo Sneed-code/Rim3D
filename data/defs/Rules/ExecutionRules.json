@@ -1,0 +1,16 @@
+[
+ {"defName": "ExecutionRules", "source": "ours", "note": "Putting someone on the ground to death (sneed 2026-12-24, 12-25: only the long ones, on X; docs/design/executions.md). RimWorld has nothing like it: every number is ours. Fields: Executions.h. kinds: the first that fits the weapon is it.", "enabled": true, "reachM": 2.1, "walkSpeed": 1.5, "turnSpeed": 300, "weakPart": 0.5, "giveUpSeconds": 6, "minBodySize": 0.5, "maxBodySize": 1.6, "aiEverySeconds": 0.5, "aiRangeM": 4, "aiSafeM": 9, "aiChance": 0.35, "aiRevengeChance": 0.8, "aiOwnChance": 0.0, "aiOwnRevengeChance": 0.25, "aiExecutesPlayer": false, "begs": [0.75, 0.5], "defies": [0.13, 0.27], "criesFemale": 0.95, "criesMale": 0.7,
+  "blows": ["sever", "stab", "chop", "bash", "crush", "cut"],
+  "cries": ["haul", "kneel", "strain", "stab", "drive", "weaken", "cut", "chop", "bash", "punch", "shove"],
+  "mute": ["sever", "crush"],
+  "sounds": {"shove": ["Exec_Knee"], "haul": ["Exec_Body"], "kneel": ["Exec_Knee"], "grab": ["Exec_Grab"], "strain": ["Exec_Grab"], "weaken": ["Exec_Grab"], "stab": ["Exec_Stab"], "drive": ["Exec_Push"], "pull": ["Exec_Pull"], "out": ["Exec_Pull"], "cut": ["Exec_Throat"], "saw": ["Exec_Saw"], "chop": ["Exec_Chop"], "bash": ["Exec_Skull"], "punch": ["Exec_Punch"], "sever": ["Exec_Sever", "Exec_Neck"], "crush": ["Exec_Skull", "Exec_Bone"], "toss": ["Exec_Toss"], "fall": ["Exec_Body"]},
+  "kinds": [
+   {"name": "Spear", "move": "Spear", "styles": ["Hold_Spear"]},
+   {"name": "Axe2", "move": "Axe2", "styles": ["Hold_TwoHandBlade"], "named": ["axe", "halberd"]},
+   {"name": "Hammer2", "move": "Blunt2", "styles": ["Hold_TwoHandBlade"], "edge": 0},
+   {"name": "Sword2", "move": "Slash2", "styles": ["Hold_TwoHandBlade"], "edge": 1},
+   {"name": "Blade1", "move": "Slash1", "styles": ["Hold_OneHandBlade"], "edge": 1},
+   {"name": "Axe1", "move": "Axe1", "styles": ["Hold_Club"], "edge": 1},
+   {"name": "Club1", "move": "Blunt1", "styles": ["Hold_Club"], "edge": 0},
+   {"name": "Fists", "move": "Fists", "bare": true}]}
+]

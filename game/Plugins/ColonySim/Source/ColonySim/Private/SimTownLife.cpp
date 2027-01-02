@@ -4,6 +4,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Assault.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityDamage.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Convoys.h"
@@ -26,7 +27,9 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/TownLife.h"
+#include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
+#include "ColonySim/UpperFloors.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Weather.h"
 #include "TownWallGoods.h"
@@ -77,9 +80,10 @@ SimLifePiece simLifePiece(const Construction& construction, const DefDatabase& d
     return p;
 }
 
-// The order lost things go back up in: house by house as the town lists them, what holds a roof first, the rest last.
+// The order lost things go back up in: house by house as the town lists them, storey by storey, its floor first, then what
+// holds a roof, the rest last.
 std::vector<size_t> simLifeOrder(const Town& t, const DefDatabase& defs) {
-    std::vector<std::tuple<size_t, int, int, int, size_t>> keys;
+    std::vector<std::tuple<size_t, int, int, int, int, size_t>> keys;
     for (size_t i = 0; i < t.lost.size(); ++i) {
         const TownLost& l = t.lost[i];
         size_t site = t.sites.size();
@@ -90,12 +94,14 @@ std::vector<size_t> simLifeOrder(const Town& t, const DefDatabase& defs) {
         }
         const Def* def = defs.find("Things", l.thing);
         const bool shell = def != nullptr && (def->flag("building.holdsRoof") || def->text("thingClass") == "Building_Door");
-        keys.emplace_back(site, shell ? 0 : 1, l.y, l.x, i);
+        // Stairs go in before the floor over them, so that nobody boards up their hole.
+        const int turn = def == nullptr ? 3 : def->flag("building.upperFloor") ? 0 : shell ? 1 : def->has("building.climb") ? 2 : 3;
+        keys.emplace_back(site, l.level, turn, l.y, l.x, i);
     }
     std::sort(keys.begin(), keys.end());
     std::vector<size_t> out;
     for (const auto& k : keys) {
-        out.push_back(std::get<4>(k));
+        out.push_back(std::get<5>(k));
     }
     return out;
 }
@@ -146,7 +152,7 @@ void Sim::townLoses(Entity thing) {
     }
     towns_->release(simLifeBits(thing));
     const Footprint* print = reg.try_get<Footprint>(thing);
-    if (!t->onMap || t->ruined || print == nullptr || print->origin.level != t->mapLevel || reg.all_of<ConstructionSite>(thing) || !reg.all_of<Thing>(thing)) {
+    if (!t->onMap || t->ruined || print == nullptr || Map::footLevel(print->origin.level) != t->mapLevel || reg.all_of<ConstructionSite>(thing) || !reg.all_of<Thing>(thing)) {
         return;  // a plan that was dropped stays on the list of what is missing
     }
     TownLost lost;
@@ -158,6 +164,7 @@ void Sim::townLoses(Entity thing) {
     lost.y = print->origin.y;
     lost.rotation = static_cast<int>(print->rotation);
     lost.gun = reg.all_of<Rigged>(thing);
+    lost.level = print->origin.level;
     t->lost.push_back(std::move(lost));
     if (t->hostile && t->emptySince < 0 && settings_.world.visit) {
         towns_->reportHostiles(t->id, 1);  // somebody is taking the town apart
@@ -176,9 +183,9 @@ void Sim::townHasBuilt(Entity building) {
     const CellPos at = reg.get<Footprint>(building).origin;
     bool gun = false;
     for (const TownLost& l : t->lost) {
-        gun = gun || (l.gun && l.x == at.x && l.y == at.y && l.thing == def.defName());
+        gun = gun || (l.gun && l.x == at.x && l.y == at.y && l.level == at.level && l.thing == def.defName());
     }
-    std::erase_if(t->lost, [&](const TownLost& l) { return l.x == at.x && l.y == at.y && l.thing == def.defName(); });
+    std::erase_if(t->lost, [&](const TownLost& l) { return l.x == at.x && l.y == at.y && l.level == at.level && l.thing == def.defName(); });
     if (gun) {
         reg.emplace_or_replace<Rigged>(building, Rigged{raids_->factionId(t->faction), t->hostile ? building : kNoEntity, 1.0f, true});
     }
@@ -188,8 +195,59 @@ void Sim::townHasBuilt(Entity building) {
     townLife_->changed();
 }
 
+// Floors are no buildings, so nobody says when one falls: whatever a house's upper storeys lack is put on the list of what is
+// missing, and taken off once it is there again. A house has a storey where its walls have one, standing or on that list.
+void Sim::townCountsFloors(Town& t) {
+    if (t.mapLevel >= Map::kLevels) {
+        return;
+    }
+    const DefId floor = defs_->idOf("Things", "UpperFloor");
+    if (!floor.valid()) {
+        return;
+    }
+    const std::string& name = defs_->get(floor).defName();
+    std::erase_if(t.lost, [&](const TownLost& l) { return l.thing == name; });
+    std::vector<TownLost> missing;
+    for (const TownSite& s : t.sites) {
+        if (s.w < 4 || s.h < 4) {
+            continue;
+        }
+        const CellRect r = simLifeRect(t, s);
+        for (int level = t.mapLevel + 1; level < Map::kLevels; ++level) {
+            const auto stood = [&](CellPos c) {
+                return map_.inBounds(c) && (map_.buildingAt(c) != kNoEntity || std::any_of(t.lost.begin(), t.lost.end(), [&](const TownLost& l) {
+                           return l.x == c.x && l.y == c.y && l.level == c.level;
+                       }));
+            };
+            if (!stood(CellPos{r.minX, r.minY, level}) && !stood(CellPos{r.minX + r.sizeX - 1, r.minY + r.sizeY - 1, level})) {
+                break;
+            }
+            for (int y = r.minY + 1; y < r.minY + r.sizeY - 1; ++y) {
+                for (int x = r.minX + 1; x < r.minX + r.sizeX - 1; ++x) {
+                    const CellPos c{x, y, level};
+                    if (map_.upperFloor(c) || map_.stairwell(c)) {
+                        continue;
+                    }
+                    const bool hole = std::any_of(t.lost.begin(), t.lost.end(), [&](const TownLost& l) {
+                        const Def* def = l.level == level - 1 ? defs_->find("Things", l.thing) : nullptr;
+                        return def != nullptr && def->has("building.climb") &&
+                               footprintRect(CellPos{l.x, l.y, l.level}, std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0))),
+                                             std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0))), static_cast<Rot4>(std::clamp(l.rotation, 0, 3)))
+                                   .contains(CellPos{x, y, l.level});
+                    });
+                    if (!hole) {
+                        missing.push_back(TownLost{name, "WoodLog", x, y, 0, false, level});
+                    }
+                }
+            }
+        }
+    }
+    t.lost.insert(t.lost.end(), missing.begin(), missing.end());
+}
+
 void Sim::townRebuild(Town& t) {
     t.needs.clear();
+    townCountsFloors(t);
     if (t.lost.empty() || t.alarm == TownAlarm::Alarm || t.ruined) {
         return;
     }
@@ -217,7 +275,7 @@ void Sim::townRebuild(Town& t) {
             break;
         }
         const TownLost lost = t.lost[i];
-        const CellPos at{lost.x, lost.y, t.mapLevel};
+        const CellPos at{lost.x, lost.y, lost.level};
         const DefId def = defs_->idOf("Things", lost.thing);
         if (!def.valid() || !map_.inBounds(at)) {
             gone.push_back(i);
@@ -282,9 +340,13 @@ void Sim::townBuys(Town& t) {
 
 bool Sim::townPutUp(Town& t, const TownLost& lost) {
     const DefId def = defs_->idOf("Things", lost.thing);
-    const CellPos at{lost.x, lost.y, t.mapLevel};
+    const CellPos at{lost.x, lost.y, lost.level};
     if (!def.valid() || !map_.inBounds(at) || map_.buildingAt(at) != kNoEntity) {
         return false;
+    }
+    if (construction_->isUpperFloor(def)) {
+        rooms_->update();
+        return upperFloors_->lay(at);
     }
     const DefId stuff = lost.stuff.empty() ? DefId{} : defs_->idOf("Things", lost.stuff);
     std::string why;
@@ -337,7 +399,7 @@ void Sim::townsHurt(size_t firstEvent) {
             } else if (e.type == EventType::ShotFired) {
                 const Faction* side = reg.try_get<Faction>(e.thing);
                 const Position* pos = reg.try_get<Position>(e.thing);
-                alarm = side != nullptr && side->id == kPlayerFaction && pos != nullptr && heard.contains(cellOf(*pos));
+                alarm = side != nullptr && side->id == kPlayerFaction && pos != nullptr && townOver(heard, cellOf(*pos));
             }
         }
         if (alarm) {
@@ -394,12 +456,15 @@ void Sim::townPlacePeople(Town& t) {
         const CellRect tries[] = {simLifeRect(t, *s), home != nullptr ? simLifeRect(t, *home) : square, square};
         bool placed = false;
         for (const CellRect& rect : tries) {
+            const int top = &rect != &tries[2] ? townTopLevel(map_, rect) : rect.level;
             const int inset = rect.sizeX > 3 && rect.sizeY > 3 && s->kind != TownSiteKind::Field && s->kind != TownSiteKind::Square ? 1 : 0;
             for (int k = 0; k < 40 && !placed; ++k) {
                 salt = splitMix64(salt);
                 const CellPos c{rect.minX + inset + static_cast<int>(salt % static_cast<uint64_t>(rect.sizeX - 2 * inset)),
-                                rect.minY + inset + static_cast<int>((salt >> 20) % static_cast<uint64_t>(rect.sizeY - 2 * inset)), rect.level};
-                if (town.contains(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && std::find(taken.begin(), taken.end(), c) == taken.end() &&
+                                rect.minY + inset + static_cast<int>((salt >> 20) % static_cast<uint64_t>(rect.sizeY - 2 * inset)),
+                                // Asleep upstairs, up and about on any floor.
+                                top == rect.level ? rect.level : r.now.activity == TownActivity::Sleep ? top - k / 20 * (top - rect.level) : rect.level + static_cast<int>((salt >> 40) % static_cast<uint64_t>(top - rect.level + 1))};
+                if (townOver(town, c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && std::find(taken.begin(), taken.end(), c) == taken.end() &&
                     jobs_->canReach(middle, c)) {
                     taken.push_back(c);
                     putAt(e, c);
@@ -517,6 +582,9 @@ void Sim::wakeTowns() {
     for (const uint32_t id : ids) {
         townWakes(*towns_->town(id));
     }
+    if (cityDamage_ && !ids.empty()) {
+        cityDamage_->mend(time_.seconds);  // what was put right while nobody was there
+    }
 }
 
 void Sim::townWakes(Town& t) {
@@ -550,7 +618,7 @@ void Sim::townWakes(Town& t) {
         std::vector<Entity> bodies;
         for (const auto [e, health, pos] : reg.view<const Health, const Position>().each()) {
             const Faction* side = reg.try_get<Faction>(e);
-            if (health.dead && things_->spawned(e) && area.contains(cellOf(pos)) && (side == nullptr || side->id != kPlayerFaction)) {
+            if (health.dead && things_->spawned(e) && townOver(area, cellOf(pos)) && (side == nullptr || side->id != kPlayerFaction)) {
                 bodies.push_back(e);
             }
         }

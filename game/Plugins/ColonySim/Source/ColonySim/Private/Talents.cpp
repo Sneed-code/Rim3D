@@ -39,7 +39,7 @@ double TalentMove::at(const std::vector<double>& list, int rank) {
     return list.empty() || rank <= 0 ? 0.0 : list[std::min(list.size(), static_cast<size_t>(rank)) - 1];
 }
 
-TalentRules TalentRules::read(const DefDatabase& defs) {
+TalentRules TalentRules::read(const TunedDefs& defs) {
     TalentRules r;
     const Def* rules = defs.find("Rules", "TalentRules");
     if (rules == nullptr) {
@@ -56,6 +56,11 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
     r.minFactor = rules->number("minFactor", r.minFactor);
     r.killSteps = talentSteps(rules->number("killSeconds", r.killSteps / kTalentStepsPerSecond));
     r.stillSteps = std::max(1, talentSteps(rules->number("stillSeconds", r.stillSteps / kTalentStepsPerSecond)));
+    for (const std::string& job : rules->keys("jobXp")) {
+        r.jobXp[job] = rules->integer(("jobXp." + job).c_str(), 0);
+    }
+    r.shotXp = rules->integer("combatXp.shot", 0);
+    r.meleeHitXp = rules->integer("combatXp.meleeHit", 0);
     r.hurtBelow = rules->number("hurtBelow", r.hurtBelow);
     for (size_t i = 0; i < rules->count("trees"); ++i) {
         const std::string at = "trees." + std::to_string(i);
@@ -69,9 +74,14 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
 }
 
 TalentSystem::TalentSystem(Things& things, const DefDatabase& defs) : things_(things), defs_(defs) {
-    rules_ = TalentRules::read(defs_);
-    for (const DefId id : defs_.idsOfKind("Talents")) {
-        const Def& def = defs_.get(id);
+    readNumbers(defs);
+}
+
+void TalentSystem::readNumbers(const TunedDefs& defs) {
+    rules_ = TalentRules::read(defs);
+    talents_.clear();
+    for (const DefId id : defs.idsOfKind("Talents")) {
+        const Def& def = defs.get(id);
         TalentDef t;
         t.def = id;
         t.defName = def.defName();
@@ -402,7 +412,7 @@ bool TalentSystem::counts(const TalentState& s, TalentWhen when) const {
 void TalentSystem::step() {
     const entt::registry& reg = things_.registry();
     for (auto& [pawn, s] : states_) {
-        if (!things_.exists(pawn)) {
+        if (!things_.exists(pawn) || things_.still(pawn)) {
             continue;
         }
         for (auto it = s.moves.begin(); it != s.moves.end();) {
@@ -476,7 +486,6 @@ void TalentSystem::awardJobXp(const std::vector<Event>& events, size_t from, std
     if (!rules_.present) {
         return;
     }
-    const Def* rules = defs_.find("Rules", "TalentRules");
     for (size_t i = from; i < events.size(); ++i) {
         const Event& e = events[i];
         if (!eligible(e.thing)) {
@@ -484,11 +493,12 @@ void TalentSystem::awardJobXp(const std::vector<Event>& events, size_t from, std
         }
         int64_t xp = 0;
         if (e.type == EventType::JobEnded && e.message == "done") {
-            xp = rules->integer((std::string("jobXp.") + jobTypeName(e.job)).c_str(), 0);
+            const auto job = rules_.jobXp.find(jobTypeName(e.job));
+            xp = job != rules_.jobXp.end() ? job->second : 0;
         } else if (e.type == EventType::ShotFired) {
-            xp = rules->integer("combatXp.shot", 0);
+            xp = rules_.shotXp;
         } else if (e.type == EventType::MeleeHit && (e.hit == ProjectileHitKind::Pawn || e.hit == ProjectileHitKind::Armor)) {
-            xp = rules->integer("combatXp.meleeHit", 0);
+            xp = rules_.meleeHitXp;
         }
         std::string error;
         if (xp > 0) {

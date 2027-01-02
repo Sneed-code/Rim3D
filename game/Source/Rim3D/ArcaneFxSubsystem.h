@@ -24,15 +24,21 @@ struct FArcaneStats
 	int32 Bursts = 0;        // where they struck
 	int32 Gathers = 0;       // black smoke about whoever drew one
 	int32 Bolts = 0;         // frostbolts in flight
+	int32 Glooms = 0;        // shadowbolts in flight
+	int32 GloomBursts = 0;   // and where they broke
+	int32 HeldFrames = 0;    // frames x shadowbolts gathering in a hand
 	int32 Blinks = 0;
 	int32 Maws = 0;          // starless maws seen
+	int32 Screams = 0;
+	int32 ScreamFrames = 0;  // frames x screams on their way
+	int32 Reels = 0;         // minds seen to give way to one
 	int32 StreakFrames = 0;  // frames x stretches on the screen
 	int32 ShardFrames = 0;   // frames x splinters, in a hand or in the air
 	int32 MawFrames = 0;     // frames x maws on the screen, worked out live or not
 };
 
 /**
- * What a knell, a frostbolt, a blink and a starless maw look like (docs/design/abilities.md). The sim flies the pulses and splinters and
+ * What a knell, a frostbolt, a shadowbolt, a blink, a psychic scream and a starless maw look like (docs/design/abilities.md). The sim flies the pulses and splinters and
  * says who blinked by which way and where the dark stands; this draws them: what each leaves in the air along its way (SpellStreak.ush, a box
  * with the ray marched through it, one for each stretch), the frostbolt's splinter as a real crystal (FrostShard.h, the ice material),
  * lights, haze and dust. The black of a starless maw is USpellGasSubsystem's, worked out live; past what it can work out at once a maw is
@@ -51,6 +57,8 @@ public:
 
 	/** The splinter over a palm, each frame it is held; `Grown` 0 to 1. */
 	void HoldShard(uint32 Caster, const FVector& Palm, const FVector& Toward, float Grown);
+	/** A shadowbolt gathering over a palm, each frame it is held: how big it is by now, and the seconds since the last frame. */
+	void HoldGloom(uint32 Caster, const FVector& Palm, float BallCm, float Delta);
 	const FArcaneStats& GetStats() const { return Stats; }
 
 protected:
@@ -73,6 +81,10 @@ private:
 		float Lasts = 1.0f;
 		uint32 Ball = 0;                     // of the pulse or splinter that makes it; 0: it runs by itself
 		colony::Entity Round = colony::kNoEntity;  // it stands about somebody and goes with them
+		TArray<FVector> Past;                // a shadowbolt's way so far: it bends, so only the last of it is drawn, up to the bolt
+		float Flown = 0.0f;                  // metres of it
+		uint32 Held = 0;                     // it gathers over this one's palm,
+		uint64 Fed = 0;                      // and still did in that frame
 		TWeakObjectPtr<UPointLightComponent> Light;  // that a knell's pulse carries with it
 	};
 	struct FShardLook
@@ -108,9 +120,13 @@ private:
 	FStreak* AddStreak(const FVector& From, const FVector& To, float Pace, float Room, float Kind, float Lasts);
 	void DrawStreaks(float Delta);
 	void DrawShard(uint32 Key, const FVector& At, const FVector& Way, float HalfCm, float DeltaTime);
+	/** A shadowbolt has come to `World`: its way is taken down and the stretch behind it laid along the last of that. */
+	void DrawGloom(FStreak& Streak, const FVector& World) const;
+	void BreakGloom(const USimSubsystem& Source, const FVector& At, const FVector& Way, const colony::Event& Event);
 	void DrawBolts(const USimSubsystem& Source, float DeltaTime, float Delta);
 	void DrawBlinks(const USimSubsystem& Source);
 	void DrawMaws(const USimSubsystem& Source, float Delta);
+	void DrawScreams(const USimSubsystem& Source);
 	void DropStreak(int32 Index);
 	/** `Reach` in cm; `bShadows`: whoever stands by throws a shadow in it. */
 	UPointLightComponent* MakeLight() const;
@@ -133,6 +149,7 @@ private:
 	};
 	TArray<FLoosed> Loosed;
 	TSet<uint32> BlinksSeen;
+	TSet<uint32> ScreamsSeen;
 	bool bArtTried = false;
 	FRandomStream Random{7717};
 

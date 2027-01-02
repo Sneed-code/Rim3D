@@ -205,6 +205,14 @@ namespace
 		{"Buns", TEXT("short02|ponytail01"), ECreatorHairWear::Women, 0.6f},
 		// Twin tails (sneed 2026-12-08: "add pigtails / twin tails hair style for women"), grown by grow_hair.py.
 		{"Pigtails", TEXT("ponytail01|long01"), ECreatorHairWear::Women, 0.6f},
+		// The orcoids' own (assets/hair_own.json): theirs by data/defs/Rules/RaceFaces.json "hair", anybody's to pick, nobody else's by chance.
+		{"Topknot", TEXT("ponytail01|short04"), ECreatorHairWear::Men, 0.0f},
+		{"Crest", TEXT("short04|short02"), ECreatorHairWear::Men, 0.0f},
+		{"Heavy braids", TEXT("braid01|long01"), ECreatorHairWear::Women, 0.0f},
+		{"Tousled crop", TEXT("short02"), ECreatorHairWear::Women, 0.0f},
+		{"Crown braids", TEXT("braid01|ponytail01"), ECreatorHairWear::Women, 0.0f},
+		{"Tight curls", TEXT("short02|afro"), ECreatorHairWear::Women, 0.0f},
+		{"Long sweep", TEXT("long01"), ECreatorHairWear::Women, 0.0f},
 	};
 	constexpr int32 CreatorHairStyleCount = UE_ARRAY_COUNT(CreatorHairStyles);
 	// Every hair mesh any style draws far off.
@@ -592,6 +600,8 @@ namespace
 		int32 Makeup = 0;         // lifelike people: LifelikePeople::Looks().looks, 0 none
 		float MakeupAmount = 1.0f;
 		colony::RaceFaceWeights RaceFace = {};  // the race's own whole faces, how much of each
+		colony::UnevenWeights Uneven = {};  // how the two sides of their face differ
+		colony::RaceTeeth Teeth;    // an orcoid's tusks: how long, and which have lost their tip
 		float RaceFeatures = 1.0f;  // how strongly the race's own head shows
 		float LipGloss = -1.0f;   // below 0 what their makeup gives, or the lips' own
 		colony::BrowStyle Brows;  // lifelike people: their eyebrows (BrowHairs.h)
@@ -653,6 +663,7 @@ namespace
 		float MuscleNow = 0.0f;
 		float DrowTone = 0.35f;        // along CreatorDrowSkins, light .. obsidian
 		bool bOwnIris = false;         // the eyes' own iris colour, else the base's
+		bool bPickedIris = false;      // that colour was picked by the player: shown exactly as picked
 		float Iris[3] = {0.8f, 0.05f, 0.04f};
 		float IrisStrength = 1.0f;     // how strongly the colour shows (Drow: faint to vivid red)
 		bool bMhEyes = false;          // "MetaHuman eyes" ticked (look value mhEyes): MetaHuman's eye shading on the eyeballs
@@ -764,6 +775,25 @@ namespace
 	}
 
 	/**
+	 * A person's own shade of an eye colour (sneed 2026-12-31: eyes "have shades and variations of those colors"): lighter or darker, warmer or
+	 * cooler, clearer or greyer, always still that colour. From the person's skin and hair, not from new dice: those would change everything rolled after them.
+	 */
+	void CreatorIrisShade(const float* Colour, const FCreatorPerson& P, float* Out)
+	{
+		const float Own[6] = {P.Skin[0], P.Skin[1], P.Skin[2], P.Hair[0], P.Hair[1], P.Hair[2]};
+		FRandomStream Shades(static_cast<int32>(FCrc::MemCrc32(Own, sizeof(Own))));
+		const float Bright = FMath::Pow(2.0f, Shades.FRandRange(-0.35f, 0.35f));
+		const float Warm = Shades.FRandRange(-0.08f, 0.08f);
+		const float Grey = Shades.FRandRange(0.0f, 0.22f);
+		const float Light = 0.3f * Colour[0] + 0.59f * Colour[1] + 0.11f * Colour[2];
+		const float Tilt[3] = {1.0f + Warm, 1.0f, 1.0f - Warm};
+		for (int32 c = 0; c < 3; ++c)
+		{
+			Out[c] = FMath::Clamp(FMath::Lerp(Colour[c], Light, Grey) * Bright * Tilt[c], 0.02f, 0.85f);
+		}
+	}
+
+	/**
 	 * Gives a person an ethnicity (CreatorEthnicities, or CreatorEthnicityMixed for two of them half each): its base shape,
 	 * a skin tone in its range, hair and eye colours as common there, sometimes afro hair, and a face and build round its
 	 * average. bBuild also moves height and weight its way (random people; the colony creator keeps the player's).
@@ -815,10 +845,7 @@ namespace
 		const int32 Eyes = CreatorPickWeighted(EyesFrom.Eyes, 6, Rand);
 		P.bOwnIris = true;
 		P.IrisStrength = 0.85f;
-		for (int32 c = 0; c < 3; ++c)
-		{
-			P.Iris[c] = CreatorEyePalette[Eyes][c];
-		}
+		CreatorIrisShade(CreatorEyePalette[Eyes], P, P.Iris);
 		if (Rand() < 0.5f * (A.Afro + B.Afro))
 		{
 			P.HairStyle = 8;  // Afro (CreatorHairStyles)
@@ -1093,11 +1120,30 @@ namespace
 			P.RaceFeatures = Seed < 0 ? 1.0f : colony::raceFeatures(Theirs, RaceNumber);
 			if (Seed >= 0 && IsLifelikeOn())
 			{
+				colony::raceSkin(Theirs, P.bFemale, RaceNumber, P.Skin);
 				const float Shade = colony::raceSkinShade(Theirs, RaceNumber);
 				for (float& Part : P.Skin)
 				{
 					Part = FMath::Clamp(Part * Shade, 0.0f, 1.0f);
 				}
+				colony::raceHairColour(Theirs, P.bFemale, RaceNumber, P.Hair);
+				if (const std::string Style = colony::raceHair(Theirs, P.bFemale, RaceNumber); !Style.empty())
+				{
+					for (int32 h = 0; h < CreatorHairStyleCount; ++h)
+					{
+						P.HairStyle = Style == CreatorHairStyles[h].Label ? h : P.HairStyle;
+					}
+				}
+				const colony::RaceBuild Build = colony::raceBuild(Theirs, P.bFemale, RaceNumber);
+				P.Height *= Build.height;
+				P.Weight = FMath::Clamp(P.Weight + Build.weight, -1.0f, 2.0f);
+				P.Muscle = FMath::Clamp(P.Muscle + Build.muscle, -1.0f, 2.0f);
+				P.Frame = FMath::Clamp(P.Frame + Build.frame, -1.0f, 1.0f);
+				P.FatBelly = FMath::Clamp(P.FatBelly + Build.belly, -1.0f, 1.0f);
+				P.FatHips = FMath::Clamp(P.FatHips + Build.hips, -1.0f, 1.0f);
+				P.FatUpper = FMath::Clamp(P.FatUpper + Build.upper, -1.0f, 1.0f);
+				P.Uneven = colony::unevenFace(RaceNumber, Theirs.uneven);
+				P.Teeth = colony::raceTeeth(Theirs, RaceNumber);
 			}
 			P.Brows = colony::raceBrows(Theirs, LifelikePeople::BrowShapes(), P.bFemale, RaceNumber);
 			P.Makeup = colony::raceMakeup(Theirs, LifelikePeople::Looks(), P.bFemale, RaceNumber);
@@ -1450,10 +1496,12 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("SkinFreckles"), P.Freckles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinMoles"), P.Moles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinBodyHair"), CreatorBodyHair(P));
-					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), 1.5f * P.Flush);
+					const bool bSkinClose = IsLifelikeCloseOn() && P.Kin.Kin <= 0 && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;  // humans first
+					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), (bSkinClose ? 0.85f : 1.5f) * P.Flush);  // the scan's own colour is flushed already
 					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
 					Dynamic->SetScalarParameterValue(TEXT("SkinAge"), FMath::Clamp(P.Older, 0.0f, 1.0f));
 					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
+					Dynamic->SetScalarParameterValue(TEXT("SkinClose"), !bSkinClose ? 0.0f : IsSkinLivelyOn() ? 2.0f : 1.0f);
 					Dynamic->SetScalarParameterValue(TEXT("SkinOil"), 0.4f + 0.8f * Oily);
 					// No bare scalp under a hairstyle; none painted on a head that shows its skin on purpose.
 					const int32 HairWorn = CreatorHairless(P) || P.Kin.Kin > 0 ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
@@ -1548,6 +1596,23 @@ namespace
 		for (int32 Way = 0; Way < colony::kRealFaceWays; ++Way)
 		{
 			Mesh->SetMorphTarget(LifelikePeople::RealMorph(Way), RealWays[Way], false);
+		}
+		// The iris in the middle of its lids (mh_eyes.py: MakeHuman's own man looks towards his nose). Humans first; the races follow.
+		Mesh->SetMorphTarget(TEXT("EyesSet"), bRealFace && IsLifelikeCloseOn() && P.Race <= 0 && P.Kind == ECreatorKind::Baseline ? 1.0f : 0.0f, false);
+		for (int32 Way = 0; Way < colony::kUnevenWays; ++Way)
+		{
+			Mesh->SetMorphTarget(LifelikePeople::UnevenMorph(Way), bRealFace ? P.Uneven[Way] : 0.0f);
+		}
+		// The race's teeth take these from the body as every worn piece does its sliders (SyncGarmentMorphs); the body has no such shapes.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const TCHAR* Named = Side == 0 ? TEXT("Left") : TEXT("Right");
+			const bool bTeeth = bRealFace && P.Race == RaceOrc;
+			Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceOrcTusk%s"), Named), bTeeth ? P.Teeth.longer[Side] : 0.0f);
+			for (int32 Face = 0; Face < colony::kRaceFaces; ++Face)
+			{
+				Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceOrcChip%d%s"), Face, Named), bTeeth && P.Teeth.chipped[Side] ? P.RaceFace[Face] : 0.0f);
+			}
 		}
 		Set(TEXT("NoHorns"), 1.0f - P.Horns);
 		Set(TEXT("NoTusks"), 1.0f - P.Tusks);
@@ -1714,10 +1779,36 @@ namespace
 		const FLinearColor LashTint = Linear(LashColour);
 		const float RaceIris = IsLifelikeOn() ? LifelikePeople::Race(P.Race).irisSize : 1.0f;
 		const float BrowShade = IsLifelikeOn() ? LifelikePeople::Race(P.Race).browShade : 1.0f;  // Drow: dark brows under platinum hair
+		// "Lifelike people" ticked: the eye with real depth and lashes of single hairs (EyeLife commandlet, docs/design/eyes.md). Humans first; the
+		// races follow once sneed likes them. The wet pieces round the eyes are everybody's, under the same box.
+		const bool bLifeEye = IsLifelikeCloseOn() && !bKin && P.Race <= 0 && P.Kind == ECreatorKind::Baseline;
+		static TWeakObjectPtr<UMaterialInterface> CreatorLifeLash;
+		if (bLifeEye && !CreatorLifeLash.IsValid())
+		{
+			CreatorLifeLash = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanLashLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
 		const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
+		const bool bLifeLash = bLifeEye && CreatorLifeLash.IsValid() && Slots.ContainsByPredicate([](const FName& Name) { return Name.ToString().Contains(MakeHumanLashLifeSlot); });
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
 			const FString Slot = Slots[i].ToString();
+			if (Slot.Contains(TEXT("eyelash")))
+			{
+				const bool bLifeSlot = Slot.Contains(MakeHumanLashLifeSlot);
+				Mesh->ShowMaterialSection(i, 0, bLifeSlot ? bLifeLash : Slot.Contains(TEXT("eyelash_pieces")) ? IsLifelikeCloseOn() : !bLifeLash, 0);
+				if (bLifeSlot && bLifeLash)
+				{
+					UMaterialInstanceDynamic* Lash = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
+					if (!Lash || Lash->Parent != CreatorLifeLash.Get())
+					{
+						Lash = Mesh->CreateDynamicMaterialInstance(i, CreatorLifeLash.Get());
+					}
+					if (Lash)
+					{
+						Lash->SetScalarParameterValue(TEXT("LashLong"), P.Looks.MakeHuman.Contains(TEXT("Male"), ESearchCase::CaseSensitive) ? 0.72f : IsSkinLivelyOn() ? 0.78f : 1.0f);
+					}
+				}
+			}
 			const bool bPubic = Slot.Contains(TEXT("Pubic"));
 			const bool bBrow = Slot.Contains(TEXT("eyebrow"));
 			const bool bLash = Slot.Contains(TEXT("eyelash"));
@@ -1808,6 +1899,15 @@ namespace
 			UMaterialInterface* EyeOwn = AssetSlots.IsValidIndex(i) ? AssetSlots[i].MaterialInterface.Get() : nullptr;
 			// A kin's eye is always our own material: MetaHuman's has no slit pupil and a person's small iris.
 			UMaterialInterface* EyeWanted = P.bMhEyes && !bKin && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
+			static TWeakObjectPtr<UMaterialInterface> CreatorLifeEye;
+			if (bLifeEye && !CreatorLifeEye.IsValid())
+			{
+				CreatorLifeEye = LoadObject<UMaterialInterface>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, MakeHumanEyeLifeMaterial), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			}
+			if (bLifeEye && EyeWanted == EyeOwn && CreatorLifeEye.IsValid())
+			{
+				EyeWanted = CreatorLifeEye.Get();
+			}
 			UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
 			if (!Dynamic || (EyeWanted && Dynamic->Parent != EyeWanted))
 			{
@@ -1823,16 +1923,32 @@ namespace
 				const FLinearColor Picked = Linear(EyeColour);
 				const FLinearColor Primary = bOwnEyes ? Picked : FLinearColor(0.16f, 0.085f, 0.03f);
 				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Primary"), Primary);
-				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Secondary"), Primary * 0.45f);
+				// The ring round it: each random person's deeper or paler, warmer or cooler.
+				const bool bOwnRing = P.bOwnIris && !P.bPickedIris && !bKin;
+				const float RingWarm = bOwnRing ? 0.24f * (FMath::Frac(P.SkinSeed * 9.17f) - 0.5f) : 0.0f;
+				const float RingDeep = bOwnRing ? FMath::Lerp(0.30f, 0.65f, FMath::Frac(P.SkinSeed * 5.31f)) : 0.45f;
+				Dynamic->SetVectorParameterValue(TEXT("Iris Colour Secondary"), Primary * RingDeep * FLinearColor(1.0f + RingWarm, 1.0f, 1.0f - RingWarm));
 				Dynamic->SetScalarParameterValue(TEXT("Iris Global Saturation"), bKin ? 1.0f : P.bOwnIris ? FMath::Clamp(0.4f + 0.6f * P.IrisStrength, 0.0f, 1.0f) : 1.0f);
 			}
 			else if (Dynamic)
 			{
 				Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(EyeColour));
 				Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), bKin ? 1.0f : P.bOwnIris ? FMath::Clamp(P.IrisStrength, 0.0f, 1.0f) : 0.0f);
+				if (bLifeEye && EyeWanted == CreatorLifeEye.Get())
+				{
+					// A picked colour is the iris's own, whole. Without a pick the eyes stay as they were: the woman's eye picture is green, the man's
+					// brown (sneed 2026-12-31: "are the eyes always brown? why did it change color"). Random people always have a colour of their own.
+					constexpr int32 GreenEyes = 3;
+					Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), P.bOwnIris || P.bFemale ? 1.0f : 0.0f);
+					Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(P.bOwnIris ? P.Iris : CreatorEyePalette[GreenEyes]));
+					// The white is never brighter than the face around it allows: on deep skin the same white glows, and a real one is warmer there.
+					const float EyeFace = FMath::SmoothStep(0.03f, 0.38f, Linear(P.Skin).GetLuminance());
+					Dynamic->SetVectorParameterValue(TEXT("EyeWhite"), FMath::Lerp(FLinearColor(0.32f, 0.270f, 0.225f), FLinearColor(0.56f, 0.50f, 0.45f), EyeFace));
+				}
 				// An animal's iris fills the eye; its cornea is wide and shallow over it (docs/design/kin.md, Eyes).
 				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
 				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
+				Dynamic->SetScalarParameterValue(TEXT("EyeSeed"), P.SkinSeed);
 				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
 				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), !bKin ? RaceIris : Animal.bPersonFace ? 1.24f : 1.95f);
 				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);
@@ -2063,7 +2179,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 				TEXT("sg.PostProcessQuality 4"), TEXT("sg.TextureQuality 4"), TEXT("sg.EffectsQuality 4"), TEXT("sg.ShadingQuality 4"),
 				TEXT("sg.AntiAliasingQuality 4"), TEXT("r.ScreenPercentage 100"), TEXT("r.AntiAliasingMethod 4"), TEXT("r.DynamicGlobalIlluminationMethod 1"),
 				TEXT("r.ReflectionMethod 1"), TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor 8"), TEXT("r.Shadow.Virtual.Enable 1"),
-				TEXT("r.SSS.Quality 1"), TEXT("r.SSS.HalfRes 0"), TEXT("r.SSS.Checkerboard 0"), TEXT("r.ContactShadows 1"), TEXT("Pawns.FullDetail 20"),
+				TEXT("r.SSS.Quality 1"), TEXT("r.SSS.HalfRes 0"), TEXT("r.SSS.Checkerboard 1"), TEXT("r.ContactShadows 1"), TEXT("Pawns.FullDetail 20"),
 				TEXT("Overseer.UI 0"), TEXT("DisableAllScreenMessages"), TEXT("r.SetRes 1920x1080w")})
 			{
 				PC->ConsoleCommand(Command);
@@ -3741,7 +3857,7 @@ namespace
 		CreatorSetSkin(P, Look.Get(TEXT("skinR"), P.Skin[0]), Look.Get(TEXT("skinG"), P.Skin[1]), Look.Get(TEXT("skinB"), P.Skin[2]));
 		if (Look.Values.Contains(TEXT("irisR")))
 		{
-			P.bOwnIris = true;
+			P.bOwnIris = P.bPickedIris = true;
 			P.IrisStrength = 0.85f;
 			P.Iris[0] = Look.Get(TEXT("irisR"), P.Iris[0]);
 			P.Iris[1] = Look.Get(TEXT("irisG"), P.Iris[1]);

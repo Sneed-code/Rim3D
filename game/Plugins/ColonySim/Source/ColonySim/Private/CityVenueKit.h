@@ -4,6 +4,7 @@
 #include "CityDistrictEmit.h"
 #include "ColonySim/CityVenues.h"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,7 @@ struct VenueSite {
 
 void dressStadium(VenueSite& s);
 void dressGarrison(VenueSite& s);
+void dressBarracks(VenueSite& s);  // the rooms inside it, and what its people do where
 void dressStation(VenueSite& s);
 void dressPreset(VenueSite& s);
 

@@ -173,6 +173,46 @@ namespace LiveGasPlan
 		inline float RushAt(float T) { return T < 0.35f ? 1.0f : std::exp(-(T - 0.35f) / 0.30f); }
 	}
 
+	/** Fire that is breathed out, or runs out in a ring (docs/design/abilities.md "Dragon's breath", "Blast wave"): one box from first to last. */
+	namespace Flame
+	{
+		inline constexpr float Lasts = 4.5f;
+
+		inline float CellOf(float Reach, bool bRing) { return (bRing ? 2.75f : 1.30f) * Reach / static_cast<float>(Cells); }
+
+		/** The low corner of a breath's box along one axis, as Cold::LowOf. */
+		inline float LowOf(float Mouth, float Way, float Reach, bool bUp)
+		{
+			const float Side = CellOf(Reach, false) * static_cast<float>(Cells);
+			const float Low = Mouth + Way * Reach * 0.52f - 0.5f * Side;
+			return bUp ? std::max(0.0f, Low) : Low;
+		}
+
+		/** How fast a breath comes out that lasts `Blows` seconds: at once, then less and less, and cut off. */
+		inline float SpeedAt(float T, float Speed, float Blows)
+		{
+			return Speed * std::min(1.0f, T / 0.04f) * (1.0f - 0.35f * T / Blows) * std::clamp((Blows - T) / 0.10f, 0.0f, 1.0f);
+		}
+
+		/** How far out a ring's front is by then, and how fast it goes there: ColonySim/SurgeFront.h has the same for whom it burns. */
+		inline float RingAt(float T, float Reach, float Speed, float Slows)
+		{
+			const float Loses = std::max(0.001f, 1.0f - Slows);
+			return T <= 0.0f ? 0.0f : std::min(Reach, Reach / Loses * (1.0f - std::exp(-Speed * Loses * T / Reach)));
+		}
+		inline float RingSpeed(float Front, float Reach, float Speed, float Slows) { return Front < Reach - 0.01f ? Speed * (1.0f - (1.0f - Slows) * Front / Reach) : 0.0f; }
+
+		/** How much flame there is by then, for its light: 1 at most. */
+		inline float FlameAt(float T, float Blows, bool bRing)
+		{
+			return std::min(1.0f, T / 0.05f) * (T < Blows ? 1.0f : std::exp(-(T - Blows) / (bRing ? 0.38f : 0.30f)));
+		}
+
+		inline float StepAt(float T) { return T < 0.8f ? 1.0f / 120.0f : 1.0f / 60.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+		inline float GrainOf(float Reach, bool bRing) { return (bRing ? 0.022f : 0.0125f) * Reach; }
+	}
+
 	/** Ink (docs/design/abilities.md "Starless maw"): one box round it from first to last, and it stands there as long as it is told to. */
 	namespace Ink
 	{
@@ -208,6 +248,36 @@ namespace LiveGasPlan
 		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
 		/** The finest curls, metres: they don't grow with it, a big rift's are as fine as a small one's. */
 		inline constexpr float Grain = 0.050f;
+	}
+
+	/** Where a shadowbolt breaks (docs/design/abilities.md "Shadowbolt"): one box round it, gone in a breath. */
+	namespace Gloom
+	{
+		inline constexpr float Lasts = 2.1f;
+		inline float CellOf(float Reach) { return 2.70f * Reach / static_cast<float>(Cells); }
+		/** The box's floor, from the ground under it: it hangs in the air round a bolt that broke high up. */
+		inline float LowOf(float HeartUp, float Reach) { return HeartUp > 1.35f * Reach ? HeartUp - 1.35f * Reach : 0.0f; }
+		inline float StepAt(float T) { return T < 0.30f ? 1.0f / 120.0f : 1.0f / 45.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+	}
+
+	/** A frost nova (docs/design/abilities.md "Frost nova"): a miasma's wide low box, over which a ring runs out as fast as the sim's. */
+	namespace Nova
+	{
+		/** Seconds until the last of it has gone. */
+		inline constexpr float Lasts = 4.2f;
+		inline float CellOf(float Reach) { return 2.30f * Reach / static_cast<float>(Miasma::CellsWide); }
+		inline float StepAt(float T) { return T < 0.9f ? 1.0f / 72.0f : 1.0f / 40.0f; }
+		inline float StepFor(float T, float Owed, int MostSteps) { return CutEven(StepAt(T), Owed, MostSteps); }
+		inline float FrontAt(float T, float Reach, float Speed) { return T * Speed < Reach ? T * Speed : Reach; }
+		/** Metres a second it runs; 0 once it is as far as it goes. */
+		inline float RunsAt(float T, float Reach, float Speed) { return T * Speed < Reach ? Speed : 0.0f; }
+		/** 1 while it runs, then down to 0. */
+		inline float RushAt(float T, float Reach, float Speed)
+		{
+			const float Past = T - Reach / (Speed > 0.1f ? Speed : 0.1f);
+			return Past <= 0.0f ? 1.0f : std::exp(-Past / 0.35f);
+		}
 	}
 
 	/** A burning piece in flight, metres seen from the burst's place: thrown like a stone, dragged by the air. */

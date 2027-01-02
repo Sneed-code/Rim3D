@@ -1,7 +1,9 @@
 #pragma once
 
 #include "ColonySim/Abilities.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 
@@ -15,15 +17,21 @@ namespace colony {
 
 class CombatSystem;
 class DefDatabase;
+class DreadSystem;
 class Fire;
 class FrostSystem;
+class SurgeSystem;
 class HealthSystem;
 class Map;
 class FlungSystem;
+class FrostNovaSystem;
 class LevitateSystem;
+class PortalSystem;
 class Rng;
+class RootSystem;
 class StateHasher;
 class Things;
+struct DarkBall;
 struct GrenadeDanger;
 struct TraceHit;
 
@@ -39,6 +47,20 @@ struct TraceHit;
 // side sees into, through or out of. Blink: at once somewhere else, as far as feet could have gone.
 // The weapon is put away for a cast by the rule in CombatSystem (needHands), and whoever can see it coming gets clear by the
 // rule in FighterSystem (setWarnings).
+// Blizzard (sneed 2026-12-30) is opened on a spot like the maw; what it does is BlizzardSystem's (Blizzard.h).
+// Shadowbolt (sneed 2026-12-31): a bolt of black energy, thrown while they walk on slower. It flies in a slight curve that ends where they
+// aimed and follows nobody; whom it hits takes all of it, whoever is in the mist it bursts into a small share. Frost nova (the same day)
+// bursts out of the ground all round them; what it does is FrostNovaSystem's (FrostNova.h).
+// Psychic scream (sneed 2026-12-27) goes like the cone of cold, out of the head; what it does is DreadSystem's (Dread.h).
+
+// The ones that open on a spot of ground, which is fixed when the cast begins.
+inline bool spellOpens(AbilityKind kind) {
+    return kind == AbilityKind::DarkZone || kind == AbilityKind::Twister || kind == AbilityKind::Singularity || kind == AbilityKind::Meteor || kind == AbilityKind::Blizzard;
+}
+// The ones that rush away from their caster (Surge.h; the wave: Waves.h): cast in one go, the way being what matters.
+inline bool spellSurges(AbilityKind kind) {
+    return kind == AbilityKind::Shockwave || kind == AbilityKind::BlastWave || kind == AbilityKind::DragonBreath || kind == AbilityKind::Wave;
+}
 
 // The `spell` block of an Abilities def. Pairs go from the smallest fireball to the full one.
 struct SpellNumbers {
@@ -78,6 +100,11 @@ struct SpellNumbers {
     int jumps = 0;             // chain lightning: how often it leaps on...
     float jumpRange = 10.0f;   // ...how far at most, metres...
     float fade = 1.0f;         // ...and what each leap leaves of the harm
+    float windUp = 1.0f;       // of their pace is left to the caster until it goes
+    float curve = 0.0f;        // degrees a straight one leaves the hand beside its way; it swings back on to it
+    float mist = 0.0f;         // of the damage for whoever is only in the burst
+    float shoveKg = 0.0f;      // a shadowbolt pushes whom it strikes as so much weight...
+    float shoveSpeed = 0.0f;   // ...at so many metres a second would (Push.h)
     float detour = 1.35f;      // a blink's way over the straight line, at most (and a little)
 };
 
@@ -104,7 +131,7 @@ struct SpellCast {
     int steady = 0;           // steps it has been aimed about there: that long people have seen where it is going
     float heldX = 0.0f, heldY = 0.0f;
     float health = 0.0f;
-    uint32_t blast = 0;       // the icy wind coming out of the hands (FrostSystem)
+    uint32_t blast = 0;       // the icy wind coming out of the hands (FrostSystem), or the flame out of the mouth (SurgeSystem)
     int shot = 0;             // pulses gone
     std::vector<Entity> marks;  // whom they are for, in order
 };
@@ -119,6 +146,8 @@ struct SpellBall {
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     int level = 0;
     int age = 0;
+    float turn = 0.0f;  // radians it swings round each step (a shadowbolt)...
+    int turns = 0;      // ...for so many steps yet
     Entity lock = kNoEntity;  // a knell's pulse bends after whom it is for, also when the one before has thrown them
 };
 
@@ -173,16 +202,48 @@ struct ChainSeen {
 class COLONY_API SpellSystem {
 public:
     SpellSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, AbilitySystem& abilities, Fire& fire, const DefDatabase& defs);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
     // Domes: whether one stops this stretch, taking `damage`, and where on it (Sim::shieldStops). `bolt`: a pulse or a splinter, that a
     // field takes whole like a shot; else it goes off there.
     using DomeTest = std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float damage, bool bolt, float& t)>;
     void setFrost(FrostSystem* frost) { frost_ = frost; }
+    // Shockwave, blast wave and dragon's breath go on there once they are loose (Surge.h).
+    void setSurge(SurgeSystem* surge) { surge_ = surge; }
     // Lets a twister loose at the spot of the cast; it goes on the way the caster looks at it (cyclone.md).
     void setTwister(std::function<void(const SpellCast&, const SpellNumbers&)> twister) { twister_ = std::move(twister); }
+    // Time stops for everybody but the caster, once this step is over (SimTimeStop.cpp).
+    void setTimeStop(std::function<void(const SpellCast&, const SpellNumbers&)> stop) { timeStop_ = std::move(stop); }
+    // Opens a singularity over the spot of the cast (Gravity.h).
+    void setGravity(std::function<void(const SpellCast&, const SpellNumbers&)> gravity) { gravity_ = std::move(gravity); }
+    void setRoots(RootSystem* roots) { roots_ = roots; }  // Roots.h
+    void setNova(FrostNovaSystem* nova) { nova_ = nova; }  // FrostNova.h
+    // Calls a meteor down on the spot of the cast (Meteors.h), and whether one can be.
+    void setMeteor(std::function<void(const SpellCast&, const SpellNumbers&)> meteor, std::function<bool(float x, float y, int& level, float& z, std::string& why)> can) {
+        meteor_ = std::move(meteor);
+        canMeteor_ = std::move(can);
+    }
+    void setPortals(PortalSystem* portals) { portals_ = portals; }  // Portals.h
+    // More that eyes don't get past, beside the dark of its own.
+    void setDarks(std::function<void(std::vector<DarkBall>&)> more) { moreDarks_ = std::move(more); }
+    void showDark() const;  // to Cover: what nobody sees through
+    // Every ball and pulse in the air, to be put elsewhere (a dimensional door).
+    template <typename Fn>
+    void eachBall(Fn&& fn) {
+        for (SpellBall& b : balls_) {
+            fn(b);
+        }
+    }
+    // A blizzard breaks loose over the spot of the cast (Blizzard.h).
+    void setBlizzard(std::function<void(const SpellCast&, uint32_t seed)> blizzard) { blizzard_ = std::move(blizzard); }
+    // A crushing wave rises before somebody who stands at (x, y) and looks that way (Waves.h).
+    void setWave(std::function<void(const SpellCast&, float x, float y, float dx, float dy, int level)> wave) { wave_ = std::move(wave); }
     void setDomes(DomeTest hook) { domes_ = std::move(hook); }
     void setStun(std::function<void(Entity pawn, int steps)> hook) { stun_ = std::move(hook); }
+    // Pushes somebody by the one rule for it: so heavy, so fast, that way (unit length).
+    void setShove(std::function<void(Entity by, Entity met, float kg, float speed, float dx, float dy)> hook) { shove_ = std::move(hook); }
     // Machines and turrets in reach shut down (Sim::empBurst).
     void setMachineStun(std::function<void(float x, float y, float z, int level, float radius, int steps)> hook) { machines_ = std::move(hook); }
 
@@ -191,6 +252,9 @@ public:
     // Whether the second is an enemy of the first as fighters see it (FighterSystem::foes).
     void setFoes(std::function<bool(Entity, Entity)> hook) { foes_ = std::move(hook); }
     void setLevitate(LevitateSystem* levitate) { levitate_ = levitate; }
+    void setDread(DreadSystem* dread) { dread_ = dread; }
+    // Nothing solid between a point and somebody's middle (SpellsChain.cpp): walls, rock and the ground stop it, people don't.
+    bool chainClear(float x0, float y0, float z0, int level0, Entity from, Entity to, float x1, float y1, float z1) const;
     // Whether something else has their body (a climb, a vault, a body on the back), and what to tell once they are elsewhere.
     void setHeld(std::function<bool(Entity)> hook) { heldBody_ = std::move(hook); }
     void setMoved(std::function<void(Entity)> hook) { moved_ = std::move(hook); }
@@ -202,7 +266,8 @@ public:
     const std::vector<DarkZone>& zones() const { return zones_; }
     const std::vector<BlinkSeen>& blinks() const { return blinks_; }
     const std::vector<ChainSeen>& chains() const { return chains_; }
-    // Whom chain lightning cast that way now would strike first; nobody: kNoEntity. The same for the aim display and the cast.
+    // Whom chain lightning cast that way now would strike first, and whom entangling roots would bind; nobody: kNoEntity. The same for the
+    // aim display and the cast.
     Entity chainTarget(Entity caster, const AbilityDef& ability, float ax, float ay, float az, bool open, Entity lock) const;
     // The share of their pace the dark leaves somebody; the caster's side walks on as ever.
     float moveFactor(Entity pawn) const;
@@ -233,6 +298,10 @@ public:
     bool hand(Entity caster, float towardX, float towardY, bool letGo, float& x, float& y, float& z, int thrust = 0) const;  // thrust: a palm pushed out, 1 right, 2 left
     // Where the wind comes out of both hands, and the way it goes: at what is aimed at, no steeper than arms can hold it.
     bool bothHands(const SpellCast& cast, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
+    // Where a shockwave, a blast wave or a breath of flame starts, and the way it goes.
+    bool surgeFrom(const SpellCast& cast, const AbilityDef& ability, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
+    // Between the eyes, and the way a scream goes from there: at what is aimed at, up and down as far as a neck bends.
+    bool brow(const SpellCast& cast, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
     // The way a fireball thrown now would fly, for the aim display and for the throw itself.
     ThrowPath path(Entity caster, const SpellNumbers& n, float power, float ax, float ay, float az, bool open, Entity lock, int thrust = 0) const;
 
@@ -259,22 +328,22 @@ private:
     bool driftOf(Entity whom, float& vx, float& vy, float& vz) const;  // metres a second, on foot or thrown
     void knock(const SpellBall& ball, const SpellNumbers& n, const TraceHit& met, Rng& rng);     // a pulse lands
     void shatter(const SpellBall& ball, const AbilityDef& a, const SpellNumbers& n, const TraceHit& met, Rng& rng);  // a frostbolt
+    void gloom(const SpellBall& ball, const SpellNumbers& n, const TraceHit& met, Rng& rng);  // a shadowbolt bursts
     void blink(Entity caster, const AbilityDef& ability, const BlinkWay& way);
     void chain(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n, Rng& rng);  // SpellsChain.cpp
     Entity chainFirst(const SpellCast& cast, const AbilityDef& ability, float x, float y, float z) const;
     bool chainPoint(Entity whom, float& x, float& y, float& z) const;
-    bool chainClear(float x0, float y0, float z0, int level0, Entity from, Entity to, float x1, float y1, float z1) const;
     template <typename Fn>
     void chainNear(float x, float y, float reach, Fn&& each) const;
     void openDark(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n);
     void stepDark(Rng& rng);
     void spreadDark(DarkZone& zone) const;
-    void showDark() const;  // to Cover: what nobody sees through
     bool machine(Entity pawn) const;
     int floorNear(float x, float y, float z, int level) const;
     void burst(const SpellBall& ball, Rng& rng);
     void strike(const SpellCast& cast, const AbilityDef& ability, const SpellNumbers& n, Rng& rng);
     void drop(Entity caster);
+    static bool armed(AbilityKind kind);
     void tell(const char* what, Entity caster, const std::string& ability, float x, float y, float z, int level, float amount) const;
     bool wet(float x, float y, int level) const;
 
@@ -293,6 +362,7 @@ private:
     std::vector<BlinkSeen> blinks_;
     std::vector<ChainSeen> chains_;
     LevitateSystem* levitate_ = nullptr;
+    DreadSystem* dread_ = nullptr;
     std::function<bool(Entity, Entity)> foes_;
     FlungSystem* flung_ = nullptr;
     std::function<uint32_t(Entity)> sides_;
@@ -300,10 +370,23 @@ private:
     std::function<void(Entity)> moved_;
     DomeTest domes_;
     std::function<void(const SpellCast&, const SpellNumbers&)> twister_;
+    std::function<void(const SpellCast&, const SpellNumbers&)> gravity_;
+    std::function<void(const SpellCast&, const SpellNumbers&)> timeStop_;
+    PortalSystem* portals_ = nullptr;
+    std::function<void(std::vector<DarkBall>&)> moreDarks_;
+    RootSystem* roots_ = nullptr;
+    FrostNovaSystem* nova_ = nullptr;
+    std::function<void(const SpellCast&, const SpellNumbers&)> meteor_;
+    std::function<bool(float, float, int&, float&, std::string&)> canMeteor_;
+    std::function<void(const SpellCast&, uint32_t)> blizzard_;
+    std::function<void(const SpellCast&, float, float, float, float, int)> wave_;
     FrostSystem* frost_ = nullptr;
+    SurgeSystem* surge_ = nullptr;
     std::function<void(Entity, int)> stun_;
+    std::function<void(Entity, Entity, float, float, float, float)> shove_;
     std::function<void(float, float, float, int, float, int)> machines_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
 };
 
 }  // namespace colony

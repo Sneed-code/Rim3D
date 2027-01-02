@@ -75,6 +75,7 @@ void Sim::setUpRiding() {
                        });
     setUpAbilities();
     setUpSpells();
+    setUpTimeStop();
     setUpFlight();
     riding_->setPutDown([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
     riding_->setThrow([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {

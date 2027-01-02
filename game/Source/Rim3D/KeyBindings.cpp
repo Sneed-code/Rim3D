@@ -41,7 +41,7 @@ namespace
 			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (a horse or a vehicle)"), TEXT("Riding"), EKeys::E},
 			{ERim3DAction::ToOrbit, TEXT("ToOrbit"), TEXT("Up to orbit (hold, flying the starship)"), TEXT("Riding"), EKeys::U},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
-			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
+			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Beside a downed enemy, two-handed sword in hand: execute. Else put down what you hold, or carry a downed person"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},
 			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::Y},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
@@ -55,6 +55,7 @@ namespace
 			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade, while holding one"), TEXT("Fighting"), EKeys::R},
 			{ERim3DAction::Attack, TEXT("Attack"), TEXT("Shoot / swing (hold for a heavy swing)"), TEXT("Fighting"), EKeys::LeftMouseButton},
 			{ERim3DAction::AimBlock, TEXT("AimBlock"), TEXT("Aim / block (hold)"), TEXT("Fighting"), EKeys::RightMouseButton},
+			{ERim3DAction::Parry, TEXT("Parry"), TEXT("Parry (just before a blow lands; right mouse does it too without a shield)"), TEXT("Fighting"), EKeys::ThumbMouseButton},
 			{ERim3DAction::Thrust, TEXT("Thrust"), TEXT("Thrust (melee weapon)"), TEXT("Fighting"), EKeys::MiddleMouseButton},
 			{ERim3DAction::FocusNextTarget, TEXT("FocusNextTarget"), TEXT("Focus the next enemy"), TEXT("Fighting"), EKeys::Tab},
 			{ERim3DAction::EndFocus, TEXT("EndFocus"), TEXT("Lock on / let go"), TEXT("Fighting"), EKeys::V},
@@ -77,6 +78,25 @@ namespace
 			{ERim3DAction::ActionSlot15, TEXT("ActionSlot15"), TEXT("Action bar slot 15"), KeyBindBarGroup, EKeys::Slash},
 			{ERim3DAction::ActionSlot16, TEXT("ActionSlot16"), TEXT("Action bar slot 16"), KeyBindBarGroup, EKeys::Apostrophe},
 			{ERim3DAction::ActionSlot17, TEXT("ActionSlot17"), TEXT("Action bar slot 17"), KeyBindBarGroup, EKeys::BackSpace},
+			{ERim3DAction::ActionSlot18, TEXT("ActionSlot18"), TEXT("Action bar slot 18"), KeyBindBarGroup, EKeys::Delete},
+			{ERim3DAction::ActionSlot19, TEXT("ActionSlot19"), TEXT("Action bar slot 19"), KeyBindBarGroup, EKeys::End},
+			{ERim3DAction::ActionSlot20, TEXT("ActionSlot20"), TEXT("Action bar slot 20"), KeyBindBarGroup, EKeys::NumPadFour},
+			{ERim3DAction::ActionSlot21, TEXT("ActionSlot21"), TEXT("Action bar slot 21"), KeyBindBarGroup, EKeys::NumPadFive},
+			{ERim3DAction::ActionSlot22, TEXT("ActionSlot22"), TEXT("Action bar slot 22"), KeyBindBarGroup, EKeys::NumPadSix},
+			{ERim3DAction::ActionSlot23, TEXT("ActionSlot23"), TEXT("Action bar slot 23"), KeyBindBarGroup, EKeys::NumPadSeven},
+			{ERim3DAction::ActionSlot24, TEXT("ActionSlot24"), TEXT("Action bar slot 24"), KeyBindBarGroup, EKeys::NumPadEight},
+			{ERim3DAction::ActionSlot25, TEXT("ActionSlot25"), TEXT("Action bar slot 25"), KeyBindBarGroup, EKeys::NumPadNine},
+			{ERim3DAction::ActionSlot26, TEXT("ActionSlot26"), TEXT("Action bar slot 26"), KeyBindBarGroup, EKeys::NumPadOne},
+			{ERim3DAction::ActionSlot27, TEXT("ActionSlot27"), TEXT("Action bar slot 27"), KeyBindBarGroup, EKeys::NumPadTwo},
+			{ERim3DAction::ActionSlot28, TEXT("ActionSlot28"), TEXT("Action bar slot 28"), KeyBindBarGroup, EKeys::NumPadThree},
+			{ERim3DAction::ActionSlot29, TEXT("ActionSlot29"), TEXT("Action bar slot 29"), KeyBindBarGroup, EKeys::NumPadZero},
+			{ERim3DAction::ActionSlot30, TEXT("ActionSlot30"), TEXT("Action bar slot 30"), KeyBindBarGroup, EKeys::Decimal},
+			{ERim3DAction::ActionSlot31, TEXT("ActionSlot31"), TEXT("Action bar slot 31"), KeyBindBarGroup, EKeys::Divide},
+			{ERim3DAction::ActionSlot32, TEXT("ActionSlot32"), TEXT("Action bar slot 32"), KeyBindBarGroup, EKeys::Multiply},
+			{ERim3DAction::ActionSlot33, TEXT("ActionSlot33"), TEXT("Action bar slot 33"), KeyBindBarGroup, EKeys::Subtract},
+			{ERim3DAction::ActionSlot34, TEXT("ActionSlot34"), TEXT("Action bar slot 34"), KeyBindBarGroup, EKeys::Add},
+			{ERim3DAction::ActionSlot35, TEXT("ActionSlot35"), TEXT("Action bar slot 35"), KeyBindBarGroup, EKeys::Pause},
+			{ERim3DAction::ActionSlot36, TEXT("ActionSlot36"), TEXT("Action bar slot 36"), KeyBindBarGroup, EKeys::ScrollLock},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::Insert},
 			{ERim3DAction::ToggleView, TEXT("FirstPerson"), TEXT("First person on or off"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::CallMount, TEXT("CallMount"), TEXT("Call your horse, raptor or motorcycle, or send it away (hold to choose)"), TEXT("Other"), EKeys::Period},
@@ -112,7 +132,7 @@ namespace
 		return nullptr;
 	}
 
-	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot17; }
+	bool KeyBindIsSlot(ERim3DAction Action) { return Action >= ERim3DAction::ActionSlot1 && Action <= ERim3DAction::ActionSlot36; }
 
 	/** Its key is read while walking about, so one that the action bar has as well would do two things at once. */
 	bool KeyBindOnFoot(const FKeyBindRow& Row)
@@ -489,6 +509,139 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsShotSlowEnabled()
+	{
+		bool bEnabled = false;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("ShootingSlowsYou"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetShotSlowEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("ShootingSlowsYou"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	float GetShotSlowShare()
+	{
+		float Value = 0.75f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(KeyBindSection, TEXT("ShootingSlowShare"), Value, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Value, 0.1f, 0.95f);
+	}
+
+	void SetShotSlowShare(float Share)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(KeyBindSection, TEXT("ShootingSlowShare"), FMath::Clamp(Share, 0.1f, 0.95f), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	float GetShotSlowSeconds()
+	{
+		float Value = 0.4f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(KeyBindSection, TEXT("ShootingSlowSeconds"), Value, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Value, 0.1f, 2.0f);
+	}
+
+	void SetShotSlowSeconds(float Seconds)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(KeyBindSection, TEXT("ShootingSlowSeconds"), FMath::Clamp(Seconds, 0.1f, 2.0f), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	bool IsParryEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("Parrying"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetParryEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("Parrying"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	bool IsHitStopEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("HitStop"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetHitStopEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("HitStop"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	float GetHitStopStrength()
+	{
+		float Strength = 1.0f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(KeyBindSection, TEXT("HitStopStrength"), Strength, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Strength, 0.25f, 2.0f);
+	}
+
+	void SetHitStopStrength(float Strength)
+	{
+		if (GConfig)
+		{
+			GConfig->SetFloat(KeyBindSection, TEXT("HitStopStrength"), FMath::Clamp(Strength, 0.25f, 2.0f), GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	bool IsLateJumpEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("LateJump"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetLateJumpEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("LateJump"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	bool IsRecoveryTurnLockEnabled()
 	{
 		bool bEnabled = true;
@@ -665,10 +818,59 @@ namespace Rim3DKeys
 				ImGui::SetTooltip("%s", MoveTips[Mode]);
 			}
 		}
+		bool bShotSlow = IsShotSlowEnabled();
+		if (ImGui::Checkbox("Shooting slows you down (guns and bows, first and third person)", &bShotSlow))
+		{
+			SetShotSlowEnabled(bShotSlow);
+		}
+		if (bShotSlow)
+		{
+			ImGui::Indent();
+			ImGui::PushItemWidth(260.0f * Scale);
+			int32 SlowPercent = FMath::RoundToInt32(GetShotSlowShare() * 100.0f);
+			if (ImGui::SliderInt("How much slower than running", &SlowPercent, 10, 95, "%d%%"))
+			{
+				SetShotSlowShare(static_cast<float>(SlowPercent) / 100.0f);
+			}
+			float SlowSeconds = GetShotSlowSeconds();
+			if (ImGui::SliderFloat("Full speed comes back after the last shot", &SlowSeconds, 0.1f, 2.0f, "%.1f seconds"))
+			{
+				SetShotSlowSeconds(SlowSeconds);
+			}
+			ImGui::PopItemWidth();
+			ImGui::Unindent();
+		}
 		bool bTurnLock = IsRecoveryTurnLockEnabled();
 		if (ImGui::Checkbox("Commit to attacks: locked on, no turning from the hit until the attack's recovery ends (you and enemies)", &bTurnLock))
 		{
 			SetRecoveryTurnLockEnabled(bTurnLock);
+		}
+		bool bParry = IsParryEnabled();
+		if (ImGui::Checkbox("Parrying: a press just before a blow lands turns it aside with your melee weapon (you and enemies)", &bParry))
+		{
+			SetParryEnabled(bParry);
+		}
+		bool bHitStop = IsHitStopEnabled();
+		if (ImGui::Checkbox("Hitstop: both fighters freeze for an instant on a heavy melee hit (you, enemies, and others fighting near you)", &bHitStop))
+		{
+			SetHitStopEnabled(bHitStop);
+		}
+		if (bHitStop)
+		{
+			ImGui::Indent();
+			ImGui::PushItemWidth(260.0f * Scale);
+			int32 StopPercent = FMath::RoundToInt32(GetHitStopStrength() * 100.0f);
+			if (ImGui::SliderInt("How long they freeze (100% is about .06 seconds for a two-handed sword)", &StopPercent, 25, 200, "%d%%"))
+			{
+				SetHitStopStrength(static_cast<float>(StopPercent) / 100.0f);
+			}
+			ImGui::PopItemWidth();
+			ImGui::Unindent();
+		}
+		bool bLateJump = IsLateJumpEnabled();
+		if (ImGui::Checkbox("Late jump: the jump key still works for a tenth of a second after you run off an edge", &bLateJump))
+		{
+			SetLateJumpEnabled(bLateJump);
 		}
 		bool bRangedCamera = IsRangedFocusCameraEnabled();
 		if (ImGui::Checkbox("Lock the camera on your focus with a gun in hand too (melee and fists always do)", &bRangedCamera))

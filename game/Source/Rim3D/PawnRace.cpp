@@ -47,6 +47,18 @@ namespace
 		Mesh.SetMorphTarget(*FString::Printf(TEXT("Race%s%s"), RaceKinds[Kind].Name, Part), Weight, false);
 	}
 
+	/** What a face of the race's own adds to shut its eyes: its lids are not where the pawn's were (the body has it where it is needed). */
+	FName PawnRaceBlink(int32 Kind, int32 Face)
+	{
+		static FName Names[RaceCount][colony::kRaceFaces];
+		FName& Name = Names[Kind][Face];
+		if (Name.IsNone())
+		{
+			Name = *FString::Printf(TEXT("Race%sBlink%d"), RaceKinds[Kind].Name, Face);
+		}
+		return Name;
+	}
+
 	/** The race's own whole faces, for a race that has them. */
 	void PawnRaceFaces(USkeletalMeshComponent& Mesh, int32 Kind, const colony::RaceFaceWeights& Weights)
 	{
@@ -55,6 +67,10 @@ namespace
 		for (size_t Face = 0; Face < Count; ++Face)
 		{
 			PawnRaceShape(Mesh, Kind, *FString::Printf(TEXT("Face%d"), static_cast<int32>(Face)), Weights[Face]);
+			if (Weights[Face] == 0.0f)
+			{
+				Mesh.SetMorphTarget(PawnRaceBlink(Kind, static_cast<int32>(Face)), 0.0f);
+			}
 		}
 	}
 }
@@ -166,7 +182,8 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	for (UMaterialInstanceDynamic* Own : Skins)
 	{
 		RaceSkins.Add(Own);
-		UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race, bRaceLifelike)) : nullptr;
+		UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race, bRaceLifelike, Looks.bFemale)) : nullptr;
+		UTexture* Relief = Sheet && bRaceLifelike && RaceHasHide(Race) ? PawnRaceAsset<UTexture>(RaceFolder, RaceReliefName(Race, Looks.bFemale)) : nullptr;
 		Own->SetScalarParameterValue(TEXT("RaceOn"), Sheet ? 1.0f : 0.0f);
 		if (Sheet)
 		{
@@ -174,7 +191,11 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 			Own->SetVectorParameterValue(TEXT("RaceDark"), Dark);
 			Own->SetVectorParameterValue(TEXT("RacePale"), PawnRaceOwn(Kind.Pale, Skin, Kind.Skin));
 			Own->SetVectorParameterValue(TEXT("RaceBlood"), Kind.Blood);
-			Own->SetVectorParameterValue(TEXT("RaceFeel"), FLinearColor(Kind.Relief, Kind.Rough, 0.0f));
+			Own->SetVectorParameterValue(TEXT("RaceFeel"), FLinearColor(Kind.Relief, Kind.Rough, Relief ? 1.0f : 0.0f));
+			if (Relief)
+			{
+				Own->SetTextureParameterValue(TEXT("RaceRelief"), Relief);
+			}
 		}
 		if (Kin.Kin <= 0)
 		{
@@ -209,6 +230,38 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	SetMakeHumanCoverBits(BodyCoverBits);  // the new parts take them too
 	GarmentMorphHash = 0;                  // and the body's build
 	SyncGarmentMorphs();
+}
+
+void ASimPawnActor::UpdateRaceBlink()
+{
+	if (Race <= 0 || !MakeHumanMesh || !RaceHasHide(Race))
+	{
+		return;
+	}
+	static const FName Lids[2] = {TEXT("Face_AK_eyeBlinkLeft"), TEXT("Face_AK_eyeBlinkRight")};
+	const TMap<FName, float>& Curves = MakeHumanMesh->GetMorphTargetCurves();
+	float Shut = 0.0f;
+	for (const FName Lid : Lids)
+	{
+		// With MetaHuman's face shapes on, the same lid goes by its other name (FPawnFaceMocapLibrary::ToMetaHumanShapes).
+		const float* Found = Curves.Find(Lid);
+		if (!Found || *Found <= 0.0f)
+		{
+			Found = Curves.Find(Lid == Lids[0] ? FName(TEXT("Face_MH_eyeBlinkLeft")) : FName(TEXT("Face_MH_eyeBlinkRight")));
+		}
+		Shut += Found ? 0.5f * FMath::Clamp(*Found, 0.0f, 1.0f) : 0.0f;
+	}
+	const bool bHead = RaceEarCover < 2 && !(bSuitDrawn && bHeadwearDrawn);  // as UpdateRaceCover
+	for (int32 Face = 0; Face < colony::kRaceFaces; ++Face)
+	{
+		const float Wanted = bHead ? Shut * RaceFaces[Face] : 0.0f;
+		const FName Name = PawnRaceBlink(Race, Face);
+		const float* Now = MakeHumanMesh->GetMorphTargetCurves().Find(Name);
+		if (FMath::Abs((Now ? *Now : 0.0f) - Wanted) > 0.002f)
+		{
+			MakeHumanMesh->SetMorphTarget(Name, Wanted);
+		}
+	}
 }
 
 void ASimPawnActor::UpdateRaceCover()

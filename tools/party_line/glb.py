@@ -31,8 +31,8 @@ def bled(rgb, bare):
     return rgb[y, x]
 
 
-def sheets(stem):
-    """Colour, then shade, roughness and metal in one, then bumps, then (only where there is one) light of its own."""
+def sheets(stem, small=False):
+    """Colour, then shade, roughness and metal in one, then bumps, then (only where there is one) light of its own. `small`: bumps as a JPEG too, a fifth of the size (the game packs them anyway)."""
     base = np.asarray(picture(stem, "BaseColor"))
     bare = base.max(2) == 0
     rough, ao = np.asarray(picture(stem, "Rough")), np.asarray(picture(stem, "AO"))
@@ -41,9 +41,9 @@ def sheets(stem):
     metal = np.asarray(picture(stem, "Metal")) if os.path.exists(f"{stem}_Metal.png") else np.zeros_like(rough)
     orm = np.dstack([ao, rough, metal])
     out = []
-    for rgb, kind in ((base, "JPEG"), (orm, "JPEG"), (np.asarray(picture(stem, "Normal")), "PNG")):
+    for rgb, kind in ((base, "JPEG"), (orm, "JPEG"), (np.asarray(picture(stem, "Normal")), "JPEG" if small else "PNG")):
         b = io.BytesIO()
-        Image.fromarray(bled(rgb, bare)).save(b, kind, **({"quality": 95, "subsampling": 0} if kind == "JPEG" else {"compress_level": 6}))
+        Image.fromarray(bled(rgb, bare)).save(b, kind, **({"quality": (91 if rgb is not base and rgb is not orm else 88) if small else 95, "subsampling": 0} if kind == "JPEG" else {"compress_level": 6}))
         out.append((b.getvalue(), "image/" + kind.lower()))
     if os.path.exists(f"{stem}_Glow.png"):
         b = io.BytesIO()
@@ -93,19 +93,20 @@ def normals(P, F):
     return out / np.maximum(np.linalg.norm(out, axis=1), 1e-12)[:, None]
 
 
-def write(out, model, stem, name, rig, moves, glow=1.0):
-    """`stem`: the sheets' path up to _Skin_ and _Hard_; `name`: what the materials and pictures are called; `glow`: how strong white is on a glow sheet."""
+def write(out, model, stem, name, rig, moves, glow=1.0, small=False, marks=0):
+    """`stem`: the sheets' path up to _Skin_ and _Hard_; `name`: what the materials and pictures are called; `glow`: how strong white is on a glow sheet; `marks`: which of its sheets takes them (0 the skin, 1 the hard one)."""
     d, f = rig.d, File()
     P, F, UV, slot = rig.P, d["F"], d["UV"], d["slot"]
     N = normals(P, F)
     names, parent = rig.names, rig.parent
-    prims = []
-    for s in (0, 1):
+    # (All but the one that takes marks lie one sheet to the left: the pictures repeat, so it looks the same, and M_BodyMarks, laid over the whole body, knows where it belongs.)
+    prims, parts = [], ("Skin", "Hard", "Gear")[:int(slot.max()) + 1]      # (gear: what one of a kind wears, tools/monsters/wear_gear.py)
+    for s in range(len(parts)):
         tri = F[slot == s]
         v, back = np.unique(tri, return_inverse=True)
         w = rig.W[v] / rig.W[v].sum(1, keepdims=True)
         prims.append({"attributes": {"POSITION": f.add((P[v] @ AXES.T).astype(np.float32), "VEC3", 34962, True), "NORMAL": f.add((N[v] @ AXES.T).astype(np.float32), "VEC3", 34962),
-                                     "TEXCOORD_0": f.add(np.c_[UV[v][:, 0], 1 - UV[v][:, 1]].astype(np.float32), "VEC2", 34962),
+                                     "TEXCOORD_0": f.add(np.c_[UV[v][:, 0] - (s != marks), 1 - UV[v][:, 1]].astype(np.float32), "VEC2", 34962),
                                      "JOINTS_0": f.add(np.where(w > 0, rig.I[v], 0).astype(np.uint16), "VEC4", 34962), "WEIGHTS_0": f.add(w.astype(np.float32), "VEC4", 34962)},
                       "indices": f.add(back.reshape(-1).astype(np.uint32), "SCALAR", 34963), "material": s})
     head = rig.head @ AXES.T
@@ -140,9 +141,9 @@ def write(out, model, stem, name, rig, moves, glow=1.0):
         clips.append(clip)
 
     images, materials = [], []
-    for part in ("Skin", "Hard"):
+    for part in parts:
         n = len(images)
-        for data, mime in sheets(f"{stem}_{part}"):
+        for data, mime in sheets(f"{stem}_{part}", small):
             images.append({"bufferView": f.view(data), "mimeType": mime, "name": f"T_{name}_{part}_{('BaseColor', 'ORM', 'Normal', 'Glow')[len(images) - n]}"})
         materials.append({"name": f"{name}_{part}", "pbrMetallicRoughness": {"baseColorTexture": {"index": n}, "metallicRoughnessTexture": {"index": n + 1}},
                           "normalTexture": {"index": n + 2}, "occlusionTexture": {"index": n + 1},
@@ -157,4 +158,4 @@ def write(out, model, stem, name, rig, moves, glow=1.0):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "wb") as h:
         h.write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(f.blob)) + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(f.blob), b"BIN\0") + f.blob)
-    print("PACKED", out, os.path.getsize(out) >> 20, "MB", sum(int((slot == s).sum()) for s in (0, 1)), "triangles", [c["name"] for c in clips])
+    print("PACKED", out, os.path.getsize(out) >> 20, "MB", sum(int((slot == s).sum()) for s in range(len(parts))), "triangles", [c["name"] for c in clips])

@@ -80,6 +80,11 @@ struct FSimPawnAnimInputs
 	 *  down and steps after the body when the sim carries it further than the clip does (colony::FootPlant,
 	 *  docs/design/melee-feet.md). */
 	bool bPlantFeet = false;
+	/** Frozen to the ground (docs/design/abilities.md "Frost nova"): neither foot moves or turns at all, whatever plays; the hips
+	 *  stay near enough for the legs to reach them and the body above twists as far as it can. */
+	bool bFeetStuck = false;
+	/** How far its arms may go out for balance when that begins: 0 with something in the hands. */
+	float StuckArms = 0.0f;
 	// --- The hit layer (docs/design/body-health.md part E), on top of whatever animation plays. ---
 	/** Hits since the animation last took them: it empties the list when it has. */
 	TArray<FSimPawnKick, TInlineAllocator<4>> Kicks;
@@ -108,6 +113,10 @@ struct FSimPawnAnimInputs
 	/** The body is placed from its own pose after each frame (a fall's landing, a parkour move's warp: the actor's
 	 *  RefreshTraverseSetBack): the settle layer's gap carry leaves its place alone then, or the two would fight. */
 	bool bPlacedFromPose = false;
+	/** A whole-body clip (or one fading out) has its travel taken out of the body's place, and that is made exact only after
+	 *  the pose (RefreshMotionSetBack): until then the mesh stands where the estimate put it, so a hips' jump measured
+	 *  from it is the estimate's miss, not a jump. The settle layer measures no jump of the place while it is so. */
+	bool bPlaceEstimated = false;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */

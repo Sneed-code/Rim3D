@@ -9,6 +9,10 @@ K0 = J.get('sky', 1.); SUN, SKY = (' '.join(f'{x * K0:.4f}' for x in q) for q in
 TINT = np.array([[0, 0, 0], [1, .13, .08], [.20, 1, .34], [1, .80, .16]])
 
 
+if J.get('rime') and not os.path.exists(WK + '/scan.f32'):
+    d = (np.asarray(Image.open(WK + '/ph/snow_02_diff.jpg').convert('RGB').resize((1024, 1024))) / 255.) ** 2.2; q = np.asarray(Image.open(WK + '/ph/snow_02_disp.jpg').convert('L').resize((1024, 1024))) / 255.; q = (q - q.min()) / np.ptp(q); np.dstack([d / d.mean((0, 1)), q]).astype('f4').tofile(WK + '/scan.f32')
+
+
 def outlines(c, m):
     """M_MawOutline (MindArtCommandlet.cpp), on the finished picture: a line round each, a glow, a breath of its colour."""
     line, glow, mark = np.zeros(m.shape), np.zeros(m.shape), m.copy()
@@ -26,6 +30,12 @@ def frame(i):
     at, to, lens = J['cam'][i]; at, to = np.array(at), np.array(to); K = 18 / lens; F = to - at; F /= np.linalg.norm(F); R = np.array([F[1], -F[0], 0]); R /= np.linalg.norm(R); U = np.cross(R, F)
     x = ((np.arange(w) + .5) / w * 2 - 1) * K; y = (1 - (np.arange(h) + .5) / h * 2) * K * h / w; z = z * np.sqrt(1 + x[None] ** 2 + y[:, None] ** 2); t = f'{OUT}/t{i}'; z2 = np.repeat(np.repeat(z, 2, 0), 2, 1); z2.astype('f4').tofile(t + '.z'); env = dict(os.environ, OMP_NUM_THREADS='1'); v = ' '.join(map(str, [w * 2, h * 2, *at, *to, lens]))
     def over(c): a = np.fromfile(t + '.o', 'f4').reshape(h, 2, w, 2, 4).mean((1, 3)); return c * (1 - a[..., 3:]) + a[..., :3]
+    if J.get('rime'):
+        # Frost on the ground as far as the ring has run (the blizzard's own rime: tools/blizzard/look.cpp built as `rime`).
+        goes, speed, reach = J['rime']; age = i / J['fps'] - goes; d_ = (F + x[None, :, None] * R + y[:, None, None] * U); d_ /= np.linalg.norm(d_, axis=2)[..., None]; P = at + d_ * z[..., None]
+        if age > .03:
+            sun, sky = np.array([1.25, 1.16, 1.04]) * K0, np.array([.30, .38, .50]) * K0; up = np.zeros((h, w, 3), 'f4'); up[..., 2] = 1; ground = (np.abs(P[..., 2]) < .012 * np.maximum(1, z / 8)); much = np.where(ground, -1, 0).astype('f4')[..., None]; whole = sun * .742 + sky; lit = np.clip((c.mean(2) / np.maximum(gaussian_filter(c.mean(2), 9), 1e-3)), .55, 1); np.concatenate([P, up, P, much, c / whole, c, lit[..., None]], 2).astype('f4').tofile(t + '.in')
+            open(t + '.txt', 'w').write(' '.join(map(str, [w, h, *at, *to, lens, -.467, -.481, .742, *sun, *sky, 40, 0, 0, 0, max(.3, min(reach, speed * age)) * .95, 6, 0, 0, min(.46, age * 1.5), age, .37]))); subprocess.run([WK + '/rime', 'rime', t + '.txt', t + '.in', t + '.o', WK + '/scan.f32'], check=True, env=env); c = np.where(ground[..., None], np.fromfile(t + '.o', 'f4').reshape(h, w, 3), c); os.remove(t + '.in')
     # Air pushed aside: what lies behind it bends, in the game a haze ring.
     for q in J['rings'][i]:
         o = np.array(q[:3]) - at; d = o @ F
@@ -36,6 +46,11 @@ def frame(i):
         q = J['air'][i]; o = np.array(q[:3]) - at; d = o @ F; px, py, rad = (o @ R / d / K + 1) * w / 2, (1 - o @ U / d / K * w / h) * h / 2, q[3] / K / d * w / 2; Y, X = np.mgrid[0:h, 0:w].astype('f4'); u, e = (X - px) / rad, (Y - py) / rad; l = np.hypot(u, e); s = i / J['fps']
         k = q[4] * np.clip(1 - l, 0, 1) ** .5 * np.clip(l * 1.6, 0, 1) * (z > d + .25) * rad * .022; to_ = [Y + k * (np.sin(u * 9 + s * 3.1) + np.sin(e * 13 - s * 4.3 + u * 4)), X + k * (np.sin(e * 11 - s * 3.7) + np.sin(u * 15 + s * 2.9 + e * 5))]
         clear = map_coordinates((z < d + .25).astype('f4'), to_, order=1, mode='nearest') < .02; c = np.where(clear[..., None], np.stack([map_coordinates(c[..., n], to_, order=1, mode='nearest') for n in range(3)], -1), c)
+    if J.get('gas'):
+        # A shadowbolt's burst or a frost nova's ring: gas_<spell>/ holds live.cpp's steps.
+        m = J['gas']; g = f"{WK}/gas_{SPELL}/{1000 + int(round((i / J['fps'] - m['opens']) * 24))}.liv"
+        if i / J['fps'] >= m['opens'] and os.path.exists(g):
+            e, l_ = at - m['at'], to - m['at']; open(t + '.txt', 'w').write(' '.join(map(str, [w * 2, h * 2, *e, *l_, lens, 0, 1, -.467, -.481, .742, *(np.array([1.25, 1.16, 1.04]) * K0), *(np.array([.30, .38, .50]) * K0), m['reach']]))); subprocess.run([WK + '/look', t + '.txt', g, t + '.o', t + '.z'], check=True, env=dict(env, **{m['look']: m['value']})); c = over(c)
     if 'maw' in J:
         m = J['maw']; age = i / J['fps'] - m['opens']
         g = f"{WK}/gas/{1000 + int(round(age * 24))}.liv"

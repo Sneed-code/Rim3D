@@ -1,0 +1,32 @@
+{
+  "freed": {
+    "digest": "b430827daf",
+    "answer": "FootMesh goes into KeepMeshes, a UPROPERTY list (BuildingSubsystem.h:574), on the line after it is loaded in ReadDefs, like the other meshes of that struct.",
+    "proof": "commit:ee5671b29"
+  },
+  "old-rule": {
+    "digest": "96e8690256",
+    "answer": "The whole list of 87 (--all) read on 12-31: 83 are only which sound is played, two are what a research project unlocks (more, none taken away), one is the text of the ship's persona, one lets the power conduit follow the ground (groundFit); the fire and oil tests only put it down. No number a PC test compares.",
+    "proof": "commit:ee5671b29"
+  },
+  "both-sides": {
+    "digest": "2c5007b74c",
+    "answer": "The changes to all 22 functions read on 12-31, against the wilds pack. Save: levitation is a section of its own; commands and melee go to 16 together, sites to 5, older saves still read. Sim: held up by a spell stands beside gliding wherever gliding is asked. Construction: what waits for a ceiling is asked before the wait for a floor. City ground: the station's own rails now end at its piece and the climbing lines go on from there; the loop that blocks full cells ends, since each round only takes cells still walkable. Buildings: leaning with the slope was moved up so that cables use it too, with the same sums; a pre-made building's own wall keeps out of the wall joining. Melee test: two new phases, each only writes numbers down. No fault found by reading; none of it has run in Unreal yet.",
+    "proof": "commit:ee5671b29"
+  },
+  "lost-lines": {
+    "digest": "5e91a58610",
+    "answer": "468 lines, 12-31. For each the ordinary commit that took it out was looked for (git log -S): 337 were taken out by their own branch's later commits (mount calls a35xyd, aircraft 1vqpra, hospital 8xpyfd, first presets hc9jzp). 131 went in merges: 104 of the city, railway and trains are gone at the owners' own tips too (esyscu 76b3e924a, h2nkh6 4c93f833b), but for one constant that esyscu dropped; 13 data entries hold all they held and more; the others are 14 lines of the preset scripts, compared one by one. ONE WAS A REAL LOSS: see-through pieces of the hospital and hangar were put on Nanite by merge 31c9ca4bc; mended in ee5671b29, with a check in test_models_named.py.",
+    "proof": "commit:ee5671b29"
+  },
+  "art-run": {
+    "digest": "b29c5a6ffe",
+    "answer": "The temple's step was run whole in the cloud 12-31 (92 of 92 pieces, every sheet), the preset pieces' step and the changed model step on real models, also with models missing: it stops and names them. This showed that the 47 models of buildings 19 to 21 and the hospital's second outside were on no PC list; they are on it now. The commandlets (temple-kit-art and the others in Unreal) were only read and are first run on the PC. 1-1: wet-look got a small change for materials built again under their old wrap (the lair's hide and film), and lair-hide-art brings it along; read, not run.",
+    "proof": "log:docs/gate/logs/frontier-art.txt"
+  },
+  "scene": {
+    "digest": "ea17ebaacf",
+    "answer": "Played in the cloud 12-31. First person: the play showed that the test waited for refillLeft, which no magazine gun ever has; it asks for `reloading` now, and all seven guns shoot and reload. Spells: the chain hurts 3 of 3, the flight goes 19 to 24 m at 6 m and lands on the feet. Temple: in, noticed, home again, in two worlds. Train: the person walks to it, sits and rides over the edge. Read only: melee's swing_click and swing_walk (numbers only written down), protagonist's direct_first_person and gunrange (camera and drawing).",
+    "proof": "log:docs/gate/logs/frontier-scenes.txt"
+  }
+}

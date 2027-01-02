@@ -257,6 +257,8 @@ public:
     bool openCell(CellPos c) const;
     // Metres of the pawn's route ahead a mount can follow, up to `most`.
     float openWay(Entity pawn, const Mover& mover, float most, bool& ends) const;
+    // How fast somebody at a wheel may go for the people in front of it: 0, it has to stop for them.
+    float roomFor(Entity driver, float speed, float brake);
     bool straightClear(const Rider& r, float x, float y, float toX, float toY) const;
 
     bool tripsOn() const { return saved_.trips; }

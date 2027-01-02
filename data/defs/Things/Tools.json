@@ -14,8 +14,9 @@
       {"shape": "box", "size": [0.06, 0.05, 0.13], "at": [0.66, 0, -0.13], "color": [0.36, 0.35, 0.33]},
       {"shape": "box", "size": [0.035, 0.035, 0.16], "at": [0.66, 0, 0.035], "color": [0.32, 0.31, 0.30]}
     ]},
-    "stats": {"maxHitPoints": 70, "marketValue": 12, "mass": 1.2, "flammability": 0.8, "deteriorationRate": 2},
-    "unverified": ["stats"]
+    "stats": {"maxHitPoints": 70, "marketValue": 30, "mass": 1.2, "flammability": 0.8, "deteriorationRate": 2},
+    "unverified": ["stats"],
+    "ours": ["stats.marketValue: at least what its materials cost"]
   },
   {
     "defName": "Mineaxe_Steel", "parent": "MineaxeBase", "label": "steel mineaxe",
@@ -25,8 +26,9 @@
       {"shape": "box", "size": [0.05, 0.03, 0.14], "at": [0.70, 0, -0.13], "color": [0.85, 0.42, 0.15]},
       {"shape": "box", "size": [0.025, 0.025, 0.18], "at": [0.70, 0, 0.036], "color": [0.42, 0.43, 0.46]}
     ]},
-    "stats": {"maxHitPoints": 120, "marketValue": 60, "mass": 1.6, "flammability": 0.4, "deteriorationRate": 1},
-    "unverified": ["stats"]
+    "stats": {"maxHitPoints": 120, "marketValue": 88, "mass": 1.6, "flammability": 0.4, "deteriorationRate": 1},
+    "unverified": ["stats"],
+    "ours": ["stats.marketValue: at least what its materials cost"]
   },
   {
     "defName": "Mineaxe_Plasteel", "parent": "MineaxeBase", "label": "plasteel mineaxe",
@@ -36,8 +38,9 @@
       {"shape": "box", "size": [0.05, 0.025, 0.14], "at": [0.70, 0, -0.13], "color": [0.62, 0.70, 0.76]},
       {"shape": "box", "size": [0.022, 0.022, 0.18], "at": [0.70, 0, 0.034], "color": [0.62, 0.70, 0.76]}
     ]},
-    "stats": {"maxHitPoints": 200, "marketValue": 220, "mass": 1.0, "flammability": 0.0, "deteriorationRate": 0.5},
-    "unverified": ["stats"]
+    "stats": {"maxHitPoints": 200, "marketValue": 315, "mass": 1.0, "flammability": 0.0, "deteriorationRate": 0.5},
+    "unverified": ["stats"],
+    "ours": ["stats.marketValue: at least what its materials cost"]
   },
   {
     "defName": "Toolkit", "parent": "ItemBase", "label": "toolkit", "source": "ours (sneed 2026-12-06, docs/design/work-tools.md \"The toolkit\")",

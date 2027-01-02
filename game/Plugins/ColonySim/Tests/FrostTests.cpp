@@ -15,6 +15,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Things.h"
 
@@ -56,6 +57,7 @@ struct FrostScene {
 
     explicit FrostScene(uint64_t seed = 7) {
         sim = std::make_unique<Sim>(SimSettings{seed, 128, 0, 0, true}, frostTestDefs());
+        sim->spares().friends = false;  // the people struck here are colonists
         for (int y = 0; y < 128; ++y) {
             for (int x = 0; x < 128; ++x) {
                 sim->plants().remove(CellPos{x, y, 0});
@@ -224,7 +226,7 @@ TEST_CASE("Cone of cold: a breath, then a blast that freezes and doesn't hurt; e
     FROST_REQUIRE(snap.coldBlasts.size() == 1);
     CHECK(snap.coldBlasts[0].strikes.size() > 50);
     CHECK(s.sim->spells().castOf(s.caster) == nullptr);
-    CHECK(s.sim->abilities().state(s.caster)->known.at("ConeOfCold") > 650);
+    CHECK(s.sim->abilities().state(s.caster)->known.at("ConeOfCold") > 550);  // 20 s to wait (AbilityRules.json), less the blast itself
     const int thaws = s.until("thaw", 260);
     CHECK(thaws > 170);
     s.steps(3);

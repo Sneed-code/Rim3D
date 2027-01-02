@@ -377,6 +377,27 @@ void AnimalSystem::startFlee(Entity e, Animal& a, const Kind& kind, float fromX,
     }
 }
 
+float AnimalSystem::frighten(Entity animal, float fromX, float fromY, float most, int steps) {
+    entt::registry& reg = things_.registry();
+    Animal* a = reg.valid(animal) ? reg.try_get<Animal>(animal) : nullptr;
+    const Kind* kind = a != nullptr ? kindOf(animal) : nullptr;
+    if (kind == nullptr || !reg.all_of<Position, Mover>(animal)) {
+        return 0.0f;
+    }
+    wake(animal);
+    Rng rng = fightRngFor(seed_, animal, time_.seconds);
+    const AnimalMode before = a->mode;
+    a->mode = AnimalMode::Idle;
+    startFlee(animal, *a, *kind, fromX, fromY, rng, 1.0f, most);
+    if (a->mode != AnimalMode::Flee) {
+        a->mode = before;
+        return 0.0f;
+    }
+    a->until = time_.seconds + steps;
+    const Position& pos = reg.get<Position>(animal);
+    return std::max(0.5f, std::hypot(static_cast<float>(a->goal.x) + 0.5f - pos.x, static_cast<float>(a->goal.y) + 0.5f - pos.y));
+}
+
 // ---- Each look at an animal in a fight ------------------------------------------------------------
 
 std::vector<AnimalSystem::WildKind> AnimalSystem::wildKinds() const {

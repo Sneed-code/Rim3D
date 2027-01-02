@@ -2,8 +2,10 @@
 import numpy as np,lab as L,ref,solve as Q,body as Y,sys
 S=L.S
 ARM=[([(944,290),(949,322),(952,360),(959,397),(962,412),(957,431),(949,460),(944,501),(935,527),(923,549)],1),([(1023,290),(1022,312),(1018,342),(1016,368),(1009,397),(1007,420),(999,449),(981,490),(968,520),(967,542)],-1)]
+def before(s):
+    import rules_before; L.MR.RACES['before']=rules_before.ORC; return L.MR.shapes(L.H,'before',s)
 def start(k=.35,extra=.9):
-    p=L.base('f'); a=lambda n:L.asset('mh_builds','f_'+n); sh=L.MR.shapes(L.H,'orc','f'); return p+L.muscular('f')*.9+k*a('massive')+extra*(a('muscle_torso')+a('muscle_arms')+a('muscle_legs'))+.4*a('bigboned')+.6*sh['hands']+.4*sh['feet']
+    p=L.base('f'); a=lambda n:L.asset('mh_builds','f_'+n); sh=before('f'); return p+L.muscular('f')*.9+k*a('massive')+extra*(a('muscle_torso')+a('muscle_arms')+a('muscle_legs'))+.4*a('bigboned')+1.15*sh['hands']+.8*sh['feet']
 def cut(v,rP):
     x,y=rP.T
     if v=='front': return ~((abs(x-ref.CF)<113)&(y<577))&(y>300)
@@ -19,4 +21,5 @@ POSE=dict(up=(.075,.01,-.279),low=(.035,-.12,-.24),hand=(-.01,-.06,-1.))
 if __name__=='__main__':
     P=start(); 
     for n,(far,lap) in enumerate([(.09,40),(.07,30),(.06,20),(.05,12),(.04,8),(.03,5),(.03,3)]): P=stage(P,n,far,lap)
-    j=L.joints(P); a,b=j['neck_01'],j['head']; z=P[:,2]; w=np.clip((z-a[2]+.01)/.03,0,1)*np.clip((b[2]+.03-z)/.04,0,1)*(abs(P[:,0])<.12); print('neck',a,b); P[:,0]*=1+.32*w; import wohide,relief; P=relief.body(P,.6); np.save('bodyf.npy',P)
+    j=L.joints(P); a,b=j['neck_01'],j['head']; z=P[:,2]; w=np.clip((z-a[2]+.01)/.03,0,1)*np.clip((b[2]+.03-z)/.04,0,1)*(abs(P[:,0])<.12); print('neck',a,b); P[:,0]*=1+.32*w; np.save('bodyf_plain.npy',P)
+    import flesh; P=flesh.feet(P); P,m=flesh.onbody(P); np.save('flesh_f.npy',m); np.save('bodyf.npy',P)

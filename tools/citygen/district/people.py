@@ -48,7 +48,7 @@ POSES = [("walk", "FM"[i % 2], ("CatwalkWalkForward", "ActionAdventureWalking")[
 
 LIMBS = {}
 for s in "lr":  # the bone whose direction counts, and where it ends
-    LIMBS.update({"upperarm_" + s: "lowerarm_" + s, "lowerarm_" + s: "hand_" + s, "thigh_" + s: "calf_" + s, "calf_" + s: "foot_" + s})
+    LIMBS.update({"clavicle_" + s: "upperarm_" + s, "upperarm_" + s: "lowerarm_" + s, "lowerarm_" + s: "hand_" + s, "thigh_" + s: "calf_" + s, "calf_" + s: "foot_" + s})
 
 
 def clip_deltas(clip, index, folder, rig):

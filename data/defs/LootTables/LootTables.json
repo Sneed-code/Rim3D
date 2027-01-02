@@ -125,7 +125,6 @@
         { "thing": "Neurotrainer", "weight": 1, "count": [1, 1] },
         { "thing": "TechprofSubpersonaCore", "weight": 1, "count": [1, 1] },
         { "thing": "MechSerumHealer", "weight": 1, "count": [1, 1] },
-        { "thing": "MechSerumResurrector", "weight": 0.5, "count": [1, 1] },
         { "thing": "SleeperShard", "weight": 0.3, "count": [1, 1] },
         { "thing": "StarChart", "weight": 1, "count": [1, 1] },
         { "thing": "ResonantSeed", "weight": 0.5, "count": [1, 1] },

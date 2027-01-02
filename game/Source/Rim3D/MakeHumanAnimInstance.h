@@ -290,6 +290,7 @@ enum class EMakeHumanGoalSpace : uint8
 	OtherHand,  // in the other hand's bone space after that hand is solved (a second hand on the same weapon)
 	AnchorFull, // in a bone's whole transform this very pose (turns with it too: a weapon riding a rolling body)
 	Animated,   // the hand's own animated place this pose (Target ignored): with bClearTorso, kept out of the body
+	Shifted,    // the hand's animated place, moved by Target's location: turned as animated, the elbow goes along by half
 };
 
 /** A round-ended tube (cm): a held weapon's shape for the arm solver to keep the arms out of (FMakeHumanHandGoal::Obstacles). */
@@ -411,6 +412,12 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
+	/** Each hand as the animation alone had it, before any goal (component space), and its frame (ArmPose.h HandFrame): what the
+	 *  parry's own rule starts from (WeaponDrawParry.cpp), so it never builds on its own last frame. */
+	FTransform AnimatedHand[2];
+	FVector AnimatedFingers[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	FVector AnimatedPalm[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	bool bAnimated[2] = {false, false};
 	float GripDelta = 0.0f;              // seconds since the last update
 	float ChestTurn = 0.0f;              // degrees the chest turned for the last solve (+ brings the left shoulder forward)
 	float BowAngle = 0.0f;               // degrees the torso bowed from the waist for the last solve (a goal with bBow)
@@ -448,7 +455,7 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
 	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
 	colony::BodyPose Build;
-	// A race whose head is drawn bigger than its art (KinHeadSize in KinArt.h): the head, and how much thicker the neck under it.
+	// A race whose head is drawn bigger than its art (KinHeadSize in KinHead.h): the head, and how much thicker the neck under it.
 	FBoneReference Neck, Head;
 	float HeadSize = 1.0f;
 	float NeckSize = 1.0f;
@@ -769,6 +776,9 @@ public:
 	 *  wins; Alpha 0 lets it go. */
 	void SetPairHand(bool bRight, float Alpha, const FVector& Wrist = FVector::ZeroVector, const FVector& Fingers = FVector::ZeroVector,
 					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector, bool bFlatHand = false);
+	/** The same slot, for a hand that a clip already has nearly where it belongs: moved by `Shift` (world, cm), turned as animated
+	 *  (docs/design/executions.md). Alpha 0 lets it go. */
+	void SetPairShift(bool bRight, float Alpha, const FVector& Shift = FVector::ZeroVector);
 	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
 	void SetHeadTip(float InNod, float InAside)
 	{
@@ -782,6 +792,14 @@ public:
 	/** How the body casts right now (USpellSubsystem, for every ability); an empty pose lets it go. */
 	void SetCastPose(const colony::cast::Pose& InPose) { CastPose = InPose; }
 	colony::cast::Pose CastPose;
+	/** A flurry's last kick (UMartialSubsystem): how high over the ground the left ankle goes, cm of this mesh, and its share, 0 to 1. */
+	void SetKick(float High, float Share)
+	{
+		KickHigh = High;
+		KickShare = Share;
+	}
+	float KickHigh = 0.0f;
+	float KickShare = 0.0f;
 	/** How it hangs in the air while the flight spell holds it up (ULevitateSubsystem), under the casting; an empty pose lets it go. */
 	void SetFloatPose(const colony::cast::FloatPose& InPose) { FloatPose = InPose; }
 	colony::cast::FloatPose FloatPose;
@@ -812,6 +830,9 @@ public:
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;
+	/** The hand as the animation alone had it in the last pose, before the arms' goals (world space), and the way its fingers and
+	 *  palm point; false before a pose. */
+	bool GetAnimatedHand(bool bRight, FTransform& OutWorld, FVector& OutFingers, FVector& OutPalm) const;
 	/** How deep (cm) an arm sank into its own body (torso, head, hips, thighs, breasts, pack) as animated and as drawn
 	 *  after the body-clear fix, the elbow's swing (degrees) and how far the hand was moved (cm); false before a solve. */
 	bool GetBodyClip(bool bRight, float& OutAnimated, float& OutFinal, float& OutSwivel, float& OutPushed) const;

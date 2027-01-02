@@ -9,11 +9,14 @@
 #include "ColonySim/Flung.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Martial.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Levitate.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Surge.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -203,6 +206,8 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::Options:
             abilities_->freeMana = c.x > 0.5f;
             abilities_->noWait = c.y > 0.5f;
+            abilities_->foesCast = c.z > 0.5f;
+            guardAll(c.aimX > 0.5f);
             break;
         case AbilityAction::Grab:
             ok = abilities_->grab(c.pawn, c.key, c.target, why);
@@ -213,6 +218,7 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
         case AbilityAction::Aim:
             spells_->aim(c.pawn, c.aimX, c.aimY, c.aimZ, c.open, c.target);
             abilities_->aim(c.pawn, c.x, c.y, c.z, c.aimX, c.aimY, c.aimZ, c.open, c.target);
+            martial_->aim(c.pawn, c.aimX, c.aimY, c.open);
             break;
         case AbilityAction::Throw:
             abilities_->aim(c.pawn, c.x, c.y, c.z, c.aimX, c.aimY, c.aimZ, c.open, c.target);
@@ -225,7 +231,11 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             abilities_->letGo(c.pawn, "drop");
             break;
         case AbilityAction::Cast:
-            ok = spells_->cast(c.pawn, c.key, c.aimX, c.aimY, c.aimZ, c.open, c.target, why);
+            if (const AbilityDef* a = abilities_->find(c.key); a != nullptr && abilityMartial(a->kind)) {
+                ok = martial_->start(c.pawn, c.key, c.aimX, c.aimY, c.aimZ, c.open, c.target, why);
+            } else {
+                ok = spells_->cast(c.pawn, c.key, c.aimX, c.aimY, c.aimZ, c.open, c.target, why);
+            }
             break;
         case AbilityAction::Release:
             spells_->aim(c.pawn, c.aimX, c.aimY, c.aimZ, c.open, c.target);
@@ -233,6 +243,7 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             break;
         case AbilityAction::PutOut:
             spells_->putOut(c.pawn);
+            martial_->stop(c.pawn);
             break;
         case AbilityAction::EndMove:
             talents_->endMove(c.pawn, c.key);
@@ -245,6 +256,14 @@ void Sim::applyAbilityCommand(const AbilityCommand& c, uint64_t id) {
             break;
         case AbilityAction::Mark:
             ok = spells_->mark(c.pawn, c.target, why);
+            break;
+        case AbilityAction::Spare:
+            if (c.key != "buildings") {
+                spares_->friends = c.open;
+            }
+            if (c.key != "friends") {
+                spares_->built = c.open;
+            }
             break;
         case AbilityAction::Drag:
             abilities_->drag(c.pawn, c.open, c.x, c.y, c.z);
@@ -262,11 +281,17 @@ void Sim::writeAbilities(Snapshot& out) const {
     out.grips.clear();
     out.freeMana = abilities_->freeMana;
     out.noAbilityWait = abilities_->noWait;
+    out.foesCast = abilities_->foesCast;
+    out.everyoneGuards = abilities_->allGuard;
+    out.spareFriends = spares_->friends;
+    out.spareBuilt = spares_->built;
     for (const auto& [pawn, s] : abilities_->states()) {
         AbilityView view;
         view.pawn = pawn;
         view.mana = s.mana;
         view.manaMost = abilities_->rules().manaMost;
+        view.focus = s.focus;
+        view.focusMost = abilities_->rules().focusMost;
         for (const AbilityDef& a : abilities_->abilities()) {
             const auto known = s.known.find(a.defName);
             if (known == s.known.end()) {
@@ -283,7 +308,11 @@ void Sim::writeAbilities(Snapshot& out) const {
             one.cooldownLeft = static_cast<float>(known->second) / kMindSimSteps;
             const auto from = s.cooldownFrom.find(a.defName);
             one.cooldownFrom = from != s.cooldownFrom.end() ? static_cast<float>(from->second) / kMindSimSteps : 0.0f;
-            one.ready = known->second <= 0 && s.mana >= one.mana;
+            one.focus = abilities_->freeMana ? 0.0f : a.focus;
+            one.martial = abilityMartial(a.kind);
+            one.charges = abilities_->chargesLeft(pawn, a);
+            one.chargesMost = a.charges;
+            one.ready = one.charges > 0 && s.mana >= one.mana && s.focus >= one.focus;
             view.known.push_back(std::move(one));
         }
         for (const auto& granted : s.granted) {
@@ -291,6 +320,7 @@ void Sim::writeAbilities(Snapshot& out) const {
         }
         out.abilities.push_back(std::move(view));
     }
+    martial_->write(out.martial);
     for (const FlungBody& b : flung_->bodies()) {
         if (!reg.valid(b.thing)) {
             continue;

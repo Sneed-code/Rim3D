@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -30,7 +31,11 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation };  // all but the first: Spells.h
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt, ColdCone, Knell, Frostbolt, DarkZone, Blink, Twister, ChainLightning, Levitation, Singularity, TimeStop, Shockwave, BlastWave, DragonBreath, Roots, Meteor, PsychicScream, DimensionalDoor, Blizzard, Shadowbolt, FrostNova, Wave,
+                                   Dash, Leap, Whirlwind, SteelWind, Flurry, Guard };  // the first here, the last six in Martial.h, the rest in Spells.h
+// Martial arts: they cost focus instead of mana. The first four need a melee weapon in the hands, a flurry and a guard empty ones.
+inline constexpr bool abilityMartial(AbilityKind kind) { return kind >= AbilityKind::Dash; }
+inline constexpr bool abilityBareHands(AbilityKind kind) { return kind == AbilityKind::Flurry || kind == AbilityKind::Guard; }
 
 // One Abilities def.
 struct AbilityDef {
@@ -41,7 +46,9 @@ struct AbilityDef {
     AbilityKind kind = AbilityKind::Telekinesis;
     int slot = 0;             // its number key on the bar
     float mana = 20.0f;
-    float cooldown = 15.0f;   // real seconds at 1x, from letting go
+    float focus = 0.0f;       // martial arts: focus instead of mana
+    int charges = 1;          // how many times before it has to wait; each use comes back after `cooldown`
+    float cooldown = 10.0f;   // real seconds at 1x, from letting go; without one in the def it is by its mana (AbilityRules)
     float range = 20.0f;      // metres
     float maxKg = 300.0f;
     float lightKg = 75.0f;    // up to this it is held `holdLight` seconds, at maxKg `holdHeavy`, in between by its weight
@@ -92,12 +99,21 @@ struct AbilityState {
     float mana = 0.0f;
     std::map<std::string, int> known;     // ability -> steps of cooldown left
     std::map<std::string, int> cooldownFrom;
+    float focus = 0.0f;                   // saved with the martial arts (Martial.h)
+    std::map<std::string, int> used;      // of an ability with several charges: those gone, saved there too
     std::map<std::string, int> granted;   // developer ticks: "talent:X" -> the rank before, "power:X" -> the attunement before
 };
 
 struct AbilityRules {
     float manaMost = 100.0f;
     float manaPerSecond = 1.0f;  // real seconds at 1x
+    float focusMost = 100.0f;    // Rules/MartialRules
+    float focusPerSecond = 1.5f;
+    float focusPerBlow = 3.0f;   // for every melee blow of theirs that lands
+    // How long an ability waits before its next use when its def names no `cooldown`, real seconds at 1x: by its mana.
+    float dearFrom = 25.0f;  // from this much mana on it is a dear one
+    float waitCheap = 10.0f;
+    float waitDear = 20.0f;
 };
 
 // Where a throw would go, for the aim display and for the throw itself.
@@ -107,6 +123,8 @@ struct ThrowPath {
     };
     std::vector<Point> points;     // a point a step, from where it hangs
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // the launch, metres a second
+    float turn = 0.0f;             // radians it swings round each step...
+    int turns = 0;                 // ...for so many steps
     float speed = 0.0f;
     float hitSpeed = 0.0f;
     bool reaches = true;           // false: out of reach, this is as far as it goes that way
@@ -126,9 +144,12 @@ public:
     AbilitySystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, ThrowSystem& thrown, FlungSystem& flung,
                   const DefDatabase& defs, const GameTime& time);
 
+    // Reads every ability's numbers again: the master menu changed some (AbilityTuning.h).
+    void readNumbers(const TunedDefs& defs);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     const std::vector<AbilityDef>& abilities() const { return abilities_; }
     const AbilityDef* find(const std::string& defName) const;
+    const AbilityDef* find(DefId def) const;
     const AbilityRules& rules() const { return rules_; }
 
     // What a person knows.
@@ -137,6 +158,7 @@ public:
     const AbilityState* state(Entity pawn) const;
     bool knows(Entity pawn, const std::string& ability) const;
     bool grant(Entity pawn, const std::string& ability, std::string& why);
+    void teach(Entity pawn, const std::string& ability);  // the same for anybody: an enemy who casts
     void take(Entity pawn, const std::string& ability);
 
     // What every ability shares: whether they can start it now (else why not), its cost, the wait after it, and keeping their
@@ -144,8 +166,11 @@ public:
     bool ready(Entity pawn, const AbilityDef& ability, std::string& why) const;
     void pay(Entity pawn, const AbilityDef& ability);
     void giveBack(Entity pawn, const AbilityDef& ability);
+    int chargesLeft(Entity pawn, const AbilityDef& ability) const;
+    void addFocus(Entity pawn, float amount);
     void rest(Entity pawn, const AbilityDef& ability);
-    bool composed(Entity pawn, float breakBlow, float& health) const;
+    // `evenStunned`: roots round their legs don't keep them from it.
+    bool composed(Entity pawn, float breakBlow, float& health, bool evenStunned = false) const;
     float hitPoints(Entity pawn) const;
     // One thing at a time: whether they are in the middle of something else of the mind (SpellSystem).
     void setBusy(std::function<bool(Entity)> hook) { busy_ = std::move(hook); }
@@ -153,6 +178,8 @@ public:
     // Developer: nothing costs mana, nothing has to wait.
     bool freeMana = false;
     bool noWait = false;
+    bool foesCast = false;  // every enemy with hands knows the spells fighters cast by themselves (FighterSpells.cpp)
+    bool allGuard = false;  // every person who fights knows how to guard (the developer menu)
 
     // ---- Telekinesis ----
     const std::vector<MindGrip>& grips() const { return grips_; }
@@ -189,6 +216,8 @@ public:
         std::vector<MindGrip> grips;
         bool freeMana = false;
         bool noWait = false;
+        bool foesCast = false;
+        bool allGuard = false;
     };
     Saved save() const;
     void restore(const Saved& saved);

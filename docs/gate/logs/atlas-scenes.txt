@@ -1,0 +1,13 @@
+commit 8d3ee967dce703053932add606a954865fb02872
+Sim half of the quests test's telephone chapter, against this pack's own library, played again 2027-01-01 after more's fixes came in.
+
+--- quests_call.cpp
+world 0 chapter 1 steps 3
+chapter 2 steps 1
+after 10: chapter 4 scene 'TheChip' items 1
+2.5 s later: chapter 4 scene 'TheChip' items 1
+world 1 chapter 1 steps 3
+chapter 2 steps 1
+after 10: chapter 4 scene 'TheChip' items 1
+2.5 s later: chapter 4 scene 'TheChip' items 1
+exit 0

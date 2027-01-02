@@ -1,0 +1,27 @@
+[
+ {
+  "defName": "CityLifeRules",
+  "source": "ours (docs/design/city-rooms.md, garrison.md); RimWorld has no city",
+  "workers": 44,
+  "nearM": 110,
+  "farM": 170,
+  "hideM": 35,
+  "guards": [
+   {"kind": "ConcordJanissaryTrooper", "count": 10},
+   {"kind": "ConcordCityGuard", "count": 10},
+   {"kind": "ConcordJanissaryGunner", "count": 4},
+   {"kind": "ConcordJanissaryBreaker", "count": 3}
+  ],
+  "watches": 3,
+  "patrolWait": 240,
+  "alarmM": 75,
+  "streetM": 45,
+  "leashM": 55,
+  "quietSeconds": 900,
+  "trespassSeconds": 600,
+  "trespassGoodwill": -4,
+  "recruitHours": 24,
+  "ours": ["workers", "nearM", "farM", "hideM", "guards", "watches", "patrolWait", "alarmM", "streetM", "leashM", "quietSeconds", "trespassSeconds", "trespassGoodwill", "recruitHours"],
+  "notes": "workers: the city's people who work or live in the open rooms, on top of CityRules people. A city has more rooms than people, so somebody farther than farM from the player's people takes a place in a room within nearM of them, never nearer than hideM. guards: three watches of eight hours; the posts of dressGarrison come first, whoever is left goes on patrol. Seconds are game seconds, 30 to a real one."
+ }
+]

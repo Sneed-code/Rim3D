@@ -1,6 +1,6 @@
 """The pieces of faction towns (docs/design/faction-towns.md), as game models.
 
-  python3 tools/towns/kit.py <out folder> <sheets folder> [name or prefix ...]
+  python3 tools/towns/kit.py <out folder> <sheets folder> [name or prefix ...] [--names]
 
 Writes <out>/<Name>/<Name>.glb: TR_* for clan villages, PR_* for pirate dens, LR_* for the Party Line, CR_* for the Concord (laid by TownDress.cpp by
 the names in data/defs/Rules/TownStyles.json) and TW_*, the things that stand about (data/defs/Things/FactionTowns.json).
@@ -572,7 +572,10 @@ def main():
     import sky  # noqa: F401
     import sky_inside  # noqa: F401
     import feast  # noqa: F401
-    want = ARGS[2:]
+    import stairs  # noqa: F401
+    want = [w for w in ARGS[2:] if w != "--names"]
+    if "--names" in ARGS:  # a few pieces more for a kit that is finished: its own pieces carry the pictures
+        B.CARRIED.update(METRES)
     for name, f in MADE.items():
         if not want or any(name.startswith(w) for w in want):
             f()

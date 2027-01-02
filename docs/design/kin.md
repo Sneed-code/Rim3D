@@ -42,7 +42,7 @@ the outline of ears and tail are left.
 ## The head's size
 
 sneed 2026-12-26: the snake and lizard heads looked too small for their shoulders, mostly the snake's. A real reptile's skull is low, so on a person's
-body it was about half as tall as a person's head. One rule, women and men alike (`KinHeadSize`, `KinNeckSize` in `KinArt.h`):
+body it was about half as tall as a person's head. One rule, women and men alike (`KinHeadSize`, `KinNeckSize` in `KinHead.h`):
 
 | Kin | Head | Neck, across only |
 |---|---|---|

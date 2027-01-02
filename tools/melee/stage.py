@@ -8,6 +8,7 @@ from paths import REPO, WORK
 import cast
 from body import BONES, PAR
 from pose import MAP, CHILD, between, frame, I
+import shoulders
 
 FPS = 60
 N = len(BONES)
@@ -69,22 +70,32 @@ class Body:
         s.k = H[I["pelvis"]][2] / H0[RN["Hips"]][2]
         s.leg = [np.linalg.norm(H[I[f"thigh_{d}"]] - H[I[f"calf_{d}"]]) + np.linalg.norm(H[I[f"calf_{d}"]] - H[I[f"foot_{d}"]]) for d in "lr"]
 
+    def has(s, n): return n in s.clips or any(os.path.exists(f"{WORK}/clips/{m}.npz") for m in (n, n.replace("InPlace", "")))
+
     def clip(s, n):
         """Turns relative to the parent, frames x bones, and the hips' path (metres on this body)."""
         if n not in s.clips:
             f = f"{WORK}/clips/{n}.npz"; z = np.load(f if os.path.exists(f) else f.replace("InPlace", "")); names = {str(x): i for i, x in enumerate(z["names"])}; R = z["R"].astype("f8"); D = np.empty((len(R), N, 3, 3))
             for i in range(N):
                 D[:, i] = R[:, names[str(RIG["names"][s.src[i]])]] @ RIG["R0"][s.src[i]].T @ s.A[i] if s.src[i] >= 0 else (np.eye(3) if PAR[i] < 0 else D[:, PAR[i]])
+            hips = z["P"][:, names["Hips"]].astype("f8") * s.k
+            for f in range(len(D)): D[f] = shoulders.ease(s.b["head"], D[f], s.stand(D[f], hips[f]))[0]
             L = D.copy()
             for i in range(N):
                 if PAR[i] >= 0: L[:, i] = np.swapaxes(D[:, PAR[i]], 1, 2) @ D[:, i]
-            s.clips[n] = (mats_to_quats(L), z["P"][:, names["Hips"]].astype("f8") * s.k)
+            s.clips[n] = (mats_to_quats(L), hips)
         return s.clips[n]
 
     def at(s, n, t, loop=False):
         q, h = s.clip(n); f = t * 30; last = len(q) - 1
         f = f % last if loop else max(0, min(last, f)); i = int(f); j = min(i + 1, last); u = f - i
         return mix(q[i], q[j], u), h[i] * (1 - u) + h[j] * u
+
+    def stand(s, D, hip):
+        """The joints of a body whose bones are turned so in the world."""
+        X = np.empty((N, 3)); H = s.b["head"]; ip = I["pelvis"]
+        for n in range(N): p = PAR[n]; X[n] = hip if n == ip else (hip * [1, 1, 0] if p < 0 else X[p] + D[p] @ (H[n] - H[p]))
+        return X
 
     def fk(s, q, hip):
         L = quat_mats(q); D = np.empty((N, 3, 3)); X = np.empty((N, 3)); H = s.b["head"]; ip = I["pelvis"]
@@ -158,12 +169,13 @@ class Fighter:
         name, t, rate, upper = row[4], row[5], row[6], row[7]
         if before and before[4] == name and before[5] <= t: t = before[5] + (t - before[5]) * u
         c = s.table.get(name); top = s.m[-1] if s.m else None
+        if c is not None and not s.b.has(take(c)): c = None  # a clip that only Unreal has (the ragdoll get-ups)
         if c is None:
             if s.cur is not None and top:
                 attack = s.cur["kind"] == "Attack"; top.to = 0; hurt = any(k in s.cur["defName"] for k in ("Flinch", "Stagger")); top.rate = 1 / (SETTLE if attack else REACT if hurt else OUT); top.play = 0 if attack else top.play
             s.cur = None
         else:
-            new = s.cur is not c or t < s.time - .02 or top.upper != bool(upper)
+            new = s.cur is not c or (t < s.time - .02 and not c.get("loop")) or top.upper != bool(upper)
             if new:
                 blend = IN
                 live = [m for m in s.m if m.w > 0]
@@ -178,7 +190,8 @@ class Fighter:
             if m is not top or c is None: m.t += dt * m.play
         s.m = [m for m in s.m if m.w > 0 or m.to > 0]; s.time = t; s.T += dt
         # The slots' pose: full-body montages over the stance, then the upper body's.
-        q, h = s.b.at(s.idle, s.T, True); h0 = s.b.clip(s.idle)[1][0]; h = h - h0 * [1, 1, 0]
+        q, h = s.b.at(s.idle, .07 - .07 * np.cos(2.2 * s.T) if s.idle == IDLE["fist"] else s.T, True)  # (the fists' clip is a block that ends leaning far back: only its first, upright moment is a stance)
+        h0 = s.b.clip(s.idle)[1][0]; h = h - h0 * [1, 1, 0]
         legs = 0.
         for up in (False, True):
             L = [m for m in s.m if m.upper == up]; W = sum(m.w for m in L)
@@ -194,13 +207,18 @@ class Fighter:
         at = np.array(row[:2]) if before is None else np.array(before[:2]) * (1 - u) + np.array(row[:2]) * u
         w = np.array(row[2:4]) if before is None else np.array(before[2:4]) * (1 - u) + np.array(row[2:4]) * u
         # The sim's x east, y south; here y north. A clip faces -y.
-        yaw = s.turned(np.arctan2(-w[1], w[0]) + np.pi / 2, dt); ca, sa = np.cos(yaw), np.sin(yaw); R = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]])
-        D = R @ D; X = X @ R.T + [at[0], -at[1], 0]
+        yaw = s.turned(np.arctan2(-w[1], w[0]) + np.pi / 2, dt)
+        if len(row) > 13 and row[13] is not None:  # a whirl: as far round as the sim has it (UMartialSubsystem::GetWhirlYaw)
+            a = row[13] if before is None or before[13] is None else before[13] * (1 - u) + row[13] * u; yaw = s.yaw = s.drawn = -a + np.pi / 2
+        up = 0. if len(row) < 13 else row[12] if before is None else before[12] * (1 - u) + row[12] * u  # through the air
+        ca, sa = np.cos(yaw), np.sin(yaw); R = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]])
+        D = R @ D; X = X @ R.T + [at[0], -at[1], up]
         info = dict(name=name, t=t, raw=X[[I["foot_l"], I["foot_r"]]].copy(), low=[X[I[f"foot_{d}"]][2] for d in "lr"], ball=[X[I[f"ball_{d}"]][2] for d in "lr"], phase=row[9])
         if s.on:
             kind = s.cur["defName"] if s.cur else ""
             want = legs > 0 and not any(k in kind for k in ("Roll", "Knock", "GetUp")) if s.cur else (s.left > 0)
             s.left = .6 if s.cur and legs > 0 else max(0, s.left - dt)
+            want = want and up < .02 and not (len(row) > 13 and row[13] is not None)
             if want or s.active:
                 p = [X[I[f"{b}_{d}"]] for b in ("foot", "ball", "thigh", "calf") for d in "lr"]
                 A, drop, s.active, held, steps, K = s.feet(p, s.b.leg, s.b.flat, sum(s.b.leg) / 2, dt, want, s.last if not s.active else None)
@@ -231,12 +249,14 @@ class Fighter:
             f, b = I[f"foot_{d}"], I[f"ball_{d}"]; X[b] = X[f] + D[f] @ (H[b] - H[f])
 
 
-def run(path, who=("man", "tallman"), feet=True, table=None):
+def run(path, who=("man", "tallman", "giant", "bigman", "man", "tallman"), feet=True, table=None):
     j = json.load(open(path)); rows = j["steps"]; table = table or clips(); F = [Fighter(Body2(n), w, table, feet) for n, w in zip(who, j["weapons"])]
     per = FPS // 30
     for i in range(1, len(rows)):
         for a in range(per):
-            for k, f in enumerate(F): f.frame(rows[i][k], rows[i - 1][k], (a + 1) / per, 1 / FPS)
+            for k, f in enumerate(F):
+                if len(rows[i - 1][k]) > 23 and rows[i - 1][k][23] and f.out: f.out.append(f.out[-1])  # stands still for a blow (docs/design/hitstop.md)
+                else: f.frame(rows[i][k], rows[i - 1][k], (a + 1) / per, 1 / FPS)
     return j, F
 
 

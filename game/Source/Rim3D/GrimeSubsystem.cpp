@@ -1,5 +1,6 @@
 #include "GrimeSubsystem.h"
 
+#include "BlizzardSubsystem.h"
 #include "BloodSubsystem.h"
 #include "FrameCost.h"
 #include "PawnActor.h"
@@ -39,6 +40,8 @@ namespace
 	const FLinearColor GrimeDirtColor(0.11f, 0.085f, 0.06f);
 	// Char and soot on a burnt body (live-fire.md): near-black, a touch warm.
 	const FLinearColor GrimeCharColor(0.012f, 0.010f, 0.008f);
+	// Rime on fur and feathers, which wear it as they wear dirt.
+	const FLinearColor GrimeRimeColor(0.62f, 0.68f, 0.74f);
 	constexpr float GrimeCharRise = 0.17f;   // per second on fire
 	constexpr float GrimeCharFade = 0.0017f; // per second after
 	constexpr float GrimeCharCover = 0.85f;  // how much of the body full char covers
@@ -84,7 +87,7 @@ namespace
 	}
 
 	/** Hands the overlay's numbers to such a mesh's own materials; null: clean. `Body`: whose rest pose the spots are measured in. */
-	void GrimeGiveOwn(UMeshComponent& Mesh, UMaterialInstanceDynamic* From, const USkeletalMeshComponent* Body)
+	void GrimeGiveOwn(UMeshComponent& Mesh, UMaterialInstanceDynamic* From, const USkeletalMeshComponent* Body, float Rime = 0.0f)
 	{
 		// A part with a skeleton of its own (wings) has a rest pose of its own: the spots go into it through the bone it hangs on, and
 		// no mud climbs it from the feet.
@@ -129,6 +132,16 @@ namespace
 					From->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value);
 				}
 				Own->SetVectorParameterValue(Name, Value);
+			}
+			if (Rime > 0.0f)
+			{
+				// White over whatever dirt it wears, the more the whiter.
+				float Dirt = 0.0f;
+				FLinearColor Color = GrimeDirtColor;
+				From->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("DirtBody")), Dirt);
+				From->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("DirtColor")), Color);
+				Own->SetScalarParameterValue(TEXT("DirtBody"), FMath::Max(Dirt, 0.85f * Rime));
+				Own->SetVectorParameterValue(TEXT("DirtColor"), FMath::Lerp(Color, GrimeRimeColor, FMath::Clamp(Rime * 4.0f, 0.0f, 1.0f)));
 			}
 			for (int32 Spot = 0; From && Spot < 8; ++Spot)
 			{
@@ -262,6 +275,7 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 	BloodyWeapons = 0;
 	BloodyClothes = 0;
 	const UBloodSubsystem* BloodDraw = GetWorld()->GetSubsystem<UBloodSubsystem>();
+	const UBlizzardSubsystem* Blizzards = GetWorld()->GetSubsystem<UBlizzardSubsystem>();
 	const USkinBlood* SkinBlood = BloodDraw ? BloodDraw->GetSkinBlood() : nullptr;
 	for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : PawnDraw->GetPawns())
 	{
@@ -289,7 +303,9 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 		{
 			CharLevels.Remove(Pair.Key);
 		}
-		const bool bBody = View->dirtLegs > GrimeShowLevel || View->dirtBody > GrimeShowLevel || View->blood > GrimeShowLevel || SpotCount > 0 || Char > GrimeShowLevel;
+		// A blizzard's rime lies over all of it (M_GrimeOverlay has both, so that no dirt or blood goes when the frost comes).
+		const float Rime = Blizzards ? Blizzards->GetRime(Actor->GetThing()) : 0.0f;
+		const bool bBody = View->dirtLegs > GrimeShowLevel || View->dirtBody > GrimeShowLevel || View->blood > GrimeShowLevel || SpotCount > 0 || Char > GrimeShowLevel || Rime > 0.0f;
 		const bool bWeapon = View->weaponBlood > GrimeShowLevel;
 		FPawnGrime* Grime = Pawns.Find(Pair.Key);
 		if (!bNear || (!bBody && !bWeapon))
@@ -340,6 +356,7 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 			Material->SetScalarParameterValue(TEXT("BloodWet"), Wet);
 			Material->SetScalarParameterValue(TEXT("LocalMinZ"), Grime->LocalMinZ);
 			Material->SetScalarParameterValue(TEXT("LocalHeight"), Grime->LocalHeight);
+			Material->SetScalarParameterValue(TEXT("Rime"), Rime);
 			Material->SetVectorParameterValue(TEXT("BloodColor"), BloodColor);
 			// Soot over dirt: the colour goes to charcoal as the char outweighs the dirt.
 			Material->SetVectorParameterValue(TEXT("DirtColor"), FMath::Lerp(GrimeDirtColor, GrimeCharColor, CharBody / FMath::Max(CharBody + DirtBody, 0.001f)));
@@ -371,7 +388,7 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 				UMaterialInstanceDynamic* Wanted = Cloth && Mesh.Get() != Body ? Cloth : Material;
 				if (Mesh.IsValid() && GrimeWearsOwn(*Mesh))
 				{
-					GrimeGiveOwn(*Mesh, Wanted, Body);
+					GrimeGiveOwn(*Mesh, Wanted, Body, Rime);
 				}
 				else if (Mesh.IsValid() && Mesh->GetOverlayMaterial() != Wanted)
 				{

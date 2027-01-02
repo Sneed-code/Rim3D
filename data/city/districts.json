@@ -1,31 +1,229 @@
 {
  "about": "What each district of Thalassa builds (docs/design/city-estates.md). A scene names its character; a character gives each plot type a building or an open ground, and the rows that close the streets between. Finishes: 0-7 patched plaster, 8 ivory, 9 white, 10 ash grey, 11 sand, 12 sea green (materials.py FINISHES).",
+ "sense": {
+  "about": "What makes a street believable (docs/design/city-sense.md). mixes and wear are assets/condition.json (a test holds them together). districts: how well each is kept, and the families of wall finishes its streets draw. raw: finishes nobody ever painted, the poor's more often than the rich's. glass: the panes of every facade piece as x0, z0, x1, z1, y (tools/citygen/district/openings.py). boxes: measured sizes of borrowed pieces.",
+  "mixes": {"street": [60, 30, 8, 2], "palace": [94, 6, 0, 0], "temple": [88, 11, 1, 0], "market": [62, 31, 6, 1], "dock": [38, 42, 17, 3], "slum": [28, 42, 24, 6], "indoor": [74, 22, 4, 0], "ruin": [0, 8, 42, 50], "clinic": [96, 4, 0, 0], "outpost": [40, 40, 17, 3]},
+  "wear": [[0.0, 0.04], [0.18, 0.34], [0.52, 0.72], [0.88, 1.0]],
+  "raw": [1, 2, 6],
+  "districts": {
+   "harbourside": {"mix": "street", "families": [[3, 0, 5, 1], [6, 5, 3, 1], [4, 3, 7, 2], [1, 7, 0, 3], [2, 5, 12, 0]]},
+   "stacks": {"mix": "slum", "families": [[2, 6, 1, 4], [6, 5, 2, 1], [4, 6, 7, 2], [10, 6, 2, 1]]},
+   "lanterns": {"mix": "street", "families": [[8, 10, 9], [10, 2, 11], [10, 6, 2], [11, 8, 10]]},
+   "crown_centre": {"mix": "street", "families": [[8, 9, 11], [8, 10, 9], [9, 11, 10], [11, 8, 10]]},
+   "palatine": {"mix": "palace", "families": [[8, 9, 10], [9, 8, 11]]},
+   "highgarden": {"mix": "temple", "families": [[9, 8, 10], [8, 9, 11]]},
+   "furnace": {"mix": "dock", "families": [[4, 6, 1], [1, 6, 2], [2, 4, 1]]},
+   "docks": {"mix": "dock", "families": [[4, 6, 1], [1, 6, 2], [2, 4, 1]]},
+   "drowned_coast": {"mix": "ruin", "families": [[6, 2, 1], [1, 6, 4], [2, 6, 5]]},
+   "greenbelt": {"mix": "outpost", "families": [[0, 3, 1], [3, 1, 2]]}
+  },
+  "glass": {
+   "CC_ArcadeLobby": [[-2.85, 0.15, -1.4, 4.81, 3.08], [1.4, 0.15, 2.85, 4.81, 3.08]],
+   "CC_FaceFin0": [[-2.88, 1.09, -1.62, 3.91, 0.23], [-1.38, 1.09, -0.12, 3.91, 0.23], [0.12, 1.09, 1.38, 3.91, 0.23], [1.62, 1.09, 2.88, 3.91, 0.23], [-2.88, 5.09, -1.62, 7.91, 0.23], [-1.38, 5.09, -0.12, 7.91, 0.23], [0.12, 5.09, 1.38, 7.91, 0.23], [1.62, 5.09, 2.88, 7.91, 0.23], [-2.88, 9.09, -1.62, 11.91, 0.23], [-1.38, 9.09, -0.12, 11.91, 0.23], [0.12, 9.09, 1.38, 11.91, 0.23], [1.62, 9.09, 2.88, 11.91, 0.23]],
+   "CC_FaceFin1": [[-2.88, 1.09, -1.12, 3.91, 0.23], [-0.88, 1.09, 0.88, 3.91, 0.23], [1.12, 1.09, 2.88, 3.91, 0.23], [-2.88, 5.09, -1.12, 7.91, 0.23], [-0.88, 5.09, 0.88, 7.91, 0.23], [1.12, 5.09, 2.88, 7.91, 0.23], [-2.88, 9.09, -1.12, 11.91, 0.23], [-0.88, 9.09, 0.88, 11.91, 0.23], [1.12, 9.09, 2.88, 11.91, 0.23]],
+   "CC_FaceFin2": [[-1.38, 1.09, -0.12, 3.91, 0.23], [0.12, 1.09, 1.38, 3.91, 0.23], [1.62, 1.09, 2.88, 3.91, 0.23], [-2.88, 5.09, -1.62, 7.91, 0.23], [-1.38, 5.09, -0.12, 7.91, 0.23], [0.12, 5.09, 1.38, 7.91, 0.23], [-2.88, 9.09, -1.62, 11.91, 0.23], [-1.38, 9.09, -0.12, 11.91, 0.23], [1.62, 9.09, 2.88, 11.91, 0.23]],
+   "CC_FaceGrid0": [[-1.97, 0.45, -0.27, 3.45, 1.27], [0.27, 0.45, 2.73, 3.45, 1.27], [-2.73, 4.45, -0.27, 7.45, 1.27], [0.27, 4.45, 2.73, 7.45, 1.27], [-2.73, 8.45, -0.27, 11.45, 1.27], [0.23, 9.37, 2.77, 11.85, -0.05]],
+   "CC_FaceGrid1": [[-2.77, 1.37, -0.23, 3.85, -0.05], [0.27, 0.45, 2.73, 3.45, 1.27], [-2.73, 4.45, -0.27, 7.45, 1.27], [0.27, 4.45, 2.73, 7.45, 1.27], [-1.97, 8.45, -0.27, 11.45, 1.27], [0.27, 8.45, 2.73, 11.45, 1.27]],
+   "CC_FaceGrid2": [[-2.77, 1.37, -0.23, 3.85, -0.05], [0.23, 1.37, 2.77, 3.85, -0.05], [-1.97, 4.45, -0.27, 7.45, 1.27], [0.27, 4.45, 2.73, 7.45, 1.27], [-2.73, 8.45, -0.27, 11.45, 1.27], [0.23, 9.37, 2.77, 11.85, -0.05]],
+   "CC_FaceShaft0": [[-0.46, 0.75, 0.46, 1.5, 0.09], [-0.46, 2.35, 0.46, 3.65, 0.09], [-0.46, 4.75, 0.46, 5.5, 0.09], [-0.46, 6.35, 0.46, 7.65, 0.09], [-0.46, 8.75, 0.46, 9.5, 0.09], [-0.46, 10.35, 0.46, 11.65, 0.09]],
+   "CC_FaceTray0": [[-2.75, 0.08, -1.0, 3.35, 1.15], [-0.8, 0.08, 0.9, 3.35, 1.15], [1.1, 0.08, 2.75, 3.35, 1.15], [-2.75, 4.08, -1.0, 7.35, 1.15], [-0.8, 4.08, 0.9, 7.35, 1.15], [1.1, 4.08, 2.75, 7.35, 1.15], [-2.75, 8.08, -1.0, 11.35, 1.15], [-0.8, 8.08, 0.9, 11.35, 1.15], [1.1, 8.08, 2.75, 11.35, 1.15]],
+   "CC_FaceTray1": [[-2.75, 0.08, -1.0, 3.35, 1.15], [-0.8, 0.08, 0.9, 3.35, 1.15], [1.1, 0.08, 2.75, 3.35, 1.15], [-2.75, 4.08, -1.0, 7.35, 1.15], [-0.8, 4.08, 0.9, 7.35, 1.15], [1.1, 4.08, 2.75, 7.35, 1.15], [-2.75, 8.08, -1.0, 11.35, 1.15], [-0.8, 8.08, 0.9, 11.35, 1.15], [1.1, 8.08, 2.75, 11.35, 1.15]],
+   "CC_FaceTray2": [[-2.75, 0.08, -1.0, 3.35, 1.15], [-0.8, 0.08, 0.9, 3.35, 1.15], [1.1, 0.08, 2.75, 3.35, 1.15], [-2.75, 4.08, -1.0, 7.35, 1.15], [-0.8, 4.08, 0.9, 7.35, 1.15], [1.1, 4.08, 2.75, 7.35, 1.15], [-2.75, 8.08, -1.0, 11.35, 1.15], [-0.8, 8.08, 0.9, 11.35, 1.15], [1.1, 8.08, 2.75, 11.35, 1.15]],
+   "DX_DoorWall3": [[-1.06, 0.04, -0.24, 2.16, 0.14], [0.35, 0.95, 1.15, 2.15, 0.13]],
+   "DX_Infill0": [[-1.5, 0.0, 1.5, 2.8, 0.0]],
+   "DX_Infill1": [[-1.5, 0.0, 1.5, 2.8, 0.0]],
+   "DX_Infill2": [[-1.17, 0.97, 0.37, 2.15, 0.15]],
+   "DX_Infill3": [[-1.5, 0.0, 1.5, 2.8, 0.0]],
+   "DX_Infill4": [[-1.5, 0.0, 1.5, 2.8, 0.0]],
+   "DX_LoggiaA3": [[-1.01, 0.04, -0.19, 2.11, 1.4], [0.3, 0.9, 1.15, 2.1, 1.4]],
+   "DX_LoggiaB3": [[-0.97, 0.05, 0.97, 2.25, 1.4]],
+   "DX_Louvre3": [[-1.3, 0.3, 1.3, 2.55, 0.0]],
+   "DX_WindowA3": [[-1.1, 1.0, 1.1, 2.25, 0.13]],
+   "DX_WindowB3": [[-1.07, 0.88, -0.37, 2.2, 0.13], [0.37, 0.88, 1.07, 2.2, 0.13]],
+   "DX_WindowS": [[-0.47, 1.05, 0.47, 2.19, 0.0]],
+   "DX_WindowS1": [[-0.47, 1.05, 0.75, 2.19, -0.42]],
+   "DX_WindowS2": [[-0.47, 1.05, 0.47, 2.19, 0.0]],
+   "FU_FaceBrick0": [[-1.7, 2.0, 1.7, 5.3, 0.22], [-1.7, 6.6, 1.7, 10.2, 0.22]],
+   "FU_FaceBrick1": [[-1.7, 6.6, 1.7, 10.2, 0.22]],
+   "FU_FaceShed0": [[-2.83, 5.19, 2.83, 7.25, -0.08]],
+   "FU_FaceShed1": [[-2.83, 7.39, 2.83, 9.25, -0.08]],
+   "FU_FaceShed2": [[-2.83, 5.19, 2.83, 7.25, 0.08]],
+   "HG_FaceBay": [[-1.61, 0.85, -1.15, 3.25, -0.55], [-0.99, 0.85, 0.99, 3.25, -0.62], [1.15, 0.85, 1.61, 3.25, -0.55]],
+   "HG_FaceLoggia": [[-2.25, 0.15, -0.75, 2.95, 2.39], [0.75, 0.15, 2.25, 2.95, 2.39]],
+   "HG_FaceVeranda": [[-2.25, 0.15, -0.75, 2.95, 2.39], [0.75, 0.15, 2.25, 2.95, 2.39]],
+   "HG_FaceWall": [[-0.5, 1.05, 0.5, 2.85, 0.11]],
+   "PA_FaceCloth": [[-2.65, 0.55, -1.35, 6.15, 0.88], [-0.65, 0.55, 0.65, 6.15, 0.88], [1.35, 0.55, 2.65, 6.15, 0.88], [-2.65, 7.35, -1.35, 11.35, 0.88], [-0.65, 7.35, 0.65, 11.35, 0.88], [1.35, 7.35, 2.65, 11.35, 0.88]],
+   "PA_FaceHall0": [[-2.65, 0.55, -1.35, 6.15, 0.88], [-0.65, 0.55, 0.65, 6.15, 0.88], [1.35, 0.55, 2.65, 6.15, 0.88], [-2.65, 7.35, -1.35, 11.35, 0.88], [-0.65, 7.35, 0.65, 11.35, 0.88], [1.35, 7.35, 2.65, 11.35, 0.88]],
+   "PA_FaceHall1": [[-2.65, 0.55, -0.35, 6.15, 0.88], [0.35, 0.55, 2.65, 6.15, 0.88], [-2.65, 7.35, -0.35, 11.35, 0.88], [0.35, 7.35, 2.65, 11.35, 0.88]],
+   "PA_UnderGlass": [[-2.65, 0.55, -0.35, 4.65, 2.63], [0.35, 0.55, 2.65, 4.65, 2.63]],
+   "PA_UnderHall": [[-2.65, 0.55, -0.35, 4.65, 2.63], [0.35, 0.55, 2.65, 4.65, 2.63]],
+   "SR_Window_A": [[-0.31, 0.99, 0.19, 2.16, -0.05]],
+   "SR_Window_B": [[-0.32, 0.95, 0.32, 1.25, -0.08], [-0.32, 1.43, 0.32, 1.88, -0.08]],
+   "ST_FaceDeck0": [[-0.58, 1.0, 0.45, 2.25, 1.71], [-0.58, 5.0, 0.45, 6.25, 1.71], [-0.58, 9.0, 0.45, 10.25, 1.71]],
+   "ST_FaceDeck1": [[-0.58, 1.0, 0.45, 2.25, 1.71], [-0.58, 5.0, 0.45, 6.25, 1.71], [-0.58, 9.0, 0.45, 10.25, 1.71]],
+   "ST_FaceHome0": [[-2.52, 1.01, -1.34, 3.33, -0.34], [0.54, 1.01, 2.46, 3.33, -0.17], [-2.46, 5.01, -0.54, 7.33, -0.6], [1.29, 5.01, 2.52, 7.33, -0.34], [0.48, 9.01, 1.66, 11.33, -0.34]],
+   "ST_FaceHome1": [[-2.46, 1.01, -0.54, 3.33, -0.34], [1.29, 1.01, 2.52, 3.33, -0.89], [-2.52, 5.01, -1.34, 7.33, -0.89], [0.54, 5.01, 2.46, 7.33, -0.34], [-2.46, 9.01, -0.54, 11.33, -0.6], [0.54, 9.01, 2.46, 11.33, -0.17]],
+   "ST_FaceHome2": [[-2.46, 1.01, -0.54, 3.33, -0.17], [1.29, 1.01, 2.52, 3.33, -0.17], [-1.71, 5.01, -0.48, 7.33, -0.6], [-2.52, 9.01, -1.34, 11.33, -0.34], [0.54, 9.01, 2.46, 11.33, -0.34]],
+   "ST_FaceHome3": [[-2.46, 1.01, -0.54, 3.33, -0.17], [0.48, 1.01, 1.66, 3.33, -0.6], [-2.46, 5.01, -0.54, 7.33, -0.17], [0.48, 5.01, 1.66, 7.33, -0.34], [-2.46, 9.01, -0.54, 11.33, -0.34], [1.29, 9.01, 2.52, 11.33, -0.34]]
+  },
+  "boxes": {
+   "Barrel_01": [-0.28, -0.28, 0.0, 0.28, 0.28, 0.88],
+   "CT_X_Deck": [-4.0, -12.0, -2.09, 4.0, 12.0, 1.3],
+   "CT_X_Gantry": [-0.88, -11.94, 0.0, 0.92, 11.94, 8.21],
+   "CT_X_Joint": [-4.0, -12.0, -2.37, 4.0, 12.0, 1.6],
+   "CT_X_Pier": [-2.97, -1.48, 0.0, 2.97, 1.45, 10.0],
+   "CT_X_Ramp": [-4.0, -6.0, -1.29, 4.0, 6.0, 1.54],
+   "DX_Heap_bananas": [-0.2, -0.19, 0.0, 0.15, 0.14, 0.17],
+   "DX_Heap_food_apple_01": [-0.2, -0.19, -0.02, 0.18, 0.18, 0.24],
+   "DX_Heap_food_avocado_01": [-0.18, -0.19, -0.02, 0.17, 0.18, 0.28],
+   "DX_Heap_food_kiwi_01": [-0.19, -0.19, -0.01, 0.2, 0.14, 0.22],
+   "DX_Heap_food_lime_01": [-0.19, -0.2, -0.01, 0.19, 0.15, 0.2],
+   "DX_Heap_food_lychee_01": [-0.21, -0.19, -0.01, 0.19, 0.17, 0.13],
+   "DX_Heap_food_pomegranate_01": [-0.19, -0.2, -0.03, 0.23, 0.14, 0.29],
+   "DX_Heap_lemon": [-0.19, -0.19, -0.02, 0.22, 0.16, 0.24],
+   "DX_Heap_sweet_potato": [-0.19, -0.19, -0.02, 0.14, 0.18, 0.25],
+   "DX_Heap_yellow_onion": [-0.19, -0.19, -0.02, 0.18, 0.2, 0.22],
+   "IS_Emblem": [-1.01, -0.16, -1.46, 1.01, 0.0, 1.22],
+   "IS_EmblemCloth": [-1.01, -0.05, -1.46, 1.01, -0.0, 1.22],
+   "IS_Medal": [-1.72, -0.16, -1.72, 1.72, 0.0, 1.72],
+   "Lantern_01": [-0.06, -0.05, 0.0, 0.06, 0.05, 0.29],
+   "SR_AC_A": [-0.41, -0.41, -0.63, 0.5, 0.0, 0.75],
+   "SR_AC_B": [-0.36, -0.37, -0.63, 0.45, 0.0, 0.69],
+   "SR_Aerial": [-0.54, -0.69, 0.0, 0.77, 0.3, 2.7],
+   "SR_BagPile": [-0.6, -0.5, 0.0, 0.6, 0.5, 0.71],
+   "SR_Balcony_A": [-0.5, -0.93, -0.15, 0.5, 0.0, 1.16],
+   "SR_Balcony_B": [-0.5, -0.94, -0.15, 0.5, 0.0, 2.4],
+   "SR_CableDrop": [-0.34, -0.15, -3.0, 0.34, 0.0, 0.0],
+   "SR_CableRun": [-0.5, -0.1, -0.25, 0.5, 0.0, 0.08],
+   "SR_Crates": [-0.3, -0.21, 0.0, 0.3, 0.21, 1.04],
+   "SR_Downpipe": [-0.08, -0.16, 0.0, 0.08, 0.0, 3.0],
+   "SR_GasCage": [-0.5, -0.25, 0.0, 0.5, 0.25, 1.3],
+   "SR_Grille_A": [-0.46, -0.16, -0.01, 0.46, 0.0, 1.36],
+   "SR_Grille_B": [-0.46, -0.4, -0.01, 0.46, 0.0, 1.36],
+   "SR_MeterBank": [-0.45, -0.31, -0.0, 0.45, 0.0, 1.62],
+   "SR_PipeRun": [-0.5, -0.23, -0.12, 0.5, 0.0, 0.12],
+   "SR_PotGroup": [-0.5, -0.3, 0.0, 0.5, 0.3, 1.13],
+   "SR_RoofHut": [-1.15, -1.65, 0.0, 1.15, 1.65, 2.73],
+   "SR_Scooter": [-0.9, -0.35, 0.0, 0.9, 0.35, 1.26],
+   "SR_Sill_A": [-0.45, -0.21, -0.52, 0.45, 0.0, 0.0],
+   "SR_Sill_B": [-0.44, -0.27, -0.55, 0.44, 0.0, 0.11],
+   "SR_SlabEdge_A": [-0.5, -0.3, -0.2, 0.5, 0.0, 0.0],
+   "SR_Wall_A": [-0.5, -0.16, 0.0, 0.5, 0.12, 3.0],
+   "SR_Wall_B": [-0.5, -0.16, 0.0, 0.5, 0.12, 3.0],
+   "SR_Wall_C": [-0.5, -0.22, 0.0, 0.5, 0.12, 3.0],
+   "SR_WaterTank": [-0.8, -1.0, 0.0, 1.03, 0.8, 3.22],
+   "SR_Window_A": [-0.5, -0.16, 0.0, 0.5, 0.12, 3.0],
+   "SR_Window_B": [-0.5, -0.16, 0.0, 0.5, 0.12, 3.0],
+   "SR_Window_C": [-0.5, -0.16, 0.0, 0.5, 0.12, 3.0],
+   "TC_Bent": [-2.5, -6.0, 0.0, 2.5, 6.0, 11.0],
+   "TC_Crosshead": [-2.0, -9.0, -0.0, 2.0, 9.0, 3.0],
+   "TC_Stockpot": [-0.28, -0.28, 0.0, 0.28, 0.28, 0.48],
+   "UR_Bags": [-0.41, -0.32, 0.0, 0.41, 0.32, 0.58],
+   "UR_Crates": [-0.33, -0.27, 0.0, 0.33, 0.27, 0.81],
+   "UR_Palm": [-1.6, -0.52, 0.0, 1.6, 0.52, 1.06],
+   "UR_Plant": [-1.4, -0.8, 0.0, 1.4, 0.8, 1.42],
+   "UR_Tank": [-1.0, -1.0, 0.0, 1.0, 1.0, 2.55],
+   "UR_Weed": [-0.8, -0.22, 0.0, 0.8, 0.22, 1.55],
+   "anthurium_botany_01": [-0.45, -0.57, 0.0, 0.45, 0.57, 0.5],
+   "brass_pan_01": [-0.1, -0.22, 0.0, 0.1, 0.22, 0.05],
+   "brass_pot_01": [-0.15, -0.15, 0.0, 0.15, 0.15, 0.29],
+   "brass_pot_02": [-0.18, -0.15, 0.0, 0.18, 0.15, 0.11],
+   "calathea_orbifolia_01": [-0.3, -0.26, 0.0, 0.3, 0.26, 0.42],
+   "cardboard_box_01": [-0.19, -0.26, 0.0, 0.19, 0.26, 0.34],
+   "ceramic_vase_02": [-0.11, -0.11, 0.0, 0.11, 0.11, 0.31],
+   "covered_car": [-0.89, -2.19, 0.0, 0.89, 2.19, 1.41],
+   "exterior_aircon_unit": [-0.4, -0.19, 0.0, 0.4, 0.19, 0.93],
+   "fern_02": [-0.49, -0.45, 0.0, 0.49, 0.45, 0.43],
+   "industrial_pastic_container": [-0.23, -0.32, 0.0, 0.23, 0.32, 0.42],
+   "jug_01": [-0.14, -0.08, 0.0, 0.14, 0.08, 0.21],
+   "pachira_aquatica_01": [-0.53, -0.5, 0.0, 0.53, 0.5, 1.65],
+   "planter_pot_clay": [-0.13, -0.13, 0.0, 0.13, 0.13, 0.22],
+   "plastic_crate_01": [-0.15, -0.2, 0.0, 0.15, 0.2, 0.26],
+   "plastic_crate_02": [-0.25, -0.2, 0.0, 0.25, 0.2, 0.25],
+   "plastic_crate_03": [-0.24, -0.13, -0.0, 0.24, 0.13, 0.27],
+   "plastic_jerrycan": [-0.13, -0.17, 0.0, 0.13, 0.17, 0.32],
+   "plastic_monobloc_chair_01": [-0.32, -0.31, 0.0, 0.32, 0.31, 0.88],
+   "pot_enamel_01": [-0.13, -0.09, 0.0, 0.13, 0.09, 0.18],
+   "potted_plant_01": [-0.29, -0.32, 0.0, 0.29, 0.32, 1.35],
+   "potted_plant_02": [-0.35, -0.33, 0.0, 0.35, 0.33, 0.84],
+   "potted_plant_04": [-0.08, -0.09, 0.0, 0.08, 0.09, 0.27],
+   "power_box_01": [-0.23, -0.2, 0.0, 0.23, 0.2, 0.5],
+   "propane_tank": [-0.17, -0.17, 0.0, 0.17, 0.17, 0.55],
+   "small_lpg_tank": [-0.21, -0.2, 0.0, 0.21, 0.2, 0.64],
+   "tea_set_01": [-0.46, -0.24, 0.0, 0.46, 0.24, 0.16],
+   "trashbag": [-0.26, -0.23, 0.0, 0.26, 0.23, 0.57],
+   "utility_box_01": [-0.26, -0.22, 0.0, 0.26, 0.22, 1.12],
+   "water_manhole_cover": [-0.35, -0.35, 0.0, 0.35, 0.35, 0.07],
+   "wicker_basket_01": [-0.19, -0.15, 0.0, 0.19, 0.15, 0.12],
+   "wicker_basket_02": [-0.17, -0.13, 0.0, 0.17, 0.13, 0.2],
+   "wine_bottles_01": [-0.34, -0.04, 0.0, 0.34, 0.04, 0.33],
+   "wooden_barrels_01": [-0.37, -0.37, 0.0, 0.37, 0.37, 0.92],
+   "wooden_bowl_01": [-0.16, -0.15, 0.0, 0.16, 0.15, 0.09],
+   "wooden_bowl_02": [-0.07, -0.06, 0.0, 0.07, 0.06, 0.07],
+   "wooden_bucket_01": [-0.18, -0.17, 0.0, 0.18, 0.17, 0.55],
+   "wooden_crate_01": [-0.41, -0.2, 0.0, 0.41, 0.2, 0.35],
+   "wooden_crate_02": [-0.26, -0.58, 0.0, 0.26, 0.58, 0.46],
+   "wooden_stool_01": [-0.21, -0.22, 0.0, 0.21, 0.22, 0.44],
+   "wooden_stool_02": [-0.13, -0.09, 0.0, 0.13, 0.09, 0.18]
+  }
+ },
  "looks": {"CC": {"square": [0, 1, 2, 3, 0, 2], "round": [4, 5], "roundChance": 0.3}, "PA": {"square": [6, 0]}, "HG": {"square": [7, 3], "round": [4, 5], "roundChance": 0.4}},
  "rooms": {
-  "about": "Rooms one can go into (docs/design/city-rooms.md). fronts: which closed bays have an open twin, how thick it is and where its door is. trades: what stands inside. districts: how many of each, nearest the square first.",
-  "reach": 220, "apart": 14,
+  "about": "Rooms one can go into (docs/design/city-rooms.md). fronts: which closed bays have an open twin, how thick it is, where its door is and what may be behind it. trades: what stands inside. uses: who has something to do at a piece, where and when. districts: how many of each; shops nearest the square first, homes, offices and workshops all over.",
+  "reach": 300,
+  "apart": 12,
   "fronts": {
-   "lane": {"open": "DX_ShopFront", "style": "old", "wide": 3, "back": 0.25, "high": 3.2, "doorX": 0, "halfDoor": 1.2, "of": ["DX_ShopOpen0", "DX_ShopOpen1", "DX_ShopOpen2", "DX_ShopOpen3", "DX_Shutter3"]},
-   "arcade": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeShop0", "CC_ArcadeShop1", "CC_ArcadeCafe"]},
-   "stacks": {"open": "ST_UnderOpen", "style": "old", "wide": 6, "back": 0.52, "high": 3.7, "doorX": -1.35, "halfDoor": 1.2, "of": ["ST_UnderShop", "ST_UnderCook", "ST_UnderMend", "ST_UnderFruit"]},
-   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"]},
-   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"]}
+   "lane": {"open": "DX_ShopFront", "style": "old", "wide": 3, "back": 0.25, "high": 3.2, "doorX": 0, "halfDoor": 1.2, "of": ["DX_ShopOpen0", "DX_ShopOpen1", "DX_ShopOpen2", "DX_ShopOpen3", "DX_Shutter3"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "arcade": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeShop0", "CC_ArcadeShop1", "CC_ArcadeCafe"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office"]},
+   "stacks": {"open": "ST_UnderOpen", "style": "old", "wide": 6, "back": 0.52, "high": 3.7, "doorX": -1.35, "halfDoor": 1.2, "of": ["ST_UnderShop", "ST_UnderCook", "ST_UnderMend", "ST_UnderFruit"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office", "villa"]},
+   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "lobby": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeLobby", "CC_ArcadeWall"], "for": ["office"]},
+   "hall": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderDoor"], "for": ["office", "villa"]},
+   "door": {"open": "DX_EntryOpen", "style": "old", "wide": 3, "back": 0.25, "high": 3.0, "doorX": -0.2, "halfDoor": 0.66, "for": ["home"], "of": ["DX_Entry3"]},
+   "stackhome": {"open": "ST_UnderHome", "style": "old", "wide": 6, "back": 0.52, "high": 3.3, "doorX": -1.4, "halfDoor": 0.6, "for": ["home", "office"], "of": ["ST_UnderDoor"]},
+   "villa": {"open": "HG_VerandaOpen", "style": "fine", "wide": 6, "back": 2.52, "high": 3.8, "doorX": 1.5, "halfDoor": 0.7, "for": ["villa", "office"], "of": ["HG_FaceVeranda"]},
+   "brick": {"open": "FU_BrickOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 0, "halfDoor": 1.3, "for": ["workshop", "office", "cookshop"], "of": ["FU_FaceBrick0"]},
+   "cottage": {"open": "GB_HouseOpen", "style": "old", "whole": true, "wide": 6.5, "deep": 5.1, "back": -2.6, "high": 2.35, "doorX": -1.6, "halfDoor": 0.44, "porch": 1.6, "for": ["hut"], "of": ["GB_House"]},
+   "barn": {"open": "GB_BarnOpen", "style": "old", "whole": true, "wide": 15.4, "deep": 9.6, "back": -4.8, "high": 4.2, "doorX": -2.0, "halfDoor": 1.7, "for": ["barn"], "of": ["GB_Barn"]},
+   "stilt": {"open": "DC_StiltOpen", "style": "old", "whole": true, "wide": 6.3, "deep": 4.9, "back": -2.5, "high": 2.35, "doorX": -1.55, "halfDoor": 0.44, "porch": 1.6, "gang": "DC_Gang", "walks": ["DC_Walk0", "DC_Walk1"], "for": ["hut"], "of": ["DC_Stilt0", "DC_Stilt1", "DC_Stilt2"]}
   },
   "trades": {
-   "bar": {"wide": 5.2, "deep": 5.4, "back": ["RM_GoodsBar"], "side": {"RM_GoodsBench": 3, "": 1}, "counter": ["RM_CounterBar", "RM_CounterBar"], "counterOut": 1.65, "middle": {"RM_TableRound": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignBar"},
-   "cookshop": {"wide": 5.2, "deep": 5.2, "back": ["RM_GoodsCook"], "side": {"RM_GoodsCrates": 1, "RM_GoodsBench": 1, "": 1}, "counter": ["RM_CounterCook", "RM_CounterCook"], "counterOut": 1.7, "middle": {"RM_TableLong": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignCook"},
+   "bar": {"wide": 5.2, "deep": 5.4, "back": ["RM_GoodsBar"], "side": {"RM_GoodsBench": 3, "": 1}, "counter": ["RM_CounterBar", "RM_CounterBar"], "counterOut": 1.65, "middle": {"RM_TableRound": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignBar", "from": 11, "to": 3},
+   "cookshop": {"wide": 5.2, "deep": 5.2, "back": ["RM_GoodsCook"], "side": {"RM_GoodsCrates": 1, "RM_GoodsBench": 1, "": 1}, "counter": ["RM_CounterCook", "RM_CounterCook"], "counterOut": 1.7, "middle": {"RM_TableLong": 5, "": 1}, "step": 2.8, "guests": ["sit"], "staff": 1, "sign": "RM_SignCook", "from": 6, "to": 23},
    "shop": {"wide": 2.8, "deep": 4.4, "back": {"RM_GoodsShelf0": 1, "RM_GoodsShelf1": 1, "RM_GoodsShelf2": 1}, "side": {"RM_GoodsShelf0": 2, "RM_GoodsShelf1": 2, "RM_GoodsShelf2": 2, "RM_GoodsCrates": 2}, "counter": ["RM_CounterShop"], "counterOut": 1.55, "middle": ["RM_TableShow"], "step": 2.6, "guests": ["stand", "browse"], "staff": 1, "sign": "RM_SignShop"},
    "clinic": {"wide": 5.2, "deep": 6.2, "back": ["RM_GoodsClinic"], "side": {"RM_GoodsClinic": 1, "RM_GoodsBench": 2}, "counter": ["RM_CounterClinic"], "counterOut": 1.7, "middle": ["RM_TableCouch"], "step": 3.4, "guests": ["stand"], "staff": 1, "sign": "RM_SignClinic"},
-   "tailor": {"wide": 2.8, "deep": 4.4, "back": ["RM_GoodsCloth"], "side": ["RM_GoodsCloth"], "counter": ["RM_CounterTailor"], "counterOut": 1.6, "middle": ["RM_TableDummy"], "step": 2.6, "guests": ["stand"], "staff": 1, "sign": "RM_SignTailor"}
+   "tailor": {"wide": 2.8, "deep": 4.4, "back": ["RM_GoodsCloth"], "side": ["RM_GoodsCloth"], "counter": ["RM_CounterTailor"], "counterOut": 1.6, "middle": ["RM_TableDummy"], "step": 2.6, "guests": ["stand"], "staff": 1, "sign": "RM_SignTailor"},
+   "home": {"wide": 2.7, "deep": 7.5, "spread": true, "innerDoor": false, "back": {"RM_HomeSettee": 2, "RM_HomeParlour": 1}, "side": {"RM_HomeKitchen": 3, "RM_HomeParlour": 2, "RM_HomeWardrobe": 1}, "middle": ["RM_TableHome"], "step": 3.4, "sign": "RM_SignHome", "sideRow": ["RM_HomeKitchen", "RM_HomeParlour"], "behind": {"deep": 3.0, "backRow": ["RM_HomeBed"], "back": {"RM_HomeBed": 1, "RM_HomeWardrobe": 1}, "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 2}, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}}, "floor": "RM_Floor_boards", "walls": ["RM_Wall_home0", "RM_Wall_home1", "RM_Wall_home2"], "watts": 150, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}},
+   "villa": {"wide": 5.2, "deep": 7.5, "spread": true, "innerDoor": false, "back": {"RM_HomeSettee": 2, "RM_HomeParlour": 1}, "side": {"RM_HomeKitchen": 1, "RM_HomeParlour": 2, "RM_HomeConsole": 3, "": 3}, "middle": {"RM_TableHome": 1, "RM_TableLounge": 2}, "step": 3.4, "sign": "RM_SignHome", "sideRow": ["RM_HomeKitchen", "RM_HomeConsole"], "behind": {"deep": 3.2, "backRow": ["RM_HomeBedFine"], "back": ["RM_HomeParlour"], "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 2}, "hang": {"RM_HangArt0": 1, "RM_HangArt1": 1, "RM_HangArt2": 1, "RM_HangArt3": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}}, "floor": "RM_Floor_parquet", "walls": ["RM_Wall_villa0", "RM_Wall_villa1", "RM_Wall_villa2"], "part": "RM_Part_villa", "watts": 400, "hang": {"RM_HangArt0": 1, "RM_HangArt1": 1, "RM_HangArt2": 1, "RM_HangArt3": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}},
+   "hut": {"wide": 5, "deep": 4.5, "spread": true, "innerDoor": false, "backRow": ["RM_HomeKitchen", "RM_HomeBed"], "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 1}, "middle": ["RM_TableHome"], "step": 3.4, "sign": "RM_SignHome", "watts": 130, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}},
+   "office": {"wide": 5.2, "deep": 7.0, "spread": true, "from": 8, "to": 18, "backRow": ["RM_OfficeBoard"], "back": {"RM_OfficeFiles": 2, "RM_OfficeBoard": 1}, "side": {"RM_OfficeFiles": 3, "RM_GoodsBench": 1, "RM_OfficeBoard": 1, "": 1}, "middle": ["RM_OfficeDesk"], "step": 2.9, "guests": [], "sign": "RM_SignOffice", "floor": "RM_Floor_boards", "watts": 300, "hang": {"RM_HangOffice": 2, "RM_HangArt1": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1}},
+   "workshop": {"wide": 5.2, "deep": 6.6, "spread": true, "from": 7, "to": 19, "backRow": ["RM_WorkMachine"], "back": {"RM_WorkBench": 2, "RM_WorkRack": 1}, "side": {"RM_WorkBench": 2, "RM_WorkRack": 2, "": 1}, "middle": ["RM_WorkTable"], "step": 3.4, "guests": [], "sign": "RM_SignWork", "floor": "RM_Floor_shed", "walls": ["RM_Wall_shed"], "watts": 240, "hang": {"RM_HangTools": 1}},
+   "barn": {"wide": 12, "deep": 8, "spread": true, "from": 6, "to": 18, "innerDoor": false, "backRow": ["RM_WorkBench", "RM_WorkRack", "RM_WorkMachine"], "back": {"RM_WorkRack": 1, "RM_GoodsCrates": 2}, "middle": {"RM_WorkTable": 2, "": 1}, "step": 4.6, "guests": [], "watts": 220}
   },
   "districts": {
-   "harbourside": {"shop": 5, "cookshop": 3, "bar": 3, "clinic": 1, "tailor": 1},
-   "crown_centre": {"shop": 3, "bar": 2, "tailor": 2, "cookshop": 1, "clinic": 1},
-   "stacks": {"shop": 4, "cookshop": 3, "bar": 2, "clinic": 1, "tailor": 1},
-   "palatine": {"tailor": 1, "clinic": 1, "bar": 1, "shop": 1},
-   "highgarden": {"shop": 2, "tailor": 1, "cookshop": 1, "bar": 1, "clinic": 1},
-   "furnace": {"cookshop": 2, "bar": 1, "shop": 1, "clinic": 1},
-   "docks": {"bar": 2, "cookshop": 2, "shop": 2, "clinic": 1}
+   "harbourside": {"home": 18, "shop": 10, "cookshop": 5, "bar": 4, "workshop": 4, "tailor": 2, "clinic": 1},
+   "crown_centre": {"office": 14, "shop": 7, "bar": 3, "tailor": 4, "cookshop": 3, "clinic": 1},
+   "stacks": {"home": 14, "shop": 7, "cookshop": 5, "workshop": 4, "bar": 3, "clinic": 1, "tailor": 1},
+   "palatine": {"villa": 10, "office": 9, "tailor": 2, "bar": 2, "shop": 2, "clinic": 1},
+   "highgarden": {"villa": 12, "shop": 3, "office": 2, "tailor": 1, "cookshop": 1, "bar": 1, "clinic": 1},
+   "furnace": {"workshop": 12, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1},
+   "docks": {"workshop": 7, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1},
+   "drowned_coast": {"hut": 12},
+   "greenbelt": {"hut": 12, "barn": 5}
+  },
+  "spread": 360,
+  "uses": {
+   "RM_HomeBed": [{"x": -0.02, "y": -0.5, "yaw": 90, "seat": 0.48, "who": "home", "act": "Sleep", "from": 22, "to": 6}],
+   "RM_HomeBedFine": [{"x": -0.42, "y": -1.08, "yaw": 0, "seat": 0.57, "who": "home", "act": "Sleep", "from": 22, "to": 6}, {"x": 0.42, "y": -1.08, "yaw": 0, "seat": 0.57, "who": "home", "act": "Sleep", "from": 22, "to": 6}],
+   "RM_HomeKitchen": [{"x": -1.0, "y": -0.85, "yaw": 180, "who": "home", "act": "Lay", "from": 17, "to": 18}],
+   "RM_TableHome": [{"x": -0.98, "y": 0, "yaw": 90, "seat": 0.46, "who": "home", "act": "Sup", "from": 18, "to": 20}, {"x": 0.98, "y": 0, "yaw": -90, "seat": 0.46, "who": "home", "act": "Sup", "from": 18, "to": 20}],
+      "RM_TableLounge": [{"x": -0.95, "y": 0, "yaw": 90, "seat": 0.46, "who": "home", "act": "Sit", "from": 14, "to": 16}],
+   "RM_HomeSettee": [{"x": -0.3, "y": -0.5, "yaw": 0, "seat": 0.46, "who": "home", "act": "Sit", "from": 20, "to": 22}],
+   "RM_OfficeDesk": [{"x": 0, "y": 0.82, "yaw": 0, "seat": 0.47, "who": "work", "act": "Type"}],
+   "RM_WorkBench": [{"x": -0.2, "y": -0.88, "yaw": 180, "who": "work", "act": "Fix"}],
+   "RM_WorkTable": [{"x": -0.2, "y": -0.86, "yaw": 180, "who": "work", "act": "Fix"}],
+   "RM_WorkMachine": [{"x": -0.5, "y": -0.95, "yaw": 180, "who": "work", "act": "Turn"}]
   }
  },
  "plainShore": [
@@ -57,7 +255,8 @@
   {"old": ["CC_TreeGrate"], "by": "CC_TreeGrate", "with": "RD_Tree_Guard", "withShare": 0.4, "withZ": 0.05},
   {"old": ["SR_AC_A"], "by": "RD_AC_Unit_Wall", "y": -0.2},
   {"old": ["trashbag", "UR_Bags", "SR_BagPile"], "by": "RD_Trash_Bags"},
-  {"old": ["power_box_01", "utility_box_01"], "by": "RD_Cabinet_Utility"}
+  {"old": ["power_box_01", "utility_box_01"], "by": "RD_Cabinet_Utility"},
+  {"old": ["SR_Scooter"], "any": {"NC_Scooter_A": 3, "NC_Scooter_B": 1.6, "NC_Scooter_C": 1.8, "NC_Scooter_D": 1.4}}
  ],
  "furniture": [
   {"what": ["RD_BusShelter"], "every": [110, 190], "at": 1.4, "room": 2.4, "lit": true, "light": "tube", "lightZ": 2.3, "kelvin": 3400, "watts": 30, "narrowest": 11, "people": ["stand", "chat"], "notIn": ["crown_centre", "highgarden"]},
@@ -65,7 +264,7 @@
   {"what": ["RD_Hydrant"], "every": [45, 75], "at": 0.55, "room": 0.4},
   {"what": ["RD_Bench_Steel"], "every": [34, 70], "at": 1.3, "room": 1.2, "in": ["harbourside", "stacks", "crown_centre", "docks"]},
   {"what": ["RD_Bench_Concrete"], "every": [30, 60], "at": 1.3, "room": 1.2, "in": ["palatine", "highgarden", "furnace"]},
-  {"what": ["RD_Bin_Street"], "every": [32, 60], "at": 0.65, "room": 0.4},
+  {"what": {"RD_Bin_Street": 2, "NC_StreetBin_B": 1}, "every": [32, 60], "at": 0.65, "room": 0.4},
   {"what": ["RD_Bin_Recycle"], "every": [80, 150], "at": 0.75, "room": 0.9, "notIn": ["harbourside", "docks", "furnace"]},
   {"what": ["RD_Mailbox"], "every": [120, 220], "at": 0.65, "room": 0.4, "turn": 180},
   {"what": ["RD_Vending_Box"], "every": [70, 130], "at": 0.65, "room": 0.4, "turn": 180, "in": ["harbourside", "stacks", "crown_centre", "docks"]},
@@ -82,7 +281,81 @@
   {"what": ["RD_Trash_Bags"], "every": [22, 50], "from": "wall", "at": 0.65, "room": 0.7, "in": ["harbourside", "stacks", "furnace", "docks"]},
   {"what": ["RD_Litter_Scatter"], "every": [18, 60], "at": 1.0, "room": 0.3, "spin": true, "in": ["harbourside", "stacks", "furnace", "docks"]}
  ],
+ "mainSigns": {"about": "Signs of the tower centre's kit on the main streets of the older districts whose scene has `mainSigns` (city-layers.md).", "streets": ["Boulevard"], "fade": 90, "side": 0.35, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.12, "low": 3.3, "high": 3.6, "out": 0.02}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.28, "low": 4.0, "high": 5.6, "out": 0.05, "edge": true}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_04", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.12, "low": 8.2, "high": 11.5, "out": 0.05, "edge": true}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.12, "low": 3.9, "high": 4.2, "out": 0.05}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 6.6, "high": 7.2, "out": 0.05, "light": "sign", "watts": 25}]},
  "characters": {
+  "lanterns": {
+   "plots": {"CorpSlab": "nc_corp_slab", "CorpTaper": "nc_corp_taper", "CorpRound": "nc_corp_round", "CorpChamfer": "nc_corp_chamfer", "CorpBrace": "nc_corp_brace", "MegaZiggurat": "nc_mega_ziggurat", "MegaHead": "nc_mega_head", "MegaRibs": "nc_mega_ribs", "CorpMid": "nc_mid_corp", "CorpStep": "nc_mid_step", "GlassTower": "nc_glass", "PadTower": "nc_pad", "BlockTower": "nc_block", "SignTower": "nc_sign", "Podium": "nc_podium", "GlassMid": "nc_mid_glass", "BlockMid": "nc_mid_block", "Court": "ground:nc_court", "Yard": "ground:nc_yard", "Garden": "ground:plaza", "Office": "guild_office", "HighRise": "home_tower", "Megablock": "megablock", "Tenement": "tenement"},
+   "rows": {"stack_row_homes": 2, "stack_row_decks": 2, "core_row_homes": 2},
+   "rowLeast": 5,
+   "rowMost": 9,
+   "rowDeep": 12,
+   "pavement": 5.0,
+   "alleyChance": 0.1,
+   "street": "list",
+   "road": "ASPHALT",
+   "traffic": 0.8,
+   "folk": 1.7,
+   "bridge": {"NC_BridgeTube": 3, "NC_BridgeTruss": 2, "NC_BridgeOpen": 1},
+   "cars": {"NC_Car_Cab": 3, "NC_Car_Wedge": 2, "NC_Car_Kei": 3, "NC_Car_Old": 3, "NC_Car_Patrol": 1, "NC_Car_Lorry": 2},
+   "trees": ["SM_FlameTree_grown_0", "SM_SeaHibiscus_grown_0"],
+   "things": [
+    {"what": ["NC_StreetLamp"], "every": 24, "at": 0.6, "room": 0.5, "narrowest": 8, "lit": true, "light": "lamp", "lightZ": 7.6, "lightOut": 1.4, "watts": 150},
+    {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": [9, 24], "at": 1.6, "room": 1.7, "turn": 180, "narrowest": 8, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"], "share": 0.7},
+    {"what": {"NC_StreetStall_Noodle": 2, "NC_StreetStall_Grill": 2, "NC_StreetStall_Parts": 2, "NC_StreetArcade": 1}, "every": [9, 26], "at": 2.6, "room": 1.7, "turn": 180, "widest": 7.9, "reach": 1.35, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"], "share": 0.6},
+    {"what": {"NC_StreetPile_00": 1, "NC_StreetPile_01": 1.5, "NC_StreetPile_02": 1, "NC_StreetPile_03": 1, "NC_StreetPile_04": 1, "NC_StreetPile_05": 1, "NC_StreetBins": 1.5}, "every": [6, 20], "at": 4.2, "room": 1.35, "widest": 7.9, "reach": 1.35, "share": 0.7},
+    {"what": {"NC_StreetSeats": 3, "NC_StreetSteam": 1, "NC_StreetBooth": 0.7}, "every": [12, 34], "at": 2.6, "room": 1.5, "widest": 7.9, "reach": 1.35, "people": ["sit"]},
+    {"what": ["SR_Scooter"], "every": [3, 13], "at": 1.0, "room": 0.5, "turn": 84, "widest": 7.9, "reach": 1.35},
+    {"what": ["NC_StreetPile_00", "NC_StreetPile_01", "NC_StreetPile_02", "NC_StreetPile_03", "NC_StreetPile_04", "NC_StreetPile_05"], "every": [12, 34], "from": "wall", "at": 0.05, "room": 1.35, "share": 0.75},
+    {"what": ["NC_StreetVend_A", "NC_StreetVend_B", "NC_StreetVend_C"], "every": [10, 26], "from": "wall", "at": 0.7, "room": 0.7, "lit": true, "share": 0.8},
+    {"what": {"NC_StreetBins": 3, "NC_StreetSteam": 2, "NC_StreetBooth": 1, "NC_StreetSeats": 2}, "every": [14, 36], "at": 1.3, "room": 1.4, "narrowest": 8},
+    {"what": ["SR_Scooter"], "every": [4, 14], "at": 0.9, "room": 0.5, "turn": 84, "narrowest": 8},
+    {"what": {"SM_FlameTree_grown_0": 1, "SM_CoconutPalm_grown_1": 1}, "every": [20, 40], "at": 0.9, "room": 0.8, "spin": true, "size": [0.6, 0.9], "narrowest": 8}
+   ],
+   "raised": {
+    "slabs": {"NC_DeckSlab_A": 5, "NC_DeckSlab_B": 3, "NC_DeckSlab_Light": 1.5, "NC_DeckSlab_Tree": 1, "NC_DeckSlab_Hatch": 0.25},
+    "rails": {"NC_DeckEdge": 3, "NC_DeckEdge_Planter": 1},
+    "corner": "NC_DeckEdge_Corner",
+    "columns": ["NC_DeckColumn", "NC_DeckColumn_Y"], "hung": ["NC_SignSoft_00", "NC_SignSoft_01", "NC_SignSoft_02", "NC_SignSoft_03"], "hungShare": 0.12,
+    "folk": 2.4,
+    "rim": [
+     {"what": ["NC_StreetPillar"], "at": 0.9, "room": 0.6, "share": 0.35, "lit": true, "light": "tube", "lightZ": 3.0, "watts": 60},
+     {"what": ["CC_Bench"], "at": 0.8, "room": 1.0, "share": 0.3, "people": ["sit"]},
+     {"what": ["NC_DeckDrain"], "at": 1.95, "room": 0.24, "along": 2.9, "flat": true}
+    ],
+    "fill": [
+     {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts"], "every": 14, "room": 1.8, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 110, "people": ["vendor"]},
+     {"what": {"NC_DeckMarket_A": 1.6, "NC_DeckMarket_B": 1.6, "NC_DeckKiosk": 1, "NC_DeckBusker": 0.7}, "every": 15, "room": 2.4, "share": 0.75, "lit": true, "light": "bulb", "lightZ": 2.4, "watts": 130, "people": ["browse", "chat"]},
+     {"what": {"NC_DeckParasols": 1}, "every": 21, "room": 2.7, "share": 0.7, "lit": true, "light": "bulb", "lightZ": 2.3, "watts": 100, "people": ["sit"]},
+     {"what": {"NC_DeckGrove": 1}, "every": 24, "room": 2.1, "share": 0.7, "lit": true, "tree": 0.74},
+     {"what": {"NC_DeckArt": 0.6, "NC_DeckBasin": 1.2, "NC_DeckShrine": 0.8}, "every": 23, "room": 2.6, "share": 0.75, "lit": true},
+     {"what": {"NC_DeckPavilion": 1, "NC_Screen_Pillar": 1.5, "NC_Screen_Projector": 0.35}, "every": 26, "room": 3.1, "share": 0.6, "lit": true},
+     {"what": {"NC_StreetSeats": 3, "NC_StreetArcade": 1, "NC_Screen_Street": 2}, "every": 12, "room": 1.6, "share": 0.6, "people": ["sit"]},
+     {"what": {"NC_StreetLamp": 1}, "every": 15, "room": 0.5, "share": 0.9, "lit": true, "light": "lamp", "lightZ": 7.4, "watts": 170},
+     {"what": {"NC_DeckBench_A": 1.4, "NC_DeckBench_B": 1}, "by": ["NC_DeckSlab_Tree", "NC_DeckGrove", "NC_DeckBasin", "NC_DeckArt"], "at": 4.1, "room": 2.1, "turn": 180, "share": 0.7, "lit": true, "people": ["sit"]},
+     {"what": {"NC_DeckMend_A": 1}, "by": ["NC_DeckSlab_Tree", "NC_DeckGrove"], "at": 3.7, "room": 1.5, "share": 0.5, "flat": true},
+     {"what": {"NC_DeckMend_C": 1}, "by": ["NC_StreetStall", "NC_DeckKiosk", "NC_DeckMarket"], "at": 4.0, "room": 1.5, "share": 0.3, "flat": true},
+     {"what": {"NC_DeckStack": 1}, "by": ["NC_StreetStall", "NC_DeckMarket"], "at": 3.9, "room": 1.35, "share": 0.4},
+     {"what": {"NC_DeckVents": 1}, "every": 25, "room": 1.25, "share": 0.7},
+     {"what": {"NC_DeckMend_B": 1}, "by": ["NC_DeckVents", "NC_DeckBasin", "NC_DeckSlab_Hatch"], "at": 3.0, "room": 1.5, "share": 0.7, "flat": true},
+     {"what": {"NC_DeckTrough": 1}, "every": 13, "room": 1.9, "share": 0.7, "planted": "HG_Hedge", "soil": 0.5, "plantedSize": [0.5, 0.66, 0.5]},
+     {"what": {"NC_DeckGames": 1}, "every": 24, "room": 1.6, "share": 0.7, "light": "bulb", "lightZ": 2.6, "watts": 30, "people": ["sit"]},
+     {"what": {"NC_DeckWorks": 1}, "every": 60, "room": 1.7, "share": 0.8, "lit": true, "people": ["stand"]},
+     {"what": {"NC_DeckTraces_A": 1.2, "NC_DeckTraces_B": 1}, "by": ["NC_DeckTrough", "NC_DeckGrove"], "at": 3.2, "room": 1.2, "share": 0.35},
+     {"what": {"NC_DeckMat_A": 1}, "by": ["NC_GlassLobby_Shop_B"], "before": true, "at": 1.0, "side": 1.9, "room": 0.42, "along": 0.78, "share": 0.9, "flat": true},
+     {"what": {"NC_DeckMat_A": 1}, "by": ["NC_GlassLobby_Shop_C"], "before": true, "at": 1.0, "side": -0.1, "room": 0.42, "along": 0.78, "share": 0.9, "flat": true},
+     {"what": {"NC_DeckMat_A": 1}, "by": ["NC_GlassLobby_Shop_D"], "before": true, "at": 1.0, "side": -1.75, "room": 0.42, "along": 0.78, "share": 0.9, "flat": true},
+     {"what": {"NC_DeckMat_A": 1}, "by": ["NC_GlassLobby_Shop_E"], "before": true, "at": 1.0, "side": 0.6, "room": 0.42, "along": 0.78, "share": 0.9, "flat": true},
+     {"what": {"NC_DeckTable_A": 1}, "by": ["NC_GlassLobby_Shop_B"], "before": true, "at": 1.6, "side": -1.2, "room": 0.5, "along": 0.9, "share": 0.6},
+     {"what": {"NC_DeckTable_A": 1}, "by": ["NC_GlassLobby_Shop_C"], "before": true, "at": 1.7, "side": -1.75, "room": 0.5, "along": 0.9, "share": 0.6},
+     {"what": {"NC_DeckPots_A": 1}, "by": ["NC_GlassLobby_Shop_D"], "before": true, "at": 1.0, "side": 0.9, "room": 0.34, "along": 0.62, "share": 0.6},
+     {"what": {"NC_DeckPots_A": 1}, "by": ["NC_GlassLobby_Shop_C"], "before": true, "at": 1.25, "side": 2.2, "room": 0.34, "along": 0.62, "share": 0.45},
+     {"what": {"NC_DeckSign_A": 1}, "by": ["NC_GlassLobby_Shop_B"], "before": true, "at": 1.7, "side": 0.6, "room": 0.36, "along": 0.36, "share": 0.5},
+     {"what": {"NC_DeckSign_A": 1}, "by": ["NC_GlassLobby_Shop_D"], "before": true, "at": 1.8, "side": -0.55, "room": 0.36, "along": 0.36, "share": 0.5},
+     {"what": {"NC_DeckSign_A": 1}, "by": ["NC_GlassLobby_Shop_E"], "before": true, "at": 1.7, "side": 2.2, "room": 0.36, "along": 0.36, "share": 0.6},
+     {"what": {"NC_DeckBin_A": 1}, "by": ["NC_StreetLamp"], "at": 0.95, "room": 0.36, "share": 0.5}
+    ]
+   }
+  },
   "crown_centre": {
    "plots": {
     "Office": "guild_office",
@@ -128,8 +401,8 @@
    "road": "ASPHALT",
    "traffic": 0.7,
    "folk": 1.6,
-   "bridge": "ST_Bridge",
-   "cars": {"AV_Van": 2, "AV_CarA": 2, "AV_CarB": 1},
+   "bridge": ["ST_Bridge"],
+   "cars": {"NC_Car_Old": 4, "NC_Car_Kei": 4, "NC_Car_Cab": 2, "NC_Car_Lorry": 2, "NC_Car_Patrol": 0.5, "AV_CarA": 1, "AV_Van": 1},
    "things": [
     {"what": ["ST_Lamp"], "every": 24, "at": 0.5, "room": 0.5, "lit": true, "light": "lamp", "lightZ": 6.2, "lightOut": 1.5, "watts": 170, "reach": 1.3},
     {
@@ -181,7 +454,7 @@
    "traffic": 0.12,
    "folk": 0.5,
    "base": "PA_LAWN",
-   "cars": {"AV_CarB": 1},
+   "cars": {"NC_Car_Wedge": 3, "NC_Car_Cab": 1, "AV_CarB": 2},
    "things": [
     {"what": ["PA_Lamp"], "every": 18, "at": 0.9, "room": 0.6, "lit": true, "light": "lamp", "lightZ": 6.4, "watts": 240, "reach": 1.4},
     {"what": ["PA_Flag"], "every": 36, "at": 3.6, "room": 0.8, "narrowest": 16, "reach": 1.6},
@@ -235,7 +508,7 @@
    "traffic": 0.35,
    "folk": 0.35,
    "base": "PA_LAWN",
-   "cars": {"AV_CarB": 3, "AV_CarA": 1},
+   "cars": {"NC_Car_Wedge": 2, "NC_Car_Cab": 2, "AV_CarB": 3, "AV_CarA": 1},
    "things": [
     {"what": ["HG_Gate"], "every": [34, 58], "from": "wall", "at": -0.35, "room": 3.05, "turn": 0},
     {"what": {"HG_Wall0": 2, "HG_Wall1": 2, "HG_Hedge": 1}, "every": 6.12, "from": "wall", "at": -0.35, "room": 3.05, "reach": 1.3},
@@ -320,7 +593,7 @@
    "traffic": 0.8,
    "folk": 0.55,
    "base": "FU_GROUND",
-   "cars": {"FU_Lorry": 3, "AV_Van": 2, "AV_CarA": 1},
+   "cars": {"FU_Lorry": 3, "NC_Car_Lorry": 3, "NC_Car_Kei": 2, "NC_Car_Old": 2, "AV_Van": 1},
    "things": [
     {"what": {"FU_Rack0": 2, "FU_Rack1": 1}, "every": 6.02, "from": "wall", "at": -3.4, "room": 3.0, "narrowest": 15, "reach": 1.3},
     {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 42, "at": 0.9, "room": 0.7},
@@ -366,7 +639,7 @@
    "road": "ASPHALT",
    "traffic": 0.9,
    "folk": 0.5,
-   "cars": {"FU_Lorry": 4, "AV_Van": 2},
+   "cars": {"FU_Lorry": 4, "NC_Car_Lorry": 3, "NC_Car_Old": 1, "AV_Van": 1},
    "things": [
     {"what": ["DO_Customs"], "every": [90, 150], "at": 2.6, "room": 5.6, "turn": 180, "people": ["guard"], "lit": true, "light": "lamp", "lightZ": 4, "watts": 120},
     {"what": ["FU_Lamp"], "lit": true, "light": "lamp", "lightZ": 12.3, "watts": 520, "reach": 1.4, "every": 40, "at": 0.9, "room": 0.7},
@@ -486,6 +759,232 @@
   }
  },
  "buildings": {
+  "nc_glass": {
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_GlassBase_Hall": 3, "NC_WallBase_Pier": 2, "NC_WallBase_Shop": 0.156, "NC_WallBase_Shop_B": 0.286, "NC_WallBase_Shop_C": 0.156, "NC_WallBase_Shop_D": 0.26, "NC_WallBase_Shop_E": 0.182, "NC_WallBase_Shop_F": 0.208, "NC_WallBase_Shop_G": 0.312, "NC_WallBase_Plant": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_GlassLobby_Main": 2, "NC_GlassLobby_Shop": 0.54, "NC_GlassLobby_Shop_B": 0.84, "NC_GlassLobby_Shop_C": 0.78, "NC_GlassLobby_Shop_D": 0.78, "NC_GlassLobby_Shop_E": 0.9, "NC_WallLobby_Bar": 2, "NC_WallLobby_Service": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassPlant": 1, "NC_GlassMedia": 1}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "courses": [1, 1], "inset": -3},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.4, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.17, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.05, "low": 3, "high": 8, "out": 1.0, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.42, "low": 0.5, "high": 6, "out": 0.4, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.24, "low": 2, "high": 9, "out": 1.1, "each": 6}], "courses": [2, 3]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "fill": true, "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.02, "low": 2, "high": 6, "out": 1.0, "each": 36}, {"what": ["NC_Screen_Tall", "NC_SignGiant_05"], "share": 0.03, "low": 1, "high": 2, "out": 1.2, "each": 24}, {"what": ["NC_Screen_Wide", "NC_Screen_Giant", "NC_SignGiant_01"], "share": 0.22, "low": 13, "high": 15, "out": 1.2, "once": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5, "NC_GlassGarden": 1}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "courses": [2, 3], "inset": 3, "rims": ["NC_EdgeLine"]},
+    {"high": 6, "deep": 40, "inset": 3, "faces": ["NC_RoofCrownRing"], "corner": "NC_RoofCrownRing_Corner", "cornerHigh": 6}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofHut": 1, "NC_RoofGantry": 1, "NC_RoofMast": 3},
+   "roofMost": 3
+  },
+  "nc_pad": {
+   "finishes": [9, 8, 10],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_GlassBase_Hall": 3, "NC_WallBase_Pier": 2, "NC_WallBase_Shop": 0.156, "NC_WallBase_Shop_B": 0.286, "NC_WallBase_Shop_C": 0.156, "NC_WallBase_Shop_D": 0.26, "NC_WallBase_Shop_E": 0.182, "NC_WallBase_Shop_F": 0.208, "NC_WallBase_Shop_G": 0.312, "NC_WallBase_Plant": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_GlassLobby_Main": 2, "NC_GlassLobby_Shop": 0.54, "NC_GlassLobby_Shop_B": 0.84, "NC_GlassLobby_Shop_C": 0.78, "NC_GlassLobby_Shop_D": 0.78, "NC_GlassLobby_Shop_E": 0.9, "NC_WallLobby_Bar": 2, "NC_WallLobby_Service": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "courses": [2, 3], "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.4, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.17, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.05, "low": 3, "high": 8, "out": 1.0, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.42, "low": 0.5, "high": 6, "out": 0.4, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.24, "low": 2, "high": 9, "out": 1.1, "each": 6}]},
+    {"high": 12, "deep": 4.6, "faces": {"NC_GlassGarden": 1}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "courses": [1, 1], "inset": 3},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "fill": true, "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.02, "low": 2, "high": 6, "out": 1.0, "each": 36}, {"what": ["NC_Screen_Tall", "NC_SignGiant_05"], "share": 0.03, "low": 1, "high": 2, "out": 1.2, "each": 24}]}
+   ],
+   "roof": ["NC_RoofPad"],
+   "roofMost": 1
+  },
+  "nc_block": {
+   "finishes": [10, 2, 6, 11],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_WallBase_Shop": 0.468, "NC_WallBase_Shop_B": 0.858, "NC_WallBase_Shop_C": 0.468, "NC_WallBase_Shop_D": 0.78, "NC_WallBase_Shop_E": 0.546, "NC_WallBase_Shop_F": 0.624, "NC_WallBase_Shop_G": 0.936, "NC_WallBase_Den": 1.2, "NC_WallBase_Den_B": 1, "NC_WallBase_Flats": 1, "NC_WallBase_Flats_B": 1.2, "NC_WallBase_Wash": 0.7, "NC_WallBase_Dock": 0.55, "NC_WallBase_Dock_B": 0.55, "NC_WallBase_Plant": 1.5, "NC_WallBase_Pier": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_StreetDuct_A", "NC_StreetDuct_B"], "share": 0.3, "low": 7.7, "high": 7.7, "out": 0.45}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_GlassLobby_Main": 2, "NC_GlassLobby_Shop": 0.54, "NC_GlassLobby_Shop_B": 0.84, "NC_GlassLobby_Shop_C": 0.78, "NC_GlassLobby_Shop_D": 0.78, "NC_GlassLobby_Shop_E": 0.9, "NC_WallLobby_Bar": 2, "NC_WallLobby_Service": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.9, "faces": {"NC_WallBlock_Pods": 2, "NC_WallBlock_Decks": 3, "NC_WallBlock_Ribs": 2, "NC_WallBlock_Hex": 1.5, "NC_WallBlock_Patched": 2, "NC_WallBlock_Works": 1, "NC_WallCore_Pipes": 1, "NC_WallCore_Lift": 1}, "corner": "NC_EdgeBlock", "cornerHigh": 12, "inset": -3, "rims": ["NC_EdgeBand"], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.4, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.17, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.05, "low": 3, "high": 8, "out": 1.0, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.42, "low": 0.5, "high": 6, "out": 0.4, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.24, "low": 2, "high": 9, "out": 1.1, "each": 6}], "courses": [2, 3]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_WallBlock_Pods": 2, "NC_WallBlock_Decks": 3, "NC_WallBlock_Ribs": 2, "NC_WallBlock_Hex": 1.5, "NC_WallBlock_Patched": 2, "NC_WallBlock_Works": 1, "NC_WallCore_Pipes": 1, "NC_WallCore_Lift": 1}, "corner": "NC_EdgeBlock", "cornerHigh": 12, "fill": true, "rims": ["NC_EdgeBand"], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.02, "low": 2, "high": 6, "out": 1.0, "each": 36}, {"what": ["NC_Screen_Tall", "NC_SignGiant_05"], "share": 0.03, "low": 1, "high": 2, "out": 1.2, "each": 24}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.05, "low": 3, "high": 9, "out": 1.3, "each": 12}, {"what": ["NC_Screen_Blade"], "share": 0.06, "low": 2, "high": 4, "out": 0.9, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_WallBlock_Pods": 2, "NC_WallBlock_Decks": 3, "NC_WallBlock_Ribs": 2, "NC_WallBlock_Hex": 1.5, "NC_WallBlock_Patched": 2, "NC_WallBlock_Works": 1}, "corner": "NC_EdgeBlock_Balcony", "cornerHigh": 12, "courses": [1, 2], "inset": 3, "rims": ["NC_EdgeBand"]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_WallCore_Fans": 1}, "corner": "NC_EdgeBlock", "cornerHigh": 12, "courses": [1, 1], "inset": 3, "rims": ["NC_EdgeBand"]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofHut": 1, "NC_RoofPool": 0.8, "NC_RoofGantry": 1},
+   "roofMost": 4,
+   "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_Banana_grown_0"]
+  },
+  "nc_sign": {
+   "finishes": [10, 8],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_WallBase_Shop": 0.468, "NC_WallBase_Shop_B": 0.858, "NC_WallBase_Shop_C": 0.468, "NC_WallBase_Shop_D": 0.78, "NC_WallBase_Shop_E": 0.546, "NC_WallBase_Shop_F": 0.624, "NC_WallBase_Shop_G": 0.936, "NC_WallBase_Den": 1.2, "NC_WallBase_Den_B": 1, "NC_WallBase_Flats": 1, "NC_WallBase_Flats_B": 1.2, "NC_WallBase_Wash": 0.7, "NC_WallBase_Dock": 0.55, "NC_WallBase_Dock_B": 0.55, "NC_WallBase_Plant": 1.5, "NC_WallBase_Pier": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_GlassLobby_Main": 2, "NC_GlassLobby_Shop": 0.54, "NC_GlassLobby_Shop_B": 0.84, "NC_GlassLobby_Shop_C": 0.78, "NC_GlassLobby_Shop_D": 0.78, "NC_GlassLobby_Shop_E": 0.9, "NC_WallLobby_Bar": 2, "NC_WallLobby_Service": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassMedia": 3, "NC_GlassShaft": 1}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "courses": [2, 3], "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.6, "low": 4, "high": 6, "out": 1.0, "once": true}, {"what": ["NC_Screen_Ticker"], "share": 1.0, "low": 1.0, "high": 1.0, "out": 1.0, "once": true}, {"what": ["NC_SignGiant_04", "NC_SignGiant_05", "NC_Screen_Blade"], "share": 0.12, "low": 20.0, "high": 21.0, "out": 1.0}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.42, "low": 0.5, "high": 6, "out": 0.4, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.24, "low": 2, "high": 9, "out": 1.1, "each": 6}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "fill": true, "inset": 3, "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_SignGiant_01", "NC_SignGiant_02", "NC_SignGiant_03", "NC_SignGiant_00"], "share": 0.8, "low": 4, "high": 8, "out": 1.0, "each": 48, "once": true}]},
+    {"high": 18, "deep": 40, "inset": 1.5, "faces": ["NC_RoofCrownBlade"]}
+   ],
+   "roof": ["NC_RoofSpire"],
+   "roofMost": 1
+  },
+  "nc_podium": {
+   "open": true,
+   "finishes": [10, 2, 11],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_WallBase_Shop": 0.468, "NC_WallBase_Shop_B": 0.858, "NC_WallBase_Shop_C": 0.468, "NC_WallBase_Shop_D": 0.78, "NC_WallBase_Shop_E": 0.546, "NC_WallBase_Shop_F": 0.624, "NC_WallBase_Shop_G": 0.936, "NC_WallBase_Den": 1.2, "NC_WallBase_Den_B": 1, "NC_WallBase_Flats": 1, "NC_WallBase_Flats_B": 1.2, "NC_WallBase_Wash": 0.7, "NC_WallBase_Dock": 0.55, "NC_WallBase_Dock_B": 0.55, "NC_WallBase_Plant": 1.5, "NC_WallBase_Pier": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_StreetDuct_A", "NC_StreetDuct_B"], "share": 0.3, "low": 7.7, "high": 7.7, "out": 0.45}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]}
+   ]
+  },
+  "nc_corp_slab": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [2, 4], "inset": -3, "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}]},
+    {"high": 6, "deep": 0.9, "faces": ["NC_MegaBelt"], "corner": "NC_MegaBelt_Corner", "cornerHigh": 6, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04"], "share": 0.55, "low": 0.9, "high": 0.9, "out": 2.45, "once": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 1], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.5, "low": 2, "high": 5, "out": 1.0, "once": true}]},
+    {"high": 6, "deep": 40, "inset": 2, "faces": ["NC_RoofCrownRing"], "corner": "NC_RoofCrownRing_Corner", "cornerHigh": 6}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_corp_taper": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [2, 3], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}, {"what": ["NC_SignBlade_14"], "share": 0.5, "low": 1.0, "high": 2.5, "out": 0.65, "once": true}, {"what": ["NC_SignRoofline_00", "NC_SignRoofline_01", "NC_SignRoofline_02", "NC_SignRoofline_03"], "share": 0.6, "low": 0.05, "high": 0.05, "out": -1.3, "once": true, "top": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [2, 4], "inset": 3, "rims": ["NC_EdgeLine"]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true, "inset": 3, "rims": ["NC_EdgeLine"]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 2], "inset": 3, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.5, "low": 2, "high": 5, "out": 1.0, "once": true}]},
+    {"high": 18, "deep": 40, "faces": ["NC_MegaCrown"], "corner": "", "cornerHigh": 0, "inset": 0}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_corp_round": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 1], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "", "cornerHigh": 0, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true, "inset": 2, "cut": 99, "cutSteps": 5, "rims": ["NC_EdgeLine"]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "", "cornerHigh": 0, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 2], "inset": 3, "cut": 99, "cutSteps": 4, "rims": ["NC_EdgeLine"]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_corp_chamfer": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [2, 3], "inset": -3, "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [2, 3], "cut": 4.2},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true, "cut": 8.4},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 2], "inset": 2.5, "cut": 8.4, "rims": ["NC_EdgeLine"]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_corp_brace": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.9, "faces": ["NC_CorpBrace", "NC_CorpBraceB"], "corner": "NC_EdgeCorp", "cornerHigh": 12, "courses": [2, 2], "inset": -3, "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}], "braid": true},
+    {"high": 12, "deep": 0.9, "faces": ["NC_CorpBrace", "NC_CorpBraceB"], "corner": "NC_EdgeCorp", "cornerHigh": 12, "fill": true, "braid": true},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 1], "inset": 3, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.5, "low": 2, "high": 5, "out": 1.0, "once": true}]},
+    {"high": 6, "deep": 40, "inset": 2, "faces": ["NC_RoofCrownRing"], "corner": "NC_RoofCrownRing_Corner", "cornerHigh": 6}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_mega_ziggurat": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_MegaBase": 4, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.187, "NC_WallBase_Shop_B": 0.343, "NC_WallBase_Shop_C": 0.187, "NC_WallBase_Shop_D": 0.312, "NC_WallBase_Shop_E": 0.218, "NC_WallBase_Shop_F": 0.25, "NC_WallBase_Shop_G": 0.374}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.9, "faces": ["NC_MegaBelt"], "corner": "NC_MegaBelt_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.6, "inset": 6, "faces": ["NC_MegaSlope"], "corner": "NC_MegaSlope_Corner", "cornerHigh": 12},
+    {"high": 24, "deep": 1.0, "faces": {"NC_MegaSlab": 2, "NC_MegaSlots": 2.5, "NC_MegaRib": 1.5}, "corner": "NC_EdgeMega", "cornerHigh": 24, "fill": true, "seams": {"NC_MegaGlass": 3, "NC_MegaLouvre": 1}},
+    {"high": 6, "deep": 0.9, "faces": ["NC_MegaBelt"], "corner": "NC_MegaBelt_Corner", "cornerHigh": 6, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04"], "share": 0.55, "low": 0.9, "high": 0.9, "out": 2.45, "once": true}]},
+    {"high": 24, "deep": 1.0, "faces": {"NC_MegaGlass": 1}, "corner": "NC_EdgeMega", "cornerHigh": 24, "courses": [1, 1], "seams": {"NC_MegaRib": 1}},
+    {"high": 18, "deep": 40, "faces": {"NC_MegaCrown": 4, "NC_MegaCrown_Horn": 0.8}, "corner": "", "cornerHigh": 0}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_mega_head": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_MegaBase": 4, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.187, "NC_WallBase_Shop_B": 0.343, "NC_WallBase_Shop_C": 0.187, "NC_WallBase_Shop_D": 0.312, "NC_WallBase_Shop_E": 0.218, "NC_WallBase_Shop_F": 0.25, "NC_WallBase_Shop_G": 0.374}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}, {"what": ["NC_SignRoofline_00", "NC_SignRoofline_01", "NC_SignRoofline_02", "NC_SignRoofline_03"], "share": 0.6, "low": 0.05, "high": 0.05, "out": -1.3, "once": true, "top": true}]},
+    {"high": 24, "deep": 1.0, "faces": {"NC_MegaGlass": 2, "NC_MegaSlots": 1}, "corner": "NC_EdgeMega", "cornerHigh": 24, "fill": true, "inset": 4, "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.3, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.3, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 1.3, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.3, "each": 6}], "seams": {"NC_MegaSlab": 1}},
+    {"high": 6, "deep": 0.9, "faces": ["NC_MegaBelt"], "corner": "NC_MegaBelt_Corner", "cornerHigh": 6, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04"], "share": 0.55, "low": 0.9, "high": 0.9, "out": 2.45, "once": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6, "inset": -4},
+    {"high": 24, "deep": 1.0, "faces": {"NC_MegaSlab": 1, "NC_MegaSlots": 2}, "corner": "NC_EdgeMega", "cornerHigh": 24, "courses": [1, 2], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.6, "low": 2, "high": 5, "out": 1.3, "once": true}], "seams": {"NC_MegaLouvre": 1}},
+    {"high": 6, "deep": 40, "inset": 3, "faces": ["NC_RoofCrownRing"], "corner": "NC_RoofCrownRing_Corner", "cornerHigh": 6}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_mega_ribs": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_MegaBase": 4, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.187, "NC_WallBase_Shop_B": 0.343, "NC_WallBase_Shop_C": 0.187, "NC_WallBase_Shop_D": 0.312, "NC_WallBase_Shop_E": 0.218, "NC_WallBase_Shop_F": 0.25, "NC_WallBase_Shop_G": 0.374}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 24, "deep": 1.0, "faces": {"NC_MegaRib": 2, "NC_MegaSlots": 1}, "corner": "NC_EdgeMega", "cornerHigh": 24, "courses": [1, 1], "inset": -3, "seams": {"NC_MegaGlass": 1}},
+    {"high": 6, "deep": 0.9, "faces": ["NC_MegaBelt"], "corner": "NC_MegaBelt_Corner", "cornerHigh": 6, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04"], "share": 0.55, "low": 0.9, "high": 0.9, "out": 2.45, "once": true}]},
+    {"high": 24, "deep": 1.0, "faces": {"NC_MegaRib": 2, "NC_MegaSlots": 1}, "corner": "NC_EdgeMega", "cornerHigh": 24, "fill": true, "seams": {"NC_MegaGlass": 1}},
+    {"high": 18, "deep": 40, "faces": {"NC_MegaCrown": 4, "NC_MegaCrown_Horn": 1.6}, "corner": "", "cornerHigh": 0}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_mid_corp": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true, "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}, {"what": ["NC_SignBlade_14"], "share": 0.5, "low": 1.0, "high": 2.5, "out": 0.65, "once": true}], "rims": ["NC_EdgeLine"]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_mid_step": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_CorpBase": 1.6, "NC_CorpBase_B": 1.4, "NC_CorpBase_C": 1.2, "NC_CorpBaseGate": 1, "NC_WallBase_Shop": 0.234, "NC_WallBase_Shop_B": 0.429, "NC_WallBase_Shop_C": 0.234, "NC_WallBase_Shop_D": 0.39, "NC_WallBase_Shop_E": 0.273, "NC_WallBase_Shop_F": 0.312, "NC_WallBase_Shop_G": 0.468, "NC_GlassBase_Hall": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 6, "deep": 2.6, "faces": {"NC_CorpLobbyDoor": 1.2, "NC_CorpLobbyGlass": 3, "NC_GlassLobby_Shop": 0.27, "NC_GlassLobby_Shop_B": 0.42, "NC_GlassLobby_Shop_C": 0.39, "NC_GlassLobby_Shop_D": 0.39, "NC_GlassLobby_Shop_E": 0.45, "NC_WallLobby_Bar": 1}, "corner": "NC_EdgeLobby", "cornerHigh": 6, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.24, "low": 2.9, "high": 3.2, "out": 0.56}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.4, "low": 4.4, "high": 4.7, "out": 0.5}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.42, "low": 3.3, "high": 4.0, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.45, "low": 2.9, "high": 3.4, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 2], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}, {"what": ["NC_SignBlade_14"], "share": 0.5, "low": 1.0, "high": 2.5, "out": 0.65, "once": true}, {"what": ["NC_SignRoofline_00", "NC_SignRoofline_01", "NC_SignRoofline_02", "NC_SignRoofline_03"], "share": 0.6, "low": 0.05, "high": 0.05, "out": -1.3, "once": true, "top": true}], "rims": ["NC_EdgeLine"]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true, "inset": 6, "rims": ["NC_EdgeLine"]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
+  },
+  "nc_mid_glass": {
+   "finishes": [8, 10, 11],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_GlassBase_Hall": 3, "NC_WallBase_Pier": 2, "NC_WallBase_Shop": 0.156, "NC_WallBase_Shop_B": 0.286, "NC_WallBase_Shop_C": 0.156, "NC_WallBase_Shop_D": 0.26, "NC_WallBase_Shop_E": 0.182, "NC_WallBase_Shop_F": 0.208, "NC_WallBase_Shop_G": 0.312, "NC_WallBase_Plant": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.4, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.17, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.05, "low": 3, "high": 8, "out": 1.0, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.42, "low": 0.5, "high": 6, "out": 0.4, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.24, "low": 2, "high": 9, "out": 1.1, "each": 6}], "courses": [1, 2]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "fill": true, "rims": ["NC_EdgeLine"], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.02, "low": 2, "high": 6, "out": 1.0, "each": 36}, {"what": ["NC_Screen_Tall", "NC_SignGiant_05"], "share": 0.03, "low": 1, "high": 2, "out": 1.2, "each": 24}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_GlassCurtain_A": 3, "NC_GlassCurtain_B": 2, "NC_GlassFins": 2, "NC_GlassExo": 1, "NC_GlassScales": 1.5, "NC_GlassLattice": 1.5, "NC_GlassShaft": 0.5}, "corner": "NC_EdgeGlass_Blade", "cornerHigh": 12, "courses": [1, 1], "inset": 6, "rims": ["NC_EdgeLine"]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofHut": 1, "NC_RoofGantry": 1},
+   "roofMost": 3
+  },
+  "nc_mid_block": {
+   "finishes": [2, 10, 6, 11],
+   "rings": [
+    {"high": 9, "deep": 2.6, "faces": {"NC_WallBase_Shop": 0.468, "NC_WallBase_Shop_B": 0.858, "NC_WallBase_Shop_C": 0.468, "NC_WallBase_Shop_D": 0.78, "NC_WallBase_Shop_E": 0.546, "NC_WallBase_Shop_F": 0.624, "NC_WallBase_Shop_G": 0.936, "NC_WallBase_Den": 1.2, "NC_WallBase_Den_B": 1, "NC_WallBase_Flats": 1, "NC_WallBase_Flats_B": 1.2, "NC_WallBase_Wash": 0.7, "NC_WallBase_Dock": 0.55, "NC_WallBase_Dock_B": 0.55, "NC_WallBase_Plant": 1.5, "NC_WallBase_Pier": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_StreetDuct_A", "NC_StreetDuct_B"], "share": 0.3, "low": 7.7, "high": 7.7, "out": 0.45}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_WallBlock_Pods": 2, "NC_WallBlock_Decks": 3, "NC_WallBlock_Ribs": 2, "NC_WallBlock_Hex": 1.5, "NC_WallBlock_Patched": 2, "NC_WallBlock_Works": 1, "NC_WallCore_Pipes": 1, "NC_WallCore_Lift": 1}, "corner": "NC_EdgeBlock", "cornerHigh": 12, "rims": ["NC_EdgeBand"], "signs": [{"what": ["NC_Screen_Giant"], "share": 0.4, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.17, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.05, "low": 3, "high": 8, "out": 1.0, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.42, "low": 0.5, "high": 6, "out": 0.4, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.24, "low": 2, "high": 9, "out": 1.1, "each": 6}], "courses": [1, 2]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_WallBlock_Pods": 2, "NC_WallBlock_Decks": 3, "NC_WallBlock_Ribs": 2, "NC_WallBlock_Hex": 1.5, "NC_WallBlock_Patched": 2, "NC_WallBlock_Works": 1, "NC_WallCore_Pipes": 1, "NC_WallCore_Lift": 1}, "corner": "NC_EdgeBlock", "cornerHigh": 12, "fill": true, "rims": ["NC_EdgeBand"], "signs": [{"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.08, "low": 3, "high": 9, "out": 1.3, "each": 12}, {"what": ["NC_SignBlade_04", "NC_SignBlade_07"], "share": 0.08, "low": 0.5, "high": 2, "out": 0.3, "edge": true}]}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofHut": 1, "NC_RoofGantry": 1},
+   "roofMost": 4,
+   "roofGreen": ["SM_ShrubRoundleaf_grown_0", "SM_Banana_grown_0"]
+  },
   "guild_office": {
    "grow": 9,
    "finishes": [8, 9, 10],
@@ -628,7 +1127,7 @@
   },
   "megablock": {
    "grow": 5,
-   "finishes": [2, 5, 6, 10],
+   "finishes": [2, 1, 6, 10],
    "rings": [
     {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 3, "ST_UnderCook": 2, "ST_UnderMend": 2, "ST_UnderDoor": 2, "ST_UnderFruit": 2}},
     {
@@ -643,7 +1142,7 @@
   },
   "tenement": {
    "grow": 5,
-   "finishes": [0, 3, 6, 7],
+   "finishes": [0, 2, 6, 7],
    "rings": [
     {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 2, "ST_UnderCook": 3, "ST_UnderMend": 3, "ST_UnderDoor": 2, "ST_UnderFruit": 1}},
     {
@@ -685,7 +1184,7 @@
    "roof": {"ST_RoofTank": 1, "CC_Machines0": 1, "ST_RoofShed": 1}
   },
   "stack_row_homes": {
-   "finishes": [2, 5, 6, 0, 7],
+   "finishes": [2, 1, 6, 5, 4],
    "rings": [
     {"high": 6, "turn": "ST_UnderEnd", "deep": 3.5, "faces": {"ST_UnderShop": 3, "ST_UnderCook": 2, "ST_UnderMend": 2, "ST_UnderDoor": 2, "ST_UnderFruit": 2}},
     {"high": 12, "fill": true, "deep": 1.9, "faces": {"ST_FaceHome0": 1, "ST_FaceHome1": 1, "ST_FaceHome2": 1, "ST_FaceHome3": 1}, "rims": {"ST_Edge0": 1, "ST_Edge1": 2}}
@@ -789,7 +1288,8 @@
   },
   "works": {
    "grow": 2,
-   "finishes": [4],
+   "vary": 0.2,
+   "finishes": [4, 6, 2, 1],
    "leastStoreys": 3,
    "rings": [
     {
@@ -805,14 +1305,16 @@
   },
   "brick_works": {
    "grow": 2,
-   "finishes": [4],
+   "vary": 0.2,
+   "finishes": [4, 6, 2, 1],
    "leastStoreys": 3,
    "rings": [{"high": 12, "courses": [1, 1], "deep": 0.6, "faces": {"FU_FaceBrick0": 4, "FU_FaceBrick1": 2, "FU_FaceDoor": 1}, "rims": {"FU_Edge1": 1, "FU_Edge0": 1}}],
    "roof": {"FU_Saw": 3, "CC_Machines0": 1},
    "roofMost": 16
   },
   "works_row": {
-   "finishes": [4],
+   "vary": 0.2,
+   "finishes": [4, 6, 2, 1],
    "leastStoreys": 3,
    "rings": [
     {
@@ -827,7 +1329,8 @@
    "roofMost": 12
   },
   "brick_row": {
-   "finishes": [4],
+   "vary": 0.2,
+   "finishes": [4, 6, 2, 1],
    "leastStoreys": 3,
    "rings": [{"high": 12, "courses": [1, 1], "deep": 0.6, "faces": {"FU_FaceBrick0": 4, "FU_FaceBrick1": 2, "FU_FaceDoor": 1}, "rims": {"FU_Edge1": 1}}],
    "roof": {"FU_Saw": 2, "CC_Machines1": 1},
@@ -835,7 +1338,7 @@
   },
   "drowned_tower": {
    "grow": 0,
-   "finishes": [4, 5, 1, 6],
+   "finishes": [4, 2, 1, 6],
    "leastStoreys": 7,
    "rings": [
     {"high": 6, "deep": 3.4, "faces": {"DC_UnderRuin0": 2, "DC_UnderRuin1": 2}},
@@ -852,6 +1355,29 @@
   }
  },
  "grounds": {
+  "nc_yard": {
+   "floor": "commons",
+   "inset": 1.0,
+   "gate": 4,
+   "edge": [
+    {"what": ["NC_StreetVend_A", "NC_StreetVend_B", "NC_StreetVend_C", "NC_StreetBins", "NC_StreetArcade"], "every": [5, 13], "room": 1.2, "turn": 180, "lit": true, "share": 0.8}
+   ],
+   "fill": [],
+   "folk": 1.0
+  },
+  "nc_court": {
+   "floor": "commons",
+   "inset": 2.4,
+   "gate": 10,
+   "edge": [
+    {"what": ["NC_StreetStall_Noodle", "NC_StreetStall_Grill", "NC_StreetStall_Parts", "NC_StreetArcade"], "every": 5.5, "room": 1.7, "turn": 180, "lit": true, "light": "bulb", "lightZ": 2.2, "watts": 40, "people": ["vendor"], "share": 0.8}
+   ],
+   "fill": [
+    {"what": ["NC_StreetSeats"], "every": 8, "room": 2.0, "people": ["sit", "chat"]},
+    {"what": ["NC_Screen_Street"], "every": 17, "room": 0.8, "lit": true}
+   ],
+   "folk": 3.0
+  },
   "block_yard": {
    "floor": "commons",
    "inset": 2.2,

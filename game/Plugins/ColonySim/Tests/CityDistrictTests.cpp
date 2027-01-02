@@ -196,7 +196,9 @@ TEST_CASE("fronts have unique ids and neighbours never share a wall finish") {
     for (std::size_t i = 1; i < lots.size(); ++i) {
         const Lot& a = lots[i - 1];
         const Lot& b = lots[i];
-        if (a.street == b.street && a.yaw == b.yaw && b.order == a.order + 1 && ((a.joinLeft && b.joinRight) || (a.joinRight && b.joinLeft))) {
+        if (a.street == b.street && a.yaw == b.yaw && b.order == a.order + 1 && ((a.joinLeft && b.joinRight) || (a.joinRight && b.joinLeft)) &&
+            std::hypot(b.x - a.x, b.y - a.y) < std::max(a.w, b.w) + 0.1) {  // beyond a gap in the row a colour may come again
+            CAPTURE(a.id);
             CHECK(a.finish != b.finish);
         }
     }
@@ -439,7 +441,7 @@ TEST_CASE("the slave market stands on a street near the square, its gate free, a
     CHECK(who["dealer"] == 1);
     CHECK(who["warden"] == 4);
     // Nothing on the pavement in front of the gate.
-    for (const char* clutter : {"SR_Scooter", "SR_Crates", "UR_Bags", "DX_StreetLamp", "DX_UtilityPole", "covered_car", "UR_Palm"}) {
+    for (const char* clutter : {"SR_Scooter", "NC_Scooter_A", "NC_Scooter_B", "SR_Crates", "UR_Bags", "DX_StreetLamp", "DX_UtilityPole", "covered_car", "UR_Palm"}) {
         const auto list = o.pieces.find(clutter);
         for (std::size_t i = 0; list != o.pieces.end() && i < list->second.size(); ++i) {
             const Vec2 p = local(list->second[i].x, list->second[i].y);

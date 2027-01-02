@@ -1,5 +1,7 @@
 #include "MachineWreck.h"
 
+#include <vector>
+
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -197,6 +199,140 @@ TArray<int32> FSimMachineWreck::BonesUnder(const FReferenceSkeleton& Ref, int32 
 		}
 	}
 	return Bones;
+}
+
+int32 FSimMachineWreck::Shatter(UWorld& World, UPoseableMeshComponent& Posed, const TArray<int32>& Bones, const bodyshards::FFall& Fall, colony::loose::Kind Kind, const FVector& Middle, FVector& OutAt)
+{
+	TArray<bool> Mask;
+	Mask.Init(false, BoneGone.Num());
+	for (const int32 Bone : Bones)
+	{
+		if (Mask.IsValidIndex(Bone) && !BoneGone[Bone])
+		{
+			Mask[Bone] = true;
+		}
+	}
+	TArray<FMatrix44f> Skin;
+	MachineWreckSkin(Posed, InvRef, Skin);
+	// The skin on them as posed now, round the body's middle. Unreal's triangles go round the other way than the cutter's.
+	bodyshards::FSkin Whole;
+	TArray<int32> Moved;
+	Moved.Init(INDEX_NONE, RefPosition.Num());
+	int32 Count = 0;
+	constexpr int32 Round[3] = {0, 2, 1};
+	for (const FSection& Section : Sections)
+	{
+		Count += static_cast<int32>(Section.NumTriangles);
+		for (uint32 T = 0; T < Section.NumTriangles; ++T)
+		{
+			const int32 Bone = VertexBone[Indices[Section.BaseIndex + T * 3]];
+			if (!Mask.IsValidIndex(Bone) || !Mask[Bone])
+			{
+				continue;
+			}
+			for (const int32 C : Round)
+			{
+				const int32 V = static_cast<int32>(Indices[Section.BaseIndex + T * 3 + static_cast<uint32>(C)]);
+				if (Moved[V] == INDEX_NONE)
+				{
+					const int32 VB = VertexBone[V] != INDEX_NONE ? VertexBone[V] : Bone;
+					const FVector P = FVector(Skin[VB].TransformPosition(RefPosition[V])) - Middle;
+					const FVector N = FVector(Skin[VB].TransformVector(RefNormal[V])).GetSafeNormal();
+					Moved[V] = static_cast<int32>(Whole.Places.size());
+					Whole.Places.push_back({static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z)});
+					Whole.Normals.push_back({static_cast<float>(N.X), static_cast<float>(N.Y), static_cast<float>(N.Z)});
+					Whole.Uv.push_back({UV[V].X, UV[V].Y});
+				}
+				Whole.Corners.push_back(static_cast<uint32_t>(Moved[V]));
+			}
+			Whole.Paint.push_back(Section.MaterialIndex);
+		}
+	}
+	for (int32 Bone = 0; Bone < Mask.Num(); ++Bone)
+	{
+		if (Mask[Bone])
+		{
+			BoneGone[Bone] = true;
+			Posed.SetBoneScaleByName(Posed.GetBoneName(Bone), FVector(0.001), EBoneSpaces::ComponentSpace);
+		}
+	}
+	if (Whole.Paint.empty() || Count == 0)
+	{
+		return 0;
+	}
+	const int32 Most = FMath::Max(1, FMath::RoundToInt(1.3f * static_cast<float>(Fall.Most) * static_cast<float>(Whole.Paint.size()) / static_cast<float>(Count)));
+	const std::vector<bodyshards::FLump> Lumps = bodyshards::Split(Whole, Fall.Lump, Most, static_cast<uint32_t>(FMath::Rand()));
+	AGoreGibActor::MakeRoom(static_cast<int32>(Lumps.size()));
+	int32 Thrown = 0;
+	FVector Sum = FVector::ZeroVector;
+	for (const bodyshards::FLump& Lump : Lumps)
+	{
+		const FVector At = Middle + FVector(Lump.Middle.X, Lump.Middle.Y, Lump.Middle.Z);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		AGoreGibActor* Gib = World.SpawnActor<AGoreGibActor>(AGoreGibActor::StaticClass(), FTransform(At), Params);
+		if (!Gib)
+		{
+			continue;
+		}
+		UProceduralMeshComponent* Chunk = NewObject<UProceduralMeshComponent>(Gib);
+		Chunk->SetupAttachment(Gib->GetRootComponent());
+		Chunk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Chunk->SetCastShadow(true);
+		Chunk->bReceivesDecals = false;
+		// A section for each paint it has.
+		TArray<int32> Paints;
+		for (const int Paint : Lump.Skin.Paint)
+		{
+			Paints.AddUnique(Paint);
+		}
+		FBox Box(ForceInit);
+		for (int32 S = 0; S < Paints.Num(); ++S)
+		{
+			TArray<FVector> Places, Normals;
+			TArray<FVector2D> Uvs;
+			TArray<int32> Triangles, Own;
+			Own.Init(INDEX_NONE, static_cast<int32>(Lump.Skin.Places.size()));
+			for (size_t T = 0; T < Lump.Skin.Paint.size(); ++T)
+			{
+				if (Lump.Skin.Paint[T] != Paints[S])
+				{
+					continue;
+				}
+				for (const int32 C : Round)
+				{
+					const size_t V = Lump.Skin.Corners[T * 3 + static_cast<size_t>(C)];
+					int32& Mine = Own[static_cast<int32>(V)];
+					if (Mine == INDEX_NONE)
+					{
+						const bodyshards::FPoint P = Lump.Skin.Places[V] - Lump.Middle;
+						const bodyshards::FPoint& N = Lump.Skin.Normals[V];
+						Mine = Places.Add(FVector(P.X, P.Y, P.Z));
+						Normals.Add(FVector(N.X, N.Y, N.Z));
+						Uvs.Add(FVector2D(Lump.Skin.Uv[V][0], Lump.Skin.Uv[V][1]));
+						Box += Places.Last();
+					}
+					Triangles.Add(Mine);
+				}
+			}
+			Chunk->CreateMeshSection(S, Places, Triangles, Normals, Uvs, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+			Chunk->SetMaterial(S, Posed.GetMaterial(Paints[S]));
+		}
+		Chunk->RegisterComponent();
+		Gib->SetChunk(Chunk);
+		Gib->SetMade(Kind);
+		const auto Chance = []() { return FMath::FRandRange(-1.0f, 1.0f); };
+		const bodyshards::FPoint Way = bodyshards::Thrown(Fall, Lump.Middle, bodyshards::FPoint{}, bodyshards::FPoint{Chance(), Chance(), Chance()});
+		const float Spin = 57.0f + 0.7f * Fall.Fast;
+		const FVector Half = Box.GetExtent();
+		Gib->Throw(FVector(Way.X, Way.Y, Way.Z), FRotator(Spin * Chance(), Spin * Chance(), Spin * Chance()), FMath::Max(static_cast<float>(FMath::Min3(Half.X, Half.Y, Half.Z)) * 0.8f, 2.0f), false);
+		AGoreGibActor::Track(Gib);
+		Sum += At;
+		++Thrown;
+	}
+	OutAt = Thrown > 0 ? Sum / static_cast<double>(Thrown) : Middle;
+	return Thrown;
 }
 
 AGoreGibActor* FSimMachineWreck::TearOffBone(UWorld& World, USkinnedMeshComponent& Posed, FName BoneName, const FVector& Velocity)

@@ -152,7 +152,7 @@ def script(m, name, kg, kind):
         b = next((kind_ for part, kind_ in limp if part in b), b)
         lines += [f"{b} {m.parents[i]} %.5f %.5f %.5f {len(p)}" % tuple(m.at[i])] + ["%.5f %.5f %.5f" % tuple(q) for q in p]
     starts = {"still": (m.pose("Idle", 0.0), (0, 0, 0)), "running": (m.pose("Run", 0.3), None), "lying": (m.pose("Death", 1.0), (0, 0, 0))}
-    front = m.at[[i for i, b in enumerate(m.names) if "Head" in b or b == "Front" or b.startswith("Front")]].mean(0) - m.at[0]
+    front = m.at[[i for i, b in enumerate(m.names) if "Head" in b or b in ("Front", "Crown") or b.startswith("Front")]].mean(0) - m.at[0]
     ahead = np.array([0, -1.0 if front[1] <= 0 else 1.0])
     for how, (M, v) in starts.items():
         v = (*(ahead * 4.5), 0) if v is None else v
@@ -179,28 +179,32 @@ def main():
         print(said.replace(name + " partOf", "partOf", 1).split("\n", 1)[1].rstrip() if "-v" in sys.argv else f"{name}: {said.count('  part ')} parts")
         part_of = np.array([int(q) for q in next(l for l in said.split("\n") if " partOf " in l).split(" partOf ")[1].split()])
         json.dump(part_of.tolist(), open(f"{WORK}/{name}.out.parts", "w"))   # film_float.py draws from it
-        frames, how = {}, None
+        json.dump(list(m.names), open(f"{WORK}/{name}.out.names", "w"))          # the packed body's own order of bones: not the rig's where it wears a robe
+        frames, how, worn = {}, None, {}
         for l in open(f"{WORK}/{name}.out"):
             w = l.split()
             if w[0] == "take":
                 how = w[1].split(".")[1]
+            elif w[0] == "worn":
+                worn.setdefault(how, {}).setdefault(int(w[1]), {})[int(w[2])] = (matrix([float(q) for q in w[3:6]], [float(q) for q in w[6:10]], (1, 1, 1)), w[-1] == "1")
             else:
                 part = int(w[0].split(".")[1]) if "." in w[0] else 0
                 frames.setdefault(how, {}).setdefault(int(w[1]), {})[part] = (matrix([float(q) for q in w[2:5]], [float(q) for q in w[5:9]], (1, 1, 1)), w[-1] == "1")
+        cloth = np.isin(m.W.argmax(1), list(next(iter(next(iter(worn.values())).values())))) if worn else np.zeros(len(m.P), bool)
         for how, f in frames.items():
             last = max(f)
-            at = lambda i: moved(m, np.array([f[i][p][0] for p in part_of]))
+            at = lambda i: moved(m, np.array([worn[how][i][b][0] if b in worn.get(how, {}).get(i, {}) else f[i][p][0] for b, p in enumerate(part_of)]))
             begin, end = moved(m, starts[how][0]), at(last)
             tall, lies = np.percentile(begin[:, 2], 99.8), np.percentile(end[:, 2], 99.8)
-            rests = next((i for i in sorted(f) if all(q[1] for q in f[i].values())), None)
-            under = -np.percentile(end[:, 2], 0.5)
+            rests = next((i for i in sorted(f) if all(q[1] for q in [*f[i].values(), *worn.get(how, {}).get(i, {}).values()])), None)
+            under = -np.percentile(end[~cloth, 2], 0.5)  # (a fold of its robe may lie in the ground: that is only cut off by it)
             stood, body = begin[:, 2].mean(), end[:, 2].mean()
             shakes = {p: np.abs(f[last][p][0] - f[last - 1][p][0])[:3].max() * 100 for p in f[last]}
             shake = max(shakes.values())
             if shake > 0.1:
                 print("  trembles:", *(m.names[int(np.argmax(part_of == p))] for p, by in shakes.items() if by > 0.1))
             print(f"  {how:8s} {tall:.2f} m tall, lies {lies:.2f} m high, its middle at {body:.2f} from {stood:.2f}, moves {shake:.1f} cm at the end, still after {'never' if rests is None else '%.1f s' % (rests / FPS)}, {under * 100:.0f} cm in the ground")
-            bad += [f"{name} {how}: {why}" for why, is_so in (("never comes to rest", rests is None), ("stays up", how != "lying" and (body > 0.6 * stood or lies > 0.8 * tall)), ("sinks in", under > 0.08)) if is_so]
+            bad += [f"{name} {how}: {why}" for why, is_so in (("never comes to rest", rests is None), ("stays up", how != "lying" and (body > 0.6 * stood or lies > 0.8 * tall)), ("sinks in", under > (0.14 if worn else 0.08))) if is_so]
             if how == "lying":
                 continue
             wide = max(np.ptp(begin[:, :2], 0).max(), tall) * 1.25

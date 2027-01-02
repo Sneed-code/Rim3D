@@ -1,0 +1,13 @@
+commit 8aaab23f5bc1742475a9bbfa1c8533fade85afeb
+The more pack's art on the PC, C:\Dev\Rim3D-base733, 2026-12-31 2:59pm to 11:25pm and 2027-01-01 9:00 to 10:30am QLD, tools/update.py's own list:
+all due steps done; on ed48e84b3 and again on 8aaab23f5 the plan had nothing due afterwards.
+12-31 2:59pm, seconds: stuff-textures 17, animal-glb-join 0, animal-wild-prep 1, animal-coat 161, sounds 287, animal-pet-prep 2
+12-31 3:06pm: convoy-packs 467, eggs 105, eggs-prep 96, mind-art 410, animal-tack 1613, spell-art 393, heavy-walk 224, lair-hide-art 94, codex-models 3430, creator-bodies 4513, insect-shells 1129, hair-grow 352, stumps-fit 3531, race-parts 133, suit-builds 10, codex-art 5412, animal-art 3578, animal-ragdolls 58, scan-skin-bake 8034, codex-fx 25, kin-parts 7937, garments-fit 8724
+12-31 7:47pm: surface-materials 72, makehuman-bodies 3532, skin-rules 77, metahuman-eyes 35, mixamo-extra 48, mixamo-guard 182, mixamo-inplace 38, mixamo-climb 177, mixamo-motions 246, sleep-poses 47, melee-clips 40, makehuman-clips 411, hair-grooms 138, gun-art 514, eggs-art 43, harpy-art 64, kin-art 3811
+1-1 9:00am: race-art 368, suit-art 912, concord-art 142, blood-art 51, cloth-art 100, solid-shapes 981, breakables 1948, building-detail 215, build-look 69
+1-1 10:24am: lair-hide-art 19, wet-look 38, build-look 66
+Failed on the way: surface-materials (a race inside the engine, passed on the next run unchanged); wet-look (an old wrap in M_LairHide, passed after the lair hide was made anew; the fix for copies that still have it comes with the frontier pack).
+1-1 4:56pm, on 8aaab23f5, seconds: metahuman-hair-export 71, hair-grow 2151, hair-grooms 215, wet-look 106, build-look 58; 0 failed.
+Hair (pr-lessons 128): all 38 strands files were broken before (1 to 3 starting places for a whole head) and all 38 are good after. hair-grow really ran, nothing came out of the shared cache; 244 grooms made, 0 failed.
+WetLeftovers: 138 materials looked at, 0 cleared, 0 failed. WetLook: 49 done before, 86 skipped, 0 failed.
+1-1 7:28pm on 7e3d5748d and 7:38pm on d31c230d0: nothing due.

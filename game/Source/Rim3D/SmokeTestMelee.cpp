@@ -158,6 +158,10 @@ namespace
 		FVector HandStart = FVector::ZeroVector;
 		float MaxHandMove = 0.0f;
 		FString SwingPhaseAtPause;
+		int32 ParrySwings = 0;          // parry: swings ordered at her, whether she pressed for this one, the counts before
+		bool bParryPressed = false;
+		int32 ParriesBefore = 0;
+		int32 ParryFramesBefore = 0;
 		float ClickOffAtBlow = -1.0f;   // swing_click: the drawn body off the view at the blow, degrees
 		float ClickMostTurn = 0.0f;     // and the most it turned in one frame
 		int32 WalkSwings = 0;           // swing_walk: swings sent, the metres walked under them before the line was fixed, and after
@@ -1015,7 +1019,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			return;
 		}
 		const float Dt = GetWorld()->GetDeltaSeconds();
-		State->FollowStill = -ToHit > State->FollowShown || Dt > 0.05f ? 0.0f : State->FollowStill + Dt;
+		State->FollowStill = -ToHit > State->FollowShown || Dt > 0.05f || Me->IsStruckStill() ? 0.0f : State->FollowStill + Dt;
 		if (Me->IsHitStopped() || -ToHit < State->FollowShown - 0.02f ||
 			(State->FollowStill > 0.08f && -ToHit < State->FollowLength - 0.08f))
 		{
@@ -1231,6 +1235,50 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		Notes.Add(FString::Printf(TEXT("WALK CHECK (advisory): swing_walk: %d swings, %.2f m walked winding up, %.2f m from the commit on, at most %.2f m in one frame"),
 			State->WalkSwings, State->WalkWindup, State->WalkBlow, State->WalkMostJump));
+		// Hitstop (docs/design/hitstop.md): how often each of the two stood still for a blow since the test began.
+		const ASimPawnActor* Mine = ActorOf(State->Me);
+		const ASimPawnActor* Theirs = ActorOf(State->Enemy);
+		Notes.Add(FString::Printf(TEXT("HITSTOP CHECK (advisory): stood still for a blow %d and %d times"),
+			Mine ? Mine->GetStruckStills() : 0, Theirs ? Theirs->GetStruckStills() : 0));
+	});
+
+	// The timed parry (sneed 2026-12-29, docs/design/parry.md): the enemy swings at her, she presses five steps before it lands.
+	// New: it only writes its numbers down (docs/setup/record-only-checks.md).
+	AddPhase(TEXT("parry"), [=, this]()
+	{
+		State->LastHealSeconds = 0.0f;
+		State->ParrySwings = 0;
+		State->bParryPressed = false;
+		State->ParriesBefore = Weapons()->GetMeleeParries();
+		State->ParryFramesBefore = Weapons()->GetParryFramesDrawn();
+		Bridge()->SetSpeed(1);
+	}, 0.5f, 6.0f, [=, this]()
+	{
+		SideView(State->Me, State->Enemy, 260.0, 130.0);
+		KeepAlive();
+		const colony::ThingView* Me = Snapshot(State->Me);
+		const colony::ThingView* Foe = Snapshot(State->Enemy);
+		if (!Me || !Foe)
+		{
+			return;
+		}
+		if (Foe->meleePhase == colony::MeleePhase::Windup)
+		{
+			if (!State->bParryPressed && Foe->meleeStepsLeft <= 5)
+			{
+				State->bParryPressed = Weapons()->ParryPress();
+			}
+		}
+		else if (Foe->meleePhase == colony::MeleePhase::Ready && !Foe->meleeStunned && State->ParrySwings < 3)
+		{
+			State->bParryPressed = false;
+			++State->ParrySwings;
+			Bridge()->Submit(colony::MeleeCommand{State->Enemy, State->Me, colony::MeleeMode::Attack});
+		}
+	}, [=, this]()
+	{
+		Notes.Add(FString::Printf(TEXT("PARRY CHECK (advisory): parry: %d swings at her, %d parried, weapon drawn fully up in %d frames"), State->ParrySwings,
+			Weapons()->GetMeleeParries() - State->ParriesBefore, Weapons()->GetParryFramesDrawn() - State->ParryFramesBefore));
 	});
 
 	// Lock-on focus (docs/design/focus.md): Tab locks on to the enemy in front, the HP bar shows top middle, the body and the

@@ -555,6 +555,19 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			{
 				break;  // the story's chapters begin by themselves: their letter says so
 			}
+			if (Event.def.valid() && Sim.defs().get(Event.def).text("questType") == "Newcomer")
+			{
+				// Somebody who asks to live here is no quest to the player; what comes of it stands in a letter (docs/design/newcomers.md).
+				if (Event.type == colony::EventType::QuestOffered)
+				{
+					AddAlert(TEXT("Wants to join"), TEXT("QuestOffered"), FString::Printf(TEXT("Wants to join: %s. Open Quests to answer."), *What), 0);
+				}
+				else if (Event.type == colony::EventType::QuestExpired)
+				{
+					AddAlert(TEXT("Gone again"), TEXT("QuestLapsed"), FString::Printf(TEXT("Gone again: %s."), *What), 1);
+				}
+				break;
+			}
 			switch (Event.type)
 			{
 				case colony::EventType::QuestOffered: AddAlert(TEXT("Quest offered"), TEXT("QuestOffered"), FString::Printf(TEXT("Quest offered: %s. Open Quests to answer."), *What), 0); break;
@@ -1197,7 +1210,8 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 		NewRecipe = 0;
 		NewMode = 0;
 		NewCount = 1;
-		DetailsBill = 0;
+		// Another bench picked: the last one's details close. (Those asked for on this very bench stay.)
+		DetailsBill = DetailsBench == View.id ? DetailsBill : 0;
 	}
 	NewRecipe = FMath::Clamp(NewRecipe, 0, static_cast<int32>(Usable.size()) - 1);
 
@@ -1334,6 +1348,7 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			if (ColonyHud::Button(TEXT("Details"), DetailsBill == Bill.id))
 			{
 				DetailsBill = DetailsBill == Bill.id ? 0 : Bill.id;
+				DetailsBench = View.id;
 			}
 			ColonyHud::Tip(TEXT("Who may do it, from how far the ingredients come, where the products go, and which ingredients it may use"));
 			ImGui::SameLine();

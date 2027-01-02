@@ -19,6 +19,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import skin_rules  # noqa: E402
 from makeup_sheet import lip_creases  # noqa: E402
+from relief_clean import clean  # noqa: E402
 
 # u0, v0, u1, v1 of the drawn half; SkinRulesCommandlet.cpp has the same numbers.
 AREA = (0.7000, 0.5166, 0.9600, 0.7766)
@@ -202,7 +203,8 @@ def main():
     nx, ny = -np.gradient(got, axis=1) * slope * 2, -np.gradient(got, axis=0) * slope * 2
     length = np.sqrt(nx ** 2 + ny ** 2 + 1)
     os.makedirs(out, exist_ok=True)
-    skin_rules.save(os.path.join(out, "relief.png"), nx / length * 0.5 + 0.5, ny / length * 0.5 + 0.5, got / 6.0 + 0.5, np.ones_like(got))
+    picture = np.dstack([nx / length * 0.5 + 0.5, ny / length * 0.5 + 0.5, got / 6.0 + 0.5, np.ones_like(got)])
+    skin_rules.save(os.path.join(out, "relief.png"), *np.moveaxis(clean(picture)[0], 2, 0))       # the man's own nostrils, lids, ears and scars out
 
 
 if __name__ == "__main__":

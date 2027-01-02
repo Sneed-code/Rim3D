@@ -1,10 +1,12 @@
 #include "AnimalActor.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/BodyMass.h"
 #include "ColonySim/ClimbOut.h"
 #include "ColonySim/Sound.h"
 #include "ColonySim/StrikeDrive.h"
+#include "RootsSubsystem.h"
 #include "SoundSubsystem.h"
 #include "WaterDraw.h"
 
@@ -41,6 +43,7 @@
 #include "GoreGibActor.h"
 #include "GoreCutShapes.h"
 #include "GoreStump.h"
+#include "BodyShards.h"
 #include "HardBreak.h"
 #include "ProceduralMeshComponent.h"
 #include "SimSubsystem.h"
@@ -482,7 +485,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// Shut in ice (docs/design/abilities.md "Cone of cold"): stiff as they were caught, slid along by the wind if it is strong
 	// enough. Their clips stand still too, so they go on from there when it breaks.
 	const UFrostSubsystem* Frost = GetWorld()->GetSubsystem<UFrostSubsystem>();
-	const bool bIced = Frost && Frost->IsStiff(Thing) && bPlaced && !Now.dead && !Now.downed && !bCarcass && !bWreckRagdoll;
+	// Bound by roots (abilities.md "Entangling roots") it stands as stiff, and heaves against them as a whole.
+	const URootsSubsystem* Roots = GetWorld()->GetSubsystem<URootsSubsystem>();
+	const bool bRooted = Roots && Roots->IsStiff(Thing);
+	const bool bIced = ((Frost && Frost->IsStiff(Thing)) || bRooted) && bPlaced && !Now.dead && !Now.downed && !bCarcass && !bWreckRagdoll;
 	if (bIced != IceHold.bOn)
 	{
 		IceHold.Set(*this, bIced, GetActorLocation() - Location);
@@ -490,6 +496,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	if (bIced)
 	{
 		SetActorLocation(Location + IceHold.Off);
+		if (bRooted)
+		{
+			SetActorRotation(Roots->Heave(Thing) * IceHold.Turn);
+		}
 		return;
 	}
 	const bool bTeleported = !bPlaced || FVector::Dist(Location, GetActorLocation()) > AnimalTeleportDistance;
@@ -503,11 +513,20 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	const float Vx = Before ? FMath::Lerp(Before->vx, Now.vx, Alpha) : Now.vx;
 	const float Vy = Before ? FMath::Lerp(Before->vy, Now.vy, Alpha) : Now.vy;
 	const FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
-	float Moving = bRising ? 0.0f : Velocity.Size2D();  // its legs climb, they don't walk
+	// Its feet frozen to the ground (abilities.md "Frost nova"): it neither walks nor turns, the rest of it goes on.
+	const bool bFeetIced = Frost && Frost->AreFeetHeld(Thing) && !bTeleported && !bRising && !Now.dead && !Now.downed;
+	const float YawHeld = Yaw;
+	float Moving = bRising || bFeetIced ? 0.0f : Velocity.Size2D();  // its legs climb, they don't walk
 
 	if (bRising)
 	{
 		HeavyTurnRate = 0.0f;  // (PlaceRising set its yaw)
+	}
+	else if (Now.flying.on && !Now.dead && !Now.downed)
+	{
+		// On its own wings (docs/design/flight.md): the way it flies, turned at the sim's own rate.
+		const float FlyFrom = Before && Before->flying.on ? Before->flying.yaw : Now.flying.yaw;
+		Yaw = FMath::RadiansToDegrees(FlyFrom + FMath::FindDeltaAngleRadians(FlyFrom, Now.flying.yaw) * Alpha);
 	}
 	else if (Now.mountedBy != colony::kNoEntity && !Now.dead && !Now.downed)
 	{
@@ -548,14 +567,18 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		const float FaceYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = FMath::FixedTurn(Yaw, FaceYaw, AnimalLookRate * DeltaTime * FMath::Max(Speed, 1));
 	}
-	if (Now.turnPerStep <= 0.0f || bTeleported)
+	if (bFeetIced)
+	{
+		Yaw = YawHeld;
+	}
+	if (Now.turnPerStep <= 0.0f || bTeleported || bFeetIced)
 	{
 		HeavyTurnRate = 0.0f;
 	}
 	// A war machine standing to fight turns its whole body round to face its target (or the way the sim faces it), at a
 	// heavy pace, its legs walking it round (below), instead of only its turret.
 	float TurnLeftDeg = 0.0f;
-	if (Now.lifeStage < 0 && !bRising && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
+	if (Now.lifeStage < 0 && !bRising && !bFeetIced && !Now.dead && !Now.downed && Moving <= AnimalTurnSpeed && !bTeleported)
 	{
 		float WantYaw = Yaw;
 		FVector Target;
@@ -664,6 +687,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = static_cast<float>(WallPlace.Rotator().Yaw);
 		Moving = WallSpeedCm;
 	}
+	else if (PlaceFlying(Now, Before, Location, Alpha, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	{
+		// (It leans into its turns about its own middle.)
+	}
 	else
 	{
 		SetActorLocationAndRotation(Location, FRotator(JoltAngle.X, Yaw, JoltAngle.Y));
@@ -697,7 +724,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 
 	// Animation runs at the game's speed and stops while paused.
 	// On rough ground it takes shorter steps, so more of them for the same pace.
-	Body->GlobalAnimRateScale = static_cast<float>(Speed) * (Pose == ESimAnimalPose::Walk || Pose == ESimAnimalPose::Gallop ? Feet.GetStepRate() : 1.0f);
+	Body->GlobalAnimRateScale = static_cast<float>(Speed) * (!bFlies && (Pose == ESimAnimalPose::Walk || Pose == ESimAnimalPose::Gallop) ? Feet.GetStepRate() : 1.0f);
 
 	const bool bFired = Since && !Now.dead && Now.shotReadyIn > Since->shotReadyIn;
 	if (Posed && RigState.IsReady())
@@ -733,6 +760,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 				}
 				bPoseChanged = false;
 				Posed->CopyPoseFromSkeletalComponent(Body);
+				ApplyBuild();
 				if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
 				{
 					BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
@@ -762,7 +790,9 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 				}
 			}
 			// Feet on the ground, whatever it is like: up close only, on its own feet, not while it digs, flies or lies down.
-			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && HoverCm <= 0.0f && Model.GazeEyes.IsEmpty() && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			// Nor while it passes for a thing without legs, nor as they come out from under it.
+			const bool bFolded = ExtraClip(TEXT("Lurk")) && (Now.lurks || (bOneShot && GetClip() == ExtraClip(TEXT("Spring"))));
+			if ((!bFeetTried || Feet.IsReady()) && !bWallLeap && !bFolded && !bFlies && HoverCm <= 0.0f && (Model.GazeEyes.IsEmpty() || Model.bGazeHands) && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
 			{
 				if (!bFeetTried)
 				{
@@ -772,7 +802,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 					{
 						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform(), Model.Rig.LegCarry);
 					}
-					else if (Model.Rig.Segments.Num() == 0)
+					else if (Model.Rig.Segments.Num() == 0 && !Model.Rig.LegCarry.bFlesh)  // a slime has none
 					{
 						Feet.InitFound(*Model.Mesh, Posed->GetRelativeTransform());
 					}
@@ -881,6 +911,11 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		FeedDrool(Now);
 	}
 
+	if ((!Model.LiveFlames.IsEmpty() || !Model.LiveArcs.IsEmpty()) && Detail != ESimAnimalDetail::Hidden && !Now.dead && Now.burrowPhase == 0)
+	{
+		FeedLive(Now);
+	}
+
 	if (Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh)
 	{
 		UpdateMachine(Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)), bTeleported);
@@ -955,6 +990,23 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		bGrabbing = false;
 		bOneShot = false;  // over, or cut short: back to what it was doing
 	}
+	// Its feet have the ground: the landing it began in the air goes on from the touch, its knees giving and its wings folding.
+	if (bTouched && !Now.dead && !Now.downed)
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Land")), ESimAnimalPose::Roar);
+		if (UAnimSingleNodeInstance* Down = Body->GetSingleNodeInstance())
+		{
+			Down->SetPosition(Model.Rig.LegCarry.TouchesAt, false);
+		}
+	}
+	bTouched = false;
+	// Out of its wait (`race.ambush`): what passed for something else springs open.
+	if (!Now.dead && !Now.downed && Before && Before->lurks && !Now.lurks && ExtraClip(TEXT("Spring")))
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Spring")), ESimAnimalPose::Roar);
+	}
 	// A machine let out of a matriarch just now climbs up out of the dust (a new actor of a kind that has no burrow).
 	if (!Now.dead && !Now.downed && !Since && Now.lifeStage < 0 && Now.burrowPhase == 0 && Model.Emerge && !Model.Burrow && !Model.Extra.IsEmpty())
 	{
@@ -984,6 +1036,12 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		}
 		MechMoveFollow = MoveRole.EndsWith(TEXT("_Charge")) ? MoveRole.LeftChop(7) + TEXT("_Fire") : FString();
 	}
+	// It calls the dead up out of the ground (docs/design/undead.md), whatever it was doing.
+	else if (!Now.dead && !Now.downed && !Now.stunned && Now.raises && Since && !Since->raises && ExtraClip(TEXT("Raise")))
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(ExtraClip(TEXT("Raise")), ESimAnimalPose::Roar);
+	}
 	// Its eyes begin to fill: the whole of it rears up behind them (docs/design/onlooker.md).
 	else if (!Now.dead && !Now.downed && !Now.stunned && !bOneShot && !Now.gazes.empty() && Since && Since->gazes.empty() && ExtraClip(TEXT("Gaze")))
 	{
@@ -1000,7 +1058,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 		MechMoveFollow.Reset();
 	}
 	const bool bOwnMove = !Now.mechMove.empty() && bOneShot;
-	if (!Now.dead && !Now.downed && Since && !bOwnMove)
+	if (!Now.dead && !Now.downed && Since && !bOwnMove && !bFlies)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup &&
 			(Since->meleePhase != colony::MeleePhase::Windup || (Since == DrawnView.Get() && Bridge.GetCurrentSnapshot().steps + Now.meleeStepsLeft != DrawnHitStep));  // or the next blow already
@@ -1081,7 +1139,7 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	{
 		UpdateWorker(Now, Since, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
 	}
-	if (bOneShot && Single && !Now.dead && (!Now.downed || (Now.lifeStage >= 0 && Pose == ESimAnimalPose::LieDown)))
+	if (bOneShot && !bFlies && Single && !Now.dead && (!Now.downed || (Now.lifeStage >= 0 && Pose == ESimAnimalPose::LieDown)))
 	{
 		const UAnimSequence* Playing = Cast<UAnimSequence>(Single->GetCurrentAsset());
 		const float Length = Playing ? Playing->GetPlayLength() : 0.0f;
@@ -1140,12 +1198,22 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	}
 	else if (Now.lurks)
 	{
-		// In wait (docs/design/haunts.md "Lying in wait"): the first picture of its idling, and not a breath.
+		// In wait (docs/design/haunts.md "Lying in wait"): the first picture of its idling, or of what it passes for (`Lurk`), and not a breath.
 		SetPose(ESimAnimalPose::Idle, 0.0f);
 		if (UAnimSingleNodeInstance* Still = Body->GetSingleNodeInstance())
 		{
+			UAnimSequence* Passes = ExtraClip(TEXT("Lurk"));
+			if (Passes && Still->GetCurrentAsset() != Passes)
+			{
+				Still->SetAnimationAsset(Passes, false, 0.0f);
+				Still->SetPlaying(false);
+			}
 			Still->SetPosition(0.0f, false);
 		}
+	}
+	else if (bFlies)
+	{
+		PoseFlying(Now, Bridge.GetBlendAlpha(), DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
 	}
 	else if (bWallLeap && ExtraClip(TEXT("Leap")))
 	{
@@ -1192,6 +1260,10 @@ void ASimAnimalActor::DrawFromSim(const USimSubsystem& Bridge, const colony::Thi
 	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Alert))
 	{
 		SetPose(ESimAnimalPose::Alert, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.terror.on && Now.terror.cowers)
+	{
+		SetPose(ESimAnimalPose::Rest, 1.0f);  // a psychic scream has it: flat on the ground
 	}
 	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Rest))
 	{
@@ -1758,6 +1830,129 @@ FString ASimAnimalActor::GetWreckDebug() const
 	return Out;
 }
 
+bool ASimAnimalActor::PlaceFlying(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported)
+{
+	constexpr float FlyLeanRate = 9.0f;  // how fast it lays itself over into a turn, and rights itself again
+	const bool bWas = bFlies;
+	bFlies = Now.flying.on && !Now.dead && !Now.downed && ExtraClip(TEXT("Fly")) != nullptr;
+	float Bank = 0.0f;
+	float Nose = 0.0f;
+	if (bFlies)
+	{
+		const bool bBoth = Before && Before->flying.on;
+		Bank = FMath::RadiansToDegrees(bBoth ? FMath::Lerp(Before->flying.bank, Now.flying.bank, Alpha) : Now.flying.bank);
+		// The clips lie on the air by themselves; what is added is the way up or down it goes. A dive's own clip has its own.
+		const float Ahead = FMath::Sqrt(FMath::Square(Now.flying.vx) + FMath::Square(Now.flying.vy));
+		if (Now.flying.phase != static_cast<uint8>(colony::FlightPhase::Dive))
+		{
+			Nose = FMath::Clamp(0.6f * FMath::RadiansToDegrees(FMath::Atan2(Now.flying.vz, FMath::Max(Ahead, 6.0f))), -30.0f, 25.0f);
+		}
+	}
+	const float Share = bTeleported ? 1.0f : 1.0f - FMath::Exp(-FlyLeanRate * GameDelta);
+	FlyLean.X = FMath::Lerp(FlyLean.X, static_cast<double>(Nose), static_cast<double>(Share));
+	FlyLean.Y = FMath::Lerp(FlyLean.Y, static_cast<double>(Bank), static_cast<double>(Share));
+	if (bFlies != bWas)
+	{
+		bFeetPlaced = false;
+		bOneShot = false;
+		bTouched = bWas && LandingClipAt >= 0.0f && !Now.dead && !Now.downed;
+		LandingClipAt = -1.0f;
+	}
+	if (!bFlies && (!Model.Extra.Contains(TEXT("Fly")) || FlyLean.SizeSquared() < 0.25))
+	{
+		FlyLean = FVector2D::ZeroVector;
+		return false;
+	}
+	const FRotator Turned(FlyLean.X, Yaw, FlyLean.Y);
+	const FVector Middle(0.0, 0.0, static_cast<double>(FlyMiddleCm()));
+	SetActorLocationAndRotation(Location + Middle - Turned.RotateVector(Middle), Turned);
+	return true;
+}
+
+float ASimAnimalActor::FlyMiddleCm() const
+{
+	const FBox Box = Model.Mesh->GetImportedBounds().GetBox().TransformBy(Body->GetRelativeTransform());
+	return 0.55f * static_cast<float>(FMath::Max(Box.Max.Z, 0.0));
+}
+
+float ASimAnimalActor::LandingAt(const colony::ThingView& Now, float GameDelta) const
+{
+	constexpr float LandDownAt = 0.12f;     // metres over the spot at which the sim calls it down (FlightSystem::move)
+	constexpr float LandSlowest = 0.35f;    // m/s: slower than this it still hangs in the air
+	const float Touches = Model.Rig.LegCarry.TouchesAt;
+	const bool bLands = static_cast<colony::FlightPhase>(Now.flying.phase) == colony::FlightPhase::Land;
+	if (!bLands || Touches <= 0.0f || !Model.Extra.Contains(TEXT("Land")) || (Now.flying.vz > -LandSlowest && LandingClipAt < 0.0f))
+	{
+		return -1.0f;
+	}
+	const float Left = FMath::Max(0.0f, Now.flying.lift - LandDownAt) / FMath::Max(-Now.flying.vz, LandSlowest);
+	const float Reached = Touches - Left;
+	if (LandingClipAt < 0.0f)
+	{
+		return Reached >= 0.0f ? Reached : -1.0f;
+	}
+	// Once begun it only goes on, and never faster than twice its own pace: the sim's speed may jump from step to step.
+	return FMath::Clamp(Reached, LandingClipAt, FMath::Max(LandingClipAt, FMath::Min(LandingClipAt + 2.0f * GameDelta, Touches)));
+}
+
+void ASimAnimalActor::PoseFlying(const colony::ThingView& Now, float Alpha, float GameDelta)
+{
+	constexpr int32 FlyStrikeShown = 16;   // steps its claws stay out after a blow from the air
+	constexpr float FlyFlareAt = 0.5f;     // where in the dive's clip its wings are open and its claws ahead of it
+	constexpr float FlyBeats = 0.12f;      // less than this and it is gliding
+	const colony::FlightPhase Phase = static_cast<colony::FlightPhase>(Now.flying.phase);
+	const float StepSeconds = 1.0f / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+	UAnimSequence* Dives = ExtraClip(TEXT("Dive"));
+	const bool bDives = Phase == colony::FlightPhase::Dive;
+	const bool bStruck = Now.flying.blow != 0 && Now.flying.sinceBlow >= 0 && Now.flying.sinceBlow < FlyStrikeShown;
+	if (Dives && (bDives || bStruck))
+	{
+		// Paced by the sim's steps to the blow: the clip's end is the blow itself, and it holds that while the claws are in.
+		BodyRole = FName(TEXT("Dive"));
+		SetPose(ESimAnimalPose::Gallop, 0.0f);
+		if (UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance())
+		{
+			const float Length = Dives->GetPlayLength();
+			const float Left = bDives ? FMath::Max(0.0f, static_cast<float>(Now.flying.strikeIn) - Alpha) * StepSeconds : 0.0f;
+			Single->SetPosition(bDives ? FMath::Clamp(Length - Left, 0.0f, Length - 0.01f) : FMath::Lerp(Length - 0.01f, Length * FlyFlareAt, (static_cast<float>(Now.flying.sinceBlow) + Alpha) / static_cast<float>(FlyStrikeShown + 1)), false);
+		}
+		return;
+	}
+	// Off the ground: it crouches and leaps with the sim's own steps, and the clip plays out in the air.
+	if (const UAnimSequence* Leaves = ExtraClip(TEXT("TakeOff")); Leaves && Phase == colony::FlightPhase::TakeOff && Model.Rig.LegCarry.LeavesAt > 0.0f)
+	{
+		const float At = Model.Rig.LegCarry.LeavesAt + (static_cast<float>(Now.flying.step - colony::FlightRules{}.crouchSteps) + Alpha) * StepSeconds;
+		if (At < Leaves->GetPlayLength())
+		{
+			BodyRole = FName(TEXT("TakeOff"));
+			SetPose(ESimAnimalPose::Gallop, 0.0f);
+			if (UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance())
+			{
+				Single->SetPosition(FMath::Max(At, 0.0f), false);
+			}
+			return;
+		}
+	}
+	// Down to it: the clip's touch is the moment its feet reach the ground, however fast it comes.
+	if (const float Lands = LandingAt(Now, GameDelta); Lands >= 0.0f)
+	{
+		LandingClipAt = Lands;
+		BodyRole = FName(TEXT("Land"));
+		SetPose(ESimAnimalPose::Gallop, 0.0f);
+		if (UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance())
+		{
+			Single->SetPosition(LandingClipAt, false);
+		}
+		return;
+	}
+	LandingClipAt = -1.0f;
+	const bool bHangs = Phase == colony::FlightPhase::Hover || Phase == colony::FlightPhase::TakeOff || Phase == colony::FlightPhase::Land;
+	const TCHAR* FlyRole = bHangs && ExtraClip(TEXT("Hover")) ? TEXT("Hover") : Now.flying.flap < FlyBeats && ExtraClip(TEXT("Glide")) ? TEXT("Glide") : TEXT("Fly");
+	BodyRole = FName(FlyRole);
+	// Harder strokes are quicker ones, by a little: it is the depth of them that lifts.
+	SetPose(ESimAnimalPose::Gallop, FlyRole == FString(TEXT("Fly")) ? 0.75f + 0.45f * FMath::Clamp(Now.flying.flap, 0.0f, 1.0f) : 1.0f);
+}
+
 bool ASimAnimalActor::PlaceOnWall(const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location, float Alpha, float GameDelta, bool bTeleported)
 {
 	// How fast it lays itself round an edge, and how nearly upright it is again before its own feet have it (radians).
@@ -1833,6 +2028,79 @@ bool ASimAnimalActor::BreakHardBone(FName Bone, const FVector& Velocity, int32 B
 	return true;
 }
 
+void ASimAnimalActor::BreakToLumps(const bodyshards::FFall& Fall, bool bBurst)
+{
+	const FReferenceSkeleton* Ref = Posed->GetSkinnedAsset() ? &Posed->GetSkinnedAsset()->GetRefSkeleton() : nullptr;
+	const int32 Bones = Posed->GetNumBones();
+	if (!Ref || Ref->GetNum() != Bones || Bones == 0)
+	{
+		HardStage = 3;
+		return;
+	}
+	const auto Highest = [&]()
+	{
+		double Top = -1.0e9;
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Top = FMath::Max(Top, Posed->GetBoneTransform(B).GetLocation().Z);
+		}
+		return static_cast<float>(Top - GetActorLocation().Z);
+	};
+	const bool bStruckOnly = Fall.When == bodyshards::FFall::EWhen::Struck;
+	if (HardStage == 0)
+	{
+		HardStage = 1;
+		HardStoodCm = Highest();
+		// What a blast or a giant's blow tore open goes at once, whatever it is made of.
+		HardFrom = bBurst ? 0.0f : bStruckOnly ? -1.0f : Fall.Wait;
+		std::vector<float> Heights;
+		std::vector<int> Parents;
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Heights.push_back(static_cast<float>(Posed->GetBoneTransform(B).GetLocation().Z));
+			Parents.push_back(Ref->GetParentIndex(B));
+		}
+		HardOrder.Reset();
+		for (const float When : bodyshards::Order(Heights, Parents, Fall.bUpward))
+		{
+			HardOrder.Add(When);
+		}
+	}
+	if (HardFrom < 0.0f && (bFallen ? HardAge > 3.0f || (HardAge > 0.2f && Highest() < 0.55f * HardStoodCm) : HardAge >= 1.15f))
+	{
+		HardFrom = HardAge;
+	}
+	if (HardFrom < 0.0f || HardAge < HardFrom)
+	{
+		return;
+	}
+	const float Due = Fall.Over > 0.0f ? (HardAge - HardFrom) / Fall.Over : 1.0f;
+	TArray<int32> Going;
+	for (int32 B = 0; B < Bones; ++B)
+	{
+		if (!Wreck.IsBoneGone(B) && HardOrder.IsValidIndex(B) && HardOrder[B] <= FMath::Min(Due, Fall.Trunk))
+		{
+			Going.Add(B);
+		}
+	}
+	const EHardStuff Stuff = Model.Rig.LegCarry.Stuff;
+	FVector At;
+	if (!Going.IsEmpty() && Wreck.Shatter(*GetWorld(), *Posed, Going, Fall, HardBreak::KindOf(Stuff), Posed->Bounds.Origin, At) > 0)
+	{
+		const float Share = static_cast<float>(Going.Num()) / static_cast<float>(Bones);
+		HardBreak::Burst(*GetWorld(), Stuff, At, FVector::UpVector, FMath::Clamp(FMath::RoundToInt(60.0f * Share), 3, 30), static_cast<float>(Posed->Bounds.SphereRadius / 90.0));
+		if (HardStage == 1)
+		{
+			HardStage = 2;
+			PlayCueAt(BreakCue, NAME_None);
+		}
+	}
+	if (Due >= 1.0f)
+	{
+		HardStage = 3;
+	}
+}
+
 void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, float GameDelta)
 {
 	if (!Now.dead)
@@ -1847,7 +2115,15 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 		HardStage = bTeleported ? 3 : 0;  // found dead (a load): it lies as it came down
 	}
 	HardAge += GameDelta;
-	if (HardStage < 3 && (Wreck.IsReady() || Wreck.Init(*Posed)))
+	if (const USimSubsystem* Bridge = HardStage == 0 && Now.def.valid() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr; Bridge && Bridge->GetDefs())
+	{
+		BreakCue = UTF8_TO_TCHAR(colony::soundSlot(Bridge->GetDefs()->get(Now.def), "break").c_str());
+	}
+	if (const bodyshards::FFall* Fall = HardStage < 3 ? HardBreak::FallOf(Stuff) : nullptr; Fall && (Wreck.IsReady() || Wreck.Init(*Posed)))
+	{
+		BreakToLumps(*Fall, (Now.severed & (colony::kSeveredTrunk | colony::kSeveredTorn)) != 0);
+	}
+	else if (HardStage < 3 && (Wreck.IsReady() || Wreck.Init(*Posed)))
 	{
 		const FVector Middle = Posed->Bounds.Origin;
 		const auto Away = [&](FName Bone, float Least, float Most)
@@ -1906,6 +2182,28 @@ void ASimAnimalActor::BreakHard(const colony::ThingView& Now, bool bTeleported, 
 			HardBreak::Spill(*GetWorld(), Stuff, Posed->GetBoneLocationByName(FName(TEXT("Crown")), EBoneSpaces::WorldSpace), 45);
 		}
 	}
+	if (HardStage == 1 && Stuff == EHardStuff::Bone && HardAge >= 0.85f)
+	{
+		// It comes down in a heap and not all of it stays on: what it held falls out of its hands, the skull rolls, a limb goes its own way.
+		HardStage = 3;
+		const FVector Heart = Posed->Bounds.Origin;
+		const auto Off = [&](const TCHAR* Name, float Chance, int32 Bits)
+		{
+			if (FMath::FRand() < Chance && Posed->GetBoneIndex(Name) != INDEX_NONE)
+			{
+				const FVector Out = (Posed->GetBoneLocationByName(Name, EBoneSpaces::WorldSpace) - Heart).GetSafeNormal2D();
+				BreakHardBone(Name, Out * FMath::FRandRange(60.0f, 170.0f) + FVector(0.0, 0.0, FMath::FRandRange(30.0f, 110.0f)), Bits);
+			}
+		};
+		for (const TCHAR* Held : {TEXT("Weapon"), TEXT("Shield"), TEXT("Staff")})
+		{
+			Off(Held, 1.0f, 0);
+		}
+		Off(TEXT("Head"), 0.6f, 5);
+		Off(TEXT("Jaw"), 0.5f, 2);
+		Off(FMath::RandBool() ? TEXT("ArmL_Fore") : TEXT("ArmR_Fore"), 0.6f, 6);
+		Off(FMath::RandBool() ? TEXT("L_Fore") : TEXT("R_Fore"), 0.35f, 6);
+	}
 	// The clip's pose came back whole: what has gone is gone.
 	if (Wreck.IsReady())
 	{
@@ -1941,7 +2239,7 @@ bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Veloci
 		const TPair<FString, FString>* Known = Model.Rig.LegCarry.Limp.FindByPredicate([&Bone](const TPair<FString, FString>& One) { return Bone.Contains(One.Key, ESearchCase::CaseSensitive); });
 		Joints.Add(Known ? Known->Value : Bone);
 	}
-	const colony::loose::Kind Kind = Model.Rig.LegCarry.Stuff == EHardStuff::Wood ? colony::loose::Kind::Wood : colony::loose::Kind::Flesh;
+	const colony::loose::Kind Kind = HardBreak::KindOf(Model.Rig.LegCarry.Stuff);
 	LimpId = Loose->TakePosed(Posed, Skin, Joints, Kind, colony::bodyMassKg(Sim->defs().get(Now.def)), FVector2D(Now.x, Now.y), Velocity);
 	if (LimpId == 0)
 	{
@@ -1956,9 +2254,25 @@ bool ASimAnimalActor::GoLimp(const colony::ThingView& Now, const FVector& Veloci
 void ASimAnimalActor::FallDead(const colony::ThingView& Now, const FVector& Away)
 {
 	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
-	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.Stuff == EHardStuff::China)
+	if (!Loose || !Model.Rig.LegCarry.bFlesh || Model.Rig.LegCarry.bMelts || Model.Rig.LegCarry.Stuff == EHardStuff::China)
 	{
 		return;
+	}
+	if (const bodyshards::FFall* Fall = HardBreak::FallOf(Model.Rig.LegCarry.Stuff))
+	{
+		if (Fall->When == bodyshards::FFall::EWhen::Loosens && !bFoundDead)
+		{
+			return;  // it never lies down in one piece
+		}
+		if (HardStage == 3 && Fall->Trunk >= 1.0f && !bFoundDead)
+		{
+			if (LimpId != 0)
+			{
+				Loose->Release(LimpId);
+				LimpId = 0;
+			}
+			return;  // nothing of it is left to lie there
+		}
 	}
 	if (bFallen)
 	{
@@ -2461,14 +2775,14 @@ void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
 			LampSkins.Add(Seen->CreateDynamicMaterialInstance(Slot));
 		}
 	}
-	const bool bOut = Now.dead || Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready;
+	const bool bOut = Now.dead || (!Model.bLampSteady && (Now.downed || Now.grabStep > 0 || Now.pouncing || Now.meleePhase != colony::MeleePhase::Ready));
 	// Out between one frame and the next, as a lamp goes; back slowly, once it has been still a moment.
 	LampRest = bOut ? 0.8f : FMath::Max(0.0f, LampRest - GameDelta);
 	LampLevel = bOut ? FMath::Max(0.0f, LampLevel - GameDelta * 14.0f) : LampRest > 0.0f ? LampLevel : FMath::Min(1.0f, LampLevel + GameDelta * 0.7f);
 	LampClock += GameDelta;
 	const float Flicker = 0.90f + 0.07f * FMath::PerlinNoise1D(LampClock * 2.3f) + 0.05f * FMath::PerlinNoise1D(LampClock * 9.0f + 50.0f);
 	// Its mouth is round the lamp: opened wide, the light at full strength would drown what is to be seen in there.
-	const bool bGapes = Pose == ESimAnimalPose::Roar;
+	const bool bGapes = Pose == ESimAnimalPose::Roar && !Model.bLampSteady;
 	LampGape = FMath::FInterpTo(LampGape, bGapes ? 1.0f : 0.0f, GameDelta, 7.0f);
 	const float Shine = LampLevel * LampLevel * Flicker * FMath::Lerp(1.0f, 0.12f, LampGape);
 	if (FMath::Abs(Shine - LampShown) < 0.002f)
@@ -2476,13 +2790,13 @@ void ASimAnimalActor::DrawLamp(const colony::ThingView& Now, float GameDelta)
 		return;
 	}
 	LampShown = Shine;
-	Lamp->SetIntensity(Model.LampCandela * Shine);
+	Lamp->SetIntensity(Model.LampCandela * Shine * OwnGlow);
 	Lamp->SetVisibility(Shine > 0.002f);
 	for (const TObjectPtr<UMaterialInstanceDynamic>& Skin : LampSkins)
 	{
 		if (Skin)
 		{
-			Skin->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor(Shine, Shine, Shine, 1.0f));
+			Skin->SetVectorParameterValue(TEXT("EmissiveFactor"), FLinearColor(Shine * OwnGlow, Shine * OwnGlow, Shine * OwnGlow, 1.0f));
 		}
 	}
 }

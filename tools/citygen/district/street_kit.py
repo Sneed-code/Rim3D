@@ -133,28 +133,24 @@ def gutter():
 
 
 def crossing():
-    """One white stone bar of a crossing and the dark one beside it, 1 m along the street by 3.4 m, let into the road; studs at both ends."""
-    r = random.Random(4)
+    """One white bar of a crossing, 3.8 m long: thermoplastic two or three millimetres thick.
+    Its frayed rim and where wheels have taken it are the material's work (materials.py, road)."""
+    return painted(1.93, .29)
+
+
+def painted(half_x, half_y):
+    """A flat patch of paint. Its UVs are metres to the nearest end and to the nearest side: the material frays the rim by them."""
     m = Mesh()
-    for i in range(5):
-        a, b = -1.7 + .68 * i, -1.7 + .68 * (i + 1)
-        k = r.uniform(.8, 1.1)
-        detail.bevel_box(m, a + .006, b - .006, -.27, .27, -.03, .016, "VN_WHITE", .008, (k, k, k * .96)) if detail.LOD < 2 else m.box(a, b, -.27, .27, 0, .016, "VN_WHITE")
-    for x in (-1.85, 1.85):
-        detail.turned(m, x, 0, .0, [(.05, 0), (.05, .014), (.03, .02), (0, .021)], "VN_GOLD", 10)
+    for i in (-1, 1):
+        for j in (-1, 1):
+            pts = [(0, 0), (i * half_x, 0), (i * half_x, j * half_y), (0, j * half_y)][::i * j]
+            m.face([(x, y, .006) for x, y in pts], "ROADPAINT", uv=[(half_x - abs(x), half_y - abs(y)) for x, y in pts])
     return m
 
 
 def lane_mark():
-    """A 3 m dash of worn white between two rows of pale setts."""
-    m = Mesh()
-    r = random.Random(9)
-    n = (12, 6, 1, 1)[detail.LOD]
-    for i in range(n):
-        a = -1.5 + 3 * i / n
-        k = r.uniform(.7, 1.1)
-        m.box(a + .006, a + 3 / n - .006, -.07, .07, -.01, .014, "VN_WHITE", (k, k, k * .95))
-    return m
+    """A 3 m dash of white paint on the bitumen."""
+    return painted(1.5, .075)
 
 
 def median(end):

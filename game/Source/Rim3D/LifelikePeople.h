@@ -34,6 +34,11 @@ inline FString LifelikeSkinSuffix(const FString& Scan) { return TEXT("4K_") + Sc
 
 bool IsLifelikeOn();
 void SetLifelikeOn(bool bOn);
+/** The eyes, lashes, lids and pores up close: on with "Lifelike people" unless a test puts them back to compare (Pawns.LifelikeClose). */
+bool IsLifelikeCloseOn();
+void SetLifelikeCloseOn(bool bOn);
+/** Livelier skin on top of that (docs/design/skin-rules.md "Livelier skin"; Pawns.SkinLively, 0 until sneed has judged it in the game). */
+bool IsSkinLivelyOn();
 
 namespace LifelikePeople
 {
@@ -54,6 +59,8 @@ namespace LifelikePeople
 	UTexture2D* Brows(bool bFemale, const colony::BrowStyle& Style, uint32 Person);
 	/** The morph of one way real faces differ: Real00. */
 	FName RealMorph(int32 Way);
+	/** The morph of one way the two sides of a face differ: UnevenBrow (RaceFaces.h kUnevenNames). */
+	FName UnevenMorph(int32 Way);
 
 	using FCurves = float[FPawnFaceMocapLibrary::Channels];
 	/** One side stronger than the other in whatever the face does. */

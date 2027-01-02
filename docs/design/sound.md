@@ -383,6 +383,14 @@ music). By the letter's kind; a letter def's own `sound` wins, `"none"` is silen
 sound by the command given (`USimSubsystem::OnCommandGiven`). No window has to do anything for it. All of it, and the letters,
 is under the slider **Menus and letters** in Settings > Sound. `Sound.Menus 0` turns the menus off.
 
+### The older recordings stay as another voice
+
+sneed 2026-12-28: "if there was an old version they are ok too as alternative, eating for louder eaters". A cue with Astra's
+files plays only those, unless it says `"older": 0.33`: then that share of people and things plays its older recordings
+instead (42 cues: steps, eating, doors, handling, blows). Whoever makes the sound keeps to one voice (`soundOlderTake`): a loud
+eater is always loud, a door opens and closes as one door, boots stay the same on every floor. A blow is drawn each time.
+Guns, blasts and fire have no `older`: one gun, one voice. Shell feet (`Chitin`) are only for the hive's insects.
+
 ### Making and checking
 
 Briefs: one table row per sound, project files `9uah0v/sound-jobs/`. `tools/astra_sounds/check_sounds.py` measures what comes

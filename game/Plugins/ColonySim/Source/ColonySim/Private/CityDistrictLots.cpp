@@ -195,6 +195,34 @@ bool Packer::onWater(double x, double y) const {
     return false;
 }
 
+bool Packer::inWater(const Box& b) const {
+    if (onWater(b.cx, b.cy)) {
+        return true;
+    }
+    for (const auto& ring : in_.water) {
+        for (std::size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
+            const Vec2 p{(ring[j].x - b.cx) * b.ux + (ring[j].y - b.cy) * b.uy, (ring[j].y - b.cy) * b.ux - (ring[j].x - b.cx) * b.uy};
+            const Vec2 q{(ring[i].x - b.cx) * b.ux + (ring[i].y - b.cy) * b.uy, (ring[i].y - b.cy) * b.ux - (ring[i].x - b.cx) * b.uy};
+            double from = 0.0;
+            double to = 1.0;
+            const auto cut = [&](double start, double step, double half) {
+                if (std::fabs(step) < 1e-9) {
+                    return std::fabs(start) <= half;
+                }
+                const double u = (-half - start) / step;
+                const double v = (half - start) / step;
+                from = std::max(from, std::min(u, v));
+                to = std::min(to, std::max(u, v));
+                return from <= to;
+            };
+            if (cut(p.x, q.x - p.x, b.hx) && cut(p.y, q.y - p.y, b.hy)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 int Packer::storeysNear(double x, double y, Rng& rng) const {
     double best = 1e18;
     int storeys = 3;
@@ -266,13 +294,7 @@ bool Packer::fits(const Lot& l, int streetTag) const {
     if (streets_.hits(b, streetTag, 0.05) || blocked_.hits(b, -1, 0.05) || taken_.hits(b, -1, 0.08)) {
         return false;
     }
-    const Frame f(l.x, l.y, l.yaw);
-    for (const Vec2 q : {f.at(0, 0), f.at(l.w, 0), f.at(0, l.d), f.at(l.w, l.d)}) {
-        if (onWater(q.x, q.y)) {
-            return false;
-        }
-    }
-    return true;
+    return !inWater(b);
 }
 
 bool Packer::claim(double w, double d, double gate, Vec2 from, double nearest, double furthest, Lot& out) {

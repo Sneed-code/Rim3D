@@ -513,8 +513,9 @@ void USmokeTestSubsystem::BuildGorePhases()
 			if (const ASimPawnActor* Actor = ActorOf())
 			{
 				State->bRagdoll |= Actor->IsRagdoll();
-				UE_LOG(LogTemp, Display, TEXT("GORETRACE corpse t=%.2f ragdoll=%d fastest=%.1f asleep=%d sleeps=%d"), PhaseTime, Actor->IsRagdoll() ? 1 : 0,
-					Actor->GetRagdollFastest(), Actor->IsRagdollAsleep() ? 1 : 0, Actor->GetRagdollSleeps());
+				UE_LOG(LogTemp, Display, TEXT("GORETRACE corpse t=%.2f ragdoll=%d fastest=%.1f asleep=%d sleeps=%d part=%s offSpot=%.0f pulls=%d unsunk=%d"), PhaseTime, Actor->IsRagdoll() ? 1 : 0,
+					Actor->GetRagdollFastest(), Actor->IsRagdollAsleep() ? 1 : 0, Actor->GetRagdollSleeps(), *Actor->GetRagdollFastestPart().ToString(),
+					Actor->GetRagdollOffSpot(), Actor->GetRagdollTethers(), Actor->GetRagdollUnsunk());
 			}
 		};
 		Phase.Verify = [=, this]()
@@ -616,7 +617,7 @@ void USmokeTestSubsystem::BuildGorePhases()
 			}
 			TArray<FVector> Skin;
 			HeadPiece->GetSkinPoints(Skin, 1);
-			double Gap = TNumericLimits<double>::Max();
+			double Gap = static_cast<double>(TNumericLimits<float>::Max());
 			for (const FVector& P : Skin)
 			{
 				const FVector Here = (P - Bridge()->GetWorldOrigin()) / 100.0;

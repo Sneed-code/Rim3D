@@ -16,6 +16,7 @@ WHO, SHAPE, FOLDER = sys.argv[1:4]
 S = np.load(os.path.join(SHAPE, "Shape.npz"))
 B = dict(np.load(os.path.join(FOLDER, "Body.npz")))
 NAMES = [str(n) for n in B["names"]]
+OVER = "Head" if "Head" in NAMES else "Body"             # what its upper teeth are fixed in; one with a face of its own (cheeks, brows, nose) gets no lip bones
 
 
 def pieces(P, F):
@@ -112,6 +113,8 @@ def lips():
     own = B["W"] * (B["I"] == jaw_)
     jawed = own.sum(1)
     lower = P[skin & (jawed > 0.75) & (P[:, 2] < up[:, 2].min() - 0.02)]
+    if OVER == "Head":
+        return lower
     at = {"LipU": up[(np.abs(up[:, 0]) < 0.05)].mean(0), "LipD": edge_at(lower, 0.0),
           "LipL": up[up[:, 0] > np.percentile(up[:, 0], 96)].mean(0), "LipR": up[up[:, 0] < np.percentile(up[:, 0], 4)].mean(0)}
     for name, c in at.items():
@@ -193,7 +196,7 @@ def places(lower):
         if long < 0.05 or any(np.linalg.norm(tip - q) < 0.045 for q in found):
             continue
         way = tip * (1, 1, 0) - (0, 0.05, 0)
-        i = put("Body", tip, min(1.0, long / 0.09), below(tip, skin), way / np.linalg.norm(way))
+        i = put(OVER, tip, min(1.0, long / 0.09), below(tip, skin), way / np.linalg.norm(way))
         near = sorted(downs, key=lambda t: np.linalg.norm(t[0] - tip))[:1]
         for t in near:
             if np.linalg.norm(t[0] - tip) < 0.16:

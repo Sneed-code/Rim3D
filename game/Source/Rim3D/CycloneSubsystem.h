@@ -6,6 +6,7 @@
 #include "ColonySim/CycloneDebris.h"
 #include "ColonySim/CycloneWind.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/GravityWell.h"
 
 #include <vector>
 
@@ -38,6 +39,8 @@ struct FCycloneStats
  * dirt round its foot and the rain wall of a big storm (CycloneLook.ush, marched through in 3D), what comes off roofs and walls and is
  * carried round (ColonySim/CycloneDebris.h, by the same wind the sim breaks houses with), the roar, and the ground shaking near by.
  * Plants, smoke, cloth and hair bend by UWindSubsystem, which asks the same wind; loose things are pushed by ULooseSubsystem.
+ *
+ * What a singularity tears off flies by the same pieces (UGravitySubsystem has the rest of it).
  *
  * Console: Cyclone.Steps, Cyclone.Pieces, Cyclone.Litter.
  */
@@ -83,6 +86,8 @@ private:
 	void Forget();
 	void DrawStorm(const USimSubsystem& Source, FLook& Look, float Delta);
 	void DrawPieces(const USimSubsystem& Source, float Delta);
+	/** Grit, twigs and leaves off the ground round a singularity. */
+	void ThrowGrit(const USimSubsystem& Source, const colony::GravityWell& Well, float Delta);
 	void ThrowLitter(const USimSubsystem& Source, const colony::CycloneStorm& Storm, float Delta);
 	void Throw(const FVector3f& At, const FVector3f& Half, float Density, uint16 Heap);
 	uint16 HeapOf(colony::DefId Stuff, const TCHAR* Category);
@@ -92,12 +97,17 @@ private:
 	FDelegateHandle EventHandle;
 	TMap<uint32, FLook> Looks;
 	std::vector<colony::CycloneStorm> Blowing;  // as drawn this frame
+	/** While a meteor's breakage is thrown: metres a second up and outwards. */
+	float ThrownUp = 0.0f;
+	FVector2f ThrownOut = FVector2f::ZeroVector;
+	std::vector<colony::GravityWell> Pulling;   // singularities now: what comes off falls into them
 	colony::CycloneDebris Debris{400};
 	TArray<FHeap> Heaps;
 	TMap<int32, uint16> HeapByStuff;
 	FCycloneStats Stats;
 	FRandomStream Random{5113};
 	float LitterOwed = 0.0f;
+	float GritOwed = 0.0f;
 	float ShakeIn = 0.0f;
 	int32 BuiltGeneration = -1;
 	bool bArtTried = false;

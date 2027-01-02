@@ -17,6 +17,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "SlowTime.h"
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
 #include "SpellGasSubsystem.h"
@@ -28,6 +29,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Spells.h"
 
 #include <string>
 
@@ -40,6 +42,16 @@ namespace
 	constexpr float ArcaneBlink = 2.0f;
 	constexpr float ArcaneGather = 3.0f;
 	constexpr float ArcaneBurst = 4.0f;
+	constexpr float ArcaneScream = 5.0f;
+	constexpr float ArcaneGloom = 6.0f;
+	constexpr float ArcaneGloomHeld = 7.0f;
+	constexpr float ArcaneGloomFlash = 8.0f;
+	constexpr double ArcaneGloomTrail = 650.0;   // cm behind a shadowbolt that are drawn: over that far its way bends less than its smoke is wide
+	constexpr float ArcaneGloomLasts = 1.1f;
+	constexpr float ArcaneGloomRoom = 4.5f;      // how much wider than the bolt what flies about it reaches
+	const FLinearColor ArcaneViolet(0.42f, 0.16f, 1.0f);
+	constexpr float ArcaneScreamLasts = 0.95f;   // seconds what it leaves hangs in the air after its front is through
+	const FLinearColor ArcaneDread(0.50f, 0.30f, 1.0f);
 	const FLinearColor ArcaneSea(0.10f, 1.0f, 0.46f);  // a knell's light, as Baldur's Gate 3's eldritch blast (sneed 2026-12-26)
 	constexpr float ArcaneBlinkPace = 90.0f;     // metres a second its light runs
 	constexpr uint32 ArcaneFlying = 0x80000000u;  // a splinter in the air, not in a hand
@@ -109,6 +121,7 @@ void UArcaneFxSubsystem::Deinitialize()
 	Shards.Reset();
 	Maws.Reset();
 	BlinksSeen.Reset();
+	ScreamsSeen.Reset();
 	Loosed.Reset();
 	Super::Deinitialize();
 }
@@ -298,7 +311,8 @@ void UArcaneFxSubsystem::DrawStreaks(float Delta)
 		}
 		UStaticMeshComponent* Mesh = Streak.Mesh.Get();
 		UMaterialInstanceDynamic* Own = Streak.Material.Get();
-		if (Streak.Tail > Streak.Lasts || !Mesh || !Own)
+		const bool bLetGo = Streak.Held != 0 && Streak.Fed + 1 < GFrameCounter;  // (its hand is set by USpellSubsystem, before or after this)
+		if (Streak.Tail > Streak.Lasts || bLetGo || !Mesh || !Own)
 		{
 			DropStreak(I);
 			continue;
@@ -308,7 +322,7 @@ void UArcaneFxSubsystem::DrawStreaks(float Delta)
 			// It flies with the head and goes out where that struck.
 			const FVector Ahead = (Streak.To - Streak.From).GetSafeNormal();
 			Light->SetWorldLocation(Streak.To - Ahead * 45.0);
-			Light->SetIntensity(34.0f * Daylight() * FMath::Exp(-16.0f * FMath::Max(Streak.Tail, 0.0f)));
+			Light->SetIntensity((Streak.Kind == ArcaneGloom ? 7.0f : 34.0f) * Daylight() * FMath::Exp(-16.0f * FMath::Max(Streak.Tail, 0.0f)));
 		}
 		if (Streak.Head <= 0.0f || Long < 0.05f)
 		{
@@ -322,7 +336,7 @@ void UArcaneFxSubsystem::DrawStreaks(float Delta)
 		Own->SetVectorParameterValue(TEXT("BoxSize"), FLinearColor(static_cast<float>(Size.X), static_cast<float>(Size.Y), static_cast<float>(Size.Z)));
 		Own->SetVectorParameterValue(TEXT("Along"), FLinearColor(static_cast<float>(Way.X), static_cast<float>(Way.Y), static_cast<float>(Way.Z)));
 		Own->SetScalarParameterValue(TEXT("Long"), Long);
-		Own->SetScalarParameterValue(TEXT("Head"), FMath::Min(Streak.Head, Long));
+		Own->SetScalarParameterValue(TEXT("Head"), Streak.Kind == ArcaneGloom ? Streak.Flown : FMath::Min(Streak.Head, Long));
 		Own->SetScalarParameterValue(TEXT("Tail"), FMath::Max(Streak.Tail, 0.0f));
 		Own->SetScalarParameterValue(TEXT("Pace"), Streak.Pace);
 		Own->SetScalarParameterValue(TEXT("Room"), Streak.Room);
@@ -415,14 +429,117 @@ void UArcaneFxSubsystem::HoldShard(uint32 Caster, const FVector& Palm, const FVe
 	{
 		return;
 	}
-	DrawShard(Caster & ~ArcaneFlying, Palm + Toward * (0.25f * Half), Toward, Half, GetWorld()->GetDeltaSeconds());
+	DrawShard(Caster & ~ArcaneFlying, Palm + Toward * (0.25f * Half), Toward, Half, Rim3DSlowTime::BodySeconds(GetWorld(), static_cast<colony::Entity>(Caster & ~ArcaneFlying), GetWorld()->GetDeltaSeconds()));
 	// Its cold breath runs down off it.
 	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
 	{
-		if (Random.FRand() < GetWorld()->GetDeltaSeconds() * 9.0f * Grown)
+		if (Random.FRand() < Rim3DSlowTime::BodySeconds(GetWorld(), static_cast<colony::Entity>(Caster & ~ArcaneFlying), GetWorld()->GetDeltaSeconds()) * 9.0f * Grown)
 		{
 			Blast->AddEntrySmoke(Palm + Random.VRand() * (0.4 * static_cast<double>(Half)), FVector(Random.FRandRange(-8.0f, 8.0f), Random.FRandRange(-8.0f, 8.0f), -26.0f), 4.0f, 15.0f, 0.8f, 0.16f, FLinearColor(0.78f, 0.90f, 1.0f), 0.0f);
 		}
+	}
+}
+
+void UArcaneFxSubsystem::HoldGloom(uint32 Caster, const FVector& Palm, float BallCm, float Delta)
+{
+	if (BallCm < 1.0f)
+	{
+		return;
+	}
+	FStreak* Orb = Streaks.FindByPredicate([Caster](const FStreak& One) { return One.Held == Caster; });
+	if (!Orb)
+	{
+		Orb = AddStreak(Palm, Palm, 1.0f, 0.05f, ArcaneGloomHeld, 1.0e6f);
+		if (!Orb)
+		{
+			return;
+		}
+		Orb->Held = Caster;
+		Orb->Ball = ArcaneFlying | Caster;  // it goes nowhere by itself
+		Orb->Tail = 0.0f;
+	}
+	// DrawStreaks counts its seconds at the world's pace; whoever holds it may have another (time stopped round them).
+	Orb->Fed = GFrameCounter;
+	Orb->Room = 0.01f * BallCm;
+	// (It sits on the palm, not in it.)
+	const FVector Middle = Palm + FVector(0.0, 0.0, 0.35 * static_cast<double>(BallCm));
+	Orb->From = Middle - FVector(80.0, 0.0, 0.0);
+	Orb->To = Middle + FVector(80.0, 0.0, 0.0);
+	Orb->Head = 1.6f;
+	++Stats.HeldFrames;
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	if (Blast && Random.FRand() < Delta * (4.0f + 1.4f * BallCm))
+	{
+		// Ink that gets away from it drips off the hand and is gone.
+		Blast->AddEntrySmoke(Middle + Random.VRand() * (0.8 * static_cast<double>(BallCm)), Random.VRand() * 16.0 - FVector(0.0, 0.0, 26.0), 2.5f, 0.9f * BallCm + 4.0f, 0.6f, 0.75f, FLinearColor(0.006f, 0.004f, 0.012f), 0.0f);
+	}
+}
+
+void UArcaneFxSubsystem::DrawGloom(FStreak& Streak, const FVector& World) const
+{
+	if (Streak.Past.IsEmpty() || FVector::DistSquared(Streak.Past.Last(), World) > 16.0)
+	{
+		Streak.Flown += Streak.Past.IsEmpty() ? 0.0f : static_cast<float>(FVector::Dist(Streak.Past.Last(), World)) * 0.01f;
+		Streak.Past.Add(World);
+	}
+	// The last of its way, as long as it still counts as straight.
+	double Left = ArcaneGloomTrail;
+	FVector From = World;
+	int32 First = Streak.Past.Num() - 1;
+	for (; First >= 0 && Left > 0.0; --First)
+	{
+		const FVector& Next = Streak.Past[First];
+		const double Far = FVector::Dist(From, Next);
+		From = Far > Left ? FMath::Lerp(From, Next, Left / Far) : Next;
+		Left -= Far;
+	}
+	if (First > 0)
+	{
+		Streak.Past.RemoveAt(0, First);
+	}
+	Streak.From = From;
+	Streak.To = World;
+	Streak.Head = static_cast<float>(FVector::Dist(World, From)) * 0.01f;
+}
+
+void UArcaneFxSubsystem::BreakGloom(const USimSubsystem& Source, const FVector& At, const FVector& Way, const colony::Event& Event)
+{
+	++Stats.GloomBursts;
+	const colony::SpellNumbers* Numbers = Source.GetSim()->spells().numbers(Source.GetSim()->defs().get(Event.def).defName());
+	const float Reach = Numbers ? FMath::Max(Source.GetSim()->spells().radiusOf(*Numbers, 1.0f), 0.4f) : 1.6f;
+	const float Ground = Source.GetSim()->map().heightAt(Event.x, Event.y, Event.cell.level);
+	const FVector Floor = Source.GetWorldOrigin() + FVector(Event.x, Event.y, Ground) * 100.0;
+	USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>();
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	const bool bLive = Gas && Gas->Gloom(Floor, At, Way, Reach, Event.cell.level) != 0;
+	// Cracks of light the moment it breaks; what hangs after them is the ink's own.
+	if (FStreak* Flash = AddStreak(At - Way * (70.0 * Reach), At + Way * (70.0 * Reach), 28.0f, 0.70f * Reach, ArcaneGloomFlash, 0.22f))
+	{
+		Flash->Head = 1.4f * Reach;
+		Flash->Tail = 0.0f;
+	}
+	Glint(At - Way * 30.0, ArcaneViolet, 14.0f, 0.34f, 1200.0f, true);
+	if (Blast)
+	{
+		if (!bLive)
+		{
+			// No room to work one out: puffs of it, each its own way.
+			for (int32 I = 0; I < 14; ++I)
+			{
+				const FVector Out = Random.VRand();
+				Blast->AddEntrySmoke(At + Out * (12.0 * static_cast<double>(Reach)), Out * (static_cast<double>(Reach) * Random.FRandRange(60.0f, 230.0f)), 14.0f * Reach, Reach * Random.FRandRange(34.0f, 70.0f), Random.FRandRange(0.7f, 1.5f), 0.9f, FLinearColor(0.004f, 0.003f, 0.008f), 0.0f);
+			}
+		}
+		Blast->AddHazeRing(At, 12.0f, 105.0f * Reach, 0.24f, 1.0f);
+		Blast->AddHazeRing(At, 6.0f, 60.0f * Reach, 0.15f, 0.8f);
+		if (Event.z - Ground < 1.7f)
+		{
+			Blast->AddSlamImpact(Floor, FVector::DownVector, 0.35f, UBlastFxSubsystem::DustOf(Source, Event.x, Event.y, Event.cell.level));
+		}
+	}
+	if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
+	{
+		Wind->Blow(At, 1.8f, false);
 	}
 }
 
@@ -436,7 +553,8 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 	{
 		const std::string Kind = ArcaneKindOf(Source, View.ability);
 		const bool bKnell = Kind == "Knell";
-		if (!bKnell && Kind != "Frostbolt")
+		const bool bGloom = Kind == "Shadowbolt";
+		if (!bKnell && !bGloom && Kind != "Frostbolt")
 		{
 			continue;
 		}
@@ -459,7 +577,7 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 		{
 			// From where it left the hand, however far it has come by the first frame that shows it.
 			const FVector From = World - Going * (100.0 * static_cast<double>(View.age));
-			Streak = AddStreak(From, World, Pace, bKnell ? 0.62f : 0.5f, bKnell ? ArcaneKnell : ArcaneFrost, bKnell ? 0.8f : 1.4f);
+			Streak = AddStreak(From, World, Pace, bKnell ? 0.62f : bGloom ? ArcaneGloomRoom * View.ball : 0.5f, bKnell ? ArcaneKnell : bGloom ? ArcaneGloom : ArcaneFrost, bKnell ? 0.8f : bGloom ? ArcaneGloomLasts : 1.4f);
 			if (!Streak)
 			{
 				continue;
@@ -469,11 +587,15 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 			{
 				Loosed.RemoveAt(Of);
 			}
-			++(bKnell ? Stats.Pulses : Stats.Bolts);
-			if (bKnell)
+			++(bKnell ? Stats.Pulses : bGloom ? Stats.Glooms : Stats.Bolts);
+			if (bGloom)
+			{
+				Streak->Past.Add(From);
+			}
+			if (bKnell || bGloom)
 			{
 				UPointLightComponent* Light = MakeLight();
-				Light->SetLightColor(ArcaneSea);
+				Light->SetLightColor(bGloom ? ArcaneViolet : ArcaneSea);
 				Light->SetAttenuationRadius(1300.0f);
 				Light->SetWorldLocation(World);
 				Streak->Light = Light;
@@ -483,15 +605,22 @@ void UArcaneFxSubsystem::DrawBolts(const USimSubsystem& Source, float DeltaTime,
 		{
 			continue;  // it has struck already; the sim's next step takes it away
 		}
-		Streak->To = World;
-		Streak->Head = static_cast<float>(FVector::Dist(World, Streak->From)) * 0.01f;
-		if (!bKnell)
+		if (bGloom)
+		{
+			DrawGloom(*Streak, World);
+		}
+		else
+		{
+			Streak->To = World;
+			Streak->Head = static_cast<float>(FVector::Dist(World, Streak->From)) * 0.01f;
+		}
+		if (!bKnell && !bGloom)
 		{
 			DrawShard(ArcaneFlying | View.id, World, Going, 24.0f, DeltaTime);
 		}
 		if (Sounds)
 		{
-			Sounds->HoldLoop(bKnell ? TEXT("Spell_KnellFly") : TEXT("Spell_FrostFly"), ArcaneFlying | View.id, World, 1.0f);
+			Sounds->HoldLoop(bKnell ? TEXT("Spell_KnellFly") : bGloom ? TEXT("Spell_ShadowFly") : TEXT("Spell_FrostFly"), ArcaneFlying | View.id, World, 1.0f);
 		}
 	}
 	if (Flying.IsEmpty())
@@ -601,6 +730,48 @@ void UArcaneFxSubsystem::DrawBlinks(const USimSubsystem& Source)
 	BlinksSeen = MoveTemp(Still);
 }
 
+void UArcaneFxSubsystem::DrawScreams(const USimSubsystem& Source)
+{
+	TSet<uint32> Still;
+	for (const colony::ScreamView& View : Source.GetCurrentSnapshot().screams)
+	{
+		Still.Add(View.id);
+		++Stats.ScreamFrames;
+		const FVector Way(View.dx, View.dy, View.dz);
+		const FVector Head = Source.GetWorldOrigin() + FVector(View.x, View.y, View.z) * 100.0;
+		UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+		if (ScreamsSeen.Contains(View.id))
+		{
+			continue;
+		}
+		++Stats.Screams;
+		const float Pace = FMath::Max(View.speed, 1.0f);
+		const float Opens = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(View.angle, 5.0f, 60.0f)));
+		if (FStreak* Front = AddStreak(Head, Head + Way * (100.0 * static_cast<double>(View.reach)), Pace, View.reach * Opens, ArcaneScream, ArcaneScreamLasts))
+		{
+			Front->Head = Pace * FMath::Max(View.age, 0.015f);  // however far it has come by the first frame that shows it
+		}
+		if (Blast)
+		{
+			// The air itself is pushed out before it, wider and wider: what lies behind bends.
+			Blast->AddHazeRing(Head + Way * 25.0, 8.0f, 120.0f, 0.20f, 1.0f);
+			for (int32 I = 1; I <= 4; ++I)
+			{
+				const float Far = View.reach * (0.12f + 0.20f * static_cast<float>(I));
+				const float Wide = 100.0f * Far * Opens;
+				Blast->AddHazeRing(Head + Way * (100.0 * static_cast<double>(Far)), 0.45f * Wide, 1.15f * Wide, 0.16f + Far / Pace, 0.85f - 0.10f * static_cast<float>(I));
+			}
+		}
+		Glint(Head + Way * 60.0, ArcaneDread, 45.0f, 0.42f, 1500.0f, true);
+		Glint(Head + Way * (45.0 * static_cast<double>(View.reach)), ArcaneDread, 45.0f, 0.55f, 1600.0f);
+		if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
+		{
+			Wind->Blow(Head + Way * (35.0 * static_cast<double>(View.reach)), 1.1f, false);
+		}
+	}
+	ScreamsSeen = MoveTemp(Still);
+}
+
 void UArcaneFxSubsystem::DrawMaws(const USimSubsystem& Source, float Delta)
 {
 	USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>();
@@ -707,6 +878,7 @@ void UArcaneFxSubsystem::Tick(float DeltaTime)
 	const float Delta = DeltaTime * static_cast<float>(FMath::Max(Source->GetSpeed(), 0));
 	DrawBolts(*Source, DeltaTime, Delta);
 	DrawBlinks(*Source);
+	DrawScreams(*Source);
 	DrawMaws(*Source, Delta);
 	DrawStreaks(Delta);
 }
@@ -721,10 +893,11 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const std::string Kind = ArcaneKindOf(*Source, Event.def);
 	const bool bKnell = Kind == "Knell";
 	const bool bFrost = Kind == "Frostbolt";
+	const bool bGloom = Kind == "Shadowbolt";
 	const FString What = UTF8_TO_TCHAR(Event.message.c_str());
 	const FVector At = Source->GetWorldOrigin() + FVector(Event.x, Event.y, Event.z) * 100.0;
 	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
-	if ((bKnell && What == TEXT("pulse")) || (bFrost && What == TEXT("away")))
+	if ((bKnell && What == TEXT("pulse")) || ((bFrost || bGloom) && What == TEXT("away")))
 	{
 		if (Loosed.Num() >= 12)
 		{
@@ -732,7 +905,7 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 		FLoosed& One = Loosed.AddDefaulted_GetRef();
 		One.From = At;
-		One.Kind = bKnell ? ArcaneKnell : ArcaneFrost;
+		One.Kind = bKnell ? ArcaneKnell : bGloom ? ArcaneGloom : ArcaneFrost;
 	}
 	if (bKnell && What == TEXT("pulse"))
 	{
@@ -761,19 +934,56 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 		return;
 	}
-	const bool bLands = What == TEXT("knock") || What == TEXT("spent") || What == TEXT("shatter");
-	if ((bKnell || bFrost) && bLands)
+	if (Kind == "PsychicScream" && What == TEXT("charge"))
+	{
+		// A light behind the brow till it gets out.
+		if (FGlint* Brow = Glint(At, ArcaneDread, 22.0f, 1.30f, 700.0f))
+		{
+			Brow->Round = Event.thing;
+		}
+		if (Blast)
+		{
+			Blast->AddHazeRing(At, 75.0f, 6.0f, 0.50f, 0.7f);
+		}
+		return;
+	}
+	if (Kind == "PsychicScream" && What == TEXT("terror"))
+	{
+		// It goes through the head and out behind, and drags something of them with it.
+		++Stats.Reels;
+		const colony::ThingView* By = Source->GetCurrentSnapshot().find(Event.thing);
+		const FVector From = By ? Source->GetWorldOrigin() + FVector(By->x, By->y, By->z + 1.5) * 100.0 : At - FVector(100.0, 0.0, 0.0);
+		const FVector Out = (At - From).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		if (FStreak* Torn = AddStreak(At - Out * 12.0, At + Out * 150.0, 16.0f, 0.34f, ArcaneBlink, 0.9f))
+		{
+			Torn->Head = 0.3f;
+		}
+		if (Blast)
+		{
+			Blast->AddHazeRing(At, 10.0f, 75.0f, 0.24f, 0.8f);
+		}
+		return;
+	}
+	const bool bLands = What == TEXT("knock") || What == TEXT("spent") || What == TEXT("shatter") || What == TEXT("gloom");
+	if ((bKnell || bFrost || bGloom) && bLands)
 	{
 		// What it leaves in the air goes right up to where it struck.
 		FVector Way = FVector::DownVector;
 		bool bDrawn = false;
 		for (FStreak& Streak : Streaks)
 		{
-			if (Streak.Ball != 0 && Streak.Tail < 0.0f && (Streak.Kind == ArcaneKnell) == bKnell && FMath::PointDistToLine(At, Streak.To - Streak.From, Streak.From) < 90.0f)
+			if (Streak.Ball != 0 && Streak.Tail < 0.0f && (Streak.Kind == ArcaneKnell) == bKnell && (Streak.Kind == ArcaneGloom) == bGloom && Streak.Held == 0 && FMath::PointDistToLine(At, Streak.To - Streak.From, Streak.From) < 90.0f)
 			{
 				Way = (At - Streak.From).GetSafeNormal(UE_SMALL_NUMBER, Way);
-				Streak.To = At;
-				Streak.Head = static_cast<float>(FVector::Dist(At, Streak.From)) * 0.01f;
+				if (bGloom)
+				{
+					DrawGloom(Streak, At);
+				}
+				else
+				{
+					Streak.To = At;
+					Streak.Head = static_cast<float>(FVector::Dist(At, Streak.From)) * 0.01f;
+				}
 				Streak.Tail = 0.0f;
 				bDrawn = true;
 				break;
@@ -781,23 +991,34 @@ void UArcaneFxSubsystem::OnSimEvent(const colony::Event& Event)
 		}
 		if (!bDrawn)
 		{
+			const colony::SpellNumbers* Numbers = bGloom ? Source->GetSim()->spells().numbers(Source->GetSim()->defs().get(Event.def).defName()) : nullptr;
 			// It flew and struck between two frames: its whole way is drawn at once.
-			const float Of = bKnell ? ArcaneKnell : ArcaneFrost;
+			const float Of = bKnell ? ArcaneKnell : bGloom ? ArcaneGloom : ArcaneFrost;
 			if (const int32 Which = Loosed.IndexOfByPredicate([Of](const FLoosed& One) { return One.Kind == Of; }); Which != INDEX_NONE)
 			{
 				const FVector From = Loosed[Which].From;
 				Loosed.RemoveAt(Which);
 				Way = (At - From).GetSafeNormal(UE_SMALL_NUMBER, Way);
-				if (FStreak* Whole = AddStreak(From, At, 60.0f, bKnell ? 0.62f : 0.5f, Of, bKnell ? 0.8f : 1.4f))
+				if (FStreak* Whole = AddStreak(From, At, 60.0f, bKnell ? 0.62f : Numbers ? ArcaneGloomRoom * Numbers->ball[1] : 0.5f, Of, bKnell ? 0.8f : bGloom ? ArcaneGloomLasts : 1.4f))
 				{
 					Whole->Head = static_cast<float>(FVector::Dist(At, From)) * 0.01f;
+					if (bGloom)
+					{
+						Whole->Past.Add(From);
+						DrawGloom(*Whole, At);
+					}
 					Whole->Tail = 0.0f;
-					++(bKnell ? Stats.Pulses : Stats.Bolts);
+					++(bKnell ? Stats.Pulses : bGloom ? Stats.Glooms : Stats.Bolts);
 				}
 			}
 		}
 		if (What == TEXT("spent"))
 		{
+			return;
+		}
+		if (bGloom)
+		{
+			BreakGloom(*Source, At, Way, Event);
 			return;
 		}
 		const bool bPerson = Event.amount > 0.5f;

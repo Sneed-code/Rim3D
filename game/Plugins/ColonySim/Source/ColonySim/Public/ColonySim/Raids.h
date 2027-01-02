@@ -534,6 +534,9 @@ public:
     // different factions fight each other. Returns the new squad's id, or 0 with `error` in plain words.
     uint32_t startSkirmish(const std::string& faction, const std::vector<SkirmishFighter>& fighters, const std::vector<CellPos>& cells,
                            CellPos target, std::string& error);
+    // One person of `faction` who belongs to no squad and only stands there, dressed and armed as `look` says: a target to shoot
+    // at (DevStill, docs/design/dev-events.md).
+    Entity makeTarget(const std::string& faction, const SkirmishFighter& look, CellPos cell);
     // The strategy a raid of these points would pick now, by the rules' weights: sappers favoured when no edge
     // reaches the colony, drop pods only from dropPodsMinPoints, thieves only when loose items exist, kidnappers
     // only when colonists do, sieges only from siegeMinPoints and for a faction that can build (not a neolithic one;

@@ -151,6 +151,7 @@ def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02, col=(1, 1, 1)):
     if LOD >= 2 or min(x1 - x0, y1 - y0, z1 - z0) < 2.2 * b:
         m.box(x0, x1, y0, y1, z0, z1, mat, col)
         return
+    b = min(b, min(x1 - x0, y1 - y0) / 4.2)  # on a thinner one the corners of the top would cross
     p = lambda o, z: [(x0 + o, y0, z), (x1 - o, y0, z), (x1, y0 + o, z), (x1, y1 - o, z), (x1 - o, y1, z), (x0 + o, y1, z), (x0, y1 - o, z), (x0, y0 + o, z)]
     lo, hi = p(b, z0), p(b, z1 - b)
     q = [(x + (b if x < (x0 + x1) / 2 else -b), y + (b if y < (y0 + y1) / 2 else -b), z1) for x, y, _ in hi]

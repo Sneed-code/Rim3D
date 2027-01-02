@@ -12,6 +12,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/QuestTuning.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
@@ -510,7 +511,9 @@ struct SetBreedingCommand {
 // swings have no spread (the player aims). Block: `pawn` raises its melee weapon for a moment.
 // Fails if the pawn can't swing or block now (downed, mid-shot, still swinging, out of reach, no
 // melee weapon to block with).
-enum class MeleeMode : uint8_t { Attack, Block, Release };
+// Parry (sneed 2026-12-29, docs/design/parry.md): one press; a blow landing in the next moment is met with the weapon. A press
+// that can't be made does nothing and says nothing.
+enum class MeleeMode : uint8_t { Attack, Block, Release, Parry };
 
 // Elden Ring style melee (SoulsRules, docs/design/souls-combat.md): an Attack press says whether it is the heavy one,
 // made sprinting or in the air, and whether the button is held (a heavy charges until a Release).
@@ -1430,6 +1433,28 @@ struct CarryPawnCommand {
     bool putDown = false;
 };
 
+// X beside a downed enemy (sneed 2026-12-24, docs/design/executions.md): the player's colonist executes `target`, or the nearest
+// that can be when none. There is one way for each weapon, a long one: Quick (a tap, in old recordings) is the same as Long. Stop breaks it off, or once the victim is dead cuts the
+// rest short. Fails when nobody there can be executed, there is no room, or the weapon in hand has no execution.
+enum class ExecuteMode : uint8_t { Quick, Long, Stop };
+struct ExecuteCommand {
+    Entity pawn = kNoEntity;
+    Entity target = kNoEntity;
+    ExecuteMode mode = ExecuteMode::Long;
+};
+
+// Unreal tells how a downed person's body really lies (they fall by its physics, or crawl): which way the head points, whether it
+// lies on its back, and the middle of its neck from where the sim has it (metres ahead, right, up). Only executions read it.
+struct BodyLiesCommand {
+    Entity pawn = kNoEntity;
+    float headX = 1.0f;
+    float headY = 0.0f;
+    bool onBack = false;
+    float ahead = 0.55f;
+    float right = 0.0f;
+    float height = 0.15f;
+};
+
 struct CoverCommand {
     Entity pawn = kNoEntity;
     bool take = true;
@@ -1572,7 +1597,10 @@ struct MapCommand {
 // (the main pawn can't be hurt), PeaceOn / PeaceOff (nobody turns hostile), Travel (the main pawn is on world tile `recipe`,
 // the number as text, at once; the colony's own tile is home). The tile goes in `recipe` so that saved commands keep their
 // form.
-enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel };
+// Arm (god mode on or not): the weapon `recipe` (a Things defName) is in the hands of `pawn` (none: whoever is controlled, else
+// the main pawn), loaded, a launcher with a crate of its ammo in the bag; grenades go on the belt. The weapon held before goes
+// in the bag, or is gone when a developer gave that one too.
+enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel, Arm };
 struct GodModeCommand {
     GodModeAction action = GodModeAction::On;
     Entity pawn = kNoEntity;
@@ -1641,6 +1669,9 @@ enum class SwingMove : uint8_t {
 struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
     SwingMove swingMove = SwingMove::Off;
+    bool parry = true;  // the timed parry, for everybody (sneed 2026-12-29; CombatSystem::parryAllowed)
+    float hitStop = 1.0f;  // how long fighters stop on a solid melee hit (sneed 2026-12-31; HitStop.h): 0 off, 1 as the rules have it, at most 2
+    bool lateJump = true;  // the player's jump still counts just after running off an edge (sneed 2026-12-31; ParkourSystem::lateJump)
 };
 
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,
@@ -1685,8 +1716,9 @@ struct WaterOrderCommand {
 // pulses to `target` (the knell: one after the other, the last one marked gets what is left). EndMove ends the talent move `key`
 // that works until it is switched off (focus); it was started with UseTalentMoveCommand. Flight (Levitate.h): Fly, sent every step, is
 // the way to go (x, y, z each -1 to 1 of the speed that way; `open` fast), Land comes down gently now.
-enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land };
-inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Land); }
+// Spare: whether the player's spells and moves leave alone from now on (`open`) what `key` says: "friends", "buildings", "" both (Spares.h).
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Drag, Cast, Release, PutOut, Mark, EndMove, Fly, Land, Spare };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::Spare); }
 struct AbilityCommand {
     AbilityAction action = AbilityAction::Grab;
     Entity pawn = kNoEntity;
@@ -1766,6 +1798,10 @@ struct ClaimPlaceCommand {
 struct QuestTuningCommand {
     std::vector<QuestTune> set;
 };
+// The same for the master menu of spells, moves and talents (docs/design/ability-tuning.md).
+struct AbilityTuningCommand {
+    std::vector<AbilityTune> set;
+};
 // The RTS command layer (sneed 2026-12-21, docs/design/squads.md, Squads.h). Enable / Disable turn it on or off (off lets
 // every squad go). Order: `pawns` become one squad with `goal` (Move, AttackMove and Hold need `cell`; Hold faces toward
 // `facing` when `hasFacing`, its area is `radius` metres, 0 for the rules'; Guard needs `guard`); the player's pawns are
@@ -1807,6 +1843,16 @@ struct ConvoyCommand {
     uint32_t visit = 0;
     Entity pawn = kNoEntity;
     int carrier = 0;
+};
+
+// People on the roads (docs/design/road-traffic.md, RoadTraffic.h). "cars" and "outings": `on` whether caravans take the colony's cars,
+// and whether colonists drive to a town for the day by themselves. "outing": now, whoever would go next. The developer menu's and
+// tests': "bring" somebody onto `map` (as in AllyCommand), `key` which traveller, 0 any.
+struct TrafficCommand {
+    int map = -1;
+    std::string action;
+    bool on = true;
+    uint32_t key = 0;
 };
 
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
@@ -1873,7 +1919,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              PatchCommand, SetAlertCommand, FocusCommand, SetFightResponseCommand,
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
-                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
+                             SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand, ExecuteCommand, BodyLiesCommand,
                              JetJumpCommand, AircraftCommand, PilotCommand, RideCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
@@ -1884,7 +1930,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand>;
+                              WaterOrderCommand, GatheringCommand, AbilityCommand, ConvoyCommand, SetOutfitLookCommand, CycloneCommand, MountCallCommand, VolcanoCommand,
+                             AbilityTuningCommand, TrafficCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

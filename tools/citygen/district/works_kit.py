@@ -34,6 +34,16 @@ def ribbed(m, x0, x1, z0, z1, y, mat, pitch=.24, deep=.05, col=(1, 1, 1)):
             m.face([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)], mat, col)
 
 
+def girts(m, x0, x1, z0, z1, y, every=1.24):
+    """Angle iron across a sheet wall, bolted through it: no sheet runs higher than a man without one."""
+    n = math.ceil((z1 - z0) / every)
+    for k in range(1, n):
+        z = z0 + (z1 - z0) * k / n
+        m.box(x0, x1, y - .062, y - .05, z - .045, z + .045, "RUST")
+        m.box(x0, x1, y - .09, y - .05, z + .037, z + .045, "RUST")
+        bolts(m, [(x0 + .15 + .48 * i, y - .062, z) for i in range(int((x1 - x0 - .2) / .48) + 1)], .018, axis="y")
+
+
 def ladder(m, x, y, z0, z1, cage=True, face=-1):
     """Rungs and, higher up, a cage; the climber's back is towards `face` in y."""
     for q in (-.22, .22):
@@ -107,6 +117,7 @@ def shed_wall(kind):
         for k in range(n):  # sheets were changed one by one
             tone = r.uniform(.72, 1.15)
             ribbed(m, -2.86 + 5.72 * k / n, -2.86 + 5.72 * (k + 1) / n, z0, z1, .02 - .012 * (k % 2), sheet, col=tuple(c * tone for c in col))
+        girts(m, -2.86, 2.86, z0, z1, .008)
         if detail.LOD < 1:
             for zz in (z0 + .12, (z0 + z1) / 2, z1 - .12):
                 bolts(m, [(-2.8 + .24 * k, .0, zz) for k in range(24)], .018, axis="y")
@@ -184,6 +195,7 @@ def shed_door(clear=False):
     detail.bevel_box(m, -3, 3, -.3, .3, 6.0, 6.6, "CONCDARK", .03)
     m.box(-3, 3, .3, deep - .1, 6.5, 6.6, "VN_DARKM")
     ribbed(m, -2.9, 2.9, 6.6, 11.55, .02, "SHEET", col=(.9, .9, .9))
+    girts(m, -2.9, 2.9, 6.6, 11.55, .02)
     m.box(-3, 3, .1, .3, 6.6, 12, "VN_DARKM", skip="-z+z")
     ribbed(m, -2.8, -.1, .12, 5.95, -.22, "SHEETBOX", .3, .05, (.42, .2, .12))  # the leaf that slid shut
     m.box(-2.8, -.1, -.2, -.16, .12, 5.95, "RUST")
@@ -226,11 +238,15 @@ def shed_brick(kind):
     """An older works: brick piers, arched iron windows, a string course, patches of render, a blocked opening."""
     r = random.Random(940 + kind)
     m = Mesh()
-    m.box(-3, 3, .42, .6, 0, 12, "VN_DARKM", skip="-z+z")
-    detail.bevel_box(m, -3, 3, -.2, .42, 0, .9, "CONC", .05)
+    way = kind == 9  # the lower arch is cut down to the ground, nothing behind it (home_kit.brick_open)
+    kind = 0 if way else kind
+    for x0, x1, z0 in ((-3, -1.7, 0), (1.7, 3, 0), (-1.7, 1.7, 5.3)) if way else ((-3, 3, 0),):
+        m.box(x0, x1, .42, .6, z0, 12, "VN_DARKM", skip="" if way else "-z+z")
+    for x0, x1 in ((-3, -1.7), (1.7, 3)) if way else ((-3, 3),):
+        detail.bevel_box(m, x0, x1, -.2, .42, 0, .9, "CONC", .05)
     for x0, x1 in ((-3, -2.1), (2.1, 3)):
         m.box(x0, x1, -.12, .42, .9, 11.2, "FU_BRICK")
-    for z0, z1 in ((.9, 2.0), (5.3, 6.6), (10.2, 11.2)):
+    for z0, z1 in ((5.3, 6.6), (10.2, 11.2)) if way else ((.9, 2.0), (5.3, 6.6), (10.2, 11.2)):
         m.box(-2.1, 2.1, .02, .42, z0, z1, "FU_BRICK")
     for z0, z1 in ((2.0, 5.3), (6.6, 10.2)):
         blocked = kind and z0 < 3
@@ -244,7 +260,15 @@ def shed_brick(kind):
             m.face([(xa, .32, arc(a)), (xb, .32, arc(b)), (xb, .02, arc(b)), (xa, .02, arc(a))], "CONC")
             m.face([(xa, -.03, arc(a)), (xb, -.03, arc(b)), (xb, -.03, arc(b) + .24), (xa, -.03, arc(a) + .24)], "CONC", (.8, .7, .6))
         for s in (-1, 1):
-            m.box(min(s * 1.7, s * 2.1), max(s * 1.7, s * 2.1), .02, .42, z0, z1, "FU_BRICK")
+            m.box(min(s * 1.7, s * 2.1), max(s * 1.7, s * 2.1), .02, .42, .9 if way and z0 < 3 else z0, z1, "FU_BRICK")
+        if way and z0 < 3:  # only the head of the arch keeps its glass
+            n2 = (8, 6, 4, 2)[detail.LOD]
+            for k in range(n2):
+                xa, xb = -1.7 + 3.4 * k / n2, -1.7 + 3.4 * (k + 1) / n2
+                m.face([(xa, .22, 4.2), (xb, .22, 4.2), (xb, .22, arc((k + 1) / n2)), (xa, .22, arc(k / n2))], "VN_ROOFGLASS")
+                m.box(xa - .02, xa + .02, .16, .27, 4.2, arc(k / n2), "RUST")
+            m.box(-1.7, 1.7, .42, .6, 4.25, 5.3, "INTERIOR")
+            continue
         detail.sill(m, -1.8, 1.8, z0, .02, .16, "CONC", 3)
         if blocked:
             m.box(-1.7, 1.7, .2, .3, z0, z1, "FINISH")
@@ -278,7 +302,7 @@ def shed_brick(kind):
         for x in (-2.6, 2.6):  # tie plates
             detail.turned(m, x, -.12, 6.3, [(.2, 0), (.2, .03), (.05, .05), (.05, .09), (0, .09)], "IRON", 14, "y")
         for k in range(4):
-            trail(m, r, r.uniform(-2.8, 2.8), -.2, r.uniform(1, 5.9), r.uniform(.6, 2.2))
+            trail(m, r, r.uniform(-2.8, 2.8), -.2, r.uniform(4.6, 5.9) if way else r.uniform(1, 5.9), r.uniform(.6, 1.2) if way else r.uniform(.6, 2.2))
     m.tube([(-2.05, -.2, 11.2), (-2.05, -.2, .5), (-2.05, -.45, .25)], .07, "IRON", 10)
     for z in (2, 5, 8):
         m.box(-2.16, -1.94, -.2, -.1, z, z + .07, "IRON")

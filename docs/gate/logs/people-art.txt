@@ -1,0 +1,12 @@
+commit 6eb21cce382d5d139b75cb3bb4e07d9b1701c89a
+race-art also reads the skin sheets from before the lifelike ones, all in Git:
+T_RaceAshBefore.png
+T_RaceDelverBefore.png
+T_RaceDrowBefore.png
+T_RaceFrostBefore.png
+T_RaceImpBefore.png
+T_RaceOrcBefore.png
+T_RaceWarBefore.png
+clothes files on the list for garments-fit and makehuman-garments: 26
+longest shader text in the editor code: 12,813 characters (Windows takes 16,380).
+Run in the cloud by their own threads: a shortened creator-bodies for both sexes, loosen_hair.py on grown styles (docs/status/47tlkc.md), garments (9qjkqq.md), the cyclone's shader (qv70nm.md).

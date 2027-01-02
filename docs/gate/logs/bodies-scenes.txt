@@ -7,3 +7,13 @@ flight: seed 5 has 4 nests, all 4 in the snapshot. The raid of HarpyFeral flies 
 sky: only sky_cloth_breezy and sky_cloth_storm are new: cloth models hung up by the test itself, nothing of the sim in them.
 creator: a play mode that never ends, never on a pack's list of checks.
 Changed defs: only looks (visual of seven lineages, visual.tear of six garments). No test expects a number of them.
+
+And in commit 5db84dfb87fea2ade734db60d7b1bd7c91122f87: since 588419d1b no line of the sim and none of these PC tests changed; in the defs only the places of 13 guns in the hands
+(hold.places) and the drawing's flag reloadHeld, which came with progress (PR 737, merged 2026-12-29).
+
+And in commit 2916a97b51b9c09fadfa1d6a363411f17747535b (2026-12-30): since 5db84dfb8 the sim changed only in Unclip (an arm the arm solver poses stays as it is; unit test), and two tests in how they choose their map:
+water: seed 18 has a river 40 m wide between low banks, 77 m from the nearest colonist, waist-deep and deep water by it. Walked and swum through: the wader is in the water after 843 steps,
+  the swimmer at its edge after 899 (the test gives them 1,980), then one wades and one swims.
+flood: seed 27 has level land (1.43 m between lowest and highest) by a river. Tank 9.6 m3, pool 33.6, 242 cells wet after the burst (40 wanted), 0.39 m in the trench (0.2 wanted),
+  two places for sandbags, and they remake the current.
+  (Seed 42, which both used, has no running water at all since the hills of PR 737.)

@@ -501,9 +501,10 @@ void UOrdersSubsystem::DrawCropDetails(const colony::Sim& Sim, colony::DefId Cro
 	}
 	if (!Sim.research().unlocked(Def))
 	{
-		const std::string Needs = Def.text("researchPrerequisite");
-		const colony::DefId Project = Sim.defs().idOf("Research", Needs);
-		ColonyHud::TextColored(ColonyHud::Warn(), FString::Printf(TEXT("Needs research: %s"), Project.valid() ? *ZpCapital(Sim.defs().get(Project).label()) : UTF8_TO_TCHAR(Needs.c_str())));
+		for (const colony::DefId Project : Sim.research().missing(Def))
+		{
+			ColonyHud::TextColored(ColonyHud::Warn(), FString::Printf(TEXT("Needs research: %s"), *ZpCapital(Sim.defs().get(Project).label())));
+		}
 	}
 	ImGui::PopTextWrapPos();
 	ImGui::EndTooltip();
@@ -656,7 +657,7 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 			for (const colony::DefId Id : Sim.defs().idsOfKind("Things"))
 			{
 				const colony::Def& Def = Sim.defs().get(Id);
-				if (Def.text("category") != "Item" || Def.flag("mechOnly"))
+				if (Def.text("category") != "Item" || Def.flag("mechOnly") || Def.has("shelved"))
 				{
 					continue;
 				}

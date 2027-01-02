@@ -18,7 +18,7 @@ namespace
 	/** In the order of LIVEGAS_WHICH in LiveGas.usf. */
 	enum class ELiveGasKernel : int32
 	{
-		Open, OpenDown, Light, Again, Carry, PutRight, Curl, Burn, Want, Smooth, Left, Down, Up, Settle, Lamp, Glow, Show, Walls, Still, Cold, Ink, Miasma, Count
+		Open, OpenDown, Light, Again, Carry, PutRight, Curl, Burn, Want, Smooth, Left, Down, Up, Settle, Lamp, Glow, Show, Walls, Still, Cold, Ink, Miasma, Gloom, Nova, Count
 	};
 
 	constexpr int32 LiveGasBodyRows = FLiveGasFire::MostBodies * 3;
@@ -109,6 +109,9 @@ namespace
 		bool bCold = false;              // icy wind, not fire
 		bool bInk = false;               // the black of a starless maw
 		bool bMiasma = false;            // the vapour of a void rift
+		bool bGloom = false;             // where a shadowbolt breaks
+		bool bNova = false;              // the cold of a frost nova
+		bool bFlame = false;             // a breath or a ring of fire: it starts out of still air
 		bool bAgain = false;             // the box has grown
 		bool bOpen = false;              // something in the box has moved, or it is another box
 		TArray<uint32> Cells;            // new solid cells, four to a number; empty: as they were
@@ -285,7 +288,7 @@ namespace
 		{
 			FRDGTextureRef NewVel = Four(TEXT("LiveGas.Vel"));
 			FRDGTextureRef NewGas = Four(TEXT("LiveGas.Gas"));
-			Pass(!Step.bLight ? ELiveGasKernel::Again : Step.bCold || Step.bInk || Step.bMiasma ? ELiveGasKernel::Still : ELiveGasKernel::Light, 0, Numbers, [&](FLiveGasParameters& P)
+			Pass(!Step.bLight ? ELiveGasKernel::Again : Step.bCold || Step.bInk || Step.bMiasma || Step.bFlame || Step.bGloom || Step.bNova ? ELiveGasKernel::Still : ELiveGasKernel::Light, 0, Numbers, [&](FLiveGasParameters& P)
 			{
 				P.OpenIn = Open[0];
 				P.VelIn = Vel;
@@ -336,9 +339,9 @@ namespace
 		});
 		Vel = Four(TEXT("LiveGas.Vel"));
 		Gas = Four(TEXT("LiveGas.Gas"));
-		Pass(Step.bMiasma ? ELiveGasKernel::Miasma : Step.bInk ? ELiveGasKernel::Ink : Step.bCold ? ELiveGasKernel::Cold : ELiveGasKernel::Burn, 0, Numbers, [&](FLiveGasParameters& P)
+		Pass(Step.bNova ? ELiveGasKernel::Nova : Step.bGloom ? ELiveGasKernel::Gloom : Step.bMiasma ? ELiveGasKernel::Miasma : Step.bInk ? ELiveGasKernel::Ink : Step.bCold ? ELiveGasKernel::Cold : ELiveGasKernel::Burn, 0, Numbers, [&](FLiveGasParameters& P)
 		{
-			P.Walls = Step.bMiasma ? Walls : nullptr;
+			P.Walls = Step.bMiasma || Step.bNova ? Walls : nullptr;
 			P.OpenIn = Open[0];
 			P.VelIn = Moved;
 			P.GasIn = Mixed;
@@ -482,6 +485,47 @@ FLiveGasFire::FLiveGasFire(const FLiveGasMiasma& InMiasma, float ReachM, uint32 
 	Shown = BoxOf(0);
 }
 
+FLiveGasFire::FLiveGasFire(const FLiveGasGloom& InGloom, float ReachM, uint32 InSeed, const FVector2f& InWind, const FVector3f& ToSun)
+	: FLiveGasFire(ReachM, InGloom.HeartUp, InSeed, InWind, ToSun)
+{
+	bGloom = true;
+	Gloom = InGloom;
+	Gloom.Way = InGloom.Way.GetSafeNormal(UE_SMALL_NUMBER, FVector3f::ForwardVector);
+	for (LiveGasPlan::FPiece& Piece : Pieces)
+	{
+		Piece.Heat = 0.0f;
+	}
+	Shown = BoxOf(0);
+}
+
+FLiveGasFire::FLiveGasFire(const FLiveGasNova& InNova, float ReachM, uint32 InSeed, const FVector2f& InWind, const FVector3f& ToSun)
+	: FLiveGasFire(ReachM, 0.0f, InSeed, InWind, ToSun)
+{
+	bNova = true;
+	Nova = InNova;
+	for (LiveGasPlan::FPiece& Piece : Pieces)
+	{
+		Piece.Heat = 0.0f;
+	}
+	Shown = BoxOf(0);
+}
+
+FLiveGasFire::FLiveGasFire(const FLiveGasFlame& InFlame, float ReachM, uint32 InSeed, const FVector2f& InWind, const FVector3f& ToSun)
+	: FLiveGasFire(ReachM, InFlame.Mouth.Z, InSeed, InWind, ToSun)
+{
+	bFlame = true;
+	Flame = InFlame;
+	Flame.Way = InFlame.Way.GetSafeNormal(UE_SMALL_NUMBER, FVector3f::ForwardVector);
+	Blast.Mouth = Flame.Mouth;
+	Heart = Flame.Mouth;
+	ColdFrom = Flame.Mouth;
+	for (LiveGasPlan::FPiece& Piece : Pieces)
+	{
+		Piece.Heat = 0.0f;
+	}
+	Shown = BoxOf(0);
+}
+
 void FLiveGasFire::Shut()
 {
 	if ((bInk || bMiasma) && ShutAt < 0.0f)
@@ -500,7 +544,7 @@ bool FLiveGasFire::IsOver() const
 	{
 		return ShutAt >= 0.0f && Age - ShutAt >= LiveGasPlan::Ink::Shuts;
 	}
-	return Age >= (bCold ? LiveGasPlan::Cold::Lasts : LiveGasPlan::Lasts);
+	return Age >= (bGloom ? LiveGasPlan::Gloom::Lasts : bNova ? LiveGasPlan::Nova::Lasts : bCold ? LiveGasPlan::Cold::Lasts : bFlame ? LiveGasPlan::Flame::Lasts : LiveGasPlan::Lasts);
 }
 
 void FLiveGasFire::MoveMouth(const FVector3f& Mouth, bool bBlows)
@@ -526,7 +570,23 @@ FLiveGasBox FLiveGasFire::BoxOf(int32 InStage) const
 			LiveGasPlan::Cold::LowOf(ColdFrom.Z, Blast.Way.Z, Reach, true));
 		return Along;
 	}
-	if (bMiasma)
+	if (bFlame)
+	{
+		FLiveGasBox Whole;
+		Whole.Cell = LiveGasPlan::Flame::CellOf(Reach, Flame.bRing);
+		Whole.Low = Flame.bRing ? FVector3f(ColdFrom.X - 0.5f * Whole.Wide(), ColdFrom.Y - 0.5f * Whole.Wide(), 0.0f)
+								: FVector3f(LiveGasPlan::Flame::LowOf(ColdFrom.X, Flame.Way.X, Reach, false), LiveGasPlan::Flame::LowOf(ColdFrom.Y, Flame.Way.Y, Reach, false),
+									  LiveGasPlan::Flame::LowOf(ColdFrom.Z, Flame.Way.Z, Reach, true));
+		return Whole;
+	}
+	if (bGloom)
+	{
+		FLiveGasBox Round;
+		Round.Cell = LiveGasPlan::Gloom::CellOf(Reach);
+		Round.Low = FVector3f(-0.5f * Round.Wide(), -0.5f * Round.Wide(), LiveGasPlan::Gloom::LowOf(Heart.Z, Reach));
+		return Round;
+	}
+	if (bMiasma || bNova)
 	{
 		FLiveGasBox Around;
 		Around.Cell = LiveGasPlan::Miasma::CellOf(Reach);
@@ -578,13 +638,13 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 	while (Room > 0 && !IsOver())
 	{
 		// The very first at once, so that something is there.
-		const float First = Steps == 0 && Work.IsEmpty() ? LiveGasPlan::StepAt(Age) : 0.0f;
-		const float Dt = bMiasma ? LiveGasPlan::Miasma::StepFor(Age, FMath::Max(Owed, First), Room) : bInk ? LiveGasPlan::Ink::StepFor(Age, FMath::Max(Owed, First), Room) : bCold ? LiveGasPlan::Cold::StepFor(Age, FMath::Max(Owed, First), Room) : LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
+		const float First = Steps == 0 && Work.IsEmpty() ? (bFlame ? LiveGasPlan::Flame::StepAt(Age) : bGloom ? LiveGasPlan::Gloom::StepAt(Age) : bNova ? LiveGasPlan::Nova::StepAt(Age) : LiveGasPlan::StepAt(Age)) : 0.0f;
+		const float Dt = bGloom ? LiveGasPlan::Gloom::StepFor(Age, FMath::Max(Owed, First), Room) : bNova ? LiveGasPlan::Nova::StepFor(Age, FMath::Max(Owed, First), Room) : bMiasma ? LiveGasPlan::Miasma::StepFor(Age, FMath::Max(Owed, First), Room) : bInk ? LiveGasPlan::Ink::StepFor(Age, FMath::Max(Owed, First), Room) : bCold ? LiveGasPlan::Cold::StepFor(Age, FMath::Max(Owed, First), Room) : bFlame ? LiveGasPlan::Flame::StepFor(Age, FMath::Max(Owed, First), Room) : LiveGasPlan::StepFor(Age, FMath::Max(Owed, First), Room);
 		if (Dt <= 0.0f)
 		{
 			break;
 		}
-		const int32 Now = bCold || bInk || bMiasma ? 0 : LiveGasPlan::StageOf(Age);
+		const int32 Now = GetBoxes() == 1 ? 0 : LiveGasPlan::StageOf(Age);
 		if (!HasCells(Now))
 		{
 			break;
@@ -631,6 +691,26 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 		Step.bCold = bCold;
 		P.JetAt = FVector4f(Blast.Mouth, Blast.HalfWide);
 		P.JetWay = FVector4f(Blast.Way, bCold && bBlowing ? LiveGasPlan::Cold::SpeedAt(Age, Blast.Speed) : 0.0f);
+		Step.bFlame = bFlame;
+		if (bFlame)
+		{
+			P.Blow = 0.0f;
+			P.Rough = 0.35f;
+			if (Flame.bRing)
+			{
+				const float Front = LiveGasPlan::Flame::RingAt(Age + Dt, Reach, Flame.Speed, Flame.Slows);
+				const float Pace = bBlowing ? LiveGasPlan::Flame::RingSpeed(Front, Reach, Flame.Speed, Flame.Slows) : 0.0f;
+				P.JetAt = FVector4f(Flame.Mouth, Front);
+				P.JetWay = FVector4f(0.0f, 0.0f, 0.0f, -Pace);
+				P.Ring = FVector3f(Front + 0.6f, Pace > 0.0f ? 0.8f : 0.0f, 1.0f);
+			}
+			else
+			{
+				P.JetAt = FVector4f(Blast.Mouth, Flame.HalfWide);
+				P.JetWay = FVector4f(Flame.Way, bBlowing && Age < Flame.Seconds ? LiveGasPlan::Flame::SpeedAt(Age, Flame.Speed, Flame.Seconds) : 0.0f);
+				P.Ring = FVector3f(Flame.WideAtEnd, 0.0f, 1.0f);
+			}
+		}
 		Step.bInk = bInk;
 		if (bInk)
 		{
@@ -643,6 +723,19 @@ bool FLiveGasFire::Advance(float Seconds, TConstArrayView<FLiveGasBody> Bodies, 
 			P.JetAt = FVector4f(0.0f, 0.0f, 0.0f, Miasma.Hole * Open);
 			P.JetWay = FVector4f(0.0f, 0.0f, 1.0f, ShutAt < 0.0f ? 1.0f : 0.0f);
 			P.Ring = FVector3f(Miasma.GroundLow, FMath::Max(Miasma.GroundSpan, 0.05f), 1.0f);
+		}
+		Step.bGloom = bGloom;
+		if (bGloom)
+		{
+			P.JetAt = FVector4f(Heart, Reach);
+			P.JetWay = FVector4f(Gloom.Way, 0.0f);
+		}
+		Step.bNova = bNova;
+		if (bNova)
+		{
+			P.JetAt = FVector4f(0.0f, 0.0f, 0.0f, LiveGasPlan::Nova::FrontAt(Age + Dt, Reach, Nova.Speed));
+			P.JetWay = FVector4f(0.0f, 0.0f, 0.0f, LiveGasPlan::Nova::RunsAt(Age, Reach, Nova.Speed));
+			P.Ring = FVector3f(Nova.GroundLow, FMath::Max(Nova.GroundSpan, 0.05f), 1.0f);
 		}
 		Step.Rounds = LiveGasPlan::RoundsAt(Age);
 		P.Bodies = FMath::Min(Bodies.Num(), MostBodies);

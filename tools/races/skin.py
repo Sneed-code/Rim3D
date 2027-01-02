@@ -200,7 +200,7 @@ NECK = [[(0, 4.5, -13.2 - 1.7 * k), (4.0, 5.5, -13.0 - 1.7 * k), (6.0, 8.5, -12.
 
 
 # How even a race's face is: 1 a person's clear skin in another colour, 0 a hide with its patches, plates and deep folds.
-EVEN = dict(orc=0.25, imp=0.7, drow=1.0, delver=0.9, ash=0.9, war=1.0, frost=1.0)
+EVEN = dict(imp=0.7, drow=1.0, delver=0.9, ash=0.9, war=1.0, frost=1.0)
 
 
 def folds(s, sets, wide):
@@ -225,34 +225,6 @@ def patchy(s, m, cell, seed, hard=0.10):
 
 
 # ---------------------------------------------------------------- the races: (R, G, B, A) by texel
-def orc(s):
-    leather, own = s.cells(0.0066, 1)
-    fine, _ = s.cells(0.0022, 2)
-    back = step(0.1, 0.8, -s.front) * (1 - s.on_head * 0.3)
-    outer = step(0.0, 0.7, np.sign(s.p[:, 0]) * s.n[:, 0]) * s.on_arm
-    shoulder = step(s.joint["upperarm_l"][2] - 0.10, s.joint["upperarm_l"][2] + 0.09, s.p[:, 2]) * (1 - s.on_head)
-    brow = bump(s.near([(0, -0.8, 2.4), (3.0, -0.4, 2.6), (5.2, 2.0, 2.2)]), 1.1)
-    socket = bump(s.near([(1.6, 0.4, -0.4), (3.2, 0.2, -0.8), (4.6, 1.4, -0.4)]), 1.1)
-    crown = step(2.0, 9.0, s.q[:, 2] + 0.35 * s.q[:, 1]) * s.on_head
-    dark = np.clip(0.50 * back + 0.42 * outer + 0.45 * shoulder + 0.6 * brow + 0.65 * socket + 0.45 * crown + 0.42 * step(0.85, 1.25, s.arm) + 0.45 * step(0.6, 1, s.leg), 0, 1)
-    dark = 0.62 * patchy(s, dark * 0.78, 0.045, 5) + 0.30 * patchy(s, dark * 0.62 + 0.12, 0.013, 6) + 0.25 * socket + 0.30 * s.knuckle
-    belly = step(0.2, 0.9, s.front) * (1 - s.on_head) * (1 - s.on_arm) + 0.52 * s.on_arm * (1 - outer)
-    jaw = step(-6.0, -10.5, s.q[:, 2]) * step(8.0, 3.0, s.q[:, 1]) * s.on_head
-    pale = np.clip(0.75 * belly + 0.55 * jaw + 0.9 * s.palm + 0.9 * s.sole, 0, 1)
-    pale = 0.65 * patchy(s, pale * 0.8, 0.035, 9) * pale + 0.35 * pale
-    nose = bump(s.near([(0, -2.2, -3.4), (1.2, -1.2, -3.8)]), 1.2)
-    blood = np.clip(0.95 * s.lips + 0.45 * nose + 0.45 * s.ears * step(0.4, 0.9, noise(s.p, 0.03, 3) * 0.3 + 0.6) + 0.5 * s.knuckle + 0.35 * socket + 0.25 * s.palm, 0, 1)
-    f = folds(s, ((FOREHEAD, 0.95), (FROWN, 1.0), (NOSE, 0.85), (SMILE, 0.9), (CROW, 0.7), (BAGS, 0.75), (CHIN, 0.7), (NECK, 0.8)), 0.16)
-    f = np.maximum(f, 0.55 * folds(s, ((FOREHEAD, 0.95), (FROWN, 1.0), (NOSE, 0.85), (SMILE, 0.9), (NECK, 0.8)), 0.42))
-    nape = step(5.0, 10.0, s.q[:, 1]) * step(-3.0, -8.0, s.q[:, 2]) * step(-26, -16, s.q[:, 2])
-    much = np.clip(0.06 + 0.55 * back * (1 - s.on_head) + 0.6 * shoulder + 0.55 * outer + 0.7 * nape + 0.35 * brow, 0, 1) * (1 - 0.8 * s.lips) * (1 - 0.6 * belly)
-    much = much * (0.45 + 0.55 * patchy(s, np.full(len(s.p), 0.62), 0.05, 7, 0.25))
-    plate = step(0.0, 0.55, leather + 0.10 * noise(s.p, 0.003, 8)) * (0.70 + 0.3 * own)
-    pore = step(0.02, 0.45, fine) - 0.62
-    relief = 0.5 + 0.19 * much * (plate - 0.60) + 0.085 * pore * (0.6 + 0.4 * noise(s.p, 0.018, 13)) - 0.40 * f + 0.07 * noise(s.p, 0.012, 4, 3)
-    return dark, blood, pale, relief
-
-
 def imp(s):
     scale, own = s.cells(0.0040, 11)
     fine, _ = s.cells(0.0021, 12)
@@ -353,10 +325,10 @@ def frost(s):
     return dark, blood, pale, relief
 
 
-RULES = dict(orc=orc, imp=imp, drow=drow, delver=delver, ash=ash, war=war, frost=frost)
+RULES = dict(imp=imp, drow=drow, delver=delver, ash=ash, war=war, frost=frost)
 # As the game has them (RaceArt.h): the skin as made (the person's own slider), its dark, its pale, how blood tints it. sRGB.
 COLOURS = {
-    "orc": dict(skin=(0.43, 0.45, 0.33), dark=(0.23, 0.255, 0.185), pale=(0.57, 0.545, 0.42), blood=(1.18, 0.70, 0.66), relief=0.9, rough=1.22),
+    "orc": dict(skin=(0.48, 0.455, 0.215), dark=(0.211, 0.2, 0.077), pale=(0.684, 0.647, 0.35), blood=(1.28, 0.76, 0.66), relief=1.0, rough=1.22),       # its sheets: orc/bake.py
     "imp": dict(skin=(0.49, 0.185, 0.15), dark=(0.125, 0.085, 0.083), pale=(0.60, 0.31, 0.225), blood=(1.12, 0.62, 0.56), relief=0.8, rough=1.08),
     "drow": dict(skin=(0.310, 0.290, 0.325), dark=(0.140, 0.128, 0.155), pale=(0.440, 0.425, 0.460), blood=(1.22, 0.86, 1.00), relief=0.6, rough=1.10),
     "delver": dict(skin=(0.62, 0.59, 0.575), dark=(0.36, 0.33, 0.32), pale=(0.70, 0.68, 0.66), blood=(1.22, 0.78, 0.74), relief=0.8, rough=1.05),

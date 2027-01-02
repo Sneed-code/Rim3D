@@ -198,7 +198,12 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 	{
 		OpenDevEvents();
 	}
-	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again"));
+	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again. Also still targets to shoot at, and two sides that fight each other"));
+	if (DevRow(TEXT("Any weapon, with ammo"), Width))
+	{
+		OpenDevWeapons();
+	}
+	ColonyHud::Tip(TEXT("Every gun, launcher, blade and grenade there is, loaded and in your hands at a click"));
 	if (DevRow(TEXT("Abilities, talents and powers"), Width))
 	{
 		GameMenuPage = 6;

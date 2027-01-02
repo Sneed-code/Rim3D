@@ -22,6 +22,7 @@
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkinBlood.h"
+#include "SlowTime.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Filth.h"
@@ -1229,15 +1230,16 @@ void UBloodSubsystem::UpdateSpray(float Dt)
 	for (int32 Index = Spray.Num() - 1; Index >= 0; --Index)
 	{
 		FSprayStreak& Streak = Spray[Index];
-		Streak.Age += Dt;
+		const float StreakDt = Rim3DSlowTime::EffectSeconds(GetWorld(), Streak.Age, Dt);
+		Streak.Age += StreakDt;
 		if (Streak.Age >= Streak.Life)
 		{
 			Spray.RemoveAtSwap(Index);
 			continue;
 		}
-		Streak.Velocity *= FMath::Exp(-2.5f * Dt);
-		Streak.Velocity.Z -= BloodGravity * Dt;
-		Streak.Position += Streak.Velocity * Dt;
+		Streak.Velocity *= FMath::Exp(-2.5f * StreakDt);
+		Streak.Velocity.Z -= BloodGravity * StreakDt;
+		Streak.Position += Streak.Velocity * StreakDt;
 		if (Streak.Position.Z < Streak.GroundZ + 1.0f)
 		{
 			Spray.RemoveAtSwap(Index);  // came down on the ground: no card sliding along under it
@@ -1766,7 +1768,8 @@ void UBloodSubsystem::UpdateDrops(float Dt)
 	for (int32 Index = Drops.Num() - 1; Index >= 0; --Index)
 	{
 		FDrop& Drop = Drops[Index];
-		Drop.Age += Dt;
+		const float DropDt = Rim3DSlowTime::EffectSeconds(GetWorld(), Drop.Age, Dt);
+		Drop.Age += DropDt;
 		if (Drop.Age >= Drop.Life)
 		{
 			Drops.RemoveAtSwap(Index);
@@ -1775,9 +1778,9 @@ void UBloodSubsystem::UpdateDrops(float Dt)
 		// Air slows small drops much more than big ones; gravity pulls them all.
 		const float Drag = 0.15f + 0.6f / FMath::Max(0.05f, Drop.RadiusCm);
 		const FVector From = Drop.Position;
-		Drop.Velocity *= FMath::Exp(-Drag * Dt * (Drop.Kind == EDropKind::Chunk ? 0.3f : 1.0f));
-		Drop.Velocity.Z -= BloodGravity * Dt;
-		Drop.Position += Drop.Velocity * Dt;
+		Drop.Velocity *= FMath::Exp(-Drag * DropDt * (Drop.Kind == EDropKind::Chunk ? 0.3f : 1.0f));
+		Drop.Velocity.Z -= BloodGravity * DropDt;
+		Drop.Position += Drop.Velocity * DropDt;
 
 		bool bLanded = false;
 		if (Drop.bTraced && TracesThisFrame < BloodTracesPerFrame)
@@ -1816,15 +1819,16 @@ void UBloodSubsystem::UpdateMist(float Dt)
 	for (int32 Index = Mist.Num() - 1; Index >= 0; --Index)
 	{
 		FMistPuff& Puff = Mist[Index];
-		Puff.Age += Dt;
+		const float PuffDt = Rim3DSlowTime::EffectSeconds(GetWorld(), Puff.Age, Dt);
+		Puff.Age += PuffDt;
 		if (Puff.Age >= Puff.Life)
 		{
 			Mist.RemoveAtSwap(Index);
 			continue;
 		}
-		Puff.Velocity *= FMath::Exp(-6.0f * Dt);
-		Puff.Velocity.Z -= 60.0f * Dt;  // the finest drops settle slowly
-		Puff.Position += Puff.Velocity * Dt;
+		Puff.Velocity *= FMath::Exp(-6.0f * PuffDt);
+		Puff.Velocity.Z -= 60.0f * PuffDt;  // the finest drops settle slowly
+		Puff.Position += Puff.Velocity * PuffDt;
 	}
 }
 

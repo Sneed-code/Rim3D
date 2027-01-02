@@ -31,11 +31,17 @@ struct FSpellGasStats
 	int32 LiveBursts = 0;    // of the bursts, those worked out live
 	int32 LiveFrames = 0;    // frames x live bursts on the screen
 	int32 LiveSteps = 0;     // steps worked out for them
+	int32 Flames = 0;        // breaths and rings of fire that were worked out live
+	int32 FlameFrames = 0;   // frames x those on the screen
 	int32 ColdBlasts = 0;    // blasts of icy wind
 	int32 ColdFrames = 0;    // frames x such blasts on the screen
 	int32 Maws = 0;          // starless maws that were worked out live
 	int32 Rifts = 0;         // of void rifts, worked out live
 	int32 RiftFrames = 0;    // frames x those on the screen
+	int32 Glooms = 0;        // shadowbolts whose ink was worked out live
+	int32 GloomFrames = 0;
+	int32 Novas = 0;         // frost novas whose cold was
+	int32 NovaFrames = 0;
 	int32 MawFrames = 0;     // frames x such maws on the screen
 	int32 LiveSolids = 0;    // most blocks (walls, trunks, furniture) one had about it
 };
@@ -69,13 +75,18 @@ public:
 	/** Where lightning goes in: a clap of plasma that is steam and dust a moment later. */
 	void Clap(const FVector& Foot, float RadiusM);
 	/** A ball in flight, each frame it flies: how wide, how fast (cm a second) and for how long it has flown. Let go of, its tail thins out. */
-	void Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds);
+	void Fly(uint32 Key, const FVector& At, const FVector& Going, float BallCm, float Power, float FlownSeconds, bool bOwnTime = false);
 	/**
 	 * A blast of icy wind (docs/design/abilities.md, "Cone of cold") out of `Mouth` along `Way`, worked out live like a burst of fire,
 	 * round walls, things and people. `Floor`: the ground under who makes it. Returns its number; 0: too far off, or the graphics
 	 * card has enough to do (Spells.LiveFires), and there is no wind to see.
 	 */
 	uint32 Blow(const FVector& Floor, const FVector& Mouth, const FVector& Way, float ReachM, float HalfWideM, float SpeedMps, int32 Level);
+	/**
+	 * Fire that is breathed out of `Flame.Mouth`, or runs out in a ring from there (docs/design/abilities.md "Dragon's breath", "Blast
+	 * wave"), `ReachM` far, with its light and its cinders. Flame.Mouth is set here from `Mouth`. MoveBlow moves the mouth and breaks it off.
+	 */
+	uint32 Flame(const FVector& Floor, const FVector& Mouth, FLiveGasFlame Flame, float ReachM, int32 Level);
 	/** Its hands move; `bBlows` false: broken off. What is out goes on by itself. */
 	void MoveBlow(uint32 Number, const FVector& Mouth, bool bBlows);
 	/**
@@ -83,6 +94,10 @@ public:
 	 * through doors and is stirred by whoever walks in it. Returns its number, for ShutMaw; 0 as for Blow.
 	 */
 	uint32 OpenMaw(const FVector& Floor, float ReachM, int32 Level);
+	/** Where a shadowbolt breaks (docs/design/abilities.md): ink flung `ReachM` out of `Heart`, most of it on the way it went; 0 as for Blow. */
+	uint32 Gloom(const FVector& Floor, const FVector& Heart, const FVector& Way, float ReachM, int32 Level);
+	/** A frost nova: cold that runs `ReachM` out over the ground from `Floor`; 0 as for Blow. */
+	uint32 Nova(const FVector& Floor, float ReachM, float SpeedMps, int32 Level);
 	/** Each frame it stands: `bOwn`, the player's side sees through it, darkly. False: it is not there (any more). */
 	bool KeepMaw(uint32 Number, bool bOwn);
 	void ShutMaw(uint32 Number);
@@ -116,6 +131,7 @@ private:
 		float Power = 1.0f;
 		float Flown = 0.0f;
 		float Gone = 0.0f;                  // seconds since a ball in flight was let go of
+		bool bOwnTime = false;              // thrown by the one who goes on while time is stopped
 		uint64 Seen = 0;
 		uint32 Number = 0;                  // of a blast of icy wind
 		bool bElectric = false;
@@ -182,6 +198,10 @@ private:
 	TObjectPtr<UMaterialInterface> ColdMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> InkMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> GloomMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> NovaMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> MiasmaMaterial;
 	uint32 LastBlow = 0;

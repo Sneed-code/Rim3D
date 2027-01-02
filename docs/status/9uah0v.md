@@ -14,3 +14,10 @@ sneed: "get it to do sounds we're missing too. good quality etc." Based on `mks6
   not tiring, bodies hitting the ground in time with the fall (0.45 s).
 - **Tests (12-27):** all but two pass. The two ("Preset buildings: on a slope", "one wired net") are the base's hospital and
   hangar, which `b34e3e1d6` on `mks6fz-frontier` is about; nothing here touches them.
+
+## 2026-12-28, after sneed listened ("i guess sounds are fine")
+
+Now stands on `mks6fz-frontier` 960109502, for the pack on top of it. `older` on 42 cues in `Cues.json`: a third of people, doors
+and blows keep the recording they had before Astra's (`docs/design/sound.md` "The older recordings stay"). `SoundSubsystem.cpp`
+(`PickClip`, `LoadCues`), `soundOlderTake` in `Sound.cpp` with a test. The older files come from the usual sounds art step;
+nothing new for the PC. Not compiled in Unreal.

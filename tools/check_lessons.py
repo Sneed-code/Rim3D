@@ -6,6 +6,7 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    use RimWork::Run (WorkPool.h).
   const-sim        USimSubsystem::GetSim() gives a const Sim; a plain reference or pointer to it doesn't compile.
   merge-marker     a line of Git's left over from a merge (<<<<<<<, |||||||, =======, >>>>>>>): doesn't compile (12-26, a pack).
+  long-text        a text in one piece longer than Windows' compiler takes (16,380 characters; shaders in R"HLSL(...)HLSL"): split it in two.
   world-subsystem  a world subsystem asked of the game instance (or the other way round): doesn't compile.
   new-include      an engine header nobody has compiled yet: it may not exist in our Unreal. Look for it in the engine
                    folder on the PC, then add it to tools/known_includes.txt.
@@ -18,6 +19,12 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    that for a loaded game and answers for the keys too (nobody presses any). Take control a phase later.
   menu-at-start    a PC test that starts a game and picks something from the build menu in the same Setup: the menu reads a new
                    game's list in its own tick, so the pick is refused (wires_line, 2026-12-28). Pick it a phase later.
+  hidden-eye       a post process on a plain actor without KeepWithLair: looking into the insect lair hides plain actors, and
+                   the camera's exposure or picture goes with them (the lair stood black, 2026-12-31).
+  twice-member     a member declared twice in one struct, private-member: one read from outside its struct in the same file,
+  folded-max       the biggest double cast to float after a loop that may not run: all three only the PC's compiler saw
+                   (more, 2026-12-31).
+  const-base       GetBaseMaterial() called on a const material: doesn't compile (h25p5u, 2026-12-31).
   live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
                    the list under the loop. Loop over a copy.
   bare-pawn        a smoke makes a pawn with things().spawn and gives it a lineage: such a pawn has no looks, the command
@@ -36,6 +43,14 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    compiles beside a neighbour that does and fails alone (OrdersSubsystem.cpp, ULineBatchComponent, 2026-12-27).
   clip-rate        a clip's frame rate set from a number worked out: the engine takes only a multiple or a factor of the rate the
                    clip has (43 a second was refused, art step heavy-walk, 2026-12-27). Keep its rate, set RateScale.
+  early-package    a package made, then the same function calls itself (recompiling a material collects garbage), then the package is used: nothing holds
+                   an empty package, so it may be gone by then (crash in art step cloth-art, 2026-12-30). Make it right
+                   before what goes into it.
+  paused-order     a smoke that pauses the sim (SetSpeed(0)), never lets it run again and gives it orders without a StepOnce: they
+                   wait for ever (the hut of skyrocks_tops never stood, 2026-12-30).
+  def-count        a PC test that wants a list of the game's data to have exactly so many entries: the next branch with one more
+                   fails it on the PC (`hud`, the highway, 2027-01-02). Name what the test tries and compare with that.
+  road-strip       a road kind in data/defs/Roads that SmokeTestHud.cpp (HudRoadKinds) doesn't hold in hand once.
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -69,6 +84,9 @@ def lineOf(text, at):
     return text.count("\n", 0, at) + 1
 
 
+KNOWN_TYPE = re.compile(r"\b[UAFETIS][A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\b")
+
+
 def bodyEnd(code, at):
     """Where the { } block that opens at or after `at` ends."""
     start = code.find("{", at)
@@ -95,16 +113,28 @@ class Lessons:
     def run(self):
         for path in self.files:
             self.mergeMarker(path)
+            self.longText(path)
             self.sharedPool(path)
             self.constSim(path)
             self.liveList(path)
             self.staleSim(path)
             self.stepEdge(path)
             self.wrongFrame(path)
+            self.oldImGui(path)
+            self.droppedResult(path)
+            self.weakInHeader(path)
+            self.deafLook(path)
+            self.viewReset(path)
+            self.hiddenEye(path)
+            self.memberFaults(path)
+            self.foldedMax(path)
+            self.constBase(path)
         self.worldSubsystem()
+        self.unknownType()
         self.newInclude()
         self.lostInclude()
         self.clipRate()
+        self.earlyPackage()
         self.noApi()
         self.slowPhysics()
         self.smokes()
@@ -113,6 +143,12 @@ class Lessons:
     def mergeMarker(self, path):
         for m in re.finditer(r"^(?:<{7} |\|{7}(?: |$)|={7}$|>{7} )", self.files[path], re.M):
             self.report(path, lineOf(self.files[path], m.start()), "merge-marker", "a line left over from a merge")
+
+    def longText(self, path):
+        for m in re.finditer(r'R"(\w*)\((.*?)\)\1"', self.files[path], re.S):
+            if len(m[2]) > 16000:
+                self.report(path, lineOf(self.files[path], m.start()), "long-text",
+                            f"{len(m[2])} characters in one text, Windows takes 16,380: end it and go on in a second one")
 
     def sharedPool(self, path):
         if "Rim3DEditor" in path.parts:
@@ -126,6 +162,138 @@ class Lessons:
         for m in re.finditer(r"(\bconst\s+)?\b(?:colony::)?Sim\s*[&*]\s*(?:const\s+)?\w+\s*=\s*([^;{]*?GetSim\(\))\s*;", self.code[path]):
             if not m.group(1) and "const_cast" not in m.group(2):
                 self.report(path, lineOf(self.code[path], m.start()), "const-sim", "GetSim() gives a const Sim; write `const colony::Sim`")
+
+    def oldImGui(self, path):
+        """Our ImGui takes the thickness before the flags and deletes the old order (town, 2026-12-30)."""
+        code = self.code[path]
+        for m in re.finditer(r"(?:->|\.)\s*(AddRect|PathStroke|AddPolyline)\s*\(", code):
+            args, depth, at = [], 0, m.end()
+            for i in range(m.end(), len(code)):
+                c = code[i]
+                if c in "([{":
+                    depth += 1
+                elif c in ")]}":
+                    if depth == 0:
+                        args.append(code[at:i].strip())
+                        break
+                    depth -= 1
+                elif c == "," and depth == 0:
+                    args.append(code[at:i].strip())
+                    at = i + 1
+            flags = args[{"AddRect": 4, "PathStroke": 1, "AddPolyline": 3}[m.group(1)]:]
+            if len(flags) == 2 and re.fullmatch(r"0|false|true|ImDrawFlags_\w+.*", flags[0]):
+                self.report(path, lineOf(code, m.start()), "imgui-order", f"{m.group(1)}: the thickness comes before the flags in our ImGui")
+
+    def droppedResult(self, path):
+        for m in re.finditer(r"^[ \t]*((?!return\b|\(void\))[\w>.()-]*(?:\.|->)(?:get_or_emplace|try_get|all_of|any_of|valid)(?:<[^;=]*?>)?\([^;=]*\))\s*;", self.code[path], re.M):
+            if self.code[path][:m.start()].rstrip()[-1:] in ("", ";", "{", "}"):
+                self.report(path, lineOf(self.code[path], m.start(1)), "dropped-result", "the result may not be thrown away: put (void) in front")
+
+    def deafLook(self, path):
+        """A smoke that turns the player with SetControlRotation: AProtagonistPawn keeps its own Yaw and Pitch and never looks there."""
+        if not path.name.startswith("SmokeTest") or path.name in ("SmokeTestAllies.cpp", "SmokeTestClusters.cpp"):  # those two passed on the PC
+            return
+        for m in re.finditer(r"->SetControlRotation\(", self.code[path]):
+            self.report(path, lineOf(self.code[path], m.start()), "deaf-look", "the player's body ignores the controller's rotation: turn it with GetBody()->Look(yaw by, pitch by)")
+
+    def viewReset(self, path):
+        """r.ResetViewState with the renderer still drawing from what it frees: an engine assertion (insectlair, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r'ConsoleCommand\(\s*TEXT\("r\.ResetViewState', self.files[path]):
+            if "FlushRenderingCommands();" not in code[max(0, m.start() - 200):m.start()]:
+                self.report(path, lineOf(code, m.start()), "view-reset", "FlushRenderingCommands() right before it, or the game can crash")
+
+    def hiddenEye(self, path):
+        """A post process on a plain actor: the insect lair hides those, and a hidden actor's post process is switched off (a black lair, 2026-12-31)."""
+        code = self.code[path]
+        if "KeepWithLair(" in code or "AActor::StaticClass()" not in code:
+            return
+        for m in re.finditer(r"NewObject<UPostProcessComponent>\(\s*(?!this\b)", code):
+            self.report(path, lineOf(code, m.start()), "hidden-eye", "UInsectLairSubsystem::KeepWithLair(its actor), or it stops while the overseer looks into the lair")
+
+    def memberFaults(self, path):
+        """Two compile faults only the PC saw (more, 2026-12-31): a member declared twice in one struct after a merge, and a
+        private member of a struct read from outside it in the same file."""
+        code = self.code[path]
+        for m in re.finditer(r"^(\t*)(?:struct|class)\s+(?:\w+_API\s+)?(\w+)[^;{()]*\{", code, re.M):
+            end = bodyEnd(code, m.end() - 1)
+            if not end:
+                continue
+            inside, tabs = code[m.end():end], m.group(1) + "\t"
+            seen, hidden, private = {}, set(), False
+            at = m.end()
+            for line in inside.split("\n"):
+                access = re.match(r"\s*(public|private|protected)\s*:", line)
+                if access and line.startswith(m.group(1)) and not line.startswith(tabs):
+                    private = access.group(1) != "public"
+                one = re.match(re.escape(tabs) + r"(?!using|friend|typedef|return|static_assert|else|case)(?:mutable |static |const )*[\w:]+(?:<[^;()=]*>)?[ *&]+(\w+)(?:\[\w*\])?\s*(?:=[^;]*|\{[^;]*\})?;", line)
+                if one:
+                    if one.group(1) in seen:
+                        self.report(path, lineOf(code, at), "twice-member", f"{one.group(1)} is declared twice in {m.group(2)} (both sides of a merge?)")
+                    seen[one.group(1)] = True
+                    if private:
+                        hidden.add(one.group(1))
+                at += len(line) + 1
+            if not hidden or path.suffix != ".cpp":
+                continue
+            outside = code[:m.start()] + re.sub(r"[^\n]", " ", code[m.start():end]) + code[end:]
+            outside = re.sub(r"^[^\n]*\b%s::.*?^\}" % m.group(2), lambda f: re.sub(r"[^\n]", " ", f.group(0)), outside, flags=re.M | re.S)
+            for name in set(re.findall(r"\b%s\s*[&*]?\s*(\w+)\s*[;,)=]" % m.group(2), outside)):
+                for use in re.finditer(r"(?<![\w.>])%s(?:\.|->)(\w+)\b" % name, outside):
+                    if use.group(1) in hidden:
+                        self.report(path, lineOf(code, use.start()), "private-member", f"{use.group(1)} is private in {m.group(2)}")
+
+    def constBase(self, path):
+        """GetBaseMaterial() of a const material: the engine has it non-const only (C2662, SmokeTestNewGame.cpp, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r"\bconst UMaterialInterface\s*\*\s*(?:const\s+)?(\w+)\b", code):
+            for use in re.finditer(r"\b%s->GetBaseMaterial\(\)" % m.group(1), code[m.end():m.end() + 1500]):
+                self.report(path, lineOf(code, m.end() + use.start()), "const-base", "GetBaseMaterial() isn't const: take the const off, or GetMaterial()")
+
+    def foldedMax(self, path):
+        """The biggest double cast to float where a loop might not run: MSVC works it out and refuses (C4756, PawnRest.cpp, 2026-12-31)."""
+        code = self.code[path]
+        for m in re.finditer(r"\bdouble\s+(\w+)\s*=\s*(?:TNumericLimits<double>::Max\(\)|DBL_MAX|std::numeric_limits<double>::max\(\))\s*;", code):
+            if re.search(r"static_cast<float>\(\s*%s\s*\)" % m.group(1), code[m.end():m.end() + 1500]):
+                self.report(path, lineOf(code, m.start()), "folded-max", f"{m.group(1)} is cast to float later: start from the biggest float")
+
+    def weakInHeader(self, path):
+        """TWeakObjectPtr<UFoo> made from a UFoo* inside a header that only declares UFoo ahead."""
+        if path.suffix != ".h":
+            return
+        code = self.code[path]
+        for name in re.findall(r"^\s*class\s+([UA]\w+)\s*;", code, re.M):
+            weak = set(re.findall(r"TWeakObjectPtr<\s*(?:const\s+)?%s\s*>\s*(\w+)" % name, code))
+            if not weak:
+                continue
+            for m in re.finditer(r"\(([^()]*\b%s\s*\*\s*(\w+)[^()]*)\)\s*(?:const\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}" % name, code):
+                arg, body = m.group(2), m.group(3)
+                if re.search(r"(?:Add|Emplace|Push)\(\s*\{[^{}]*\b%s\b" % arg, body) or re.search(r"\b(?:%s)\s*=\s*%s\b" % ("|".join(weak), arg), body):
+                    self.report(path, lineOf(code, m.start()), "weak-in-header", f"{name} is only declared ahead here: write this function in the .cpp, or include its header")
+
+    def unknownType(self):
+        """A type's name nobody declares and no compiled file ever used (UPawnSubsystem for USimPawnSubsystem)."""
+        known = self.root / "tools" / "known_types.txt"
+        if not known.exists():
+            return
+        names = set(known.read_text(encoding="utf-8").split())
+        declared = set()
+        texts = list(self.code.values())
+        for p in sorted((self.root / "game" / "Plugins").rglob("*")):
+            if p.suffix in (".h", ".cpp") and "ColonySim" not in p.parts:
+                texts.append(blankComments(p.read_text(encoding="utf-8", errors="replace"), strings=True))
+        for code in texts:
+            for m in re.finditer(r"\b(?:class|struct|enum(?:\s+class)?|union)\s+(?:alignas\([^)]*\)\s*)?(?:\w+_API\s+)?(\w+)\s*(?:final\s*)?[:{]|"
+                                 r"\busing\s+(\w+)\s*=|\btypedef\b[^;]*\b(\w+)\s*;|#\s*define\s+(\w+)|\bnamespace\s+(\w+)|"
+                                 r"\b(?:typename|class)\s+(\w+)\s*[,>]", code):
+                declared.update(g for g in m.groups() if g)
+            for m in re.finditer(r"\bDECLARE_\w+\(([^)]*)\)", code):
+                declared.update(re.findall(r"\w+", m.group(1)))
+        for path, code in self.code.items():
+            for m in KNOWN_TYPE.finditer(code):
+                if m.group() not in names and m.group() not in declared:
+                    self.report(path, lineOf(code, m.start()), "unknown-type",
+                                f"nobody declares {m.group()} and nothing that was compiled used it: is it a real engine type? then add it to tools/known_types.txt")
 
     def worldSubsystem(self):
         kinds = {}
@@ -195,6 +363,15 @@ class Lessons:
         for path, code in self.code.items():
             for m in re.finditer(r"(?:\.|->)SetFrameRate\(\s*FFrameRate\(\s*(?!\d)", code):
                 self.report(path, lineOf(code, m.start()), "clip-rate", "the engine takes only a multiple or a factor of the clip's own rate: keep that, set RateScale")
+
+    def earlyPackage(self):
+        for path, code in self.code.items():
+            for m in re.finditer(r"^\t(?:static )?[\w:<>]+[*&]* ?(\w+)\([^;{}]*\)\n\t\{\n(.*?)^\t\}\n", code, re.M | re.S):
+                name, body = m.group(1), m.group(2)
+                for made in re.finditer(r"(\w+) = CreatePackage\(", body):
+                    again = re.search(r"\b%s\(" % name, body[made.end():])
+                    if again and re.search(r"\b%s\b" % made.group(1), body[made.end() + again.end():]):
+                        self.report(path, lineOf(code, m.start(2) + made.start()), "early-package", "%s() calls itself before %s is used: an empty package may be cleared away by then" % (name, made.group(1)))
 
     def noApi(self):
         """Free functions, and member functions whose name only one sim class has, that are declared without COLONY_API,
@@ -379,6 +556,24 @@ class Lessons:
                 if pick and "StartSim(" in body[:pick.start()]:
                     self.report(path, lineOf(code, m.start() + pick.start()), "menu-at-start",
                                 "pick from the build menu in a later phase than StartSim: it reads the new game's list in its own tick")
+                tab = re.search(r"OpenTab\(\s*EHudTab::(?!None)", body)
+                if tab and "StartSim(" in body[:tab.start()]:
+                    self.report(path, lineOf(code, m.start() + tab.start()), "menu-at-start",
+                                "open the tab in a later phase than StartSim: the hud closes every window in its first frame with a new game")
+            for m in re.finditer(r"\b(?:kinds|all|defs)\(\)\s*\.size\(\)\s*[!=]=\s*[1-9]", code):
+                self.report(path, lineOf(code, m.start()), "def-count", "a fixed number of data entries: the next new one fails this test on the PC")
+            tried = re.search(r"HudRoadKinds\[\]\s*=\s*\{([^}]*)\}", code)
+            roads = self.root / "data" / "defs" / "Roads"
+            if tried and roads.is_dir():
+                names = set(re.findall(r'TEXT\("(\w+)"\)', tried.group(1)))
+                kinds = {d["defName"] for f in roads.glob("*.json") for d in json.loads(f.read_text(encoding="utf-8")) if d.get("type") == "kind"}
+                if names != kinds:
+                    self.report(path, lineOf(code, tried.start()), "road-strip", f"differs from data/defs/Roads: {', '.join(sorted(names ^ kinds))}")
+            stop = re.search(r"SetSpeed\(\s*0\s*\)", code)
+            order = re.search(r"\bSubmit\(", code[stop.end():]) if stop else None
+            if order and not re.search(r"\bStepOnce\(|\bSetSpeed\(\s*[^0\s]", code):
+                self.report(path, lineOf(code, stop.end() + order.start()), "paused-order",
+                            "the sim is paused and never steps: this order waits for ever; StepOnce() after it")
             if not old and "MaxPhaseStep" not in text:
                 for m in re.finditer(r"\.WarmupSeconds\s*=\s*([\d.]+)f?\s*;(?:(?!\.WarmupSeconds).)*?\.MeasureSeconds\s*=\s*([\d.]+)f?\s*;", code, re.S):
                     if float(m.group(1)) + float(m.group(2)) < SHORT_PHASE_S:

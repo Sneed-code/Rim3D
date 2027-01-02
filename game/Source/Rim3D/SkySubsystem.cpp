@@ -26,6 +26,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RenderingThread.h"
 #include "Scalability.h"
 #include "SceneView.h"
 #include "SceneViewExtension.h"
@@ -35,6 +36,8 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "ProtagonistSubsystem.h"
+#include "InsectLairSubsystem.h"
+#include "LevelsSubsystem.h"
 #include "SkinDetailSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -117,6 +120,7 @@ namespace
 	// is reset. The auto exposure itself only moves a few EV either side (data/look.json brighter/darker).
 	constexpr float SkyExposureHealEV = 6.0f;
 	constexpr float SkyExposureHealSeconds = 2.0f;
+	constexpr float SkyExposureMovingEV = 0.25f;  // closer by this much within that time: it is on its way, not stuck
 	constexpr int32 SkyExposureMaxHeals = 3;
 
 	// Rain and snow: a block of air round where the camera looks, and how much goes in it.
@@ -427,6 +431,7 @@ public:
 		}
 	}
 	std::atomic<float> SeenExposure{0.0f};
+	float StuckFrom = 0.0f;  // game thread: how far outside it was when the present wait began (EV)
 };
 
 void USkySubsystem::WatchExposure(float RealDelta)
@@ -452,7 +457,17 @@ void USkySubsystem::WatchExposure(float RealDelta)
 	// Stuck is far outside what the camera is allowed now: in a dim room it may rightly sit 8 stops under the open air.
 	const float Outside = FMath::Max(Exposure->Settings.AutoExposureMinBrightness - MeasuredExposureEV, MeasuredExposureEV - Exposure->Settings.AutoExposureMaxBrightness);
 	const bool bStuck = !bSane || Outside > SkyExposureHealEV;
-	ExposureStuckSeconds = bStuck ? ExposureStuckSeconds + RealDelta : 0.0f;
+	// On its way back is not stuck either (down into a dark cave from a bright day it eases for seconds), and one long frame
+	// is no wait at all: the eye had a single frame to move in.
+	if (!bStuck || ExposureStuckSeconds <= 0.0f || (bSane && Outside < ExposureWatch->StuckFrom - SkyExposureMovingEV))
+	{
+		ExposureStuckSeconds = 0.0f;
+		ExposureWatch->StuckFrom = bSane ? Outside : 0.0f;
+	}
+	if (bStuck)
+	{
+		ExposureStuckSeconds += FMath::Min(RealDelta, 0.1f);
+	}
 	if (ExposureStuckSeconds > SkyExposureHealSeconds && ExposureHeals < SkyExposureMaxHeals)
 	{
 		ExposureStuckSeconds = 0.0f;
@@ -461,6 +476,8 @@ void USkySubsystem::WatchExposure(float RealDelta)
 			State.ExposureEV, ExposureHeals);
 		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 		{
+			// The command frees what the renderer is drawing with: without waiting for it the game crashes (insectlair, 2026-12-31).
+			FlushRenderingCommands();
 			PC->ConsoleCommand(TEXT("r.ResetViewState"));
 		}
 		if (APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
@@ -468,6 +485,12 @@ void USkySubsystem::WatchExposure(float RealDelta)
 			CameraManager->SetGameCameraCutThisFrame();
 		}
 	}
+}
+
+bool USkySubsystem::IsExposureKept() const
+{
+	return Exposure && Exposure->bEnabled && MeasuredExposureEV > -90.0f && MeasuredExposureEV > Exposure->Settings.AutoExposureMinBrightness - 2.0f &&
+		MeasuredExposureEV < Exposure->Settings.AutoExposureMaxBrightness + 1.0f;
 }
 
 void USkySubsystem::SetStageMode(bool bOn)
@@ -959,7 +982,11 @@ void USkySubsystem::BuildScene()
 	Fog->RegisterComponent();
 
 	// The camera: an exposure held near the one the light calls for, the film curve and the season's grade (ApplyState).
-	Exposure = NewObject<UPostProcessComponent>(Holder);
+	// On an actor of its own: a post process on a hidden actor is switched off, and the lair hides the sky (the camera then fell
+	// back to the engine's fixed exposure and the lair stood black, 2026-12-31).
+	EyeHolder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	UInsectLairSubsystem::KeepWithLair(EyeHolder);
+	Exposure = NewObject<UPostProcessComponent>(EyeHolder);
 	Exposure->bUnbound = true;
 	Exposure->Priority = 5.0f;
 	{
@@ -1001,7 +1028,7 @@ void USkySubsystem::BuildScene()
 		P.bOverride_ColorContrast = true;
 		P.bOverride_ColorGain = true;
 	}
-	Exposure->SetupAttachment(Root);
+	EyeHolder->SetRootComponent(Exposure);
 	Exposure->RegisterComponent();
 	LastExposureEV = -100.0f;
 	bToneApplied = false;
@@ -1079,6 +1106,11 @@ void USkySubsystem::DestroyScene()
 	{
 		Holder->Destroy();
 		Holder = nullptr;
+	}
+	if (EyeHolder)
+	{
+		EyeHolder->Destroy();
+		EyeHolder = nullptr;
 	}
 	Sun = nullptr;
 	Moon = nullptr;
@@ -1427,6 +1459,8 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 	// camera behind it is often still outside the wall. Then the eye may open up more than outdoors, so a room lit through its windows
 	// reads as lit instead of black next to the bright outside, as a real eye does after a moment.
 	float Wanted = 0.0f;
+	const bool bFromAbove = ULevelsSubsystem::TopShownLevel(GetWorld()) == colony::Map::kDeepLevel;
+	bool bDeep = bFromAbove;
 	if (const APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
 	{
 		const FVector CamAt = CameraManager->GetCameraLocation();
@@ -1451,6 +1485,7 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 		const colony::Entity Played = Protagonist ? Protagonist->GetControlled() : colony::kNoEntity;
 		if (const colony::ThingView* Me = Played != colony::kNoEntity ? Source.GetCurrentSnapshot().find(Played) : nullptr)
 		{
+			bDeep = bDeep || (Me->level == colony::Map::kDeepLevel && FVector::Dist(CamAt, Source.SimToWorld(Me->x, Me->y, Me->level)) < 1200.0);
 			const colony::CellPos MyCell{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
 			if (Map.inBounds(MyCell) && Map.roof(MyCell) != colony::Roof::None && FVector::Dist(CamAt, Source.SimToWorld(Me->x, Me->y, Me->level)) < 1200.0)
 			{
@@ -1458,6 +1493,19 @@ void USkySubsystem::UpdateIndoorShare(const colony::Sim& Sim, const USimSubsyste
 			}
 		}
 	}
+	bDeepBelow = bDeep;
+	if (bFromAbove != bDeepFromAbove)
+	{
+		// The overseer's eye jumps between the open land and the lair: a cut, not a walk through a door.
+		bDeepFromAbove = bFromAbove;
+		IndoorShare = bFromAbove ? 1.0f : Wanted;
+		if (APlayerCameraManager* CutCamera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
+		{
+			CutCamera->SetGameCameraCutThisFrame();
+			++ExposureCuts;
+		}
+	}
+	Wanted = bDeep ? 1.0f : Wanted;
 	const float Step = FMath::Max(Look.IndoorEase, 0.01f) * FMath::Min(RealDelta, 0.25f);
 	IndoorShare = FMath::Clamp(IndoorShare + FMath::Clamp(Wanted - IndoorShare, -Step, Step), 0.0f, 1.0f);
 }

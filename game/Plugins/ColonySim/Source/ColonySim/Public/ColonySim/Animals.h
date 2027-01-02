@@ -444,6 +444,8 @@ public:
     float manhunterChanceOf(Entity animal) const;
     // Calm animals near the shots and blows among `events[from..]` run from them.
     void scare(const std::vector<Event>& events, size_t from);
+    // Sends it running from there whatever its temper (a psychic scream, Dread.h): the metres it runs, 0 when it can't.
+    float frighten(Entity animal, float fromX, float fromY, float most, int steps);
     // ---- Animal ways (AnimalWays.cpp, docs/design/animal-ways.md)
     // Animals near flames run from them; `fires` is Fire::all(), keyed by ground cell index.
     void fearFire(const std::map<int, FireCell>& fires);

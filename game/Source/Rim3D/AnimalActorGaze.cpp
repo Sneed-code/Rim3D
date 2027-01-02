@@ -28,7 +28,7 @@ namespace
 
 void ASimAnimalActor::AimEyes(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
 {
-	if (!Posed || !Model.Mesh || Model.GazeEyes.IsEmpty())
+	if (!Posed || !Model.Mesh || Model.GazeEyes.IsEmpty() || Model.bGazeHands)
 	{
 		return;
 	}

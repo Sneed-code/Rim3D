@@ -1,0 +1,24 @@
+commit 64343b01d16573607056f544359e74e25733f50e
+The small pack's new and changed art steps, looked at and run in the cloud, 12-31 evening.
+
+--- codex-models: the 12 new stairs and rails with the real models (mi759v/town-stairs.tar.gz)
+CODEXPREP TP_Rail_Iron: building, turned none, [1.0, 0.124, 1.223] m, parts ['TP_Rail_Iron'], slots ['TN_Rust', 'TN_Grey', 'TN_Iron', 'TN_Zinc'] -> /h
+CODEXPREP TP_Rail_Log: building, turned none, [1.005, 0.195, 1.214] m, parts ['TP_Rail_Log'], slots ['TN_Log', 'TN_Bark', 'TN_Rope'] -> /home/user/z/a
+CODEXPREP TP_Rail_White: building, turned none, [1.0, 0.117, 1.18] m, parts ['TP_Rail_White'], slots ['TN_White', 'TN_Gold', 'TN_Glass', 'TN_Grey'] ->
+CODEXPREP TP_Rail_Wood: building, turned none, [1.01, 0.124, 1.24] m, parts ['TP_Rail_Wood'], slots ['TN_Beam', 'TN_Wood'] -> /home/user/z/assets/raw/
+CODEXPREP TW_StairIron: building, turned none, [0.989, 3.021, 3.003] m, parts ['TW_StairIron'], slots ['TN_Rust', 'TN_Grey', 'TN_Iron', 'TN_Zinc', 'TN
+CODEXPREP TW_StairLog: building, turned none, [1.011, 3.102, 3.026] m, parts ['TW_StairLog'], slots ['TN_Bark', 'TN_Stone', 'TN_Log', 'TN_Rope', 'TN_B
+CODEXPREP TW_StairSteepIron: building, turned none, [0.989, 2.021, 3.003] m, parts ['TW_StairSteepIron'], slots ['TN_Rust', 'TN_Grey', 'TN_Iron', 'TN_
+CODEXPREP TW_StairSteepLog: building, turned none, [1.014, 2.111, 3.003] m, parts ['TW_StairSteepLog'], slots ['TN_Bark', 'TN_Stone', 'TN_Log', 'TN_Ro
+CODEXPREP TW_StairSteepWhite: building, turned none, [0.982, 2.02, 3.002] m, parts ['TW_StairSteepWhite'], slots ['TN_White', 'TN_Gold', 'TN_Grey', 'T
+CODEXPREP TW_StairSteepWood: building, turned none, [1.006, 2.03, 3.001] m, parts ['TW_StairSteepWood'], slots ['TN_Beam', 'TN_Wood', 'TN_Rust', 'TN_R
+CODEXPREP TW_StairWhite: building, turned none, [0.982, 3.02, 3.003] m, parts ['TW_StairWhite'], slots ['TN_White', 'TN_Gold', 'TN_Grey', 'TN_Glass', 
+CODEXPREP TW_StairWood: building, turned none, [1.006, 3.03, 3.001] m, parts ['TW_StairWood'], slots ['TN_Beam', 'TN_Wood', 'TN_Rust', 'TN_Rubber', 'T
+CODEXPREP done: 12 of 12
+exit 0
+
+--- astra-gun-sounds: watches every set the script installs, the blizzard's too (tools/tests/test_astra_install.py OK); the same script was run with faked sets for the last pack
+--- the order of the steps: nothing comes before what it waits for; blood-art stands behind blizzard-art, whose block of noise it reads (without it: a warning and no rime)
+--- unit tests of the tools: update, carriage, check_recipes, ability_defaults, check_sources: OK
+--- read only, first run on the PC: SpellArt (door, blizzard), BloodArt (rime), DistrictArt (how walls are built, wear by house, hall windows). codex-models, plant-art, kin-art
+and race-art only wait for less than before.

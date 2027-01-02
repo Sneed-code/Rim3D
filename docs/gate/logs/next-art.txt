@@ -1,0 +1,24 @@
+commit 006044427bd44d9a39bb53ab49d78c34c0626a66
+Art steps of the pack after the small one, read in the cloud (nothing here has run in Unreal).
+Read whole: SpellArtCommandlet.cpp (gloom, nova, wave), BeltArtCommandlet.cpp, SpellGuideShader.h (look 9), art_steps.json, install_sounds.py.
+Shader calls against their .ush, counted by script (texture inputs come from LG_ARGS 4, WV_ARGS + CY_ARGS 6):
+LiveGloom 12+4 = 16 given; LiveNova 16+4 = 20 given; WvPoint 5+6 = 11 given (3 places); WvNormal 4+6 = 10 given (2); WvSkin 8+6 = 14 given; WvSpray 13+6 = 19 given. Order of the inputs compared by eye: the same.
+wave-art is a new step: writes only Generated/Wave, needs no file from outside Git.
+astra-gun-sounds: Martial_Sounds_1 and Spell_Sounds_Wave are in the step's raw list, in SETS and OWN_NAMES and in assets/pc_files.txt (tools/tests/test_astra_install.py).
+
+1-1, the joins since: DistrictArtCommandlet.cpp (bites, lacquer, road, advert, offices, broken materials), WaterArtCommandlet.cpp, CausticBake.h use, art_steps.json, pack.py.
+Compiled with DXC (ps_6_0), each Custom node as a function with the node's inputs (tools/citygen/district/check_shaders.py, its call put to dxc):
+What is bitten out: ok
+District lacquer: ok
+District road: ok
+District glow: ok
+District leaf: ok
+District mist: ok
+District photo: ok
+District screen: ok
+District advert: ok
+District glass: ok
+WaterCaustics (WaterArtCommandlet.cpp): ok
+A slot whose picture is missing keeps the master's own picture, or counts as a failure of the step (road: a row without its three scans); broken pieces fall back to the whole material when no _BR one exists.
+water-art makes T_Caustics itself from numbers, no file from outside Git. district-art needs the city parts 41 and 42 in Rim3D_Codex/CityDistrict (district_files.json).
+Known, no effect on the game or the PC: pack.py's `pack` (packing the whole city anew) would stop, `table` is a path and a function there; `--unpack` and `add` don't use it.

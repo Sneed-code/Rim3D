@@ -6,7 +6,9 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 
 namespace colony {
 
@@ -46,6 +48,15 @@ public:
     bool beside(Entity pawn, Entity target) const;
     // Steps of work at 100% speed; 0 for the ones that end by themselves.
     float needed(SpecialKind kind, Entity target) const;
+    // What the items that reach outside the user ask of the rest of the game (docs/design/items-used.md). Any may be empty.
+    struct Links {
+        std::function<Entity(Entity user, float metres)> foeInSight;  // the nearest standing enemy with a mind it can see
+        std::function<int(bool apply)> rageAnimals;                   // turns every wild animal on people; how many there are
+        std::function<std::string()> researching;                     // the label of the project under way, "" for none
+        std::function<void(Entity user)> finishResearch;
+    };
+    void setLinks(Links links) { links_ = std::move(links); }
+
     // Whether this kind of item can be used.
     static bool usable(const Def& def) { return def.has("use.kind"); }
 
@@ -58,6 +69,14 @@ public:
 
 private:
     bool useItem(Entity pawn, Entity item, std::string& why);
+    // The kinds of use that aren't about resonance or binders: whether one can be used now, and what it does.
+    bool canUsePlain(const std::string& use, const Def& def, Entity pawn, std::string& why) const;
+    bool usePlain(const std::string& use, const Def& def, Entity pawn, std::string& said, std::string& why);
+    // What a healer serum would heal: the worst thing wrong, in RimWorld's order; `index` is its place in Health's list of those.
+    enum class Ill : uint8_t { None, Limb, Blood, Sickness, Part, Scar, Wound };
+    Ill worstOf(Entity pawn, size_t& index) const;
+    // The skill a neurotrainer teaches: the one they care for most, then the one they are best at. "" for none.
+    std::string skillToTrain(Entity pawn) const;
     bool standFor(SpecialKind kind, Entity pawn, Entity target, CellPos& out) const;
     void place(Entity pawn, Job& job) const;  // the best free place to meditate
     bool inBag(Entity pawn, Entity item) const;
@@ -71,6 +90,7 @@ private:
     ResonanceSystem& resonance_;
     BinderSystem& binders_;
     Facilities& facilities_;
+    Links links_;
 };
 
 }  // namespace colony

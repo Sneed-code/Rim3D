@@ -9,6 +9,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "IAssetTools.h"
+#include "JellyArt.h"
 #include "LampArt.h"
 #include "Engine/Texture.h"
 #include "Materials/Material.h"
@@ -87,6 +88,20 @@ namespace
 				UE_LOG(LogAnimalArt, Error, TEXT("%s: cannot import the colour map %s"), *Mesh->GetName(), *Task->Filename);
 				return false;
 			}
+		}
+		if (const TSharedPtr<FJsonObject>* Jelly = nullptr; Entry->TryGetObjectField(TEXT("jelly"), Jelly))  // one sees into it (JellyArt.h)
+		{
+			UMaterial* Clear = JellyArt::Make(*Mesh, Folder, **Jelly);
+			if (!Clear)
+			{
+				UE_LOG(LogAnimalArt, Error, TEXT("%s: cannot make its skin see-through"), *Mesh->GetName());
+				return false;
+			}
+			AnimalArtSave(Clear);
+			TArray<FSkeletalMaterial> Slots = Mesh->GetMaterials();
+			Slots[0].MaterialInterface = Clear;
+			Mesh->SetMaterials(Slots);
+			AnimalArtSave(Mesh);
 		}
 		if (LampArt::Bind(Mesh))  // a machine's lamps and eyes (docs/design/lamps.md)
 		{

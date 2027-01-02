@@ -31,6 +31,8 @@ CUTS = {
     "TW_Headframe": (0.5, 2.2, 4.4), "TW_OreTub": (0.45,), "TW_DockCrane": (0.35, 1.6, 2.4, 3.6), "TW_Bollard": (), "TW_BottleKiln": (1.2, 3.0, 4.6), "TW_CoalHeap": (0.5,),
     "TW_ShipMast": (0.4, 1.2, 2.4, 4.0), "TW_RopeReel": (0.4,), "TW_HighSeat": (0.6, 2.6), "TW_NoticeBoard": (0.7,), "TW_Milestone": (0.4,), "TW_PostStand": (0.7,),
     "TW_Wagon": (0.9, 1.4), "TW_SwingBoat": (0.4, 1.6), "TW_AuctionStand": (0.8, 1.7), "TW_SluiceGate": (0.6, 1.4), "TW_SunSlab": (0.3,),
+    # between the storeys
+    **{f"TW_Stair{s}{w}": (0.5, 1.0, 1.5, 2.0, 2.5) for s in ("", "Steep") for w in ("Log", "Wood", "Iron", "White")},
     # what the trades need
     "TP_Well": (0.8, 1.8), "TP_WaterTower": (4.3,), "TP_WindPump": (1.0, 3.5, 5.6), "TP_Stall_A": (0.9, 1.6), "TP_Stall_B": (0.95, 1.3), "TP_Stall_C": (0.9, 1.6), "TP_Stall_D": (0.9, 1.3), "TP_Trough": (),
     "TP_HayRick": (0.9, 2.0), "TP_Coop": (0.75,), "TP_Hive": (0.5,), "TP_Cart": (0.65,), "TP_HitchRail": (0.9,), "TP_Anvil": (0.5,), "TP_Grindstone": (0.4,), "TP_Lumber": (),

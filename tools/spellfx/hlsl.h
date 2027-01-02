@@ -42,6 +42,7 @@ inline int clamp(int a, int l, int h) { return min(max(a, l), h); }
 inline float saturate(float a) { return clamp(a, 0.0f, 1.0f); }
 inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
 inline float3 lerp(float3 a, float3 b, float t) { return a + (b - a) * t; }
+inline float2 lerp(float2 a, float2 b, float t) { return a + (b - a) * t; }
 inline float4 lerp(float4 a, float4 b, float t) { return a + (b - a) * t; }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float length(float3 a) { return std::sqrt(dot(a, a)); }

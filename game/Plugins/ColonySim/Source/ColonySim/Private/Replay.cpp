@@ -182,6 +182,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["set"] = questTuningText(tuning->set);
         return j;
     }
+    if (const auto* tuned = std::get_if<AbilityTuningCommand>(&logged.command)) {
+        j["set"] = abilityTuningText(tuned->set);
+        return j;
+    }
     if (const auto* assault = std::get_if<AssaultCommand>(&logged.command)) {
         j["map"] = assault->map;
         j["action"] = assault->action;
@@ -204,6 +208,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["faction"] = ally->faction;
         j["pay"] = ally->pay;
         j["size"] = ally->size;
+        return j;
+    }
+    if (const auto* traffic = std::get_if<TrafficCommand>(&logged.command)) {
+        j["map"] = traffic->map;
+        j["action"] = traffic->action;
+        j["on"] = traffic->on;
+        j["key"] = traffic->key;
         return j;
     }
     if (const auto* convoy = std::get_if<ConvoyCommand>(&logged.command)) {
@@ -248,6 +259,15 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
         if (options->swingMove != SwingMove::Off) {
             j["swingMove"] = static_cast<int>(options->swingMove);
+        }
+        if (!options->parry) {
+            j["parry"] = false;
+        }
+        if (options->hitStop != 1.0f) {
+            j["hitStop"] = options->hitStop;
+        }
+        if (!options->lateJump) {
+            j["lateJump"] = false;
         }
         return j;
     }
@@ -493,6 +513,22 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(carryPawn->pawn);
         j["target"] = entt::to_integral(carryPawn->target);
         j["putDown"] = carryPawn->putDown;
+        return j;
+    }
+    if (const auto* execute = std::get_if<ExecuteCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(execute->pawn);
+        j["target"] = entt::to_integral(execute->target);
+        j["mode"] = static_cast<int>(execute->mode);
+        return j;
+    }
+    if (const auto* lies = std::get_if<BodyLiesCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(lies->pawn);
+        j["headX"] = lies->headX;
+        j["headY"] = lies->headY;
+        j["onBack"] = lies->onBack;
+        j["ahead"] = lies->ahead;
+        j["right"] = lies->right;
+        j["height"] = lies->height;
         return j;
     }
     if (const auto* gait = std::get_if<SetGaitCommand>(&logged.command)) {
@@ -788,7 +824,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, MeleeCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["target"] = entt::to_integral(c.target);
-                j["mode"] = c.mode == MeleeMode::Attack ? "Attack" : c.mode == MeleeMode::Block ? "Block" : "Release";
+                j["mode"] = c.mode == MeleeMode::Attack ? "Attack" : c.mode == MeleeMode::Block ? "Block" : c.mode == MeleeMode::Parry ? "Parry" : "Release";
                 if (c.heavy) {
                     j["heavy"] = true;
                 }
@@ -1087,11 +1123,11 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
                                           std::is_same_v<Type, TravelToPointCommand> ||
-                                          std::is_same_v<Type, QuestTuningCommand> ||
+                                          std::is_same_v<Type, QuestTuningCommand> || std::is_same_v<Type, AbilityTuningCommand> ||
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
-                                          std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> ||
+                                          std::is_same_v<Type, AllyCommand> || std::is_same_v<Type, ConvoyCommand> || std::is_same_v<Type, TrafficCommand> ||
                                           std::is_same_v<Type, TradePersonCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
@@ -1106,6 +1142,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, RideCommand> ||
                                           std::is_same_v<Type, CoverCommand> ||
                                           std::is_same_v<Type, CarryPawnCommand> ||
+                                          std::is_same_v<Type, ExecuteCommand> || std::is_same_v<Type, BodyLiesCommand> ||
                                           std::is_same_v<Type, CoverAimCommand> ||
                                           std::is_same_v<Type, SetGaitCommand> ||
                                           std::is_same_v<Type, SetWorkGroupCommand> ||
@@ -2276,8 +2313,10 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.mode = MeleeMode::Block;
         } else if (mode == "Release") {
             c.mode = MeleeMode::Release;
+        } else if (mode == "Parry") {
+            c.mode = MeleeMode::Parry;
         } else {
-            return r.fail(where + ".mode must be Attack, Block or Release");
+            return r.fail(where + ".mode must be Attack, Block, Release or Parry");
         }
         if (!r.flag(j, "heavy", c.heavy, where) || !r.flag(j, "running", c.running, where) || !r.flag(j, "jumping", c.jumping, where) ||
             !r.flag(j, "hold", c.hold, where) || !r.flag(j, "thrust", c.thrust, where) || !r.number(j, "aimX", c.aimX, where) ||
@@ -2606,6 +2645,32 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = c;
             return true;
         }
+        if (type == "Execute") {
+            ExecuteCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            int mode = 0;
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "target", target, where) || !r.integer(j, "mode", mode, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.target = static_cast<Entity>(target);
+            c.mode = static_cast<ExecuteMode>(std::clamp(mode, 0, 2));
+            out.command = c;
+            return true;
+        }
+        if (type == "BodyLies") {
+            BodyLiesCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.number(j, "headX", c.headX, where) || !r.number(j, "headY", c.headY, where) ||
+                !r.flag(j, "onBack", c.onBack, where) || !r.number(j, "ahead", c.ahead, where) ||
+                !r.number(j, "right", c.right, where) || !r.number(j, "height", c.height, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
         if (type == "CarryPawn") {
             CarryPawnCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
@@ -2827,8 +2892,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.text(j, "recipe", c.recipe, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(GodModeAction::Travel)) {
-                return r.fail(where + ".action must be 0 (on) to 7 (travel)");
+            if (action < 0 || action > static_cast<int>(GodModeAction::Arm)) {
+                return r.fail(where + ".action must be 0 (on) to 8 (arm)");
             }
             c.action = static_cast<GodModeAction>(action);
             c.pawn = static_cast<Entity>(pawn);
@@ -3233,6 +3298,19 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "AbilityTuning") {
+            AbilityTuningCommand c;
+            std::string set;
+            std::string why;
+            if (!r.text(j, "set", set, where)) {
+                return false;
+            }
+            if (!abilityTuningRead(set, c.set, why)) {
+                return r.fail(where + ": " + why);
+            }
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "QuestTuning") {
             QuestTuningCommand c;
             std::string set;
@@ -3313,6 +3391,15 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "Traffic") {
+            TrafficCommand c;
+            if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) || !r.flag(j, "on", c.on, where) ||
+                !r.integer(j, "key", c.key, where)) {
+                return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "Assault") {
             AssaultCommand c;
             if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) ||
@@ -3325,7 +3412,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         if (type == "SetCombatOptions") {
             SetCombatOptionsCommand c;
             int swingMove = 0;
-            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where) || !r.integer(j, "swingMove", swingMove, where)) {
+            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where) || !r.integer(j, "swingMove", swingMove, where) ||
+                !r.flag(j, "parry", c.parry, where) || !r.number(j, "hitStop", c.hitStop, where) || !r.flag(j, "lateJump", c.lateJump, where)) {
                 return false;
             }
             if (swingMove < 0 || swingMove > static_cast<int>(SwingMove::Free)) {
@@ -3386,7 +3474,7 @@ Replay recordReplay(const Sim& sim) {
     replay.settings = sim.settings();
     replay.commands = sim.commandLog();
     replay.checkpoints = sim.checkpoints();
-    replay.endStep = sim.time().steps;
+    replay.endStep = sim.time().ran();
     replay.hasEndHash = true;
     replay.endHash = sim.stateHash();
     return replay;
@@ -3591,7 +3679,7 @@ bool saveReplayFile(const std::string& path, const Replay& replay, std::string& 
 }
 
 void ReplayFeeder::submitDue(Sim& sim) {
-    while (next_ < replay_.commands.size() && replay_.commands[next_].step <= sim.time().steps) {
+    while (next_ < replay_.commands.size() && replay_.commands[next_].step <= sim.time().ran()) {
         sim.submit(replay_.commands[next_].command);
         ++next_;
     }
@@ -3599,7 +3687,7 @@ void ReplayFeeder::submitDue(Sim& sim) {
 
 void playReplay(const Replay& replay, Sim& sim, int64_t endStep) {
     ReplayFeeder feeder(replay);
-    while (sim.time().steps < endStep) {
+    while (sim.time().ran() < endStep) {
         feeder.submitDue(sim);
         sim.step();
     }
@@ -3622,7 +3710,7 @@ ReplayCheck checkReplay(const Replay& expected, const Sim& sim) {
             return check;
         }
     }
-    if (expected.hasEndHash && expected.endStep == sim.time().steps) {
+    if (expected.hasEndHash && expected.endStep == sim.time().ran()) {
         ++check.compared;
         if (sim.stateHash() != expected.endHash) {
             check.firstMismatch = expected.endStep;

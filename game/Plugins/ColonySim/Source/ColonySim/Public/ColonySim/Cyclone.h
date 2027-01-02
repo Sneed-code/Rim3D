@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ColonySim/AbilityTuning.h"
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/CycloneWind.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Grid.h"
@@ -84,8 +86,10 @@ class COLONY_API CycloneSystem {
 public:
     CycloneSystem(Things& things, Map& map, CombatSystem& combat, FlungSystem& flung, ThrowSystem& thrown, Plants& plants, Rooms& rooms,
                   const DefDatabase& defs, const GameTime& time);
+    void readNumbers(const TunedDefs& defs);  // again, when the master menu changed some (AbilityTuning.h)
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // whom and what it leaves alone (Spares.h)
     const CycloneRules& rules() const { return rules_; }
     const std::vector<CycloneStorm>& storms() const { return storms_; }
     const CycloneStorm* find(uint32_t id) const;
@@ -153,6 +157,10 @@ private:
     CycloneRules rules_;
     std::vector<CycloneStorm> storms_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
+    // Every storm about is somebody's who spares it: nature spares nothing.
+    bool spared(Entity thing) const;
+    bool sparesBuilt() const;
     struct Shed {
         float x, y;
         int level;

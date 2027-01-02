@@ -20,7 +20,10 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/OutfitLook.h"
 #include "ColonySim/Wires.h"
+#include "ColonySim/GravityWell.h"
+#include "ColonySim/PortalWay.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/MeteorFall.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
@@ -28,6 +31,11 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/SurgeFront.h"
+#include "ColonySim/Blizzard.h"
+#include "ColonySim/FrostNova.h"
+#include "ColonySim/Waves.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Wounds.h"
 #include "ColonySim/Zones.h"
 
@@ -104,6 +112,7 @@ struct TraverseView {
     float fx = 0.0f;
     float fy = 0.0f;
     bool freeHang = false;
+    bool lateJump = false;  // Drop: the jump key would still jump (ParkourSystem::canLateJump)
 };
 
 // Hanging from an edge by the hands (parkour.md "More moves", Parkour.h Hang). The feet hang ParkourRules hangM under
@@ -447,7 +456,7 @@ struct ThingView {
     bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
     bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
-    bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md)
+    bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md), or out of terror (Terror)
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
     uint8_t visitRole = 0;
@@ -472,6 +481,15 @@ struct ThingView {
     Entity carryPickable = kNoEntity;
     // The player's colonist: the dead machine whose core F would take now (sneed 2026-12-10), or kNoEntity.
     Entity coreLootable = kNoEntity;
+    // Executions (docs/design/executions.md): whom the player's colonist could execute now (X); and on both of a pair under way,
+    // the other one, whether it is a long one, whether the victim is dead yet, and on the victim how it takes it.
+    Entity executable = kNoEntity;
+    Entity executing = kNoEntity;    // on the killer: its victim
+    Entity executedBy = kNoEntity;   // on the victim: its killer
+    uint8_t executionTemper = 0;     // ExecutionTemper: 0 begs, 1 defies, 2 says nothing
+    int16_t executionMove = -1;     // ExecutionRules::moves, once the scene itself plays
+    float executionSeconds = 0.0f;  // ...and how far it has got
+    bool executionDone = false;
     bool carryBedNear = false;
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;
@@ -527,6 +545,13 @@ struct ThingView {
     bool meleeAimed = false;  // a swing where the player clicked, from its start to the end of its recovery: the body faces it, not its walk
     bool meleeWalks = false;  // the player may walk under this attack (SwingMove): the sim moves the body, the keys only steer
     bool blocking = false;
+    // The timed parry (docs/design/parry.md): steps until its weapon meets parryFoe's (-1: none that will work), and steps
+    // since it last did (-1: not lately); parryPart: that one only softened the blow.
+    int parryIn = -1;
+    int parrySince = -1;
+    Entity parryFoe = kNoEntity;
+    bool parryPart = false;
+    bool struckStill = false;  // held by the hitstop of a melee blow (hitstop.md): the body and its clip stand still in the step after this one
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
     // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps
     // now. In a beast's jaws: whose. `thrownLift`: the middle of the body over the ground, metres, for both. A beast at its grab: steps
@@ -603,6 +628,7 @@ struct ThingView {
         bool falls = false;             // it was killed on the way and falls back in
     };
     Rising rising;
+    bool raises = false;  // it is calling the dead up (docs/design/undead.md)
     // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
     struct Gliding {
         bool on = false;
@@ -634,6 +660,14 @@ struct ThingView {
         float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     };
     Levitation levitation;
+    // Out of their mind with fear (Dread.h): cowering where they are (`cowering` is set too), else running.
+    struct Terror {
+        bool on = false;
+        bool cowers = false;
+        float seconds = 0.0f;  // since it took them
+        float left = 0.0f;     // seconds of it that are left
+    };
+    Terror terror;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
@@ -1206,6 +1240,11 @@ struct QuestView {
     std::string scene;
     std::string sceneButton;
     // A quest that uses the world (docs/design/world-quests.md): `label` is its own title and `rewards` what it pays by now.
+    // Somebody who asks to live with the colony (docs/design/newcomers.md): what race they are, and the sound of them saying
+    // `text`, empty while there are no voices.
+    bool newcomer = false;
+    std::string race;
+    std::string voice;
     bool errand = false;
     std::string text;    // the offer
     std::string giver;   // who asks
@@ -1800,6 +1839,19 @@ struct ChainView {
     std::vector<Point> points;
 };
 
+// A psychic scream on its way, and for a second and a half after it is through (Dread.h).
+struct ScreamView {
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the head it came from
+    float dx = 1.0f, dy = 0.0f, dz = 0.0f;  // the way it goes, 1 long
+    float reach = 0.0f;  // metres
+    float angle = 0.0f;  // degrees to each side
+    float speed = 0.0f;  // metres a second its front runs
+    float age = 0.0f;    // real seconds at 1x
+};
+
 // Something shut in ice (Frost.h).
 struct FrozenView {
     Entity thing = kNoEntity;
@@ -1821,12 +1873,41 @@ struct AbilityView {
         float cooldownLeft = 0.0f;  // real seconds at 1x
         float cooldownFrom = 0.0f;
         bool ready = false;         // no wait and enough mana
+        float focus = 0.0f;
+        bool martial = false;       // a martial art: it costs focus
+        int charges = 1;            // uses left before it has to wait
+        int chargesMost = 1;
     };
     Entity pawn = kNoEntity;
     float mana = 0.0f;
     float manaMost = 100.0f;
+    float focus = 0.0f;
+    float focusMost = 100.0f;
     std::vector<One> known;
     std::vector<std::string> granted;  // the developer's ticks: "ability:X", "talent:X", "power:X"
+};
+
+// Somebody at a martial art (Martial.h).
+struct MartialView {
+    Entity pawn = kNoEntity;
+    DefId ability;
+    uint8_t kind = 0;     // AbilityKind
+    uint8_t phase = 0;    // MartialPhase
+    float phaseT = 0.0f;  // 0 to 1 through it
+    float dx = 1.0f, dy = 0.0f;
+    float angle = 0.0f;   // radians a whirl has turned so far
+    float turnsPerSecond = 0.0f;
+    float pace = 0.0f;    // of their walk, while they whirl; 0: the move carries them
+    float fast = 0.0f;    // 0 to 1: how much of it is a blur
+    bool stopped = false;
+    int at = 0;           // which of `targets`; Flurry: the next blow
+    std::vector<Entity> targets;
+    float kick = 0.0f;    // Flurry: how high over their ground the last kick goes, metres,
+    float kicks = 0.0f;   // and how far the leg is on its way there, 0 to 1 (cast::Rig::kick)
+    // Guard: the wall, a part of a ball. `left` of what it takes, 0 to 1.
+    float radius = 0.0f, middle = 0.0f;  // `middle`: over the ground they stand on
+    float arc = 0.0f;     // degrees to each side
+    float left = 0.0f;
 };
 
 struct TalentView {
@@ -1963,9 +2044,21 @@ struct Snapshot {
     GatheringView gathering;
     std::vector<NestView> nests;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
-    // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
+    // Sim::time().ran(): one per step, real time. Use it, not gameSeconds, to tell whether a step has
     // run (with a day longer than 48 minutes the calendar stands still on some steps).
     int64_t steps = 0;
+    // Time stands still for everybody but the caster (abilities.md "Time stop"). `held`: the steps it has stood still in all, so
+    // steps - held is the world's own clock (what a frozen thing's started, until and so on are told in).
+    int64_t held = 0;
+    struct TimeStop {
+        bool on = false;
+        Entity caster = kNoEntity;  // none: on another map
+        int age = 0;                // steps
+        int life = 0;
+        float x = 0.0f, y = 0.0f, z = 0.0f;  // where it went out from
+        int level = 0;
+        std::vector<Entity> loosed;  // what the caster holds up or has thrown, and hasn't struck anything yet
+    } timeStop;
     int dayMinutes = 48;  // real minutes a game day lasts at 1x (docs/design/day-length.md)
     bool souls = false;   // Elden Ring style melee is on (SoulsRules enabled): Unreal shows the stamina bar
     int mapWidth = 0;
@@ -2017,6 +2110,7 @@ struct Snapshot {
     std::vector<DarkZoneView> darkZones;
     std::vector<RiftView> rifts;
     std::vector<ChainView> chains;
+    std::vector<ScreamView> screams;
     std::vector<BlinkView> blinks;  // of the last second and a half
     std::vector<ColdBlastView> coldBlasts;
     std::vector<CycloneStorm> cyclones;    // twisters and cyclones (cyclone.md): all of each, for cyclone::windAt
@@ -2026,11 +2120,27 @@ struct Snapshot {
     VolcanoState volcano;
     std::vector<LavaVent> lavaVents;
     std::vector<LavaBomb> lavaBombs;
+    std::vector<PortalPair> portals;       // dimensional doors (PortalWay.h)...
+    std::vector<PortalPass> portalPasses;  // ...and who went through in the last two seconds
+    std::vector<GravityWell> wells;        // singularities (abilities.md): all of each, for gravity::pullAt
+    std::vector<MartialView> martial;      // dashes, leaps, whirls, steel wind strikes (martial-arts.md)
+    std::vector<SurgeView> surges;         // shockwaves, blast waves, dragon's breath (abilities.md, SurgeFront.h)
+    std::vector<MeteorFall> meteors;       // rocks on their way down, and just burst (abilities.md): all of each, for meteor::at
+    bool spareFriends = true;              // the player's spells and moves leave alone (Spares.h): whoever is no enemy,
+    bool spareBuilt = false;               // and buildings and what lies about
     std::vector<FrozenView> frozen;        // by thing
+    std::vector<NovaRing> novas;           // frost novas running out (FrostNova.h): all of each
+    std::vector<FrozenFeet> frozenFeet;    // and whose feet are in the ice, by thing
+    std::vector<Blizzard> blizzards;       // storms that blow and ground that still thaws (Blizzard.h): all of each
+    std::vector<Wave> waves;               // crushing waves (Waves.h): all of each, their water too
+    std::vector<Chilled> chilled;          // who is slowed by them and white with rime, by thing
+    std::vector<Rooted> rooted;            // bound by roots (Roots.h): all of each, by thing
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind
     bool freeMana = false;                  // developer: abilities cost nothing...
     bool noAbilityWait = false;            // ...and need no waiting
+    bool foesCast = false;                 // enemies with hands cast spells too
+    bool everyoneGuards = false;
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
     uint64_t floorChanges = ~0ULL;

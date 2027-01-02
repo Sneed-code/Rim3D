@@ -7,7 +7,8 @@ apply to this, so don't make it a separate project: it's just placing pawns that
 
 ## How to start it
 
-Title screen > **Debug** > **Battle, 100 against 100**. It loads inside the one game (`DebugScenes.cpp`, scene `battle`,
+Command line only since 2026-12-29 (`-SmokeTest=battle`): it is the check of big battles. To watch a fight in your own game: F10,
+Developer options, Spawn an event, **two sides that fight each other** ([dev-events.md](dev-events.md)). The scene loads inside the one game (`DebugScenes.cpp`, scene `battle`,
 smoke test `battle` in `SmokeTestBattle.cpp`), so every change to fighting, bodies, gear and drawing shows here too.
 The overseer camera starts over the middle of the field and the speed buttons work. A line at the top says how many of
 each side still stand, are down, dead or fleeing, and the shots fired. **K** starts a new battle (a new seed: new people,

@@ -57,7 +57,7 @@ enum class EventType : uint8_t {
     AnimalSlaughtered,    // a colonist killed a tame animal
     AnimalStarved,        // a tame animal died of hunger
     MeleeSwing,      // a pawn began a melee swing: the hit comes `amount` steps later (docs/design/melee.md)
-    MeleeHit,        // the hit moment of a swing: `message` says "hit", "deflected", "blocked", "dodged" or "missed"
+    MeleeHit,        // the hit moment of a swing: `message` says "hit", "deflected", "blocked", "parried", "dodged" or "missed"
     PawnTended,      // a doctor finished tending a patient (docs/design/medicine.md)
     PawnScarred,     // a healed injury left a scar or an old wound (docs/design/medicine.md)
     PawnSick,        // a pawn caught a disease, or a wound turned infected (docs/design/diseases.md)
@@ -138,6 +138,9 @@ enum class EventType : uint8_t {
                            // "out of fuel", "limping down", "in orbit" (`amount` people aboard), "coming down" or "jumped" (`amount` people gone); `count` its StarshipStage
     ShipLaunched,          // the ship left and the game is won: `amount` how many pawns went (a PawnLeftMap each)
     PrisonerExecuted,      // a warden executed a prisoner (docs/design/prisoners.md): `thing` the prisoner (dead), `target` the warden, `message` "guilty" or "innocent"
+    Execution,             // an execution (docs/design/executions.md): `thing` the killer, `target` the victim, `def` the weapon (invalid: fists or a gun's butt),
+                           // `message` what happens: "begin", "plead" or "defy", "grab", a beat of the move ("throat", "sever", "stab"...), "died", "done",
+                           // "cut" (its end skipped) or "broken" (off before the kill); (x, y) where, `count` 1 a long one, +2 for revenge
     OrganHarvested,        // an organ was taken from a living pawn: `thing` the victim, `target` the surgeon, `part` the body part, `message` "colonist" or "prisoner" (anyone who is not one of ours)
     OperationDone,      // a doctor finished an operation (H3, docs/design/surgery.md): `thing` the doctor, `target` the patient, `def` the Recipes def, `part` the body part, `amount` the success chance, `message` "success", "failed" or "the patient died"
     DrugBinge,             // a pawn started (`message` "start", `amount` hours) or ended ("end") a drug binge: `thing` the pawn, `def` the Chemicals def
@@ -337,6 +340,14 @@ enum class EventType : uint8_t {
                 // words, `part` 0 called and on its way, 1 it is here, 2 it can't get here, 3 sent away, 4 it is the player's now, 5 it died
     Volcano,    // docs/design/volcano.md: `message` "restless" (`amount` game hours until it erupts), "erupts" (`amount` its power), "waning", "quiet",
                 // "fissure" (the ground cracks open, `amount` metres long), "bomb" (a glowing rock comes down, `amount` its radius), "splash" or "steam"; (x, y, z) where
+    Martial,    // a martial art (docs/design/martial-arts.md): `thing` who, `def` the ability, (x, y, z) where, `message` "begin" (`amount` seconds it takes,
+                // `target` whom it is aimed at), "go", "through" and "shove" (dashed into `target`), "stopped" (`amount` metres a second), "land" (`amount` its
+                // radius), "swing" (once round), "clang" (the blade on something built), "flash" (off to `target`, `amount` metres), "cut" (at the `amount`th) or "broken"
+    MeleeParried,  // a blow met by a timed parry (docs/design/parry.md), just before its MeleeHit ("parried", or "hit" when only softened): `thing` who
+                   // parried, `target` whose blow, `def` and `stuff` the parrying weapon, `struckDef` and `struckStuff` the weapon (or the body)
+                   // it met, (x, y, z) where they met, `amount` the damage kept off, `count` 1 if the blow was too strong and only softened
+    CityBroke,  // something of the big city broke at (x, y, z) (docs/design/city-breaking.md): `message` what it is made of (data/city/breaking.json
+                // "made"), `amount` how wide it flies; "topple" (`amount` metres tall), "falls" (part of a house gives way) or "down" (it lies; `count` hurt)
 };
 
 // What stopped a projectile (ProjectileHit).

@@ -1,4 +1,5 @@
 // Where the pieces of a district stand in the way: the exporter's measured shapes, turned and moved to each placed piece.
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -22,6 +23,10 @@ bool readPieceBook(const std::string& text, PieceBook& book) {
             }
         }
         info.nanite = row.value("nanite", false);
+        info.fitted = row.value("fitted", -1);
+        if (const auto slots = row.find("slots"); slots != row.end() && slots->is_array()) {
+            info.wears = std::any_of(slots->begin(), slots->end(), [](const nlohmann::json& q) { return q == "FINISH" || q == "SR_Render"; });
+        }
         if (row.contains("solid")) {
             for (const nlohmann::json& hull : row["solid"]) {
                 std::vector<float> xyz;
@@ -32,6 +37,20 @@ bool readPieceBook(const std::string& text, PieceBook& book) {
                     info.solids.push_back(std::move(xyz));
                 }
             }
+        }
+        std::copy(std::begin(info.box), std::end(info.box), std::begin(info.foot));
+        bool first = true;
+        for (const std::vector<float>& xyz : info.solids) {  // what of it is lower than a man's head
+            float low = xyz[2];
+            for (std::size_t i = 2; i < xyz.size(); i += 3) {
+                low = std::min(low, xyz[i]);
+            }
+            for (std::size_t i = 0; low < 2.0f && i < xyz.size(); ++i) {
+                const std::size_t k = i % 3;
+                info.foot[k] = first && i < 3 ? xyz[i] : std::min(info.foot[k], xyz[i]);
+                info.foot[k + 3] = first && i < 3 ? xyz[i] : std::max(info.foot[k + 3], xyz[i]);
+            }
+            first = first && low >= 2.0f;
         }
         book[name] = std::move(info);
     }

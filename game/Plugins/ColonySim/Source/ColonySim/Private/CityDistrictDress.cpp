@@ -7,6 +7,8 @@ namespace colony::district {
 
 namespace {
 
+constexpr int kCarPaints = 7;  // materials.py, CARS
+
 const char* const kFruit[] = {"food_apple_01", "food_lime_01", "lemon", "food_avocado_01", "food_pomegranate_01",
                               "sweet_potato", "yellow_onion", "food_kiwi_01", "food_lime_01", "food_lychee_01", "bananas"};
 
@@ -354,11 +356,8 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
         };
         for (const double side : {1.0, -1.0}) {
             const double turn = side > 0 ? 0.0 : 180.0;  // local -Y of a piece faces the road
-            for (double s = 0.5; s < len; s += 1.0) {
-                if (near(s, rules.packRadius * 0.55) && open(s, side * (kerb + 1.2))) {
-                    e.piece("DX_Pavement", s, side * kerb, 0.0, rng, turn);
-                }
-            }
+            layPavement(e, rng, len, side, kerb, 1.0, k == 1, k + 1 == street.points.size(),
+                        [&](double s) { return near(s, rules.packRadius * 0.55); }, [&](double s) { return open(s, side * (kerb + 1.2)); });
             for (double s = 6.0 + 6.0 * rng.unit(); s < len - 3.0; s += 22.0) {
                 const double at = std::fabs(std::remainder(s - 3.0, 27.0)) < 1.4 ? s + 1.6 : s;  // beside a pole, not in it
                 if (near(at, rules.detailRadius * 1.5) && clear(at, side * (kerb + 0.6))) {
@@ -411,9 +410,24 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
                     e.person(chance(rng, 0.7) ? "walk" : "browse", s, side * (kerb + 1.2), 0.12, chance(rng, 0.5) ? 90.0 : -90.0, rng);
                 }
             }
+            // Parked cars: no two alike one behind the other, and only here and there one under its cover.
+            int before = -1;
+            int uncovered = pick(rng, 4);
             for (double s = 8.0 + 9.0 * rng.unit(); s < len - 6.0; s += 11.0 + 26.0 * rng.unit()) {
                 if (street.width >= 11.5 && near(s, rules.detailRadius) && clear(s, side * (kerb - 1.0))) {
-                    e.piece("covered_car", s, side * (kerb - 1.15), 0.02, rng, 90.0 + 180.0 * pick(rng, 2)).style = static_cast<float>(pick(rng, 5));
+                    if (uncovered >= 4 && chance(rng, 0.6)) {
+                        e.piece("covered_car", s, side * (kerb - 1.15), 0.02, rng, 90.0 + 180.0 * pick(rng, 2)).style = static_cast<float>(pick(rng, 5));
+                        uncovered = 0;
+                        continue;
+                    }
+                    ++uncovered;
+                    const char* const cars[] = {"AV_CarA", "AV_CarB", "AV_Van"};
+                    const int paint = before < 0 ? pick(rng, kCarPaints) : (before + 1 + pick(rng, kCarPaints - 1)) % kCarPaints;
+                    before = paint;
+                    const double roll = rng.unit();
+                    Instance& car = e.piece(cars[roll < 0.45 ? 0 : roll < 0.85 ? 1 : 2], s, side * (kerb - 1.2), 0.02, rng, side > 0.0 ? 180.0 : 0.0);
+                    car.style = static_cast<float>(paint);
+                    car.lit = 0.0f;
                 }
             }
         }

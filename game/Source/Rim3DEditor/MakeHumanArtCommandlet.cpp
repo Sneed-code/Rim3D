@@ -87,6 +87,17 @@ namespace
 	const TCHAR* const MhGenericRetargetAnim = TEXT("/Game/Blueprints/RetargetedCharacters/ABP_GenericRetarget.ABP_GenericRetarget_C");
 	const TCHAR* const MhUE4MannequinBlueprint = TEXT("/Game/Blueprints/RetargetedCharacters/BP_UE4_Mannequin.BP_UE4_Mannequin_C");
 
+	/** What the bodies share (materials, textures): made in this run, or by the run for the body before it (-Body). */
+	template <typename T>
+	T* MhAlreadyMade(const FString& Path)
+	{
+		if (T* Here = FindObject<T>(nullptr, *Path))
+		{
+			return Here;
+		}
+		return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path)) ? LoadObject<T>(nullptr, *Path) : nullptr;
+	}
+
 	bool MhSave(UObject* Asset)
 	{
 		UPackage* Package = Asset->GetOutermost();
@@ -600,7 +611,7 @@ namespace
 	{
 		const FString Name = TEXT("T_MH_SoftContacts");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UTexture2D* Existing = FindObject<UTexture2D>(nullptr, *Path))
+		if (UTexture2D* Existing = MhAlreadyMade<UTexture2D>(Path))
 		{
 			return Existing;
 		}
@@ -629,7 +640,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_SkinDetail");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1280,7 +1291,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_PubicHair");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1385,7 +1396,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Eye");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1664,7 +1675,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Metal");
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -1694,20 +1705,75 @@ namespace
 		return Material;
 	}
 
+	// The small wet things round the eyes (tools/makehuman/eye_pieces.py, docs/design/eyes.md "Eye pieces"): the wet line on the lower
+	// lid, the shadow under the upper one, the pink corners. Which is which stands in the texture place. The same numbers as look() there.
+	UMaterial* MhEyePiecesMaterial(IAssetTools& Tools)
+	{
+		const FString Name = TEXT("M_MH_EyePieces");
+		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
+		{
+			return Existing;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, MakeHumanFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_MorphTargets, bRecompile);
+		Material->BlendMode = BLEND_AlphaComposite;  // the wet line's shine keeps its full strength however thin the film is
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+		Material->TwoSided = true;
+		auto* Place = UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -900, 0);
+		auto* Look = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -600, 0));
+		Look->Description = TEXT("EyePieces");
+		Look->OutputType = CMOT_Float3;
+		Look->Inputs.Reset();
+		FCustomInput& PlaceIn = Look->Inputs.AddDefaulted_GetRef();
+		PlaceIn.InputName = TEXT("UV");
+		PlaceIn.Input.Connect(0, Place);
+		FCustomOutput& CoverOut = Look->AdditionalOutputs.AddDefaulted_GetRef();
+		CoverOut.OutputName = TEXT("OutCover");
+		CoverOut.OutputType = CMOT_Float1;
+		FCustomOutput& ShineOut = Look->AdditionalOutputs.AddDefaulted_GetRef();
+		ShineOut.OutputName = TEXT("OutShine");
+		ShineOut.OutputType = CMOT_Float1;
+		Look->Code = TEXT(
+			"float v = saturate(1.0 - UV.y);\n"  // the FBX import turns pictures upside down
+			"float k = frac(UV.x);\n"
+			"float3 colour = float3(0.30, 0.13, 0.11);\n"  // the lining behind the corners
+			"OutCover = 1.0;\n"
+			"OutShine = 0.6;\n"
+			"if (UV.x < 1.0) { colour = float3(0.46, 0.22, 0.18); OutCover = 0.88 * (1.0 - smoothstep(0.25, 0.90, v)); OutShine = 1.0; }\n"
+			"else if (UV.x < 2.0) { colour = float3(0.020, 0.010, 0.007); OutCover = 0.72 * pow(1.0 - v, 1.4); OutShine = 0.0; }\n"
+			"else if (UV.x < 3.0) { colour = float3(0.50, 0.21, 0.18) * (0.45 + 0.55 * pow(saturate(sin(3.14159 * v)), 0.7));\n"
+			"\tOutCover = 1.0 - smoothstep(0.45, 1.0, k); OutShine = 1.0 - smoothstep(0.6, 1.0, k); }\n"
+			"return colour * OutCover;\n");
+		Look->PostEditChange();
+		auto* Rough = Cast<UMaterialExpressionScalarParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionScalarParameter::StaticClass(), -600, 300));
+		Rough->ParameterName = TEXT("Roughness");
+		Rough->DefaultValue = 0.12f;
+		auto* Mirror = Cast<UMaterialExpressionMultiply>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionMultiply::StaticClass(), -300, 200));
+		UMaterialEditingLibrary::ConnectMaterialExpressions(Look, TEXT("OutShine"), Mirror, TEXT("A"));
+		Mirror->ConstB = 0.5f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Look, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Look, TEXT("OutCover"), MP_Opacity);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Mirror, TEXT(""), MP_Specular);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		Material->PostEditChange();
+		MhSave(Material);
+		return Material;
+	}
+
 	UMaterial* MhBaseMaterial(IAssetTools& Tools, const FString& BaseName, bool bMasked, bool bSkin, bool bAlphaFromColor = false)
 	{
 		const FString Name = BaseName + TEXT("_Wet2");  // the current version (wetness, hair colour); earlier ones stay on disk unused
 		const FString Path = MakeHumanAssetPath(MakeHumanFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
-		}
-		if (FPackageName::DoesPackageExist(FString(MakeHumanFolder) / Name))
-		{
-			if (UMaterial* Loaded = LoadObject<UMaterial>(nullptr, *Path))
-			{
-				return Loaded;
-			}
 		}
 		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, MakeHumanFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
 		if (!Material)
@@ -2433,6 +2499,10 @@ namespace
 						{
 							const FString AtlasFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("MakeHuman/Markings/markings.png"));
 							static TWeakObjectPtr<UTexture2D> AtlasTexture;
+							if (!AtlasTexture.IsValid())
+							{
+								AtlasTexture = MhAlreadyMade<UTexture2D>(MakeHumanAssetPath(MakeHumanFolder, TEXT("T_MH_Markings")));
+							}
 							if (!AtlasTexture.IsValid() && FPaths::FileExists(AtlasFile))
 							{
 								AtlasTexture = MhImportTexture(AtlasFile, MakeHumanFolder, TEXT("T_MH_Markings"), true);
@@ -2538,7 +2608,7 @@ namespace
 				const bool bEye = Key.Contains(TEXT("high_poly")) || Key.Contains(TEXT("low_poly"));
 				bool bMetal = false;
 				(*Entry)->TryGetBoolField(TEXT("metal"), bMetal);
-				UMaterial* Base = bPubic ? MhPubicMaterial(Tools) : bMetal ? MhMetalMaterial(Tools) : bEye ? MhEyeMaterial(Tools) : MhBaseMaterial(Tools, !bMasked ? (bSkin ? TEXT("M_MH_Skin") : TEXT("M_MH_Lit")) : (Opacity.IsEmpty() ? TEXT("M_MH_MaskedA") : TEXT("M_MH_Masked")),
+				UMaterial* Base = Key.Contains(TEXT("eyelash_pieces")) ? MhEyePiecesMaterial(Tools) : bPubic ? MhPubicMaterial(Tools) : bMetal ? MhMetalMaterial(Tools) : bEye ? MhEyeMaterial(Tools) : MhBaseMaterial(Tools, !bMasked ? (bSkin ? TEXT("M_MH_Skin") : TEXT("M_MH_Lit")) : (Opacity.IsEmpty() ? TEXT("M_MH_MaskedA") : TEXT("M_MH_Masked")),
 					bMasked, bSkin, Opacity.IsEmpty() && bAlpha);
 				auto* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
 				Factory->InitialParent = Base;
@@ -2919,7 +2989,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Garment");
 		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -3087,7 +3157,7 @@ namespace
 	{
 		const FString Name = TEXT("M_MH_Limb");
 		const FString Path = MakeHumanAssetPath(MakeHumanGarmentFolder, Name);
-		if (UMaterial* Existing = FindObject<UMaterial>(nullptr, *Path))
+		if (UMaterial* Existing = MhAlreadyMade<UMaterial>(Path))
 		{
 			return Existing;
 		}
@@ -3517,7 +3587,20 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 	}
 	// -Garments: only the garments of the characters already imported (the clothes the bodies wear), made again.
 	const bool bGarmentsOnly = Params.Contains(TEXT("-Garments"));
-	if (bGarmentsOnly)
+	// -Body=<name>,<name>: only these characters, added to what the runs before made; the first of such runs adds -StartClean.
+	// One body with its thousand shapes and sixty garments needs tens of gigabytes, which the editor gives back only at its
+	// end: all four in one run took 104 GB (PC, 2026-12-29), so tools/art_steps.json has a run for each.
+	FString BodyText;
+	TArray<FString> Bodies;
+	if (FParse::Value(FCommandLine::Get(), TEXT("Body="), BodyText, false))
+	{
+		BodyText.ParseIntoArray(Bodies, TEXT(","));
+	}
+	if (!Bodies.IsEmpty() && !Params.Contains(TEXT("-StartClean")))
+	{
+		UE_LOG(LogMakeHumanArt, Display, TEXT("Only %s, added to what is there"), *BodyText);
+	}
+	else if (bGarmentsOnly)
 	{
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(MakeHumanGarmentFolder), false, true);
 		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().ScanPathsSynchronous({MakeHumanGarmentFolder}, true);
@@ -3534,6 +3617,10 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 	for (const FMhCharacter& Character : MakeHumanCharacters(Root))
 	{
 		const FMakeHumanCharacterFiles& Files = Character.Files;
+		if (!Bodies.IsEmpty() && !Bodies.Contains(Files.Name))
+		{
+			continue;
+		}
 		const FString Folder = Files.bLocalOnly ? FString(MakeHumanLocalFolder) : FString(MakeHumanFolder);
 		if (!FPaths::FileExists(Files.Fbx))
 		{

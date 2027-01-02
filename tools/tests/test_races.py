@@ -79,11 +79,32 @@ class Races(unittest.TestCase):
         for name, (file, _, _, fur) in self.kinds.items():
             if not name:
                 continue
-            for sheet in ["T_Race" + name, "T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
+            hide = "RaceHasHide(int32 Race) { return Race == Race%s; }" % name in read("game", "Source", "Rim3D", "RaceArt.h")
+            own = ["T_Race%s%s" % (name, x) for x in ("F", "M", "FRelief", "MRelief")] if hide else ["T_Race" + name]
+            for sheet in own + ["T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
                 self.assertGreater(os.path.getsize(os.path.join(ROOT, "assets", "mh_races", sheet + ".png")), 100000)
             made = [m for m in steps["race-parts"]["makes"] if "_%s_" % file in m]
             grown = os.path.exists(os.path.join(ROOT, "assets", "mh_races", "parts_%s_f.npz" % file))
             self.assertEqual(len(made), 2 if grown else 0, name)
+
+    def test_tusks_know_every_mans_face(self):
+        """An orc's teeth have a shape for each of the men's faces, and one that breaks them off there (tools/races/parts.py)."""
+        import numpy as np
+        faces = len(json.loads(read("data", "defs", "Rules", "RaceFaces.json"))[0]["Orc"]["men"]["names"])
+        with np.load(os.path.join(ROOT, "assets", "mh_races", "parts_orc_m.npz")) as d:
+            want = {"Face%d" % i for i in range(faces)} | {"Chip%d%s" % (i, s) for i in range(faces) for s in ("Left", "Right")} | {"TuskLeft", "TuskRight"}
+            self.assertEqual({k[5:] for k in d.files if k.startswith("move_")}, want)
+            tusk = d["kind"] == 1
+            self.assertTrue(tusk.any())
+            for name in want:
+                self.assertEqual(np.abs(d["move_" + name][~tusk]).max(), 0)
+        with np.load(os.path.join(ROOT, "assets", "mh_races", "parts_orc_f.npz")) as d:
+            self.assertFalse((d["kind"] == 1).any())
+
+    def test_lids_shut_on_every_painted_face(self):
+        for base in self.bases.values():
+            faces = [m for m in base["morphs"] if m.startswith("RaceOrcFace")]
+            self.assertEqual([m.replace("Face", "Blink") for m in faces], [m for m in base["morphs"] if m.startswith("RaceOrcBlink")])
 
     def test_lineages_name_races_that_exist(self):
         lineages = json.loads(read("data", "defs", "Lineages", "Lineages.json"))
@@ -95,6 +116,53 @@ class Races(unittest.TestCase):
                 drawn, human = self.kinds[d["visual"]["race"]][1], self.kinds[""][1]
                 for at, size in enumerate(d["visual"]["size"]):
                     self.assertAlmostEqual(size, drawn[at] / human[at], 2, d["defName"])
+
+
+class EyePieces(unittest.TestCase):
+    """The wet line, the shadow and the corners round every eye (docs/design/eyes.md "Eye pieces")."""
+
+    def test_everybody_has_them(self):
+        for base in json.loads(read("tools", "makehuman", "creator.json"))["bases"]:
+            if base["name"] in ("CreatorFemale", "CreatorMale"):
+                self.assertIn("{repo}/assets/eye_pieces/eyelash_pieces.mhclo", base["config"]["clothes"])
+
+    def test_they_hang_on_the_lids(self):
+        lines = read("assets", "eye_pieces", "eyelash_pieces.mhclo").splitlines()
+        rows = [[float(n) for n in line.split()] for line in lines[lines.index("verts 0") + 1:] if line.strip()]
+        obj = read("assets", "eye_pieces", "eyelash_pieces.obj").splitlines()
+        self.assertEqual(len(rows), sum(line.startswith("v ") for line in obj))
+        rim = set(range(13352, 13380)) | set(range(6756, 6784))
+        for r in rows:
+            self.assertTrue({int(n) for n in r[:3]} <= rim)
+            self.assertAlmostEqual(sum(r[3:6]), 1.0, 3)
+
+    def test_the_game_draws_what_the_preview_draws(self):
+        """Every colour of look() stands in the game's material too."""
+        look = read("tools", "makehuman", "eye_pieces.py").split("def look(", 1)[1].split("\ndef ", 1)[0]
+        game = read("game", "Source", "Rim3DEditor", "MakeHumanArtCommandlet.cpp").split("UMaterial* MhEyePiecesMaterial", 1)[1].split("\n\t}", 1)[0]
+        mine = {tuple(float(n) for n in c) for c in re.findall(r"\[(0\.\d+), (0\.\d+), (0\.\d+)\]", look)}
+        self.assertEqual(len(mine), 4)
+        self.assertEqual(mine, {tuple(float(n) for n in c) for c in re.findall(r"float3\((0\.\d+), (0\.\d+), (0\.\d+)\)", game)})
+
+
+class Lashes(unittest.TestCase):
+    """The lashes of single hairs that lifelike people wear (docs/design/eyes.md "The lifelike eye")."""
+
+    def test_both_bodies_have_them_and_the_game_knows_their_slot(self):
+        for base in json.loads(read("tools", "makehuman", "creator.json"))["bases"]:
+            if base["name"] in ("CreatorFemale", "CreatorMale"):
+                self.assertIn("{repo}/assets/eye_lashes/eyelash_life.mhclo", base["config"]["clothes"])
+        self.assertIn('MakeHumanLashLifeSlot = TEXT("eyelash_life")', read("game", "Source", "Rim3D", "MetaHumanEyes.h"))
+        self.assertIn("SlotName.Contains(MakeHumanLashLifeSlot)", read("game", "Source", "Rim3D", "PawnActor.cpp"))     # hidden until a look shows them
+
+    def test_they_hang_on_the_lids(self):
+        lines = read("assets", "eye_lashes", "eyelash_life.mhclo").splitlines()
+        rows = [[float(n) for n in line.split()] for line in lines[lines.index("verts 0") + 1:] if line.strip()]
+        self.assertEqual(len(rows), sum(line.startswith("v ") for line in read("assets", "eye_lashes", "eyelash_life.obj").splitlines()))
+        rim = set(range(13352, 13380)) | set(range(6756, 6784))
+        for r in rows:
+            self.assertTrue({int(n) for n in r[:3]} <= rim)
+            self.assertAlmostEqual(sum(r[3:6]), 1.0, 3)
 
 
 if __name__ == "__main__":

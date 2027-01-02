@@ -110,6 +110,9 @@ Cries (idle, hurt, effort, death) are named in the def; everything that belongs 
 
 ## Things that have no throat (sneed 2026-12-25)
 
+`python3 tools/sounds/monsters_stone.py --raw FOLDER` makes the nine of [golems.md](golems.md) and `Hit_Stone|Iron|Clay|Ice|Glass` the same way, by one table of what each is made of (`STUFF`: what is struck,
+what breaks, what drags, what runs through it, the small bits, the weight). `<Name>_Break` is played when the dead body comes apart (the def's `visual.sound.break`).
+
 `python3 tools/sounds/monsters_hard.py --raw FOLDER` makes `Clatter_*`, `WidowFig_*` and `Hit_China|Wood` (98 files, 21 cues) from
 `assets/sound_monsters_hard.json` and the wood and thuds of the three before. None of them has a voice: what they say is said with what they are made of. The Clatter's roar is every
 plate it has, shaken, and then silence; the Widow Fig pulls roots out of wet ground. Loudness is set per piece, so leaves are kept 5 dB
@@ -120,3 +123,8 @@ under the rest or they hiss over everything.
 `python3 tools/sounds/monsters_float.py --raw FOLDER` makes `Onlooker_*` and `Gaze_*` (52 files, 13 cues) from the recordings of the three monsters and the races' people. The Onlooker breathes through all its
 gills at once, its eyes click wet in their sockets, and its call is a question asked with a throat that size. A look is heard twice: the eye filling (`Gaze_Aim`, the warning), then the
 line in its own voice (`Burn`, `Cold`, `Shove`, `Rot`) and the spot it lands on (`Hit`).
+
+## Down below (sneed 2026-12-27)
+
+`python3 tools/sounds/monsters_den.py --raw FOLDER` makes `Spider_*`, `Mimic_*`, `Slime_*` and `Leech_*` (206 files, 46 cues) from the recordings of the monsters before them and of the races' voices. A spider hisses
+and creaks and its feet tick; a mimic is wood, hinges and a wet throat; a slime has only mud and water; a mindleech breathes in through its feelers, and its thought is a held note that ends in a knock.

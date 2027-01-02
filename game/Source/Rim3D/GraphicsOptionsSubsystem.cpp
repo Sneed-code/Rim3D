@@ -82,7 +82,7 @@ namespace
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		ToneLook::Variable, ToneLook::BrightnessVariable, ToneLook::ContrastVariable, ToneLook::ColourVariable,
 		TEXT("Look.Quality"), TEXT("Look.FineLight"), TEXT("Gfx.RayTracing"), TEXT("Gfx.BouncedLight"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Look.TimeStopGrey"), TEXT("Look.Caustics"), TEXT("Look.CausticStrength"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, LifelikeVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"), TEXT("Pawns.RaceLooks"),
 		TEXT("Gfx.SmoothGround"), TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"), TEXT("Gfx.ClothWorn"),
 	};
 
@@ -482,6 +482,37 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		{
 			GfxSetInt(TEXT("Look.DarkSight"), bDark ? 1 : 0);
 			bChanged = true;
+		}
+	}
+
+	// Time stop (sneed 2026-12-28: "have a toggle in options to make everything not go grey"): only the look, at once.
+	{
+		bool bGrey = GfxGetInt(TEXT("Look.TimeStopGrey"), 1) != 0;
+		if (ImGui::Checkbox("The world goes grey while you stop time (untick to keep its colours)##Gfx", &bGrey))
+		{
+			GfxSetInt(TEXT("Look.TimeStopGrey"), bGrey ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
+	// Caustics (docs/design/water.md; sneed 2026-12-31: "caustics should be its own setting to test it on its own though not low"): at
+	// once, and no picture quality preset touches it.
+	{
+		bool bCaustics = GfxGetInt(TEXT("Look.Caustics"), 1) != 0;
+		if (ImGui::Checkbox("Light ripples on the floor of pools and shallow water##Gfx", &bCaustics))
+		{
+			GfxSetInt(TEXT("Look.Caustics"), bCaustics ? 1 : 0);
+			bChanged = true;
+		}
+		if (bCaustics)
+		{
+			int32 Percent = FMath::Clamp(GfxGetInt(TEXT("Look.CausticStrength"), 80), 10, 150);
+			ImGui::SetNextItemWidth(260.0f * Scale);
+			if (ImGui::SliderInt("How strong the light ripples are##Gfx", &Percent, 10, 150, "%d%%"))
+			{
+				GfxSetInt(TEXT("Look.CausticStrength"), Percent);
+			}
+			bChanged |= ImGui::IsItemDeactivatedAfterEdit();
 		}
 	}
 

@@ -119,6 +119,8 @@ public:
 	void SetSimPosition(const FVector2D& SimPosition);
 	/** Blinked (docs/design/abilities.md): at once there, eyes and all, and running on as before. */
 	void BlinkTo(const FVector2D& SimPosition, int32 InLevel);
+	/** Went through a dimensional door (docs/design/abilities.md): the local body goes on at the other end; the camera follows them in. */
+	void PassDoors();
 	/** The level the body is on. */
 	int32 GetSimLevel() const { return Level; }
 	/** Follows the sim's colonist while it climbs (the body stands still) and takes its place and level when it gets
@@ -181,6 +183,14 @@ public:
 	static void SetWalkToggle(bool bOn);
 	/** The speed the keys ask for now (walk, run or sprint, slowed by the ground), metres per second; 0 with none held. */
 	float GetTargetSpeed() const { return TargetSpeed; }
+	/** Its own gun or bow went off: with "Shooting slows you down" on, the pace drops until a moment after the last shot
+	 *  (docs/design/gait.md). */
+	void NoteOwnShot();
+	/** The trigger is still held on a gun that goes on by itself: the pause between two bursts isn't the end of shooting. */
+	void KeepShotSlow();
+	bool IsShotSlowed() const { return ShotSlowLeft > 0.0f; }
+	/** Tests: the setting on with its usual numbers, whatever is saved. */
+	void ScriptShotSlow(bool bOn) { bScriptedShotSlow = bOn; }
 	/** Space: the body jumps (an arc and the jump animations on the pawn actor; the sim keeps it on the ground). */
 	bool Jump();
 
@@ -211,6 +221,12 @@ private:
 	/** The sprint key was held with a swing (a heavy attack): its release doesn't switch sprint. */
 	bool bSprintKeyChorded = false;
 	float TargetSpeed = 0.0f;
+	/** Seconds of the slowing after a shot still to go; runs on below 0 (how long ago it ended). */
+	float ShotSlowLeft = -10.0f;
+	float ShotSlowSeconds = 0.4f;
+	/** The most the feet do meanwhile, as a share of the running pace. */
+	float ShotSlowPace = 1.0f;
+	bool bScriptedShotSlow = false;
 	FVector2D Position = FVector2D::ZeroVector;  // sim metres
 	int32 Level = 0;
 	bool bClimbing = false;
@@ -250,6 +266,8 @@ private:
 	float CruiseSpeed = 4.6f;
 	float Yaw = 0.0f;
 	float Pitch = -10.0f;
+	float TrainArmShare = 1.0f;  // how much of the arm the carriage's walls leave (docs/design/railway.md "Inside a carriage")
+	bool bInCarriage = false;
 	float ArmLength = 350.0f;
 	bool bFirstPerson = false;        // the view is from the eyes now (IsFirstPerson)
 	bool bFirstPersonBefore = false;  // it has gone in or out once: from then on it waits a moment before it goes back in
@@ -264,6 +282,8 @@ private:
 	/** The aim camera's shoulder (right) and lift offsets now, easing to the held gun's (cm; X < 0 before the first frame). */
 	FVector2D AimCameraNow = FVector2D(-1.0, -1.0);
 	float ExecutionCam = 0.0f;     // 0..1: the execution's camera swing (sneed 2026-12-01)
+	int64 DoorStep = -1;           // the sim's step of the last dimensional door they went through
+	FVector DoorShift = FVector::ZeroVector;  // cm that took them, while the camera still stands on the side they came from
 	float RockOverDrop = 0.0f;     // cm the camera is held down under a tunnel's rock ceiling
 	float LockShoulderNow = 0.0f;  // cm to the right: locked on with a blade, the view sits off the shoulder
 	bool bAimHeld = false;

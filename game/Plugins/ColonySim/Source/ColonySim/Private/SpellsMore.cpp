@@ -1,6 +1,7 @@
 // Knell, Frostbolt, Starless maw and Blink (sneed 2026-12-26): what each does where it lands. Docs: docs/design/abilities.md.
 #include "ColonySim/Spells.h"
 
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
@@ -76,6 +77,8 @@ void SpellSystem::loose(const SpellCast& c, const SpellNumbers&, float power, co
     b.vy = p.vy;
     b.vz = p.vz;
     b.level = level;
+    b.turn = p.turn;
+    b.turns = p.turns;
     b.lock = lock;
     balls_.push_back(b);
 }
@@ -205,6 +208,65 @@ void SpellSystem::shatter(const SpellBall& b, const AbilityDef&, const SpellNumb
     }
 }
 
+// ---- Shadowbolt -----------------------------------------------------------------------------------------------------
+
+// All of it into what it struck; what is left hangs there as a small black mist, and bites whoever stands in that.
+void SpellSystem::gloom(const SpellBall& b, const SpellNumbers& n, const TraceHit& met, Rng& rng) {
+    const entt::registry& reg = things_.registry();
+    const Entity by = reg.valid(b.caster) ? b.caster : kNoEntity;
+    const float damage = damageOf(n, b.power);
+    const float radius = radiusOf(n, b.power);
+    const Entity struck = met.kind != ProjectileHitKind::None && met.thing != kNoEntity && reg.valid(met.thing) ? met.thing : kNoEntity;
+    const bool pawn = struck != kNoEntity && met.kind == ProjectileHitKind::Pawn && reg.all_of<Health, Position>(struck);
+    tell("gloom", b.caster, b.ability, b.x, b.y, b.z, b.level, pawn ? 1.0f : 0.0f);
+    if (events_ != nullptr && !events_->empty()) {
+        events_->back().target = struck;
+    }
+    // Who stands in the mist, before anybody is thrown about.
+    std::vector<Entity> in;
+    if (n.mist > 0.0f && radius > 0.0f) {
+        for (const auto [other, thing, pos, health] : reg.view<const Thing, const Position, const Health>().each()) {
+            float px = 0.0f, py = 0.0f, pz = 0.0f;
+            if (other == struck || thing.category != ThingCategory::Pawn || health.dead || !things_.spawned(other) || Map::footLevel(pos.level) != Map::footLevel(b.level) ||
+                (spares_ != nullptr && (*spares_)(b.caster, other)) || !lockAt(other, px, py, pz)) {
+                continue;
+            }
+            const float dx = px - b.x, dy = py - b.y, dz = std::max(0.0f, std::fabs(pz - b.z) - 0.6f);
+            if (std::max(0.0f, std::hypot(dx, dy) - combat_.motion().bodyRadius(other)) > radius || dz > radius) {
+                continue;
+            }
+            const TraceHit wall = combat_.trace(b.x, b.y, b.z, px, py, pz, b.level, kNoEntity, CellPos{-1, -1, 0}, false);
+            if (wall.kind == ProjectileHitKind::None || wall.t > 0.97f) {
+                in.push_back(other);
+            }
+        }
+        std::sort(in.begin(), in.end());
+    }
+    if (pawn && !reg.get<Health>(struck).dead) {
+        const Position& at = reg.get<Position>(struck);
+        if (by != kNoEntity && by != struck) {
+            combat_.noteHurt(struck, by);
+        }
+        combat_.strikePawn(struck, n.damageType, damage * (machine(struck) ? n.machineShare : 1.0f), n.penetration, rng, HitFrom{true, at.x - b.vx, at.y - b.vy, false});
+        // Back on their heels, by what they weigh: a man gives a good metre, an elephant nothing.
+        const float flat = std::hypot(b.vx, b.vy);
+        if (shove_ && n.shoveKg > 0.0f && flat > 0.1f && reg.valid(struck) && things_.spawned(struck) && !reg.get<Health>(struck).dead) {
+            shove_(by, struck, n.shoveKg, n.shoveSpeed * damageOf(n, b.power) / std::max(1.0f, n.damage[1]), b.vx / flat, b.vy / flat);
+        }
+    } else if (struck != kNoEntity && !pawn && reg.all_of<HitPoints, Thing>(struck) && (spares_ == nullptr || !(*spares_)(b.caster, struck))) {
+        combat_.damageBuilding(struck, static_cast<int>(std::lround(damage)));
+    }
+    for (const Entity other : in) {
+        if (!reg.valid(other) || !things_.spawned(other) || reg.get<Health>(other).dead) {
+            continue;
+        }
+        if (by != kNoEntity && by != other) {
+            combat_.noteHurt(other, by);
+        }
+        combat_.strikePawn(other, n.damageType, damage * n.mist * (machine(other) ? n.machineShare : 1.0f), n.penetration, rng, HitFrom{true, b.x, b.y, true});
+    }
+}
+
 // ---- Starless maw ---------------------------------------------------------------------------------------------------
 
 int DarkZone::half() const { return static_cast<int>(std::ceil(radius)) + 1; }
@@ -239,6 +301,14 @@ bool SpellSystem::canOpen(Entity caster, const AbilityDef& a, float x, float y, 
     if (!map_.inBounds(ground)) {
         why = "nothing there";
         return false;
+    }
+    if (a.kind == AbilityKind::Meteor) {
+        level = at.level;
+        if (std::hypot(x - at.x, y - at.y) > a.range) {
+            why = "out of range";
+            return false;
+        }
+        return canMeteor_ && canMeteor_(x, y, level, z, why);
     }
     level = at.level == Map::kDeepLevel ? at.level : floorNear(x, y, z, at.level);
     if (!map_.walkable(CellPos{ground.x, ground.y, level})) {
@@ -283,6 +353,9 @@ void SpellSystem::showDark() const {
     for (const DarkZone& zone : zones_) {
         darks.push_back(DarkBall{zone.x, zone.y, zone.z, zone.radiusNow(), zone.level, zone.side, zone.half(), zone.cells});
     }
+    if (moreDarks_) {
+        moreDarks_(darks);
+    }
     map_.cover().setDarks(std::move(darks));
 }
 
@@ -305,11 +378,16 @@ void SpellSystem::openDark(const SpellCast& c, const AbilityDef&, const SpellNum
 
 float SpellSystem::moveFactor(Entity pawn) const {
     const entt::registry& reg = things_.registry();
+    float slow = 1.0f;
+    if (const SpellCast* c = casts_.empty() ? nullptr : castOf(pawn); c != nullptr && c->phase == SpellPhase::Charge) {
+        if (const SpellNumbers* n = numbers(c->ability)) {
+            slow = n->windUp;
+        }
+    }
     if (zones_.empty() || !reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
-        return 1.0f;
+        return slow;
     }
     const Position& at = reg.get<Position>(pawn);
-    float slow = 1.0f;
     const uint32_t side = sides_ ? sides_(pawn) : 0;
     for (const DarkZone& zone : zones_) {
         if (zone.side != 0 && zone.side == side) {

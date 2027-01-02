@@ -41,7 +41,7 @@ bool resoAlive(const entt::registry& reg, Entity pawn) {
 
 }  // namespace
 
-ResonanceRules ResonanceRules::read(const DefDatabase& defs) {
+ResonanceRules ResonanceRules::read(const TunedDefs& defs) {
     ResonanceRules r;
     const Def* d = defs.find("Rules", "ResonanceRules");
     if (d == nullptr) {
@@ -87,9 +87,14 @@ ResonanceRules ResonanceRules::read(const DefDatabase& defs) {
 ResonanceSystem::ResonanceSystem(Things& things, Map& map, HealthSystem& health, JobSystem& jobs, FighterSystem& fighters,
                                  const DefDatabase& defs, const GameTime& time, uint64_t seed)
     : things_(things), map_(map), health_(health), jobs_(jobs), fighters_(fighters), defs_(defs), time_(time), seed_(seed) {
-    rules_ = ResonanceRules::read(defs_);
-    for (const DefId id : defs_.idsOfKind("Powers")) {
-        const Def& def = defs_.get(id);
+    readNumbers(defs);
+}
+
+void ResonanceSystem::readNumbers(const TunedDefs& defs) {
+    rules_ = ResonanceRules::read(defs);
+    powers_.clear();
+    for (const DefId id : defs.idsOfKind("Powers")) {
+        const Def& def = defs.get(id);
         PowerDef p;
         p.def = id;
         p.defName = def.defName();
@@ -161,7 +166,23 @@ float ResonanceSystem::sensitivity(Entity pawn) const {
     }
     const float base = static_cast<float>(defs_.get(reg.get<Thing>(pawn).def).number("stats.resonanceSensitivity", 1.0));
     const PawnGenes* genes = reg.try_get<PawnGenes>(pawn);
-    return std::max(0.0f, genes != nullptr ? geneStat(*genes, "ResonanceSensitivity", base) : base);
+    float total = genes != nullptr ? geneStat(*genes, "ResonanceSensitivity", base) : base;
+    if (const Gear* gear = reg.try_get<Gear>(pawn)) {  // a foil helmet takes most of it away
+        for (const Entity piece : gear->apparel) {
+            const Thing* thing = reg.valid(piece) ? reg.try_get<Thing>(piece) : nullptr;
+            total += thing != nullptr && thing->def.valid() ? static_cast<float>(defs_.get(thing->def).number("equippedStatOffsets.psychicSensitivity", 0.0)) : 0.0f;
+        }
+    }
+    return std::max(0.0f, total);
+}
+
+void ResonanceSystem::frenzy(Entity pawn, int steps) {
+    entt::registry& reg = things_.registry();
+    ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(pawn);
+    fx.frenzySteps = std::max(fx.frenzySteps, steps);
+    if (reg.all_of<Fighter>(pawn)) {
+        fighters_.replan(pawn);
+    }
 }
 
 float ResonanceSystem::strainLimit(Entity pawn) const {
@@ -642,14 +663,9 @@ void ResonanceSystem::affect(Entity caster, const PowerDef& p, Entity target) {
             effectsChanged(target);
             break;
         }
-        case PowerDef::Kind::Frenzy: {
-            ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(target);
-            fx.frenzySteps = std::max(fx.frenzySteps, duration);
-            if (reg.all_of<Fighter>(target)) {
-                fighters_.replan(target);
-            }
+        case PowerDef::Kind::Frenzy:
+            frenzy(target, duration);
             break;
-        }
         case PowerDef::Kind::Scatter:
             scatter(caster, p, target);
             break;
@@ -710,6 +726,7 @@ void ResonanceSystem::step() {
     // Stuns and effects run out.
     scratch_.assign(reg.view<Stunned>().begin(), reg.view<Stunned>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (--reg.get<Stunned>(pawn).stepsLeft <= 0) {
             reg.remove<Stunned>(pawn);
@@ -717,6 +734,7 @@ void ResonanceSystem::step() {
     }
     scratch_.assign(reg.view<ResonanceEffects>().begin(), reg.view<ResonanceEffects>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         ResonanceEffects& fx = reg.get<ResonanceEffects>(pawn);
         bool changed = false;
@@ -745,6 +763,7 @@ void ResonanceSystem::step() {
     // Strain falls (faster at higher levels and in pain), focus fades by its band.
     scratch_.assign(reg.view<Attunement>().begin(), reg.view<Attunement>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         Attunement& a = reg.get<Attunement>(pawn);
         if (!resoAlive(reg, pawn)) {
@@ -766,6 +785,7 @@ void ResonanceSystem::step() {
     // Casts wind up and go off; one that can't go on is dropped.
     scratch_.assign(reg.view<Casting>().begin(), reg.view<Casting>().end());
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     for (const Entity pawn : scratch_) {
         if (!reg.all_of<Casting>(pawn)) {
             continue;  // stunned by a power that went off earlier in this loop
@@ -796,6 +816,7 @@ void ResonanceSystem::step() {
         }
     }
     std::sort(scratch_.begin(), scratch_.end());
+    things_.dropStill(scratch_);
     const std::vector<Entity> thinkers = scratch_;
     for (const Entity pawn : thinkers) {
         think(pawn);

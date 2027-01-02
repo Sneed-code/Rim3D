@@ -28,7 +28,7 @@ SkillRules SkillRules::read(const DefDatabase& defs) {
     return r;
 }
 
-double learnSkillXp(const SkillRules& rules, SkillRecord& skill, double xp) {
+double learnSkillXp(const SkillRules& rules, SkillRecord& skill, double xp, bool direct) {
     const int tableTop = rules.maxLevel();
     if (skill.disabled || tableTop < 1 || !(xp > 0.0)) {
         return 0.0;
@@ -37,13 +37,13 @@ double learnSkillXp(const SkillRules& rules, SkillRecord& skill, double xp) {
     // cost what the top level costs.
     const int top = tableTop + std::max(0, skill.bonus);
     const auto cost = [&](int level) { return static_cast<float>(rules.xpToNextLevel[static_cast<size_t>(std::min(level, tableTop))]); };
-    double factor = rules.passionLearn[std::min(2, static_cast<int>(skill.passion))];
-    if (static_cast<double>(skill.xpToday) >= rules.dailyXpSoftCap) {
+    double factor = direct ? 1.0 : rules.passionLearn[std::min(2, static_cast<int>(skill.passion))];
+    if (!direct && static_cast<double>(skill.xpToday) >= rules.dailyXpSoftCap) {
         factor *= rules.xpFactorOverCap;
     }
     const double added = xp * factor;
     skill.xp += static_cast<float>(added);
-    skill.xpToday += static_cast<float>(added);
+    skill.xpToday += direct ? 0.0f : static_cast<float>(added);
     while (skill.level < top && skill.xp >= cost(skill.level)) {
         skill.xp -= cost(skill.level);
         ++skill.level;

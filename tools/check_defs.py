@@ -15,6 +15,7 @@ import re
 import sys
 from pathlib import Path
 
+import check_recipes
 import check_sources
 
 ARGS = [a for a in sys.argv[1:] if a != "--no-references"]
@@ -116,6 +117,16 @@ REFERENCES = [
     ("Factions", "traders.orbital[]", "TraderKinds"),
     ("TraderKinds", "stock[].thing", "Things"),
     ("Quests", "faction", "Factions"),
+    ("Quests", "foe", "Factions"),
+    ("Quests", "trader", "TraderKinds"),
+    ("Quests", "incident", "Incidents"),
+    ("Quests", "lineage", "Lineages"),
+    ("NewcomerTales", "lineage", "Lineages"),
+    ("NewcomerTales", "voice", "SoundCues"),
+    ("Rules", "hosts[]", "Factions"),
+    ("Rules", "races[].lineage", "Lineages"),
+    ("Rules", "races[].kinds[]", "PawnKinds"),
+    ("Rules", "races[].strong[]", "PawnKinds"),
     ("Quests", "rewards[].thing", "Things"),
     ("Quests", "notWhileOwned[]", "Things"),
     ("Quests", "needsResearch", "Research"),
@@ -273,6 +284,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # the flurry of blows and the guard (MartialSubsystem.cpp)
+    "Flurry_ArmSwish", "Flurry_LegSwish", "Flurry_Punch", "Flurry_Kick", "Flurry_HighKick", "Guard_Raise", "Guard_Hum", "Guard_Hit", "Guard_Break", "Guard_Fade",
     # machines, falls, food, clothes, news (Sound.cpp soundForEvent, docs/design/sound.md "The whole world sounds")
     "Mach_StartUp", "Mach_WindDown", "Mach_OutOfFuel", "Rock_Break", "Foam_Pop", "Body_Fall_Soft", "Body_Fall_Hard", "Body_Fall_Giant",
     "Drug_Pill", "Milk_Pail", "Hide_Shear", "Gear_On", "Gear_Off", "Cloth_On", "Work_Done", "Quest_New", "Quest_Done", "Quest_Failed", "Level_Up",
@@ -297,6 +310,25 @@ EVENT_CUES = {
     "Spell_FrostHit", "Spell_MawCall", "Spell_MawOpen", "Spell_MawHold", "Spell_MawBite", "Spell_MawClose", "Spell_BlinkOut", "Spell_BlinkIn",
     # chain lightning and flight (USpellSubsystem, ULevitateSubsystem)
     "Spell_ChainCall", "Spell_ChainStrike", "Spell_ChainShock", "Spell_FlightCall", "Spell_FlightRise", "Spell_FlightHold", "Spell_FlightWarn", "Spell_FlightSink", "Spell_FlightLand",
+    # a singularity (USpellSubsystem, UGravitySubsystem)
+    "Spell_WellCall", "Spell_WellGather", "Spell_WellOpen", "Spell_WellHold", "Spell_WellCreak", "Spell_WellBuckle", "Spell_WellGrind", "Spell_WellShut",
+    # a dimensional door (USpellSubsystem, UPortalSubsystem)
+    "Spell_DoorCall", "Spell_DoorGather", "Spell_DoorOpen", "Spell_DoorHold", "Spell_DoorPass", "Spell_DoorShut",
+    "Spell_StopCall", "Spell_StopHit", "Spell_StopHold", "Spell_StopLast", "Spell_StopRuns",
+    # shockwave, blast wave and dragon's breath (USpellSubsystem, USurgeSubsystem)
+    "Spell_ShockRaise", "Spell_ShockBlast", "Spell_RingGather", "Spell_RingBurst", "Spell_BreathIn", "Spell_BreathFire",
+    # entangling roots (USpellSubsystem, URootsSubsystem)
+    "Spell_RootsCall", "Spell_RootsBurst", "Spell_RootsTighten", "Spell_RootsStrain", "Spell_RootsSnap", "Spell_RootsWither",
+    # a meteor (USpellSubsystem, UMeteorSubsystem); its impact is the explosion's own cue
+    "Spell_MeteorCall", "Spell_MeteorHeave", "Spell_MeteorFall", "Spell_MeteorClose", "Spell_MeteorPunch", "Spell_MeteorSplash", "Spell_MeteorRain", "Spell_MeteorLump",
+    "Spell_MeteorCrackle",
+    "Spell_ScreamDraw", "Spell_Scream", "Spell_ScreamGrip",
+    # a blizzard (USpellSubsystem, UBlizzardSubsystem)
+    "Spell_BlizzardCall", "Spell_BlizzardBreak", "Spell_BlizzardHowl", "Spell_BlizzardHail", "Spell_BlizzardFreeze", "Spell_BlizzardThaw",
+    # shadowbolt and frost nova (USpellSubsystem, UArcaneFxSubsystem, UFrostSubsystem); the nova's ice forms, cracks and breaks as any ice does
+    "Spell_ShadowCall", "Spell_ShadowHold", "Spell_ShadowThrow", "Spell_ShadowFly", "Spell_ShadowBurst", "Spell_NovaCall", "Spell_NovaBurst",
+    # a crushing wave (USpellSubsystem, UWaveSubsystem)
+    "Spell_WaveCall", "Spell_WaveRise", "Spell_WaveRoar", "Spell_WaveSlam", "Spell_WaveStrike", "Spell_WaveRun",
     # void rifts (URiftFxSubsystem, docs/design/void-rift.md)
     "Rift_Open", "Rift_Hold", "Rift_Close", "Rift_Climb", "Rift_Grip", "Rift_Rise",
     # the twister spell (USpellSubsystem) and storms (UCycloneSubsystem, docs/design/cyclone.md)
@@ -317,7 +349,7 @@ EVENT_CUES = {
     "RoofVent_Open", "Shards_Dirt", "Shards_Metal", "Shards_Small", "Shards_Step", "Shards_Stone", "Shards_Wood", "Sprinkler_Loop",
     "MagnetHit_Metal", "MagnetHit_Stone", "MagnetHit_Wood", "MagnetHit_Soft", "MagnetHit_Crate", "Pod_Hatch", "Pod_Fall", "Pod_Thrusters",
     "Pod_Impact", "Meteor_Roar", "Meteor_Impact", "Pod_Reentry", "Pod_SonicBoom",
-    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
+    "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Parry_Clash", "Parry_Wood", "Parry_Body", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
     "Grenade_Throw", "Grenade_Landed", "Trap_Spring", "Trap_Rearm", "Window_Shatter", "Item_PickUp", "Item_PutDown", "Power_On",
     "Power_Off", "Short_Circuit", "Roof_Collapse", "Fire_Ignite", "Fire_Burning", "Fire_Out", "Alarm", "Raid_Horn",
     "Research_Done", "Work_Mine", "Work_Chop", "Work_Harvest", "Work_Build", "Work_Cook", "Work_Smith", "Work_Craft",
@@ -550,6 +582,9 @@ def check_sound_cues(defs_by_kind):
             used.add(cue)
     # What is used with a key has a slot of the action bar to start in, each its own (ActionBar.h kBarSlots).
     homes = {}
+    for name, (file, entry) in defs_by_kind.get("Abilities", {}).items():
+        if "cooldown" in entry and "cooldown" not in entry.get("source", ""):
+            problems.append(f"{file}: ability '{name}' has a 'cooldown' its source doesn't name: without one it waits by its mana (AbilityRules dearFrom)")
     for kind in ("Talents", "Abilities"):
         for name, (file, entry) in defs_by_kind.get(kind, {}).items():
             home = entry.get("bar")
@@ -557,8 +592,8 @@ def check_sound_cues(defs_by_kind):
                 if kind == "Abilities" or "move" in entry or "toggle" in entry:
                     problems.append(f"{file}: {kind} '{name}' is used with a key and needs a 'bar' slot")
                 continue
-            if not isinstance(home, int) or not 1 <= home <= 17:
-                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 17")
+            if not isinstance(home, int) or not 1 <= home <= 36:
+                problems.append(f"{file}: {kind} '{name}' bar must be a slot from 1 to 36")
             elif home in homes:
                 problems.append(f"{file}: {kind} '{name}' has the bar slot of '{homes[home]}'")
             homes[home] = name
@@ -610,6 +645,65 @@ def check_sound_cues(defs_by_kind):
         if entry.get("loop") not in (True, False) or not isinstance(volume, (int, float)) or not 0 < volume <= 1 or entry.get("priority") not in (0, 1, 2, 3):
             problems.append(f"{file}: SoundCues '{name}' needs loop, volume (0 to 1) and priority (0 to 3)")
     return problems, used
+
+
+def tunable_numbers(value, path=""):
+    """Every number of a def with its dotted path, as Def::numbers gives them."""
+    if isinstance(value, bool):
+        return
+    if isinstance(value, (int, float)):
+        yield path
+    elif isinstance(value, (dict, list)):
+        for key, one in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from tunable_numbers(one, f"{path}.{key}" if path else str(key))
+
+
+# What gives an ability in the sim its numbers: a Rules def asked for in one of these files belongs in the master menu.
+SPELL_SOURCES = re.compile(r'idsOfKind\("(Abilities|Talents|Powers|Rifts)"\)|AbilityKind::|AbilityTuning\.h"|TunedDefs|sourceDef = defs_\.idOf\("Abilities"')
+RULES_ASKED = re.compile(r'find\("Rules", "(\w+)"\)')
+
+
+def check_ability_menu(defs_by_kind, sources=None):
+    """The master menu (docs/design/ability-tuning.md) holds every number of every spell, move, power and talent, each with a name a player
+    understands, and every Rules def their code reads. That each number also does something is AbilityMenuTests.cpp's to say."""
+    file, menu = defs_by_kind.get("Rules", {}).get("AbilityTuning", (None, None))
+    if menu is None:
+        return []
+    problems = []
+    rules = defs_by_kind["Rules"]
+    names = menu.get("names", {})
+    listed = menu.get("rules", [])
+    left_out = menu.get("notRules", {})
+    for name in [*listed, *left_out]:
+        if name not in rules:
+            problems.append(f"{file}: the master menu names Rules '{name}', which doesn't exist")
+    entries = [(kind, name) for kind in ("Abilities", "Talents", "Powers", "Rifts") for name in defs_by_kind.get(kind, {})]
+    for kind, name in entries + [("Rules", name) for name in listed if name in rules]:
+        its_file, entry = defs_by_kind[kind][name]
+        for path in tunable_numbers(entry):
+            parts = [p for p in path.split(".") if not p.isdigit()]
+            if path in ("slot", "bar", "column", "row") or parts[0] == "requires":
+                continue
+            if parts[-1] in ("value", "min", "max") and len(parts) > 1:
+                home = entry
+                for p in parts[:-1]:
+                    home = home.get(p, {}) if isinstance(home, dict) else {}
+                if isinstance(home, dict) and home.get("name"):
+                    continue
+            if parts[-1] not in names and f"{name}/{parts[-1]}" not in names:
+                problems.append(f"{its_file}: {kind} '{name}' has the number '{path}', which the master menu has no name for: add "
+                                f"'{parts[-1]}' to names in data/defs/Rules/AbilityTuning.json")
+    if sources is None:
+        folder = Path(__file__).resolve().parents[1] / "game/Plugins/ColonySim/Source/ColonySim"
+        sources = {f.name: f.read_text(encoding="utf-8") for f in sorted(folder.glob("Private/*.cpp"))}
+    for source, text in sources.items():
+        if source == "Sim.cpp" or not SPELL_SOURCES.search(text):  # Sim.cpp puts all of the game together
+            continue
+        for name in sorted(set(RULES_ASKED.findall(text))):
+            if name in rules and name not in listed and name not in left_out and name != "AbilityTuning":
+                problems.append(f"{source}: spells take numbers from Rules '{name}', which isn't in the master menu: add it to rules in "
+                                "data/defs/Rules/AbilityTuning.json (or to notRules with the reason)")
+    return problems
 
 
 def check_hold_styles(defs_by_kind):
@@ -793,6 +887,29 @@ def check_build_menu(defs_by_kind, blueprints):
     return problems
 
 
+def check_shoulders(root):
+    """No recorded move, old or new, leaves the shoulders hunched or sunk (sneed 2027-01-01): every clip of assets/animations.json has been
+    through tools/mocap/shoulder_check.py --write, with the very numbers the game's rule has now."""
+    path = root / "assets" / "shoulders_checked.json"
+    header = root / "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ShoulderHang.h"
+    if not path.is_file() or not header.is_file():
+        return []
+    checked = json.loads(path.read_text(encoding="utf-8"))
+    now = {k: float(v) for k, v in re.findall(r"double (free|full|low|high|sunk|soft|kept) = (-?[0-9.]+);", header.read_text(encoding="utf-8"))}
+    out = []
+    if now != checked["rule"]:
+        out.append(f"assets/shoulders_checked.json: the shoulder rule changed ({checked['rule']} is now {now}): same numbers in tools/melee/shoulders.py, then run tools/mocap/shoulder_check.py --write")
+    for clip in json.loads((root / "assets" / "animations.json").read_text(encoding="utf-8"))["clips"]:
+        name = clip["name"]
+        if name in checked["onlyOnPc"]:
+            continue
+        if name not in checked["clips"]:
+            out.append(f"assets/animations.json: nobody looked at the shoulders of '{name}': tools/mocap/pair/extract.py, then tools/mocap/shoulder_check.py {name} --write")
+        elif not checked["clips"][name]["passed"]:
+            out.append(f"assets/animations.json: '{name}' leaves a shoulder too high or too low (tools/mocap/shoulder_check.py {name})")
+    return out
+
+
 def main() -> int:
     problems = []
     defs_by_kind = {}
@@ -847,6 +964,7 @@ def main() -> int:
 
     if CHECK_REFERENCES and "TraderKinds" in defs_by_kind:  # the whole game's content, not a test's few defs
         problems.extend(check_sources.dead_ends(defs_by_kind))
+        problems.extend(check_recipes.problems(defs_by_kind))
 
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
@@ -858,6 +976,7 @@ def main() -> int:
 
     if CHECK_REFERENCES and "Rules" in defs_by_kind:
         problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
+        problems.extend(check_ability_menu(defs_by_kind))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)
@@ -869,8 +988,17 @@ def main() -> int:
         for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
             for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
                 used = used | set(walk(scene, path.split(".")))
+        for _, rule in defs_by_kind.get("Rules", {}).values():  # executions: each moment's sounds (docs/design/executions.md)
+            for moment, cues in (rule.get("sounds") if isinstance(rule.get("sounds"), dict) else {}).items():
+                if not isinstance(cues, list):
+                    continue
+                used = used | set(cues)
+                problems.extend(f"rule '{rule.get('defName')}': sounds.{moment} names unknown SoundCues def '{c}'" for c in cues if c not in defs_by_kind["SoundCues"])
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
+
+    if CHECK_REFERENCES and "Motions" in defs_by_kind:
+        problems.extend(check_shoulders(ROOT.parent.parent))
 
     for problem in problems:
         print(problem)

@@ -44,6 +44,23 @@ class ScanSkinMaths(unittest.TestCase):
         self.assertEqual(w[4], 1.0)
         self.assertTrue(0.0 < w[2] < 1.0)
 
+    def test_a_body_takes_the_metahumans_own_colour(self):
+        rng = np.random.default_rng(1)
+        grey = np.clip(0.45 + rng.normal(0, 0.05, (64, 64, 1)), 0, 1).repeat(3, 2).astype(np.float32)
+        neck = np.zeros((64, 64), bool)
+        neck[:20] = True
+        gain, bias = np.array([1.1, 0.9, 0.8]), np.array([0.05, -0.12, -0.15])
+        want = ssb.srgb_to_linear(np.clip(ssb.linear_to_srgb(grey) * gain + bias, 0, 1))
+        # MetaHuman's own numbers, in whichever way they are meant
+        got, used, off = ssb.toned_body(grey, [("own", gain, bias)], want[neck].mean(0), want[neck].std(0), neck)
+        np.testing.assert_allclose(got, want, atol=1e-4)
+        self.assertIn("sRGB, times then plus", used)
+        self.assertLess(off, 1e-3)
+        # and without them, from the face: the same colour at the neck, redder where it is darker
+        got, used, _ = ssb.toned_body(grey, [], want[neck].mean(0), want[neck].std(0), neck)
+        np.testing.assert_allclose(got[neck].mean(0), want[neck].mean(0), rtol=0.01)
+        self.assertLess(float(np.abs(got - want).mean()), 0.01)
+
     def test_umeyama_recovers_a_similarity(self):
         rng = np.random.default_rng(3)
         src = rng.normal(size=(30, 3))

@@ -61,7 +61,7 @@ Entity SpellSystem::chainFirst(const SpellCast& c, const AbilityDef& a, float x,
         return chainPoint(whom, tx, ty, tz) && chainLen(tx - x, ty - y, tz - z) <= a.range && chainClear(x, y, z, level, c.caster, whom, tx, ty, tz);
     };
     const auto own = [&](Entity whom) { return whom == c.caster || (sides_ && reg.get<Thing>(whom).category == ThingCategory::Pawn && sides_(whom) == sides_(c.caster) && !(foes_ && foes_(c.caster, whom))); };
-    if (c.lock != kNoEntity && reg.valid(c.lock) && reg.all_of<Thing>(c.lock) && !own(c.lock) && reaches(c.lock)) {
+    if (c.lock != kNoEntity && reg.valid(c.lock) && reg.all_of<Thing>(c.lock) && !own(c.lock) && reaches(c.lock) && (a.kind != AbilityKind::Roots || reg.get<Thing>(c.lock).category == ThingCategory::Pawn)) {
         return c.lock;
     }
     float dx = c.aimX - (c.open ? 0.0f : x), dy = c.aimY - (c.open ? 0.0f : y), dz = c.aimZ - (c.open ? 0.0f : z);
@@ -82,7 +82,7 @@ Entity SpellSystem::chainFirst(const SpellCast& c, const AbilityDef& a, float x,
     Entity best = kNoEntity;
     float least = 1.0e30f;
     chainNear(x, y, a.range, [&](Entity whom) {
-        if (whom == c.caster || !foes_(c.caster, whom) || !chainPoint(whom, tx, ty, tz)) {
+        if (whom == c.caster || !foes_(c.caster, whom) || (a.kind == AbilityKind::Roots && reg.get<Thing>(whom).category != ThingCategory::Pawn) || !chainPoint(whom, tx, ty, tz)) {
             return;
         }
         const float ox = tx - x, oy = ty - y, oz = tz - z;

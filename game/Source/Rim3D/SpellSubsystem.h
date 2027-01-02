@@ -8,6 +8,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/PortalWay.h"
 #include "ColonySim/Spells.h"
 
 #include "KeyBindings.h"
@@ -63,6 +64,8 @@ struct FSpellStats
  * - Frostbolt (=): the key starts it, a splinter grows over the palm; the left button sends it straight ahead, the right one at whoever
  *   you are locked on to. Always full grown: thrown too early, it goes the moment it is.
  * - Starless maw ([): the key marks a spot, the left button opens it there.
+ * - Dimensional door (Num .): the key shows where its far end would open and how far that is; the wheel's click takes it off the ground
+ *   and the wheel sends it off or draws it nearer; the left button opens it. UPortalSubsystem draws the door.
  * - Chain lightning ('): the key is all there is to it, as with the cone; ULightningBoltSubsystem draws it.
  * - Flight (Backspace): the key, and they rise; the key again and they come down. ULevitateSubsystem has the rest of it.
  * UArcaneFxSubsystem draws blink, knell, frostbolt and maw.
@@ -84,6 +87,8 @@ public:
 
 	/** The player is choosing a spot or has fire in the hand: the mouse buttons are the spell's. */
 	bool IsAiming() const { return AimSlot >= 0; }
+	/** The wheel turned: while a dimensional door is aimed it sends its far end off or draws it nearer. */
+	bool HandleWheel(float Notches);
 	/** The way (world yaw, degrees) somebody casting faces; false when they aren't. */
 	bool GetFacing(colony::Entity Pawn, float& OutYaw) const;
 	/** The bar's tile of a spell: its key, whether it is chosen, how long it can still be held. False: not a spell. */
@@ -104,6 +109,8 @@ public:
 	void CastWith(colony::Entity Caster, const colony::cast::Input& In);
 	/** Its body still moves for a cast, or for the end of one. */
 	bool IsBodyCasting(colony::Entity Caster) const;
+	/** How far a roar or a breath of fire has the mouth open, 0 to 1 (ASimPawnActor's face). */
+	float GetOpenMouth(colony::Entity Caster) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -130,6 +137,7 @@ private:
 		colony::cast::Input In;
 		FVector Before = FVector::ZeroVector;    // the body, for its speed
 		FVector Hand = FVector::ZeroVector;      // the drawn right hand, from the body
+		float Mouth = 0.0f;                      // how far it is open
 		bool bFed = false;
 		bool bSeen = false;
 	};
@@ -166,6 +174,7 @@ private:
 	FVector TowardOf(const colony::SpellCastView& Spell) const;
 	void DrawGuide();
 	void DrawReadout();
+	void DrawDoorReadout(float Scale, const colony::AbilityDef& Def);
 
 	bool EnsureScene();
 	void DrawCasts(float DeltaTime);
@@ -194,6 +203,9 @@ private:
 	bool bSpotOk = false;        // the lightning can come down there
 	FString SpotWhy;
 	colony::BlinkWay Blink;      // where it would go
+	colony::PortalPair Door;     // both ends of the dimensional door that is aimed, as they would open
+	bool bDoorAir = false;       // its far end hangs in the air, not on the ground (the wheel's click)
+	float DoorFar = 30.0f;       // metres along the crosshair, then
 	float HeldFor = 0.0f;        // real seconds the key of a blink or a knell is down
 	bool bSlowed = false;        // the world is slow, by us
 	TArray<colony::Entity> Marks;

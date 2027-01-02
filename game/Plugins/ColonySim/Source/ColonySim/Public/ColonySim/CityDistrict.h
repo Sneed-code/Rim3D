@@ -8,6 +8,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Solids.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -96,11 +97,36 @@ struct Commons {           // open ground under a raised road at the end of a ma
 struct PieceInfo {
     std::vector<std::vector<float>> solids;
     float box[6] = {};             // min x, y, z, max x, y, z
+    float foot[6] = {};            // of what stands on the ground: a lamp's post without its arm
     bool nanite = false;
+    bool wears = true;             // one of its materials is the wall finish of the house it is on
+    int fitted = -1;               // a shop or a hall fitted out as a whole: it wears this finish whatever the house is made of
 };
 using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
 
+// A second floor for people on foot over the streets (CityDistrictLayers.cpp, docs/design/city-layers.md). Its squares lie on a grid of
+// kRaisedTile metres along the axes; where a building stands taller, or a hole is asked for, there is none.
+inline constexpr double kRaisedTile = 6.0;
+inline constexpr double kRaisedZ = 9.0;  // three of the map's levels up
+
+struct RaisedStair {           // a straight stair of kRaisedStairLong metres from the street up to that floor
+    double x = 0.0;            // its middle
+    double y = 0.0;
+    double yaw = 0.0;          // degrees, a multiple of 90; it climbs along its local +Y
+    std::string piece;
+};
+inline constexpr double kRaisedStairLong = 15.0;
+COLONY_API double raisedStairHeight(double along);  // over the street, so many metres from its foot; two landings (NC_DeckStair)
+
+struct RaisedPlan {
+    std::vector<std::array<double, 4>> floors;  // x0, y0, x1, y1
+    std::vector<std::array<double, 4>> holes;
+    std::vector<RaisedStair> stairs;
+};
+
 struct Input {
+    RaisedPlan raised;
+    double mainSigns = 0.0;        // how much of the rules' street signs this district gets
     std::vector<Street> streets;
     std::vector<Commons> commons;  // filled in by the rules
     std::vector<Venue> venues;
@@ -121,6 +147,27 @@ struct Choice {                // one of several, by weight
 };
 
 // A tall building is a stack of rings. Every side of a ring is a row of bay pieces, in courses one above the other.
+struct SignRule {              // hangs on a building's walls
+    std::vector<Choice> what;
+    double share = 0.5;            // of the bays
+    double low = 4.0;              // metres over the ring's foot, from and to
+    double high = 4.0;
+    double out = 0.0;              // before the wall
+    double each = 0.0;             // again every so many metres up the ring; 0: once
+    bool edge = false;             // between two bays, not in the middle of one
+    bool once = false;             // one for the whole side, in its middle
+    bool top = false;              // stands on the ledge over the ring (`low` counts from there; `out` below 0: back from the edge)
+    std::string light;             // what it throws on the street: a kind of lamp (Light::kind)
+    double watts = 40.0;
+};
+
+struct MainSigns {             // signs hung on the older houses along the main streets, fewer in the side streets near them
+    std::vector<SignRule> rules;   // `share` of the three metre bays of a front on a main street
+    std::vector<std::string> streets;  // the kinds of street that count as main
+    double fade = 90.0;            // metres from a main street after which there are none
+    double side = 0.35;            // of the share, just round the corner
+};
+
 struct BuildingRing {
     double high = 12.0;            // one course, metres
     int least = 1;                 // courses; `most` 0 means as many as the plot's storeys still ask for
@@ -131,9 +178,13 @@ struct BuildingRing {
     int cutSteps = 1;
     double deep = 0.4;             // how far its pieces reach back; the solid core starts there
     std::vector<Choice> faces;
+    std::vector<Choice> seams;     // what the columns between the main ones are; none: another of the faces
+    bool braid = false;            // the first two faces by turns, along and up (a lattice of two halves)
     std::string corner;            // stands at every corner, 3 m high, stretched
+    double cornerHigh = 0.0;       // or this high, one to a course
     std::string turn;              // the covered walk's bay at a free corner: this name with 0 (corner at its left) or 1
     std::vector<Choice> rims;      // along its top, where the building steps back or ends
+    std::vector<SignRule> signs;
 };
 
 struct BuildingRule {
@@ -146,6 +197,9 @@ struct BuildingRule {
     std::string forecourt;
     double grow = 0.0;             // its plot grows towards the streets by up to this much on each side
     std::vector<int> finishes;
+    bool open = false;             // no roof of its own: the raised floor lies on it
+    bool oneFront = false;         // the same front from bottom to top: rings with the same faces share their main one, and nobody built it otherwise
+    double vary = 0.0;             // one stands up to this much taller than the next, as a share of its height
     std::vector<BuildingRing> rings;
     std::vector<Choice> roof;      // what stands on top, in the middle
     int roofMost = 4;              // how many of them
@@ -178,6 +232,15 @@ struct Dressing {
     double lightOut = 0.0;         // towards the road
     double kelvin = 2900.0;
     double watts = 60.0;
+    double tree = 0.0;             // on a raised floor: a tree of the district's own grows in it, its soil this high
+    std::vector<std::string> by;   // on a raised floor: only beside these (beginnings of names), `at` metres from their middle; it has a cause
+    bool before = false;           // `by` is a wall with a door in it: straight before that wall, `at` metres out and `side` metres to its right
+    double side = 0.0;
+    double along = 0.0;            // half its length, where it is longer than `room` either way
+    bool flat = false;             // it lies in the floor: people walk over it
+    std::string planted;           // a piece that grows in it, at the height `soil`, in the size `plantedSize`
+    double soil = 0.0;
+    std::array<double, 3> plantedSize{1.0, 1.0, 1.0};
     std::string on;                // "land" or "water" when it must stand there
     double apart = 6.0;            // "rows" only: metres from one row to the next
     std::vector<std::string> people;
@@ -187,6 +250,7 @@ struct Dressing {
 struct Better {
     std::vector<std::string> old;
     std::string by;
+    std::vector<Choice> any;       // or one of these, by weight, when they are not all to be alike
     double x = 0.0;                // its origin against the old one's
     double y = 0.0;
     double z = 0.0;
@@ -214,7 +278,21 @@ struct GroundRule {
     double folk = 0.0;             // people on a hundred square metres
 };
 
+// What the raised floor is made of, and what stands on it.
+struct RaisedRule {
+    std::vector<Choice> slabs;
+    std::vector<Choice> rails;     // along its edge, one to a square's side, the edge along x and outside at -Y
+    std::string corner;
+    std::vector<Choice> columns;   // under it, from the street up
+    std::vector<Dressing> fill;    // scattered, `least` metres apart
+    std::vector<Dressing> rim;     // just inside the railing, facing in
+    std::vector<Choice> hung;      // under it, over the street: on every so many squares
+    double hungShare = 0.0;
+    double folk = 0.0;             // people on a hundred square metres
+};
+
 struct Character {
+    RaisedRule raised;
     std::string id;
     std::map<std::string, std::string> plots;  // plot type to building; types not named here stay with the packed houses
     std::vector<Choice> rows;      // buildings that close the streets between the plots
@@ -233,7 +311,7 @@ struct Character {
     double folk = 1.0;             // people on the pavements
     std::vector<Dressing> shore;      // along the water's edge, facing it; `at` is metres inland
     std::string base;              // the bare ground between everything, a name of district_materials.json; empty: concrete
-    std::string bridge;            // a covered way, 6 m a piece, between tall buildings that face one another
+    std::vector<Choice> bridge;    // a covered way, 6 m a piece, between tall buildings that face one another
     std::map<std::string, GroundRule> grounds;
 };
 
@@ -262,20 +340,55 @@ struct RoomFront {             // a closed ground floor bay that can be opened
     double high = 3.2;         // of the room
     double doorX = 0.0;        // the way in, from the bay's middle, and half its width
     double halfDoor = 1.1;
+    bool whole = false;        // not a bay but a small house with walls, floor and roof of its own: the rule only furnishes it
+    double deep = 0.0;         // whole: how far its room goes in; `wide` is the room's too, `back` counts from the house's middle
+    double porch = 0.0;        // whole: how far its boards reach before the door
+    double shift = 0.0;        // whole: the room's middle, across, from the house's
+    std::vector<std::string> trades;  // what may be behind it; empty: anything
+    std::string gang;          // whole: it stands in water; this piece, three metres long, leads to the nearest of `walks`
+    std::vector<std::string> walks;
 };
 
-struct RoomTrade {             // what is in one
-    double wide = 5.0;         // the least room it takes
-    double deep = 5.5;
+struct RoomPart {              // what stands in a room, or in the one behind it
+    std::vector<std::string> backRow;  // along the back wall in this order, the rest of the wall as `back` says
+    std::vector<std::string> sideRow;  // the first along either side wall: a home wants its kitchen
     std::vector<Choice> back;  // along the back wall, one every `kRoomCell` metres
     std::vector<Choice> side;  // along both side walls
+    std::vector<Choice> hang;  // on every stretch of side wall where nothing stands
+    std::vector<Choice> high;  // and, where the room is tall, above everything
     std::vector<std::string> counter;  // one after the other in a line before the back wall
     double counterOut = 2.0;   // this far from it; who works there stands behind
     std::vector<Choice> middle;        // what stands free on the floor, on a grid
     double step = 3.0;
     std::vector<std::string> guests;   // what people come to do there
-    int staff = 1;
+    int staff = 1;             // who stands behind the counter; without a counter only what stands there says who is there (Rules::roomUses)
+};
+
+struct RoomTrade : RoomPart {  // what is in one
+    double wide = 5.0;         // the least room it takes
+    double deep = 5.5;
     std::string sign;          // hangs over the door
+    std::string floor;         // its own instead of the house's plain one, and its walls: one kind for all of a room
+    std::vector<std::string> walls;
+    std::string part;          // likewise the wall between the two rooms
+    double watts = 0.0;        // of each lamp; 0: as the house has them
+    bool spread = false;       // all over the district, not the nearest to its square first
+    bool innerDoor = true;     // a door in the back wall leads on into the house
+    int from = 8;              // the hours somebody works there
+    int to = 20;
+    double behindDeep = 0.0;   // a second room behind a wall with a doorway, at least this deep; 0: none
+    RoomPart behind;
+};
+
+struct RoomUse {               // somebody has something to do at a piece that stands in a room
+    double x = 0.0;            // from the piece's middle, metres
+    double y = 0.0;
+    double yaw = 0.0;
+    double seat = 0.0;         // the height one sits or lies at; 0: standing
+    std::string who;           // work (somebody's job), home (who lives there), else what a passer-by does there
+    std::string act;           // Motions act; Sleep: lies there
+    int from = 0;              // the hours of it; both 0: as the trade has them
+    int to = 0;
 };
 
 struct RoomAsk {
@@ -283,9 +396,22 @@ struct RoomAsk {
     int count = 1;
 };
 
+// ---- what makes a street believable (CityDistrictStory.cpp, CityDistrictTidy.cpp, docs/design/city-sense.md) ----
+
+struct SenseRules {
+    std::string mix = "street";    // of `mixes`: how well this district is kept
+    std::map<std::string, std::array<double, 4>> mixes;  // of a hundred: well kept, used, worn, damaged (assets/condition.json)
+    std::array<std::array<double, 2>, 4> wear{{{0.0, 0.04}, {0.18, 0.34}, {0.52, 0.72}, {0.88, 1.0}}};  // how much wear each of the four gets
+    std::vector<std::vector<int>> families;  // wall finishes that go together: every side of a street draws one
+    std::vector<int> raw;                 // finishes nobody ever painted: the poor's more often than the rich's
+    std::map<std::string, std::vector<std::array<double, 5>>> glass;  // each facade piece's panes: x0, z0, x1, z1, y
+    PieceBook boxes;               // measured boxes of borrowed pieces, which the piece book does not list
+};
+
 inline constexpr double kRoomCell = 3.0;  // floors, walls and ceilings come in squares of this side
 
 struct Rules {
+    MainSigns mainSigns;
     Vec2 focus;                    // full facades near here, simple shells further out
     double detailRadius = 170.0;
     double wholeTile = 0.0;        // half the side of a square round the focus that is built in full too; 0: only the circle
@@ -314,15 +440,37 @@ struct Rules {
     std::map<std::string, BuildingRule> buildings;
     std::map<std::string, RoomFront> roomFronts;  // by the closed piece
     std::map<std::string, RoomTrade> roomTrades;
+    std::map<std::string, std::vector<RoomUse>> roomUses;  // by the piece
     std::vector<RoomAsk> roomAsks;     // what this district opens, the most important first
     double roomReach = 75.0;           // no further from the square, so that its people come there
+    double roomSpread = 330.0;         // and those that are spread over the district
     double roomApart = 16.0;           // from the door of one to the next
+    SenseRules sense;
     std::map<std::string, FarLook> looks;  // by the two letters that name a part of the city; the others keep the patched houses
 };
 
 // ---- output ----
 
 enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office, Estate };  // Office: no shops on the ground floor; Estate: by a BuildingRule
+
+enum class Kept : std::uint8_t { Well, Used, Worn, Damaged };
+enum class Cause : std::uint8_t { None, Years, Leak, Fight, Empty };  // why it is worn or broken
+
+struct Story {                 // who has a building, and what became of it: everything about its looks follows from this
+    float wealth = 0.5f;       // 0 poor .. 1 rich; the houses round it are about as rich
+    float age = 0.5f;          // 0 new .. 1 old
+    Kept kept = Kept::Well;
+    Cause cause = Cause::None;
+    float wear = 0.0f;         // what its walls show of that, 0 to 1
+    float tone = 0.5f;         // a shade lighter or darker, warmer or cooler than others of its finish
+    float tall = 0.0f;         // of BuildingRule::vary
+    int paint = 0;             // the colour of its sheet iron, shutters and awnings
+    int rail = 0;              // its balconies' kind of railing
+    int rhythm = 0;            // where the bays stand that differ from the rest
+    std::vector<std::string> mains;    // by ring: the bay it is made of; a packed house has one: loggia, balcony or window
+    std::vector<std::string> accents;  // and the one that breaks the row
+    bool enclosed = false;     // nobody gets to its foot from the street: its way in is through the house before it
+};
 
 struct Lot {
     std::string id;
@@ -340,6 +488,11 @@ struct Lot {
     int order = 0;
     std::string building;          // Estate: which rule
     double walk = 0.0;             // Estate: the covered walk round its foot is this deep; the ground inside it is solid
+    int coverLeft = 0;             // storeys the house next door hides of each side wall
+    int coverRight = 0;
+    bool streetLeft = false;       // that side looks on a street: a corner house has two fronts
+    bool streetRight = false;
+    Story story;
     double height() const;
 };
 
@@ -350,6 +503,8 @@ struct Block {                 // a building raised by a rule on a plot of its o
     double yaw = 0.0;
     double w = 0.0;
     double d = 0.0;
+    Story story;
+    double high = 0.0;         // of what was built
 };
 
 struct Room {                  // a room one can walk into: its floor, on the ground
@@ -365,6 +520,8 @@ struct Room {                  // a room one can walk into: its floor, on the gr
     double doorX = 0.0;        // the way in
     double halfDoor = 1.1;
     double front = 0.0;        // how far before it the street begins
+    double split = 0.0;        // where the wall to the room behind stands; 0: one room
+    bool bare = false;         // the walls are the house's own (RoomFront::whole)
 };
 
 struct Instance {
@@ -372,6 +529,8 @@ struct Instance {
     float seed;                    // 0..1 random, for tint and lit windows
     float style;                   // colour index, piece specific
     float lit;                     // 0 off .. 1 on
+    float tone = 0.5f;             // its building's shade (Story::tone); a loose thing has its own
+    float wear = -1.0f;            // 0 as new .. 1 broken; under 0: not dealt yet
 };
 
 struct Cable {
@@ -380,8 +539,12 @@ struct Cable {
 
 struct Person {
     float x, y, z, yaw;
-    std::string action;            // keeper (works in a room), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
+    std::string action;            // keeper and work (work in a room), home (lives in one), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
     std::uint32_t seed = 0;
+    float seat = 0.0f;             // the height of what one sits or lies on just there; 0: on one's feet
+    std::string act = {};          // what one is seen doing (RoomUse::act)
+    int from = 0;                  // the hours it is somebody's place; both 0: always
+    int to = 0;
 };
 
 struct Light {
@@ -420,8 +583,19 @@ struct Slope {
     double half = 1.0;  // half its width
 };
 
+// Ground of a venue that isn't for everybody (docs/design/garrison.md): an oblong, x and y its middle.
+struct GuardedArea {
+    std::string name;  // command, cells, armoury, bunks
+    double x = 0.0;
+    double y = 0.0;
+    double w = 0.0;
+    double d = 0.0;
+    double yaw = 0.0;
+};
+
 struct Output {
     SlaveYard slaveMarket;
+    std::vector<GuardedArea> guarded;
     std::vector<Lot> lots;
     std::vector<Block> blocks;
     std::vector<Room> rooms;
@@ -435,6 +609,8 @@ struct Output {
     std::vector<Commons> commons;
     std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
     std::string base = "YARD";              // surface of the ground nothing else lies on
+    std::vector<Vec2> raised;               // the middles of the squares of the raised floor
+    std::vector<RaisedStair> stairs;        // and the ways up to it
     std::vector<Slope> slopes;              // where the ground people walk on is higher than the street (CityGround.cpp)
 };
 
@@ -532,6 +708,9 @@ COLONY_API std::vector<GroundPatch> groundPatches(const Links& links);
 // What a district shows of the tiles beside it is only a backdrop: their own maps have the real thing. Takes out of `city` all that
 // lies in the square of `next` and returns it, so that it can be left out as soon as that map is there to be seen (after placeHighway).
 COLONY_API Output takeBeyond(Output& city, const Links& links, const LinkAsk::Next& next, Vec2 focus);
+// The tall buildings of the district on that tile, with their big names and screens, where they really stand (data/city/skylines/<scene>.json, made by
+// tools/citygen/district/skyline.py): added to what `takeBeyond` gave, in place of the simple houses there. False if the text is no skyline.
+COLONY_API bool addSkyline(const std::string& text, const LinkAsk::Next& next, Vec2 focus, Output& theirs);
 
 // Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
 // per finish, 60 m apart along Y and all alike: 24 m of frame house, 15 m of market house, 12 m of walk-up, 12 m of a free side and

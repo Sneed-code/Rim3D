@@ -563,6 +563,24 @@
       "reinstall": "unzip serpentrix_pack.zip at the repo root, or run leather_paint.py and build_leather.py again"
     },
     {
+      "name": "100STYLE motion capture (walks, runs and standing in a hundred moods)",
+      "source": "Ian Mason, Sebastian Starke, Taku Komura: Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases (zenodo.org/records/8127870); as GLB from huggingface.co/datasets/codepawl/100style-glb",
+      "licence": "CC BY 4.0: credit the authors",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (moves, from) are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
+      "name": "CMU motion capture: monsters' blows, roars and runs",
+      "source": "mocap.cs.cmu.edu, subjects 02, 09, 14, 35, 56, 79, 80, 104, 120, 124 and 143; as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-28",
+      "installedTo": "nothing: the takes named in tools/monsters/rigs.json (\"cmu ...\") are carried onto the monsters' own bodies, in their models",
+      "usedFor": "docs/design/monster-making.md \"Recorded movement\"",
+      "reinstall": "tools/monsters/recorded.py fetches what it needs"
+    },
+    {
       "name": "CMU motion capture: a front kick and a sword cut",
       "source": "mocap.cs.cmu.edu, subject 135 take 04 and subject 02 take 08",
       "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
@@ -704,6 +722,24 @@
       "reinstall": "already in Git; to make it again: tools/volcano/textures.py"
     },
     {
+      "name": "The blizzard's snow, packed from Poly Haven snow_02",
+      "source": "https://polyhaven.com/a/snow_02",
+      "licence": "CC0",
+      "version": "2026-12-30",
+      "installedTo": "assets/textures/snow_crust.png (in Git), packed by tools/blizzard/scan.py",
+      "usedFor": "docs/design/abilities.md, Blizzard: colour over its own mean, and height in the fourth channel",
+      "reinstall": "already in Git; to make it again: tools/blizzard/scan.py <folder>"
+    },
+    {
+      "name": "Bark and earth of the entangling roots, packed from Poly Haven chinese_cedar_bark and brown_mud_leaves_01",
+      "source": "https://polyhaven.com/a/chinese_cedar_bark, https://polyhaven.com/a/brown_mud_leaves_01",
+      "licence": "CC0",
+      "version": "2026-12-28",
+      "installedTo": "assets/textures/root_bark.png and root_soil.png (in Git, 5.4 MB), packed by tools/rootfx/textures.py",
+      "usedFor": "docs/design/abilities.md, Entangling roots: colour, and height in the fourth channel",
+      "reinstall": "already in Git; to make them again: tools/rootfx/textures.py <folder>"
+    },
+    {
       "name": "The volcano's rock, packed from Poly Haven rocks_ground_08, dark_rock and rock_ground and ambientCG Rock035",
       "source": "https://polyhaven.com/a/rocks_ground_08, https://polyhaven.com/a/dark_rock, https://polyhaven.com/a/rock_ground, https://ambientcg.com/a/Rock035",
       "licence": "CC0",
@@ -711,6 +747,16 @@
       "installedTo": "assets/textures/volcano_rock_0.png to _2.png (in Git, 9.9 MB), packed by tools/volcano/textures.py --rock",
       "usedFor": "docs/design/volcano.md: lava rock, obsidian and cinder",
       "reinstall": "already in Git; to make them again: tools/volcano/textures.py <folder> --rock"
+    },
+    {"name": "BodyParts3D, © The Database Center for Life Science (the bones and muscles of a person)", "source": "BodyParts3D 4.0, https://dbarchive.biosciencedbc.jp/en/bodyparts3d/, by way of the npm packages @somakine/bodyparts3d-musculoskeletal and @dagno/anatomy-model", "licence": "CC BY 4.0 (credit in the game's credits: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0; reworked)", "version": "4.0, 2026-12-27", "installedTo": "nowhere: reworked into the lich, the walking dead, the wraith's hands and what lies in the slimes", "usedFor": "docs/design/undead.md, docs/design/dungeon-monsters.md", "reinstall": "python3 tools/monsters/fetch_anatomy.py <folder>"},
+    {
+      "name": "NVIDIA Kimodo (tool; only the motion made with it is ours to use)",
+      "source": "github.com/nv-tlabs/kimodo; huggingface.co nvidia/Kimodo-SOMA-RP-v1.2, ubaada/kimodo-qwen3-0.6b-adapter, Qwen/Qwen3-Embedding-0.6B",
+      "licence": "code, adapter and Qwen Apache-2.0; model NVIDIA Open Model License (commercial use allowed, NVIDIA claims no ownership of what it makes)",
+      "version": "2026-12-25",
+      "installedTo": "cloud only; the motions in project files 0xse71/kimodo",
+      "usedFor": "docs/design/executions.md (trial of the long spear)",
+      "reinstall": "head of tools/executions/kimodo.py"
     }
   ]
 }

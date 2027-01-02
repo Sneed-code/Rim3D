@@ -39,10 +39,41 @@ struct FLiveGasBlast
 	float Speed = 46.0f;   // metres a second as it comes out
 };
 
+/**
+ * Fire that is driven, in place of a burst: breathed out of a mouth, or a ring that runs out over the ground from whoever stands in its
+ * middle (docs/design/abilities.md "Dragon's breath", "Blast wave"). Metres, seen from its place.
+ */
+struct FLiveGasFlame
+{
+	bool bRing = false;
+	FVector3f Mouth = FVector3f(0.0f, 0.0f, 1.5f);   // a ring: the foot it runs out from
+	FVector3f Way = FVector3f::ForwardVector;
+	float HalfWide = 0.07f;   // the mouth...
+	float WideAtEnd = 1.9f;   // ...and the cone at its reach
+	float Speed = 30.0f;      // metres a second as it comes out
+	float Seconds = 0.7f;     // a breath lasts
+	float Slows = 0.5f;       // a ring: the share of its speed it still has at its reach
+};
+
 /** Living black that stands over a spot until it is shut, in place of a burst (docs/design/abilities.md "Starless maw"). */
 struct FLiveGasInk
 {
 	float HeartUp = 0.5f;
+};
+
+/** Ink thrown out where a shadowbolt breaks, in place of a burst (docs/design/abilities.md "Shadowbolt"). Metres, seen from its place on the ground. */
+struct FLiveGasGloom
+{
+	float HeartUp = 1.2f;
+	FVector3f Way = FVector3f::ForwardVector;  // the way the bolt came
+};
+
+/** Cold that runs out over the ground as a ring, in a miasma's low box (docs/design/abilities.md "Frost nova"). */
+struct FLiveGasNova
+{
+	float Speed = 18.0f;   // metres a second its front runs, as the sim's does
+	float GroundLow = 0.0f;
+	float GroundSpan = 0.05f;
 };
 
 /** Heavy vapour that wells up out of a hole in the ground and lies about it until it is shut (docs/design/void-rift.md). */
@@ -82,6 +113,12 @@ public:
 	FLiveGasFire(const FLiveGasInk& Ink, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	/** The same for the miasma of a void rift, `ReachM` wide each way. It has one box, and lasts until Shut and a little over. */
 	FLiveGasFire(const FLiveGasMiasma& Miasma, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for where a shadowbolt breaks, whose ink goes `ReachM` far. It has one box from first to last. */
+	FLiveGasFire(const FLiveGasGloom& Gloom, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for a frost nova whose ring runs `ReachM` far. It has one low box, as a miasma, and the same two textures (MakeTargets, bLow). */
+	FLiveGasFire(const FLiveGasNova& Nova, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
+	/** The same for a breath or a ring of fire that goes `ReachM` far. It has one box from first to last. */
+	FLiveGasFire(const FLiveGasFlame& Flame, float ReachM, uint32 Seed, const FVector2f& Wind, const FVector3f& ToSun);
 	~FLiveGasFire();
 	UE_NONCOPYABLE(FLiveGasFire);
 
@@ -102,9 +139,15 @@ public:
 	void Shut();
 	bool IsInk() const { return bInk; }
 	bool IsMiasma() const { return bMiasma; }
+	bool IsGloom() const { return bGloom; }
+	bool IsNova() const { return bNova; }
+	/** Its box is a miasma's: wide, low, counted from the ground. */
+	bool IsLow() const { return bMiasma || bNova; }
+	const FLiveGasNova& GetNova() const { return Nova; }
+	const FVector3f& GetHeart() const { return Heart; }
 	/** How far open the hole is now, 0 to 1; and what its ground is, when it was dug or built on. */
 	void SetOpen(float Share) { Open = FMath::Clamp(Share, 0.0f, 1.0f); }
-	void SetGround(float InLow, float InSpan) { Miasma.GroundLow = InLow; Miasma.GroundSpan = InSpan; }
+	void SetGround(float InLow, float InSpan) { Miasma.GroundLow = Nova.GroundLow = InLow; Miasma.GroundSpan = Nova.GroundSpan = InSpan; }
 	const FLiveGasMiasma& GetMiasma() const { return Miasma; }
 	/** The hole's ragged edge is its own (RiftEdge). */
 	uint32 GetSeed() const { return Seed; }
@@ -112,8 +155,10 @@ public:
 	/** Seconds since it was shut; below 0: it stands open. */
 	float GetShutAge() const { return ShutAt < 0.0f ? -1.0f : Age - ShutAt; }
 	bool IsCold() const { return bCold; }
+	bool IsFlame() const { return bFlame; }
+	const FLiveGasFlame& GetFlame() const { return Flame; }
 	/** How many boxes it is worked out in, one after the other. */
-	int32 GetBoxes() const { return bCold || bInk || bMiasma ? 1 : LiveGasPlan::Stages; }
+	int32 GetBoxes() const { return bCold || bInk || bMiasma || bFlame || bGloom || bNova ? 1 : LiveGasPlan::Stages; }
 	const FLiveGasBlast& GetBlast() const { return Blast; }
 	/** The mouth moves with the hands; `bBlows` false: broken off, what is out goes on. */
 	void MoveMouth(const FVector3f& Mouth, bool bBlows);
@@ -144,6 +189,12 @@ private:
 	bool bCold = false;
 	bool bInk = false;
 	bool bMiasma = false;
+	bool bFlame = false;
+	bool bGloom = false;
+	bool bNova = false;
+	FLiveGasGloom Gloom;
+	FLiveGasNova Nova;
+	FLiveGasFlame Flame;
 	FLiveGasMiasma Miasma;
 	float Open = 0.0f;
 	float ShutAt = -1.0f;

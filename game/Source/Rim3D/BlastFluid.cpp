@@ -7,6 +7,7 @@
 #include "GameFireSubsystem.h"
 #include "LiveFireSubsystem.h"
 #include "SimSubsystem.h"
+#include "SlowTime.h"
 #include "SpellGasSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -158,8 +159,11 @@ void UBlastFxSubsystem::UpdateFluid(float DeltaTime)
 			FluidSims.RemoveAtSwap(I);
 			continue;
 		}
-		One.Age += DeltaTime;
+		// In stopped time a fresh blast swells for a moment and then hangs there.
+		const float FluidDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), One.Age, DeltaTime);
+		One.Age += FluidDelta;
 		Sim->SetPaused(DeltaTime <= 0.0f);
+		Sim->SetCustomTimeDilation(DeltaTime > 0.0f ? FluidDelta / DeltaTime : 1.0f);
 		if (One.Age > (One.Seconds > 0.0f ? One.Seconds : Seconds))
 		{
 			Sim->DestroyComponent();

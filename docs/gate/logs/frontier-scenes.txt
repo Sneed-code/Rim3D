@@ -1,0 +1,55 @@
+commit 7794fb78446841f75fa4f52f1fc6902340a892a1
+Sim halves against this pack's own library, 12-31.
+
+--- firstperson.cpp: every gun taken up, shot and reloaded
+Gun_AssaultRifle equipped 1 magazine 30, shot at step 0, reloads at step 1
+Gun_Autopistol equipped 1 magazine 15, shot at step 0, reloads at step 1
+Gun_PumpShotgun equipped 1 magazine 6, shot at step 0, reloads at step 1
+Gun_LMG equipped 1 magazine 60, shot at step 0, reloads at step 1
+Gun_Minigun equipped 1 magazine 250, shot at step 0, reloads at step 1
+Gun_GrenadeLauncher equipped 1 magazine 1, shot at step 0, reloads at step 0
+Gun_RecurveBow equipped 1 magazine 0, shot at step 41, reloads at step 41
+exit 0
+
+--- spells5.cpp: chain lightning, flight, landing, on three maps
+seed 42 targets 3 chain hurt 3 of 3
+ aloft 135 steps, went 23.9 m, 6.0 m up
+ down after 142 steps, thrown down 0
+seed 7 targets 3 chain hurt 3 of 3
+ aloft 135 steps, went 23.9 m, 6.0 m up
+ down after 142 steps, thrown down 0
+seed 3 targets 3 chain hurt 3 of 3
+ aloft 135 steps, went 19.1 m, 6.0 m up
+ down after 142 steps, thrown down 0
+exit 0
+
+--- temple.cpp: the way in and home, two worlds
+seed 42 tile 7198 size 208 deck 1 me 1 entered 1, 1.0 s
+ home: me 1, map gone or left 1
+seed 7 tile 7198 size 208 deck 1 me 1 entered 1, 1.3 s
+ home: me 1, map gone or left 1
+exit 0
+
+--- joinedwalk.cpp: to the train, aboard, over the tile's edge
+start 8.6 s joined size 1000
+lane k 317 way 1 0 tile 5522 at 967.0 184.5
+friend 1
+city 2329 map 1 trains 1 21.0 s
+ +0 standing 1 outward 1 speed 0.00 s 80.0
+train 1073742593 after 2696 steps, 22.8 s
+me there 1
+ now craft 1073742593 standing 1 outward 1 speed 0.00 s 80.0
+me 409.7 652.5 L0 door 408.2 654.6 dir -0.82 -0.57 standing 1 seat ok 1 by 1073742593
+on train 1
+near line after 1040 steps, neighbour 2328
+still riding here 0 (0 = crossed) 26.5 s
+exit 0
+
+--- railt.cpp: the station city and its train
+port 2212
+map 1
+rail 1 harbour 1 trains 1
+wait 1001 took 0.4 s
+city 2329 map 1 station 1
+20.4 s
+exit 0

@@ -182,11 +182,16 @@ void Rooms::rebuild() {
             const Region& r = regions.region(roomRegions_[head]);
             room.cellCount += r.cellCount;
             ++room.regionCount;
+            // Joined over stairs, a room is its lowest storey's, whichever of them was numbered first.
+            if (r.bounds.level < Map::kLevels && room.bounds.level < Map::kLevels) {
+                room.bounds.level = std::min(room.bounds.level, r.bounds.level);
+            }
             minX = std::min(minX, r.bounds.minX);
             minY = std::min(minY, r.bounds.minY);
             maxX = std::max(maxX, r.bounds.minX + r.bounds.sizeX - 1);
             maxY = std::max(maxY, r.bounds.minY + r.bounds.sizeY - 1);
-            if (r.anchor.y < room.anchor.y || (r.anchor.y == room.anchor.y && r.anchor.x < room.anchor.x)) {
+            if (r.anchor.y < room.anchor.y || (r.anchor.y == room.anchor.y && r.anchor.x < room.anchor.x) ||
+                (r.anchor.y == room.anchor.y && r.anchor.x == room.anchor.x && r.anchor.level < room.anchor.level)) {
                 room.anchor = r.anchor;
             }
             for (const RegionLink& link : r.links) {
@@ -240,11 +245,11 @@ void Rooms::rebuild() {
             room.openToAir = room.openToAir || !built;
         }
         if (room.bounds.level > 0) {
-            // An upper room that reaches the edge of its floor is open to the air.
+            // An upper room that reaches the edge of its floor is open to the air, unless a wall stands on the wall below there.
             for (const CellPos& c : cellsOf(room)) {
                 for (const auto& n : kRoomsNeighbours) {
                     const CellPos side{c.x + n[0], c.y + n[1], c.level};
-                    if ((n[0] == 0 || n[1] == 0) && map_.inBounds(side) && map_.terrain(side) == Terrain::Air && !map_.stairwell(side)) {
+                    if ((n[0] == 0 || n[1] == 0) && map_.inBounds(side) && map_.terrain(side) == Terrain::Air && !map_.stairwell(side) && !roofHolderAt(side)) {
                         room.openToAir = true;
                     }
                 }
@@ -635,6 +640,21 @@ void Rooms::roof() {
                 const int ny = c.y + n[1];
                 if (map_.inBounds(CellPos{nx, ny, c.level}) && map_.passage(CellPos{nx, ny, c.level}) != Passage::Open) {
                     mark(nx, ny, c.level);
+                    // All of a big thing: the far cell of one that fills a corner touches no free cell.
+                    const Entity stands = map_.buildingAt(CellPos{nx, ny, c.level});
+                    const Footprint* print = stands != kNoEntity && !roofHolderAt(CellPos{nx, ny, c.level}) ? things_.registry().try_get<Footprint>(stands) : nullptr;
+                    if (print == nullptr) {
+                        continue;
+                    }
+                    const CellRect all = print->rect();
+                    for (int py = all.minY; py < all.minY + all.sizeY; ++py) {
+                        for (int px = all.minX; px < all.minX + all.sizeX; ++px) {
+                            const CellPos under{px, py, c.level};
+                            if (map_.inBounds(under) && map_.passage(under) != Passage::Open && !map_.floorAbove(under) && (!instant || roofSupported(under))) {
+                                mark(px, py, c.level);
+                            }
+                        }
+                    }
                 }
             }
         }

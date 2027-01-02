@@ -111,18 +111,27 @@ Def& Def::operator=(Def&&) noexcept = default;
 
 bool Def::has(const char* path) const { return data_ && defsFindPath(data_->json, path) != nullptr; }
 
+namespace {
+std::set<std::string>* defsWatch = nullptr;
+}
+
+void Def::watch(std::set<std::string>* log) { defsWatch = log; }
+
 double Def::number(const char* path, double fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path);
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     return (j != nullptr && j->is_number()) ? j->get<double>() : fallback;
 }
 
 int64_t Def::integer(const char* path, int64_t fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path);
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     if (j == nullptr || !j->is_number()) return fallback;
     return j->is_number_integer() ? j->get<int64_t>() : static_cast<int64_t>(std::llround(j->get<double>()));
 }
 
 bool Def::flag(const char* path, bool fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path);
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     return (j != nullptr && j->is_boolean()) ? j->get<bool>() : fallback;
 }
@@ -154,6 +163,7 @@ std::string Def::textAt(const char* path, size_t i, const std::string& fallback)
 }
 
 double Def::numberAt(const char* path, size_t i, double fallback) const {
+    if (defsWatch != nullptr) defsWatch->insert(kind_ + "/" + defName_ + "/" + path + "." + std::to_string(i));
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
     if (j == nullptr || !j->is_array() || i >= j->size()) return fallback;
     const Json& e = (*j)[i];
@@ -166,6 +176,57 @@ std::string Def::json(const char* path) const {
     }
     const Json* j = *path == '\0' ? &data_->json : defsFindPath(data_->json, path);
     return j != nullptr ? j->dump() : std::string();
+}
+
+namespace {
+
+void defsNumbers(const Json& j, const std::string& at, std::vector<std::pair<std::string, double>>& out) {
+    if (j.is_number()) {
+        out.emplace_back(at, j.get<double>());
+    } else if (j.is_boolean() && at.size() > 6 && at.compare(at.size() - 6, 6, ".value") == 0) {
+        out.emplace_back(at, j.get<bool>() ? 1.0 : 0.0);  // an on/off entry of a rules def ({value, name, note})
+    } else if (j.is_object()) {
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            defsNumbers(it.value(), at.empty() ? it.key() : at + "." + it.key(), out);
+        }
+    } else if (j.is_array()) {
+        for (size_t i = 0; i < j.size(); ++i) {
+            defsNumbers(j[i], at + "." + std::to_string(i), out);
+        }
+    }
+}
+
+}  // namespace
+
+std::vector<std::pair<std::string, double>> Def::numbers() const {
+    std::vector<std::pair<std::string, double>> out;
+    if (data_) {
+        defsNumbers(data_->json, std::string(), out);
+    }
+    return out;
+}
+
+Def Def::with(const std::vector<std::pair<std::string, double>>& numbers) const {
+    Def out;
+    out.id_ = id_;
+    out.kind_ = kind_;
+    out.defName_ = defName_;
+    out.label_ = label_;
+    out.parents_ = parents_;
+    if (data_) {
+        out.data_ = std::make_unique<Data>(*data_);
+        for (const auto& [path, value] : numbers) {
+            const Json* found = defsFindPath(out.data_->json, path.c_str());
+            if (found != nullptr && found->is_number()) {
+                *const_cast<Json*>(found) = value;  // the copy just made here
+            } else if (found != nullptr && found->is_boolean()) {
+                *const_cast<Json*>(found) = value > 0.5;
+            } else if (found == nullptr && path.find('.') == std::string::npos && out.data_->json.is_object()) {
+                out.data_->json[path] = value;
+            }
+        }
+    }
+    return out;
 }
 
 namespace {
@@ -269,10 +330,22 @@ void DefDatabase::defsAddPlastic(DefDatabase& out) {
             continue;
         }
         const double fixed = rules->number(("fixed." + def.defName_).c_str(), 0.0);
-        const std::string needs = def.text("researchPrerequisite");
-        const Def* project = needs.empty() ? nullptr : out.find("Research", needs);
-        const std::string level = project != nullptr ? project->text("techLevel") : def.text("techLevel");
-        if (fixed <= 0.0 && (!in(levels, level) || in(early, needs))) {
+        // One project or a list of them: any of them that is late enough brings the plastic in.
+        std::vector<std::string> needs;
+        for (size_t i = 0, n = def.count("researchPrerequisite"); i < n; ++i) {
+            needs.push_back(def.textAt("researchPrerequisite", i));
+        }
+        if (needs.empty() && !def.text("researchPrerequisite").empty()) {
+            needs.push_back(def.text("researchPrerequisite"));
+        }
+        bool late = false;
+        bool known = false;
+        for (const std::string& need : needs) {
+            const Def* project = out.find("Research", need);
+            known = known || project != nullptr;
+            late = late || (project != nullptr && in(levels, project->text("techLevel")) && !in(early, need));
+        }
+        if (fixed <= 0.0 && !(known ? late : in(levels, def.text("techLevel")))) {
             continue;
         }
         Json& json = def.data_->json;

@@ -1,6 +1,7 @@
 // Parkour's later moves (docs/design/parkour.md "More moves", sneed 2026-11-29): wall runs, running up a wall,
 // slides, skids, hanging from an edge (shimmy, pull up, climb down, let go).
 
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Parkour.h"
 
 #include "ColonySim/BodyMotion.h"
@@ -228,7 +229,7 @@ bool ParkourSystem::slide(Entity pawn, std::string& error) {
         error = "no such pawn";
         return false;
     }
-    if (reg.any_of<Traverse, Hang, Perch, KnockedDown, Stunned>(pawn) || health_.incapacitated(pawn)) {
+    if (reg.any_of<Traverse, Hang, Perch, KnockedDown, Stunned, FeetHeld>(pawn) || health_.incapacitated(pawn)) {
         error = "that pawn can't slide now";
         return false;
     }

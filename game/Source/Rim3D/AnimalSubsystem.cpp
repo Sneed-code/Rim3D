@@ -3,6 +3,8 @@
 #include "Animation/AnimSequence.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Dom/JsonObject.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 #include "ReferenceSkeleton.h"
 #include "Engine/World.h"
@@ -228,6 +230,7 @@ void USimAnimalSubsystem::LoadArtTable()
 						Ride.LampColour = FLinearColor((*Colour)[0]->AsNumber(), (*Colour)[1]->AsNumber(), (*Colour)[2]->AsNumber());
 						(*Lamp)->TryGetNumberField(TEXT("candela"), Ride.LampCandela);
 						(*Lamp)->TryGetNumberField(TEXT("reachM"), Ride.LampReachM);
+						(*Lamp)->TryGetBoolField(TEXT("steady"), Ride.bLampSteady);
 					}
 				}
 				ImportRides.Add(ModelName, Ride);
@@ -277,7 +280,14 @@ void USimAnimalSubsystem::LoadArtTable()
 			if (const TSharedPtr<FJsonObject>* Gaze = nullptr; Entry->TryGetObjectField(TEXT("gaze"), Gaze))
 			{
 				TArray<FName>& Eyes = ImportGazes.Add(ModelName);
-				Eyes.Add(FName(*(*Gaze)->GetStringField(TEXT("great"))));
+				FString Great;
+				(*Gaze)->TryGetStringField(TEXT("great"), Great);  // a lich has none: its rays come out of its hands
+				Eyes.Add(FName(*Great));
+				bool bHands = false;
+				if ((*Gaze)->TryGetBoolField(TEXT("hands"), bHands) && bHands)
+				{
+					ImportGazeHands.Add(ModelName);
+				}
 				for (const TSharedPtr<FJsonValue>& One : (*Gaze)->GetArrayField(TEXT("eyes")))
 				{
 					Eyes.Add(FName(*One->AsString()));
@@ -303,6 +313,50 @@ void USimAnimalSubsystem::LoadArtTable()
 					Place.FreeM = static_cast<float>(PlaceJson->GetNumberField(TEXT("free")));
 					PlaceJson->TryGetNumberField(TEXT("with"), Place.With);
 				}
+			}
+			if (const TSharedPtr<FJsonObject>* LiveJson = nullptr; Entry->TryGetObjectField(TEXT("live"), LiveJson))
+			{
+				FSimAnimalModel& Alive = ImportLives.Add(ModelName);
+				const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+				if ((*LiveJson)->TryGetArrayField(TEXT("burns"), Listed))
+				{
+					for (const TSharedPtr<FJsonValue>& FlameValue : *Listed)
+					{
+						const TSharedPtr<FJsonObject> FlameJson = FlameValue->AsObject();
+						FSimLiveFlame& Flame = Alive.LiveFlames.AddDefaulted_GetRef();
+						Flame.Bone = FName(*FlameJson->GetStringField(TEXT("bone")));
+						FString To;
+						if (FlameJson->TryGetStringField(TEXT("to"), To))
+						{
+							Flame.To = FName(*To);
+						}
+						Flame.FatCm = 100.0f * static_cast<float>(FlameJson->GetNumberField(TEXT("fat")));
+					}
+				}
+				if ((*LiveJson)->TryGetArrayField(TEXT("arcs"), Listed))
+				{
+					for (const TSharedPtr<FJsonValue>& BoneValue : *Listed)
+					{
+						Alive.LiveArcs.Add(FName(*BoneValue->AsString()));
+					}
+					Alive.LiveArcsASecond = static_cast<float>((*LiveJson)->GetNumberField(TEXT("arcsASecond")));
+				}
+			}
+			if (const TSharedPtr<FJsonObject>* MarksJson = nullptr; Entry->TryGetObjectField(TEXT("marks"), MarksJson))
+			{
+				ImportMarkSheets.Add(ModelName, FName(*(*MarksJson)->GetStringField(TEXT("sheet"))));
+				FSimMarks& Marked = ImportMarks.Add(ModelName);
+				const auto Four = [](const TArray<TSharedPtr<FJsonValue>>& From)
+				{
+					return From.Num() == 4 ? FLinearColor(static_cast<float>(From[0]->AsNumber()), static_cast<float>(From[1]->AsNumber()), static_cast<float>(From[2]->AsNumber()), static_cast<float>(From[3]->AsNumber())) : FLinearColor::White;
+				};
+				const TArray<TSharedPtr<FJsonValue>>& Kinds = (*MarksJson)->GetArrayField(TEXT("colours"));
+				for (int32 K = 0; K < FMath::Min(4, Kinds.Num()); ++K)
+				{
+					Marked.Colours[K] = Four(Kinds[K]->AsArray());
+				}
+				Marked.Deep = Four((*MarksJson)->GetArrayField(TEXT("deep")));
+				Marked.Rough = Four((*MarksJson)->GetArrayField(TEXT("rough")));
 			}
 			if (const TSharedPtr<FJsonObject>* ClipRoles = nullptr; Entry->TryGetObjectField(TEXT("clips"), ClipRoles))
 			{
@@ -381,6 +435,44 @@ void USimAnimalSubsystem::LoadArtTable()
 			for (const TSharedPtr<FJsonValue>& One : *More)
 			{
 				Item.Variants.Add(FName(*One->AsString()));
+			}
+		}
+		if (const TSharedPtr<FJsonObject>* VaryJson = nullptr; Entry->TryGetObjectField(TEXT("vary"), VaryJson))
+		{
+			const auto Range = [](const TArray<TSharedPtr<FJsonValue>>& Two)
+			{
+				return Two.Num() == 2 ? FVector2D(Two[0]->AsNumber(), Two[1]->AsNumber()) : FVector2D(1.0, 1.0);
+			};
+			const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+			if ((*VaryJson)->TryGetArrayField(TEXT("size"), Listed))
+			{
+				Item.Vary.Size = Range(*Listed);
+			}
+			if ((*VaryJson)->TryGetArrayField(TEXT("glow"), Listed))
+			{
+				Item.Vary.Glow = Range(*Listed);
+			}
+			if (const TSharedPtr<FJsonObject>* BuildJson = nullptr; (*VaryJson)->TryGetObjectField(TEXT("build"), BuildJson))
+			{
+				for (const auto& Part : (*BuildJson)->Values)
+				{
+					Item.Vary.Build.Emplace(FString(Part.Key), Range(Part.Value->AsArray()));
+				}
+			}
+			if ((*VaryJson)->TryGetArrayField(TEXT("tint"), Listed))
+			{
+				for (const TSharedPtr<FJsonValue>& TintJson : *Listed)
+				{
+					const TArray<TSharedPtr<FJsonValue>>& Rgb = TintJson->AsArray();
+					Item.Vary.Tints.Add(Rgb.Num() == 3 ? FLinearColor(static_cast<float>(Rgb[0]->AsNumber()), static_cast<float>(Rgb[1]->AsNumber()), static_cast<float>(Rgb[2]->AsNumber())) : FLinearColor::White);
+				}
+			}
+			if ((*VaryJson)->TryGetArrayField(TEXT("marks"), Listed))
+			{
+				for (const TSharedPtr<FJsonValue>& MarkJson : *Listed)
+				{
+					Item.Vary.Marks.Add(Range(MarkJson->AsArray()));
+				}
 			}
 		}
 		Art.Add(FName(*Entry->GetStringField(TEXT("def"))), Item);
@@ -624,16 +716,41 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.LampColour = Ride->LampColour;
 			Model.LampCandela = Ride->LampCandela;
 			Model.LampReachM = Ride->LampReachM;
+			Model.bLampSteady = Ride->bLampSteady;
 		}
 		if (const TArray<FName>* Eyes = ImportGazes.Find(ModelName))
 		{
 			Model.GazeGreat = (*Eyes)[0];
 			Model.GazeEyes = TArray<FName>(Eyes->GetData() + 1, Eyes->Num() - 1);
+			Model.bGazeHands = ImportGazeHands.Contains(ModelName);
 		}
 		if (const FSimAnimalModel* Wet = ImportDrools.Find(ModelName))
 		{
 			Model.Drool = Wet->Drool;
 			Model.DroolRest = Wet->DroolRest;
+		}
+		if (const FSimAnimalModel* Alive = ImportLives.Find(ModelName))
+		{
+			Model.LiveFlames = Alive->LiveFlames;
+			Model.LiveArcs = Alive->LiveArcs;
+			Model.LiveArcsASecond = Alive->LiveArcsASecond;
+		}
+		if (const FSimMarks* Marked = ImportMarks.Find(ModelName))
+		{
+			// Without its sheet (the art step monster-marks has not run) it only goes without marks.
+			Model.Marks = *Marked;
+			const FString Sheet = FString::Printf(TEXT("T_%s_Marks"), *ImportMarkSheets.FindRef(ModelName).ToString());
+			Model.Marks.Sheet = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Marks/%s.%s"), *Sheet, *Sheet), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			Model.Marks.Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Marks/M_BodyMarks.M_BodyMarks"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Model.Marks.Sheet && Model.Marks.Material)
+			{
+				KeepAlive.Add(Model.Marks.Sheet);
+				KeepAlive.Add(Model.Marks.Material);
+			}
+			else
+			{
+				UE_LOG(LogSimAnimals, Display, TEXT("%s: no sheet of marks yet (art step monster-marks)"), *Name);
+			}
 		}
 		if (ImportPacks.Contains(ModelName))
 		{
@@ -892,7 +1009,8 @@ void USimAnimalSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
 			FVector Location;
 			Bridge->GetBlendedLocation(View.id, Location);
 			ASimAnimalActor* Animal = GetWorld()->SpawnActor<ASimAnimalActor>(Location, FRotator::ZeroRotator, Params);
-			Animal->Setup(*Model, Looks.Scale, View.id);
+			Animal->Setup(*Model, Looks.Scale * Looks.Vary.SizeOf(Key), View.id);
+			Animal->SetVary(Looks.Vary, Key);
 			Existing = &Animals.Add(Key, Animal);
 		}
 		Seen.Add(Key);

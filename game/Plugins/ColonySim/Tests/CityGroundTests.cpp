@@ -1,5 +1,6 @@
 // The big city as ground one can walk on (docs/design/city-district-rules.md "On a tile's map", CityGround.h).
 #include "ColonySim/CityGround.h"
+#include "ColonySim/CityLife.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -210,7 +211,8 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     const Visit* people = cityPeople(*map);
     CITY_NEED(people != nullptr);
     CHECK(people->phase == VisitPhase::Staying);
-    CHECK(people->members.size() == 60);
+    const size_t everybody = 60 + static_cast<size_t>(map->cityLife().rules().workers);  // in the streets, and in the open rooms
+    CHECK(people->members.size() == everybody);
 
     // The slave market is open: ten people in their stalls, a dealer who sells them to the colony on this map.
     const uint32_t market = map->trade().marketVisit();
@@ -246,7 +248,7 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     MESSAGE("3600 steps in " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() << " ms, worst " << worst << " ms");
     people = cityPeople(*map);
     CITY_NEED(people != nullptr);
-    CHECK(people->members.size() == 60);
+    CHECK(people->members.size() == everybody);
     int moved = 0;
     int inside = 0;
     for (const Entity m : people->members) {
@@ -254,7 +256,7 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
         moved += c.x != before[m].x || c.y != before[m].y ? 1 : 0;
         inside += map->map().walkable(c) ? 0 : 1;
     }
-    MESSAGE(moved << " of 60 are somewhere else, " << inside << " inside a wall");
+    MESSAGE(moved << " of the town are somewhere else, " << inside << " inside a wall");
     CHECK(moved > 40);
     CHECK(inside == 0);
 

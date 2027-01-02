@@ -12,6 +12,7 @@
 
 #include "ColonySim/BodyLife.h"
 #include "KinArt.h"
+#include "KinHead.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnFaceMocap.h"
 #include "MakeHumanArt.h"

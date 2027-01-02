@@ -1,6 +1,6 @@
 [
   {
-    "defName": "ResonanceRules",
+    "defName": "ResonanceRules", "label": "psychic powers",
     "source": "RimWorld wiki (Psylink, Neural heat)",
     "maxLevel": 6,
     "strainLimitBase": 2,

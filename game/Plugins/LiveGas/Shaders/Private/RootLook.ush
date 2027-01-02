@@ -1,0 +1,103 @@
+#pragma once
+
+// Roots that burst out of the ground and wind round somebody (docs/design/abilities.md "Entangling roots"), and the earth they throw up:
+// one text for the game (M_Root, M_RootSoil) and for the preview (tools/rootfx/look.py). Metres.
+//
+// RT_SCAN(map, uv, dx, dy): assets/textures/root_bark.png and root_soil.png, free Poly Haven scans (chinese_cedar_bark, brown_mud_leaves_01): the
+// colour as it is stored (sRGB), and the height.
+
+#ifndef RT_ARGS
+#define RT_ARGS Texture2D RtBark, SamplerState RtBarkSampler, Texture2D RtSoil, SamplerState RtSoilSampler,
+#define RT_PASS RtBark, RtBarkSampler, RtSoil, RtSoilSampler,
+#define RT_SCAN(map, uv, dx, dy) map.SampleGrad(map##Sampler, uv, dx, dy)
+#endif
+
+struct RtLook
+{
+	float3 Hue;
+	float Height;  // metres, for the bump
+	float Rough;
+	float Hollow;  // 0..1: how much of the sky a furrow doesn't see
+};
+
+float3 RtLinear(float3 c)
+{
+	return c * (c * (c * 0.305306011 + float3(0.682171111, 0.682171111, 0.682171111)) + float3(0.012522878, 0.012522878, 0.012522878));
+}
+
+float RtHash(float3 p)
+{
+	float3 q = frac(p * 0.1031);
+	q = q + dot(q, float3(q.z, q.y, q.x) + float3(31.32, 31.32, 31.32));
+	return frac((q.x + q.y) * q.z);
+}
+
+float RtNoise(float3 p)
+{
+	float3 i = floor(p);
+	float3 f = frac(p);
+	f = f * f * (float3(3.0, 3.0, 3.0) - 2.0 * f);
+	float a = lerp(lerp(RtHash(i), RtHash(i + float3(1, 0, 0)), f.x), lerp(RtHash(i + float3(0, 1, 0)), RtHash(i + float3(1, 1, 0)), f.x), f.y);
+	float b = lerp(lerp(RtHash(i + float3(0, 0, 1)), RtHash(i + float3(1, 0, 1)), f.x), lerp(RtHash(i + float3(0, 1, 1)), RtHash(i + float3(1, 1, 1)), f.x), f.y);
+	return lerp(a, b, f.z);
+}
+
+// Earth laid on from three sides. P where, N which way the surface looks, in a space that stays with it.
+float4 RtEarth(RT_ARGS float3 P, float3 N, float3 DX, float3 DY, float Tile)
+{
+	float3 side = float3(pow(abs(N.x), 4.0), pow(abs(N.y), 4.0), pow(abs(N.z), 4.0));
+	side = side / (side.x + side.y + side.z + 0.0001);
+	float k = 1.0 / Tile;
+	float4 x = RT_SCAN(RtSoil, float2(P.y, P.z) * k, float2(DX.y, DX.z) * k, float2(DY.y, DY.z) * k);
+	float4 y = RT_SCAN(RtSoil, float2(P.x, P.z) * k, float2(DX.x, DX.z) * k, float2(DY.x, DY.z) * k);
+	float4 z = RT_SCAN(RtSoil, float2(P.x, P.y) * k, float2(DX.x, DX.y) * k, float2(DY.x, DY.y) * k);
+	return x * side.x + y * side.y + z * side.z;
+}
+
+// Uv: metres round the root and along it. Young: 1 at a tip, pale and smooth. Earth: 1 where it has just come out of the ground. Dry: 1 when it has let go.
+RtLook RootBark(RT_ARGS float2 Uv, float2 UvX, float2 UvY, float3 P, float3 N, float3 DX, float3 DY, float Young, float Earth, float Dry)
+{
+	RtLook o;
+	float k = 1.0 / 0.34;
+	float4 bark = RT_SCAN(RtBark, Uv * k, UvX * k, UvY * k);
+	// The same bark four times finer, so that it holds up from a hand's breadth.
+	float4 fine = RT_SCAN(RtBark, Uv * (k * 4.3) + float2(0.37, 0.61), UvX * (k * 4.3), UvY * (k * 4.3));
+	float broad = RtNoise(P * 6.0);
+	float3 old = RtLinear(float3(bark.x, bark.y, bark.z)) * (1.05 + 0.55 * broad) * (0.62 + 0.76 * fine.w);
+	// A tip has little bark yet: the pale wood shows through, yellower.
+	float grey = dot(old, float3(0.30, 0.59, 0.11));
+	float3 tip = lerp(old, float3(1.12, 1.0, 0.70) * grey, 0.55) * 2.3 + float3(0.030, 0.024, 0.012);
+	float3 hue = lerp(old, tip, saturate(Young));
+	float height = (bark.w * 0.0052 + fine.w * 0.0011) * (1.0 - 0.72 * saturate(Young));
+	float rough = lerp(0.93, 0.70, 0.55 * bark.w) - 0.12 * saturate(Young);
+	float hollow = saturate((0.42 - bark.w) * 1.7) * (1.0 - 0.6 * saturate(Young));
+	// Soil in every furrow first, and on the ridges only right over the ground.
+	float4 soil = RtEarth(RT_PASS P, N, DX, DY, 0.42);
+	float on = smoothstep(0.42, 0.62, Earth * 0.95 + 0.30 * (RtNoise(P * 31.0) - 0.5) + 0.34 * (0.5 - bark.w) + 0.16 * (broad - 0.5));
+	hue = lerp(hue, RtLinear(float3(soil.x, soil.y, soil.z)) * 0.85, on);
+	height = lerp(height, height * 0.35 + soil.w * 0.0045 + 0.002, on);
+	rough = lerp(rough, 0.96, on);
+	// Dried out: grey, and cracked along the grain.
+	float d = saturate(Dry);
+	float dull = dot(hue, float3(0.30, 0.59, 0.11));
+	hue = lerp(hue, lerp(hue, float3(1.05, 1.0, 0.92) * dull * 1.15, 0.75), d);
+	height = height * (1.0 + 0.5 * d);
+	o.Hue = hue * (1.0 - 0.40 * hollow);
+	o.Height = height;
+	o.Rough = saturate(rough + 0.05 * d);
+	o.Hollow = hollow;
+	return o;
+}
+
+// A clod: P in metres in its own space, so that nothing swims over it as it flies.
+RtLook RootSoil(RT_ARGS float3 P, float3 N, float3 DX, float3 DY)
+{
+	RtLook o;
+	float4 a = RtEarth(RT_PASS P, N, DX, DY, 0.46);
+	float4 b = RtEarth(RT_PASS P + float3(0.31, 0.77, 0.13), N, DX, DY, 0.13);
+	o.Hue = RtLinear(float3(a.x, a.y, a.z)) * (0.55 + 0.75 * b.w) * (0.75 + 0.5 * RtNoise(P * 23.0));
+	o.Height = a.w * 0.0060 + b.w * 0.0020;
+	o.Rough = 0.95;
+	o.Hollow = saturate((0.45 - a.w) * 1.6);
+	return o;
+}

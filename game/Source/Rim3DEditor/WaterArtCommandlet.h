@@ -15,7 +15,8 @@
  * maps advected along each vertex's flow (UV 1, metres per second) with a two-phase flow-map blend so nothing
  * stretches, slow wind ripples on still water; foam at the shore from the water's depth (UV 2) and where the flow is
  * fast; refraction on, reflections from Lumen. The normal map is the terrain's copy of the Megascans swamp water
- * normal (run the TerrainMaterials commandlet first), or the engine's flat normal.
+ * normal (run the TerrainMaterials commandlet first), or the engine's flat normal. The light ripples on the bed are
+ * T_Caustics (CausticBake.h; water.md "Caustics").
  */
 UCLASS()
 class UWaterArtCommandlet : public UCommandlet

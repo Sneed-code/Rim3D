@@ -30,7 +30,8 @@ namespace RaceMaterials
 		UMaterialExpression* On = KinMaterials::Setting(Material, TEXT("RaceOn"), 0.0f, -1400, 7600);
 		UMaterialExpression* Sheet = KinMaterials::Sheet(Material, TEXT("RaceSheet"), -1400, 7700);
 		UMaterialExpression* UV = Make<UMaterialExpressionTextureCoordinate>(Material, -1400, 7800);
-		UMaterialExpression* Feel = KinMaterials::Tone(Material, TEXT("RaceFeel"), -1400, 7900);  // relief, roughness
+		UMaterialExpression* Feel = KinMaterials::Tone(Material, TEXT("RaceFeel"), -1400, 7900);  // relief, roughness, a relief of its own
+		UMaterialExpression* Relief = KinMaterials::Sheet(Material, TEXT("RaceRelief"), -1400, 8400);
 		auto* Masks = Custom(Material, TEXT("RaceMasks"), TEXT(
 			"if (On < 0.5) return float4(0.0, 0.0, 0.0, 0.5);\n"
 			"return Sheet.SampleGrad(View.MaterialTextureBilinearClampedSampler, UV, ddx(UV), ddy(UV));"),
@@ -66,12 +67,18 @@ namespace RaceMaterials
 			// The height as a slope across the screen, in the skin's own tangents (as KinSkinNormal), gone when a fold is smaller than a pixel.
 			Connect(Custom(Material, TEXT("RaceSkinNormal"), TEXT(
 				"if (On < 0.5) return Skin;\n"
+				"if (Feel.z > 0.5)\n"  // a painted hide: its folds are a normal map, green down
+				"{\n"
+				"	float2 r = Relief.SampleGrad(View.MaterialTextureBilinearClampedSampler, UV, ddx(UV), ddy(UV)).xy * 2.0 - 1.0;\n"
+				"	r *= Feel.x / sqrt(max(1.0 - dot(r, r), 0.05));\n"
+				"	return normalize(float3(Skin.xy + clamp(r, -1.6, 1.6), Skin.z));\n"
+				"}\n"
 				"float3 px = ddx(P); float3 py = ddy(P); float h = M.a * 0.42 * Feel.x; float hx = ddx(h); float hy = ddy(h);\n"
 				"float3 n = normalize(N); float3 rx = cross(py, n); float3 ry = cross(n, px); float det = dot(px, rx);\n"
 				"float3 slope = sign(det) * (hx * rx + hy * ry) / max(abs(det), 1e-6);\n"
 				"float3 t = mul(Parameters.TangentToWorld, -slope) * saturate(1.0 - 1.5 * max(length(px), length(py)));\n"
 				"return normalize(float3(Skin.xy + clamp(t.xy, -1.2, 1.2), Skin.z));"),
-				CMOT_Float3, -500, 8000, {Normal, {TEXT("On"), On}, {TEXT("M"), Masks}, {TEXT("Feel"), Feel}, {TEXT("P"), World},
+				CMOT_Float3, -500, 8000, {Normal, {TEXT("On"), On}, {TEXT("M"), Masks}, {TEXT("Feel"), Feel}, {TEXT("UV"), UV}, {TEXT("Relief"), Relief}, {TEXT("P"), World},
 					{TEXT("N"), Make<UMaterialExpressionVertexNormalWS>(Material, -900, 8100)}}), MP_Normal);
 		}
 		return true;

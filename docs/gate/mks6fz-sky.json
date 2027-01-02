@@ -1,12 +1,37 @@
 {
- "both-sides": {
-  "digest": "968beec036",
-  "answer": "Read 12-26 by thread 90pglz against both parents: all 58 functions on the Unreal side whole, and every added or taken line of the simulation's merged functions (Raids, Combat, Movement, Flight, Lights, Cover, Parkour, Map, Narrator, Aircraft, Sim). Append-only lists (Save, Replay, snapshot, hash) checked by count and by the online save tests. Two faults of joining found and fixed in this patch: craft used for work with an empty tank (WorkFlights::free), and Page Up from the insect lair (OverseerPawn StepLevel).",
-  "proof": "commit:003f776f1"
- },
- "lost-lines": {
-  "digest": "b18c44284c",
-  "answer": "All 693 lines looked at 12-26 by thread 90pglz: older forms of lines that now carry both sides' change (rideLift became liftOf with the level, readPawnKind takes the faction, thing marks end at DestroyNest, raid ways list in describe(), art steps' inputs and after lists as unions checked by set). Values in data compared with jsonmerge.py: 4 differ, all replaced on purpose (sound cues, newer district parts, wider DevTravel paths). One stale text fixed: settings.world's generator goes to 4.",
-  "proof": "commit:003f776f1"
- }
+  "both-sides": {
+    "digest": "39db897238",
+    "answer": "Read 12-26 by thread 90pglz against both parents: all 58 functions on the Unreal side whole, and every added or taken line of the simulation's merged functions (Raids, Combat, Movement, Flight, Lights, Cover, Parkour, Map, Narrator, Aircraft, Sim). Append-only lists (Save, Replay, snapshot, hash) checked by count and by the online save tests. Two faults of joining found and fixed in this patch: craft used for work with an empty tank (WorkFlights::free), and Page Up from the insect lair (OverseerPawn StepLevel). Compared with that list again on 2026-12-30, after bodies (PR 739) merged: one function is new on it, SimSaveAccess::makeEmpty, read whole: it takes the saved settings and builds the map with them, both sides' settings are there. In FMakeHumanAnimProxy::PreUpdate the rule for hands that stay put was read again when the glider's bar was added to it.",
+    "proof": "commit:003f776f1"
+  },
+  "lost-lines": {
+    "digest": "b1f1ca2a5d",
+    "answer": "All 693 lines looked at 12-26 by thread 90pglz: older forms of lines that now carry both sides' change (rideLift became liftOf with the level, readPawnKind takes the faction, thing marks end at DestroyNest, raid ways list in describe(), art steps' inputs and after lists as unions checked by set). Values in data compared with jsonmerge.py: 4 differ, all replaced on purpose (sound cues, newer district parts, wider DevTravel paths). One stale text fixed: settings.world's generator goes to 4. Compared with that list again on 2026-12-30: eight lines are new on it. The rotary cannon's and the tech shotgun's older holds gave way to those of PR 737; the feral harpies' row holds the same values in another order; Replay's 'generator 0 to 3' is the older text of 0 to 4; the lair hide's line in known_fixes gained its \"if\"; 'carry' has the newer date.",
+    "proof": "commit:003f776f1"
+  },
+  "old-rule": {
+    "digest": "40e06e1e1d",
+    "answer": "No test expects one of the changed numbers. Paratroopers come only in an assault with no edge and no way given; every named test gives one. The insects' body data only decide how they stand and are hit, comesWhenCalled and the flyer's seats are asked by no test. Reasons one by one in the log.",
+    "proof": "log:docs/gate/logs/sky-tests.txt"
+  },
+  "scene": {
+    "digest": "e9ff7aa096",
+    "answer": "gliders and skyrocks are the only ones. Both were played in the cloud on this data and both passed on the PC in the trial. The hut of skyrocks_tops was played again on 12-30 with the walls the test orders: it stands after one step, on ground made level.",
+    "proof": "log:docs/gate/logs/sky-tests.txt"
+  },
+  "art-run": {
+    "digest": "854d294554",
+    "answer": "All 32 due steps ran on the PC with the real files after the pack's own code was built, 0 failed, nothing due afterwards. Seven of them ran there for the first time, among them the insects' shells and the cave and lair kits.",
+    "proof": "log:docs/gate/logs/sky-art.txt"
+  },
+  "compiled": {
+    "digest": "cdfce08ed2",
+    "answer": "The whole game built in the trial's copy on the PC, 0 errors, on commit d3f949447; since then only docs and tools/smoke_passes.json changed, so it is exactly this code. All twelve tests of the trial have a pass.",
+    "proof": "log:docs/gate/logs/sky-compiled.txt"
+  },
+  "files-there": {
+    "digest": "0bd32a6d67",
+    "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists (commit d3f949447): every file that is not in Git is there with the right size, 0 missing, and all art steps found what they read.",
+    "proof": "log:docs/gate/logs/sky-files.txt"
+  }
 }

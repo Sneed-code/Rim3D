@@ -518,7 +518,8 @@ bool Construction::waitingForSupport(Entity site) const {
     }
     const DefId def = reg.get<Thing>(site).def;
     if (stackedWall(def, s->origin)) {
-        return !finishedWallAt(CellPos{s->origin.x, s->origin.y, s->origin.level - 1});  // bottom up, a storey at a time
+        // Bottom up, a storey at a time; over a door too.
+        return !finishedWallAt(CellPos{s->origin.x, s->origin.y, s->origin.level - 1}) && !buildingFitsCell(map_, defs_.get(def), s->origin);
     }
     if (upperFloors_ == nullptr) {
         return false;
@@ -989,7 +990,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 const bool wallWaitsUnder = std::any_of(deferred_.begin(), deferred_.end(), [&](const DeferredPlan& plan) {
                     return plan.cell == under && isWallDef(plan.def);  // on a floor that is still to come
                 });
-                if (!finishedWallAt(under) && !wallPlannedUnder && !wallWaitsUnder) {
+                if (!finishedWallAt(under) && !wallPlannedUnder && !wallWaitsUnder && !buildingFitsCell(map_, d, c)) {
                     return "a wall's upper storey goes on a wall (" + constructionCellText(under) + " has none)";
                 }
             } else if (!buildingFitsCell(map_, d, c)) {

@@ -501,7 +501,7 @@ bool MeleeSystem::hasThrust(Entity pawn) const {
 
 float MeleeSystem::awaySpeed(Entity pawn, Entity target) const {
     const entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.valid(target) || !reg.all_of<Position>(pawn) || !reg.all_of<Position>(target)) {
+    if (!reg.valid(pawn) || !reg.valid(target) || things_.still(target) || !reg.all_of<Position>(pawn) || !reg.all_of<Position>(target)) {
         return 0.0f;
     }
     // A body driven away by the blow isn't fleeing. In particular the chase must not cut the very swing
@@ -1466,7 +1466,7 @@ bool MeleeSystem::soulsGuard(Entity attacker, const Melee& m, Entity victim, flo
     if (st == nullptr) {
         st = &reg.emplace<Stamina>(victim, Stamina{souls_.staminaMax, now()});
     }
-    st->value -= soulsCost(attacker, m) * souls_.blockShare;
+    st->value -= soulsCost(attacker, m) * souls_.blockShare * (moveBlow_ != nullptr ? moveBlow_->guard : 1.0f);
     st->lastUse = now();
     e.message = "blocked";
     e.stopped = power;
@@ -1531,6 +1531,9 @@ SoulsSwing MeleeSystem::soulsSwingOf(Entity attacker, const Melee& m, Entity vic
     if (tl > 1e-4f && fl > 1e-4f && (tx * facing.facingX + ty * facing.facingY) / (tl * fl) < souls_.flinchFrontCos) {
         return SoulsSwing::None;
     }
+    if (moveBlow_ != nullptr && moveBlow_->swing != SoulsSwing::None) {
+        return moveBlow_->swing;
+    }
     if (const BodyMotion* bm = reg.try_get<BodyMotion>(attacker); bm != nullptr && bm->clip.valid()) {
         if (const MotionClip* c = combat_.motion().clip(bm->clip)) {
             for (const auto& [name, swing] : souls_.clipSwings) {
@@ -1558,7 +1561,7 @@ bool MeleeSystem::soulsReact(Entity attacker, const Melee& m, Entity victim, boo
     const size_t i = static_cast<size_t>(swing);
     // A two-step hit that leaves poise intact gets the stumble above walking legs. Only a break owns
     // the whole body and takes its distance from the stumble instead of the attack's push.
-    const bool strong = m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].push > 1.0f;
+    const bool strong = (m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].push > 1.0f) || (moveBlow_ != nullptr && moveBlow_->reels);
     const DefId id = combat_.motion().clipId(stagger || strong ? souls_.staggerClip[i] : souls_.flinchClip[i]);
     if (!id.valid()) {
         return false;
@@ -1578,7 +1581,7 @@ bool MeleeSystem::soulsReact(Entity attacker, const Melee& m, Entity victim, boo
 
 // A melee hit's poise damage. At zero the victim's poise breaks: a stagger, or a knockdown (a knocking-down kind, or a
 // second break soon after the first), never a knockdown within knockdownImmuneSteps of the last.
-void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from) {
+void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, float toolPower, const HitFrom& from, float share) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(victim) || !things_.spawned(victim) || !soulsAble(reg, victim) || !reg.all_of<Posture, Position>(victim)) {
         return;
@@ -1629,10 +1632,12 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
         return;
     }
     const SoulsMoveset* ms = m.kind != SoulsAttack::None ? soulsSetFor(attacker, m.kind) : nullptr;
-    float damage = ms != nullptr ? ms->weaponPoise * souls_.kinds[soulsIndex(m.kind)].poise : toolPower * souls_.animalPoisePerPower;
+    float damage = ms != nullptr ? ms->weaponPoise * (moveBlow_ != nullptr ? moveBlow_->poise : souls_.kinds[soulsIndex(m.kind)].poise) : toolPower * souls_.animalPoisePerPower;
+    damage *= share;  // what a parry let through
     const Melee* vm = reg.try_get<Melee>(victim);
-    const bool armoured = vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None &&
-                          souls_.kinds[soulsIndex(vm->kind)].hyperArmor;
+    const bool armoured = (vm != nullptr && vm->phase == MeleePhase::Windup && vm->kind != SoulsAttack::None &&
+                           souls_.kinds[soulsIndex(vm->kind)].hyperArmor) ||
+                          (moveArmour_ && moveArmour_(victim));
     if (armoured) {
         damage *= souls_.hyperArmorTaken;
     }
@@ -1678,7 +1683,7 @@ void MeleeSystem::soulsPoise(Entity attacker, const Melee& m, Entity victim, flo
     const bool second = now() - p.lastBreak <= souls_.doubleBreakSteps;
     p.lastBreak = now();
     p.immuneUntil = now() + souls_.poiseImmuneSteps;
-    const bool knocks = m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].knockdown;
+    const bool knocks = moveBlow_ != nullptr ? moveBlow_->knocks : m.kind != SoulsAttack::None && souls_.kinds[soulsIndex(m.kind)].knockdown;
     if ((knocks || second) && now() >= p.knockdownImmuneUntil && bodySizeOf(victim) < souls_.noKnockdownBodySize &&
         combat_.knockDown(victim, from, damage)) {
         p.knockdownImmuneUntil = now() + souls_.knockdownImmuneSteps;
@@ -1887,6 +1892,7 @@ void MeleeSystem::soulsStep() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     const float perStep = souls_.staminaMax / (souls_.regenSeconds * 30.0f);
     for (const Entity pawn : order_) {
         Stamina& s = reg.get<Stamina>(pawn);
@@ -1922,6 +1928,7 @@ void MeleeSystem::soulsStep() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         Melee& m = reg.get<Melee>(pawn);
         // The impaler draws its blade back out.
@@ -1992,7 +1999,7 @@ void MeleeSystem::soulsShieldRoom() {
     for (const Entity pawn : reg.view<Blocking>()) {
         order_.push_back(pawn);
     }
-    if (order_.empty()) {
+    if (order_.empty() || things_.stopped()) {
         return;
     }
     std::sort(order_.begin(), order_.end());
@@ -2136,7 +2143,7 @@ bool MeleeSystem::fightRoomClear(Entity pawn, float fromX, float fromY, float x,
 
 void MeleeSystem::soulsFightRoom() {
     entt::registry& reg = things_.registry();
-    if (souls_.fightRoom <= 0.0f) {
+    if (souls_.fightRoom <= 0.0f || things_.stopped()) {
         return;
     }
     order_.clear();
@@ -2667,7 +2674,7 @@ void MeleeSystem::swingWalk(Entity pawn, float dx, float dy) {
 // needs to reach it there, up to leadMost. Only until the line is fixed: a dodge after that gets away.
 void MeleeSystem::soulsLead(Entity pawn, Melee& m) {
     entt::registry& reg = things_.registry();
-    if (m.chargeSteps >= 0 || !swingWalks(pawn) || m.target == kNoEntity || !reg.valid(m.target) || !things_.spawned(m.target) ||
+    if (things_.still(m.target) || m.chargeSteps >= 0 || !swingWalks(pawn) || m.target == kNoEntity || !reg.valid(m.target) || !things_.spawned(m.target) ||
         !reg.all_of<Position>(m.target) || soulsDeadBody(reg, m.target) || health_.incapacitated(m.target)) {
         return;
     }
@@ -2754,7 +2761,7 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
             metres *= ms->stringLastPush;
         }
     }
-    metres *= weight;
+    metres *= weight * (moveBlow_ != nullptr ? moveBlow_->push : 1.0f);
     if (metres <= 1e-3f) {
         return;
     }
@@ -2832,6 +2839,7 @@ void MeleeSystem::soulsShoves() {
         }
     }
     std::sort(order_.begin(), order_.end());
+    things_.dropStill(order_);
     for (const Entity pawn : order_) {
         Melee& m = reg.get<Melee>(pawn);
         if (!things_.spawned(pawn) || !reg.all_of<Position>(pawn) || soulsDeadBody(reg, pawn) ||

@@ -5,6 +5,7 @@ pieces look along -Y with the wall plane at y = 0. Materials are only names here
 "FINISH" slots are swapped for one of eight wall finishes when a placement asks for "PIECE@3".
 """
 import math
+import os
 import random
 
 import bpy
@@ -111,7 +112,7 @@ class Mesh:
         self.smooth += part.smooth
 
     def build(self, name):
-        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "DX_ShopFront")):
+        if name.startswith(("CC_", "AV_", "CT_X_Mag", "CT_X_Road", "ST_", "PA_", "HG_", "FU_", "DO_", "DC_", "GB_", "RM_", "BR_Room", "DX_ShopFront", "DX_EntryOpen", "DX_Infill", "DX_AcBracket", "DX_Shutter3")):
             import mend
             mend.mend(self)
         me = bpy.data.meshes.new(name)
@@ -137,6 +138,17 @@ class Mesh:
         uv.data.foreach_set("uv", cu)
         at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         at.data.foreach_set("color", co)
+        if name.startswith(("RM_", "BR_", "VN_GB_", "VN_GA_Command", "VN_GA_GroundDoor", "DX_Infill", "DX_AcBracket", "DX_Shutter3")):  # seen from very near: no two faces in one plane
+            import bmesh
+            import sys
+            sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+            import check_doubles
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            for _ in range(3):
+                check_doubles.apart(bm)
+            bm.to_mesh(me)
+            bm.free()
         me.update()
         return bpy.data.objects.new(name, me)
 
@@ -183,7 +195,10 @@ def door(m, x0, x1, z0, z1, y, mat="PAINTWOOD", lit=True):
 
 
 def sheet(m, x0, x1, z0, z1, y, mat, pitch=.09, depth=.022, lean=0.0):
-    n = max(4, int((x1 - x0) / pitch * 6))
+    if detail.LOD >= 2:  # ribs finer than a pixel from there
+        n, depth = 1, 0.0
+    else:
+        n = max(4, int((x1 - x0) / pitch * (6, 4)[detail.LOD]))
     m.grid(lambda u, v: (x0 + (x1 - x0) * u, y + lean * v + depth * math.sin(2 * math.pi * u * (x1 - x0) / pitch), z0 + (z1 - z0) * v), n, 1, mat)
 
 
@@ -296,6 +311,137 @@ def wall3():
     return m
 
 
+def leaf_louvred(m, x0, x1, z0, z1, y, mat="SHUTTERWOOD"):
+    """A louvred shutter leaf, shut: stiles, rails and slats."""
+    for a, b, c, d in ((x0, x0 + .06, z0, z1), (x1 - .06, x1, z0, z1), (x0 + .06, x1 - .06, z0, z0 + .09), (x0 + .06, x1 - .06, z1 - .07, z1), (x0 + .06, x1 - .06, (z0 + z1) / 2 - .035, (z0 + z1) / 2 + .035)):
+        detail.bevel_box(m, a, b, y - .036, y, c, d, mat, .006)
+    m.box(x0 + .06, x1 - .06, y - .004, y, z0 + .09, z1 - .07, "DARK")
+    n = (18, 12, 8, 5)[detail.LOD]
+    for k in range(n):
+        z = z0 + .1 + (z1 - z0 - .2) * k / n
+        if abs(z + .03 - (z0 + z1) / 2) > .06:
+            m.face([(x0 + .06, y - .03, z), (x1 - .06, y - .03, z), (x1 - .06, y - .006, z + .055), (x0 + .06, y - .006, z + .055)], mat)
+
+
+def screws(m, x0, x1, z, y, step=.27):
+    if detail.LOD == 0:
+        for k in range(int((x1 - x0) / step) + 1):
+            detail.turned(m, x0 + k * step, y, z, [(.017, 0), (.017, .004), (.009, .006), (.009, .013), (0, .014)], "STEEL", 6, "y")
+
+
+def infill(kind):
+    """What people build to close a balcony or an empty bay: always a wall of parts with an opening in it, never one sheet.
+    0 parapet with casements, 1 corrugated iron in an angle-iron frame, 2 brick with a window (finish 1), 3 louvred shutters over boards, 4 steel glazing."""
+    m = Mesh()
+    if kind == 0:
+        detail.bevel_box(m, -1.5, 1.5, 0, .2, 0, .9, "FINISH", .012)
+        detail.sill(m, -1.5, 1.5, .955, 0, .09, brackets=0)
+        for x in (-1.5, 1.42):
+            m.box(x, x + .08, 0, .14, .9, 2.8, "FINISH")
+        detail.window(m, -1.42, 1.42, .95, 2.16, .07, 5, r=.0, transom=.74, shift=0)
+        detail.bevel_box(m, -1.5, 1.5, .0, .1, 2.16, 2.24, "FRAME", .01)
+        sheet(m, -1.42, 1.42, 2.24, 2.76, .06, "SHEET", pitch=.076, depth=.014)
+        m.box(-1.5, 1.5, .1, .14, 2.24, 2.8, "DARK")
+        detail.bevel_box(m, -1.5, 1.5, -.01, .1, 2.72, 2.8, "FRAME", .01)
+        for x in (-.72, .0, .72):
+            m.box(x - .018, x + .018, .02, .05, 2.24, 2.73, "FRAME")
+        screws(m, -1.35, 1.35, 2.3, .045)
+        screws(m, -1.35, 1.35, 2.66, .045)
+    elif kind == 1:
+        m.box(-1.5, 1.5, .12, .16, 0, .96, "DARK")
+        m.box(-1.5, 1.5, .12, .16, 2.12, 2.8, "DARK")
+        for x0, x1, y in ((-1.46, -.46, .05), (-.52, .5, .03), (.44, 1.46, .05)):  # lapped sheets, none quite the same length
+            sheet(m, x0, x1, .02, .96, y, "SHEET")
+        for x0, x1, y in ((-1.46, .02, .03), (-.04, 1.46, .05)):
+            sheet(m, x0, x1, 2.12, 2.77, y, "SHEET")
+        for z, h in ((.0, .05), (.47, .04), (.93, .06), (2.1, .06), (2.74, .06)):  # angle iron across, posts behind and before
+            m.box(-1.5, 1.5, -.012, .0, z, z + h, "RUST")
+            m.box(-1.5, 1.5, -.012, .05, z + h - .008, z + h, "RUST")
+            screws(m, -1.4, 1.4, z + h * .45, -.012)
+        for x in (-1.5, .36, 1.45):
+            m.box(x, x + .05, -.02, .1, 0, 2.8, "RUST")
+        detail.window(m, -1.45, .36, .99, 2.1, .05, 3, r=0, transom=0, shift=-.3)
+        m.box(.41, 1.45, .12, .14, .99, 2.1, "DARK")
+        n = (12, 12, 8, 5)[detail.LOD]
+        for k in range(n):
+            z = 1.0 + 1.08 * k / n
+            m.face([(.41, .0, z), (1.45, .0, z), (1.45, .09, z + .085), (.41, .09, z + .085)], "LOUVRE")
+        m.box(.91, .94, -.01, .06, .99, 2.1, "RUST")
+    elif kind == 2:
+        x0, x1, z0, z1 = -1.22, .42, .92, 2.2
+        opening(m, x0, x1, z0, z1, -1.5, 1.5, 0, 2.74, .03, .17, "FINISH")
+        m.box(-1.5, 1.5, .04, .2, 2.74, 2.8, "CONC")  # mortar pushed in under the slab
+        detail.bevel_box(m, x0 - .18, x1 + .18, .012, .2, z1, z1 + .17, "CONC", .012)
+        detail.sill(m, x0 - .08, x1 + .08, z0 + .005, .03, .1, brackets=2)
+        detail.window(m, x0, x1, z0, z1, .12, 3, r=0, transom=.7, shift=-.4)
+        # Every tenth course a tie course of headers stands a finger proud; a small grate airs the kitchen.
+        for z in (.42, 2.52):
+            for k in range((26, 13, 1, 1)[detail.LOD]):
+                w = 3.0 / (26, 13, 1, 1)[detail.LOD]
+                m.box(-1.5 + k * w + .008, -1.5 + (k + 1) * w - .008, .015, .03, z, z + .07, "FINISH", (.86, .84, .82) if k % 3 else (.7, .66, .62))
+        m.box(.78, 1.22, .0, .03, 2.0, 2.3, "RUST")
+        m.box(.81, 1.19, -.004, .0, 2.03, 2.27, "DARK")
+        for k in range(7):
+            m.face([(.8, -.004, 2.035 + k * .034), (1.2, -.004, 2.035 + k * .034), (1.2, -.028, 2.03 + k * .034), (.8, -.028, 2.03 + k * .034)], "RUST")
+    elif kind == 3:
+        m.box(-1.5, 1.5, .12, .18, 0, .9, "DARK")
+        n = 15
+        for k in range(n):  # boards with gaps
+            a = -1.46 + 2.92 * k / n
+            t = .82 + .3 * ((k * 7) % 5) / 5
+            detail.bevel_box(m, a + .004, a + 2.92 / n - .004, .03 + .006 * (k % 3), .07, .04, .84, "SHUTTERWOOD", .008, (t, t, t))
+        for z in (.0, .84):
+            detail.bevel_box(m, -1.5, 1.5, -.005, .16, z, z + .08, "FRAME", .01)
+        for x in (-1.5, 1.42):
+            detail.bevel_box(m, x, x + .08, -.005, .16, 0, 2.8, "FRAME", .01)
+        detail.window(m, -1.42, 1.42, .92, 2.2, .1, 4, r=0, transom=0, shift=0)
+        detail.bevel_box(m, -1.42, 1.42, -.005, .16, 2.2, 2.28, "FRAME", .01)
+        detail.window(m, -1.42, 1.42, 2.28, 2.74, .08, 5, r=0, transom=0, shift=0)
+        m.box(-1.5, 1.5, .0, .16, 2.74, 2.8, "FRAME")
+        leaf_louvred(m, -1.42, -.72, .93, 2.19, .06)
+        leaf_louvred(m, .72, 1.42, .93, 2.19, .06)
+        for x, turn in ((-.72, -1), (.72, 1)):  # the inner leaves stand open over the outer ones
+            leaf_louvred(m, min(x, x + turn * .62), max(x, x + turn * .62), .93, 2.19, .015)
+    else:
+        cols, rows = 5, ((0, .78), (.78, 1.62), (1.62, 2.24), (2.24, 2.8))
+        w = 3.0 / cols
+        for i in range(cols):
+            a, b = -1.5 + i * w, -1.5 + (i + 1) * w
+            q = [(a + .03, .06, .05), (b - .03, .06, .05), (b - .03, .06, .75), (a + .03, .06, .75)]
+            mid = ((a + b) / 2, .02, .4)  # pressed panels, folded to a shallow point so that they stay stiff
+            for k in range(4):
+                m.face([q[k], q[(k + 1) % 4], mid], "SHEET")
+        detail.pane(m, [(-1.47, .8), (1.47, .8), (1.47, 2.77), (-1.47, 2.77)], .075, "LITWIN", 0)
+        for i in range(cols + 1):
+            x = -1.5 + i * w
+            m.box(max(-1.5, x - .022), min(1.5, x + .022), .0, .09, 0, 2.8, "FRAME")
+        for z in (0, .78, 1.62, 2.24, 2.77):
+            m.box(-1.5, 1.5, .01, .085, max(0, z - .02), min(2.8, z + .03), "FRAME")
+        for i in (1, 3):  # hopper lights tilted out for air
+            a, b = -1.5 + i * w + .03, -1.5 + (i + 1) * w - .03
+            for u0, u1, v0, v1 in ((a, a + .035, 0, 1), (b - .035, b, 0, 1), (a, b, 0, .07), (a, b, .93, 1)):
+                at = lambda u, v: (u, .0 - .2 * (1 - v), 1.66 + .55 * v)
+                m.face([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], "FRAME")
+            m.tube([(a + .02, .0, 1.68), (a + .02, -.19, 1.68)], .006, "STEEL", 5)
+            m.tube([(b - .02, .0, 1.68), (b - .02, -.19, 1.68)], .006, "STEEL", 5)
+        screws(m, -1.4, 1.4, .8, .008, .3)
+    return m
+
+
+def ac_bracket():
+    """Two steel brackets with a rail across, on wall plates: what a cooler stands on. Origin at the wall, under the cooler."""
+    m = Mesh()
+    for x in (-.28, .28):
+        m.box(x - .05, x + .05, -.012, .0, -.36, .03, "STEEL")
+        m.box(x - .022, x + .022, -.42, .0, -.04, .0, "STEEL")
+        m.tube([(x, -.38, -.03), (x, -.012, -.33)], .014, "STEEL", 6)
+        for z in (-.31, -.1):
+            detail.turned(m, x + .03, -.012, z, [(.016, 0), (.016, .008), (.008, .01), (.008, .02), (0, .021)], "RUST", 6, "y")
+    for y in (-.36, -.1):
+        m.box(-.36, .36, y - .02, y + .02, .0, .02, "STEEL")
+    return m
+
+
 def shop(seed):
     r = random.Random(seed)
     m = Mesh()
@@ -351,7 +497,22 @@ def shutter():
     m.box(-1.3, 1.3, .08, .14, 0, .07, "RUST")
     for x in (-1.31, 1.27):
         m.box(x, x + .04, .05, .16, 0, 2.75, "RUST")
-    m.box(-.12, .12, .06, .1, .35, .41, "RUST")
+    # A post in the middle that can be lifted out, a band of open slats to see the shop through, lock bars with their padlocks.
+    detail.bevel_box(m, -.045, .045, .03, .1, 0, 2.72, "RUST", .01)
+    for a, b in ((-1.27, -.045), (.045, 1.27)):
+        m.box(a, b, .09, .1, 1.5, 1.98, "DARK")
+        for k in range(8):
+            z = 1.5 + .062 * k
+            m.box(a, b, .075, .094, z, z + .022, "SHUTTER", (.8, .8, .8))
+        for i in range(1, 6):
+            x = a + (b - a) * i / 6
+            m.box(x - .008, x + .008, .07, .092, 1.5, 1.98, "RUST")
+        m.box(a, b, .07, .104, .5, .56, "RUST")
+        c = (a + b) / 2
+        m.box(c - .11, c + .11, .05, .07, .49, .57, "STEEL")
+        m.box(c - .03, c + .03, .03, .05, .42, .5, "RAILBRASS")
+        m.tube([(c - .018, .04, .5), (c - .018, .04, .53), (c, .04, .545), (c + .018, .04, .53), (c + .018, .04, .5)], .005, "STEEL", 5)
+        m.box(c - .09, c + .09, .04, .1, .09, .115, "RUST")
     return m
 
 
@@ -990,8 +1151,43 @@ def shack():
 
 def pavement():
     m = Mesh()
-    m.box(-.5, .5, 0, .16, 0, .125, "KERB")
-    m.box(-.5, .5, .16, 2.52, 0, .115, "PAVING")
+    b = .022
+    for (ya, za), (yb, zb) in zip(((0, 0), (0, .125 - b), (b, .125), (.16, .125)), ((0, .125 - b), (b, .125), (.16, .125), (.16, .115))):  # its edge is worn round
+        m.face([(-.5, ya, za), (.5, ya, za), (.5, yb, zb), (-.5, yb, zb)], "KERB")
+    for x, turn in ((-.5, -1), (.5, 1)):
+        m.face([(x, *q) for q in ((0, 0), (.16, 0), (.16, .125), (b, .125), (0, .125 - b))][::turn], "KERB")
+    m.box(-.5, .5, .16, 2.52, 0, .115, "PAVING", skip="-y")
+    return m
+
+
+def pavement_end(way):
+    """Where a pavement stops at another street: the kerb swings in a quarter circle and drops to a finger's height, with studs for the feet of
+    those who cannot see. Two that meet at a corner make one round corner. way 1: it ends at +x."""
+    m = Mesh()
+    n = max(2, 10 >> detail.LOD)
+    top = lambda t: .02 + .105 * (1 - min(1, max(0, (t - .08) / .84)) ** 2 * (3 - 2 * min(1, max(0, (t - .08) / .84))))
+    ring = lambda r, a: (r * math.sin(a), 1 - r * math.cos(a))
+    put = lambda pts, mat, smooth=False: m.face([(way * (x - .5), y, z) for x, y, z in (pts if way > 0 else pts[::-1])], mat, smooth=smooth)
+    arcs = [math.pi / 2 * i / n for i in range(n + 1)]
+    lines = [[(*ring(1, a), -.03), (*ring(1, a), top(math.sin(a)) - .016), (*ring(.98, a), top(math.sin(a))), (*ring(.84, a), top(.84 * math.sin(a))), (*ring(.84, a), top(.84 * math.sin(a)) - .008)] for a in arcs]
+    lines.append([(1, 2.52, -.03), (1, 2.52, .004), (.98, 2.52, .02), (.84, 2.52, top(.84)), (.84, 2.52, top(.84) - .008)])
+    for p, q in zip(lines, lines[1:]):
+        for k in range(4):
+            put([p[k], q[k], q[k + 1], p[k + 1]], "KERB")
+    flat = lambda x, y: (x, y, top(x) - .008)
+    xs = [.84 * math.sin(a) for a in arcs]
+    for a, c, x0, x1 in zip(arcs, arcs[1:], xs, xs[1:]):
+        put([flat(*ring(.84, a)), flat(*ring(.84, c)), flat(x1, 2.52), flat(x0, 2.52)], "PAVING")
+    put([(0, 2.52, 0), (0, 2.52, top(0) - .008), (.84, 2.52, top(.84) - .008), (.84, 2.52, 0)], "PAVING")
+    if detail.LOD < 2:
+        k = 8 if detail.LOD == 0 else 4
+        for i in range(6):
+            for j in range(18):
+                x, y = .42 + .066 * i, 1.12 + .072 * j
+                rim = [[(x + r * math.cos(math.tau * w / k), y + r * math.sin(math.tau * w / k), flat(x, y)[2] + h) for w in range(k)] for r, h in ((.017, -.002), (.0105, .006))]
+                for w in range(k):
+                    put([rim[0][w], rim[0][(w + 1) % k], rim[1][(w + 1) % k], rim[1][w]], "KERB")
+                put(rim[1], "KERB")
     return m
 
 
@@ -1160,7 +1356,8 @@ def unit(mat, base=True):
 
 
 def all_pieces():
-    import commons_kit  # these use this module's Mesh
+    import break_kit  # these use this module's Mesh
+    import commons_kit
     import core_kit
     import estate_far
     import street_kit
@@ -1171,6 +1368,7 @@ def all_pieces():
     import shore_kit
     import landmarks
     import room_kit
+    import home_kit
     import slave_market
     import venue_garrison
     import rail_kit
@@ -1185,7 +1383,7 @@ def all_pieces():
         "DX_PipeV": lambda: pipe(.055, .014), "DX_PipeBig": lambda: pipe(.13, .025), "DX_PipeH": lambda: pipe(.09, .02, True),
         "DX_StallFrame": stall_frame, "DX_PlankTable": lambda: table("plank"), "DX_MetalTable": lambda: table("metal"), "DX_Bar": lambda: table("bar"),
         "DX_ProduceBox": produce_box, "DX_FoldedCloth": folded_cloth, "DX_Bulb": bulb, "DX_BasketLamp": basket_lamp, "DX_PaperLantern": paper_lantern,
-        "DX_BladeSign": blade_sign, "DX_Steam": steam, "DX_Shack": shack, "DX_Pavement": pavement, "DX_Drain": drain, "DX_StreetLamp": lamp,
+        "DX_BladeSign": blade_sign, "DX_Steam": steam, "DX_Shack": shack, "DX_Pavement": pavement, "DX_PavementEnd_A": lambda: pavement_end(1), "DX_PavementEnd_B": lambda: pavement_end(-1), "DX_Drain": drain, "DX_StreetLamp": lamp,
         "DX_UtilityPole": pole, "DX_Barrier": barrier, "TR_Car": car, "DX_CageLamp": cage_lamp, "DX_Planter": planter, "DX_MarketHall": landmarks.market_hall, "DX_Shell": lambda: unit("FINISH"), "HW_NoiseWallPanel": noise_panel,
     }
 
@@ -1196,7 +1394,9 @@ def all_pieces():
                 m.box(*b)
             return m
         return f
-    p["DX_Sheet3"] = lambda: (lambda m: (sheet(m, -1.46, 1.46, 0, 2.78, -.03, "SHEET"), m.box(-1.5, 1.5, .02, .1, 0, 2.78, "DARK"), m)[-1])(Mesh())
+    for k in range(5):
+        p["DX_Infill%d" % k] = lambda k=k: infill(k)
+    p["DX_AcBracket"] = ac_bracket
     p["DX_Column"] = simple((-.18, .18, -.11, .3, 0, 3, "FINISH"))
     p.update({"DX_BrickPatch%d" % i: lambda i=i: brick_patch(i) for i in range(3)})
     p.update({"DX_WallVent": wall_vent, "DX_TiePlate": tie_plate, "DX_Conduit3": conduit, "DX_RainHead": rain_head})
@@ -1221,7 +1421,7 @@ def all_pieces():
     LEVELLED.update(estate_far.pieces(Mesh))
     p.update(street_kit.PIECES)
     LEVELLED.update(street_kit.PIECES)
-    for more in (stacks_kit, palace_kit, works_kit, shore_kit, room_kit):
+    for more in (break_kit, stacks_kit, palace_kit, works_kit, shore_kit, room_kit, home_kit):
         p.update(more.PIECES)
         LEVELLED.update(more.PIECES)
     p.update(slave_market.PIECES)
@@ -1244,5 +1444,5 @@ def place_foot(name):
 
 
 # Pieces that are made afresh for each distance (detail.LOD) instead of being thinned out by the exporter.
-LEVELLED = {"DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3", "DX_BalconySlab3", "DX_RailConcrete",
+LEVELLED = {"DX_Infill0", "DX_Infill1", "DX_Infill2", "DX_Infill3", "DX_Infill4", "DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3", "DX_BalconySlab3", "DX_RailConcrete",
             "DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2", "DX_WallVent", "DX_TiePlate", "DX_Conduit3", "DX_RainHead"} | set(far_kit.pieces(None)) | set(green_kit.pieces(None))

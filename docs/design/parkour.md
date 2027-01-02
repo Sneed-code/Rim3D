@@ -162,3 +162,12 @@ take-off to the landing, with every step of the way tried for walls, trees and c
 far as the run would carry it, shorter if it can't pass or land there; standing it looks for a top up to `leapStandReachM` ahead, else goes up on the
 spot. It may peak up to `leapGrabM` higher than the jump to get over or onto an edge. It lands running, or rolls, crouches or lands hard as from
 any fall; `hardFrom(pawn)` is the fall rule's safe height plus the talent's metres (`falls.md`), and deep water is soft. In Unreal: the usual jump's take-off, then the fall loop.
+
+## The late jump and running jumps off an edge (sneed 2026-12-31, "coyote time")
+
+- **Late jump**: for .1 s (`coyoteSeconds`, ParkourRules.json) after running over an edge, the jump key still jumps. It must be a run (`climbDownMaxSpeed` or
+  faster; slower people climb down and never fall). `ParkourSystem::canLateJump`; `TraverseView::lateJump` tells the game to send the key at once.
+- **A jump that crosses an edge carries on**: a running jump begun up to its own length before an edge used to become a plain drop there. Now it becomes a leap
+  (`edgeLeap`): the same arc goes on over the edge and lands where it comes down, on what lies up to `edgeStepUpM` higher too; a wall in the way ends it as before.
+- Settings, Controls: "Late jump". Off, only the first of the two is off.
+- Tests: `LateJumpTests.cpp`.

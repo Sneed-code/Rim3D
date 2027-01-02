@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -86,6 +87,11 @@ COLONY_API std::string soundStepCue(const DefDatabase& db, DefId terrain);
 
 // Whether a step cue is of hard ground (stone, concrete, boards, steel): claws tick and hooves knock on it, bodies land hard.
 COLONY_API bool soundHardGround(const std::string& stepCue);
+
+// Whether this play takes one of the cue's older recordings, kept beside newer ones as another voice (`older` on the cue: the
+// share of sources that do). `source` is who or what makes it, and it stays with its choice through a family of cues (the part
+// of the name before "_"): one person always eats loudly, a door opens and closes as one door.
+COLONY_API bool soundOlderTake(const std::string& cue, uint64_t source, double share);
 
 // What one footfall of `walker` sounds like on ground whose own step is `stepCue`: by its def's `visual.sound.feet`, a kind of
 // foot (Hoof, Paw, Claw, Heavy, Giant, Chitin; None: it has no feet), hooves and claws hard or soft by the ground. Water, mud

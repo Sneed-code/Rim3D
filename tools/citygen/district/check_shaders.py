@@ -12,10 +12,12 @@ import sys
 import tempfile
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../game/Source/Rim3DEditor/DistrictArtCommandlet.cpp")
-TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float", "Age": "float", "Pixel": "float2", "Frame": "float"}
+TYPES = {"Position": "float3", "Own": "float3", "T": "float", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float", "Age": "float", "Pixel": "float2", "Frame": "float"}
 SIZES = {"CMOT_Float1": "float", "CMOT_Float2": "float2", "CMOT_Float3": "float3", "CMOT_Float4": "float4"}
 HEAD = """struct FMaterialPixelParameters { float TwoSidedSign; };
 float4 Texture2DSample(Texture2D t, SamplerState s, float2 uv) { return t.Sample(s, uv); }
+float4 Texture2DSampleGrad(Texture2D t, SamplerState s, float2 uv, float2 x, float2 y) { return t.SampleGrad(s, uv, x, y); }
+float4 Texture2DSampleLevel(Texture2D t, SamplerState s, float2 uv, float level) { return t.SampleLevel(s, uv, level); }
 """
 
 
@@ -48,6 +50,8 @@ def main():
                 args.append("inout %s %s" % (SIZES[rest.strip()], what))
             else:
                 args.append("%s %s" % ("float3" if kind == "Vector" else TYPES[what] if kind == "Add" else "float", what))
+        if "{A0, A1" in codes[code]:   # the bites are named in a loop
+            args += ["float3 %s%d" % (k, i) for k in "AS" for i in range(6)]
         # The main function calls it, so that nothing is thrown away unread.
         names = [a.split()[-1] for a in ", ".join(args).split(", ")]
         kinds = [a.split()[-2] for a in ", ".join(args).split(", ")]

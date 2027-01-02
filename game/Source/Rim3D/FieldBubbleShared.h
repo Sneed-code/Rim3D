@@ -22,6 +22,9 @@ namespace FieldBubbleShared
 	inline const TCHAR* const Radius = TEXT("Radius");  // metres
 	inline const TCHAR* const On = TEXT("On");
 	inline const TCHAR* const Gain = TEXT("Gain");
+	inline const TCHAR* const Front = TEXT("Front");    // a wall instead of a ball: the way it faces, the cosine of how far it reaches
+	inline const FLinearColor AllRound(1.0f, 0.0f, 0.0f, -2.0f);
+	inline const FLinearColor Green(0.42f, 1.0f, 0.60f, 1.0f);  // a guard's
 	/** An age that says "not happening". */
 	constexpr float Never = 9.0f;
 	/** How long it takes to fall apart. */

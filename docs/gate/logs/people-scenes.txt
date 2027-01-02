@@ -1,0 +1,41 @@
+commit 54d170aa08c49eb309b8e53c4cd7543ee2bc8c06
+Sim halves against this pack's own library, 12-31.
+
+--- cyclone.cpp, the test's own houses and storm
+seed 42 built 28 wood 28 stone
+ step 200 storms 1 wood 25 stone 28
+ step 300 storms 1 wood 14 stone 28
+ step 400 storms 1 wood 14 stone 28
+ step 480 storms 1 wood 14 stone 28
+ step 700 storms 1 wood 14 stone 28
+ cyclone there 1, storms 1
+seed 7 built 28 wood 28 stone
+ step 200 storms 1 wood 25 stone 28
+ step 300 storms 1 wood 14 stone 28
+ step 400 storms 1 wood 14 stone 28
+ step 480 storms 1 wood 14 stone 28
+ step 700 storms 1 wood 14 stone 28
+ cyclone there 1, storms 1
+exit 0
+
+--- rift.cpp: a climber out of the rift (spells)
+seed 42: a climber seen at step 65, out at 128, 0 still climbing, Clatter, protagonist alive
+seed 7: a climber seen at step 65, out at 128, 0 still climbing, Clatter, protagonist alive
+exit 0
+
+--- ammo.cpp: launchers shot empty and filled from a crate (gunrange)
+Gun_ToxbombLauncher holds 10 left 10, empty after 10 shots, 1117 steps, left 0, crate Ammo_ToxShell, full again 10 after 16 steps
+Gun_DoomsdayLauncher holds 4 left 4, empty after 4 shots, 772 steps, left 0, crate Ammo_DoomsdayRocket, full again 4 after 16 steps
+Gun_EMPLauncher holds 10 left 10, empty after 10 shots, 1117 steps, left 0, crate Ammo_EMPShell, full again 10 after 16 steps
+Gun_GrenadeLauncher holds 10 left 10, empty after 10 shots, 1117 steps, left 0, crate Ammo_FragShell, full again 10 after 16 steps
+Gun_IncendiaryLauncher holds 10 left 10, empty after 10 shots, 1117 steps, left 0, crate Ammo_IncendiaryShell, full again 10 after 16 steps
+Gun_SmokeLauncher holds 10 left 10, empty after 10 shots, 1117 steps, left 0, crate Ammo_SmokeShell, full again 10 after 16 steps
+Gun_TripleRocketLauncher holds 12 left 12, empty after 12 shots, 882 steps, left 0, crate Ammo_Rocket, full again 12 after 16 steps
+exit 0
+
+--- outfits.cpp: looks kept (hud)
+sets 1 1 outfits 10
+kept women 1 men 1
+sets 1 1 outfits 10
+kept women 1 men 1
+exit 0

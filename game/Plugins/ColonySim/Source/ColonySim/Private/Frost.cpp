@@ -9,6 +9,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/WindMeets.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +24,6 @@ namespace {
 
 constexpr float kFrostSteps = 30.0f;
 constexpr float kFrostDt = 1.0f / kFrostSteps;
-constexpr float kFrostCeiling = 2.9f;
 constexpr float kFrostKg = 75.0f;
 constexpr float kFrostHarm = 0.05f;      // hit points: less than that is no blow
 constexpr int kFrostKeeps = 90;          // steps a spent blast's strikes are kept for the eye
@@ -61,6 +61,11 @@ FrostNumbers FrostSystem::read(const Def& def) {
 
 FrostSystem::FrostSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FlungSystem& flung, Fire& fire, const DefDatabase& defs)
     : things_(things), map_(map), combat_(combat), health_(health), flung_(flung), fire_(fire), defs_(defs) {
+    readNumbers(defs);
+}
+
+void FrostSystem::readNumbers(const TunedDefs& defs) {
+    numbers_.clear();
     for (const DefId id : defs.idsOfKind("Abilities")) {
         const Def& def = defs.get(id);
         if (def.has("spell.cold")) {
@@ -259,83 +264,13 @@ void FrostSystem::touch(Entity thing, float parcels, const cold::Vec& way) {
 
 void FrostSystem::blow(ColdBlast& b, cold::Vec& mouth) {
     const FrostNumbers* n = numbers(b.ability);
-    const entt::registry& reg = things_.registry();
     if (n == nullptr) {
         return;
     }
-    // Only who could be in the way is looked at.
-    std::vector<Entity> near;
     const cold::Vec start = b.stream.start();
-    const float far = n->flow.reach + 4.0f;
-    for (const auto [pawn, at, posture] : reg.view<const Position, const Posture>().each()) {
-        (void)posture;
-        if (pawn != b.caster && std::hypot(at.x - start.x, at.y - start.y) < far) {
-            near.push_back(pawn);
-        }
-    }
-    std::sort(near.begin(), near.end());
+    const std::vector<Entity> near = windNear(things_, start.x, start.y, n->flow.reach + 4.0f, b.caster);
     const auto meets = [&](const cold::Vec& p, const cold::Vec& q, Entity last, cold::Met& met) {
-        if (q.x < 0.0f || q.y < 0.0f || q.x >= static_cast<float>(map_.width()) || q.y >= static_cast<float>(map_.height())) {
-            met.at = p;
-            met.t = 0.0f;
-            met.normal = cold::Vec{0.0f, 0.0f, 1.0f};
-            return true;
-        }
-        const float dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z;
-        const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
-        if (d < 1.0e-5f) {
-            return false;
-        }
-        const int level = map_.hasSkyLevel() ? map_.levelNear(p.x, p.y, p.z, b.level) : b.level;
-        const TraceHit hit = combat_.trace(p.x, p.y, p.z, q.x, q.y, q.z, level, last, CellPos{-1, -1, 0}, true, nullptr, true, &near);
-        float t = hit.kind != ProjectileHitKind::None ? hit.t : 2.0f;
-        if (hit.kind != ProjectileHitKind::None) {
-            met.thing = hit.thing;
-            met.pawn = hit.kind == ProjectileHitKind::Pawn;
-            met.at = cold::Vec{hit.x, hit.y, hit.z};
-            if (met.pawn) {
-                // Round, as a body is: off its middle line.
-                const Position& at = reg.get<Position>(hit.thing);
-                float nx = hit.x - at.x, ny = hit.y - at.y;
-                const float l = std::hypot(nx, ny);
-                met.normal = l > 0.02f ? cold::Vec{nx / l, ny / l, 0.0f} : cold::Vec{-dx / d, -dy / d, -dz / d};
-            } else {
-                TraceHit face = hit;
-                face.cell.level = level;
-                flungFace(map_, face, dx / d, dy / d, dz / d, met.normal.x, met.normal.y, met.normal.z);
-            }
-        }
-        const auto flat = [&](float height, bool up) {
-            const float s = std::abs(dz) > 1.0e-5f ? (height - p.z) / dz : 2.0f;
-            if (s >= 0.0f && s <= 1.0f && s < t && (up ? dz > 0.0f : dz < 0.0f)) {
-                t = s;
-                met.thing = kNoEntity;
-                met.pawn = false;
-                met.at = cold::Vec{p.x + dx * s, p.y + dy * s, height};
-                met.normal = cold::Vec{0.0f, 0.0f, up ? -1.0f : 1.0f};
-            }
-        };
-        const CellPos cell{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), level};
-        if (map_.inBounds(cell) && level != Map::kSkyLevel) {
-            const float ground = map_.heightAt(p.x, p.y, level);
-            if (map_.roof(cell) != Roof::None && p.z < ground + kFrostCeiling) {
-                flat(ground + kFrostCeiling, true);
-            }
-            const float water = map_.waterDepthAt(p.x, p.y, level);
-            if (water > 0.03f && p.z > ground + water) {
-                flat(ground + water, false);
-            }
-        }
-        float s = 1.0f;
-        if (domes_ && domes_(p.x, p.y, p.z, q.x, q.y, q.z, b.caster, s) && s < t) {
-            t = s;
-            met.thing = kNoEntity;
-            met.pawn = false;
-            met.at = cold::Vec{p.x + dx * s, p.y + dy * s, p.z + dz * s};
-            met.normal = cold::Vec{-dx / d, -dy / d, -dz / d};
-        }
-        met.t = std::min(1.0f, t);
-        return t <= 1.0f;
+        return windMeets(things_, map_, combat_, domes_, b.caster, b.level, near, p, q, last, met);
     };
     struct Touch {
         CellPos cell;
@@ -372,7 +307,7 @@ void FrostSystem::blow(ColdBlast& b, cold::Vec& mouth) {
     b.stream.step(kFrostDt, mouth, b.blowing, meets, b.strikes, passes);
     for (size_t i = before; i < b.strikes.size(); ++i) {
         const cold::Strike s = b.strikes[i];
-        if (s.thing != kNoEntity) {
+        if (s.thing != kNoEntity && (spares_ == nullptr || !(*spares_)(b.caster, s.thing))) {
             chill(s.thing, s.cold, s.way, *n);
         }
     }
@@ -387,6 +322,9 @@ void FrostSystem::blow(ColdBlast& b, cold::Vec& mouth) {
         const cold::Vec speed{t.speed.x / static_cast<float>(t.count), t.speed.y / static_cast<float>(t.count), 0.0f};
         const float l = std::max(0.01f, std::hypot(speed.x, speed.y));
         for (const Entity item : items) {
+            if (spares_ != nullptr && (*spares_)(b.caster, item)) {
+                continue;
+            }
             chill(item, t.cold, cold::Vec{speed.x / l, speed.y / l, 0.0f}, *n);
             sweep(b, item, speed, *n);
         }
@@ -429,7 +367,7 @@ void FrostSystem::crack(Frozen f, const char* what, float harm, size_t eventsBef
 void FrostSystem::step(size_t eventsBefore) {
     // What was in ice before this step's blast: harm done to it this step breaks it.
     const entt::registry& reg = things_.registry();
-    for (size_t i = 0; i < frozen_.size();) {
+    for (size_t i = 0; i < frozen_.size() && !things_.stopped();) {
         Frozen& f = frozen_[i];
         if (f.stepsLeft <= 0) {  // only chilled: it wears off
             f.dose -= 0.1f;
@@ -458,6 +396,10 @@ void FrostSystem::step(size_t eventsBefore) {
     }
     for (size_t i = 0; i < blasts_.size();) {
         ColdBlast& b = blasts_[i];
+        if (things_.still(b.caster)) {
+            ++i;
+            continue;
+        }
         ++b.age;
         blow(b, mouths_[i]);
         if (b.stream.over() && b.age > kFrostKeeps) {

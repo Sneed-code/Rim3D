@@ -22,3 +22,17 @@ does not share, aiming down the sights, new reloads and small natural recoil. De
   is from behind). All core tests passed on the merge before it, apart from the hospital and hangar ones the pack has fixed since.
 - For the PC: smokes `firstperson` and `protagonist` first. If a gun looks wrong there but right in `tools/first_person/look.py`,
   look at `WeaponDrawFirstPerson.cpp` (where the gun is drawn), not at the holds.
+
+## Second round (2026-12-28), on top of the frontier pack
+
+- **Snugger hands**: the grip rule now closes the gap at the thumb, keeps the hand in line with the forearm and the fingers side by side
+  (rifles, bolt action, charge rifle, charge blaster, incendiary and everything else with a front hand).
+- **Pistols and the revolver**: a real two-handed grip by rule, held and aimed, for all five hand sizes.
+- **Bows like Hanzo's**: flat across the lower right, middle of the view open; new field `aim.zoom` (a bow narrows the view by a fifth
+  of the usual) read in `ProtagonistPawn.cpp` through `UWeaponDrawSubsystem::GetViewAimZoom`.
+- `fit.py`'s inside test was fooled past sharp edges (a finger "2 cm inside" that wasn't): it now asks rays as well.
+- Not compiled in Unreal and not run on the PC.
+- **Third round (same day)**: every handgun is held like the revolver; bows tip their string side down and the arm lies over the string,
+  0.7 cm or more clear in every pose on seven bodies (new check in `check.py --deep`).
+- Known and left: at hands a third bigger than normal (nobody has them today) the Concord pistol's left little finger stands 3 cm off;
+  a child's ring finger is 1.4 cm off the greatbow's string.

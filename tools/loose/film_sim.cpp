@@ -12,11 +12,13 @@
 //   push <t0> <t1> x y z  vx vy vz <facing> <half> <wide> <high> <kg> <newtons>     a moving foot, wheel or bumper
 //   bones <name> <count> [most]         a skeleton instead of a shape, of no more parts than `most`: for each bone "name parent x y z points" and its skin
 //   posed <name>                        how that skeleton stands when it is put: for each bone "x y z  qx qy qz qw", what moves its skin there
+//                                       (bones whose names say "drape" are cloth: they hang on it, class Drape)
 //   slack <shape> <count>               what hangs limp on it: lines "name bone x y z  mx my mz points" (the shape's name, the bone's number, its tip, where that goes), then its points the same way
 //   car <kg> <half> <wide> <under> <high> <wheel radius> <wheel half width> <wheels> then "x y" for each
 //   drive <t0> <t1> <x> <y> <speed>     where the take's car is, along +x
 // Out: "name frame at turn swell flop still", for a thing with joints one line a part ("name.2"), "car frame x y rise pitch roll lifts",
-// "hung name frame" and how far on each of its slack shapes is, in their order.
+// "hung name frame" and how far on each of its slack shapes is, in their order,
+// "worn frame bone at turn still" for each bone of cloth.
 #include "ColonySim/Defs.h"
 #include "ColonySim/Loose.h"
 
@@ -50,6 +52,7 @@ struct Take {
     std::vector<std::string> names;
     std::vector<Id> ids;
     std::vector<Hangs> hangs;
+    std::vector<std::shared_ptr<Drape>> drapes;  // what each wears, or null
     std::vector<Happening> happenings;
     std::vector<Mover> movers;
     struct Drive {
@@ -110,6 +113,12 @@ void run(LooseWorld& world, Take& take, std::ostream& out) {
                 }
             }
             world.step(1.0f / (take.fps * kSub), pushers);
+            for (size_t i = 0; i < take.drapes.size(); ++i) {
+                if (!take.drapes[i]) continue;
+                std::vector<Pose> parts(static_cast<size_t>(world.parts(take.ids[i])));
+                for (size_t part = 0; part < parts.size(); ++part) world.partPose(take.ids[i], static_cast<int>(part), parts[part]);
+                take.drapes[i]->step(1.0f / (take.fps * kSub), parts, [&world](float x, float y, float z) { return world.floorAt(x, y, z); });
+            }
             lifts.clear();
             for (size_t i = 0; i < take.ride.legs.size(); ++i) lifts.push_back(world.wheelLift(i + 1));
             stepRide(take.ride, lifts, 1.0f / (take.fps * kSub));
@@ -128,6 +137,14 @@ void run(LooseWorld& world, Take& take, std::ostream& out) {
                     out << " " << on;
                 }
                 out << "\n";
+            }
+            if (i < take.drapes.size() && take.drapes[i]) {
+                for (size_t bone = 0; bone < 1000; ++bone) {
+                    const Pose* p = take.drapes[i]->bone(bone);
+                    if (p == nullptr) continue;
+                    out << "worn " << frame << " " << bone << " " << p->at.x << " " << p->at.y << " " << p->at.z << " " << p->turned.x << " " << p->turned.y << " " << p->turned.z
+                        << " " << p->turned.w << " " << (take.drapes[i]->still() ? 1 : 0) << "\n";
+                }
             }
             Pose p;
             const int parts = world.parts(take.ids[i]);
@@ -156,6 +173,8 @@ int main(int argc, char** argv) {
     std::map<std::string, std::shared_ptr<const Shape>> shapes;
     std::map<std::string, Limbs> skeletons;
     std::map<std::string, std::vector<Pose>> stands;
+    std::map<std::string, std::vector<Bone>> made;       // the skeletons as they were made...
+    std::map<std::string, std::vector<Pose>> drawn;      // ...and how each bone stands
     std::map<std::string, std::vector<ShapeMove>> slack;
     std::unique_ptr<LooseWorld> world;
     Take take;
@@ -205,7 +224,9 @@ int main(int argc, char** argv) {
                 std::printf("  part %zu on %d: axis %.2f %.2f %.2f, %.0f to %.0f degrees, leans %.0f:%s\n", i, j.parent, static_cast<double>(j.axis.x), static_cast<double>(j.axis.y), static_cast<double>(j.axis.z), static_cast<double>(j.low * 57.3f), static_cast<double>(j.high * 57.3f), static_cast<double>(j.swing * 57.3f), of.c_str());
             }
             skeletons[name] = limbs;
+            made[name] = bones;
             stands.erase(name);
+            drawn.erase(name);
         } else if (word == "posed") {
             std::string name;
             s >> name;
@@ -213,6 +234,7 @@ int main(int argc, char** argv) {
             std::vector<Pose> bones(limbs.partOf.size());
             for (Pose& p : bones) in >> p.at.x >> p.at.y >> p.at.z >> p.turned.x >> p.turned.y >> p.turned.z >> p.turned.w;
             std::getline(in, line);
+            drawn[name] = bones;
             // Each part as its first bone.
             std::vector<Pose>& parts = stands[name];
             parts.resize(limbs.parts.size());
@@ -258,6 +280,11 @@ int main(int argc, char** argv) {
                 take.names.push_back(name);
                 take.ids.push_back(world->addJointed(skeletons[shape].parts, lump, stands.count(shape) != 0 ? &stands[shape] : nullptr));
                 hang(take.ids.back());
+                take.drapes.resize(take.ids.size());
+                if (drawn.count(shape) != 0) {
+                    auto drape = std::make_shared<Drape>(made[shape], skeletons[shape], drawn[shape]);
+                    if (drape->any()) take.drapes.back() = drape;
+                }
                 continue;
             }
             lump.shape = shapes[shape];

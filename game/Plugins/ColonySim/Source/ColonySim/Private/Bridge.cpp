@@ -69,6 +69,8 @@ const char* bridgeLateCommandName() {
         return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, AbilityTuningCommand>) {
+        return "AbilityTuning";
     } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
         return "TravelToPoint";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
@@ -95,6 +97,8 @@ const char* bridgeLateCommandName() {
         return "Ally";
     } else if constexpr (std::is_same_v<Type, ConvoyCommand>) {
         return "Convoy";
+    } else if constexpr (std::is_same_v<Type, TrafficCommand>) {
+        return "Traffic";
     } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
         return "Commander";
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
@@ -127,6 +131,10 @@ const char* bridgeLateCommandName() {
         return "Pilot";
     } else if constexpr (std::is_same_v<Type, CoverCommand>) {
         return "Cover";
+    } else if constexpr (std::is_same_v<Type, ExecuteCommand>) {
+        return "Execute";
+    } else if constexpr (std::is_same_v<Type, BodyLiesCommand>) {
+        return "BodyLies";
     } else if constexpr (std::is_same_v<Type, CarryPawnCommand>) {
         return "CarryPawn";
     } else if constexpr (std::is_same_v<Type, CoverAimCommand>) {
@@ -476,6 +484,7 @@ const char* eventTypeName(EventType type) {
         case EventType::Mind: return "Mind";
         case EventType::ThingImpact: return "ThingImpact";
         case EventType::Spell: return "Spell";
+        case EventType::Martial: return "Martial";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";
@@ -521,6 +530,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ItemStolen: return "ItemStolen";
         case EventType::PawnKidnapped: return "PawnKidnapped";
         case EventType::RoofCollapsed: return "RoofCollapsed";
+        case EventType::CityBroke: return "CityBroke";
         case EventType::AnimalTamed: return "AnimalTamed";
         case EventType::AnimalReleased: return "AnimalReleased";
         case EventType::AnimalTrained: return "AnimalTrained";
@@ -568,6 +578,7 @@ const char* eventTypeName(EventType type) {
         case EventType::PrisonerRecruited: return "PrisonerRecruited";
         case EventType::PrisonerReleased: return "PrisonerReleased";
         case EventType::PrisonerExecuted: return "PrisonerExecuted";
+        case EventType::Execution: return "Execution";
         case EventType::ArrestResisted: return "ArrestResisted";
         case EventType::OrganHarvested: return "OrganHarvested";
         case EventType::PrisonBreak: return "PrisonBreak";
@@ -671,6 +682,7 @@ const char* eventTypeName(EventType type) {
         case EventType::WildlifeNews: return "WildlifeNews";
         case EventType::ConvoyNews: return "ConvoyNews";
         case EventType::ShieldShoved: return "ShieldShoved";
+        case EventType::MeleeParried: return "MeleeParried";
         case EventType::Volcano: return "Volcano";
     }
     return "?";

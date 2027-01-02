@@ -25,7 +25,7 @@ def wanted():
     for finish in table.pop("finishes"):
         names.update(finish[:2])
     for row in table.values():
-        names.update(row[k] for k in ("sid", "second") if row.get(k))
+        names.update(row[k] for k in ("sid", "second", "fresh") if row.get(k))
     return sorted(names)
 
 

@@ -21,7 +21,8 @@ smoke test `compare`.
    export is in centimetres with an unscaled, unrotated root (Unreal's retargeter measures bone heights). `{mh_user}`
    and `{mh_system}` in a config are MakeHuman's data folders (`MH_USER_DATA`, `MH_SYSTEM_DATA`). About 5 seconds.
 2. `UnrealEditor-Cmd.exe game\Rim3D.uproject -run=MakeHumanArt -unattended -nosplash -nullrhi` imports every
-   character in `assets/makehuman.json` into `/Game/Rim3D/Generated/MakeHuman` (not in Git; it starts clean):
+   character in `assets/makehuman.json` into `/Game/Rim3D/Generated/MakeHuman` (not in Git; it starts clean). The game's own update
+   runs it once per body (`-Body=<name>`, the first with `-StartClean`): all four in one run need over 100 GB:
    - the skeletal mesh, its skeleton and physics asset;
    - its skin on our skin material (`MI_MH_<Name>_Skin` on `M_PawnSkin`, so the pawn's skin colour drives it);
    - an IK rig (a copy of the UE4 mannequin's: same bone names) and a retargeter from the game's (UEFN) mannequin, a
@@ -289,8 +290,8 @@ repeat doesn't show, and cavities from the pores' slopes that dim the specular (
 colour a little (`CavityColour` 0.12), as the MetaHumans' cavity map does. Scanned skin (MetaHuman's scanned body
 textures in `MetaHumanCharacter/Content/Optional/BodyTextures` projected onto MakeHuman's layout) is its own task.
 The limit is the source: MakeHuman's skins are painted 2K textures, not scans, so pores, fine veins, freckles and real
-colour variation are faked. Quick wins added now: subsurface scattering at full resolution and quality (no half-res or
-checkerboard: `r.SSS.*` in DefaultEngine.ini); per person a sheen that follows the skin tone (deeper skin gets a stronger,
+colour variation are faked. Quick wins added now: subsurface scattering at full resolution and quality (no half-res; checkerboard
+back on since 2027-01-01, or irises turn grey, `eyes.md`: `r.SSS.*` in DefaultEngine.ini); per person a sheen that follows the skin tone (deeper skin gets a stronger,
 tighter specular, as melanin-rich skin has), its own oiliness, and older skin shows its pores more (`MicroStrength`).
 The big step would be scanned skin: project a free photoscanned head and body's colour, normal and specular maps onto
 MakeHuman's texture layout in Blender (a few sittings), with separate textures per skin tone, plus a cavity map and

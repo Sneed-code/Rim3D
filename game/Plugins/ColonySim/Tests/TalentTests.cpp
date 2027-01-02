@@ -501,7 +501,7 @@ TEST_CASE("Talents: focus lasts four of the player's seconds and fills again in 
     // Empty it can't start; there is no other wait.
     sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
     sim.step();
-    CHECK(talLastFailure(sim) == "focus is used up");
+    CHECK(talLastFailure(sim) == "steady hand is used up");
     sim.stepMany(15 * 30 - 1);
     CHECK(talFocusView(sim).charge == doctest::Approx(0.5f).epsilon(0.01));
     sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
@@ -542,7 +542,7 @@ TEST_CASE("Talents: focus is switched off, and ends without a gun or on her back
     CHECK(!talFocusView(sim).on);
     sim.submit(UseTalentMoveCommand{hero, "FocusedAim"});
     sim.step();
-    CHECK(talLastFailure(sim) == "focus needs a gun or a bow in your hands");
+    CHECK(talLastFailure(sim) == "steady hand needs a gun or a bow in your hands");
 }
 
 TEST_CASE("Talents: focus half used saves, loads and replays the same") {

@@ -3,7 +3,9 @@
 PR 730's second test (2026-12-25): five town doors and an animal stood there undrawn. A def without a model is found here, a model file that
 isn't on the PC by tools/pack_files.py, a model that can't be made by the art step itself (tools/codex_prep.py stops)."""
 
+import glob
 import json
+import os
 import unittest
 from pathlib import Path
 
@@ -57,6 +59,38 @@ class ModelsNamedTest(unittest.TestCase):
         doors = [n for n in self.real if resolved(self.things, n, "thingClass") == "Building_Door" and n not in DRAWN_BY_CODE]
         self.assertGreater(len(doors), 10)
         self.assertEqual([n for n in doors if f'"{(self.things[n].get("building") or {}).get("sameShapeAs", n)}"' not in lists], [], "doors without a model on an art list")
+
+    def test_glass_is_never_nanite(self):
+        """Nanite draws no glass: a kit piece with see-through parts must be off it. A merge had put the hospital's and hangar's 32 on it (12-31)."""
+        art = {b.get("def"): b["art"] for b in json.loads((ROOT / "assets/codex_art.json").read_text(encoding="utf-8"))["buildings"]}
+        glass = set()
+        for f in sorted((ROOT / "tools/presets/pieces").glob("*.json")):
+            stack = [json.loads(f.read_text(encoding="utf-8"))]
+            while stack:
+                o = stack.pop()
+                if isinstance(o, dict):
+                    glass |= {k for k, v in o.items() if isinstance(v, dict) and (v.get("seeThrough") or "FT_Glass" in (v.get("materials") or []))}
+                    if o.get("name") and o.get("seeThrough"):
+                        glass.add(o["name"])
+                    stack += o.values()
+                elif isinstance(o, list):
+                    stack += o
+        self.assertGreater(len(glass & set(art)), 40)
+        self.assertEqual(sorted(n for n in glass & set(art) if art[n].get("nanite")), [], "see-through pieces that Nanite would draw solid")
+
+    def test_every_preset_piece_is_on_the_pcs_list(self):
+        """The hospital's second outside (84 models) kept the first one's sizes and names in assets/pc_files.txt: the PC would have
+        called the old files right and then stopped at a model that isn't there."""
+        with open(os.path.join(ROOT, "assets", "pc_files.txt"), encoding="utf-8") as f:
+            listed = {line.split("\t")[1].rsplit("/", 1)[-1] for line in f if line.count("\t") == 2}
+        for path in sorted(glob.glob(os.path.join(ROOT, "tools", "presets", "pieces", "*.json"))):
+            if os.path.basename(path).startswith("FT_"):
+                continue  # Astra's batches in Rim3D_Codex/_presets, on the PC since 12-15, all 198 seen there one by one on 12-31
+            with open(path, encoding="utf-8") as f:
+                rows = json.load(f)
+            rows = rows.get("pieces", rows) if isinstance(rows, dict) else rows
+            names = [r["name"] for r in rows] if isinstance(rows, list) else list(rows)
+            self.assertEqual([n for n in names if n + ".glb" not in listed], [], os.path.basename(path))
 
 
 if __name__ == "__main__":

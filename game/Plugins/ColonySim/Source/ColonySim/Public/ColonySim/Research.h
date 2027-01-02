@@ -97,6 +97,13 @@ public:
     // `error` says which project is missing, in plain words.
     bool unlocked(const Def& def, std::string& error) const;
     bool unlocked(const Def& def) const;
+    // The projects a def still waits for, as if `assumeDone` and all before it were finished: what a project opens at
+    // once and what it leaves waiting (the research screen).
+    std::vector<DefId> missing(const Def& def, const std::string& assumeDone = std::string()) const;
+    // Whether `before` is `project` or comes before it in the tree.
+    bool leadsTo(const std::string& before, const std::string& project) const;
+    // Whether a building's costs or a recipe's ingredients take `item` and nothing else would do.
+    static bool takes(const Def& def, const std::string& item);
 
     // ---- Working -----------------------------------------------------------------------------
     // The tier and speed of a Things def that is a research bench, or null.

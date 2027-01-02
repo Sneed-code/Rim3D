@@ -151,6 +151,7 @@ void townGenPurposes(const DefDatabase& defs, TownGenJson& j) {
     const TownGenJson& levels = townGenAt(root, "levels");
     const TownGenJson& skip = townGenAt(j, "skip");
     const TownGenJson words = townGenAt(j, "words");
+    const bool low = townGenAt(j, "island").is_object();  // there are no storeys over the sky islands (Map::kSkyLevel)
     TownGenJson out = TownGenJson::object();
     if (!j["program"].is_array()) j["program"] = TownGenJson::array();
     for (const TownGenJson& p : townGenAt(root, "purposes")) {
@@ -164,6 +165,7 @@ void townGenPurposes(const DefDatabase& defs, TownGenJson& j) {
         }
         for (const auto& [key, value] : own.items()) item[key] = value;
         townGenWords(item, words);
+        if (low) item.erase("storeys");
         item["preset"] = "tp_" + id;
         if (const TownGenJson& list = townGenAt(item, "furnish"); list.is_array()) j["furnish"][id] = list;
         out[id] = item;

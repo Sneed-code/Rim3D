@@ -17,7 +17,7 @@ Use `-SmokeTest=gunrange -GunRangeScript` with one of the following filters.
 **First person since 2026-12-27 is [first-person.md](first-person.md)** (the player's own body and arms, Caps Lock).
 **Third person only since 2026-11-22** (`docs/decisions/0012-third-person-only.md`): the first-person arms below are no
 longer drawn; the range is played over the shoulder, the bolt-action rifle's scope is the one view from the eyes, and the
-range opens inside the running game (Debug > Gun range, `docs/design/new-game.md`). The first-person notes below are history.
+range opens inside the running game (command line only since 2026-12-29, `docs/design/new-game.md` "Test scenes"; to try guns in a game: F10, Developer options). The first-person notes below are history.
 
 A scene to play, asked for by sneed (2026-11-16): first person with real gun models, unlimited ammunition (no reloads since 2026-11-17: guns fire bursts and cool
 down, aiming.md), and random creator women to shoot at who stand, walk, flinch, fall down and die. `tools\play-gunrange.bat`

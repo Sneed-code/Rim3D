@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Spares.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
@@ -283,6 +284,7 @@ struct Explosion {
     Entity instigator = kNoEntity;  // who threw or planted it
     uint64_t seed = 0;          // where its random choices come from
     DefId sourceDef;            // the projectile, grenade or shell def that burst (for its sound), invalid if none
+    bool ability = false;       // a spell's or a move's: it leaves alone what its caster's spells do (Spares.h)
 };
 
 struct ExplosionResult {
@@ -381,6 +383,7 @@ struct PawnHitResult {
     bool shieldBlocked = false;
     Entity shield = kNoEntity;
     float shieldTook = 0.0f;
+    bool guarded = false;  // all of it was stopped by a guard held up in front (Martial.h)
 };
 
 // Where a hit comes from, for a raised shield (docs/design/shields.md): the shooter's side of a bullet, the
@@ -391,6 +394,8 @@ struct HitFrom {
     float y = 0.0f;
     // A blow by hand (a club, a fist, teeth), which shoves a body; a bullet only moves it as far as its flinch clip does.
     bool blow = false;
+    // It moves the body, whoever they are: a shove, a car, a blast. Somebody set on their target (setSteady) shrugs off all else.
+    bool moves = false;
 };
 
 // What a gun's def says, for fixed guns that fire without a pawn's hands (turrets, F11): range in
@@ -427,6 +432,7 @@ public:
     CombatSystem& operator=(const CombatSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    void setSpares(const Spares* spares) { spares_ = spares; }  // for blasts of abilities (Spares.h)
     // Weather and snow cut a shooter's hit chance under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // The plant layer: traces meet tree trunks, and blows, shots and blasts hurt plants (docs/design/structure-damage.md).
@@ -488,6 +494,16 @@ public:
     // kill feed credits the last one with a death (Sim::creditKills, docs/design/kill-feed.md). Changes nothing else.
     void setHarmHook(std::function<void(Entity, Entity)> hook) { harmHook_ = std::move(hook); }
     // Called at the end of every explosion that does damage (knock-overs, solids.md).
+    // The big city, whose pieces are no things of the game (CityDamage.h).
+    struct CityHits {
+        std::function<bool(CellPos)> breakable;
+        std::function<bool(float ax, float ay, float az, float bx, float by, float bz, float& t)> ray;
+        std::function<int(float x, float y, float z, float dx, float dy, float dz, float amount)> hit;
+        std::function<void(float x, float y, float z, float radius, float walls, float things, float edge)> blast;
+        std::function<int(float x, float y, float radius, float pascals, float dirX, float dirY, float low, float high, int most)> press;
+    };
+    void setCityHits(CityHits hits) { city_ = std::move(hits); }
+    const CityHits& cityHits() const { return city_; }
     void setBlastHook(std::function<void(const Explosion&)> hook) { blastHook_ = std::move(hook); }
     void noteHarm(Entity victim, Entity by) const {
         if (harmHook_ && by != kNoEntity && by != victim) {
@@ -526,7 +542,7 @@ public:
     bool switching(Entity pawn) const;  // also while its hands are wanted free
     // One rule for everything done with bare hands (casting, telekinesis): the weapon is put away for it and drawn again
     // after. Ask every step it is needed; handsFree says when they are.
-    void needHands(Entity pawn);
+    void needHands(Entity pawn, int putSteps = -1);  // putSteps: how long the weapon takes to be away, -1 as when casting
     bool handsFree(Entity pawn) const;
     int switchStepsLeft(Entity pawn) const;
     // The weapon in a slot, in the hands or on the body (kNoEntity if none), and which slot the hands hold.
@@ -698,6 +714,8 @@ public:
     }
     uint64_t airHits() const { return airHits_; }
     // Told of every projectile's step stretch, up to `maxT` of it, and its damage: hanging wires (Wires.h).
+    // A dimensional door in a shot's way (Portals.h): its stretch this step up to `most` of it; true: x, y, z and level are where it goes on.
+    void setDoorway(std::function<bool(float& x, float& y, float& z, float nx, float ny, float nz, float most, int& level)> hook) { doorway_ = std::move(hook); }
     void setWireHook(std::function<void(float, float, float, float, float, float, float, float)> hook) { wireHook_ = std::move(hook); }
     // Energy shield domes (MechWarfare.h) and belts' bubbles (ShieldBelt.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
     // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
@@ -705,6 +723,13 @@ public:
     void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> test) {
         shieldTest_ = std::move(test);
     }
+    // A guard held up in front (Martial.h): what of this blow or shot from there gets past it, before armour. armorPass asks for all that
+    // comes from somewhere (HitFrom); whoever pushes or freezes people asks `guards` first. Unset: all of it.
+    void setGuardTest(std::function<float(Entity, float, const HitFrom&)> test) { guardTest_ = std::move(test); }
+    float pastGuard(Entity pawn, float amount, const HitFrom& from) const { return guardTest_ && from.known && amount > 0.0f ? guardTest_(pawn, amount, from) : amount; }
+    bool guards(Entity pawn, float x, float y) const { return guardTest_ && guardTest_(pawn, 0.0f, HitFrom{true, x, y}) < 0.0f; }
+    // Whom nothing staggers or knocks out of what they do but what moves them (Martial.h, the flurry).
+    void setSteady(std::function<bool(Entity)> hook) { steady_ = std::move(hook); }
     // Shield belts (ShieldBelt.h): asked for everything that flies at a pawn and every blast that reaches it; anything but
     // None and it does no harm. Whoever adds a new thing that flies at people calls beltStops first. Unset: never.
     void setBeltTest(std::function<BeltResult(const BeltHit&)> test) { beltTest_ = std::move(test); }
@@ -740,6 +765,9 @@ public:
                        float& z) const;
     // The numbers of a gun def; false if it is not a gun.
     bool gunStats(DefId weapon, GunStats& out) const;
+    // What a shot under way does to whoever it meets, before armour; `blast`: how far round it if it bursts, else 0.
+    float shotDamage(const Projectile& shot, float& blast) const;
+    float shotSpeed(DefId weapon) const;  // metres a second; 0 for no gun
 
     // Gun kick (P2): where the player's shots are going above and to the right of the aim now, in
     // degrees. Zero for a pawn that has not fired a gun with a kick list.
@@ -765,6 +793,12 @@ public:
     // Moving while attacking (sneed 2026-12-27, SetCombatOptionsCommand): the player's grounded attacks only. Off by default.
     SwingMove swingMove() const { return swingMove_; }
     void setSwingMove(SwingMove mode) { swingMove_ = mode; }
+    // The timed parry (sneed 2026-12-29, SetCombatOptionsCommand; docs/design/parry.md), for everybody. On by default.
+    bool parryAllowed() const { return parryAllowed_; }
+    void setParryAllowed(bool on) { parryAllowed_ = on; }
+    // Hitstop (sneed 2026-12-31, SetCombatOptionsCommand; docs/design/hitstop.md): its strength, 0 off, 1 as the rules have it.
+    float hitStop() const { return hitStopStrength_; }
+    void setHitStop(float strength) { hitStopStrength_ = strength; }
     int rollStepsLeft(Entity pawn) const;
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
@@ -933,6 +967,8 @@ private:
     void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     SwingMove swingMove_{};         // the same (Off)
+    bool parryAllowed_ = true;     // the same
+    float hitStopStrength_ = 1.0f;  // the same
     bool dualWieldAllowed_ = false;
     Things& things_;
     Map& map_;
@@ -942,6 +978,7 @@ private:
     std::unique_ptr<ApparelStats> apparelStats_;
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
+    const Spares* spares_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
     std::function<void(const Projectile&)> overEdge_;
     std::function<bool(float, float, float, float, float, float, Entity, float, float, bool, float&)> shieldTest_;
@@ -949,10 +986,13 @@ private:
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
     std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
+    std::function<float(Entity, float, const HitFrom&)> guardTest_;
+    std::function<bool(Entity)> steady_;
     std::function<BeltResult(const BeltHit&)> beltTest_;
     std::function<Entity(float, float, float, float, float, float, Entity, float, float&)> bubbleTest_;
     std::function<void(const AirHit&)> airHit_;
     std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
+    std::function<bool(float&, float&, float&, float, float, float, float, int&)> doorway_;
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;
@@ -976,6 +1016,7 @@ private:
     std::function<void(Entity, Entity)> hurtHook_;
     std::function<void(Entity, Entity)> harmHook_;
     std::function<void(const Explosion&)> blastHook_;
+    CityHits city_;
     std::function<float(Entity)> bodySize_;
     std::function<bool(Entity)> ownTurn_;
     // A def's `race.bodyRadiusM` (0: none), by DefId value, read once (bodies meeting ask it often). -1: not read yet.

@@ -32,6 +32,8 @@ class Weather;
 class MovementSystem {
 public:
     void setDoors(const DoorNumbers& doors) { doors_ = doors; }
+    // Only this one moves, and only the doors it asks for open (time stands still for the rest, abilities.md "Time stop").
+    void setOnly(Entity pawn) { only_ = pawn; }
     // Walking slows in the dark (docs/design/light.md); null: it doesn't.
     void setLights(const Lights* lights) { lights_ = lights; }
     // Fast walkers and joggers walk faster, slowpokes slower (docs/design/traits.md).
@@ -40,6 +42,8 @@ public:
     // Who walks at full pace in the dark besides those born to it (the dark vision talent).
     void setDarkSight(std::function<bool(Entity)> sight) { darkSight_ = std::move(sight); }
     void setSpeedFactor(std::function<float(Entity)> factor) { speedFactor_ = std::move(factor); }
+    // Whoever stands still for a moment, wherever they were going (hitstop.md); nobody if none set.
+    void setHeldStill(std::function<bool(Entity)> held) { heldStill_ = std::move(held); }
     // Rain, snow and the rest slow a pawn under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // How a door moves now (Doors.h DoorDrive); a plain door if none set.
@@ -147,11 +151,13 @@ private:
     std::vector<int> nextInBucket_;
     uint64_t heldUp_ = 0;
     uint64_t phased_ = 0;
+    Entity only_ = kNoEntity;
     DoorNumbers doors_;
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;
     std::function<bool(Entity)> darkSight_;
     std::function<float(Entity)> speedFactor_;
+    std::function<bool(Entity)> heldStill_;
     const Weather* weather_ = nullptr;
     std::function<DoorDrive(Entity)> doorDrive_;
     std::function<float(Entity)> doorBody_;

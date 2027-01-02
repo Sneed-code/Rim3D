@@ -16,6 +16,7 @@
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Weather.h"
 
@@ -352,7 +353,7 @@ bool TownLife::somebodyNear(const Town& t) const {
 }
 
 bool TownLife::standable(Entity pawn, const TownWorker& at, CellPos c) const {
-    return at.rect.contains(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && !jobs_.reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
+    return townOver(at.rect, c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && !jobs_.reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
            !jobs_.avoiding(pawn, JobTarget{kNoEntity, c}) && jobs_.canReach(cellOf(things_.registry().get<Position>(pawn)), c);
 }
 
@@ -448,7 +449,7 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
                 if (!reg.valid(e) || !things_.spawned(e) || !reg.all_of<Footprint>(e)) {
                     continue;
                 }
-                if (c.home && (home == nullptr || !townLifeRect(t, *home).contains(cellOf(reg.get<Position>(e))))) {
+                if (c.home && (home == nullptr || !townOver(townLifeRect(t, *home), cellOf(reg.get<Position>(e))))) {
                     continue;
                 }
                 left.push_back(e);
@@ -522,9 +523,11 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
             const CellPos middle{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY / 2, rect.level};
             CellPos best;
             int bestOff = -1;
+            const int top = c.home ? townTopLevel(map_, rect) : rect.level;  // on any floor of their house
             for (uint64_t k = 0; k < 30; ++k) {
                 const CellPos cell{rect.minX + static_cast<int>(splitMix64(salt + 100 + 2 * k) % static_cast<uint64_t>(rect.sizeX)),
-                                   rect.minY + static_cast<int>(splitMix64(salt + 101 + 2 * k) % static_cast<uint64_t>(rect.sizeY)), rect.level};
+                                   rect.minY + static_cast<int>(splitMix64(salt + 101 + 2 * k) % static_cast<uint64_t>(rect.sizeY)),
+                                   rect.level + (top > rect.level ? static_cast<int>(splitMix64(salt + 211 + k) % static_cast<uint64_t>(top - rect.level + 1)) : 0)};
                 if (!standable(pawn, at, cell) || rooms_.indoors(cell) != c.home || wet(cell)) {
                     continue;
                 }
@@ -627,7 +630,7 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
             float bestDist = 0.0f;
             for (const auto [e, side, person, pos] : reg.view<const Faction, const Colonist, const Position>().each()) {
                 (void)person;
-                if (side.id != kPlayerFaction || pos.level != me.level || !at.rect.contains(cellOf(pos)) || reg.all_of<Prisoner>(e) || taken(e)) {
+                if (side.id != kPlayerFaction || pos.level != me.level || !townOver(at.rect, cellOf(pos)) || reg.all_of<Prisoner>(e) || taken(e)) {
                     continue;
                 }
                 const float dist = townLifeDistSq(me, pos);

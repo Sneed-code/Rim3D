@@ -4,18 +4,14 @@ check_defs.py calls dead_ends() on the real data. It starts from what the world 
 and animals, traders, raiders' gear, quests, events, scenarios) and adds, over and over, what can be made from what is
 already there: crops, harvests, butchering, buildings, recipes and research. Whatever is left has no source.
 
-A thing that is meant to have none goes in EXCEPTIONS with the reason. An exception that has got a source, or names
+What waits for a part of the game that isn't built yet says so itself (`"shelved": "<why>"`) and is hidden everywhere.
+A thing that is meant to have none for good goes in EXCEPTIONS with the reason. An exception that has got a source, or names
 nothing, is an error too, so the list stays true. docs/design/sources.md.
 """
 
-NOT_SIMULATED = "its use is not simulated yet, so nothing gives it"
-LIFT_SHIP = "part of the lift ship, whose flight is not simulated yet (docs/design/star-port.md)"
 SURGERY = "comes out of a body in surgery (SurgeryJobs)"
 FREE_LIMB = "the free artificial limb: a doctor fits it without an item (docs/design/artificial-limbs.md)"
-QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
-NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
 CONCORD_SHUTTLE = "the Concord's own shuttle, which lands and leaves"
-CONCORD_SIDEARM = "a Concord side arm that none of its troops carry yet (docs/status/v4wpke.md)"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
 OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/design/starship.md); kept for old saves"
 SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
@@ -31,6 +27,38 @@ EXCEPTIONS = {
     "OnlookerYoung": "it comes by itself at night (Incidents OnlookerYoung, docs/design/onlooker.md)",
     "Onlooker": "it comes by itself at night (Incidents Onlooker, docs/design/onlooker.md)",
     "OnlookerOld": "it comes by itself at night (Incidents OnlookerOld, docs/design/onlooker.md)",
+    "Tor": "it comes by itself (Incidents Tor, docs/design/haunts.md)",
+    "Firebox": "it comes by itself (Incidents Firebox, docs/design/haunts.md)",
+    "Hogshead": "it comes by itself (Incidents Hogshead, docs/design/haunts.md)",
+    "Slip": "it comes by itself (Incidents Slip, docs/design/haunts.md)",
+    "Gutterfiend": "it stands and waits (Incidents Gutterfiend, docs/design/haunts.md)",
+    "OldGrowth": "it stands and waits (Incidents OldGrowth, docs/design/haunts.md)",
+    "Slagheart": "it comes by itself (Incidents Slagheart, docs/design/haunts.md)",
+    "Calving": "it comes by itself (Incidents Calving, docs/design/haunts.md)",
+    "Fulgurite": "it comes by itself (Incidents Fulgurite, docs/design/haunts.md)",
+    "SpiderHuntsmanYoung": "it comes by itself (Incidents SpiderHuntsmanYoung, docs/design/dungeon-monsters.md)",
+    "SpiderHuntsman": "it comes by itself (Incidents SpiderHuntsman, docs/design/dungeon-monsters.md)",
+    "SpiderWidow": "it comes by itself (Incidents SpiderWidow, docs/design/dungeon-monsters.md)",
+    "SpiderPale": "it comes by itself (Incidents SpiderPale, docs/design/dungeon-monsters.md)",
+    "MimicChest": "it comes by itself (Incidents MimicChest, docs/design/dungeon-monsters.md)",
+    "MimicCrate": "it comes by itself (Incidents MimicCrate, docs/design/dungeon-monsters.md)",
+    "SlimeCubeSmall": "it comes by itself (Incidents SlimeCubeSmall, docs/design/dungeon-monsters.md)",
+    "SlimeCube": "it comes by itself (Incidents SlimeCube, docs/design/dungeon-monsters.md)",
+    "SlimeOozeSmall": "it comes by itself (Incidents SlimeOozeSmall, docs/design/dungeon-monsters.md)",
+    "SlimeOoze": "it comes by itself (Incidents SlimeOoze, docs/design/dungeon-monsters.md)",
+    "SlimeTar": "it comes by itself (Incidents SlimeTar, docs/design/dungeon-monsters.md)",
+    "TrollYoung": "it comes by itself (Incidents TrollYoung, docs/design/troll.md)",
+    "Troll": "it comes by itself (Incidents Troll, docs/design/troll.md)",
+    "TrollWar": "it comes by itself (Incidents TrollWar, docs/design/troll.md)",
+    "TrollRiver": "it comes by itself (Incidents TrollRiver, docs/design/troll.md)",
+    "Wraith": "it comes by itself (Incidents Wraith, docs/design/undead.md)",
+    "Skeleton": "it comes by itself (Incidents Skeleton, docs/design/undead.md)",
+    "DeadGuard": "it comes by itself (Incidents DeadGuard, docs/design/undead.md)",
+    "DeadKnight": "it comes by itself (Incidents DeadKnight, docs/design/undead.md)",
+    "Lich": "it comes by itself (Incidents Lich, docs/design/undead.md)",
+    "Mindleech": "it comes by itself (Incidents Mindleech, docs/design/dungeon-monsters.md)",
+    "MindElder": "it comes by itself (Incidents MindElder, docs/design/dungeon-monsters.md)",
+    "MindHusk": "it comes by itself (Incidents MindHusk, docs/design/dungeon-monsters.md)",
     "Undertow": "it comes up out of the water at night (Incidents Undertow, docs/design/haunts.md)",
     "CrudeOil": "pump jacks and tanks fill its drums (docs/design/oil.md)",
     "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN, "SS_Berth": SHIPS_OWN, "SS_MedBed": SHIPS_OWN, "SS_Monitor": SHIPS_OWN,
@@ -40,12 +68,7 @@ EXCEPTIONS = {
     "ShipComputerCore": OLD_SHIP, "ShipSensorCluster": OLD_SHIP,
     "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,
     "WoodenFoot": FREE_LIMB, "WoodenHand": FREE_LIMB, "WoodenArm": FREE_LIMB,
-    "LiftCore": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
-    "LiftFieldExtender": LIFT_SHIP, "SignalJammer": LIFT_SHIP,
-    "LiftEngine": LIFT_SHIP, "MakeBlocksVoidstone": LIFT_SHIP,
-    "Muskox": NO_BIOME, "Meat_Muskox": NO_BIOME, "WoolMuskox": NO_BIOME, "Lion": NO_BIOME, "Meat_Lion": NO_BIOME,
     "EggOstrichUnfertilized": NO_SUCH_EGG, "EggTurkeyUnfertilized": NO_SUCH_EGG,
-    "MegascreenTelevision": QUEST_ONLY, "InfiniteChemreactor": QUEST_ONLY, "PsychicEmanator": QUEST_ONLY,
     "Ladder": "the wall ladder took its place; kept for old saves",
     "FloorPlan": "a floor being laid, not a building",
     "DeathrestCasket": "scenery for ruins and labs (sneed 2026-12-22)",
@@ -54,15 +77,6 @@ EXCEPTIONS = {
     "Wreck_ConcordShuttle": "left where a Concord shuttle is shot down",
     "Shuttle_ConcordLander": CONCORD_SHUTTLE, "Shuttle_ConcordEnvoy": CONCORD_SHUTTLE, "Shuttle_ConcordCargo": CONCORD_SHUTTLE,
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
-    "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
-    "Gun_ConcordPistol": CONCORD_SIDEARM, "Melee_ConcordSaber": CONCORD_SIDEARM,
-    "Apparel_PsychicFoilHelmet": NOT_SIMULATED,
-    "Apparel_PackBroadshield": NOT_SIMULATED, "Apparel_Gunlink": NOT_SIMULATED,
-    "Apparel_Crown": NOT_SIMULATED,
-    "HemogenPack": NOT_SIMULATED, "OrbitalTargeterPowerBeam": NOT_SIMULATED, "PsychicShockLance": NOT_SIMULATED,
-    "PsychicInsanityLance": NOT_SIMULATED, "PsychicAnimalPulser": NOT_SIMULATED, "Book": NOT_SIMULATED,
-    "TechprofSubpersonaCore": NOT_SIMULATED, "Neurotrainer": NOT_SIMULATED, "MechSerumHealer": NOT_SIMULATED,
-    "MechSerumResurrector": NOT_SIMULATED, "Wastepack": NOT_SIMULATED,
 }
 
 # Buildings nobody makes: the map's, a hive's or a war cluster's.
@@ -73,6 +87,19 @@ def as_list(value):
     if value is None or value == "":
         return []
     return [value] if isinstance(value, str) else list(value)
+
+
+def names(value):
+    """Every string in a def, its keys too."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, inner in value.items():
+            yield key
+            yield from names(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from names(inner)
 
 
 def resolve(kind_defs):
@@ -150,6 +177,17 @@ def world_sources(kinds):
     return found
 
 
+def treasure(kinds):
+    """What lies in ruins, wrecks and other sites. A find is a way to come by a thing, but nothing to build a recipe on."""
+    asked = set()
+    for kind, defs in kinds.items():
+        if kind != "LootTables":
+            for entry in defs.values():
+                asked.update(names(entry))
+    return {line.get("thing") for name, table in kinds.get("LootTables", {}).items() if name in asked
+            for line in table.get("items", []) + (table.get("stacks") or {}).get("from", [])}
+
+
 def grow(kinds, found):
     """Adds to `found` all that can be made from it. Returns the research and the recipes that can be done."""
     things = kinds.get("Things", {})
@@ -166,6 +204,8 @@ def grow(kinds, found):
         before = len(found), len(researched), len(cooked)
         tiers = [things[t]["researchBench"].get("tier", 1) for t in found if t in things and things[t].get("researchBench")]
         for name, project in kinds.get("Research", {}).items():
+            if project.get("shelved"):
+                continue
             needs = as_list(project.get("prerequisites")) + as_list(project.get("hiddenPrerequisites"))
             facility = project.get("requiredFacility")
             if (all(p in researched for p in needs) and max(tiers, default=0) >= project.get("benchTier", 1)
@@ -195,7 +235,7 @@ def grow(kinds, found):
             give([name for name, thing in things.items() if thing.get("fish")])
         for name, recipe in kinds.get("Recipes", {}).items():
             made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products")) + as_list(recipe.get("mech"))
-            if name in cooked or not (made or recipe.get("starshipSection")) or not known(recipe):
+            if name in cooked or recipe.get("shelved") or not (made or recipe.get("starshipSection")) or not known(recipe):
                 continue
             if not any(bench in found for bench in recipe.get("recipeUsers", [])):
                 continue
@@ -208,6 +248,8 @@ def grow(kinds, found):
 
 def needs_source(name, thing, mounted):
     """Whether a player should be able to come by this thing. The rest are the game's own parts."""
+    if thing.get("shelved"):
+        return False
     if thing.get("category") not in ("Item", "Building", "Pawn", "Plant"):
         return False
     if name in mounted or thing.get("mechOnly") or name in ("Human", "Meat_Human", "Leather_Human"):
@@ -235,18 +277,19 @@ def dead_ends(defs_by_kind, exceptions=None):
     things = kinds.get("Things", {})
     found = world_sources(kinds)
     researched, cooked = grow(kinds, found)
+    lying = treasure(kinds)
     missing = []
     mounted = mounted_guns(things)
     for name, thing in things.items():
-        if name not in found and needs_source(name, thing, mounted):
+        if name not in found and name not in lying and needs_source(name, thing, mounted):
             cost = [c for c in thing.get("costs") or {} if c not in found]
             why = f"it needs {', '.join(cost)}, which has none" if cost else "nothing gives, sells, grows or makes it"
             missing.append(("Things", name, why))
     for name in kinds.get("Research", {}):
-        if name not in researched:
+        if name not in researched and not kinds["Research"][name].get("shelved"):
             missing.append(("Research", name, "its bench, facility or an earlier project can't be had"))
     for name, recipe in kinds.get("Recipes", {}).items():
-        if name not in cooked and (recipe.get("products") or recipe.get("aircraft") or recipe.get("starshipSection")):
+        if name not in cooked and not recipe.get("shelved") and (recipe.get("products") or recipe.get("aircraft") or recipe.get("starshipSection")):
             missing.append(("Recipes", name, "its ingredients, bench or research can't be had"))
     problems = [f"{defs_by_kind[kind][name][0]}: {kind} '{name}' has no source: {why} "
                 f"(give it one, or a reason in tools/check_sources.py EXCEPTIONS)"

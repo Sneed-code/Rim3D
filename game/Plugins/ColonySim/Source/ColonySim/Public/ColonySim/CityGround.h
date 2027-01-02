@@ -6,12 +6,14 @@
 
 #include "ColonySim/Api.h"
 #include "ColonySim/Arena.h"
+#include "ColonySim/CityBreak.h"
 #include "ColonySim/CityDistrict.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Railway.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -73,7 +75,12 @@ struct CrowdPlace {
     float x = 0.0f;  // map metres
     float y = 0.0f;
     float yaw = 0.0f;  // degrees
-    std::string action;  // walk, browse, vendor, sit, chat, lean, stand
+    std::string action;  // walk, browse, vendor, sit, chat, lean, stand; in a room or the garrison see `lives` below
+    std::string act;     // what one is seen doing there (Motions' acts, or Sleep); empty: stands and looks
+    float seatM = 0.0f;  // the height of what one sits or lies on, just at x and y; 0: on one's feet
+    int from = 0;        // the hours it is somebody's place; both the same: always
+    int to = 0;
+    int room = -1;       // in CityGround::rooms
 };
 
 // A pre-made building of the game that stands in the city as a real one (Venue::preset): the Sim raises it (Sim::raiseCityPresets).
@@ -94,8 +101,12 @@ struct CityGround {
     float originY = 0.0f;
     CellPos arrival;       // where the square opens, under the raised road
     float arrivalYaw = 0.0f;
+    std::shared_ptr<district::Breaking> breaking;  // how it breaks (docs/design/city-breaking.md); null when data/city/breaking.json is no good
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
+    std::vector<CrowdPlace> homes;   // where those who live in the open homes eat, sit and sleep
+    std::vector<CrowdPlace> garrison;  // the garrison's posts and quarters, by `action` (docs/design/garrison.md): post, patrol, mess, drill, rest, bunk
+    std::vector<district::GuardedArea> guarded;  // in map metres
     std::vector<district::Room> rooms;  // in map metres; every one can be walked into
     std::vector<CityPreset> presets;
     std::vector<CellPos> doors;      // open ground right outside house doors one can walk to (TownChildren.h)

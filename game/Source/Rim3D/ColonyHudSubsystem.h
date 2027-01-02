@@ -182,6 +182,10 @@ public:
 	bool FireDevEvent();
 	void ClearDevEvents(uint32 Only);
 	void ClearDevEnemies();
+	/** Any weapon with its ammo (docs/design/god-mode.md, ColonyHudDevWeapons.cpp): the page, and one (a Things defName) into the
+	 *  hands of the person you control. */
+	void OpenDevWeapons();
+	void GiveDevWeapon(const FString& DefName);
 	const FString& GetDevEventSaid() const { return DevEventSaid; }
 	/** A twister (false) or a cyclone set down where the player looks, as the storm sliders say, off at once and the way they look. */
 	bool MakeDevStorm(bool bWide);
@@ -223,6 +227,8 @@ public:
 	void SetPeopleFocusForTest(float Share) { PeopleFocusForTest = Share; }
 	/** Aims the character screen's camera at one bone, from this pitch (down is negative); NAME_None: the usual aim again. */
 	void SetPeopleBoneForTest(FName Bone, float Pitch) { PeopleBoneForTest = Bone; PeoplePitch = PeopleBonePitchForTest = Pitch; }
+	/** How far over that bone to look (the eyes stand 3 to 4 cm over the head's). */
+	void SetPeopleLiftForTest(float Centimetres) { PeopleLiftForTest = Centimetres; }
 	void SubmitPeopleLookForTest(colony::Entity Pawn, int32 Slot, const CreatorPeople::FLook& Look) { SubmitPeopleLook(Pawn, Slot, Look); }
 	/** Start on the people page, as the button does. */
 	void LandColonyForTest();
@@ -328,6 +334,8 @@ private:
 	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	/** A tick box for every ability, talent and power (ColonyHudDevAbilities.cpp, docs/design/abilities.md). */
 	void DrawDevAbilitiesPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	void DrawDevWeaponsPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	char DevWeaponSearch[64] = {};
 	/** After a travel: nothing in the way of looking round. */
 	void CloseScreensOnArrival();
 	FString DevTravelWhyNot;
@@ -391,8 +399,6 @@ private:
 	/** Loads a save from the title or the load page and goes to the colony. */
 	void LoadFromMenu(USimSubsystem& Bridge, const FString& Slot);
 	void DrawScenarioPage(USimSubsystem& Bridge, float Scale);
-	/** The Debug page: the test scenes (gun range, creator, ...) started from the title screen (DebugScenes.h). */
-	void DrawDebugPage(float Scale);
 	void DrawPeoplePage(USimSubsystem& Bridge, float Scale);
 	/** After "Choose landing site": the world screen's landing opens the people page, its Back the scenario page. */
 	void CheckLanding(USimSubsystem& Bridge);
@@ -498,7 +504,7 @@ private:
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;
 	bool bMainMenuChecked = false;
-	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel, 4 spawn an event), the speed to put back. */
+	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel, 4 spawn an event, 5 gliders, 6 abilities, 7 weapons), the speed to put back. */
 	bool bGameMenuOpen = false;
 	int32 GameMenuPage = 0;
 	int32 GameMenuSpeedBefore = 1;
@@ -507,9 +513,7 @@ private:
 	/** The load page was opened from the game menu: its Back comes back to the game menu. */
 	bool bLoadFromGameMenu = false;
 	char SaveName[64] = {};
-	int32 MainMenuPage = 0;  // 0 the title, 1 new colony (scenario), 2 load, 3 you, 4 your companions, 5 debug scenes (docs/design/new-game.md)
-	/** The Debug page's picked scene (DebugScenes::All()). */
-	int32 DebugScenePicked = 0;
+	int32 MainMenuPage = 0;  // 0 the title, 1 new colony (scenario), 2 load, 3 you, 4 your companions (docs/design/new-game.md)
 	/** F10 in a debug scene has started the title screen; this copy is closing. */
 	bool bLeavingDebugScene = false;
 	void TickSceneHop();
@@ -560,6 +564,7 @@ private:
 	float PeopleFocusForTest = -10.0f;  // SetPeopleFocusForTest
 	FName PeopleBoneForTest;            // SetPeopleBoneForTest
 	float PeopleBonePitchForTest = 0.0f;
+	float PeopleLiftForTest = 0.0f;
 	float PeopleOrbit = 0.0f;    // degrees the camera is carried round the body by holding the right mouse button
 	bool bPeopleOrbiting = false;        // a right-button orbit under way (started over the open middle)
 	bool bPeopleHadCursor = false;

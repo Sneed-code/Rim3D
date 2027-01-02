@@ -52,6 +52,7 @@
     "mouthRollLower": 0.3, "mouthRollUpper": 0.3, "mouthShrugLower": 0.4, "mouthShrugUpper": 0.3,
     "mouthLeft": 0.2, "mouthRight": 0.2, "cheekPuff": 0.2
   },
+  "mhGain": {"eyeBlinkLeft": 1.1, "eyeBlinkRight": 1.1},
   "gainAll": 1.5,
   "captureGain": 1.4,
   "maxWeight": 1.6,

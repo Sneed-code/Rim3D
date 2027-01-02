@@ -63,12 +63,68 @@ const JointKind* limbKind(const std::string& bone, const Rules& rules) {
     return nullptr;
 }
 
+// A body in a robe: what its bones hold is part flesh, part cloth that lies loosely about it, and a leg nobody ever sees may have no
+// flesh at all. For how it falls it is what is in the robe: the skin near its bone, and a plain rod where there is none.
+void limbUndress(const std::vector<Bone>& bones, const std::vector<uint8_t>& drapes, const std::vector<const JointKind*>& kinds, std::vector<std::vector<V3>>& skins) {
+    const size_t n = bones.size();
+    for (size_t i = 0; i < n; ++i) {
+        if (drapes[i] != 0) continue;
+        std::vector<V3>& skin = skins[i];
+        if (skin.size() < 12) {
+            // The next bone of the limb, a good way on.
+            for (size_t k = i + 1; k < n; ++k) {
+                const V3 way = limbLess(bones[k].at, bones[i].at);
+                const float l = limbLong(way);
+                if (bones[k].parent != static_cast<int>(i) || drapes[k] != 0 || kinds[i] == nullptr || kinds[i]->way == JointKind::Way::Fixed || l < 0.2f) continue;
+                const V3 side = limbUnit(limbCross(way, std::fabs(way.z) > 0.7f * l ? V3{1.0f, 0.0f, 0.0f} : V3{0.0f, 0.0f, 1.0f}), {1.0f, 0.0f, 0.0f});
+                const V3 over = limbUnit(limbCross(way, side), {0.0f, 1.0f, 0.0f});
+                for (int end = 0; end < 2; ++end) {
+                    for (int turn = 0; turn < 8; ++turn) {
+                        const float a = 0.785398f * static_cast<float>(turn);
+                        const float x = std::cos(a) * l * (end == 0 ? 0.18f : 0.13f);
+                        const float y = std::sin(a) * l * (end == 0 ? 0.18f : 0.13f);
+                        const float t = end == 0 ? 0.08f : 0.95f;
+                        skin.push_back({bones[i].at.x + way.x * t + side.x * x + over.x * y, bones[i].at.y + way.y * t + side.y * x + over.y * y,
+                                        bones[i].at.z + way.z * t + side.z * x + over.z * y});
+                    }
+                }
+                break;
+            }
+            continue;
+        }
+        V3 middle;
+        for (const V3& p : skin) {
+            const float share = 1.0f / static_cast<float>(skin.size());
+            middle = {middle.x + p.x * share, middle.y + p.y * share, middle.z + p.z * share};
+        }
+        const V3 along = limbUnit(limbLess(middle, bones[i].at), {0.0f, 0.0f, 1.0f});
+        const auto off = [&](const V3& p) {
+            const V3 from = limbLess(p, middle);
+            const float t = limbDot(from, along);
+            return limbLong({from.x - along.x * t, from.y - along.y * t, from.z - along.z * t});
+        };
+        std::vector<float> far;
+        far.reserve(skin.size());
+        for (const V3& p : skin) far.push_back(off(p));
+        std::vector<float> sorted = far;
+        const auto half = sorted.begin() + static_cast<std::ptrdiff_t>(sorted.size() * 2 / 5);
+        std::nth_element(sorted.begin(), half, sorted.end());
+        const float most = 1.25f * *half;
+        size_t kept = 0;
+        for (size_t p = 0; p < skin.size(); ++p) {
+            if (far[p] <= most) skin[kept++] = skin[p];
+        }
+        skin.resize(kept);
+    }
+}
+
 }  // namespace
 
 Limbs readLimbs(const std::vector<Bone>& bones, const Rules& rules, int most) {
     Limbs limbs;
     const size_t n = bones.size();
     limbs.partOf.assign(n, 0);
+    limbs.drapes.assign(n, 0);
     if (n == 0) return limbs;
 
     // Which bones move as one. Each group is known by its first bone.
@@ -78,7 +134,10 @@ Limbs readLimbs(const std::vector<Bone>& bones, const Rules& rules, int most) {
     for (size_t i = 0; i < n; ++i) {
         head[i] = i;
         kinds[i] = limbKind(bones[i].name, rules);
-        skins[i] = bones[i].skin;
+        // Cloth holds nothing up and is no part of the body's shape. Whatever hangs from it is cloth too.
+        const int up = bones[i].parent;
+        limbs.drapes[i] = (kinds[i] != nullptr && kinds[i]->way == JointKind::Way::Drape) || (up >= 0 && static_cast<size_t>(up) < i && limbs.drapes[static_cast<size_t>(up)] != 0) ? 1 : 0;
+        if (limbs.drapes[i] == 0) skins[i] = bones[i].skin;
     }
     const auto parentOf = [&](size_t group) -> size_t {
         const int p = bones[group].parent;
@@ -98,8 +157,17 @@ Limbs readLimbs(const std::vector<Bone>& bones, const Rules& rules, int most) {
         }
         return limbLong(limbLess(hi, lo));
     };
+    if (std::find(limbs.drapes.begin(), limbs.drapes.end(), uint8_t{1}) != limbs.drapes.end()) limbUndress(bones, limbs.drapes, kinds, skins);
     std::vector<V3> everything;
     for (const auto& s : skins) everything.insert(everything.end(), s.begin(), s.end());
+    if (everything.empty() && std::find(limbs.drapes.begin(), limbs.drapes.end(), uint8_t{1}) != limbs.drapes.end()) {
+        // Nothing but cloth (an empty robe): it is a thing like any other.
+        std::fill(limbs.drapes.begin(), limbs.drapes.end(), uint8_t{0});
+        for (size_t i = 0; i < n; ++i) {
+            skins[i] = bones[i].skin;
+            everything.insert(everything.end(), skins[i].begin(), skins[i].end());
+        }
+    }
     if (everything.empty()) return limbs;
     const float whole = extent(everything);
 
@@ -109,7 +177,7 @@ Limbs readLimbs(const std::vector<Bone>& bones, const Rules& rules, int most) {
     }
     // The bones of twists and helpers bend nothing.
     for (size_t i = 1; i < n; ++i) {
-        if (kinds[i] != nullptr && kinds[i]->way == JointKind::Way::Fixed) merge(i, parentOf(i));
+        if (limbs.drapes[i] != 0 || (kinds[i] != nullptr && kinds[i]->way == JointKind::Way::Fixed)) merge(i, parentOf(i));
     }
     // The fingers of a hand curl as one.
     const auto finger = [&](size_t i) { return kinds[i] != nullptr && kinds[i]->way == JointKind::Way::Finger; };

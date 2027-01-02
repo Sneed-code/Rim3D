@@ -304,6 +304,9 @@ public:
     // ---- One traveller (Travellers.h) ----
     // One of a faction's people walks in alone, waits near the colony for `hours` and then goes; kNoEntity if nobody can.
     Entity sendTraveller(const std::string& faction, float hours, std::string& error);
+    // The same for somebody who wants to live with the colony (Newcomers.h): dressed as this PawnKinds def, of this lineage.
+    // A `strong` one can fight, and is trained and equipped like its own people's raiders.
+    Entity sendNewcomer(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error);
     // A pawn already on the map becomes a visitor of `faction` by itself for `hours`.
     void hostAlone(const std::string& faction, Entity pawn, float hours);
     // It is in no visit any more; a visit of nobody else is over without a word.
@@ -332,18 +335,15 @@ public:
     // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
     // them again when it is made. Empty: a settlement's people walk about at random.
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
-    // Where some of them work: the first of its ordinary people stand there for good, facing `yaw` (degrees). From the Sim as well.
-    struct Post {
-        CellPos cell;
-        float yaw = 0.0f;
-    };
-    void setPosts(std::vector<Post> posts) { posts_ = std::move(posts); }
+    // Whom of its people somebody else sends about just now (CityLife.h): they don't wander.
+    void setKept(std::function<bool(Entity)> kept) { kept_ = std::move(kept); }
     void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
     // kinds standing at the spot (when it trades), guards and villagers; a hostile one has fighters of its `pawnKinds`
     // who defend the base. `id` is the new visit's.
-    bool startSettlement(const std::string& faction, CellPos spot, int range, int residents, uint32_t& id, std::string& error);
+    // `more` ordinary people on top of them (a city's rooms, CityLife.h).
+    bool startSettlement(const std::string& faction, CellPos spot, int range, int residents, uint32_t& id, std::string& error, int more = 0);
     // Towns (docs/design/town-ai.md): the town brain drives a town's settlement visit. Its people stop wandering and its
     // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
     void townControl(uint32_t id);
@@ -364,6 +364,8 @@ public:
     bool startConvoy(const std::string& faction, const std::string& traderKind, CellPos entry, int traders, int guards, std::vector<TradeLine> stock,
                      int silver, int town, uint32_t& id, std::string& error);
     Visit* convoy(uint32_t id);
+    // People who are on this map already (they came over from the next one, RoadTraffic.h) become such a visit.
+    bool adoptConvoy(const std::string& faction, const std::string& traderKind, const std::vector<Entity>& people, int silver, int town, uint32_t& id);
     // They stop being guests and fight, or put their arms down again where they stand.
     void convoyArms(uint32_t id, bool up);
     // They drop everything and make for the nearest edge.
@@ -432,13 +434,13 @@ public:
     bool trade(uint32_t visit, Entity negotiator, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell,
                std::string& error);
 
-    // ---- The arena (docs/design/arena.md) ----
+    // ---- The arena (docs/design/arena.md) and the garrison (garrison.md), whose people have the role Guard ----
     // The pit's fighters come to live there, one of each of `kinds` (PawnKinds) at `cells`, as a visit of the city's own faction that
     // ends only when they are all gone. False, with the reason (empty: shut because that faction is the colony's enemy).
     bool startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id, std::vector<Entity>& made,
-                    std::string& error);
+                    std::string& error, VisitorRole role = VisitorRole::Arena);
     // A new fighter of `kind` for one who died; kNoEntity with the reason when there can't be one.
-    Entity arenaStandIn(uint32_t visit, const std::string& kind, CellPos cell, std::string& error);
+    Entity arenaStandIn(uint32_t visit, const std::string& kind, CellPos cell, std::string& error, VisitorRole role = VisitorRole::Arena);
 
     // ---- People (docs/design/slave-market.md) ----
     const SlaveMarketRules& marketRules() const { return marketRules_; }
@@ -491,6 +493,8 @@ private:
             std::string stuff;  // what it is made of, for things made of a stuff (a clan warrior's wooden shield)
         };
         std::vector<Wear> apparel;
+        std::string lineage;               // of this race whatever its faction or kind says
+        const Def* trainedBy = nullptr;    // a soldier of this faction (Troops.h), whoever it comes with
     };
 
     int64_t now() const;
@@ -503,6 +507,7 @@ private:
     // After goodwill fell: a faction that is hostile now sends its visits away.
     void sendAwayIfHostile(const std::string& faction);
     float startGoodwill(const std::string& faction) const;
+    Entity sendOne(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error);
     bool readKind(const std::string& kindName, KindInfo& out, std::string& error) const;
     bool pickEntry(const CellPos& target, int edge, CellPos& entry) const;
     // Adds `count` pawn kinds from the faction's `list` (names, or {kind, weight}) to `out`, by weight.
@@ -564,8 +569,7 @@ private:
     Rng& rng_;
     uint64_t seed_;
     std::vector<CellPos> crowdPlaces_;
-    std::vector<Post> posts_;
-    void keepPosts(const Visit& visit);  // who works there looks at whoever comes in
+    std::function<bool(Entity)> kept_;
     TradeRules rules_;
     SlaveMarketRules marketRules_;
     SlaveMarketSpots market_;

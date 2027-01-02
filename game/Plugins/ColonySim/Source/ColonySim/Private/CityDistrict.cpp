@@ -331,6 +331,29 @@ void alignVistas(Input& in) {
     }
 }
 
+// Every finish of a piece is drawn by itself. A piece without a wall finish looks the same on every house, and one that is fitted out
+// as a whole keeps its own: all of it is drawn as one.
+void joinAlike(const PieceBook& book, Output& out) {
+    std::vector<std::pair<std::string, std::string>> plain;
+    for (const auto& [name, list] : out.pieces) {
+        const std::string base = name.substr(0, name.find('@'));
+        const auto known = book.find(base);
+        if (base == name || known == book.end() || (known->second.wears && known->second.fitted < 0)) {
+            continue;
+        }
+        const std::string one = known->second.fitted < 0 ? base : base + "@" + std::to_string(known->second.fitted);
+        if (one != name) {
+            plain.emplace_back(name, one);
+        }
+    }
+    for (const auto& [name, one] : plain) {
+        const std::vector<Instance> list = std::move(out.pieces.at(name));
+        out.pieces.erase(name);
+        std::vector<Instance>& all = out.pieces[one];
+        all.insert(all.end(), list.begin(), list.end());
+    }
+}
+
 }  // namespace
 
 Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
@@ -363,12 +386,13 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         }
     }
     const bool grand = !rules.character.id.empty();
-    const std::vector<Site> sites = packer.estates();
+    std::vector<Site> sites = packer.estates();
     out.lots = packer.pack();
     packer.ring(out.lots);
     if (!grand) {
         overgrowLots(in, rules, out, seed);
     }
+    planStories(sites, out.lots, in, rules, packer, seed);
     for (const Site& s : sites) {
         raiseBuilding(s, out, seed);
     }
@@ -500,8 +524,14 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     dressUnderRailway(in, rules, packer, out, seed);
     furnishStreets(in, rules, packer, out, seed);
     clearRailway(in, out);
+    hangMainSigns(in, rules, out, seed);
+    layRaisedFloor(in, rules, out, seed);
+    tidyDistrict(in, rules, out);
     out.commons = in.commons;
     openRooms(out.commons, rules, out, seed);
+    std::erase_if(out.pieces, [](const auto& one) { return one.second.empty(); });  // a front may have been the last of its kind
+    joinAlike(in.sizes, out);
+    ageThings(rules, out);
     return out;
 }
 

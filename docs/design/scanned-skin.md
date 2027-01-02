@@ -135,3 +135,12 @@ face skin is baked again from that MetaHuman's own head mesh and UVs (`Ada.dna` 
 since the shapes already match. Output `skin_scan_mh*.png` next to `skin_scan*.png`; the commandlet makes
 `MI_MH_<base>_Skin4KMH`, which the game used for the ticked look (`CreatorSkinMaterial`). The DNA files are fetched
 from Epic's public MetaHuman-DNA-Calibration repo into `game/Saved/ScanSkin` (never committed).
+
+## The body's own colour (12-29, not run on the PC yet)
+
+sneed: "why cant we get metahuman color to?" The Creator's body maps are greys that its material colours by a gain and a bias per channel, so until now our
+bodies took only their detail. The ScanSkin commandlet writes each preset's skin settings to `body_tones.json` (`BodyGain`, `BodyBias`, read by name; all settings are
+logged) and `toned_body()` colours the map with them, choosing the reading whose neck fits that person's own face. Without the
+numbers it takes gain and bias from the face's neck. What is painted on the base itself (nipples, nails, folds) stays.
+`"bodyColour": "toned"`; only the lifelike people's skins (`skins/<base>/<Name>.png`), so the old skin is untouched. `"detail"` is the way back.
+**Look in the log** for "body in the MetaHuman's own colour, by ...; its neck was ... off": under 0.1 means the formula was read right.

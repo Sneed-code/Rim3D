@@ -43,14 +43,31 @@ TEST_CASE("a hunched shoulder comes down, the hand and the arm's lengths stay") 
 }
 
 TEST_CASE("a shoulder at rest is left alone, and one under a raised arm may rise") {
-    const HangResult rest = letShoulderHang(hangArm(-8.0, 40.0));
-    CHECK(rest.lowered < 0.5);
-    CHECK(letShoulderHang(hangArm(-20.0, 40.0)).lowered == 0.0);
+    const HangResult rest = letShoulderHang(hangArm(0.0, 40.0));
+    CHECK(std::abs(rest.lowered) < 1.0);
+    CHECK(std::abs(letShoulderHang(hangArm(1.6, 40.0)).lowered) < 0.1);  // halfway between the two limits
     CHECK(letShoulderHang(hangArm(28.0, 165.0)).lowered < 1.0);
     CHECK(letShoulderHang(hangArm(28.0, 40.0)).lowered > 12.0);
     HangInput off = hangArm(29.0, 41.0);
     off.weight = 0.0;
     CHECK(letShoulderHang(off).lowered == 0.0);
+}
+
+TEST_CASE("a sunk shoulder is lifted, and a hand comes along only on an arm that just hangs") {
+    const HangInput in = hangArm(-23.4, 22.0);  // a recording on a Mixamo skeleton, standing
+    const HangResult out = letShoulderHang(in);
+    CHECK(out.lowered < -10.0);
+    CHECK(out.raised == doctest::Approx(-23.4).epsilon(0.01));
+    CHECK(length(sub(out.hand, in.hand)) < 1.0e-9);  // the elbow is bent: it reaches
+    HangInput straight = in;
+    straight.hand = add(in.elbow, mul(normal(sub(in.elbow, in.shoulder)), 24.0));
+    const HangResult up = letShoulderHang(straight);
+    CHECK(up.lowered == doctest::Approx(out.lowered).epsilon(0.001));
+    CHECK(length(sub(up.hand, straight.hand)) < 7.0);
+    CHECK(length(sub(up.hand, straight.hand)) > 1.0);
+    CHECK(length(sub(out.elbow, out.shoulder)) == doctest::Approx(27.0));
+    CHECK(length(sub(up.elbow, up.shoulder)) == doctest::Approx(27.0));
+    CHECK(length(sub(up.hand, up.elbow)) == doctest::Approx(24.0).epsilon(0.001));
 }
 
 TEST_CASE("a stretched arm keeps its hand where it is") {
@@ -71,6 +88,7 @@ TEST_CASE("shoulders never jump: a small move of the arm moves them a little") {
         const HangResult b = letShoulderHang(hangArm(raised + 0.05, arm + 0.05));
         CHECK(length(sub(a.shoulder, b.shoulder)) < 0.2);
         CHECK(length(sub(a.elbow, b.elbow)) < 0.6);
+        CHECK(length(sub(a.hand, b.hand)) < 0.3);
         CHECK(std::isfinite(a.elbow.x + a.elbow.y + a.elbow.z));
     }
 }

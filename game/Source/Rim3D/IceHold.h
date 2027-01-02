@@ -4,16 +4,18 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Actor.h"
 
-/** A body held stiff in ice (UFrostSubsystem): every skeleton on it stops where it is and goes on from there, nothing jumps. */
+/** A body held stiff in ice (UFrostSubsystem), or by roots with no arms to struggle (URootsSubsystem): every skeleton on it stops where it is and goes on from there, nothing jumps. */
 struct FIceHold
 {
 	bool bOn = false;
 	FVector Off = FVector::ZeroVector;  // where it is drawn, from where the sim has it
+	FQuat Turn = FQuat::Identity;       // the way it stood
 
 	void Set(const AActor& Whose, bool bHold, const FVector& From)
 	{
 		bOn = bHold;
 		Off = From;
+		Turn = Whose.GetActorQuat();
 		if (bHold)
 		{
 			TInlineComponentArray<USkeletalMeshComponent*> Meshes;

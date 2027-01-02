@@ -1,5 +1,6 @@
 // The DoBill job: fetch ingredients to a work building, work, make the product (task C7,
 // docs/design/bills.md). Part of the job system.
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Spoilage.h"
 
@@ -153,7 +154,7 @@ JobSystem::StepResult JobSystem::billWork(Entity pawn, Job& job, std::string& wh
     float benchFactor = 1.0f;
     float stuffFactor = 1.0f;
     if (crafting_ != nullptr) {
-        benchFactor = crafting_->benchSpeed(reg.get<Thing>(job.site).def);
+        benchFactor = crafting_->benchSpeed(reg.get<Thing>(job.site).def) * (facilities_ != nullptr ? facilities_->benchFactor(job.site) : 1.0f);
         if (power_ != nullptr && !power_->running(job.site)) {
             benchFactor *= unpoweredSpeed(job.site);
         }

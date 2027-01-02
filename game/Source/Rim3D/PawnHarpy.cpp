@@ -523,7 +523,9 @@ bool ASimPawnActor::UpdateLimpWings(const colony::ThingView& Now, float DeltaTim
 	UHarpyWingAnimInstance* Anim = HarpyWings ? Cast<UHarpyWingAnimInstance>(HarpyWings->GetAnimInstance()) : nullptr;
 	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
 	const int32 Bone = BodyMesh ? BodyMesh->GetRefSkeleton().FindBoneIndex(HarpyWingBone) : INDEX_NONE;
-	const bool bLimp = bRagdoll || ((Now.dead || Now.downed) && !Now.crawling && Now.posture != colony::PawnPosture::Lie);
+	// Someone comes down on its back, or it is thrown on it: the wings give way to both sides (docs/design/executions.md).
+	const bool bGiveWay = Now.executedBy != colony::kNoEntity && IsInMotionClip();
+	const bool bLimp = bRagdoll || bGiveWay || ((Now.dead || Now.downed) && !Now.crawling && Now.posture != colony::PawnPosture::Lie);
 	if (!Anim || Bone == INDEX_NONE || !bLimp || Now.carriedBy != colony::kNoEntity)
 	{
 		WingsLimp.leave();

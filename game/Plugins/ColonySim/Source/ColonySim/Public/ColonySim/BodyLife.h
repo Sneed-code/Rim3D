@@ -101,7 +101,7 @@ struct BodyLifeRules {
     float groomSeconds = 6.0f;
     float groomStroke = 1.05f;    // seconds a stroke of the tongue
     // Eyes (docs/design/eyes.md), for people and every kin alike
-    float eyeYawMax = 30.0f, eyeUpMax = 20.0f, eyeDownMax = 26.0f;  // degrees from straight ahead in the head
+    float eyeYawMax = 30.0f, eyeUpMax = 20.0f, eyeDownMax = 21.0f;  // degrees from straight ahead in the head
     float eyeFirst = 9.0f;         // a look of this many degrees is shared half by the eyes and half by the head; less, mostly the eyes
     float eyeJumpBase = 0.021f;    // a jump of the eyes takes this long plus eyeJumpPerDegree for each degree
     float eyeJumpPerDegree = 0.0022f;
@@ -118,10 +118,16 @@ struct BodyLifeRules {
     float blinkWithTurn = 0.55f;   // the chance of a blink with a jump of the eyes over blinkTurn degrees
     float blinkTurn = 20.0f;
     float blinkAiming = 2.6f;      // this many times rarer over the sights
-    float lidDown = 0.36f;         // how far the upper lid comes down with a look right down, as a share of a blink
+    float lidDown = 0.52f;         // how far the upper lid comes down with a look right down, as a share of a blink
     float lidUp = 0.55f;           // and opens with a look right up
     float lidFear = 0.45f;         // and with fear
     float fearSeconds = 4.0f;      // a fright's wide pupils go back over this long
+    float foeTall = 0.88f;         // in a fight they hold the enemy here, as a share of its eyes' height: the chin and throat
+    float squintAiming = 0.45f;    // how far the lids narrow over the sights
+    float squintSeconds = 0.18f;
+    float hitWide = 0.75f;         // a hit: a quick shut, then this wide open
+    float hitSeconds = 0.45f;      // and back over this long
+    float hitAgain = 0.6f;         // seconds before another hit shows
     // Its ears and tail: how far the ears lie back (1 flat, under 0 pricked forward) for each reason, the strongest wins
     float earsCross = 0.85f;
     float earsAfraid = 1.0f;
@@ -150,7 +156,9 @@ struct BodyLifeBody {
     float yaw = 0.0f;                    // the way it is drawn facing
     float vx = 0.0f, vy = 0.0f;          // m/s
     bool off = false;                    // limp, or a whole-body clip has it: nothing is added
+    bool eyesFree = false;               // ...but it is awake and only a clip has its body (a swing, a stagger, a roll): the eyes go on by themselves
     bool aiming = false;                 // the weapon is up: the head stays with the sights
+    bool sights = false;                 // ...and it is a gun it looks along: the lids narrow
     bool mine = false;                   // the player drives it...
     bool hasView = false;                // ...and looks this way (yaw, and pitch up)
     float viewYaw = 0.0f, viewPitch = 0.0f;
@@ -182,7 +190,8 @@ struct BodyLifePose {
     float eyePitch = 0.0f;    // up
     float eyeVerge = 0.0f;    // each turned in towards the nose for something close
     float lidShut = 0.0f;     // 0 to 1: a blink, and the upper lid that goes down with the eye
-    float lidWide = 0.0f;     // 0 to 1: open further, looking up or afraid
+    float lidWide = 0.0f;     // 0 to 1: open further, looking up, afraid or just hit
+    float lidSquint = 0.0f;   // 0 to 1: narrowed over the sights
     float eyesOn = 0.0f;      // 0 to 1: how much of the eyes' own way of moving shows (0: whatever its face does)
     float pupilFear = 0.0f;   // 0 to 1: the pupils opened by fright, pain or a threat (the light does the rest by itself)
     // An animal's ears, each: 1 flat back, 0 as they stand, under 0 pricked forward. Its tail: wagging, and hanging, 0 to 1.
@@ -219,6 +228,8 @@ public:
     // How much out of breath it is, 0 to 1.
     float effortOf(Entity id) const;
     float duckOf(Entity id) const;
+    // Whether its eyes are held on the one it fights.
+    bool eyesOnFoe(Entity id) const;
     // How hard it pants, 0 to 1 (an animal's head only).
     float pantOf(Entity id) const;
     size_t size() const { return states_.size(); }
@@ -269,12 +280,14 @@ private:
         float jumpYaw = 0.0f, jumpPitch = 0.0f, jumpAt = 1.0f, jumpFor = 0.0f, settled = 0.0f;
         float blinkIn = 0.0f, blinkAt = -1.0f, sinceBlink = 0.0f;
         float fright = 0.0f, fear = 0.0f, verge = 0.0f;
+        bool foe = false, eyeFoe = false;                       // the eyes are on the one it fights (now, and last frame)
+        float eyeOn = 0.0f, squint = 0.0f, sinceHit = 100.0f;
     };
     void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
     void moveTongue(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float over, float speed, float seconds);
     void moveEyes(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float speed, float seconds);
     void moveEars(State& s, const BodyLifeBody& me, const ThingView& view, float seconds);
-    void turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds);
+    void turnHead(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds);
 
     BodyLifeRules rules_;
     std::unordered_map<Entity, State> states_;

@@ -36,6 +36,10 @@ public:
 	/** Roughly how far the piece reaches from its middle, cm (a bullet's line passing this close knocks it). */
 	float GetReachCm() const { return FMath::Max(Radius * 2.5f, 12.0f); }
 	int32 GetPushes() const { return Pushes; }
+	/** A hand has it (docs/design/executions.md): whoever calls this moves it, no rule does, until Release lets it fly. */
+	void Hold();
+	void Release(const FVector& InVelocity, const FRotator& InSpin);
+	bool IsHeld() const { return bHeld; }
 	/** The one rule for loose things moves it (ULooseSubsystem): shots, blows, blasts and feet reach it there. */
 	bool IsLoose() const { return LooseId != 0; }
 	uint32 GetLooseId() const { return LooseId; }
@@ -44,7 +48,7 @@ public:
 	void GetSkinPoints(TArray<FVector>& Out, int32 Stride, TArray<FName>* OutBones = nullptr) const;
 	/** A bone at or below the cut as it is posed on the piece (component space of `Mesh`, one of its copied meshes). Parents first.
 	 *  The rule for loose things finds the joints among them itself (colony::loose::readLimbs) and bends them. */
-	void AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest) { LimpBones.Add({Mesh, Bone, Parent, Rest}); }
+	void AddBone(UPoseableMeshComponent* Mesh, FName Bone, FName Parent, const FTransform& Rest);
 	/** The copied mesh that has this bone on the piece, for what is worn there; null: none. */
 	UPoseableMeshComponent* FindMeshWith(FName Bone) const;
 	void AddMesh(UPoseableMeshComponent* Mesh) { Meshes.Add(Mesh); }
@@ -108,6 +112,7 @@ private:
 	uint16 Bit = 0;
 	bool bAtRest = false;
 	bool bLanded = false;
+	bool bHeld = false;
 	int32 Pushes = 0;
 	/** A shape of a copied mesh that shows one way of what hangs. */
 	struct FSlackShape

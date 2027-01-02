@@ -1,6 +1,7 @@
 #include "MovementSystem.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Executions.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/BodyMotion.h"
@@ -424,7 +425,7 @@ void MovementSystem::updateDoors(entt::registry& reg, Map& map) {
         return;
     }
     craftNow_.clear();
-    if (doorCraft_) {
+    if (doorCraft_ && only_ == kNoEntity) {
         doorCraft_(craftNow_);
         for (const DoorCraft& c : craftNow_) {
             const float v = std::sqrt(c.vx * c.vx + c.vy * c.vy);
@@ -464,6 +465,9 @@ void MovementSystem::updateDoors(entt::registry& reg, Map& map) {
             wanted = false;  // who stands in it holds it open below
         } else if (door.order == DoorOrder::StayOpen) {
             wanted = true;
+        }
+        if (only_ != kNoEntity && !std::any_of(row.begin(), row.end(), [&](Entity e) { return std::binary_search(doorRequests_.begin(), doorRequests_.end(), e); })) {
+            continue;
         }
         const bool moving = wanted || door.open || door.progress > 0;
         if (moving) {
@@ -751,6 +755,11 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
 
     for (size_t index = 0; index < agents_.size(); ++index) {
         Agent& a = agents_[index];
+        if (only_ != kNoEntity && a.entity != only_) {
+            a.newVx = a.vx;
+            a.newVy = a.vy;
+            continue;
+        }
         Mover& mover = reg.get<Mover>(a.entity);
         // A pawn standing in a door keeps it open, even a downed one.
         const CellPos here{static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)), a.level};
@@ -813,9 +822,14 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             continue;
         }
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
+        if (heldStill_ && heldStill_(a.entity)) {
+            a.newVx = 0.0f;
+            a.newVy = 0.0f;
+            continue;
+        }
         const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
         const bool rides = ride >= 0.0f;
-        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse, OffPole>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
+        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse, OffPole>(a.entity) || executionHolds(reg, a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
         float base = 0.0f;
         if (rides) {
             base = ride;
@@ -1755,7 +1769,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
 
     // Everyone moves together, from the state they all saw.
     for (const Agent& a : agents_) {
-        if (reg.all_of<PlayerControl>(a.entity) && !a.climbed) {
+        if ((only_ != kNoEntity && a.entity != only_) || (reg.all_of<PlayerControl>(a.entity) && !a.climbed)) {
             continue;
         }
         Position& pos = reg.get<Position>(a.entity);

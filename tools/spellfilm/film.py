@@ -56,12 +56,15 @@ class Ice:
         me.attributes.new('white', 'FLOAT', 'POINT').data.foreach_set('value', q.v[:, 9]); me.materials.append(IM); me.polygons.foreach_set('use_smooth', [soft] * nt_)
         if soft: me.set_sharp_from_angle(angle=math.radians(34))
         q.o = bpy.data.objects.new('ice', me); s.collection.objects.link(q.o); q.o.rotation_mode = 'QUATERNION'; q.last = None
-    def grow(q, t):
-        g = np.clip((t - q.v[:, 11] - .02) / .42, 0, 1); g = g * g * (3 - 2 * g); k = round(float(g.sum()), 2); q.o.hide_render = float(g.max()) <= 0
+    def grow(q, t, melt=0.):
+        g = np.clip((t - q.v[:, 11] - .02) / .42, 0, 1) * (1 - melt * melt); g = g * g * (3 - 2 * g); k = round(float(g.sum()), 2); q.o.hide_render = float(g.max()) <= 0
         if k != q.last: q.last = k; q.o.data.vertices.foreach_set('co', (q.v[:, 6:9] + (q.v[:, :3] - q.v[:, 6:9]) * g[:, None]).astype('f4').ravel()); q.o.data.update()
 
 
 if J['shard']: IM = icemat(); SH, ON = Ice(O + 'shard.bin', False), Ice(O + 'ice.bin', True)
+FEET = []
+if J.get('ice'): IM = icemat(); FEET = [(Ice(f'{O}ice_{k}.bin', True), hit) for k, hit in J['ice']]
+RING = (Ice(O + 'ring.bin', False), J['rime'][0]) if J.get('ring') else None
 BITS = []
 if J.get('bits'):
     # Grit and dead leaves, cut from the ground's own picture.
@@ -91,6 +94,8 @@ def stage(i):
         c = J['shard'][i]; SH.o.hide_render = c[6] <= 0
         if c[6] > 0: SH.o.location = c[:3]; SH.o.scale = (c[6],) * 3; SH.o.rotation_quaternion = Vector(c[3:6]).to_track_quat('X', 'Z') @ Quaternion((1, 0, 0), math.radians(c[7]))
         ON.grow(i / J['fps'] - J['hit'] - .04)
+    for q, hit in FEET: q.grow(i / J['fps'] - hit)
+    if RING: q, t0 = RING; t = i / J['fps'] - t0; q.grow(2.6 * t, min(1., max(0., (t - 1.9) / 1.6)))
     for k, q in enumerate(BITS):
         b = J['bits'][i][k] if k < len(J['bits'][i]) else None
         for leaf, o in enumerate(q):

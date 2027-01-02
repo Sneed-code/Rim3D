@@ -84,7 +84,27 @@ enum class ERim3DAction : uint8
 	ActionSlot15,
 	ActionSlot16,
 	ActionSlot17,
+	ActionSlot18,
+	ActionSlot19,
+	ActionSlot20,
+	ActionSlot21,
+	ActionSlot22,
+	ActionSlot23,
+	ActionSlot24,
+	ActionSlot25,
+	ActionSlot26,
+	ActionSlot27,
+	ActionSlot28,
+	ActionSlot29,
+	ActionSlot30,
+	ActionSlot31,
+	ActionSlot32,
+	ActionSlot33,
+	ActionSlot34,
+	ActionSlot35,
+	ActionSlot36,
 	CallMount,
+	Parry,           // the timed parry (sneed 2026-12-29, docs/design/parry.md); the right mouse button does it too without a shield
 	Count
 };
 
@@ -129,9 +149,31 @@ namespace Rim3DKeys
 	 *  (colony::SwingMove). USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API int32 GetSwingMove();
 	RIM3D_API void SetSwingMove(int32 Mode);
+	/** Shooting slows you down (sneed 2026-12-28; saved, off by default): each shot of your own gun or bow brings you down to
+	 *  a share of your running pace, until a moment after the last one (docs/design/gait.md "Shooting slows you down"). */
+	RIM3D_API bool IsShotSlowEnabled();
+	RIM3D_API void SetShotSlowEnabled(bool bEnabled);
+	/** How much of the running pace a shot takes, 0.1 to 0.95 (0.75), and the seconds after the last one, 0.1 to 2 (0.4). */
+	RIM3D_API float GetShotSlowShare();
+	RIM3D_API void SetShotSlowShare(float Share);
+	RIM3D_API float GetShotSlowSeconds();
+	RIM3D_API void SetShotSlowSeconds(float Seconds);
 	/** Elden Ring's commitment (sneed 2026-12-18; saved, on by default): locked on with melee, you and every enemy stop
 	 *  turning from a swing's hit until its recovery ends. USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
 	RIM3D_API bool IsRecoveryTurnLockEnabled();
+	/** The timed parry, for everybody (sneed 2026-12-29, docs/design/parry.md); on by default. Sent to the sim the same way. */
+	RIM3D_API bool IsParryEnabled();
+	RIM3D_API void SetParryEnabled(bool bEnabled);
+
+	/** Hitstop (sneed 2026-12-31, docs/design/hitstop.md): both fighters stand still for a few hundredths of a second on a solid melee
+	 *  hit; the strength is a share of the rules' times. And the late jump (parkour.md "The late jump"). USimSubsystem sends both to
+	 *  the sim (SetCombatOptionsCommand). */
+	RIM3D_API bool IsHitStopEnabled();
+	RIM3D_API void SetHitStopEnabled(bool bEnabled);
+	RIM3D_API float GetHitStopStrength();
+	RIM3D_API void SetHitStopStrength(float Strength);
+	RIM3D_API bool IsLateJumpEnabled();
+	RIM3D_API void SetLateJumpEnabled(bool bEnabled);
 	RIM3D_API void SetRecoveryTurnLockEnabled(bool bEnabled);
 	// Off by default: a gun keeps the camera free while locked on; on, the camera locks on the focus as with melee.
 	RIM3D_API bool IsRangedFocusCameraEnabled();

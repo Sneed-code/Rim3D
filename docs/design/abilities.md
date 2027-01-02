@@ -72,6 +72,14 @@ when the calls stop. `Look` picks what it is made of:
 All detail is shader code in `Rim3DEditor/SpellGuideShader.h` (material `M_SpellGuide`, art step `mind-art`). See it without the game:
 `node tools/spellguide/preview.js job.json out.jpg` draws that same code over any picture.
 
+## How long they wait
+
+sneed, 2026-12-28: every spell has a cooldown, 10 seconds for those that cost little mana and 20 for the dear ones, "we can refine that later", unless he named a number for one.
+
+- The rule is `Rules/AbilityRules.json`: `dearFrom` (25 mana, ours), `waitCheap` (10), `waitDear` (20). An ability without a `cooldown` in its def waits by it.
+- A def has a `cooldown` only where sneed named one, and its `source` says so ("cooldown 90 s"): telekinesis 15 s, fireball and thunderbolt 25 s. `check_defs.py` minds it.
+- It counts from the end of the cast; for flight from when it is over.
+
 ## Spells
 
 sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one hand. Turn them on where telekinesis is.
@@ -98,7 +106,7 @@ sneed, 2026-12-24. Both cost 40 mana and wait 25 seconds; both are cast with one
 
 sneed, 2026-12-25: 30 mana, a blast of dense icy wind over 8 m, nearly a cylinder with a slightly tighter nozzle, no casting indicator, only a brief delay and then a
 huge blast; real physics, bounces off things like gas, a lot of force; what it reaches is frozen for up to 8 s; it puts out fires; damage breaks the ice, and that
-damage is all the harm there is. It waits 25 s like the others. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
+damage is all the harm there is. Key 7: pressed is cast, 0.6 s later it goes where the crosshair is by then. No ring, no picture of the reach.
 
 **The rules (sim).** `ColdFlow.h` lets 280 parcels of air out of the mouth over 0.42 s at 38 m/s. They swell, slow down, sink, bounce off walls and things and run along them, so
 the wind goes round a corner and not through a wall. All else comes from what those parcels did (`Frost.h`, `FrostSystem`):
@@ -150,9 +158,9 @@ line per pulse. **All three may be for the same one** (sneed 2026-12-26): a lock
 the last one has thrown it, and each push comes on top of the last. A thrown body's hitboxes fly with it (`Sim::setAloft`), for shots too. One marked who dies or leaves before their pulse goes is dropped; the pulse goes straight on.
 
 **Frostbolt.** 45 m/s in a straight line, 36 m, 14 frostbite, half to machines. Where it strikes, a small burst of the cone's own cold (`Frost.h`) shuts who is there in ice for 3 to 6 s;
-the first blow breaks it, as with the cone. Waits 8 s.
+the first blow breaks it, as with the cone.
 
-**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away, waits 25 s (`DarkZone`).
+**Starless maw.** A ball of black reaching 6 m every way for 12 s, up to 18 m away (`DarkZone`).
 
 - Dark is one rule, in `Cover`: a line of sight that goes through it is shut as thick smoke shuts it, for anybody but its caster's own side, allies of the colony included (`sideOf`). So turrets, mechs, animals and raiders lose whoever is in or behind it, and stop
   shooting at them. Machines are blinded like everybody.
@@ -161,7 +169,7 @@ the first blow breaks it, as with the cone. Waits 8 s.
 - Enemies told of it by the charge get out of its way like any other charge ("Getting clear").
 
 **Blink.** The way is a real path (`SpellSystem::blinkWay`): floor to floor, at most 1.35 times as long as straight, a step of 1.2 m at most, so up stairs and ramps, never through a wall, a shut
-door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had. Waits 15 s.
+door or into a thing or person. It ends at the farthest free place of it. They arrive with the pace they had.
 
 **On screen.** `UArcaneFxSubsystem` draws what the sim says; nothing is recorded.
 
@@ -192,6 +200,9 @@ system does it for every spell there is or will be: `ColonySim/CastMotion.h`, pl
 | Fireball | The right hand holds it up on the open palm; the left strokes round it like tending a hearth, quicker as it takes. Shoulders, hips and face go with each stroke. Wound up and thrown with the whole back |
 | Thunderbolt | One hand strains slowly up from the hip in three heaves as if the sky hung on it, then tears it down like a chain as it strikes |
 | Cone of cold | The whole body shoves it out (sneed 2026-12-25): coiled back over the rear leg with both hands at the chest, then the left foot steps out, the rear leg drives up onto its toes, hips, back, shoulders and both arms go forward behind the blast, and it kicks back into them. Running, there is no step: hips, back, shoulders and arms go into it over the stride |
+| Blizzard | Both arms come up from low at the sides and stir the sky round over the head, wider and harder, the body turning under them; then they tear it open like a heavy curtain, down and apart |
+| Crushing wave | Down into the knees, both hands low as if under a great weight; they haul it up out of the ground to over the head, then the whole body goes forward behind both palms and shoves it off |
+| Braced (not a caster's) | Whoever stands in a storm leans into the wind, chin down, one forearm before the face. It grows and goes with the wind on them |
 | Telekinesis | The hand is on what it holds, the shoulder goes after it, the body leans against the weight and goes with its swing; both hands over 110 kg |
 
 - `Motion` turns the spell's own numbers (how far it is, thrown or not, where it is aimed) into where hands and trunk want to be. All of it follows on springs that can't
@@ -274,11 +285,11 @@ meanwhile. Telekinesis asks for it too. `Snapshot` has it as `hands`; `UWeaponDr
 
 ## Twister
 
-Key `/`, 40 mana, waits 60 s. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
+Key `/`, 40 mana. A whirlwind up to 40 m away that goes on the way you were looking for 18 s. The ground shows its path. What it does: [cyclone.md](cyclone.md).
 
 ## Chain lightning
 
-sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`, waits 12 s.
+sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each, at once, to enemies within 10 m in line of sight. Key `'`.
 
 - **Whom** (`SpellsChain.cpp`): whoever they are locked on to, else whoever the crosshair meets, else the enemy nearest to the way they aim, within 25 m. Then the nearest
   enemy that can be seen from the last one struck. Nobody twice, never own people. People don't stop it; walls, rock and the ground do. A force field takes it and ends it.
@@ -289,7 +300,7 @@ sneed, 2026-12-27: 30 mana, strong on the first, up to four leaps, 15% less each
 
 ## Flight
 
-sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours), waits 40 s. The key again: down now.
+sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana (ours). The key again: down now.
 
 - **Rules** (`Levitate.h`): up 1.3 m by itself, then where they like: 8 m/s, 14 with sprint, up with the dive or jump key, down with crouch, up to 40 m over the ground. Walls, roofs
   and trunks stop them, doors open. Hands are free: casting and shooting work. Three seconds before the end it falters; then it sets them down gently from any height. Knocked senseless, they drop.
@@ -298,6 +309,250 @@ sneed, 2026-12-27: "fly is like levitation", 20 seconds. Key Backspace, 25 mana 
   air, and a faint shimmer close round them. Nothing glows.
 
 Nobody but the player casts these two: no AI casts any spell of this list yet.
+
+## Singularity
+
+sneed, 2026-12-27: "a gravity spell that acts like a singularity that sucks things in (everything loose, but some weaker rigid structures would get sucked at it and flex), 30 mana, lasts 8 seconds". Slot 18 (Delete). Every other number is ours.
+
+- **One formula**, `ColonySim/GravityWell.h`: how hard it pulls (46 m/s² right by it, half of that at 4.5 m, nothing past 14 m), how it opens (0.45 s) and
+  draws together at the end, how what falls in goes round, how far what stands leans. The sim, the screen and the films all ask it.
+- **Rules**, `GravitySystem` (`Gravity.h`, numbers in `Rules/GravityRules.json`). It hangs 2.4 m over the floor, 1.7 m under a roof; at most four at once.
+  - *Loose things* near it are picked up and fly by the one rule for flying things (`FlungSystem`); up to 400 kg all fall alike, heavier ones slower. When it shuts it lets go of them.
+  - *People*, your own too, but never its caster: they walk slower away from it; within about 7.5 m a standing body loses its hold (crouched and lying ones hold longer)
+    and falls in as any thrown body does (`ThrowSystem`); in the last two metres it wrings them, 5 blunt twice a second. Those who see it get out of its reach.
+  - *What is built* bears what it bears in a storm (`CycloneSystem::bears`). Under that it leans and groans; over it, it breaks and is sucked in. A wooden wall gives way within about 4 m,
+    glass earlier, thin roofs peel off within about 4 m; granite bends and holds. Trees go by the thickness of their trunk.
+  - Not affected: vehicles and flying craft.
+- **On screen**, `UGravitySubsystem`. `SingularityLook.ush` works in a ball of 6 m: a pure black ball, and space round it drawn in, dragged round and
+  run through by waves that wind inwards, so that all that lies behind it and the ground are seen bent. **It gives no light, nothing glows round it and nothing is mirrored in it** (sneed 2026-12-28: "just have a black hole with no light and the
+  distortion effect", "no reflection or shine"). True lensing was tried: close to the black it shows the scene upside down, which looks like a glass marble. What stands before its middle is never bent. It samples the
+  finished picture, so other see-through things (fire, smoke) behind it aren't in it.
+  A small one hangs over the palm while it is called.
+- **Leaning walls**, `FGravityFlex`: every board, stone and post near it is tilted by itself, its foot fixed (`gravity::leanOf`), roofs corner by corner; when it shuts they swing past and come to rest, and each is
+  put back exactly. It works on the instances of wall kits and buildings through `FIsmDiff::GetIds`. Doors that slide and parts that turn stay upright.
+- **What it tears off** flies by `UCycloneSubsystem` (`CycloneDebris.h`): each piece finds its own ring and is slowly ground up. Plants, smoke, cloth, hair and pebbles go by
+  `UGravitySubsystem::AirAt`, the wind that would press as hard (`UWindSubsystem`, `ULooseSubsystem`).
+- Console: `Gravity.Steps`, `Gravity.Flex`. Films without the game: `tools/singularity` (`film_sim.cpp`, `film.py`, `comp.py`).
+
+## Time stop
+
+sneed, 2026-12-28: 50 mana, 90 seconds to wait, "freezes time for 5 sec with sound distortion you can act everything else freezes ... literally everything stops including explosions, except what you do. your projectiles etc
+move until it hits something so you'd see the beginning of an explosion". Slot 21, bar 20 (Num 4). The charge (1.1 s) and the way down after it (0.9 s, before they cast again) are ours.
+
+- **Rules** (`SimTimeStop.cpp`, `StopFor` in `Things.h`). `Clock::steps` stands still and `held` counts instead, so no timer anywhere runs on; `ran()` is both. Each system asks `Things` who is stopped:
+  only the caster walks, shoots, strikes, reloads, casts. What leaves their hands flies until it touches something. Damage is done at once; what follows from it (falling, flying off, burning, bleeding) waits
+  until time runs. It ends early when the caster is gone, down or no longer played. No other map runs on meanwhile. A save made in the middle keeps it; the autosave waits.
+- A new system that moves things by itself must skip what is stopped, and one that keeps a time must keep it in `steps`. `TimeStopSpellTests.cpp` compares the whole world before and after.
+- Nobody but the player casts it.
+
+### Time stop: the look
+
+- **The world's clock** (`Rim3DSlowTime::SetStop`, run by `UTimeStopSubsystem`): Unreal's own clock comes to rest in 0.14 s, so water, leaves, flames, cloth and physics stop by themselves, and is eased up again in
+  0.22 s. The caster's body and all that hangs on it run in real seconds (`BodySeconds`), the player's view and hands too (`PlayerSeconds`).
+- **Any new effect** takes its frame from `EffectSeconds(World, Age, Delta)`: what the caster begins in stopped time runs at full pace for 0.07 s, runs down by 0.26 s and hangs there: the first moment of a burst, a flash, a splash.
+- **The cast** (`Motion::halt`; sneed: "like dio. that put their arms out float a bit and shout then go back on the ground"): drawn together, fists before the chest, for the first 0.45 s; then all of it opens, arms flung wide,
+  chest up, and they float a third of a leg's length off the ground; time stops while they hang there, and they are set down with knees that give. The shout is the caster's own race's angry shout (event `shout`, half way through the charge).
+- **The bent space** (`TimeStopLook.ush`, material `M_TimeStop`, art step `time-stop-art`; sneed: "theres a huge distortion field as its cast"): a ball that swells to 16 m round the caster from the moment the arms open. Land, sky and people behind it are
+  drawn in, turned and pushed about in waves; its rim is a lens. It is gone 0.4 s after time has stopped. In first person its middle lies ahead of the eye. The caster (custom stencil 49) is never bent, nor seen twice.
+- **Grey**: the whole picture at once, the moment time stops, and its colours back at once when it runs (sneed: "instantly rather than a pulse out"). Whoever cast it, what they wear and hold keep theirs. Settings > Graphics has a tick box for the
+  grey (`Look.TimeStopGrey`); the bent space stays either way.
+- Films without the game: `tools/timestop/film.py` and `comp.py`, with the same shader text.
+
+### Time stop: the sound
+
+Every sound that is playing runs down like a tape brought to a halt (0.42 s), hangs silent and is spun up again (0.26 s), music too (`USoundSubsystem::UpdateStoppedTime`). What the caster does sounds as always; a sound that
+begins farther off than 2.5 m from them gets its first 0.12 s and hangs. Five cues of its own: `Spell_StopCall` (1.1 s, all through the charge), `Spell_StopHit`, `Spell_StopHold` (loop), `Spell_StopLast` (0.9 s, begins that long before the end), `Spell_StopRuns`.
+## Shockwave, Blast wave, Dragon's breath
+
+sneed, 2026-12-28. Shockwave: 20 mana, "a quick raise of the right foot arms up then a stomp and roar", a sonic boom in a large cone "with alot of force pushing everything back", weaker the further it goes, "like wind".
+Blast wave: "blasts a 5m radius around you with fire with great force burning and igniting everything near you. can be toggled to not hit friendlies (or stuff you own!)". Dragon's breath: 30 mana, a deep breath, then
+"a quick cone of fire infront of you ignitin everything with force as well", short reach. They wait 10, 20 and 20 seconds by his rule for cheap and dear spells. Blast wave's 30 mana and every other number are ours.
+Keys Num 5, Num 6, Num 7 (slots 20, 18, 19).
+
+| | Shockwave | Blast wave | Dragon's breath |
+|---|---|---|---|
+| Cast | 0.75 s, held back while the foot is up | 0.5 s | 0.55 s |
+| Goes | 26 m, 34 degrees to each side | 5 m all round | 8 m, 1.9 m to each side at its end, for 0.7 s |
+| Does | throws, 10 blunt right by it, a fifth of its force left at its end | 30 to 16 burn, throws, lights whoever and whatever burns | 30 burn, drives back, lights |
+
+- **One formula**, `ColonySim/SurgeFront.h`: where the front is at any moment and how much force is left there. The sim, the screen and the films all ask it.
+- **Rules**, `SurgeSystem` (`Surge.h`, numbers in the `surge` block of each def). Everything is hit as the front reaches it, not at once. People fall by the one rule for thrown bodies (`ThrowSystem`), loose things fly by
+  `FlungSystem`. What is built, glass and trees meet the shockwave as a storm (`WindMeets.h`, the rule `CycloneSystem` uses too), with `load` as its pressure. Walls stop all three. The breath runs in parcels, as the cone of cold does, so it splashes and rolls round corners.
+- **Whom they spare** is one rule for every spell now, see "Friends and buildings".
+- **The body**: `CastMotion`, kinds `Shock`, `Ring`, `Breath`. The mouth opens with the roar and the breath (`USpellSubsystem::GetOpenMouth`, `ASimPawnActor`).
+  The breath (sneed 2026-12-28): clenched fists forward as they breathe in, then a slight crouch with both arms flung back while the fire comes, and a long smooth recovery. The fire starts 8 cm **in front of the lips** of the drawn head, a kin's muzzle counted (`USurgeSubsystem::MouthOf`), never in the head.
+- **On screen**, `USurgeSubsystem`. The shockwave's front bends what is seen through it, whitens for its first metres and carries earth off the ground (`SurgeLook.ush`, art step `surge-art`); gusts go with it for grass, hair, cloth and smoke
+  (`UWindSubsystem::Blow`). Ring and breath are live gas (`FLiveGasFlame`): the fire is driven outwards or out of the drawn mouth and does the rest itself.
+- Console: `Surge.Steps`. Films without the game: `tools/spellfilm` (`shock`, `blast`, `breath`) and `tools/surge`.
+## Entangling roots
+
+sneed, 2026-12-28: "roots burst out over a target and wrap around it constricting them, it has to adjust to the target size. it restrains them like a stun for 5 seconds. the roots are destructible but offer
+no protection. 10 mana", cooldown 10 s. Slot 22. Every other number is ours (listed under `ours` in the def).
+
+- **Rules**, `RootSystem` (`Roots.h`, numbers in the def's `spell.roots`). A tap throws it at whoever is under the crosshair, holding shows the ring first. It needs ground within 4 m under the feet, so nothing that flies high.
+  Bound is the same stun as ever: no walking, no hands, no dodging. Thrown again at the same body it holds for the whole time again.
+- **Destructible, no cover.** They are no thing on the map: no shot stops at them and no path goes round. A shot through them, a blast beside them, fire, and every hurt to the one they hold tear at them;
+  at nothing left they are free at once. Heavier bodies are held for less, tanks not at all ("Frost nova", held by weight). Bigger bodies get thicker roots with more hit points.
+- **One wrapping rule**, `RootShape.h`, for a child, a man with a rifle, a muffalo or a mech: the screen hands it points of the skin that is really drawn, in the pose it has. From these it makes a field of distance to the body, and every
+  strand climbs along that field at its own thickness away from the skin. Nothing in it knows a kind of body, so a new creature needs no work. Horns,
+  spikes and tufts don't hold the roots out: they close on the body under those and only go round the thin thing itself. `tools/rootfx/rootfx.py check` measures how deep any strand sits in ten bodies
+  (people at most 8 mm, the biggest and shaggiest a few places of 1 to 3 cm, in hair and between plates).
+  A strand that has lost the body ends there, it never grows off into the air (test: 12 seeds on three bodies).
+- **On screen**, `URootsSubsystem`. The skin is read once (`BodySkin`, shared with the ice), the wrap worked out beside the game, then eight lots of strands grow, tighten, strain and wither. Animals and mechs stand stiff in them and heave;
+  people pull against them with the whole body (`cast::Kind::Bound`). Torn, the lots come off as loose wood by the one rule for loose things.
+- The bark and the broken earth are scans (`RootLook.ush`, art step `roots-art`). Console: `Spells.RootsMetres`. Films without the game: `tools/rootfx/film.py`.
+## Meteor
+
+sneed, 2026-12-28: "summon a meteor, 70 mana. It spawns from high above and takes about 7 seconds but crashes with great force. Short cast time, 2 minute cooldown. A fiery rock that strikes at terminal velocity
+and can punch through roofs and multiple ceilings, it conflagrates too, and the meteor itself explodes, losing chunks; if it hits solid ground the whole thing explodes and damages the ground beneath it."
+Slot 25 (Num 9). Every other number is ours (`Rules/MeteorRules.json`, `Abilities.json`).
+
+- **One formula**, `ColonySim/MeteorFall.h`: a stone 2.4 m wide, 25 tonnes, falls as fast as the air allows such a stone, 311 m/s, on a slope of 58°. So it starts 2.2 km up its way when it is called and is there 7 seconds later.
+- **Rules**, `MeteorSystem` (`Meteors.h`). It goes where it was sent; nothing turns it aside. At most three at once. It can't be called under a mountain or on a level below ground. Whom it spares: "Friends and buildings"; with buildings spared it goes through a roof without a hole.
+  - *Roofs, floors and walls* on its way are holed (1.7 m round) and don't stop it. Each costs it 12% of itself, takes four burning lumps off it, hurts who stands within 3.5 m of the hole and starts fires on that storey.
+  - *Solid ground* stops it, and it bursts: an Explosion of the damage type `Meteor`, 12 m, 150 in the middle, twice that on buildings; everything within 7 m may catch fire; 18 lumps are thrown out, which burn where they land.
+    The ground is left with a hollow 4.4 m to the rim and 1.5 m deep, with a wall round it, also where it had been levelled for a house. Round it the ground is burnt, as by any fire (`Fire::scorch`), and that fades in 6 days. In deep water there is a splash, no fire and no hollow.
+    `MeteorSystem::scars` keeps where the ground was broken up (the last 48, saved).
+  - *Everybody sees it coming*: from 4 seconds before it strikes, people who can get clear do (`GrenadeDanger`), from 1.8 seconds the ones who only hear it too. It hurts your own as well.
+- **On screen**, `UMeteorSubsystem`. The rock is a lava boulder with its cracks aglow (`MeteorGlow`). `MeteorLook.ush` has the rest, marched through: `MeteorTrail`, its fire and its smoke. The fire goes with the rock and is out when it strikes.
+  The smoke belongs to the air (sneed 2026-12-29: "its a hot rock, its not a geyser stream"): each puff is born where the rock was, stays there, and only widens, thins, rises (`MtRise`) and drifts with the wind (`MtDrift`), also while the rock still falls and seen from far.
+  Over the hollow hangs the burst's dark smoke. The live gas ends after 6 seconds, so `MeteorPall` (material `M_MeteorPall`) takes over from 2.6 seconds on, while that fades: no source, no stream, the whole cloud only widens, lifts, drifts and tears for some 20 seconds more. All of a meteor's smoke keeps the one wind it began with.
+  Nothing runs along the trail: what tells puffs apart hangs on where they were born alone. The oldest, highest ones go first (after some 14 seconds), the last by the ground after some 30. `tools/meteor/puffs.cpp` proves it in the code, `follow.py` in finished pictures; `MeteorEarth`, the earth it throws up, worked out from where each clod must have started to be where it is now. The burst itself is the live gas of the fireball.
+  Its light runs shadows over the ground, the ground trembles for the last three seconds. Hot stones lie in the hollow for a minute and a half, then sink away.
+- **The broken ground** (sneed 2026-12-28: the hot parts fade until only the ground is left, damaged). `ColonySim/MeteorGround.h` makes one skin over the hollow from the scar's seed: slabs tipped outwards on the rim, clods, a melted and cracked floor,
+  loose lumps out to three times the hollow, never over floors, walls, rock or water, and laid afresh when somebody builds or digs there. It is worked out beside the game and drawn within 160 m. Material `M_MeteorGround`: the terrain's own scanned mud, burnt and baked (`MeteorSoil`).
+  It glows from the cracks and is dark after about 45 seconds (`MeteorEmbers`), smokes for 75, and the black washes out in 6 days: then it is bare torn soil. The game's own rules see only the hollow; the skin is to look at.
+- **The ground shakes**: a blow that runs out from the strike at 150 m/s, felt up to 240 m, a jolt and then a rolling that is weaker the farther you stand (`Shake`, `UShooterFeelSubsystem::AddShake`). Dust jumps off the ground where it goes by, out to 46 m.
+- **What it breaks** flies outwards by `UCycloneSubsystem`, falls as wrecks do (`UWreckSubsystem`).
+- **Its sound** is there all the way down and gets louder and higher; `Spell_MeteorClose` starts 1.5 seconds early so that its scream is cut off by the blow.
+- Console: `Meteor.Steps`, `Meteor.Lumps`. Films without the game: `tools/meteor` (`film_sim.cpp`, `film.py`, `look.cpp`, `comp.py`; `ground.cpp` for the broken ground).
+## Blizzard
+
+sneed, 2026-12-30: "aim a blizzard at a location (large circle 5m radius then creates a blizzard at the location howling frigid wind pelting down ice and freezes the area -50C it slows pawns in the area by 5% every sec
+while they are in it (and blizzard lasts 10 seconds) it creates frost and does light damage to enemies it creates a frigid icy storm cloud over it to unleash it ... ice and effects thaw over 10 sec after application and increase as pawns are in it."
+Slot 29, bar place 31 (Num /). 35 mana, 30 m, a cast of 1 second and 2 damage a second are ours. It waits by the one rule.
+
+- **Rules**, `BlizzardSystem` (`Blizzard.h`). It breaks loose over its spot and stays there. Three may blow at once; a fourth makes the oldest die down. It stands still in stopped time.
+  - *Cold and slow* take everybody in it, the caster too: a twentieth of their pace each second, so half after ten, 75% at the very most with one storm after another. Two storms over one spot chill no faster than one. Outside, or when it is over, all of it goes in ten seconds, however much it was.
+  - *The ice* (damage type `Frostbite`) strikes once a second whom the spells don't spare (`Spares`), never its caster; a quarter of it to machines.
+  - *The air* in it is 50 below (`airAt`), in rooms and outside, so whatever goes by temperature notices. It puts fires out bit by bit.
+  - *Walls* keep it out: it spreads from its middle through what is open (`Blizzard::cells`), looked at anew twice a second, so a door that opens lets it in. Under a roof the cloud hangs at 2.5 m, else at 7.
+- **One formula** for the sim, the screen and the films: `blizzard::strength`, `rime`, `windAt` in the same header.
+- **On screen**, `UBlizzardSubsystem`. During the cast the cloud gathers over the spot; the storm takes over the same cloud. `BlizzardLook.ush` marches through all of it in one box: cloud, driven snow, veils of wind (material `M_BlizzardLook`).
+  Hail and splinters are real little shapes that fall on the wind, strike and skip (`BlizzardIce.h`). Rime grows over the ground from a scanned snow crust (`M_BlizzardGround`), and melts from the thin places first. The cloud throws a shadow. Plants bend in it (`UWindSubsystem`).
+- **People in it** brace (`cast::Kind::Braced`) and turn white: `Rime` in `M_GrimeOverlay`, the layer that already holds their dirt and blood. Animals too, unless they wear marks of their own or have a cut-out coat.
+- **What it costs** is bounded: two storms are drawn in full, any more with half the steps and no hail; one box, one ground mark, one draw per kind of splinter. Console: `Blizzard.Steps`, `Blizzard.Hail`.
+- Art step `blizzard-art`, then `blood-art`. Films without the game: `tools/blizzard`.
+
+## Shadowbolt
+
+sneed, 2026-12-31: "throw a inky highly detailed powerful bolt of energy at a target. does full damage to target it hits (if any) the small aoe of inky dark void mist does minor (15%) of the base damage. 20 mana ... fiers straight and if
+its hits anything it explodes ... it has the arrow when aimed the cast time is brief ... you slow a bit moving to throw it ... its not a seeking bolt but curves slightly so its dodgable. base damage 30 ... magical / elemental damage".
+Slot 30, bar place 32 (Num *). Range 36 m, 28 m/s, 9 degrees of curve, a cast of 0.45 s and mist of 2.2 m are ours. sneed on the first film: a casting move of its own, and "a bit bigger" (1.4 times, 31 cm across; `spell.ball` and `spell.radius` in the ability menu).
+
+- **Rules**, in `SpellSystem` beside the frostbolt (`gloom` in `SpellsMore.cpp`). It flies straight but for a slight bend that is settled the moment it leaves the hand; it never turns after anybody. Whatever it meets breaks it: body, wall, ground, force field.
+  Who is struck takes 30, everybody else in the mist 15% of that; walls keep the mist out. Friends by the one rule below.
+- **It shoves** whom it strikes by the one pushing rule (pushing.md), as 60 kg at 10 m/s would (`spell.shove`, ours; less for one thrown half gathered): a man reels back two or three steps and flinches, an elephant stands.
+- **Its own move**, `CastMotion` kind `Shadow`: both hands drag the dark in from the sides and press it at the right hip, back bowed; then a sling from the hips across the body, the left arm flung behind.
+- **Its own damage**, `Shadow`: elemental, with its own resistance beside fire, cold, toxic, electric and psionic (armour.md).
+- **On screen**, `UArcaneFxSubsystem`: `SpellStreak.ush` kind 6 the bolt with 6.5 m of trail, all as wide as `spell.ball` says, laid along the way it really came, 7 in the hand, 8 the cracks of light as it breaks. The mist is worked out live (`KGloom`, `USpellGasSubsystem::Gloom`), black, with violet light only in its cracks;
+  without room for one there are puffs. The aim guide is look 9.
+
+## Frost nova
+
+sneed, 2026-12-31: "works like the wow one - a big aoe freezes things at the ground rooting them lasts up to 8 seconds heavier things break free sooner (2 sec) ... beyond a certain size ie tanks they're not affected. does very minor chill damage. 20 second cooldown 20 mana."
+Slot 31, bar place 33 (Num -). 8 m round the caster, a ring that runs at 18 m/s, 3 damage and 10 hit points of harm to crack the ice are ours.
+
+- **Rules**, `FrostNovaSystem` (`FrostNova.h`). The ring starts when the palms are down and takes hold of whoever it passes; walls keep it out, and feet more than 1.2 m up are out of its reach. Only feet are held: no walking, rolling, jumping, dashing or climbing, but they shoot, swing, block and cast.
+- **Held by weight**, `HoldByWeight.h`, one rule for this and entangling roots: whole time up to 90 kg, shortest from 5,000 kg (an elephant, the biggest mech), by the logarithm between, and not at all above 10,000 kg.
+- **It is ice like any other**: it thaws by itself, three times as fast in fire, and breaks when whoever stands in it is hurt enough.
+- **On screen**, `UFrostSubsystem`. The cold is worked out live (`KNova`), rime runs out over the ground with it (`M_BlizzardGround`) and melts in 9 s. The ice at the feet is a real solid made from the drawn skin of the lower legs (`ice::onFeet`), for any number of legs and any size, and comes apart like the cone's.
+- **In the ring's front** ice crystals shoot out of the ground (`ice::onRing`), on open ground where nobody stands, and are melted after three and a half seconds.
+- **Caught in stride**: the body lurches on at the waist and the arms go out for balance for 2.4 s (`StuckArms`); not with a weapon in hand.
+- **Feet that stay**: `bFeetStuck` in `PawnAnimInstance`. No foot moves or turns whatever plays; a foot caught in the air comes down first; hips stay near enough for both legs; the body turns 75 degrees over them at most. Animals and machines neither walk nor turn.
+
+## Who casts by themselves
+
+Whoever knows shadowbolt or frost nova and isn't led by the player uses them (`FighterSpells.cpp`), by the player's rules: mana, waits, a weapon put away for it, a blow that breaks it. A nova when somebody stands within 3.5 m or it gets two and more, a bolt from 4 m to 80% of its range with a clear way.
+Enemies know them only with the developer tick "Enemies cast spells too" (in normal play nobody has spells yet). A bolt that comes at people is a charge they try to get clear of (below).
+
+## Crushing wave
+
+sneed, 2026-12-31: "spawn a large wave of water like a powerful ocean surf wave in front of the caster and launch it with some speed. its real water with water physics ... the damage it does is small but it
+knocks stuff over and has alot of force ... it also douse flames ... the water disappears slowly after 15 sec but wetness lasts normally like rain" and "it can also knock down buildings etc too but it depends on strength force etc".
+Slot 34, bar place 36 (Scroll Lock). 25 mana. Its size (3 m high, 9 m wide), speed (11 m/s), way (24 m) and force are ours. It waits by the one rule.
+
+- **The water** (`WaveWater.h`): how deep it stands and how fast it runs, half a metre to a cell in a square of 36 m that goes with the spell, twice a step (the shallow water equations). Magic only lifts it out of the ground and
+  drives the crest for its 24 m; the rest is water: it runs downhill, piles up at what holds, goes round it, pours through any gap, falls off an edge. In 15 s the ground has drunk it. No water stays in the map. The same on every machine, and saved.
+- **Rules**, `WaveSystem` (`Waves.h`). It stands still in stopped time. Three may run at once.
+  - *People, beasts and vehicles* go by weight (`Push.h`): the share of them that stands in water, times its speed. A man flies about 5 m from the full wave, an elephant gives ground. 6 damage at the most, once. Never its caster; friends by `Spares`.
+  - *Loose things* are swept along by the rule for loose things.
+  - *What is built*: the water presses on it with its depth and with its speed (`depth + v²/2g`), and that is held against what the piece bears, the same measure as for a storm (`CycloneSystem::bears`): material, thickness, roof, neighbours. So there is
+    no "times ten against buildings": thin boards and glass go at once, granite is scratched. `spell.wave.press` is the one number for it. What gives lets the water through in the same step.
+  - *Fire* goes out where it is deeper than a hand. *Wetness*: the ground dries in 4 hours of the game's time, people in 40 minutes, as after rain (`wetAt`, `wetOf`).
+- **People see it coming** and run clear to the side, as from a grenade (`warn`). No AI casts it: none casts any spell of this list yet.
+- **On screen**, `UWaveSubsystem`. One flat mesh whose dots `WaveLook.ush` lifts to the water, crest leaning over and all; the engine's own water shading (`M_WaveWater`); foam that rides on it and thins out into lace; one box of mist (`M_WaveSpray`);
+  drops that fly (`WaveDress.h`); wet ground as a decal per 40 m of map (`M_WaveWet`). Planks and bricks of what broke float and roll in it (`CycloneDebris::wash`). Hair and cloth stream with it (`UWindSubsystem`).
+- **What it costs** is the same whatever it hits: two pictures of 72 by 72 dots sent each frame, one mesh, one box of mist, a few hundred drops. Console: `Wave.Steps`, `Wave.Drops`.
+- Art step `wave-art`. Films without the game: `tools/wave` (`film_sim.cpp`, `motion.py`, `film.py`, `look.cpp`).
+
+## Psychic scream
+
+sneed, 2026-12-27: living enemies in a cone cower in fear or flee a bit, 25 mana, 4.5 seconds. Key End, waits 25 s (ours). It goes where the crosshair is, 0.55 s after the key.
+
+- **Whom** (`DreadSystem`, `Dread.h`): enemies with a mind that can be reached (people, animals, monsters; not machines, not the psychically deaf), 35 degrees to each side, up to 12 m.
+  The front runs at 40 m/s, and each is taken when it gets to them. Walls, rock and closed doors stop it; force fields don't. Never own people. No warning, so nobody jumps clear.
+- **What it does** (component `Terrified`): 0.3 s of flinching, then they cower (85% close by, 35% at the far end) or run straight away from the caster, at most 14 m, and cower
+  where they stop or are cornered. Weapons are put away; nobody shoots, strikes, casts or thinks. Harm doesn't end it, and it does no harm. After 4.5 s they go on as before.
+  A cowering one is held by the ordinary `Stunned`, so whatever ends a stun ends this. Other effects can use `terrify()`.
+- **On screen**: the scream is kind 5 of `SpellStreak.ush`, one box with the ray marched through it: skins of light that race out one after another (worked out, not searched for, so
+  they stay sharp), rays out of the head that beat like a scream, and darkness behind them. `UArcaneFxSubsystem::DrawScreams` adds haze rings that bend the air, two lights and a gust.
+  At each victim something of them is torn out behind the head. People cower with the motion `CowerInTerror` (clip `ScreamCower`: head jerks back, hands to the ears, down into a trembling half crouch) and a frightened face; animals lie flat.
+- **The caster's body**: `cast::Kind::Scream`. The hands press the temples, the back curls, then the head is thrown forward and the hands are torn away. The mouth stays shut:
+  the player's character never speaks, so neither look nor sound may be a voice.
+
+## Dimensional door
+
+sneed 2026-12-30: "creates a portal you place in the distance (up to 133m away) ... like the portal in the game portal but circle shaped ... the portal is 3d, so no
+matter how you look at it, it looks like you're looking at it front on". 30 mana, eight seconds, 3 m across. Slot 28, bar place 30, key NumPad `.`
+
+**Playing it.** Hold the key: a cord of light runs off to where it will open, a loop round it at every metre, a bigger one at every fifth, the biggest at every tenth, with
+the metres beside the ball. It sits on the ground like the heroic leap's mark; the **middle mouse button** changes to free air, where the **wheel** pushes it nearer or
+farther. Let go to cast, right button to call it off. One end opens 2 m before the caster, the other where it was aimed. One pair at a time: a new one shuts the old.
+
+**The rule (sim, `PortalWay.h`, `Portals`).** The two ends are balls, and the space in one is the space in the other, moved over: whatever crosses the surface of one from
+outside goes on from the same spot of the other, with the same heading and speed. No turning, so nothing to work out for the eye or the body.
+- It opens from a pinhole within 0.4 s and lets nobody through before that (step 12); it draws together over 0.35 s.
+- **Through go:** people, animals that fit (under 2.9 m tall, 2.5 m wide), whoever jumps, flies, glides or is thrown, loose and falling things, furniture that falls, bullets,
+  arrows, grenades, spells that fly, and water. **Not:** vehicles and aircraft, blasts, flames, gas, beams, sight (nobody aims through it; it hides what stands behind it).
+- Out of an end in the air you fall (`Parkour::runOffFrom`), and take the harm of that fall. What is inside when it opens stays on its side.
+- **People and the AI** take it as a short cut (`Pathfinder::setDoorway`, `wayThrough`): when they can be at an end before it shuts, it saves over 6 m and a fifth of the way,
+  and the drop at the far end is one they would jump. At most two such looks a step.
+- **Water** that stands at one end runs out of the other: a hole that size, by the height of the water over it (`Flood`), falling if that end hangs in the air.
+- Events: `open`/`opens` (the ends), `through`, `water` (cubic metres a second, at the end it leaves), `shut`/`shuts`.
+
+**On screen (`UPortalSubsystem`, `DoorLook.ush`, `M_Door`, art step `door-art`).**
+- A second camera stands to the far end as yours does to the near one, after your camera has moved. Its picture is laid in the ball point for point, so the window is round and
+  right from every side and nothing jumps as you go in. Its size goes by how big the ball is on the screen; farther than 400 m or out of view, none is taken. No door in a door.
+- Nine threads of light round the edge, sparks, thin colours as on a soap skin, and the air bent out to 1.6 times the ball (sneed: "a bit of a distortion field around it").
+- **Whoever walks in** is drawn before the window till they are through (custom depth mark 50, `SpellFxData::StencilDoor`), so nobody is cut off by the glass.
+- **Your own body goes first, the camera after it:** the pawn is on the far side at once (aim and all), only the camera component stays behind and looks at you through the
+  window till it is in the ball itself (`AProtagonistPawn::PassDoors`, `UPortalSubsystem::CameraBack`). Everybody else's last seen place is moved over with them
+  (`USimSubsystem`), so nobody glides over the way between.
+- Water out of an end in the air is a falling stream in the waterfall's own material.
+- Sounds `Spell_Door*`: `tools/make_door_sounds.py`. Console: `Portal.Size`, `Portal.Lumen`, `Portal.Show`.
+- Film without Unreal, with the same shader text: `tools/door`. The cord: look 8 of `SpellGuideShader.h`, `tools/spellguide/preview.js`.
+
+## Friends and buildings (one rule for every spell and move)
+
+sneed, 2026-12-29: "a friendly toggle (or structural toggle) in some settings somewhere to minimize collateral (this applies to all of these abilities)".
+Two switches, on the settings page "Spells and moves": **Spare friends** (on at first) and **Spare buildings and goods** (off at first).
+
+- Code: `Spares` (`Sim::spares()`). Every spell and move asks `spares(by, thing)` before it hurts, pushes, freezes or lights anybody or anything; fire asks
+  `ground(by, cell)`: with buildings spared none is laid within 2 m of one. **A new spell must ask too.**
+- They hold for whoever fights on the player's side; an enemy's spells spare nobody. A friend is anybody who is no enemy. Wild animals aren't friends, and
+  whoever is locked on to is always hit. Whatever telekinesis throws hits what it hits. They are saved with the game.
+- They replaced the blast wave's own switch (Ctrl and its key).
 
 ## Getting clear (one rule for every charge)
 

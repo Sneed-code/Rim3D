@@ -155,6 +155,11 @@ public:
     // or filled in (Pools.h).
     float take(CellPos cell, float metres = 1000.0f);
 
+    // How high water stands in a cell (metres above sea level), a river's and a lake's own too; NaN where it is dry.
+    float waterAt(CellPos cell) const;
+    // Moves water from one cell to another at once (m^3; a dimensional door): no more than there is, but a river has no end. How much went.
+    float pass(CellPos from, CellPos to, float m3);
+
     // The map tells the flood when a cell's ground, terrain, building or door changed (Map::setFlood).
     void noteCell(CellPos cell);
     // The map generator's river currents changed (Map::setFlow): the river model is made again.

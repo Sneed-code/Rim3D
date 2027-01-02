@@ -37,6 +37,11 @@ namespace
 		return (1LL << 60) + static_cast<int64>(Thing);
 	}
 
+	int64 GameFireLimbKey(uint32 Thing, int32 Limb)
+	{
+		return (1LL << 59) + 32LL * static_cast<int64>(Thing) + static_cast<int64>(Limb);
+	}
+
 	int64 GameFireTreeKey(int32 Cell)
 	{
 		return (1LL << 61) + 2LL * static_cast<int64>(Cell);
@@ -113,6 +118,23 @@ void UGameFireSubsystem::AddShape(int64 Key, const FWildFireShape& Shape)
 		Wild->SetShape(this, Key, Shape);
 		ShapesLit.Add(Key);
 	}
+}
+
+void UGameFireSubsystem::AddLimb(uint32 Thing, int32 Limb, const FVector& From, const FVector& To, float FatCm, float Burn)
+{
+	const int64 Key = GameFireLimbKey(Thing, Limb);
+	const FVector Middle = (From + To) * 0.5;
+	const double Since = GetWorld()->GetDeltaSeconds();
+	FBeast& Was = Limbs.FindOrAdd(Key);
+	FWildFireShape Shape;
+	Shape.Body.A = From;
+	Shape.Body.B = To;
+	Shape.Body.FatCm = FatCm;
+	Shape.Body.Speed = Was.Frame + 1 == GFrameCounter && Since > 0.001 ? ((Middle - Was.At) / Since).GetClampedToMaxSize(1200.0) : FVector::ZeroVector;
+	Shape.Burn = Burn;
+	Was.At = Middle;
+	Was.Frame = GFrameCounter;
+	AddShape(Key, Shape);
 }
 
 void UGameFireSubsystem::AddTree(int32 Cell, const FBox& Bounds, float TrunkCm, float Size, float Seconds)
@@ -264,6 +286,7 @@ void UGameFireSubsystem::Hook(UWildFireSubsystem& Wild, const USimSubsystem& Sou
 	FlamesTold.Reset();
 	ShapesTold.Reset();
 	Beasts.Reset();
+	Limbs.Reset();
 	SeenBurnt = ~0ULL;
 	bBurntShown = false;
 	SpotsTold = 0;
@@ -364,7 +387,7 @@ void UGameFireSubsystem::GatherBodies(const FBox& Around, TArray<FWildFireBody>&
 		for (const TPair<uint32, TObjectPtr<ASimAnimalActor>>& Pair : Animals->GetAnimals())
 		{
 			FWildFireBody Body;
-			if (Pair.Value && !ShapesTold.Contains(GameFireBodyKey(Pair.Key)) && Around.IsInside(Pair.Value->GetActorLocation()) && AnimalBody(Pair.Key, *Pair.Value, Body))
+			if (Pair.Value && !ShapesTold.Contains(GameFireBodyKey(Pair.Key)) && !ShapesTold.Contains(GameFireLimbKey(Pair.Key, 0)) && Around.IsInside(Pair.Value->GetActorLocation()) && AnimalBody(Pair.Key, *Pair.Value, Body))
 			{
 				Out.Add(Body);
 			}
@@ -466,6 +489,13 @@ void UGameFireSubsystem::Tick(float DeltaTime)
 		}
 	}
 	ShapesTold = Clad;
+	for (auto It = Limbs.CreateIterator(); It; ++It)
+	{
+		if (It.Value().Frame + 120 < GFrameCounter)
+		{
+			It.RemoveCurrent();
+		}
+	}
 	// Animals nobody has asked for in a while.
 	if (Beasts.Num() > 64)
 	{

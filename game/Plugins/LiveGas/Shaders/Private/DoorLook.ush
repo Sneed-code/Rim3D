@@ -1,0 +1,141 @@
+#pragma once
+
+// One end of a dimensional door, looked at (docs/design/abilities.md "Dimensional door: the look"). It is a ball, and from every side the same
+// round window: what is seen in it is the picture of a second eye that stands to the other end as this one stands to this end, so it lies on
+// the screen just where it is needed. All this text does is the edge: space drawn in on both sides of it (sneed: a field of distortion round it), and the threads of light it hangs in. Lengths
+// are in radii of the ball, seen from its middle, z up. The material M_Door includes this file; tools/door/look.cpp draws the previews with it.
+
+struct DoorSeen
+{
+	float Window; // how much of what is seen here comes from the other end
+	float3 At;    // the point this way passes nearest to the middle; both pictures are taken from where it, moved a little, is on the screen:
+	float3 Off;   // the other end's picture from this far away from it
+	float3 Bend;  // and the picture round the ball from this far: space is drawn in there as well
+	float Split;  // and its red and blue this much farther and less far (a share of Bend)
+	float3 Glow;  // the light of the edge, laid over it
+	float Shade;  // how much darker the edge makes what lies behind it
+};
+
+float doorHash(float2 p)
+{
+	float3 q = frac(float3(p.x, p.y, p.x) * 0.1031);
+	q += dot(q, float3(q.y, q.z, q.x) + 33.33);
+	return frac((q.x + q.y) * q.z);
+}
+
+/** Smooth noise, -1 to 1, that comes round again after `Round` steps of x. */
+float doorNoise(float x, float y, float Round)
+{
+	float i = floor(x); float j = floor(y); float a = x - i; float b = y - j;
+	a = a * a * a * (a * (a * 6.0 - 15.0) + 10.0); b = b * b * b * (b * (b * 6.0 - 15.0) + 10.0);
+	float i0 = i - Round * floor(i / Round); float i1 = i + 1.0 - Round * floor((i + 1.0) / Round);
+	float low = lerp(doorHash(float2(i0, j)), doorHash(float2(i1, j)), a);
+	float high = lerp(doorHash(float2(i0, j + 1.0)), doorHash(float2(i1, j + 1.0)), a);
+	return lerp(low, high, b) * 2.0 - 1.0;
+}
+
+/** The colours of a very thin skin that light bounces about in: Thick goes round once from 0 to 1. */
+float3 doorSkin(float Thick)
+{
+	return float3(0.5 + 0.5 * cos(6.2832 * Thick), 0.5 + 0.5 * cos(6.2832 * (Thick * 1.18 - 0.21)), 0.5 + 0.5 * cos(6.2832 * (Thick * 1.42 - 0.43)));
+}
+
+// Eye: from its middle, in its radii; Way: one long. Open: 0 shut, 1 open (it grows out of a point and closes to one). Clock: seconds.
+// Seed: another number for each end. Fine: how wide one point of the screen is there, in radii (threads never get thinner than that).
+DoorSeen DoorLook(float3 Eye, float3 Way, float Open, float Clock, float Seed, float Fine)
+{
+	DoorSeen o;
+	o.Window = 0.0; o.At = float3(0.0, 0.0, 0.0); o.Off = float3(0.0, 0.0, 0.0); o.Bend = float3(0.0, 0.0, 0.0); o.Split = 0.0; o.Glow = float3(0.0, 0.0, 0.0); o.Shade = 0.0;
+	float along = -dot(Eye, Way);
+	float far1 = length(Eye);
+	if (Open <= 0.001 || (along <= 0.0 && far1 > 1.0)) { return o; }
+	// Where this way passes the middle, as somebody looking straight at the ball sees it: right, up, and how far out. A ball looks a little
+	// bigger than it is from close by, so the edge is where the way only just touches it.
+	float3 past = Eye + Way * along;
+	o.At = past;
+	float3 to = Eye * (-1.0 / max(far1, 0.001));
+	float3 right = float3(-to.y, to.x, 0.0);
+	float flat1 = length(right);
+	right = flat1 > 0.02 ? right * (-1.0 / flat1) : float3(1.0, 0.0, 0.0);
+	float3 up = cross(right, to);
+	float2 at = float2(dot(past, right), dot(past, up));
+	float out1 = length(past);
+	float2 dir = at * (1.0 / max(length(at), 0.0001));
+	float3 outward = right * dir.x + up * dir.y;
+	float3 onward = up * dir.x - right * dir.y;
+	float turn = atan2(dir.y, dir.x) / 6.2832;  // once round, -0.5 to 0.5
+	turn = turn - floor(turn);
+	float edge = max(Open, 0.02);
+	float r = out1 / edge;  // 1 on the edge
+	if (out1 > 1.6) { return o; }
+	// Right in the ball's skin there is no edge to be seen: whoever walks through sees nothing change.
+	float near1 = smoothstep(1.02, 1.6, far1);
+	// The window. Its own edge breathes a little.
+	float breath = 0.006 * doorNoise(turn * 9.0, Clock * 0.9 + Seed * 7.0, 9.0) + 0.003 * doorNoise(turn * 31.0, Clock * 1.7 + Seed * 3.0, 31.0);
+	float e = 1.0 + breath * near1;
+	float soft = max(0.004, Fine / edge);
+	o.Window = far1 <= 1.0 ? 1.0 : 1.0 - smoothstep(e - soft, e + soft, r);
+	// Close to the edge the far picture is drawn in and dragged round, more and more.
+	float rim = saturate((r - 0.72) / 0.28);
+	float pull = rim * rim * rim * near1;
+	float ripple = doorNoise(turn * 14.0 + r * 2.0, Clock * 0.7 - r * 5.0, 14.0);
+	o.Off = (outward * (-0.16 * pull) + onward * (0.10 * pull * (1.0 + 0.6 * ripple))) * edge;
+	// Outside, the field: what lies behind is drawn in to the ball and trembles, in rings that run inwards; from its edge it is felt over a good
+	// half of the ball's width, and more while it tears open.
+	float gap = max(out1 - edge, 0.0);
+	float tear = saturate(Open * 8.0) * (1.0 - saturate(Open));
+	float reach = saturate(1.0 - gap / 0.58);
+	float field = reach * reach * reach * (0.55 + 0.45 * saturate(Open * 3.0)) * near1;
+	float rings = sin(gap * 46.0 + Clock * 9.0 + 2.2 * doorNoise(turn * 6.0, Clock * 0.5, 6.0));
+	float shiver = doorNoise(turn * 26.0 + gap * 3.0, gap * 9.0 + Clock * 2.6, 26.0);
+	o.Bend = outward * (field * (0.15 + 0.52 * tear + (0.020 + 0.05 * tear) * rings + 0.016 * shiver)) + onward * (field * (0.055 + 0.022 * shiver + 0.25 * tear));
+	o.Split = 0.10 + 0.25 * tear;
+	// Space folds there, which leaves a thin dark line inside the edge and a breath of shade outside it.
+	float dark = exp(-(r - e) * (r - e) / 0.00065) * 0.55 + (r > e ? 0.22 * exp(-(r - e) / 0.03) : 0.0);
+	o.Shade = saturate(dark) * near1;
+	// Threads of light, wound round one another along the edge: some run fast and thin, some slow and broad, none is ever the same for long.
+	float3 light = float3(0.0, 0.0, 0.0);
+	for (int k = 0; k < 9; ++k)
+	{
+		float f = float(k);
+		float spin = (k == 1 || k == 4) ? -1.0 : 1.0;
+		float s = turn + spin * Clock * (0.028 + 0.011 * f) + f * 0.137 + Seed;
+		s = s - floor(s);
+		float slow = doorNoise(s * 5.0, f * 17.3 + Clock * 0.35, 5.0);
+		float fast = doorNoise(s * 23.0, f * 9.1 + Clock * 0.8, 23.0);
+		float finer = doorNoise(s * 90.0, f * 5.7 + Clock * 1.5, 90.0);
+		float line1 = 1.004 + 0.026 * slow + 0.0085 * fast + 0.0016 * finer + 0.0032 * (f - 4.0);
+		// A thread is bright in one stretch and fades out in the next.
+		float bright = saturate(0.35 + 0.95 * doorNoise(s * 4.0, f * 3.1 - Clock * 0.5, 4.0) + 0.35 * fast);
+		bright = bright * bright;
+		float thin = 0.0011 + 0.0011 * frac(f * 0.618);
+		float wide = max(thin, 0.55 * Fine / edge);
+		float d = abs(r - line1);
+		float core = exp(-d * d / (wide * wide)) * (thin / wide);
+		float halo = 0.05 * exp(-d / 0.011) + 0.010 * exp(-d / 0.045);
+		float3 skin = doorSkin(s * 2.0 + 0.23 * f + 0.10 * slow + Clock * 0.03);
+		float3 tint = lerp(float3(0.36, 0.70, 1.0), skin, 0.72);
+		light += (lerp(tint, float3(0.86, 0.95, 1.0), 0.12) * (core * 3.4) + tint * (halo * 2.6)) * bright;
+	}
+	// Sparks that come loose from the threads and fall inwards, each on its own way.
+	float cells = 64.0;
+	for (int m = 0; m < 2; ++m)
+	{
+		float g = turn * cells + Clock * (m == 0 ? 0.8 : -0.55) + float(m) * 0.37;
+		float cell = floor(g);
+		float key = cell - cells * floor(cell / cells);
+		float h = doorHash(float2(key, 3.0 + float(m) * 11.0 + Seed * 5.0));
+		float life = frac(Clock * (0.30 + 0.35 * h) + h * 7.0);
+		float where = 1.0 + 0.05 * (1.0 - life) * (m == 0 ? 1.0 : 0.3) - 0.16 * life * life;
+		float across = (g - cell - 0.5 - 0.3 * (h - 0.5)) * 6.2832 / cells;
+		float down = r - where;
+		float grain = 0.0021 + 0.0022 * frac(h * 13.0);
+		float size = max(grain, 0.7 * Fine / edge);  // far off it gets no smaller than a point of the screen, but fainter
+		float d2 = across * across + down * down * (down < 0.0 ? 1.0 : 0.10);
+		light += lerp(float3(0.45, 0.75, 1.0), float3(1.0, 0.82, 0.55), frac(h * 5.0)) * (3.4 * exp(-d2 / (size * size)) * life * (1.0 - life) * 4.0 * (grain / size) * step(0.45, frac(h * 31.0)));
+	}
+	// While it opens and closes the edge flares.
+	float flare = 1.0 + 2.5 * (1.0 - saturate(Open)) * saturate(Open * 6.0);
+	o.Glow = light * (near1 * flare);
+	return o;
+}

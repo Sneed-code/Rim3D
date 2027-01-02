@@ -445,6 +445,7 @@ bool gunHoldFor(const DefDatabase& defs, const std::string& gun, const std::stri
     out.eyeBack = def->number("aim.eyeBack", 0.0);
     out.dot = fpVec(*def, "aim.dot", V3{});
     out.scopeFov = def->number("aim.scopeFov", 0.0);
+    out.zoom = fpClamp(def->number("aim.zoom", 1.0), 0.0, 1.0);
     out.ownSight = def->count("sight") == 3;
     out.sight = fpVec(*def, "sight", V3{});
     out.aimAt = fpVec(*def, "aim.at", out.aimAt);

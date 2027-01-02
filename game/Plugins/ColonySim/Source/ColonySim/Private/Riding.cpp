@@ -23,6 +23,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/RoadTraffic.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
@@ -1184,6 +1185,12 @@ void RidingSystem::gatherBodies() {
 }
 
 // The speed (metres a second) it may go at for whoever is in its way; a big number when nobody is.
+float RidingSystem::roomFor(Entity driver, float speed, float brake) {
+    const Rider* const r = of(driver);
+    const Aircraft* const a = r != nullptr && r->craft != 0 ? aircraft_.find(r->craft) : nullptr;
+    return a != nullptr ? yieldTo(driver, *r, a->x, a->y, std::cos(a->yaw), std::sin(a->yaw), speed, brake) : 0.0f;
+}
+
 float RidingSystem::yieldTo(Entity pawn, const Rider& r, float x, float y, float hx, float hy, float speed, float brake) {
     gatherBodies();
     const entt::registry& reg = things_.registry();
@@ -1335,6 +1342,11 @@ void RidingSystem::prepare() {
             continue;
         }
         const Fighter* f = reg.try_get<Fighter>(pawn);
+        if (reg.all_of<RoadDriver>(pawn) && !reg.all_of<PlayerControl>(pawn) && (f == nullptr || reg.all_of<Visitor>(pawn))) {
+            r.trip = false;  // RoadTraffic has the wheel
+            r.idle = 0;
+            continue;
+        }
         if (reg.all_of<PlayerControl>(pawn) || f != nullptr) {
             r.trip = false;
             r.idle = 0;

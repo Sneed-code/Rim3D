@@ -4,7 +4,7 @@ creator's bodies get them as the morphs `Uneven<Way>`. Each goes from -1 to 1 an
 
 One rule for any head on this mesh: the ways are MakeHuman's own one-sided shapes, made truly one-sided (what both sides share is
 taken out, so a face never gets wider or older by it) and brought to a size in millimetres. `roll(seed)` is what a person has of each: a
-bell curve, mostly well under the most, and never everything at once. The game's half is game/Source/Rim3D/UnevenFace.h, with the same
+bell curve, mostly well under the most, and never everything at once. The game's half is ColonySim/RaceFaces.h unevenFace, with the same
 numbers (tools/tests/test_uneven.py compares them); data/defs/Rules/RaceFaces.json `uneven` says how much of it a race wears (0: none).
 
     python tools/makehuman/mh_uneven.py <MakeHuman data folder>"""
@@ -75,7 +75,7 @@ def shapes(human, sex="f"):
 
 
 def mix(x):
-    """The game's own scrambling of a number (UnevenFace.h), so both roll the same face."""
+    """The game's own scrambling of a number (RaceFaces.cpp unevenMix), so both roll the same face."""
     x &= 0xFFFFFFFF
     x = ((x ^ (x >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
     x = ((x ^ (x >> 16)) * 0x45D9F3B) & 0xFFFFFFFF

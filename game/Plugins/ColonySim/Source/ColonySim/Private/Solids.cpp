@@ -514,6 +514,63 @@ void SolidLayer::set(Entity building, std::vector<SolidPlate> plates, Map& map) 
     }
 }
 
+std::vector<SolidPlate> SolidLayer::take(Entity building, const std::vector<SolidPlate>& like, Map& map) {
+    std::vector<SolidPlate> out;
+    const auto it = byBuilding_.find(building);
+    if (it == byBuilding_.end()) {
+        return out;
+    }
+    std::vector<int> gone;
+    for (const SolidPlate& p : like) {
+        const std::vector<int>& here = platesInCell(CellPos{static_cast<int>(std::floor((p.minX + p.maxX) * 0.5f)), static_cast<int>(std::floor((p.minY + p.maxY) * 0.5f)), p.level});
+        for (const int index : here) {
+            const SolidPlate& q = plates_[static_cast<size_t>(index)];
+            constexpr float kNear = 0.03f;
+            if (q.building == building && std::fabs(q.minX - p.minX) < kNear && std::fabs(q.maxX - p.maxX) < kNear && std::fabs(q.minY - p.minY) < kNear && std::fabs(q.maxY - p.maxY) < kNear &&
+                std::find(gone.begin(), gone.end(), index) == gone.end()) {
+                gone.push_back(index);
+                break;
+            }
+        }
+    }
+    for (const int index : gone) {
+        const SolidPlate p = plates_[static_cast<size_t>(index)];
+        out.push_back(p);
+        removeFromCells(index);
+        --perLevel_[static_cast<size_t>(p.level)];
+        plates_[static_cast<size_t>(index)] = SolidPlate{};
+        free_.push_back(index);
+        it->second.erase(std::remove(it->second.begin(), it->second.end(), index), it->second.end());
+        refreshCells(static_cast<int>(std::floor(p.minX)) - 1, static_cast<int>(std::floor(p.minY)) - 1, static_cast<int>(std::floor(p.maxX)) + 1, static_cast<int>(std::floor(p.maxY)) + 1,
+                     p.level, map);
+    }
+    std::sort(free_.begin(), free_.end(), std::greater<int>());
+    if (!gone.empty()) {
+        ++changes_;
+    }
+    return out;
+}
+
+void SolidLayer::give(Entity building, const std::vector<SolidPlate>& plates, Map& map) {
+    std::vector<int>& mine = byBuilding_[building];
+    for (const SolidPlate& p : plates) {
+        int index = static_cast<int>(plates_.size());
+        if (free_.empty()) {
+            plates_.push_back(p);
+        } else {
+            index = free_.back();
+            free_.pop_back();
+            plates_[static_cast<size_t>(index)] = p;
+        }
+        mine.push_back(index);
+        ++perLevel_[static_cast<size_t>(p.level)];
+        addToCells(index);
+        refreshCells(static_cast<int>(std::floor(p.minX)) - 1, static_cast<int>(std::floor(p.minY)) - 1, static_cast<int>(std::floor(p.maxX)) + 1, static_cast<int>(std::floor(p.maxY)) + 1,
+                     p.level, map);
+    }
+    ++changes_;
+}
+
 void SolidLayer::walkableChanged(CellPos c, const Map& map) {
     if (any(c.level)) {
         refreshCells(c.x - 1, c.y - 1, c.x + 1, c.y + 1, c.level, map);

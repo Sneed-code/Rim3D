@@ -1,5 +1,6 @@
 """Tests for tools/update.py: the art step list is valid and the planner runs only what changed."""
 
+import json
 import os
 import subprocess
 import sys
@@ -88,6 +89,19 @@ class Planner(unittest.TestCase):
         self.assertEqual(d["bodies"], "run")
         self.assertEqual(d["blood"], "run")  # after bodies, which runs after fit
         self.assertEqual(d["hair"], "skip")
+
+    def test_what_a_stopped_update_left_is_still_due(self):
+        """An update stopped for the night after "bodies"; the next one called "blood" up to date (PC, 2026-12-29)."""
+        stamps = done(PRINTS)
+        old = update.fingerprint
+        self.addCleanup(setattr, update, "fingerprint", old)
+        update.fingerprint = lambda step: PRINTS[step["name"]]
+        step = {s["name"]: s for s in STEPS}
+        update.stamp_done(stamps, step["bodies"], STEPS)
+        d = decisions(stamps)
+        self.assertEqual((d["bodies"], d["blood"], d["hair"]), ("skip", "run", "skip"))
+        update.stamp_done(stamps, step["blood"], STEPS)
+        self.assertEqual(decisions(stamps)["blood"], "skip")
 
     def test_garments_alone(self):
         prints = dict(PRINTS, garments="garments-v2")
@@ -211,6 +225,36 @@ class Fingerprints(unittest.TestCase):
         self.assertGreater(len(names), 100)
         self.assertFalse([n for n in names if n.startswith("_") or n == "Megascans"])
 
+    def test_codex_models_follows_only_its_own_table(self):
+        """The sky pack changed only "buildings" in codex_art.json, and every model was made again (27 minutes, PC 2026-12-30)."""
+        import json
+        import re
+        root = Path(__file__).resolve().parents[2]
+        step = dict(next(s for s in update.load_steps() if s["name"] == "codex-models"), raw=[])
+        name, art = "assets/codex_art.json", json.loads((root / "assets" / "codex_art.json").read_text(encoding="utf-8"))
+        old = update.git_blobs
+        self.addCleanup(setattr, update, "git_blobs", old)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / name
+            path.parent.mkdir()
+
+            def mark(text):
+                path.write_text(text, encoding="utf-8")
+                update.git_blobs = lambda patterns, root=None: {name: str(hash(text)), "tools/codex_prep.py": "1"}
+                return update.fingerprint(step, Path(folder))
+            before = mark(json.dumps(art))
+            self.assertEqual(before, mark(json.dumps(dict(art, buildings={}), indent=2)))
+            first = next(iter(art["prep"]))
+            self.assertNotEqual(before, mark(json.dumps(dict(art, prep=dict(art["prep"], **{first: dict(art["prep"][first], drop=["X"])})))))
+            self.assertNotEqual(before, mark(json.dumps(dict(art, prep=dict(reversed(art["prep"].items()))))))
+            self.assertNotEqual(mark("not json"), mark("not json either"))  # can't tell: the whole file counts
+        # The proof that nothing else of the file is read: the script opens it once and takes "prep"; the lamps never open it.
+        script = (root / "tools" / "codex_prep.py").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"json\.load\(f\)(.*)", script), ['["prep"]'], "codex_prep.py reads more: take inputsPart out")
+        self.assertEqual(len(re.findall(r"\bCONFIG\b", script)), 2, "codex_prep.py uses codex_art.json elsewhere: take inputsPart out")
+        for lamp in (root / "tools" / "lamps").glob("*.py"):
+            self.assertNotIn("codex_art", lamp.read_text(encoding="utf-8"), lamp.name)
+
     def test_raw_subdirs_see_a_kits_shared_maps(self):
         repo, codex, step = self._codex()
         (repo / "assets" / "art.json").write_text('{"prep": {"Mortar": {"sharedSlots": "Kit_Textures"}}}', encoding="utf-8")
@@ -218,6 +262,21 @@ class Fingerprints(unittest.TestCase):
         before = update.fingerprint(step, repo)
         (codex / "Kit_Textures" / "T_Steel_ORM.png").write_bytes(b"x")
         self.assertNotEqual(before, update.fingerprint(step, repo))
+
+    def test_raw_skip_leaves_out_what_another_step_brings_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "game/Saved/MakeHuman"
+            for rel in ("Ann/Ann.fbx", "Ann/Garments/Hat/Hat.fbx", "Ann/Garments/cover.png"):
+                (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                (base / rel).write_text("1")
+            step = {"name": "bodies", "raw": ["game/Saved/MakeHuman"], "rawSkip": ["*/Garments/*"], "run": []}
+            before = update.fingerprint(step, root, [], {})
+            (base / "Ann/Garments/Hat/Hat.fbx").write_text("a new cut")
+            (base / "Ann/Garments/cover.png").write_text("a new cover")
+            self.assertEqual(update.fingerprint(step, root, [], {}), before)
+            (base / "Ann/Ann.fbx").write_text("a new body")
+            self.assertNotEqual(update.fingerprint(step, root, [], {}), before)
 
     def test_raw_named_in_sees_only_the_folders_its_list_names(self):
         repo, _, _ = self._codex()
@@ -357,6 +416,55 @@ class Running(unittest.TestCase):
         step = next(s for s in update.load_steps() if s["name"] == "makehuman-bodies")
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", step["makes"])
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
+
+    def test_new_garments_do_not_bring_the_kin_in_again(self):
+        """The town pack fitted garments anew and changed nothing of the kin, yet kin-art (58 minutes) and race-art (6) ran
+        after makehuman-garments (PC, 2026-12-30). They read the bodies and their own parts, never a garment."""
+        steps = update.load_steps()
+        prints = {s["name"]: s["name"] for s in steps}
+        stamps = done(prints)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for made in {m for s in steps for m in s.get("makes", [])}:
+                (root / made).mkdir(parents=True, exist_ok=True)
+            for changed, again in (("garments-fit", False), ("makehuman-garments", False), ("makehuman-bodies", True), ("creator-bodies", True), ("kin-parts", True)):
+                ran = {s["name"] for s, d, _ in update.plan(steps, dict(stamps, **{changed: {"done": "old"}}), prints, (), lambda n: True, root) if d == "run"}
+                self.assertEqual("kin-art" in ran, again, changed)
+                self.assertEqual("race-art" in ran, again, changed)
+                self.assertIn("wet-look", ran, changed)
+        waits = update.step_deps(steps)
+        for name in ("kin-art", "race-art"):
+            self.assertIn("makehuman-garments", waits[name])  # the order stays as it was
+
+    def test_plants_do_not_follow_their_shared_material(self):
+        """plant-art (12 to 14 minutes) hangs its materials under foliage-materials' master by name and copies nothing from it.
+        It still waits its turn."""
+        steps = update.load_steps()
+        prints = {s["name"]: s["name"] for s in steps}
+        waits = update.step_deps(steps)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for made in {m for s in steps for m in s.get("makes", [])}:
+                (root / made).mkdir(parents=True, exist_ok=True)
+            ran = {s["name"] for s, d, _ in update.plan(steps, dict(done(prints), **{"foliage-materials": {"done": "old"}}), prints, (), lambda n: True, root) if d == "run"}
+        self.assertNotIn("plant-art", ran)
+        self.assertIn("wire-art", ran)  # reads the wind's settings by id
+        self.assertIn("foliage-materials", waits["plant-art"])
+        # plant-art only sets named values on instances: a fixed switch would have to be made again with the master.
+        plants = (Path(update.__file__).resolve().parent.parent / "game/Source/Rim3DEditor/PlantArtCommandlet.cpp").read_text(encoding="utf-8")
+        self.assertNotIn("StaticSwitch", plants)
+        self.assertEqual(plants.count("Materials.Master"), 2, "PlantArt uses the master in a new way: put foliage-materials back in after")
+
+    def test_a_run_for_every_body(self):
+        """One Unreal run for all bodies took 104 GB and died (PC, 2026-12-29): one each, nobody left out, only the first starts clean."""
+        characters = json.loads((Path(update.__file__).resolve().parent.parent / "assets" / "makehuman.json").read_text(encoding="utf-8"))["characters"]
+        steps = {s["name"]: s for s in update.load_steps()}
+        for name, wanted in (("makehuman-bodies", [c["name"] for c in characters]), ("makehuman-garments", [c["name"] for c in characters if "variantOf" not in c])):
+            runs = [r["args"] for r in steps[name]["run"] if r.get("commandlet") == "MakeHumanArt"]
+            named = [b for args in runs for a in args if a.startswith("-Body=") for b in a[6:].split(",")]
+            self.assertEqual(sorted(named), sorted(wanted), name)
+            self.assertEqual(["-StartClean" in args for args in runs], [True] + [False] * (len(runs) - 1), name)
+            self.assertTrue(all(sum("Creator" in b for b in a[6:].split(",")) <= 1 for args in runs for a in args if a.startswith("-Body=")), name)
 
 
 class MadeNothing(unittest.TestCase):
@@ -524,6 +632,19 @@ class SideBySide(unittest.TestCase):
         stamps, failed, ran = {}, [], set()
         code = update.run_steps(steps, stamps, {}, decisions, "", "", failed, ran, jobs)
         return code, stamps, ran
+
+    def test_owed_step_runs_by_itself(self):
+        """A step owed a run from a paused update waited for ever: no step before it ran today (PC, 2026-12-31)."""
+        steps = [{"name": "a", "run": [{"python": ["a.py"]}]}, {"name": "b", "after": ["a"], "run": [{"python": ["b.py"]}]}]
+        old = update.run_logged
+        update.run_logged = self.fake_run
+        self.addCleanup(setattr, update, "run_logged", old)
+        why = "after a, which ran in an update that stopped before this step"
+        for first, fails, expect in (("skip", set(), {"b"}), ("run", {"a"}, set())):
+            self.fail = fails
+            ran, stamps = set(), {"b": {"done": "b-fp", "owed": ["a"]}}
+            update.run_steps(steps, stamps, {}, [(steps[0], first, "x"), (steps[1], "run", why)], "", "", [], ran, 1)
+            self.assertEqual(ran, expect)
 
     def peak(self, names=None):
         live, top = set(), 0

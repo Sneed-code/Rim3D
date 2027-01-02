@@ -42,6 +42,7 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 |---|---|
 | `hip.at`, `hip.turn` | the gun's grip in the view, and its turn |
 | `aim.eyeBack` | aimed: how far the eye is behind the gun's `sight` point (cm). `aim.sights: false`: nothing to look along: it moves by `aim.at`, `aim.turn` from the hip instead |
+| `aim.zoom` | how much of the usual narrowing of the view aiming brings, 0 to 1 (1 when left out; a bow 0.2, so the view stays wide) |
 | `aim.dot`, `aim.scopeFov` | the lit dot in a red dot sight's glass, `[r, g, b]` 0 to 1, drawn over the exact point of aim; a magnified scope's view in degrees across, for a gun whose `scope` in `assets/guns.json` doesn't already give one (first person only) |
 | `sprint.at`, `sprint.turn` | added while sprinting |
 | `weight` | 1 a rifle, 0.5 a pistol, 2 a minigun: how far and how slowly it trails |
@@ -52,6 +53,8 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 | `foreEnd` (off) | true: the front hand is placed by the grip rule (below); `[from, to]`: only between these x (a pump's sliding part) |
 | `bar`, `point` | `[axis]`: the hand makes a fist round a handle that runs along this axis through `point` (a carry handle, a rotary gun's grips); the axis' sign says which way the thumb's end of the fist looks |
 | `sides`, `along` | only with `bar`: from which angles round the handle the palm may come (degrees, default `[0, 90]`), and how many cm along the handle the fist is moved |
+| `high` (main), `pair` (off) | true: the two-handed pistol grip (below) |
+| `ahead` | only with `foreEnd`: cm the hand's heel stays ahead of the magazine (0.4) |
 | `slide` | false: the trigger hand stays where `at` says instead of being moved along its grip to the trigger |
 | `close`, `reach`, `press`, `lay`, `fit` | how the fingers close: how far where they find nothing (0 to 1), a point the index finger goes to, a point the thumb goes to, `lay` false: the palm stays exactly at `at`, `fit` false: the shape as it is |
 | `reload.tactical/empty/cycle` | the gun's own movement in a reload: rows of 7 numbers: step (2.5 = half way through the third step, counted from 0), x y z, pitch yaw roll, added to the hip. Smooth between rows. First and last row all zero |
@@ -64,15 +67,32 @@ gun's hold when they have no own. `without`: points of the parent this gun does 
 
 1. **Where.** The front hand's place is found on the gun's own shape: going back from the fore-end's middle until the magazine, its
    housing or the trigger guard hangs down. The hand's heel goes just ahead of that, so a broader hand's middle lies further ahead.
-2. **How it is turned.** Ninety ways to lay the palm under and against the near side are tried; the one with most flesh on the gun wins,
-   as long as the wrist can do it at the hip and aimed (asked of the game's own arm rule).
+2. **How it is turned** (sneed 2026-12-28: snug, no gaps, the hand in line with the forearm). Many ways to lay the palm under and against
+   the near side are tried. The best has the most flesh on the gun, most of all the web between thumb and palm that the player looks at,
+   the fingers side by side round the far side, no finger loose or sunk in, the forearm clear of the gun, and a wrist that hardly bends at
+   the hip and little when aimed (`strain`, asked of the game's own arm rule). The hand may slide a little ahead for a better grip.
 3. **Closed until it touches.** Palm down on the surface, then each finger joint until its flesh meets the gun. Slots are filled in first
    (no finger falls through a rail) and fins still count. The thumb lies along the near side, pointing ahead.
 4. **The trigger hand** slides up or down its grip until the index finger's pad is on the trigger and the others are under the guard.
+   **Pistols** (`main.high`, `off.pair`): the first hand as high as the gun lets it, the back of the grip in the web of the thumb; the
+   second hand is closed on the gun AND the first hand's own flesh (`Flesh`): palm on the grip's free side, fingers over the other
+   hand's fingers, index finger up under the guard, both thumbs ahead along the frame, the second hand's web
+   below the first one's (`UNDER`) and no hole between them. Every handgun is held like the revolver (sneed 2026-12-28: "both are pistols, why
+   do they look different"); the revolver keeps its own spot (`on`, `beside`). Done anew for every size of hand.
 5. **Five sizes of hand**, 0.78 to 1.35 of the 1.80 m man's (today's people: 0.79 to 1.05). The game measures the body's own hand
    (`handSize`) and takes the shape between the two sizes next to it (`shapeFor`). Rows in the def: `shapes.X.sizes`.
 6. **Aimed, the supporting shoulder comes from further out and below** and the wrists may bend a little past what is comfortable: a hand
    that lets go of the gun shows, a shoulder nobody sees doesn't.
+
+## Bows (sneed 2026-12-28: like Hanzo in Overwatch)
+
+The bow lies nearly flat across the lower right (`hip.turn` rolls it about 78 degrees), the bow arm comes from the lower left, the arrow
+points from the bottom middle up to the crosshair. The middle and the top of the view stay empty, held, drawn and nocking, and drawing
+hardly narrows the view (`aim.zoom` 0.2), so the player sees who comes.
+
+**The arm lies over the string and never touches it** (sneed 2026-12-28): the string side is tipped down about 16 degrees (`hip.turn`, first number),
+and running or taking the next arrow never tips it up. `check.py --deep` measures the room between arm and string held, walking, running, drawing,
+at the release and with the next arrow, on seven bodies from a small woman to a giant (`string`); below 0.3 cm is a fault.
 
 ## Tools (cloud)
 

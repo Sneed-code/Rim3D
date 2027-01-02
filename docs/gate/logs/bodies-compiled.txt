@@ -1,0 +1,5 @@
+commit 2916a97b51b9c09fadfa1d6a363411f17747535b
+PC build of the bodies pack in C:\Dev\Rim3D-base733, 2026-12-30 11:24am QLD, 1.0 min, 1 job, 0 errors (whole log on the PC: results\bodies-trial\compile-2916a97b5.txt), after 8df7a0058 (13.3 min).
+Result: Succeeded
+On this build water, flood and gunrange passed (gunrange 0 hand-frames outside joint limits, 19 of 13798 off the grip); gunrange twice more on 8df7a0058.
+Clothes, flight, skyrocks, sky, gore, holsters, suits and profile passed the same day on 996f0a917; since then only the arms on a grip (Unclip) and the two water tests changed.

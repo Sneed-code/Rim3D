@@ -10,6 +10,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Doors.h"
+#include "ColonySim/HitStop.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/FastTravel.h"
@@ -23,6 +24,7 @@
 #include "ColonySim/ShieldBelt.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/Newcomers.h"
 #include "ColonySim/Travellers.h"
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
@@ -93,6 +95,7 @@ class FallRule;
 class ParkourSystem;
 class ToppleSystem;
 class CoverTaker;
+class Executions;
 class PawnCarrier;
 class DeepResources;
 class Mineables;
@@ -138,6 +141,8 @@ class EggLaying;
 struct Town;
 struct TownLost;
 class ArenaSystem;
+class CityDamage;
+class CityLife;
 class LandingSystem;
 class AirTraffic;
 class StarPortSystem;
@@ -159,11 +164,26 @@ class FlungSystem;
 class AbilitySystem;
 class SpellSystem;
 class LevitateSystem;
+class DreadSystem;
 class CycloneSystem;
 class VolcanoSystem;
+class GravitySystem;
+class PortalSystem;
+class SurgeSystem;
+class WaveSystem;
+class MeteorSystem;
+class AbilityTuning;
+class MartialSystem;
+class PushSystem;
+class Spares;
 class FrostSystem;
+class BlizzardSystem;
+class FrostNovaSystem;
+class RootSystem;
 class Economy;
 class ConvoySystem;
+class RoadTraffic;
+struct RoadRun;
 struct ConvoyView;
 class FlightSystem;
 class GazeSystem;
@@ -295,8 +315,19 @@ struct SimStats {
 };
 
 // The state hash after a step, recorded every SimSettings::checkpointEvery game seconds.
+// Time standing still (abilities.md "Time stop"). Saved.
+struct TimeStopState {
+    Entity caster = kNoEntity;  // the last one for whom it stood still
+    bool asked = false;         // it stops when this step is over
+    int age = 0;                // steps it has stood
+    int life = 0;               // and will stand, 0 when it runs
+    std::string ability;
+    float x = 0.0f, y = 0.0f, z = 0.0f;  // where it went out from
+    int level = 0;
+};
+
 struct Checkpoint {
-    int64_t step = 0;  // Sim::time().steps (the game second with the 48-minute day)
+    int64_t step = 0;  // Sim::time().ran() (the game second with the 48-minute day)
     uint64_t hash = 0;
 };
 
@@ -756,6 +787,8 @@ public:
     const ToppleSystem& topple() const { return *topple_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
     const CoverTaker& coverTaker() const { return *coverTaker_; }
+    Executions& executions() { return *executions_; }
+    const Executions& executions() const { return *executions_; }
     PawnCarrier& pawnCarrier() { return *pawnCarrier_; }
     const PawnCarrier& pawnCarrier() const { return *pawnCarrier_; }
 
@@ -785,6 +818,8 @@ public:
     // The goods the towns send each other, met on this map (docs/design/convoys.md).
     ConvoySystem& convoys() { return *convoys_; }
     const ConvoySystem& convoys() const { return *convoys_; }
+    RoadTraffic& roadTraffic() { return *traffic_; }
+    const RoadTraffic& roadTraffic() const { return *traffic_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -801,6 +836,8 @@ public:
     // The narrator, incidents and threat points (docs/design/narrator.md).
     NatureEvents& nature() { return *nature_; }
     const NatureEvents& nature() const { return *nature_; }
+    NewcomerSystem& newcomers() { return *newcomers_; }
+    const NewcomerSystem& newcomers() const { return *newcomers_; }
     NarratorSystem& narrator() { return *narrator_; }
     const NarratorSystem& narrator() const { return *narrator_; }
     // Loot tables: what raiders drop, cargo pods, ancient stashes (docs/design/loot.md).
@@ -839,6 +876,12 @@ public:
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
     ArenaSystem& arena() { return *arena_; }
     const ArenaSystem& arena() const { return *arena_; }
+    // Who works and lives in the big city's rooms, and its garrison (docs/design/city-rooms.md, garrison.md).
+    // How the big city on this map is broken (docs/design/city-breaking.md); null on every other map.
+    CityDamage* cityDamage() { return cityDamage_.get(); }
+    const CityDamage* cityDamage() const { return cityDamage_.get(); }
+    CityLife& cityLife() { return *cityLife_; }
+    const CityLife& cityLife() const { return *cityLife_; }
     // The big city's children (docs/design/town-children.md); null on every other map.
     const TownChildren* townChildren() const { return children_.get(); }
     LandingSystem& landing() { return *landing_; }
@@ -874,14 +917,40 @@ public:
     const AbilitySystem& abilities() const { return *abilities_; }
     LevitateSystem& levitate() { return *levitate_; }
     const LevitateSystem& levitate() const { return *levitate_; }
+    DreadSystem& dread() { return *dread_; }
+    const DreadSystem& dread() const { return *dread_; }
     SpellSystem& spells() { return *spells_; }
     const SpellSystem& spells() const { return *spells_; }
     CycloneSystem& cyclones() { return *cyclones_; }
     const CycloneSystem& cyclones() const { return *cyclones_; }
     VolcanoSystem& volcano() { return *volcano_; }
     const VolcanoSystem& volcano() const { return *volcano_; }
+    const TimeStopState& timeStop() const { return timeStop_; }
+    PortalSystem& portals() { return *portals_; }
+    const PortalSystem& portals() const { return *portals_; }
+    GravitySystem& gravity() { return *gravity_; }
+    const GravitySystem& gravity() const { return *gravity_; }
+    SurgeSystem& surge() { return *surge_; }
+    const SurgeSystem& surge() const { return *surge_; }
+    WaveSystem& waves() { return *waves_; }
+    const WaveSystem& waves() const { return *waves_; }
+    MeteorSystem& meteors() { return *meteors_; }
+    const MeteorSystem& meteors() const { return *meteors_; }
+    MartialSystem& martial() { return *martial_; }
+    const MartialSystem& martial() const { return *martial_; }
+    PushSystem& push() { return *push_; }
+    const PushSystem& push() const { return *push_; }
+    Spares& spares() { return *spares_; }
+    const Spares& spares() const { return *spares_; }
+    const AbilityTuning& abilityTuning() const { return *abilityTuning_; }
     FrostSystem& frost() { return *frost_; }
     const FrostSystem& frost() const { return *frost_; }
+    BlizzardSystem& blizzards() { return *blizzards_; }
+    const BlizzardSystem& blizzards() const { return *blizzards_; }
+    FrostNovaSystem& nova() { return *nova_; }
+    const FrostNovaSystem& nova() const { return *nova_; }
+    RootSystem& roots() { return *roots_; }
+    const RootSystem& roots() const { return *roots_; }
     FlungSystem& flung() { return *flung_; }
     const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
@@ -947,6 +1016,8 @@ public:
     // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
     // not over yet, and what is left of one of those in plain words.
     std::vector<DevEventInfo> devEventList() const;
+    // A weapon a person can hold (no machine's own gun, no turret's): what GodModeAction::Arm gives.
+    bool handWeapon(DefId def) const;
     const std::vector<DevEventRecord>& devEventRecords() const { return devEvents_.records; }
     std::string devEventLeft(const DevEventRecord& record) const;
 
@@ -1206,6 +1277,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    friend class NewcomerSystem;   // somebody who wants to live with the colony (Newcomers.h)
     friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
     friend class CustomsSystem;  // what each faction likes, says and keeps (Customs.h)
@@ -1228,6 +1300,7 @@ private:
     void wireTownLife(uint64_t seed);
     void townLoses(Entity thing);                      // one of its things is about to be destroyed
     void townHasBuilt(Entity building);                // its builders put one back
+    void townCountsFloors(Town& t);                    // the upper floors its houses lack go on the list of what is missing
     void townRebuild(Town& t);                         // plans what was lost again, as far as goods and builders go
     void townBuys(Town& t);                            // goods for the repairs, from passing merchants, once a day
     bool townPutUp(Town& t, const TownLost& lost);     // at once, as if it had been built while nobody looked
@@ -1260,6 +1333,17 @@ private:
     // `tick`: whether the calendar moves on this step; -1 lets the day length decide (another map
     // is told by the colony's, so the two keep the same time).
     void stepOnce(bool keepEvents, int tick = -1);
+    // Time standing still (SimTimeStop.cpp, abilities.md "Time stop"): a step in which only the caster and what they have let
+    // loose go on, here or on another map of ours; when it is on, and when it is over.
+    void setUpTimeStop();
+    void stepStill();
+    void shiftOwnClock(Entity pawn, int by);
+    void stepHitStop();
+    bool standsStill(const Command& command) const;
+    void openTimeStop();
+    void timeRunsOn(const char* why);
+    bool stoppedElsewhere() const;
+    void writeTimeStop(Snapshot& out) const;
     void commandFailed(uint64_t id, std::string message);
     // ClimbCommand (U17): sets the controlled pawn off up or down the stairs or ladder at its cell.
     bool startClimb(Entity pawn, float dx, float dy, std::string& error);
@@ -1315,6 +1399,11 @@ private:
     SimSettings otherMapSettings(int tile) const;
     void adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh);
     void linkOtherMap(Sim& map, int tile);
+    // SimRoadTraffic.cpp: people on the roads from map to map, and the colony's days in town.
+    void passRoads();
+    bool passRoad(Sim& from, int fromTile, const RoadRun& run, Sim& to, int toTile);
+    void stepOutings(bool atOnce);
+    bool trafficCommand(const TrafficCommand& command, std::string& error);
     void stepJoined();
     // What people leave behind on a map: buildings, things, felled trees, dug rock and earth, floors and roads, zones. Not
     // beasts, grass, blood or footprints.
@@ -1376,6 +1465,7 @@ private:
     void writeAbilities(Snapshot& out) const;
     // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
     void setUpSpells();
+    bool parcelStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t);  // a dome, a parcel of cold or flame
     void writeSpells(Snapshot& out) const;
     void showLevitation(Entity entity, ThingView& view) const;  // SimWings.cpp
     void showGlide(Entity entity, ThingView& view) const;
@@ -1418,6 +1508,11 @@ private:
     void tagDevSpawned(Entity thing, uint32_t event);
     void devFallLanded(uint32_t fall, Entity made);  // from ClusterSystem
     void followDevEvents();
+    // "Fights and targets" (DevFights.cpp).
+    void addDevFights(std::vector<DevEventInfo>& out) const;
+    bool makeDevSides(const DevEventCommand& command, std::string& error);
+    bool makeDevTargets(const DevEventCommand& command, std::string& error);
+    void markDevPeople();  // DevStill and DevApart: never saved, they follow from DevSpawned and its record
     void stepDevEvents();
     void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
@@ -1468,6 +1563,7 @@ private:
     void stepMountCalls();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
+    bool godModeArm(Entity pawn, const std::string& weapon, std::string& error);
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
     bool launchPods(const PodCommand& command, std::string& error);
     void landPods();
@@ -1511,6 +1607,11 @@ private:
     bool leaveTrain(Entity pawn, std::string& error, bool moving = false);
     void sitInTrain(Entity pawn, const TrainSeat& seat);
     void crossTrains();    // passengers over the line to the next tile
+    void stepTrainFolk();  // the towns' people on the trains (SimTrainFolk.cpp)
+    void crossTrainFolk();
+    void fillTrain(uint32_t craft, int tile);
+    void trainFolkOff(uint32_t craft, int tile);
+    void hashTrainFolk(StateHasher& h) const;
     bool onTrain(Entity pawn) const;
     // How many metres a side the town on this tile takes up, 0 without one.
     int townSizeHere() const;
@@ -1621,6 +1722,8 @@ private:
     std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
+    std::unique_ptr<CityDamage> cityDamage_;
+    std::unique_ptr<CityLife> cityLife_;
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
@@ -1631,13 +1734,34 @@ private:
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FrostSystem> frost_;         // after flung_ and fire_
+    std::unique_ptr<FrostNovaSystem> nova_;      // after fire_ (abilities.md "Frost nova")
+    std::unique_ptr<BlizzardSystem> blizzards_;  // after fire_ (abilities.md "Blizzard")
+    std::unique_ptr<RootSystem> roots_;          // after fire_ (abilities.md "Entangling roots")
     std::unique_ptr<CycloneSystem> cyclones_;    // after flung_, thrown_ and disasters_ (cyclone.md)
     std::unique_ptr<VolcanoSystem> volcano_;     // after fire_, floors_ and disasters_ (volcano.md)
+    TimeStopState timeStop_;
+    std::vector<HitHold> hitHolds_;
+    std::vector<Event> heldEvents_;  // what happened while time stood still, for whoever minds events, once it runs
+    std::unique_ptr<PortalSystem> portals_;      // after spells_, levitate_, flood_ (abilities.md "Dimensional door")
+    std::unique_ptr<GravitySystem> gravity_;     // after cyclones_ (abilities.md "Singularity")
+    std::unique_ptr<SurgeSystem> surge_;         // after cyclones_ (abilities.md "Shockwave")
+    std::unique_ptr<WaveSystem> waves_;          // after cyclones_ (abilities.md "Crushing wave")
+    std::unique_ptr<MeteorSystem> meteors_;      // after flung_, thrown_, fire_ and roofCollapse_ (abilities.md "Meteor")
     std::unique_ptr<SpellSystem> spells_;        // after abilities_, fire_ and frost_
+    std::unique_ptr<DreadSystem> dread_;         // after spells_ (abilities.md "Psychic scream")
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GazeSystem> gaze_;           // after frost_ and thrown_ (onlooker.md)
     std::unique_ptr<WallRunSystem> walls_;       // after thrown_ and parkour_ (wall-running.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
+    std::unique_ptr<Spares> spares_;              // whom and what spells leave alone (abilities.md)
+    std::unique_ptr<AbilityTuning> abilityTuning_;  // what the master menu changed (ability-tuning.md)
+    std::unique_ptr<PushSystem> push_;           // after flung_ and melee_ (pushing.md)
+    std::unique_ptr<MartialSystem> martial_;     // after push_, abilities_ and parkour_ (martial-arts.md)
+    void setUpPortals();  // SimPortals.cpp
+    void setUpMartial();
+    void guardStep();          // SimGuard.cpp: the AI's guards
+    void guardAll(bool on);    // every person who fights knows how to
+    void tuneAbilities(const std::vector<AbilityTune>& set);
     std::unique_ptr<LevitateSystem> levitate_;   // after abilities_ and spells_ (abilities.md "Flight")
     std::unique_ptr<GlideWay> glideWay_;
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
@@ -1690,6 +1814,7 @@ private:
     std::unique_ptr<FallRule> falls_;
     std::unique_ptr<ToppleSystem> topple_;    // knock-overs, after things_ and power_
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
+    std::unique_ptr<Executions> executions_;    // putting downed enemies to death (executions.md)
     std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)
     std::unique_ptr<DefenseSystem> defense_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ArtillerySystem> artillery_;
@@ -1705,14 +1830,18 @@ private:
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::map<uint32_t, int64_t> trainPeopled_;  // trains (their craft) that have their passengers, and until which step no more come
+    std::map<uint32_t, int> trainStood_;        // the tile it last stood on with them: some get off, once a stop
     std::vector<int> trainAhead_;               // tiles whose maps are made for passengers on their way there
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
+    std::unique_ptr<RoadTraffic> traffic_;        // people on the roads (road-traffic.md); after convoys_ in use, before it here
     std::unique_ptr<ConvoySystem> convoys_;     // after everything it moves: trade, riding, aircraft, trains
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::unique_ptr<TravellerSystem> travellers_;
+    std::unique_ptr<NewcomerSystem> newcomers_;
     std::unique_ptr<GatheringSystem> gatherings_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with

@@ -1,17 +1,25 @@
 // Spells, the Sim's side (docs/design/abilities.md): what they borrow from the rest of the game, the snapshot, and the one list of
 // charged attacks people can see coming, whoever makes them.
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Animals.h"
+#include "ColonySim/Blizzard.h"
+#include "ColonySim/CityDamage.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cyclone.h"
+#include "ColonySim/Dread.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Frost.h"
+#include "ColonySim/FrostNova.h"
 #include "ColonySim/Gaze.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Levitate.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -19,11 +27,13 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Rifts.h"
+#include "ColonySim/Roots.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Spells.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Thrown.h"
 
 #include <algorithm>
@@ -40,6 +50,18 @@ constexpr float kWarnThrownSpeed = 5.0f;  // metres a second: a body slower than
 
 }  // namespace
 
+bool Sim::parcelStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
+    const size_t before = events_.size();
+    const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
+    // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
+    for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
+        if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
+            events_.resize(before);
+        }
+    }
+    return stops;
+}
+
 void Sim::setUpSpells() {
     spells_ = std::make_unique<SpellSystem>(*things_, map_, *combat_, *health_, *abilities_, *fire_, *defs_);
     spells_->setEventLog(&events_);
@@ -52,18 +74,21 @@ void Sim::setUpSpells() {
     });
     fighters_->setGaze(gaze_.get());
     frost_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
-    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) {
-        const size_t before = events_.size();
-        const bool stops = shieldStops(x0, y0, z0, x1, y1, z1, by, 1.0f, 0.0f, t, FieldFlyer::Parcel);
-        // Hundreds of parcels strike one dome: it is told of once in a while, not each time.
-        for (size_t i = before; stops && events_.size() > before && i-- > 0 && before - i < 80;) {
-            if (events_[i].type == EventType::DomeBlocked && events_[i].thing == events_.back().thing) {
-                events_.resize(before);
-            }
-        }
-        return stops;
-    });
+    frost_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
     spells_->setFrost(frost_.get());
+    roots_ = std::make_unique<RootSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
+    roots_->setEventLog(&events_);
+    roots_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
+    spells_->setRoots(roots_.get());
+    nova_ = std::make_unique<FrostNovaSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
+    nova_->setEventLog(&events_);
+    nova_->setDomes([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity by, float& t) { return parcelStops(x0, y0, z0, x1, y1, z1, by, t); });
+    spells_->setNova(nova_.get());
+    fighters_->setSpells(abilities_.get(), spells_.get(), nova_.get());
+    blizzards_ = std::make_unique<BlizzardSystem>(*things_, map_, *combat_, *health_, *fire_, *defs_);
+    blizzards_->setEventLog(&events_);
+    spells_->setBlizzard([this](const SpellCast& cast, uint32_t seed) { blizzards_->open(cast.caster, cast.ability, cast.aimX, cast.aimY, cast.aimZ, cast.level, seed); });
+    temperature_->setCold([this](CellPos cell, float air) { return blizzards_->airAt(cell, air); });
     spells_->setFlung(flung_.get());
     spells_->setSides([this](Entity pawn) { return fighters_->sideOf(pawn); });  // allies are of the player's side
     spells_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
@@ -88,10 +113,35 @@ void Sim::setUpSpells() {
     spells_->setMachineStun([this](float x, float y, float z, int level, float radius, int steps) {
         empBurst(x, y, z, level, radius, steps, kNoEntity, kPlayerFaction, true);
     });
+    dread_ = std::make_unique<DreadSystem>(*things_, *combat_, *health_, *abilities_, *defs_);
+    dread_->setEventLog(&events_);
+    dread_->setFoes([this](Entity one, Entity other) { return fighters_->foes(one, other); });
+    dread_->setSensitivity([this](Entity pawn) { return resonance_->sensitivity(pawn); });
+    dread_->setClear([this](float x, float y, float z, int level, Entity from, Entity to, float tx, float ty, float tz) {
+        return spells_->chainClear(x, y, z, level, from, to, tx, ty, tz);
+    });
+    dread_->setStun([this](Entity pawn, int steps) { resonance_->stun(pawn, steps); });
+    dread_->setShaken([this](Entity pawn, Entity by) {
+        coverTaker_->leave(pawn);
+        combat_->setStance(pawn, Stance::Standing);
+        fighters_->shaken(pawn, by);
+    });
+    dread_->setRun([this](Entity pawn, float x, float y, float most, float turn) {
+        const Terrified* t = dread_->of(pawn);
+        return things_->registry().all_of<Animal>(pawn) ? animals_->frighten(pawn, x, y, most, t != nullptr ? t->stepsLeft : 30) : fighters_->bolt(pawn, x, y, most, turn);
+    });
+    dread_->setOver([this](Entity pawn) { fighters_->replan(pawn); });
+    spells_->setDread(dread_.get());
     abilities_->setBusy([this](Entity pawn) { return spells_->castOf(pawn) != nullptr || resonance_->casting(pawn); });
     fighters_->setWarnings([this](std::vector<GrenadeDanger>& out, std::vector<FighterSystem::FlyingThing>& flying) {
         spells_->warn(out);
         gaze_->warn(out);
+        gravity_->warn(out);
+        meteors_->warn(out);
+        waves_->warn(out);
+        if (cityDamage_) {
+            cityDamage_->dangers(out);
+        }
         // A twister on its way: out of its path, whoever sees it coming (cyclone.md).
         for (const CycloneStorm& c : cyclones_->storms()) {
             if (c.kind != CycloneKind::Twister || c.wait > 0 || c.fade > 0) {
@@ -140,6 +190,16 @@ void Sim::setUpSpells() {
             d.seeY = g.y;
             d.seeZ = g.z;
             out.push_back(d);
+        }
+        // A shadowbolt is there to be stepped out of the way of.
+        for (const SpellBall& b : spells_->balls()) {
+            const AbilityDef* a = abilities_->find(b.ability);
+            const SpellNumbers* n = a != nullptr && a->kind == AbilityKind::Shadowbolt ? spells_->numbers(b.ability) : nullptr;
+            if (n != nullptr) {
+                FighterSystem::FlyingThing f{kNoEntity, b.caster, b.x, b.y, b.z, b.vx / kSpellSimSteps, b.vy / kSpellSimSteps, b.vz / kSpellSimSteps, b.level, b.age + n->throwSteps, spells_->ballOf(*n, b.power)};
+                f.falls = false;
+                flying.push_back(f);
+            }
         }
         for (const FlungBody& b : flung_->bodies()) {
             if (b.held || b.vx * b.vx + b.vy * b.vy < kWarnThrownSpeed * kWarnThrownSpeed) {
@@ -216,12 +276,12 @@ void Sim::writeSpells(Snapshot& out) const {
         view.phase = static_cast<uint8_t>(c.phase);
         view.power = c.power;
         const bool bolt = a->kind == AbilityKind::Thunderbolt;
-        const bool cold = a->kind == AbilityKind::ColdCone;
+        const bool cold = a->kind == AbilityKind::ColdCone || spellSurges(a->kind);
         const int whole = bolt || c.phase == SpellPhase::Charge ? n->charge : c.phase == SpellPhase::Hold ? n->hold : n->throwSteps;
         const int done = bolt ? c.since : c.step;
         view.phaseT = c.phase == SpellPhase::Hands ? 0.0f : std::clamp(static_cast<float>(done) / static_cast<float>(whole), 0.0f, 1.0f);
         view.secondsLeft = static_cast<float>(std::max(0, whole - done)) / kSpellSimSteps;
-        const bool holds = a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt;
+        const bool holds = a->kind == AbilityKind::Fireball || a->kind == AbilityKind::Frostbolt || a->kind == AbilityKind::Shadowbolt;
         view.ball = !holds || c.phase == SpellPhase::Hands ? 0.0f : spells_->ballOf(*n, c.power);
         view.shot = c.shot;
         if (a->kind == AbilityKind::Knell && c.phase == SpellPhase::Throw) {
@@ -238,6 +298,11 @@ void Sim::writeSpells(Snapshot& out) const {
             // Between the hands; the spot: the way it will go.
             spells_->bothHands(c, view.x, view.y, view.z, view.spotX, view.spotY, view.spotZ);
             view.radius = n->wide;
+        }
+        if (a->kind == AbilityKind::PsychicScream) {
+            // Between the eyes; the spot: the way it will go.
+            spells_->brow(c, view.x, view.y, view.z, view.spotX, view.spotY, view.spotZ);
+            view.radius = a->range;
         }
         out.spellCasts.push_back(view);
     }
@@ -322,6 +387,35 @@ void Sim::writeSpells(Snapshot& out) const {
             view.points.push_back(ChainView::Point{p.thing, p.x, p.y, p.z, p.damage});
         }
         out.chains.push_back(std::move(view));
+    }
+    out.rooted = roots_->rooted();
+    out.blizzards = blizzards_->storms();
+    out.chilled = blizzards_->chilled();
+    out.novas = nova_->rings();
+    out.frozenFeet = nova_->feet();
+    out.waves = waves_->all();
+    out.screams.clear();
+    for (const DreadWave& w : dread_->waves()) {
+        const AbilityDef* a = abilities_->find(w.ability);
+        const DreadNumbers* n = dread_->numbers(w.ability);
+        if (a == nullptr || n == nullptr) {
+            continue;
+        }
+        ScreamView view;
+        view.id = w.id;
+        view.caster = w.caster;
+        view.ability = a->def;
+        view.x = w.x;
+        view.y = w.y;
+        view.z = w.z;
+        view.dx = w.dx;
+        view.dy = w.dy;
+        view.dz = w.dz;
+        view.reach = n->reach;
+        view.angle = n->angle;
+        view.speed = n->speed;
+        view.age = static_cast<float>(w.age) / kSpellSimSteps;
+        out.screams.push_back(view);
     }
     out.coldBlasts.clear();
     out.frozen.clear();

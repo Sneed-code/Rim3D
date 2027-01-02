@@ -11,7 +11,8 @@ Waiting: lgi1a3 (armoury, mech hall, boathouse; needs pieces and models from the
 
 PC files: none.
 Art steps: `terrain-materials` (all ground is made again), then `lava-art`; `wild-fire-art`; the usual sound step for `Player_Whistle`.
-Smokes that come by themselves: `fire`, `volcano`, `riding`. By hand: `volcano devevents load joinedwalk riding hud saves`
+Smokes that come by themselves: `fire`, `volcano`, `riding`.
+Smokes to add by hand: `volcano devevents load joinedwalk riding hud saves aircraft buildings`.
 Measure: frame time of `fire_big_edge`, `fire_tree`, `fire_pawn` with Fire.Wild 1 and 0.
 Look at: `fire_*` pictures, `volcano_*` pictures, ordinary grass, sand and rock, how a called horse comes and brakes.
 

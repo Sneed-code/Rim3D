@@ -230,7 +230,7 @@ std::string TownBrain::saveText() const {
         j["asleepSince"] = t.asleepSince;
         TownJson lost = TownJson::array();
         for (const TownLost& l : t.lost) {
-            lost.push_back(TownJson::array({l.thing, l.stuff, l.x, l.y, l.rotation, l.gun}));
+            lost.push_back(TownJson::array({l.thing, l.stuff, l.x, l.y, l.rotation, l.gun, l.level}));
         }
         j["lost"] = std::move(lost);
         TownJson orders = TownJson::array();
@@ -345,10 +345,10 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.emptySince = townInt(j, "emptySince", -1);
         t.asleepSince = townInt(j, "asleepSince", -1);
         for (const TownJson& l : townArr(j, "lost")) {
-            if (l.is_array() && l.size() == 6 && l[0].is_string() && l[1].is_string() && l[2].is_number_integer() && l[3].is_number_integer() &&
+            if (l.is_array() && (l.size() == 6 || (l.size() == 7 && l[6].is_number_integer())) && l[0].is_string() && l[1].is_string() && l[2].is_number_integer() && l[3].is_number_integer() &&
                 l[4].is_number_integer() && l[5].is_boolean()) {
                 t.lost.push_back(TownLost{l[0].get<std::string>(), l[1].get<std::string>(), l[2].get<int>(), l[3].get<int>(), l[4].get<int>(),
-                                          l[5].get<bool>()});
+                                          l[5].get<bool>(), l.size() == 7 ? l[6].get<int>() : t.mapLevel});
             }
         }
         for (const TownJson& o : townArr(j, "orders")) {

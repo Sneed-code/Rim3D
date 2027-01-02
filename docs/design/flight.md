@@ -200,6 +200,7 @@ are as they were.
 ## Giving another creature wings
 
 A `flight` block on its def: `bodyKg`, `glideSpeed`, `glideRatio`, `climb`, `liftKg`, `carryKg`, tiring and resting seconds, cruise height. The movement, attacks and
-falls then work. An animal model needs its own drawing: `ThingView::flying` has everything (beat, bank, pitch, spread, blow).
+falls then work. An animal model needs a `Fly` clip, and is better with `Glide`, `Hover` and a one-second `Dive` that ends in its blow: `ASimAnimalActor` then draws it from
+`ThingView::flying` by itself (first used by the [Gutterfiend](gargoyles.md)).
 
 Tests: `FlightTests.cpp`. Smoke test: `flight`.

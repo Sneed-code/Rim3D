@@ -26,11 +26,13 @@
 #include "ImperialDeckSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "SlowTime.h"
 #include "TitleStage.h"
 #include "UiSounds.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Map.h"
@@ -898,6 +900,7 @@ void USimSubsystem::AdvanceFrame(float DeltaTime)
 		return;
 	}
 	AdvancedFrame = GFrameCounter;
+	DeltaTime = Rim3DSlowTime::PlayerSeconds(GetWorld(), DeltaTime);  // stopped time: the sim goes on for the one who stopped it
 	std::erase_if(Retired, [](const FRetiredSim& Old) { return GFrameCounter >= Old.Frame + 2; });
 	if (Speed > 0)
 	{
@@ -933,9 +936,13 @@ void USimSubsystem::RunSteps(int64 Steps)
 	// starts with the default and gets it again here.
 	const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled();
 	const colony::SwingMove SwingMove = static_cast<colony::SwingMove>(ScriptedSwingMove >= 0 ? ScriptedSwingMove : Rim3DKeys::GetSwingMove());
-	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove)
+	const bool bParry = Rim3DKeys::IsParryEnabled();
+	const float HitStop = Rim3DKeys::IsHitStopEnabled() ? Rim3DKeys::GetHitStopStrength() : 0.0f;
+	const bool bLateJump = Rim3DKeys::IsLateJumpEnabled();
+	if (Sim->combat().recoveryTurnLock() != bTurnLock || Sim->combat().swingMove() != SwingMove || Sim->combat().parryAllowed() != bParry ||
+		Sim->combat().hitStop() != HitStop || Sim->parkour().lateJump() != bLateJump)
 	{
-		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove});
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock, SwingMove, bParry, HitStop, bLateJump});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	ChooseBeyond();
@@ -973,6 +980,21 @@ void USimSubsystem::RunSteps(int64 Steps)
 			WriteViewedSnapshot(Index == Steps - 1 ? Current : Previous);
 			WriteBeyond(Steps == 1, Index == Steps - 1);
 			SnapshotMs += (FPlatformTime::Seconds() - SnapshotStart) * 1000.0;
+		}
+	}
+
+	// Whoever went through a dimensional door is drawn from where they were seen from its other side, never gliding over the way between.
+	for (const colony::PortalPass& Pass : Current.portalPasses)
+	{
+		const colony::ThingView* const Seen = Pass.step > Previous.steps ? Previous.find(Pass.what) : nullptr;
+		const colony::ThingView* const Now = Seen ? Current.find(Pass.what) : nullptr;
+		if (Now)
+		{
+			colony::ThingView& Was = Previous.things[static_cast<size_t>(Seen - Previous.things.data())];
+			Was.x += Pass.dx;
+			Was.y += Pass.dy;
+			Was.z += Pass.dz;
+			Was.level = Now->level;
 		}
 	}
 
@@ -1423,9 +1445,9 @@ FString USimSubsystem::FindNewestSaveSlot()
 
 void USimSubsystem::MaybeAutosave()
 {
-	if (!Sim || bSavingBlocked)
+	if (!Sim || bSavingBlocked || Sim->timeStop().life > 0)
 	{
-		return;
+		return;  // (what is under way in stopped time isn't in a save: it waits the few seconds)
 	}
 	if (AutosaveInterval > 0)
 	{
@@ -1781,6 +1803,10 @@ FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 			return WorldOrigin + FVector(X * 100.0, Y * 100.0, Top * 100.0);
 		}
 		Level = 0;
+	}
+	if (Sim && ViewedSim()->map().standsRaised(X, Y, Level))
+	{
+		return WorldOrigin + FVector(X * 100.0, Y * 100.0, ViewedSim()->map().heightAt(X, Y, Level) * 100.0);  // a raised street of the city, or its stairs (city-layers.md)
 	}
 	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) + (Level == 0 ? SimBridgeRoadRaise(*ViewedSim(), X, Y) : 0.0f) : 0.0f;
 	return WorldOrigin + FVector(X * 100.0, Y * 100.0, (GroundM + Level * SimBridgeLevelHeightM) * 100.0);

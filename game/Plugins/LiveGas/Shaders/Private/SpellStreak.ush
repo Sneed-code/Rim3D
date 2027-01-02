@@ -5,7 +5,8 @@
 //
 // Kind 0, a knell's pulse: a beam of two wound strands of sea-green light with a white drop at its head. Kind 1, a frostbolt: thin mist that
 // curls off it and sinks. Kind 2, a blink: light torn into threads and motes the way somebody went. Kind 3, black smoke that gathers about whoever
-// draws a knell. Kind 4, where its pulse strikes.
+// draws a knell. Kind 4, where its pulse strikes. Kind 5, a psychic scream: thin torn skins of light, one after another, that race out of a head in a cone
+// (Room over Long is how wide it opens), and the threads and the darkness they drag behind them. Kind 6, a shadowbolt; kind 7, the same as it gathers in the hand; kind 8, the light where it breaks (its ink is live: KGloom).
 
 #ifndef SS_OUT
 #include "/Plugin/LiveGas/Private/LiveGasLook.ush"
@@ -162,6 +163,162 @@ float4 SsBlink(float s, float r, float turn, float3 q, float Head, float Pace, f
 	return float4(light.x, light.y, light.z, 0.8 * body * fade * warp) * Strong;
 }
 
+// Kind 5: the eye's ray meets each skin at most twice, and those two places are worked out, not searched for: they stay sharp at any distance.
+// Dir is the way from the head to the place, R how far off it is, Edge the cosine of the cone's edge. How much of it is there, 0 to 1.
+float SsScreamOpen(float3 dir, float3 Along, float Edge, float Seed)
+{
+	float n = LgLump(dir * 6.0 + float3(Seed * 1.7, Seed, 2.0)) * 0.65 + LgLump(dir * 15.0 + float3(Seed, 4.0, Seed)) * 0.35;
+	float c = (dot(dir, Along) - Edge) / (1.0 - Edge);
+	return smoothstep(-0.04, 0.42, c + 0.34 * (n - 0.55));
+}
+
+float3 SsScreamHue(float n)
+{
+	return lerp(float3(0.40, 0.24, 1.0), float3(0.74, 0.36, 1.0), smoothstep(0.35, 0.75, n));
+}
+
+// The skins, from the first that leaves to the last breath of it.
+float3 SsScreamSkins(float3 Eye, float3 Way, float From, float To, float3 Along, float Long, float Head, float Pace, float Edge, float Seed)
+{
+	float3 light = float3(0.0, 0.0, 0.0);
+	float b = dot(Eye, Way);
+	float ee = dot(Eye, Eye);
+	for (int k = 0; k < 7; ++k)
+	{
+		float n = float(k);
+		float R = Head - (n * 1.35 + 0.28 * n * n) * Pace / 40.0;
+		if (R < 0.12 || R > Long) { continue; }
+		float d = b * b - ee + R * R;
+		if (d <= 0.0) { continue; }
+		d = sqrt(d);
+		float strong = (k == 0 ? 1.0 : 0.62 * exp(-n * 0.16)) * smoothstep(Long, 0.55 * Long, R) * smoothstep(0.1, 0.8, R);
+		for (int two = 0; two < 2; ++two)
+		{
+			float at = two == 0 ? -b - d : -b + d;
+			if (at < From || at > To) { continue; }
+			float3 dir = (Eye + Way * at) / R;
+			float open = SsScreamOpen(dir, Along, Edge, Seed + n);
+			if (open <= 0.0) { continue; }
+			// Creased like a cloth that is shaken: soft folds of light, torn open between them.
+			float3 q = dir * 5.5 + float3(Seed + 3.0 * n, 0.22 * R, Seed * 0.7);
+			float warp = LgLump(q * 0.8 + float3(1.0, 8.0, 3.0));
+			float fold = abs(LgLump(q * 1.9 + float3(2.6 * warp, 0.0, 2.6 * warp)) - 0.5) + 0.30 * abs(LgLump(q * 3.7 + float3(4.0, 2.0 * warp, 1.0)) - 0.5);
+			float line = smoothstep(0.16, 0.0, fold);
+			float torn = smoothstep(0.30, 0.68, LgLump(q * 0.9 + float3(7.0, 5.0, 2.0 * n)));
+			float slant = min(1.0 / max(abs(dot(Way, dir)), 0.12), 5.0);
+			light += (SsScreamHue(warp) * (0.055 * torn * slant + 0.20 * line * line * torn) + float3(0.95, 0.88, 1.0) * (0.03 * torn * torn * slant)) * (open * strong);
+		}
+	}
+	return light;
+}
+
+// What hangs in the air behind them: threads drawn out along the way, and a darkness that thins.
+float4 SsScreamWake(float3 p, float3 Along, float Long, float Head, float Pace, float Edge, float Seed, SS_OUT(float) Own)
+{
+	Own = 0.03;
+	float R = max(length(p), 0.001);
+	float past = (Head - R) / Pace;
+	if (past < 0.0 || R > Long) { return float4(0.0, 0.0, 0.0, 0.0); }
+	float3 dir = p / R;
+	float open = SsScreamOpen(dir, Along, Edge, Seed);
+	// Two foldings of the way crossed give rays out of the head, not sheets; they sway a little, more the longer they hang.
+	float3 sway = Along * (0.22 * R - 2.6 * past);
+	float3 q = dir * 13.0 + float3(Seed, 0.0, Seed * 0.6) + sway;
+	float n = LgLump(q);
+	float ray = smoothstep(0.17, 0.0, abs(n - 0.5)) * smoothstep(0.17, 0.0, abs(LgLump(dir * 17.0 + float3(2.0, Seed, 6.0) + sway * 1.3) - 0.5));
+	// It comes in beats, as a scream does: rings that run out with it.
+	float beat = 0.35 + 0.65 * smoothstep(-0.2, 0.9, sin((R - Head) * 5.2 + 5.0 * n));
+	float ends = smoothstep(Long, 0.5 * Long, R) * smoothstep(0.1, 0.9, R);
+	float3 light = SsScreamHue(LgLump(q * 0.5)) * ((1.9 * ray + 0.07) * beat * open * ends * exp(-past * 6.5));
+	// Close by the head it is white with it.
+	light += float3(0.80, 0.62, 1.0) * (7.0 * SsBand(R, 0.34) * open * exp(-past * 5.0));
+	float dark = 0.55 * open * ends * smoothstep(0.35, 0.75, n) * smoothstep(0.0, 0.05, past) * exp(-past * 3.6);
+	return float4(light.x, light.y, light.z, dark);
+}
+
+// Kind 6: a shadowbolt. The stretch is only what hangs behind it, its end at the bolt; Head: how far the bolt has come in all, so the ink stays where it
+// was left while the stretch moves on. A long drop of ink with light in its cracks, and limbs of ink that trail off it, wind about each other and tear.
+float4 SsShadow(float s, float x, float y, float3 q, float Gone, float Long, float Tail, float Pace, float Room, float Strong, SS_OUT(float) Own)
+{
+	Own = 0.006;
+	float back = Long - s;  // behind the bolt
+	float past = back / Pace + Tail;
+	if (back < -0.40) { return float4(0.0, 0.0, 0.0, 0.0); }
+	float r = length(float2(x, y));
+	float3 light = float3(0.0, 0.0, 0.0);
+	float mist = 0.0;
+	float n = LgLump(q * 5.3) * 0.6 + LgLump(q * 13.7 + float3(3.0, 1.0, 8.0)) * 0.4;
+	float fly = Tail > 0.0 ? 0.0 : 1.0;
+	// The drop: blunt before, drawn out behind, its skin boiling.
+	float3 b = float3(back * 7.0, x * 9.0, y * 9.0);
+	float boil = LgLump(b + float3(-q.x * 1.1, 2.0, 5.0)) * 0.6 + LgLump(b * 2.3 + float3(-q.x * 2.3, 7.0, 1.0)) * 0.4;
+	float nose = back < 0.16 ? pow(saturate((back + 0.20) / 0.36), 0.62) : exp(-(back - 0.16) * 2.1);
+	float girth = 0.17 * nose * (0.36 + 1.25 * boil);
+	float skin = fly * smoothstep(girth, girth * 0.70, r) * step(0.004, girth);
+	mist += 130.0 * skin;
+	// Light in the cracks of it: as bright as the ink there is thick, or it would hang on how fine one looks. All the rest stays black.
+	float crack = smoothstep(0.045, 0.0, abs(boil - 0.52)) * smoothstep(0.46, 0.60, LgLump(b * 0.8 + float3(-q.x * 0.9, 6.0, 3.0)));
+	float vein = smoothstep(0.035, 0.0, abs(LgLump(b * 1.7 + float3(-q.x * 1.6, 1.0, 9.0)) - 0.5)) * smoothstep(0.48, 0.62, n);
+	light += (float3(0.30, 0.07, 1.0) * (2.6 * crack + 1.5 * vein) + float3(0.90, 0.78, 1.0) * (3.6 * crack * crack * crack)) * (130.0 * skin);
+	light += float3(0.17, 0.04, 0.66) * (1.1 * fly * SsBand(length(float2(r, 0.45 * (back - 0.15))), 0.20));
+	// Four limbs of ink wound about the way, each at its own pace, that swell, part and tear.
+	// (Gone: metres from the hand it left. There is hardly any of it there, or it would hide whoever threw it.)
+	float open = (1.0 - exp(-past * 5.0)) * (0.25 + 0.75 * smoothstep(0.3, 3.2, Gone));
+	float torn = smoothstep(0.10 + 1.15 * past, 0.34 + 1.15 * past, n + 0.22);
+	for (int i = 0; i < 4; ++i)
+	{
+		float k = float(i);
+		float h = LgHash(float3(k * 3.1 + 1.0, 5.0, 2.0));
+		float wound = q.x * (2.1 + 1.6 * h) * (i == 1 ? -1.0 : 1.0) + k * 1.571 + 7.0 * LgLump(float3(q.x * 0.55, k * 4.0, 2.0)) + past * (2.0 + 3.0 * h);
+		float far1 = (0.035 + Room * 0.52 * open * (0.4 + 0.9 * h)) * (0.45 + 1.1 * LgLump(float3(q.x * 1.3, k * 7.0, 5.0)));
+		float2 off = float2(LgLump(float3(q.x * 3.1, k * 9.0, past * 3.0)) - 0.5, LgLump(float3(q.x * 3.1, k * 9.0 + 4.0, past * 3.0)) - 0.5) * (0.05 + 0.34 * open);
+		float2 d = float2(x, y) - float2(cos(wound), sin(wound)) * far1 - off;
+		float thick = (0.050 + 0.055 * open) * (0.5 + 1.0 * n) * exp(-past * 1.1);
+		float limb = SsBand(length(d), thick) * torn * smoothstep(0.0, 0.10, back) * saturate(1.4 - past * 3.0) * smoothstep(0.0, 1.6, Gone);
+		mist += 46.0 * limb;
+		light += float3(0.30, 0.07, 1.0) * (46.0 * limb * 1.6 * smoothstep(0.040, 0.0, abs(n - 0.52)) * smoothstep(0.50, 0.66, LgLump(q * 1.6 + float3(4.0, 8.0, 1.0))) * exp(-past * 8.0));
+	}
+	// Threads of violet lightning that jump from limb to limb, and embers it sheds.
+	float3 bent = float3(q.x * 2.4, q.y * 6.0, q.z * 6.0) + float3(0.0, past * 6.0, 0.0);
+	float leap = smoothstep(0.040, 0.0, abs(LgLump(bent) - 0.5)) * smoothstep(0.05, 0.0, abs(LgLump(bent * 1.7 + float3(9.0, 4.0, 2.0)) - 0.5) - 0.03);
+	light += float3(0.44, 0.18, 1.0) * (40.0 * leap * SsBand(r, 0.17) * exp(-past * 15.0) * smoothstep(0.0, 0.2, back));
+	float3 g = q * 11.0 + float3(0.0, 0.0, past * 2.0);
+	float3 c = floor(g);
+	float3 o = g - c - float3(0.3 + 0.4 * LgHash(c + float3(5.0, 1.0, 2.0)), 0.3 + 0.4 * LgHash(c + float3(1.0, 9.0, 4.0)), 0.3 + 0.4 * LgHash(c + float3(8.0, 2.0, 7.0)));
+	float mote = step(0.955, LgHash(c)) * smoothstep(0.24, 0.03, length(o)) * SsBand(r, 0.10 + 0.6 * Room * open) * exp(-past * (3.0 + 6.0 * LgHash(c + float3(2.0, 2.0, 2.0)))) * step(0.1, back);
+	light += float3(0.52, 0.22, 1.0) * (34.0 * mote);
+	return float4(light.x, light.y, light.z, mist) * Strong;
+}
+
+// Kind 7: a shadowbolt as it gathers in the hand, its middle in the middle of the stretch. T seconds since, Room how big it is by now: ink drawn in
+// out of the air in long curls, round a knot of it that light breaks out of.
+float4 SsGloomHeld(float s, float x, float y, float3 q, float T, float Room, float Strong, SS_OUT(float) Own)
+{
+	Own = 0.006;
+	float3 p = float3(s, x, y);
+	float R = max(length(p), 0.001);
+	float3 way = p / R;
+	// Turned about two ways at once, or its curls would lie flat like a disc seen from the side.
+	float turn = T * 3.6 + 0.07 / (R + 0.07);
+	float roll = T * 2.3 + 0.05 / (R + 0.07);
+	float3 w = float3(p.x * cos(turn) - p.y * sin(turn), p.x * sin(turn) + p.y * cos(turn), p.z);
+	w = float3(w.x * cos(roll) - w.z * sin(roll), w.y, w.x * sin(roll) + w.z * cos(roll));
+	float3 b = w * 14.0 + way * (T * 3.0) + float3(3.0, 1.0, 5.0);
+	float boil = LgLump(b) * 0.6 + LgLump(b * 2.4 + float3(1.0, 6.0, 2.0)) * 0.4;
+	float girth = Room * (0.70 + 0.62 * boil);
+	float knot = 150.0 * smoothstep(girth, girth * 0.72, R);
+	float crack = smoothstep(0.030, 0.0, abs(boil - 0.52)) * smoothstep(0.54, 0.70, LgLump(w * 9.0 + float3(2.0, 2.0, T * 3.0)));
+	float3 light = (float3(0.30, 0.07, 1.0) * (2.0 * crack) + float3(0.90, 0.78, 1.0) * (0.7 * crack * crack * crack)) * knot;
+	// Curls that fall into it.
+	float reach = 0.07 + 1.6 * Room;
+	float3 f = w * 9.0 + way * (R * 4.0 + T * 5.0);
+	float curl = smoothstep(0.055, 0.0, abs(LgLump(f) - 0.5)) * smoothstep(0.40, 0.62, LgLump(f * 0.7 + float3(9.0, 2.0, 4.0)));
+	float in1 = saturate(1.0 - R / reach) * smoothstep(0.5 * girth, girth, R);
+	float mist = knot + 60.0 * curl * in1;
+	light += float3(0.17, 0.04, 0.66) * (0.30 * SsBand(R, 0.05 + 1.0 * Room));
+	return float4(light.x, light.y, light.z, mist) * Strong;
+}
+
 // Eye and Way of the ray, metres seen from A; Along: from A to B, one long; Long: how far that is. Head: how far along it has got, past B
 // once it has gone on; Tail: seconds since it was there. Room: how far out from the way anything of it is.
 float4 SpellStreak(float3 Eye, float3 Way, float Stop, float3 Along, float Long, float Head, float Tail, float Pace, float Room, float Kind, float Seed, float Strong, float Steps, float3 SunLight, float3 SkyLight)
@@ -171,7 +328,7 @@ float4 SpellStreak(float3 Eye, float3 Way, float Stop, float3 Along, float Long,
 	float3 w = Way - Along * dot(Way, Along);
 	float a = max(dot(w, w), 0.000001);
 	float b = dot(e, w);
-	float big = Room * 1.5;
+	float big = Kind > 6.5 && Kind < 7.5 ? 0.16 + 2.2 * Room : Room * 1.5;
 	float d = b * b - a * (dot(e, e) - big * big);
 	float4 none = float4(0.0, 0.0, 0.0, 0.0);
 	if (d <= 0.0) { return none; }
@@ -193,30 +350,40 @@ float4 SpellStreak(float3 Eye, float3 Way, float Stop, float3 Along, float Long,
 	float at = from + pace * LgHash(Way * 913.0 + float3(Head, Tail, Seed) * 7.0);
 	float3 light = float3(0.0, 0.0, 0.0);
 	float left = 1.0;
-	for (int i = 0; i < 96; ++i)
+	float edge = Long / sqrt(Long * Long + Room * Room);
+	if (Kind > 4.5 && Kind < 5.5) { light += SsScreamSkins(Eye, Way, from, to, Along, Long, Head + Tail * Pace, Pace, edge, Seed) * Strong; }
+	float shadow = Kind > 5.5 && Kind < 7.5 ? 1.0 : 0.0;
+	for (int i = 0; i < 200; ++i)
 	{
 		if (at >= to || left < 0.02) { break; }
 		float3 p = Eye + Way * at;
-		at += pace;
+		float step1 = pace;
 		float s = dot(p, Along);
 		float x = dot(p, side);
 		float y = dot(p, up);
 		float r = length(float2(x, y));
+		// A shadowbolt's own skin is finer than a stride: short ones there.
+		if (shadow > 0.5) { step1 = pace * lerp(0.22, 1.0, saturate((Kind < 6.5 ? length(float2(r, 0.5 * (s - Long + 0.2))) : length(float3(s - 0.5 * Long, x, y)) - 0.8 * Room) * 4.0 - 0.6)); }
+		at += step1;
 		float3 q = float3(s, x, y) + float3(Seed * 3.7, Seed * 1.3, Seed * 5.1);
 		// Head goes on counting after it has struck: Tail says for how long it has been still.
 		float head = Head + Tail * Pace;
 		float own = 1.0;
 		float4 k = none;
-		if (Kind < 0.5) { k = SsKnell(s, x, y, q, head, Pace, Tail, Room, Strong, own); }
+		if (Kind > 7.5) { k = SsBurst(s - 0.5 * Long, x, y, q, Tail, Room, Seed, Strong, own); k = float4(0.17 * k.y, 0.04 * k.y + 0.10 * k.x, 0.40 * k.y, 0.0); }
+		else if (Kind > 6.5) { k = SsGloomHeld(s - 0.5 * Long, x, y, q, Tail, Room, Strong, own); }
+		else if (Kind > 5.5) { k = SsShadow(s, x, y, float3(s - Long + Head, x, y) + float3(Seed * 3.7, Seed * 1.3, Seed * 5.1), s - Long + Head, Long, Tail, Pace, Room, Strong, own); }
+		else if (Kind < 0.5) { k = SsKnell(s, x, y, q, head, Pace, Tail, Room, Strong, own); }
 		else if (Kind < 1.5) { k = SsFrost(s, r, 0.0, q, head, Pace, Tail, Room, Strong, own); }
+		else if (Kind > 4.5) { k = SsScreamWake(p, Along, Long, head, Pace, edge, Seed, own) * Strong; }
 		else if (Kind > 3.5) { k = SsBurst(s - 0.5 * Long, x, y, q, Tail, Room, Seed, Strong, own); }
 		else if (Kind > 2.5) { k = SsGather(s, x, y, q, Long, Tail, Strong, own); }
 		else { k = SsBlink(s, r, 0.0, q, head, Pace, Tail, Room, Strong, own); }
 		// Soft where the stretch ends, or two of them in a row would show their seam.
 		float ends = smoothstep(-0.4, 0.0, s) * smoothstep(Long + 0.4, Long, s);
 		k = k * ends;
-		float lit = left * (1.0 - exp(-k.w * pace));
-		light += float3(k.x, k.y, k.z) * (left * pace);
+		float lit = left * (1.0 - exp(-k.w * step1));
+		light += float3(k.x, k.y, k.z) * ((k.w > 0.01 ? lit / k.w : left * step1));
 		light += (SunLight * 0.45 + SkyLight * 0.9) * (own * lit);
 		left -= lit;
 	}

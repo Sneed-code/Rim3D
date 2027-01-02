@@ -3,6 +3,7 @@
 #include "FrameCost.h"
 #include "KeyBindings.h"
 #include "LooseSubsystem.h"
+#include "MartialSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -19,6 +20,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/BoxElem.h"
 #include "PhysicsEngine/SphereElem.h"
+#include "SlowTime.h"
 #include "StaticMeshAttributes.h"
 
 #include <imgui.h>
@@ -43,6 +45,8 @@ namespace
 		TEXT("Feel.Shake"), 1.0f, TEXT("How much the camera shakes from shots, hits and blasts: 0 none, 1 normal, 2 double."), ECVF_Default);
 	TAutoConsoleVariable<float> GFeelBlur(
 		TEXT("Feel.Blur"), 1.0f, TEXT("How much motion blur there is, with the extra pulses near blasts and in rolls: 0 none, 1 normal."), ECVF_Default);
+	TAutoConsoleVariable<int32> GFeelMoveBlur(
+		TEXT("Feel.MoveBlur"), 1, TEXT("Speed blur in the very fast moves (dash, leap, whirlwind, steel wind strike): 0 off, 1 on."), ECVF_Default);
 	TAutoConsoleVariable<float> GFeelKick(
 		TEXT("Feel.Kick"), 1.0f, TEXT("How far the gun's kick lifts the view: 0 not at all, 1 as far as the sim's kick, 2 double. The shots go where the crosshair was."), ECVF_Default);
 	TAutoConsoleVariable<int32> GFeelAimView(
@@ -88,6 +92,7 @@ namespace
 }
 
 float UShooterFeelSubsystem::GetShakeScale() { return FMath::Clamp(GFeelShake.GetValueOnGameThread(), 0.0f, 3.0f); }
+bool UShooterFeelSubsystem::IsMoveBlurOn() { return GFeelMoveBlur.GetValueOnGameThread() != 0; }
 float UShooterFeelSubsystem::GetBlurScale() { return FMath::Clamp(GFeelBlur.GetValueOnGameThread(), 0.0f, 2.0f); }
 float UShooterFeelSubsystem::GetKickScale() { return FMath::Clamp(GFeelKick.GetValueOnGameThread(), 0.0f, 3.0f); }
 // Third person only (sneed 2026-11-22): aiming never goes to first person, whatever an old Feel.AimView setting says.
@@ -123,6 +128,11 @@ void UShooterFeelSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			Setting.Var->AsVariable()->Set(Value, ECVF_SetByCode);
 		}
 	}
+	int32 SavedMoveBlur = 1;
+	if (GConfig && GConfig->GetInt(FeelConfigSection, TEXT("MoveBlur"), SavedMoveBlur, GGameUserSettingsIni))
+	{
+		GFeelMoveBlur.AsVariable()->Set(SavedMoveBlur, ECVF_SetByCode);
+	}
 	int32 AimView = 0;
 	if (GConfig && GConfig->GetInt(FeelConfigSection, TEXT("AimView"), AimView, GGameUserSettingsIni))
 	{
@@ -150,6 +160,7 @@ void UShooterFeelSubsystem::SaveSettings()
 	GConfig->SetFloat(FeelConfigSection, TEXT("Blur"), GFeelBlur.GetValueOnGameThread(), GGameUserSettingsIni);
 	GConfig->SetFloat(FeelConfigSection, TEXT("Kick"), GFeelKick.GetValueOnGameThread(), GGameUserSettingsIni);
 	GConfig->SetFloat(FeelConfigSection, TEXT("AimFov"), GFeelAimFov.GetValueOnGameThread(), GGameUserSettingsIni);
+	GConfig->SetInt(FeelConfigSection, TEXT("MoveBlur"), GFeelMoveBlur.GetValueOnGameThread(), GGameUserSettingsIni);
 	GConfig->SetInt(FeelConfigSection, TEXT("AimView"), GFeelAimView.GetValueOnGameThread(), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
@@ -994,6 +1005,10 @@ void UShooterFeelSubsystem::UpdateKick(float DeltaTime, const colony::Sim& Sim, 
 	RollDip = FMath::FInterpTo(RollDip, Dip, DeltaTime, 18.0f);
 	DashKick = FMath::FInterpTo(DashKick, Dash, DeltaTime, 14.0f);
 	BlurPulse = FMath::Max(BlurPulse - DeltaTime * 1.4f, RollBlur);
+	// A martial art's fast part (docs/design/martial-arts.md): in at once, out over a fifth of a second.
+	const colony::MartialView* Move = View ? UMartialSubsystem::Find(Source.GetCurrentSnapshot(), View->id) : nullptr;
+	const float Fast = Move ? Move->fast : 0.0f;
+	MoveFast = FMath::FInterpTo(MoveFast, Fast, DeltaTime, Fast > MoveFast ? 40.0f : 12.0f);
 	VignettePulse = FMath::Max(0.0f, VignettePulse - DeltaTime * 1.1f);
 }
 
@@ -1009,10 +1024,13 @@ void UShooterFeelSubsystem::Advance(float DeltaTime)
 	// Shake: the sum of the live shakes, each a few sines at its own pitch that die away over its time.
 	FRotator Shake = FRotator::ZeroRotator;
 	FVector ShakeMove = FVector::ZeroVector;
+	float Strength = 0.0f;
 	for (int32 I = Shakes.Num() - 1; I >= 0; --I)
 	{
 		FShake& S = Shakes[I];
-		S.Age += DeltaTime;
+		// A new shake is seen from near its start, however long the frame it came in took (a shot's whole shake is 0.13 s), and
+		// one frozen frame (a blast's first use of its effects) no longer swallows a whole blast's jolt.
+		S.Age += FMath::Min(DeltaTime, S.Age <= 0.0f ? 1.0f / 60.0f : 0.1f);
 		if (S.Age >= S.Duration)
 		{
 			Shakes.RemoveAtSwap(I);
@@ -1021,6 +1039,7 @@ void UShooterFeelSubsystem::Advance(float DeltaTime)
 		const float Envelope = FMath::Square(1.0f - S.Age / S.Duration);
 		const float T = S.Age * S.Frequency + S.Seed;
 		const float Amount = S.Degrees * Envelope;
+		Strength += Amount;
 		Shake.Pitch += Amount * (0.65f * FMath::Sin(T) + 0.35f * FMath::Sin(T * 2.3f + 1.7f));
 		Shake.Yaw += Amount * (0.65f * FMath::Sin(T * 0.83f + 2.1f) + 0.35f * FMath::Sin(T * 1.9f));
 		Shake.Roll += Amount * 0.5f * FMath::Sin(T * 1.27f + 0.6f);
@@ -1031,11 +1050,13 @@ void UShooterFeelSubsystem::Advance(float DeltaTime)
 	ShakeMove *= ShakeScale;
 	ShakeNow = FMath::Max3(FMath::Abs(Shake.Pitch), FMath::Abs(Shake.Yaw), FMath::Abs(Shake.Roll));
 	LargestShake = FMath::Max(LargestShake, ShakeNow);
+	ShakeStrength = Strength * ShakeScale;
 
 	Feel.Rotation = FRotator(KickPitch + Shake.Pitch - RollDip * 9.0f, KickYaw + Shake.Yaw, Shake.Roll);
 	Feel.Location = ShakeMove + FVector(0.0, 0.0, -RollDip * 55.0f);
 	const float Blur = GetBlurScale();
-	Feel.FovAdd = DashKick * 9.0f;
+	Feel.FovAdd = DashKick * 9.0f + MoveFast * 7.0f;
+	Feel.MoveBlur = IsMoveBlurOn() ? MoveFast : 0.0f;
 	Feel.MotionBlur = Blur <= 0.0f ? 0.0f : FMath::Clamp(0.5f * Blur + BlurPulse * 0.8f * Blur, 0.0f, 1.0f);
 	Feel.Vignette = VignettePulse * FMath::Min(Blur, 1.0f);
 	Feel.Fringe = FMath::Min(1.5f, BlurPulse * 1.2f + VignettePulse) * FMath::Min(Blur, 1.0f);
@@ -1046,14 +1067,14 @@ const FCameraFeel& UShooterFeelSubsystem::GetCameraFeel()
 	if (FeelFrame != GFrameCounter)
 	{
 		FeelFrame = GFrameCounter;
-		Advance(GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f);
+		Advance(GetWorld() ? Rim3DSlowTime::PlayerSeconds(GetWorld(), GetWorld()->GetDeltaSeconds()) : 0.016f);  // the player's own head and hands
 	}
 	return Feel;
 }
 
 void UShooterFeelSubsystem::UpdateFlash(float DeltaTime)
 {
-	FlashAge += DeltaTime;
+	FlashAge += Rim3DSlowTime::EffectSeconds(GetWorld(), FlashAge, DeltaTime);
 	const float Life = 0.55f;
 	FlashIntensity = FlashAge < Life ? FlashPeak * FMath::Pow(1.0f - FlashAge / Life, 3.0f) : 0.0f;
 	for (int32 I = 0; I < FlashLights.Num(); ++I)
@@ -1082,15 +1103,16 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 	for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
 	{
 		FParticle& P = Particles[Index];
-		P.Age += DeltaTime;
+		const float PieceDelta = Rim3DSlowTime::EffectSeconds(GetWorld(), P.Age, DeltaTime);
+		P.Age += PieceDelta;
 		if (P.Age >= P.Life)
 		{
 			Particles.RemoveAtSwap(Index);
 			continue;
 		}
-		P.Velocity.Z -= P.Gravity * DeltaTime;
-		P.Velocity *= FMath::Max(0.0f, 1.0f - (P.Kind == EBlastParticle::Spark ? 0.8f : 1.6f) * DeltaTime);
-		P.Position += P.Velocity * DeltaTime;
+		P.Velocity.Z -= P.Gravity * PieceDelta;
+		P.Velocity *= FMath::Max(0.0f, 1.0f - (P.Kind == EBlastParticle::Spark ? 0.8f : 1.6f) * PieceDelta);
+		P.Position += P.Velocity * PieceDelta;
 		const float T = P.Age / P.Life;
 		float Scale = P.SizeCm / 10.0f;
 		switch (P.Kind)
@@ -1128,27 +1150,31 @@ void UShooterFeelSubsystem::UpdateParticles(float DeltaTime, const USimSubsystem
 			continue;
 		}
 		FVector At = FeelSimToWorld(Source, View.x, View.y, View.z);
+		bool bMoves = true;
 		for (const colony::ProjectileView& Old : Before.projectiles)
 		{
 			if (Old.id == View.id)
 			{
+				bMoves = Old.x != View.x || Old.y != View.y || Old.z != View.z;
 				At = FMath::Lerp(FeelSimToWorld(Source, Old.x, Old.y, Old.z), At, Alpha);
 				break;
 			}
 		}
 		// In flight, what it trails (the Projectiles def's visual.trail, sneed 2026-11-19): a rocket's smoke and flame, a
 		// molotov's burning rag, a launcher shell's thin puff. About one puff per 60th of a second whatever the frame rate.
-		if (View.fuse < 0 && DeltaTime > 0.0f && Source.GetSpeed() > 0)
+		// (in stopped time only what the free one threw or fired still moves)
+		const float TrailDelta = !Rim3DSlowTime::IsStopped(GetWorld()) ? DeltaTime : bMoves ? Rim3DSlowTime::OwnSeconds(GetWorld(), DeltaTime) : 0.0f;
+		if (View.fuse < 0 && TrailDelta > 0.0f && Source.GetSpeed() > 0)
 		{
 			const std::string Trail = Source.GetDefs()->get(View.def).text("visual.trail");
-			const int32 Puffs = FMath::Clamp(FMath::FloorToInt32(DeltaTime * 60.0f + Random.FRand()), 0, 4);
+			const int32 Puffs = FMath::Clamp(FMath::FloorToInt32(TrailDelta * 60.0f + Random.FRand()), 0, 4);
 			const FVector Back = -FVector(View.vx, View.vy, View.vz).GetSafeNormal() * 25.0;
 			// With the blast art in, the trail is soft flipbook smoke and a flame at the nozzle (sneed 2026-11-22: the solid
 			// balls read as ultra low poly puffs).
 			UBlastFxSubsystem* TrailFx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
 			if (TrailFx && TrailFx->IsReady() && !Trail.empty())
 			{
-				TrailFx->AddTrail(At, Back.GetSafeNormal(), FString(UTF8_TO_TCHAR(Trail.c_str())), DeltaTime);
+				TrailFx->AddTrail(At, Back.GetSafeNormal(), FString(UTF8_TO_TCHAR(Trail.c_str())), TrailDelta);
 			}
 			else if (Trail == "rocket" && Puffs > 0)
 			{
@@ -1315,7 +1341,7 @@ void UShooterFeelSubsystem::Tick(float DeltaTime)
 		LastGeneration = Source->GetSimGeneration();
 		Teardown();
 		Shakes.Reset();
-		KickPitch = KickYaw = RollDip = DashKick = BlurPulse = VignettePulse = 0.0f;
+		KickPitch = KickYaw = RollDip = DashKick = BlurPulse = MoveFast = VignettePulse = 0.0f;
 	}
 	GetCameraFeel();
 	if (Holder)
@@ -1351,7 +1377,13 @@ void UShooterFeelSubsystem::DrawSettingsBody(float Scale)
 		GFeelBlur.AsVariable()->Set(Blur, ECVF_SetByCode);
 		bChanged = true;
 	}
-	if (ImGui::SliderFloat("Gun kick", &Kick, 0.0f, 2.0f, "%.2f"))
+	bool bMoveBlur = IsMoveBlurOn();
+	if (ImGui::Checkbox("Speed blur in fast moves (dash, leap, whirlwind, steel wind strike)", &bMoveBlur))
+	{
+		GFeelMoveBlur.AsVariable()->Set(bMoveBlur ? 1 : 0, ECVF_SetByCode);
+		bChanged = true;
+	}
+	if (ImGui::SliderFloat("Gun kick, &Kick, 0.0f, 2.0f, "%.2f"))
 	{
 		GFeelKick.AsVariable()->Set(Kick, ECVF_SetByCode);
 		bChanged = true;

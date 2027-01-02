@@ -44,6 +44,9 @@ def things():
     for f in glob.glob(REPO+'/data/defs/Things/*.json'):
         for d in json.load(open(f)): t[d['defName']]=d
     return t
+def zoom(gun):
+    """How much of the usual narrowing of the view aiming brings."""
+    f=f'{REPO}/data/defs/FirstPerson/{gun}.json'; return json.load(open(f))[0]['aim'].get('zoom',1) if os.path.exists(f) else 1
 _T=None
 def field(name,path):
     """A field of a thing's def, its parents' too."""

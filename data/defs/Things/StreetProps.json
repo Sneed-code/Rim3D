@@ -674,6 +674,7 @@
  },
  {
   "defName": "StreetSignOverhead",
+  "researchPrerequisite": "Electricity",
   "parent": "BuildingBase",
   "label": "overhead gantry sign",
   "description": "A steel lattice gantry spanning the road with big direction boards.",
@@ -969,6 +970,7 @@
  },
  {
   "defName": "StreetBarrierArm",
+  "researchPrerequisite": "Electricity",
   "parent": "BuildingBase",
   "label": "boom barrier",
   "description": "A striped barrier arm on its motor box, for a gate or a checkpoint.",
@@ -1451,6 +1453,7 @@
  },
  {
   "defName": "StreetCabinetUtility",
+  "researchPrerequisite": "Electricity",
   "parent": "BuildingBase",
   "label": "utility cabinet",
   "description": "A green street cabinet of switchgear, covered in stickers.",
@@ -1494,6 +1497,7 @@
  },
  {
   "defName": "StreetTransformerBox",
+  "researchPrerequisite": "Electricity",
   "parent": "BuildingBase",
   "label": "transformer box",
   "description": "A fenced transformer on a concrete plinth, humming.",
@@ -1584,6 +1588,7 @@
  },
  {
   "defName": "StreetParkingMeter",
+  "researchPrerequisite": "Electricity",
   "parent": "BuildingBase",
   "label": "parking meter",
   "description": "A pay-and-display parking meter.",
@@ -1996,6 +2001,7 @@
  },
  {
   "defName": "StreetACUnitWall",
+  "researchPrerequisite": "AirConditioning",
   "parent": "BuildingBase",
   "label": "wall air conditioner",
   "description": "An outdoor air conditioner unit hung high on a wall. Needs a wall behind it.",
@@ -2040,6 +2046,7 @@
  },
  {
   "defName": "StreetPayphoneWall",
+  "researchPrerequisite": "Electricity",
   "parent": "BuildingBase",
   "label": "payphone",
   "description": "A battered payphone on a wall. Needs a wall behind it.",

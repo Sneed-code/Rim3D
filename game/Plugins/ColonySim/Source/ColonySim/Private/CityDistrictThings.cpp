@@ -326,11 +326,12 @@ void bridgeSites(const std::vector<Site>& sites, const Input& in, const Rules& r
                 if (!chance(rng, 0.7) || !clear(at, z)) {
                     continue;
                 }
+                const std::string way = choose(rules.character.bridge, rng);
                 for (int n = 0; n < count; ++n) {
                     const double s = start + sign * gap * (n + 0.5) / count;
                     const Vec2 p = alongX ? Vec2{s, at} : Vec2{at, s};
                     Emit e(out, f);
-                    e.piece(rules.character.bridge, p.x, p.y, z, rng, alongX ? 0.0 : 90.0, gap / count / kPiece).lit = 1.0f;
+                    e.piece(way, p.x, p.y, z, rng, alongX ? 0.0 : 90.0, gap / count / kPiece).lit = 1.0f;
                 }
             }
         }

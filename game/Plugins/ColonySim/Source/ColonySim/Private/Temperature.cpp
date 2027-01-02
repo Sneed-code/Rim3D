@@ -178,6 +178,11 @@ float TemperatureSystem::roomTemperature(RoomId room) const {
 }
 
 float TemperatureSystem::temperatureAt(CellPos cell) {
+    const float air = airOf(cell);
+    return cold_ ? cold_(cell, air) : air;
+}
+
+float TemperatureSystem::airOf(CellPos cell) {
     syncRooms();
     if (!map_.inBounds(cell)) {
         return outdoor_;

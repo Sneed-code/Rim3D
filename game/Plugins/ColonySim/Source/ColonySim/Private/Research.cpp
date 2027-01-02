@@ -49,6 +49,9 @@ ResearchSystem::ResearchSystem(Things& things, const DefDatabase& defs) : things
     rules_ = ResearchRules::read(defs_);
     for (const DefId id : defs_.idsOfKind("Research")) {
         const Def& def = defs_.get(id);
+        if (def.has("shelved")) {
+            continue;  // hidden until what it leads to is built (docs/design/sources.md)
+        }
         ResearchProject p;
         p.def = id;
         p.defName = def.defName();
@@ -158,13 +161,52 @@ bool ResearchSystem::unlocked(const Def& def, std::string& error) const {
     if (projects_.empty()) {
         return true;
     }
+    std::vector<std::string> names;
+    for (const DefId need : missing(def)) {
+        names.push_back(defs_.get(need).label());
+    }
+    if (names.empty()) {
+        return true;
+    }
+    error = def.label() + " needs the research ";
+    for (size_t i = 0; i < names.size(); ++i) {
+        error += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+    }
+    return false;
+}
+
+std::vector<DefId> ResearchSystem::missing(const Def& def, const std::string& assumeDone) const {
+    std::vector<DefId> out;
+    if (projects_.empty()) {
+        return out;
+    }
     for (const std::string& need : researchNeeded(def)) {
-        if (!isDone(need)) {
-            error = def.label() + " needs the research " + need;
-            return false;
+        if (const ResearchProject* p = find(need); p != nullptr && !isDone(need) && !leadsTo(need, assumeDone)) {
+            out.push_back(p->def);
         }
     }
-    return true;
+    return out;
+}
+
+bool ResearchSystem::leadsTo(const std::string& before, const std::string& project) const {
+    if (before == project) {
+        return true;
+    }
+    const ResearchProject* p = find(project);
+    return p != nullptr && std::any_of(p->prerequisites.begin(), p->prerequisites.end(), [&](const std::string& need) { return leadsTo(before, need); });
+}
+
+bool ResearchSystem::takes(const Def& def, const std::string& item) {
+    if (def.has(("costs." + item).c_str())) {
+        return true;
+    }
+    for (size_t i = 0, n = def.count("ingredients"); i < n; ++i) {
+        const std::string items = "ingredients." + std::to_string(i) + ".items";
+        if (def.count(items.c_str()) == 1 && def.textAt(items.c_str(), 0) == item) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool ResearchSystem::unlocked(const Def& def) const {

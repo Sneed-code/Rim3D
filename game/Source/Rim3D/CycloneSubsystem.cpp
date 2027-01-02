@@ -23,9 +23,12 @@
 
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Meteors.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Waves.h"
 
 namespace
 {
@@ -103,7 +106,9 @@ void UCycloneSubsystem::Forget()
 	HeapByStuff.Reset();
 	Debris.clear();
 	Blowing.clear();
+	Pulling.clear();
 	LitterOwed = 0.0f;
+	GritOwed = 0.0f;
 }
 
 bool UCycloneSubsystem::IsReady()
@@ -189,7 +194,10 @@ void UCycloneSubsystem::Throw(const FVector3f& At, const FVector3f& Half, float 
 		Piece.vx += Wind.x * 0.08f;
 		Piece.vy += Wind.y * 0.08f;
 	}
-	Piece.vz = Random.FRandRange(1.0f, 3.0f);
+	Piece.vx += ThrownOut.X * Random.FRandRange(0.6f, 1.4f);
+	Piece.vy += ThrownOut.Y * Random.FRandRange(0.6f, 1.4f);
+	Piece.vz = ThrownUp * Random.FRandRange(0.5f, 1.3f);
+	Piece.vz += Pulling.empty() ? Random.FRandRange(1.0f, 3.0f) : Random.FRandRange(0.6f, 1.6f);
 	Piece.wx = Random.FRandRange(-1.5f, 1.5f);
 	Piece.wy = Random.FRandRange(-1.5f, 1.5f);
 	Piece.wz = Random.FRandRange(-1.0f, 1.0f);
@@ -201,13 +209,61 @@ void UCycloneSubsystem::OnSimEvent(const colony::Event& Event)
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 	const bool bRoof = Event.type == colony::EventType::RoofCollapsed && Event.message == "blown";
-	if (!Sim || (!bRoof && Event.type != colony::EventType::BuildingWrecked) || Sim->cyclones().storms().empty())
+	if (!Sim || (!bRoof && Event.type != colony::EventType::BuildingWrecked) || (Sim->cyclones().storms().empty() && Sim->gravity().wells().empty() && Sim->meteors().all().empty() && Sim->waves().all().empty()))
 	{
 		return;
 	}
-	const colony::CycloneWind Wind = Sim->cyclones().windAt(Event.x, Event.y, 2.0f);
-	const float Speed = Wind.speed();
-	if (Speed < 12.0f || GCyclonePieces.GetValueOnGameThread() <= 0 || !EnsureScene() || !Cube)
+	colony::CycloneWind Wind = Sim->cyclones().windAt(Event.x, Event.y, 2.0f);
+	const colony::GravityPull Pull = Sim->gravity().pullAt(Event.x, Event.y, Event.z + 1.5f);
+	const bool bPulled = Pull.size() > 4.0f;
+	if (bPulled)
+	{
+		// Towards the singularity, as a wind would.
+		Wind.x += Pull.x;
+		Wind.y += Pull.y;
+	}
+	// A meteor throws what it breaks outwards, the nearer the harder.
+	float Lift = 0.0f;
+	for (const colony::MeteorFall& Fall : Sim->meteors().all())
+	{
+		const FVector2f Out(Event.x - Fall.x, Event.y - Fall.y);
+		const float Far = Out.Size();
+		if (Far < 14.0f)
+		{
+			const float Hard = 1.0f - Far / 14.0f;
+			const FVector2f Way = Far > 0.05f ? Out / Far : FVector2f(Fall.dirX, Fall.dirY);
+			Wind.x += Way.X * (13.0f + 60.0f * Hard);
+			Wind.y += Way.Y * (13.0f + 60.0f * Hard);
+			Lift = FMath::Max(Lift, 8.0f * Hard);
+		}
+	}
+	// Water that broke it carries it along: the fastest that stands within a stride of it.
+	FVector2f Flood = FVector2f::ZeroVector;
+	bool bFlood = false;
+	for (const colony::Wave& Wave : Sim->waves().all())
+	{
+		for (int32 I = 0; I < 9; ++I)
+		{
+			float Depth = 0.0f;
+			FVector2f Flow = FVector2f::ZeroVector;
+			if (Wave.water.sample(Event.x + static_cast<float>(I % 3 - 1) * 1.1f, Event.y + static_cast<float>(I / 3 - 1) * 1.1f, Depth, Flow.X, Flow.Y) && Depth > 0.3f)
+			{
+				// At least as fast as water runs through a gap that opens.
+				Flow = Flow.Size() < 3.0f ? FVector2f(Wave.dx, Wave.dy) * 3.0f : Flow;
+				Flood = !bFlood || Flow.SizeSquared() > Flood.SizeSquared() ? Flow : Flood;
+				bFlood = true;
+			}
+		}
+	}
+	if (bFlood)
+	{
+		Wind.x += Flood.X * 2.0f;
+		Wind.y += Flood.Y * 2.0f;
+	}
+	const TGuardValue<float> Lifting(ThrownUp, bFlood ? FMath::Max(Lift, 1.5f) : Lift);
+	const TGuardValue<FVector2f> Shoving(ThrownOut, Lift > 0.0f ? FVector2f(Wind.x, Wind.y) * 0.11f : Flood * 0.5f);
+	const float Speed = FMath::Max(Wind.speed(), 0.1f);
+	if ((!bPulled && !bFlood && Speed < 12.0f) || GCyclonePieces.GetValueOnGameThread() <= 0 || !EnsureScene() || !Cube)
 	{
 		return;  // something else broke it, or there is nothing to draw with
 	}
@@ -300,6 +356,45 @@ void UCycloneSubsystem::ThrowLitter(const USimSubsystem& Source, const colony::C
 		}
 		const float Slim = Random.FRandRange(0.006f, 0.02f);
 		Throw(FVector3f(X, Y, Sim.map().heightAt(X, Y, 0) + 0.3f), FVector3f(Slim, Slim * 0.8f, Random.FRandRange(0.08f, 0.45f)), 420.0f, Wood);
+		++Stats.LitterThrown;
+	}
+}
+
+void UCycloneSubsystem::ThrowGrit(const USimSubsystem& Source, const colony::GravityWell& Well, float Delta)
+{
+	const colony::Sim& Sim = *Source.GetSim();
+	GritOwed += Delta * 48.0f * FMath::Min(1.0f, colony::gravity::strength(Well)) * GCycloneLitter.GetValueOnGameThread();
+	const int32 Room = GCyclonePieces.GetValueOnGameThread() / 2 - GetPieces();
+	const int32 Now = FMath::Min(FMath::FloorToInt32(GritOwed), 8);
+	GritOwed = FMath::Min(GritOwed - static_cast<float>(Now), 2.0f);
+	if (Now <= 0 || Room <= 0)
+	{
+		return;
+	}
+	const uint16 Wood = HeapOf(Sim.defs().idOf("Things", "WoodLog"), TEXT("Woody"));
+	const uint16 Stone = HeapOf(Sim.defs().idOf("Things", "BlocksGranite"), TEXT("Stony"));
+	for (int32 I = 0; I < FMath::Min(Now, Room); ++I)
+	{
+		const float Turn = Random.FRandRange(0.0f, UE_TWO_PI);
+		const float Out = 1.5f + 8.0f * FMath::Sqrt(Random.FRand());
+		const float X = Well.x + Out * FMath::Cos(Turn);
+		const float Y = Well.y + Out * FMath::Sin(Turn);
+		const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), Well.level};
+		if (!Sim.map().inBounds(Cell) || Sim.map().roof(Cell) != colony::Roof::None)
+		{
+			continue;
+		}
+		const FVector3f At(X, Y, Sim.map().heightAt(X, Y, Well.level) + 0.05f);
+		if (Random.FRand() < 0.35f)
+		{
+			const float Slim = Random.FRandRange(0.006f, 0.016f);
+			Throw(At, FVector3f(Slim, Slim * 0.8f, Random.FRandRange(0.06f, 0.31f)), 420.0f, Wood);
+		}
+		else
+		{
+			const float Half = 0.012f + 0.035f * FMath::Square(Random.FRand());
+			Throw(At, FVector3f(Half, Half * 0.8f, Half * 0.7f), 1500.0f, Stone);
+		}
 		++Stats.LitterThrown;
 	}
 }
@@ -401,7 +496,22 @@ void UCycloneSubsystem::DrawPieces(const USimSubsystem& Source, float Delta)
 	Debris.setMost(static_cast<size_t>(FMath::Clamp(GCyclonePieces.GetValueOnGameThread(), 0, 3000)));
 	if (Delta > 0.0f)
 	{
-		Debris.step(Blowing, Delta, Ground, Solid, CycloneKeep);
+		if (const std::vector<colony::Wave>& Waves = Source.GetCurrentSnapshot().waves; !Waves.empty())
+		{
+			// Boards float off on a crushing wave, bricks roll along under it.
+			Debris.wash(Delta, Ground, [&Waves](float X, float Y, float& Depth, float& FlowX, float& FlowY)
+			{
+				for (const colony::Wave& Wave : Waves)
+				{
+					if (Wave.water.sample(X, Y, Depth, FlowX, FlowY))
+					{
+						return true;
+					}
+				}
+				return false;
+			});
+		}
+		Debris.step(Blowing, Delta, Ground, Solid, CycloneKeep, Pulling);
 	}
 	Stats.MostPieces = FMath::Max(Stats.MostPieces, GetPieces());
 	for (FHeap& Heap : Heaps)
@@ -414,7 +524,7 @@ void UCycloneSubsystem::DrawPieces(const USimSubsystem& Source, float Delta)
 		if (Heaps.IsValidIndex(Piece.kind))
 		{
 			const double Left = FMath::Clamp((CycloneKeep - Piece.still) / CycloneShrinks, 0.01f, 1.0f);
-			Heaps[Piece.kind].Places.Emplace(FQuat(Piece.qx, Piece.qy, Piece.qz, Piece.qw), Origin + FVector(Piece.x, Piece.y, Piece.z) * 100.0, FVector(Piece.hx, Piece.hy, Piece.hz) * 2.0 * Left);
+			Heaps[Piece.kind].Places.Emplace(FQuat(Piece.qx, Piece.qy, Piece.qz, Piece.qw), Origin + FVector(Piece.x, Piece.y, Piece.z) * 100.0, FVector(Piece.hx, Piece.hy, Piece.hz) * 2.0 * Left * FMath::Clamp(1.6 * (1.0 - static_cast<double>(Piece.ground)), 0.02, 1.0));
 		}
 	}
 	for (FHeap& Heap : Heaps)
@@ -464,7 +574,8 @@ void UCycloneSubsystem::Tick(float DeltaTime)
 		Forget();  // another game, or a load
 	}
 	const std::vector<colony::CycloneStorm>& Now = Source->GetCurrentSnapshot().cyclones;
-	if (Now.empty() && Looks.IsEmpty() && GetPieces() == 0)
+	Pulling = Source->GetCurrentSnapshot().wells;
+	if (Now.empty() && Pulling.empty() && Looks.IsEmpty() && GetPieces() == 0)
 	{
 		return;
 	}
@@ -527,6 +638,13 @@ void UCycloneSubsystem::Tick(float DeltaTime)
 			{
 				ThrowLitter(*Source, It.Value().Storm, Delta);
 			}
+		}
+	}
+	for (const colony::GravityWell& Well : Pulling)
+	{
+		if (Delta > 0.0f && EnsureScene() && Cube && FVector::DistSquared2D(Eye, Source->SimToWorld(Well.x, Well.y, Well.level)) < FMath::Square(CyclonePieceSight))
+		{
+			ThrowGrit(*Source, Well, Delta);
 		}
 	}
 	for (auto It = Looks.CreateIterator(); It; ++It)

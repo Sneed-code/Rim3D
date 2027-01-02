@@ -1,0 +1,27 @@
+{
+ "old-rule": {
+  "digest": "916721031d",
+  "answer": "All 19 read 12-31. The buildings test sets the grav ship's parts down by command and looks at their models; they only left the build menu and their research, and are still in the data. The starship test puts loads in through StarshipSystem::finish, which asks for no research. FlyingMachines unlocks one recipe fewer or more, the star port test asks only for its name; Electricity is unlocked by command in the wires test. The power cell's work and the irrigator's research don't matter to things set down by command.",
+  "proof": "commit:64343b01d"
+ },
+ "both-sides": {
+  "digest": "780c4c0ab6",
+  "answer": "All 30 read on 12-31 with both sides' changes. One fault: a dimensional door let somebody in the middle of an execution through and could part the two; it holds them back now like a melee finisher, with a unit test. Door and blizzard stand still in stopped time (their own steps ask for it), the city's people, the roads and the trains are not stepped then. New save sections: cityLife, portals, blizzards, roadTraffic, trainFolk; aircraft goes to 8 with the caravans' cars written by the same function. The rest are lists that hold both sides' lines.",
+  "proof": "commit:64343b01d"
+ },
+ "lost-lines": {
+  "digest": "ffae2e1902",
+  "answer": "17 lines, each looked up in the merged code on 12-31: all are lists or conditions of two spell branches joined into one line that holds both (the ability kinds, spellOpens() in place of the kinds one by one, the commands, the smoke's list of abilities, the cue of each spell, the slots 24 to 27 that belong to the martial arts, the sound sets, the smoke map). Nothing is missing.",
+  "proof": "commit:64343b01d"
+ },
+ "art-run": {
+  "digest": "8152819c37",
+  "answer": "Run in the cloud 12-31: the 12 new stairs and rails with their real models (12 of 12), and the tests of the changed update script. Read: the door's and the blizzard's materials, the rime on bodies (blood-art, which now stands behind blizzard-art), the city's walls and windows. The commandlets are first run on the PC.",
+  "proof": "log:docs/gate/logs/small-art.txt"
+ },
+ "scene": {
+  "digest": "3c3e45c089",
+  "answer": "Played in the cloud 12-31. Blizzard: breaks loose, the man is chilled; he ran out of it after one or two seconds, so the test holds him now and he stands in it for six. Door: opens after a second, the colonist walks through it and ends 23 m off, it shuts well inside the phase. Joined walk: the train is boarded, crosses into the next map; 18 people of the towns ride trains there, though none on this very one, and that number is only written down. The last pack's spells and executions play the same with this pack.",
+  "proof": "log:docs/gate/logs/small-scenes.txt"
+ }
+}

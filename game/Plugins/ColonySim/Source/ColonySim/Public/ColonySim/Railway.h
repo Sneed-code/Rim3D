@@ -51,6 +51,8 @@ struct RailRules {
     float carM = 24.0f;          // buffer to buffer
     int cars = 5;                // with a driving car at both ends
     float carTonnes = 40.0f;
+    int passengers = 18;         // of the towns' people on a train that comes to where the player is
+    float passengersNearM = 420.0f;  // the player is this near to its stop
     double headwayHours = 3.0;   // a train leaves for each last town this often
     double dwellMinutes = 15.0;  // of the calendar: how long it stands at a stop
     COLONY_API static RailRules read(const DefDatabase& defs);

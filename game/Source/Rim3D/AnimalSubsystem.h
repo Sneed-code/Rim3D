@@ -15,7 +15,9 @@ class USimSubsystem;
 struct FSimCrossing;
 struct FSimPassing;
 class UAnimSequence;
+class UMaterialInterface;
 class USkeletalMesh;
+class UTexture2D;
 namespace colony { class Sim; struct ThingView; }
 
 /** How far an animal is from the camera decides how often it animates (as pawns do, docs/design/pawns.md). */
@@ -46,6 +48,14 @@ struct FSimMechSounds
 	const FString* State(const TCHAR* Key) const { return States.Find(FName(Key)); }
 };
 
+/** A limb that is on fire for as long as the creature lives: from one bone's joint to another's (none: straight up from it). */
+struct FSimLiveFlame
+{
+	FName Bone;
+	FName To;
+	float FatCm = 15.0f;  // half as thick as it is, at the model's own size
+};
+
 /** One place of a mouth that drool hangs from: the tip of a tooth, the chin under the lip. */
 struct FSimDroolPlace
 {
@@ -55,6 +65,34 @@ struct FSimDroolPlace
 	float Wet = 1.0f;
 	float FreeM = 9.0f;                       // so far down hangs nothing in its way
 	int32 With = INDEX_NONE;                  // the tooth of the other jaw a thread sticks to
+};
+
+/** `marks` of a model (tools/monsters/marks.py): the sheet with four kinds of marks, one a channel, and how each looks. */
+struct FSimMarks
+{
+	TObjectPtr<UTexture2D> Sheet;
+	TObjectPtr<UMaterialInterface> Material;
+	FLinearColor Colours[4] = {FLinearColor::White, FLinearColor::White, FLinearColor::White, FLinearColor::White};  // A: how much it covers
+	FLinearColor Deep = FLinearColor::White;                        // how far each is sunk in (less than 0: it lies on top)
+	FLinearColor Rough = FLinearColor(0.8f, 0.8f, 0.8f, 0.8f);
+};
+
+/** `vary` of a creature: how much one may differ from the next (docs/design/monster-making.md "No two alike"). */
+struct FSimVary
+{
+	FVector2D Size = FVector2D(1.0, 1.0);
+	/** The bones whose names begin with that, and all that hangs on them, are so much bigger or smaller (a `*` behind it: each by itself). */
+	TArray<TPair<FString, FVector2D>> Build;
+	/** Its colour is a mix of two of these, multiplied into its own. */
+	TArray<FLinearColor> Tints;
+	/** How much of each of the four kinds of marks on its model's sheet it has. */
+	TArray<FVector2D> Marks;
+	/** How bright whatever shines in it is, for one with a `lamp`. */
+	FVector2D Glow = FVector2D(1.0, 1.0);
+	bool IsSet() const { return Build.Num() + Tints.Num() + Marks.Num() > 0; }
+	/** 0 to 1, always the same for the same creature and the same question. */
+	static float Share(uint32 Id, uint32 What);
+	float SizeOf(uint32 Id) const { return static_cast<float>(FMath::Lerp(Size.X, Size.Y, static_cast<double>(Share(Id, 1u)))); }
 };
 
 /** One animal model from assets/animal_art.json: the skeletal mesh and the clips it needs. */
@@ -128,13 +166,23 @@ struct FSimAnimalModel
 	FLinearColor LampColour = FLinearColor::White;
 	float LampCandela = 0.0f;
 	float LampReachM = 0.0f;
+	bool bLampSteady = false;  // a fire in its belly: it only goes out when it dies
 	/** Its eyes that look about by themselves (`gaze` in the art table, docs/design/onlooker.md), in the order of its def's
 	 *  `gaze.eyes`, and the great one in the middle. */
 	TArray<FName> GazeEyes;
 	FName GazeGreat;
+	/** Its rays come out of its hands (`gaze.hands`), which nothing turns but its clips. */
+	bool bGazeHands = false;
 	/** Where its drool hangs from (`drool` in the art table, docs/design/drool.md), and how wet its mouth is while it is after nobody. */
 	TArray<FSimDroolPlace> Drool;
 	float DroolRest = 0.5f;
+	/** What it is made of besides its body (`live` in the art table, docs/design/elementals.md): limbs that burn, and bones that lightning
+	 *  leaps between, so many times a second. */
+	TArray<FSimLiveFlame> LiveFlames;
+	TArray<FName> LiveArcs;
+	float LiveArcsASecond = 0.0f;
+	/** What may have happened to it; each one has its own share of it (FSimVary::Marks). */
+	FSimMarks Marks;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
@@ -174,6 +222,7 @@ struct FSimAnimalArt
 	float FemaleScale = 1.0f;
 	/** `variants`: more models of the same animal (other coats), one picked for each animal; Model is among the choices. */
 	TArray<FName> Variants;
+	FSimVary Vary;
 };
 
 /** Animals at each detail level this frame (USimAnimalSubsystem). */
@@ -261,7 +310,11 @@ private:
 	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
 	TMap<FName, FSimAnimalModel> ImportRides;
 	TMap<FName, FSimAnimalModel> ImportDrools;  // only those two fields are set
+	TMap<FName, FSimAnimalModel> ImportLives;   // only LiveFlames, LiveArcs and LiveArcsASecond
+	TMap<FName, FSimMarks> ImportMarks;       // without its sheet and material...
+	TMap<FName, FName> ImportMarkSheets;      // ...whose name this is
 	TMap<FName, TArray<FName>> ImportGazes;  // the great eye first
+	TSet<FName> ImportGazeHands;
 	/** Models with `tack`. */
 	TSet<FName> ImportTacks;
 	TSet<FName> ImportPacks;

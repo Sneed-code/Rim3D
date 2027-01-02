@@ -1,9 +1,12 @@
 #include "WindSubsystem.h"
 
+#include "ColonySim/Blizzard.h"
 #include "ColonySim/Cyclone.h"
 #include "ColonySim/CycloneWind.h"
+#include "ColonySim/Gravity.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Waves.h"
 #include "ColonySim/Weather.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -12,6 +15,7 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "FrameCost.h"
+#include "GravitySubsystem.h"
 #include "SimSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWind, Log, All);
@@ -149,6 +153,32 @@ void UWindSubsystem::Tick(float DeltaTime)
 					StormA = FLinearColor(static_cast<float>(Origin.X) + Storm.x * 100.0f, static_cast<float>(Origin.Y) + Storm.y * 100.0f, Storm.core * 100.0f, Storm.outer * 100.0f);
 					StormB = FLinearColor(Plants * Storm.peak * Storm.strength / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), Storm.spin, Storm.kind == colony::CycloneKind::Cyclone ? 1.0f : 0.0f, 0.0f);
 				}
+				// A singularity near by draws them in (docs/design/abilities.md "Singularity").
+				for (const colony::GravityWell& Well : Sim->gravity().wells())
+				{
+					const double Away = FVector2D::Distance(Eye, FVector2D(Well.x, Well.y));
+					const float Strong = colony::gravity::strength(Well);
+					if (Strong <= 0.0f || Away >= Best)
+					{
+						continue;
+					}
+					Best = Away;
+					StormA = FLinearColor(static_cast<float>(Origin.X) + Well.x * 100.0f, static_cast<float>(Origin.Y) + Well.y * 100.0f, 200.0f, Well.reach * 100.0f);
+					StormB = FLinearColor(Plants * 40.0f * Strong / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), Well.spin, 0.0f, 1.0f);
+				}
+				// A blizzard whips them round as a small twister would.
+				for (const colony::Blizzard& Storm : Sim->blizzards().storms())
+				{
+					const double Away = FVector2D::Distance(Eye, FVector2D(Storm.x, Storm.y));
+					const float Strong = colony::blizzard::strength(static_cast<float>(Storm.age) / colony::blizzard::kSteps, static_cast<float>(Storm.life) / colony::blizzard::kSteps);
+					if (Strong <= 0.0f || Away >= Best)
+					{
+						continue;
+					}
+					Best = Away;
+					StormA = FLinearColor(static_cast<float>(Origin.X) + Storm.x * 100.0f, static_cast<float>(Origin.Y) + Storm.y * 100.0f, Storm.radius * 50.0f, Storm.radius * 120.0f);
+					StormB = FLinearColor(Plants * colony::blizzard::kWind * Strong / FMath::Max(GWindMetres.GetValueOnGameThread(), 1.0f), 1.0f, 0.0f, 0.0f);
+				}
 			}
 			Instance->SetVectorParameterValue(TEXT("StormA"), StormA);
 			Instance->SetVectorParameterValue(TEXT("StormB"), StormB);
@@ -193,6 +223,43 @@ FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
 		{
 			const colony::CycloneWind Wind = colony::cyclone::windAt(Storm, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 4.0f, false);
 			Air += FVector(Wind.x, Wind.y, Wind.up) * 100.0;
+		}
+	}
+	if (Sim && !Sim->gravity().wells().empty())
+	{
+		// A singularity draws the air in too, through any roof.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		Air += UGravitySubsystem::AirAt(*Sim, Metres.X, Metres.Y, Metres.Z) * 100.0;
+	}
+	if (Sim && !Sim->blizzards().storms().empty())
+	{
+		// A blizzard: inside, under a roof too, and as far as the walls let it.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		for (const colony::Blizzard& Storm : Sim->blizzards().storms())
+		{
+			const float Up = static_cast<float>(Metres.Z) - Storm.z;
+			if (Storm.blows() && Up > -1.0f && Sim->blizzards().inside(Storm, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), Storm.level, FMath::Max(Up, 0.0f)))
+			{
+				float Wind[3];
+				colony::blizzard::windAt(static_cast<float>(Metres.X) - Storm.x, static_cast<float>(Metres.Y) - Storm.y, Up, Storm.radius, Storm.high, static_cast<float>(Storm.age) / colony::blizzard::kSteps,
+					colony::blizzard::strength(static_cast<float>(Storm.age) / colony::blizzard::kSteps, static_cast<float>(Storm.life) / colony::blizzard::kSteps), Storm.seed, Wind);
+				Air += FVector(Wind[0], Wind[1], Wind[2]) * 100.0;
+			}
+		}
+	}
+	if (Sim)
+	{
+		// In a crushing wave hair and cloth stream with the water; just over it the air is dragged along.
+		const FVector Metres = (World - Source->GetWorldOrigin()) * 0.01;
+		for (const colony::Wave& Wave : Sim->waves().all())
+		{
+			float Depth = 0.0f, FlowX = 0.0f, FlowY = 0.0f;
+			int32 AtX = 0, AtY = 0;
+			if (Wave.water.sample(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), Depth, FlowX, FlowY) && Wave.water.cellAt(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), AtX, AtY))
+			{
+				const float Over = static_cast<float>(Metres.Z) - Wave.water.bed[colony::wave::Field::at(AtX, AtY)] - Depth;
+				Air += FVector(FlowX, FlowY, 0.0) * 100.0 * static_cast<double>(Over < 0.0f ? 1.6f : FMath::Max(0.0f, 1.0f - Over));
+			}
 		}
 	}
 	if (!Blasts.still())

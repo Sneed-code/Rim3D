@@ -95,6 +95,10 @@ struct ParkourRules {
     float leapGrabM = 1.0f;
     float leapStandReachM = 1.6f;
     float leapMaxSpeed = 9.0f;
+    // The late jump (sneed 2026-12-31, "coyote time"): how long after running off an edge the jump key still jumps, and how
+    // far above the feet a top may be that the jump over an edge still gets a foot onto.
+    float coyoteSeconds = 0.1f;
+    float edgeStepUpM = 0.3f;
     // Heights of the drawn things a climber stands on (the same numbers as Unreal's TerrainDraw): a wall and a room's
     // roof are a level high (Map::kLevelHeightM), rock blocks rockTopM.
     float rockTopM = 4.0f;
@@ -219,6 +223,13 @@ struct RunMemory {
     int slow = 0;   // short steps since (a step or two of a slow frame's catch-up doesn't end the run)
 };
 
+// The player's jump on the spot or in a run: the body goes up in the picture alone, but the sim keeps when, so that one still in
+// the air as the run crosses an edge carries over it (ParkourSystem::edgeLeap). `up`: metres it rises.
+struct Hop {
+    int64_t at = 0;
+    float up = 0.45f;
+};
+
 // A jump pack's numbers (its def's `jumpPack` block): the furthest it goes, the spool-up, the flight speed, how much
 // higher than the start it can land or clear, the lowest arc, the room it keeps over what it flies over.
 struct JetJumpSpec {
@@ -295,7 +306,13 @@ public:
     // climb or a mantle, into a low block a vault. True if a move started.
     bool pushed(Entity pawn, float wantX, float wantY, float gotX, float gotY);
     // The player's jump (Space): costs jumpStamina. False if there is too little (souls on) or the pawn can't jump now.
-    bool jump(Entity pawn, std::string& error);
+    // `up` metres high (0: jumpHeightM). In the first coyoteSeconds of a fall off an edge it was running over it still jumps, from
+    // where it is in the air (parkour.md "The late jump").
+    bool jump(Entity pawn, std::string& error, float up = 0.0f);
+    bool lateJump() const { return lateJump_; }  // the player's setting (SetCombatOptionsCommand)
+    void setLateJump(bool on) { lateJump_ = on; }
+    // Whether the jump key would still jump although it falls already.
+    bool canLateJump(Entity pawn) const;
     // The jump key facing a wall, a rock face or a roof's edge (sneed 2026-12-07: "T into a wall should climb it"): the
     // face within reach the way (fx, fy) looks (snapped to the nearest side) is climbed or mantled from standing. With
     // `apply` false it only says whether it would (Unreal asks before it plays a jump).
@@ -405,6 +422,11 @@ private:
     std::function<bool(Entity, float, float)> tumble_;
     int64_t now_ = 0;
     std::vector<Entity> order_;
+    bool lateJump_ = true;
+    // Over an edge in a jump of its own: from (x, y, z), rising at `rise` metres a second, `mps` along (ux, uy), to wherever that
+    // comes down. False if nowhere.
+    bool edgeLeap(Entity pawn, float x, float y, float z, float ux, float uy, float mps, float rise, int64_t now);
+    bool hopOver(Entity pawn, const Position& pos, float standZ, float ux, float uy, float speed);
     uint64_t vaults_ = 0;
     uint64_t climbs_ = 0;
     uint64_t drops_ = 0;

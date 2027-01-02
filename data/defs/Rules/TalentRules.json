@@ -1,6 +1,6 @@
 [
   {
-    "defName": "TalentRules",
+    "defName": "TalentRules", "label": "levels and talents",
     "source": "ours",
     "xpFirstPoint": 100,
     "xpGrowthPerPoint": 0,

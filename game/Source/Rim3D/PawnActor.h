@@ -12,6 +12,7 @@
 #include "PawnSubsystem.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/BodyLife.h"
 #include "ColonySim/EggPose.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
@@ -30,6 +31,7 @@
 #include "PawnActor.generated.h"
 
 class UAnimSequence;
+class UMakeHumanAnimInstance;
 class USimPawnSubsystem;
 class USimSubsystem;
 class UInstancedStaticMeshComponent;
@@ -311,6 +313,9 @@ public:
 	int32 GetRagdollPushes() const { return RagdollPushes; }
 	/** For the tests: the fastest part of the ragdoll last frame, cm/s, and whether it sleeps now. */
 	float GetRagdollFastest() const { return RagdollFastest; }
+	FName GetRagdollFastestPart() const { return RagdollFastestPart; }
+	double GetRagdollOffSpot() const { return RagdollOffSpotCm; }
+	int32 GetRagdollUnsunk() const { return RagdollUnsinks; }
 	bool IsRagdollAsleep() const;
 	/** The ragdoll's floor taken away (carried on a back, BodyCarrySubsystem) or made again under where the pawn is now. */
 	void ResetRagdollFloor(bool bWanted);
@@ -453,7 +458,12 @@ public:
 	void PlayDodge(const FVector& TowardWorld);
 	/** Freezes the swing, the animation and the flinch for `Seconds` of real time (the hit-stop). */
 	void HitStop(float Seconds, bool bStruck = false);
+	/** A parry's lean of the chest in the world, for the next animation update only (WeaponDrawParry.cpp sets it each frame). */
+	void SetParryLean(const FQuat& World) { ParryLean = World; }
 	bool IsHitStopped() const { return HitStopLeft > 0.0f; }
+	/** Standing still in this frame because the sim holds it for a blow (docs/design/hitstop.md). */
+	bool IsStruckStill() const { return bStruckStill; }
+	int32 GetStruckStills() const { return StruckStills; }
 	const FMeleeSwingTrack& GetSwing() const { return Swing; }
 	/** 0 to 1: how far the weapon has come up to block. */
 	float GetBlockBlend() const { return BlockBlend; }
@@ -687,6 +697,7 @@ private:
 	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
+	bool bExecutionHands = false;
 	// Wings and tails out of the way (PawnRest.cpp, docs/design/wings-tails-rest.md).
 	colony::WingRest WingsAtRest;
 	/** Down or dead nothing holds the wings: they hang, trail and lie by their own weight (docs/design/flight.md "Limp"). */
@@ -811,6 +822,8 @@ private:
 	TObjectPtr<USkeletalMeshComponent> RaceParts;
 	int32 RaceEarCover = 0;
 	void DestroyRace();
+	/** Shuts the eyes of a race's own faces all the way, whatever moved the lids. */
+	void UpdateRaceBlink();
 	void UpdateRaceCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
@@ -850,6 +863,8 @@ private:
 	/** The same for the races' new looks (CreatorPeople::RaceLooksOn). */
 	bool bAppliedRaces = true;
 	bool bAppliedLifelike = true;
+	bool bAppliedLifelikeClose = true;
+	bool bAppliedSkinLively = false;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -938,8 +953,14 @@ private:
 	float RagdollSeconds = 0.0f;
 	float RagdollStillSeconds = 0.0f;
 	float RagdollCreepSeconds = 0.0f;
+	TArray<FVector> RagdollStaySpots;  // where its parts were when it last went anywhere, and how long ago that is
+	float RagdollStaySeconds = 0.0f;
 	float RagdollPinSeconds = 0.0f;   // PinRagdoll: damped still until this runs out
 	bool bRagdollBlastThrown = false; // thrown by a blast: left where it flew, not steered back over its spot
+	bool bRagdollDrawnBack = false;   // late, and so far off its spot that it is drawn back
+	bool bRagdollWasDrawnBack = false;  // and that has been done since it fell or was last pushed
+	double RagdollOffSpotCm = 0.0;    // how far its hips lie from the sim's spot (the tether's, for the smokes)
+	FName RagdollFastestPart;
 	float RagdollFastest = 0.0f;
 	bool bSoftTissueBeforeRagdoll = true;
 	int32 RagdollSleeps = 0;
@@ -984,6 +1005,7 @@ private:
 	float LeanDegrees = 0.0f;
 	/** The hit lean drawn last, and the one a new hit took over from (eased out under the new one). */
 	FQuat LeanShown = FQuat::Identity;
+	FQuat ParryLean = FQuat::Identity;
 	FQuat LeanCarry = FQuat::Identity;
 	int32 HitReactions = 0;
 	int32 FleshKicks = 0;
@@ -998,6 +1020,8 @@ private:
 	float DodgeAge = kDodgeSeconds;
 	float DodgeSide = 1.0f;
 	float HitStopLeft = 0.0f;
+	bool bStruckStill = false;
+	int32 StruckStills = 0;
 	// Real seconds since the last hit-stop ended: the clip catches up on the sim smoothly, no jump to its moment.
 	float SinceHitStop = 99.0f;
 	/** Real seconds the sim's clip has been drawn, and how far (seconds, + = behind) it was off the sim's moment last frame. */
@@ -1100,6 +1124,10 @@ private:
 	/** Tells the body what to stay out of: itself, whoever it is with, what it rides. */
 	void UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** The arms as the clip has them, not as this drew them the frame before: the hidden mannequin's, at this body's lengths. */
+	void PutClipArms(colony::pairfit::Body& Mine) const;
+	/** An execution's last few centimetres: the killer's hands on this very body (docs/design/executions.md). True while it has them. */
+	bool UpdateExecutionHands(const colony::ThingView& Now, UMakeHumanAnimInstance& Anim);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
@@ -1136,6 +1164,8 @@ private:
 	FRandomStream LiveFaceRandom;
 	TMap<FName, float> LiveFaceSet;   // what it set last, to clear what is no longer driven
 	bool bLiveFaceActive = false;
+	bool bEyesForTest = false;
+	colony::BodyLifePose EyesForTest;
 	bool bLiveFaceEnabled = true;
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
@@ -1153,6 +1183,12 @@ public:
 	 *  instead of the sim's (none: the sim's), talking or not. */
 	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
+	/** A smoke test moves its eyes and lids by hand (null: its own again). */
+	void SetEyesForTest(const colony::BodyLifePose* Pose)
+	{
+		bEyesForTest = Pose != nullptr;
+		EyesForTest = Pose ? *Pose : colony::BodyLifePose();
+	}
 	/** Lip sync now (the smoke test): how far a voice clip drives the mouth (0 to 1), and the jaw and lip-close curves then. */
 	float GetLipSyncShare() const { return LipSyncShare; }
 	float GetLipSyncJaw() const { return LipSyncJaw; }
@@ -1285,6 +1321,11 @@ private:
 	FVector MoveLoopFull = FVector::ZeroVector;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopFadeMontage;
 	FVector MoveLoopFadeFull = FVector::ZeroVector;
+	/** On a seat or a bed: the same way (across the ground) in the world's axes, so that turning about the sim's spot doesn't swing the body round it. */
+	FVector MoveLoopPlace = FVector::ZeroVector;
+	FVector MoveLoopFadePlace = FVector::ZeroVector;
+	bool bMoveLoopPlaced = false;
+	bool bMoveLoopFadePlaced = false;
 	bool bMoveLoopHeld = false;  // held at a moment (stepping into cover) instead of looping
 	/** The last loop's travel, weighted as it blends out (nought once it has). */
 	FVector MoveLoopFadeOffsetNow();
@@ -1367,6 +1408,10 @@ private:
 	float RideTwist = 0.0f;
 	double SeatRiseCm = 0.0;  // how much higher this body sits than its hip joints alone say, so its rump and belly stay out of the mount
 	float DrawnYawRate = 0.0f;
+	/** Feet in the ice of a frost nova: the way they point, and how far off that the body last wanted to turn. */
+	bool bFeetHeld = false;
+	float FeetHeldYaw = 0.0f;
+	float FeetHeldTurn = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;
 	bool bPreviewLive = false;

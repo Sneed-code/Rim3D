@@ -476,6 +476,7 @@ TEST_CASE("Melee: a pawn with a melee weapon parries swings from the front until
     auto sim = meleeTestSim(41);
     sim->melee().setSoulsEnabled(false);  // the parry from before Elden Ring style melee (souls-combat.md has its guard)
     sim->melee().setWeaponGuard(true);    // off in the data since sneed 2026-12-02; the parry itself still works
+    CHECK(sim->melee().setParryRule("ai", 0.0f));  // nor the timed parry (parry.md), which would meet some of these blows first
     const Entity attacker = meleeTestPawn(*sim, 30.5f, 30.5f, "Melee_Mace");
     const Entity blocker = meleeTestPawn(*sim, 31.5f, 30.5f, "Melee_Gladius");
     meleeTestSkill(*sim, attacker, 20);

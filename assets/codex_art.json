@@ -756,7 +756,243 @@
    "kind": "creature",
    "lamps": false
   },
+  "Troll": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollBog": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollStone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollAsh": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollClay": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollWar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TrollRiver": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Lich": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "LichFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Wraith": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "WraithFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Skeleton": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SkeletonFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuard": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadGuardFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnight": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightDrowned": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "DeadKnightFrost": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Clatter": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Tor": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TorBasalt": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "TorSandstone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Firebox": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FireboxStill": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FireboxWreck": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Hogshead": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "HogsheadHulk": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "HogsheadCharred": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Slip": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlipKaolin": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Gutterfiend": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "GutterfiendBasalt": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "GutterfiendMarble": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "OldGrowth": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "OldGrowthBurnt": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "OldGrowthBlossom": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Slagheart": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlagheartObsidian": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlagheartCharcoal": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Calving": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "CalvingBlack": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "CalvingMoraine": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Fulgurite": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FulguriteVolcanic": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "FulguriteRust": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlipTerracotta": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicChestPainted": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrateSand": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrateNavy": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindleechUmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindHuskAshen": {
    "kind": "creature",
    "lamps": false
   },
@@ -781,6 +1017,78 @@
    "lamps": false
   },
   "OnlookerDeep": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsman": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsmanAsh": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderHuntsmanEmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderWidow": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderWidowBone": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SpiderPale": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicChest": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MimicCrate": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeCube": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeCubeAmber": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOoze": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOozeRose": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeOozeBlue": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "SlimeTar": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "Mindleech": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindleechIvory": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindElder": {
+   "kind": "creature",
+   "lamps": false
+  },
+  "MindHusk": {
    "kind": "creature",
    "lamps": false
   },
@@ -18892,6 +19200,66 @@
     "FT_H_WindowFin_C__Frame"
    ],
    "tinted": true
+  },
+  "TP_Rail_Iron": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Rail_Log": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Rail_White": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TP_Rail_Wood": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairIron": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairLog": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepIron": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepLog": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepWhite": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairSteepWood": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairWhite": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_StairWood": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
   }
  },
  "buildings": [
@@ -53665,6 +54033,33 @@
    }
   },
   {
+   "def": "FT_W_RailLow",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "FT_W_RailLow",
+    "fbx": "assets/raw/codex/FT_W_RailLow/FT_W_RailLow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "FT_X_Board",
+   "credit": "our own; scans by Poly Haven (CC0)",
+   "art": {
+    "name": "FT_X_Board",
+    "fbx": "assets/raw/codex/FT_X_Board/FT_X_Board_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/FT_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "FT_A_BigDoor",
    "credit": "Codex Astra 6.3 (our own model)",
    "art": {
@@ -53748,7 +54143,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Door/FT_A_Door_Leaf_Game.fbx",
@@ -53803,7 +54204,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_FloorLamp/FT_A_FloorLamp__Frame_Game.fbx"
@@ -53821,7 +54228,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_FuelCart/FT_A_FuelCart__Frame_Game.fbx"
@@ -53911,7 +54324,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PadCorner/FT_A_PadCorner__Frame_Game.fbx"
@@ -53947,7 +54366,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PadSide/FT_A_PadSide__Frame_Game.fbx"
@@ -53965,7 +54390,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PadSideB/FT_A_PadSideB__Frame_Game.fbx"
@@ -54001,7 +54432,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_PartitionGlass/FT_A_PartitionGlass_Glass_Game.fbx",
@@ -54092,7 +54529,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_RoofLamp/FT_A_RoofLamp__Frame_Game.fbx"
@@ -54110,7 +54553,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_RoofSky/FT_A_RoofSky__Frame_Game.fbx"
@@ -54218,7 +54667,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_TopLight/FT_A_TopLight_Glass_Game.fbx",
@@ -54291,7 +54746,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Tug/FT_A_Tug__Frame_Game.fbx"
@@ -54363,7 +54824,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_A_Windsock/FT_A_Windsock__Frame_Game.fbx"
@@ -54381,7 +54848,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Anaesthesia/FT_H_Anaesthesia__Frame_Game.fbx"
@@ -54471,7 +54944,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Canopy/FT_H_Canopy__Frame_Game.fbx"
@@ -54543,7 +55022,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_DoorBay/FT_H_DoorBay_Leaf_Game.fbx",
@@ -54562,7 +55047,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_DoorGlass/FT_H_DoorGlass_Leaf_Game.fbx",
@@ -54581,7 +55072,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_DoorIn/FT_H_DoorIn_Leaf_Game.fbx",
@@ -54618,7 +55115,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_FloorLamp/FT_H_FloorLamp__Frame_Game.fbx"
@@ -54654,7 +55157,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_ImplantTable/FT_H_ImplantTable__Frame_Game.fbx"
@@ -54690,7 +55199,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_InnerGlass/FT_H_InnerGlass_Glass_Game.fbx",
@@ -54727,7 +55242,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_InstrumentCart/FT_H_InstrumentCart__Frame_Game.fbx"
@@ -54745,7 +55266,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_LimbPrinter/FT_H_LimbPrinter_Glass_Game.fbx",
@@ -54764,7 +55291,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_LimbRack/FT_H_LimbRack_Glass_Game.fbx",
@@ -54801,7 +55334,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_NurseDesk/FT_H_NurseDesk__Frame_Game.fbx"
@@ -54873,7 +55412,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_RoofLamp/FT_H_RoofLamp__Frame_Game.fbx"
@@ -54909,7 +55454,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_ScanDesk/FT_H_ScanDesk__Frame_Game.fbx"
@@ -54927,7 +55478,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Scanner/FT_H_Scanner__Frame_Game.fbx"
@@ -54999,7 +55556,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_SurgeryTable/FT_H_SurgeryTable__Frame_Game.fbx"
@@ -55125,7 +55688,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_Window/FT_H_Window_Glass_Game.fbx",
@@ -55144,7 +55713,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_WindowBase/FT_H_WindowBase_Glass_Game.fbx",
@@ -55163,7 +55738,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_WindowFin/FT_H_WindowFin_Glass_Game.fbx",
@@ -55182,7 +55763,13 @@
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
     "normalOpenGL": true,
-    "nanite": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ],
     "vertexTint": "FT_N_",
     "partFbx": [
      "assets/raw/codex/FT_H_WindowFin_C/FT_H_WindowFin_C_Glass_Game.fbx",
@@ -55214,6 +55801,162 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/FT_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/FrontierTropical/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_Iron",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_Iron",
+    "fbx": "assets/raw/codex/TP_Rail_Iron/TP_Rail_Iron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_Log",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_Log",
+    "fbx": "assets/raw/codex/TP_Rail_Log/TP_Rail_Log_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_White",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_White",
+    "fbx": "assets/raw/codex/TP_Rail_White/TP_Rail_White_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TP_Rail_Wood",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TP_Rail_Wood",
+    "fbx": "assets/raw/codex/TP_Rail_Wood/TP_Rail_Wood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairIron",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairIron",
+    "fbx": "assets/raw/codex/TW_StairIron/TW_StairIron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairLog",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairLog",
+    "fbx": "assets/raw/codex/TW_StairLog/TW_StairLog_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepIron",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepIron",
+    "fbx": "assets/raw/codex/TW_StairSteepIron/TW_StairSteepIron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepLog",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepLog",
+    "fbx": "assets/raw/codex/TW_StairSteepLog/TW_StairSteepLog_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepWhite",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepWhite",
+    "fbx": "assets/raw/codex/TW_StairSteepWhite/TW_StairSteepWhite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairSteepWood",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairSteepWood",
+    "fbx": "assets/raw/codex/TW_StairSteepWood/TW_StairSteepWood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairWhite",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairWhite",
+    "fbx": "assets/raw/codex/TW_StairWhite/TW_StairWhite_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_StairWood",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_StairWood",
+    "fbx": "assets/raw/codex/TW_StairWood/TW_StairWood_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

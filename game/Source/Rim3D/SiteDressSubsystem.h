@@ -23,6 +23,9 @@ namespace colony { class Sim; }
  * The factions' towns (docs/design/faction-towns.md) are dressed the same way by colony::dressTown: wall faces, roofs, banners,
  * the town wall and its gate.
  *
+ * A piece belongs to a storey of its house (docs/design/faction-towns.md, "Upper floors"): it goes from view with that storey,
+ * when the player looks at a lower one or stands on one inside (ULevelsSubsystem).
+ *
  * Console: Sites.Dress (0 draws none).
  */
 UCLASS()
@@ -46,16 +49,38 @@ protected:
 
 private:
 	void Clear();
-	void Draw(const colony::Sim& Core, const TArray<int32>& Near);
-	void ShowOverhead(bool bForce);
+	/** A piece as it stands, and what it goes from view with. */
+	struct FLaid
+	{
+		FTransform Place;
+		FName Mesh;
+		int32 Level = 0;    // the map level of its storey
+		int32 Column = 0;
+		bool bOverhead = false;
+	};
+	struct FKind
+	{
+		FName Mesh;
+		int32 Level = 0;
+		bool bOverhead = false;  // goes with the roofs
+		bool bOpened = false;    // over the storey somebody is on inside: only its shadow stays
+		uint64 Sum = 0;          // of its instances
+	};
+
+	void Gather(const colony::Sim& Core, const TArray<int32>& Near);
+	void Draw();
+	void ShowStoreys(bool bForce);
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> DrawActor;
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Components;
-	TSet<FName> Overhead;      // the kinds that go with the roofs
-	bool bOverheadShown = true;
+	TMap<FName, FKind> Kinds;  // of Components
+	TArray<FLaid> Laid;
+	bool bRoofsShown = true;
+	int32 ShownTop = 0;        // the highest storey shown
+	uint32 BuiltOpened = 0;    // ULevelsSubsystem::GetOpenedSerial the pieces were drawn for
 	const colony::Sim* BuiltSim = nullptr;
 	int32 BuiltGeneration = -1;
 	uint64 BuiltChanges = 0;   // the map's buildings and floors when the pieces were last worked out

@@ -74,6 +74,16 @@ def models(prep, codex, text=""):
     return out
 
 
+PRESETS = "tools/presets/install_pieces.py"
+
+
+def presets(what, codex, words):
+    """[script] when a missing model is a piece of the pre-made buildings: that script copies <codex>/_presets/<batch>/pieces/<name>.glb into
+    place and has no list of names (2026-12-31: 244 pieces were called missing in the frontier pack, and all of them lay there)."""
+    name = what.split("/")[0]
+    return [PRESETS] if PRESETS in words and any((codex / "_presets").glob(f"*/pieces/{name}.glb")) else []
+
+
 def bareMaterial(m):
     """Only a name: no colour but the exporter's plain grey (0.8), no glow, nothing special."""
     colour = m.get("pbrMetallicRoughness", {}).get("baseColorFactor", [0.8, 0.8, 0.8, 1])
@@ -218,7 +228,7 @@ def main(argv=None):
         missing += 1
         print(f"MISSING: {picture} (the surface of {name}, which would be plain grey)")
     for name, what in models(prep, codex, text):
-        by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w]  # one of them writes it
+        by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w] or presets(what, codex, words)  # one of them writes it
         missing += not by
         print(f"{'made by ' + ', '.join(by[:3]) if by else 'MISSING'}: {what} ({name})")
     for step, rel in rawFolders(steps, root, codex):
