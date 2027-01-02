@@ -1,0 +1,524 @@
+{
+ "Customs/Customs.json": {
+  "FrayCompact/creed": [
+   "A deal is a thing you can drop on your foot. If it isn't on paper, nobody promised you a damn thing.",
+   "Your word weighs nothing once you leave the room. Put it in ink with a stamp on the corner, or we never had a deal."
+  ],
+  "FrayCompact/habits/0": [
+   "Every newborn gets a share certificate in a shipping line that went broke in 6340. Nobody has ever sold one.",
+   "As soon as a baby's washed, someone slips it a share certificate for a shipping line that folded in 6340. They'd sooner pawn their teeth than part with it."
+  ],
+  "FrayCompact/habits/1": [
+   "They shake hands with the left. The right one stays clean for the pen.",
+   "Offer your right hand and they pull back. Deals are shaken left-handed so the pen fingers stay clean."
+  ],
+  "FrayCompact/habits/2": [
+   "Asking what somebody paid for their boots counts as small talk.",
+   "Asking what your boots cost is just their way of saying hello."
+  ],
+  "FrayCompact/tastes/0/say": [
+   "They had half the caps off before you stopped talking.",
+   "Two of them had the caps prised off before you even finished speaking."
+  ],
+  "FrayCompact/tastes/1/say": [
+   "Their clerks are already arguing over who copies it out to sell by Friday.",
+   "Two junior clerks nearly knocked over an inkpot fighting for first go at copying it out for Friday's market."
+  ],
+  "FrayCompact/tastes/2/say": [
+   "They checked the stamp and pocketed it.",
+   "They held the stamp to the light and pocketed it."
+  ],
+  "FrayCompact/tastes/3/say": [
+   "Their grandparents lived on that paste for eleven years, and then hanged the cook.",
+   "Their grandparents scraped through eleven lean years on that paste, and they hanged the cook the morning the grain arrived."
+  ],
+  "FrayCompact/minds/0/say": [
+   "A man in chains can't sign a receipt. We'll remember whose face we saw here.",
+   "How's a man in irons supposed to sign a bill of sale? Don't think we're forgetting your face."
+  ],
+  "FrayCompact/minds/1/say": [
+   "You've got a radio and you pick up when it rings. That's a proper town.",
+   "Working radio, and somebody actually answers it when it buzzes. You're running a real town here."
+  ],
+  "FrayCompact/dead/text": [
+   "They bury their dead with the share certificate in the breast pocket.",
+   "When someone dies, they button their best jacket over that old share certificate before they lower the box."
+  ],
+  "FrayCompact/holidays/0/text": [
+   "At noon they cross out every debt under ten silver, and whoever was owed the most buys the drinks.",
+   "When the noon bell goes, every tab under ten silver gets a thick black line through it, and the biggest lender in the room has to buy the drinks."
+  ],
+  "FreeHold/creed": [
+   "Inside the fence is mine. Outside the fence is weather.",
+   "My fence is where my care stops. Everything past the wire might as well be rain."
+  ],
+  "FreeHold/habits/0": [
+   "Every hold keeps one good chair by the gate for a stranger, and one rifle pointed at the chair.",
+   "Every gate has a decent chair set out for guests, right in the sights of a propped-up rifle."
+  ],
+  "FreeHold/habits/1": [
+   "You learn the dog's name first. Sometimes you never get theirs.",
+   "You'll know the dog's name inside a minute, and maybe never hear theirs at all."
+  ],
+  "FreeHold/habits/2": [
+   "Nobody says thank you. They fix your pump and fuck off.",
+   "Don't expect thanks. They'll patch your leaky pump and fuck off without knocking."
+  ],
+  "FreeHold/tastes/0/say": [
+   "That'll still work next winter.",
+   "Good steel. It won't quit come winter."
+  ],
+  "FreeHold/tastes/1/say": [
+   "They already know which busted machine it's going in.",
+   "Nobody smiled, because they were already mentally bolting it into a dead generator back home."
+  ],
+  "FreeHold/tastes/2/say": [
+   "They counted it twice and asked what the catch was.",
+   "They counted the stack twice and asked what you were really after."
+  ],
+  "FreeHold/tastes/3/say": [
+   "They asked what it does.",
+   "They wanted to know what it fixes."
+  ],
+  "FreeHold/minds/0/say": [
+   "Sandbags. You've met the bastards down the road, then.",
+   "Proper sandbags. I take it you've met the bastards up the track, then."
+  ],
+  "FreeHold/minds/1/say": [
+   "You lock people up indoors? Where do you put the chair?",
+   "You pen strangers indoors? Where the hell are you supposed to set the chair?"
+  ],
+  "FreeHold/dead/text": [
+   "They bury their dead beside the gate, facing out.",
+   "Their dead go down beside the gatepost, facing the road."
+  ],
+  "FreeHold/holidays/0/text": [
+   "Once a year everybody walks their own fence and moves one post a hand's width outward. The neighbours look the other way until sundown.",
+   "Every year each holder walks the boundary and shifts a single fence post a palm's width further out, while the neighbours stare hard at their boots until dark."
+  ],
+  "ClanGentle/creed": [
+   "Every animal you kill was lent to you. Pay it back before you die, or your children start out owing.",
+   "No beast belongs to the knife. It's a loan, and whatever you don't settle in your own lifetime drops straight onto your children's backs."
+  ],
+  "ClanGentle/habits/0": [
+   "A hunter ties a knot in a belt cord for every kill, and only unties one when something they planted comes up.",
+   "Every kill puts another knot in a hunter's belt cord, and that knot stays tight until a seed from their own hand breaks the soil."
+  ],
+  "ClanGentle/habits/1": [
+   "They apologise to eggs.",
+   "Every cracked egg gets an apology."
+  ],
+  "ClanGentle/habits/2": [
+   "Nobody steps over a sleeping dog. Even in a hurry, they go round.",
+   "Even if the roof's leaking, nobody ever steps over a sleeping dog. You walk the long way round."
+  ],
+  "ClanGentle/tastes/0/say": [
+   "They ate half and stuffed the rest in their pockets to plant.",
+   "Half of it went straight into their mouths, and the sticky rest went into their coat pockets for the garden."
+  ],
+  "ClanGentle/tastes/1/say": [
+   "The oldest of them crushed a pinch of it and sniffed her thumb for a while.",
+   "The grey-haired woman at the front ground a bit between her knuckles and stood smelling her thumb in complete quiet."
+  ],
+  "ClanGentle/tastes/2/say": [
+   "You butchered the one who stayed awake so that you could sleep.",
+   "You took a knife to the creature that kept watch while your eyes were shut."
+  ],
+  "ClanGentle/tastes/3/say": [
+   "It never rots. What is it ever going to feed?",
+   "Nothing can rot it. If the worms can't eat it, what good is it to anyone?"
+  ],
+  "ClanGentle/minds/0/say": [
+   "You put back what you take. That's a short list of people.",
+   "You're putting back what you pull out of the dirt. Not many towns bother."
+  ],
+  "ClanGentle/minds/1/say": [
+   "That thing was never born. Keep our mats away from it tonight.",
+   "Nothing with a mother made that thing. Don't put our sleeping mats anywhere near it tonight."
+  ],
+  "ClanGentle/dead/text": [
+   "They lay their dead out in the open for the birds. Putting one in a hole is stealing from the birds.",
+   "Their dead are left out on open ground for the kites and crows. Digging a grave is just robbing the birds of their due."
+  ],
+  "ClanGentle/holidays/0/text": [
+   "Old cords are untied and planted with a seed in every knot. Whoever has none left to untie is fed by everyone else.",
+   "They sit together working the old belt cords loose, tucking a seed into every knot before it goes in the mud, and anyone whose cord is already smooth gets handed the best bowls all evening."
+  ],
+  "ClanFierce/creed": [
+   "You only boast about what somebody else saw. A fight without a witness is just waving your dick in the dark.",
+   "Keep your mouth shut unless somebody saw you do it. A scrap with no witness is just pissing into the wind."
+  ],
+  "ClanFierce/habits/0": [
+   "Every fighter drags a witness along, usually a cousin, usually bored.",
+   "Every fighter brings a cousin along to watch, and the cousin always looks bored stiff."
+  ],
+  "ClanFierce/habits/1": [
+   "Every spear is named after the first thing it missed.",
+   "Half their spears are called Pig or Tree, named after the first target they missed."
+  ],
+  "ClanFierce/habits/2": [
+   "Lie about a fight and they pull a tooth. The best talkers in the camp live on soup.",
+   "Catch a man padding a story and out comes a tooth. The flashiest storytellers round their fire can't chew anything firmer than broth."
+  ],
+  "ClanFierce/tastes/0/say": [
+   "Each of them found something wrong with it, and then they nearly came to blows over who got to keep it.",
+   "Every single one of them sneered at the balance, and five seconds later two brothers had their fists up over who was taking it home."
+  ],
+  "ClanFierce/tastes/1/say": [
+   "They wanted to know who saw you take it.",
+   "First thing they asked was who watched you win it."
+  ],
+  "ClanFierce/tastes/2/say": [
+   "It kills people when nobody's fucking looking? What do you even tell your mother?",
+   "You lay it in the grass and walk off? What the fuck am I supposed to tell my mother, that the mud did it?"
+  ],
+  "ClanFierce/tastes/3/say": [
+   "The food was older than the lad who spat it out.",
+   "A lad checked the date on the tin, then spat out something older than himself."
+  ],
+  "ClanFierce/minds/0/say": [
+   "A gun with nobody behind it. So who gets the credit, you prick, the wire?",
+   "Look at that, a rifle bolted to a post with no hand on the trigger. Who gets to drink to that kill, you prick, the battery?"
+  ],
+  "ClanFierce/minds/1/say": [
+   "Now that's a fire. You could call a cousin a liar round that.",
+   "Bloody decent fire you've got going here. Proper light for calling your cousin a liar to his face."
+  ],
+  "ClanFierce/dead/text": [
+   "They burn their dead by night, with a witness on each side shouting out what they saw.",
+   "They light their pyres after dark, with a witness yelling from either side of the flames so nobody can fudge the dead person's record."
+  ],
+  "ClanFierce/holidays/0/text": [
+   "The witnesses stand up one by one and say what really happened this year. Somebody keeps the pliers warm.",
+   "Once a year every witness climbs onto a crate and tells the straight truth about the season's scraps, while an aunt sits by the embers keeping the pliers warm."
+  ],
+  "ClanSavage/creed": [
+   "There's only so much luck. Every scrap you have came out of ours.",
+   "There is one pot of luck in this world, and whatever sits in your bowl was scraped out of ours."
+  ],
+  "ClanSavage/habits/0": [
+   "They spit on every wall they pass. A wall is somebody being rude in advance.",
+   "They spit against every wall they pass, since shutting strangers out is an insult ahead of time."
+  ],
+  "ClanSavage/habits/1": [
+   "The last one to finish eating goes first over the fence.",
+   "Nobody eats slow, because the last empty bowl climbs the next fence first."
+  ],
+  "ClanSavage/habits/2": [
+   "They burn a finished house after nine years, before it gets ideas.",
+   "Nine years is enough for any house, then they burn it before it gets bold."
+  ],
+  "ClanSavage/dead/text": [
+   "Whoever drops stays where they are. The ground can have a turn.",
+   "Drop on the trail and you stay there. You walked on the mud long enough."
+  ],
+  "ClanSavage/holidays/0/text": [
+   "They draw lots to see who goes first over the next wall. The winner eats before the children do.",
+   "They pull sticks from a fist to pick who climbs the next wall first, and whoever gets the short one takes the pot ahead of the children."
+  ],
+  "ValeWardens/creed": [
+   "A promise weighs four ounces, in lead. You can hold it, and you can drop it.",
+   "Four ounces of lead is what a man's word weighs. Either you carry it straight, or everyone hears it hit the floorboards."
+  ],
+  "ValeWardens/habits/0": [
+   "Whoever is sworn in casts a slug of lead that day and wears it on a string until the grave.",
+   "On the day you swear the oath, you pour your own lead slug and hang it round your neck on twine until you're cold."
+  ],
+  "ValeWardens/habits/1": [
+   "When a Warden dies the slug is melted into the town bell. If the bell sounds dull, somebody died a liar.",
+   "After a funeral, the dead Warden's slug goes straight into the melting pot for the town bell, and if the bronze rings flat, everybody knows a liar slipped into the dirt."
+  ],
+  "ValeWardens/habits/2": [
+   "They stand up when a cook walks in, and for nobody else.",
+   "Captains get a nod at best, since a Warden only rises when the cook enters the room."
+  ],
+  "ValeWardens/tastes/0/say": [
+   "They rang it with a knuckle first, to hear if it was honest.",
+   "The eldest rapped it with a bare knuckle, listening to make sure the metal wasn't lying."
+  ],
+  "ValeWardens/tastes/1/say": [
+   "One cup each, and somebody counted the cups.",
+   "Everyone took one cup while a sergeant tallied them on his fingers."
+  ],
+  "ValeWardens/tastes/2/say": [
+   "That stuff makes people swear to stupid things. They poured it out on your floor.",
+   "One sniff and they tipped the whole bottle over your boots, saying it only gets fools into oaths they can't keep."
+  ],
+  "ValeWardens/minds/0/say": [
+   "There's a body going cold out there and you're offering us lunch.",
+   "You've got an unburied corpse stiffening in the yard and you're waving sandwiches at us."
+  ],
+  "ValeWardens/minds/1/say": [
+   "That one never swore to you. You just tied the string on.",
+   "That person never gave you their word. All you did was knot a rope round their neck."
+  ],
+  "ValeWardens/minds/2/say": [
+   "You raised a stone for somebody. Good. So you know what's owed.",
+   "You raised a stone out back for one of your own. At least you know how to pay a debt to the dead."
+  ],
+  "ValeWardens/dead/text": [
+   "Every Warden gets a grave alone, never a pit with others.",
+   "No Warden shares a pit. Every grave is dug for one body alone."
+  ],
+  "ValeWardens/holidays/0/text": [
+   "The young ones cast their slugs and carry them under the tongue until sundown without a word. Half of them fail before breakfast.",
+   "The recruits pour fresh lead slugs at dawn and have to hold them under their tongues without speaking until dark, though most of them spit theirs out before the porridge is cold."
+  ],
+  "BlackBanner/creed": [
+   "A promise is a loan from an idiot.",
+   "A man's oath is just cheap credit from a mug."
+  ],
+  "BlackBanner/habits/0": [
+   "They wear stolen Warden slugs as coat buttons. A full row makes a captain.",
+   "Their coats are buttoned with nicked Warden slugs, and a full row makes you Captain."
+  ],
+  "BlackBanner/habits/1": [
+   "They sold their own bell the week they deserted, and still argue over who got cheated.",
+   "They flogged their own bell the week they bolted, and still row over who got short-changed."
+  ],
+  "BlackBanner/habits/2": [
+   "The boots of the dead are drawn for by lot, before supper.",
+   "Straws get drawn for a dead mate's boots before the stew even hits the table."
+  ],
+  "BlackBanner/tastes/0/say": [
+   "They were almost polite. They only went through half your pockets.",
+   "They liked it enough to leave half your pockets unpicked on the way out."
+  ],
+  "BlackBanner/tastes/1/say": [
+   "It's gone already. Their captain asked if the barrel was included.",
+   "They drained it flat, and the captain asked if the cask came with it."
+  ],
+  "BlackBanner/tastes/2/say": [
+   "They looked for a list of names in it, then dropped it in the mud.",
+   "One of them flipped through hoping for an address book of rich folk, found none, and chucked it face-down in a puddle."
+  ],
+  "BlackBanner/minds/0/say": [
+   "Respectable walls. It would have taken us a full week to rob you.",
+   "Solid masonry, I'll give you that. My boys would've needed a whole week and two ladders to clean you out."
+  ],
+  "BlackBanner/dead/text": [
+   "Nobody asks how their dead went. They ask what size the boots are.",
+   "Mention that a comrade just bought it, and the first question out of every mouth is what size boots he wore."
+  ],
+  "BlackBanner/holidays/0/text": [
+   "The night after the Wardens' Lead Day they play dice for the slugs they took that year. Lose your last button and you're a groom again.",
+   "The evening after the Wardens' Lead Day, they rattle dice for every stolen slug on their coats, and if you lose your last button you spend the year mucking out the horses."
+  ],
+  "SevenShores/creed": [
+   "The floor is warm, and polite people don't ask why.",
+   "The floorboards are warm, and well-bred folk have the manners not to wonder why."
+  ],
+  "SevenShores/habits/0": [
+   "They take their shoes off at any door and put a palm on the floor. If it's cold, they relax.",
+   "At every threshold they slip off their shoes and press a flat palm to the floorboards, letting out a quiet breath only when the wood feels properly cold."
+  ],
+  "SevenShores/habits/1": [
+   "Every public office keeps one telephone that nobody is allowed to touch. A clerk polishes it daily.",
+   "Each municipal hall maintains a single untouched telephone on a velvet mat, and a junior clerk is paid to buff the receiver every morning."
+  ],
+  "SevenShores/habits/2": [
+   "They never eat the last mouthful. It stays on the plate for whoever is downstairs.",
+   "Cleaning a plate is considered frightfully rude, as the final forkful is always left behind for whoever lives beneath the cellar."
+  ],
+  "SevenShores/tastes/0/say": [
+   "It was gone before the trunks were shut.",
+   "Their attendants spirited it away before you closed the lid."
+  ],
+  "SevenShores/tastes/1/say": [
+   "They asked who made it, and wrote the name down in a very small book.",
+   "They asked for the maker's name and wrote it in a notebook no bigger than a matchbox."
+  ],
+  "SevenShores/tastes/2/say": [
+   "They left one bite and thanked the floor.",
+   "They left a tidy bite behind and bowed softly to the floorboards."
+  ],
+  "SevenShores/tastes/3/say": [
+   "One of the delegates went pale and had to be helped to a chair.",
+   "The junior delegate lost all colour in his cheeks and had to be guided onto a bench with a damp handkerchief."
+  ],
+  "SevenShores/minds/0/say": [
+   "I put my hand on your floor. Might I trouble you for some hot water?",
+   "I pressed my palm to your floor out of habit. Might I ask for some warm water?"
+  ],
+  "SevenShores/minds/1/say": [
+   "You hung something up just to look at it. We'd been told to expect turnips.",
+   "How charming, you actually framed a picture for the wall. The harbour gossip had us bracing for mud and turnips."
+  ],
+  "SevenShores/dead/text": [
+   "They burn their dead, and the harbour master writes down which tide took the ashes.",
+   "Their dead are reduced to ash and tipped from the breakwater, while the harbour master enters the exact tide and hour into the port log."
+  ],
+  "SevenShores/holidays/0/text": [
+   "At noon all seven cities stop. One person, drawn by lot, picks up the telephone nobody may use, listens for a minute and hangs up. Nobody ever asks them about it.",
+   "At midday all seven cities come to a standstill while one citizen drawn by lot lifts the forbidden receiver for a full minute, and nobody ever dares ask what they heard on the line."
+  ],
+  "Breakaway/creed": [
+   "We burnt our numbers. Try giving us new ones and see where they go.",
+   "We tossed our service tags on the bonfire ten years back. Hand us fresh numbers and we'll show you where they fit."
+  ],
+  "Breakaway/habits/0": [
+   "Everything goes to a vote, even who cooks. Get caught saluting and you do the dishes.",
+   "Even chopping onions gets put to a show of hands, and if muscle memory catches you throwing a salute, you're scrubbing pots till midnight."
+  ],
+  "Breakaway/habits/1": [
+   "They still wake at five every morning, and they fucking hate it.",
+   "Every bastard still snaps awake at five in the morning, swearing at the ceiling."
+  ],
+  "Breakaway/habits/2": [
+   "Nobody walks in step. If two of them do it by accident, one hops.",
+   "Marching in step is banned, so if two match strides by mistake, one does an angry little hop."
+  ],
+  "Breakaway/tastes/0/say": [
+   "They took a vote. Only the old corporal said no, out of habit.",
+   "They put it to a vote, and only the old corporal grumbled no on principle."
+  ],
+  "Breakaway/tastes/1/say": [
+   "One of them had to go and stand outside in the rain for a bit.",
+   "One of the older squaddies took a single look at it, then wandered outside to stand in the drizzle by himself."
+  ],
+  "Breakaway/tastes/2/say": [
+   "They ate those for nine hundred days. They threw the tins back at your shins.",
+   "Nine hundred straight days of those fucking ration tins was plenty, so they pelted the lot right back at your ankles."
+  ],
+  "Breakaway/minds/0/say": [
+   "We've stood guard on better men than you for worse reasons.",
+   "Half of us pulled sentry on better blokes than you for stupider fucking brass."
+  ],
+  "Breakaway/minds/1/say": [
+   "We walked out on a whole bloody army over less than this.",
+   "We ditched an entire bloody regiment over less bollocks than this."
+  ],
+  "Breakaway/dead/text": [
+   "They bury their dead barefoot. The army owns the boots, and nobody is giving them back a second time.",
+   "Every mate goes into the clay barefoot, since the quartermaster owned their kit once and nobody's letting the army claim another pair of boots."
+  ],
+  "Breakaway/holidays/0/text": [
+   "On the day they left, the gate stays open from dawn to dark, and anybody who wants to go can go. They bake for whoever is still there at supper.",
+   "On the anniversary of the mutiny, they wedge the gate wide open from sunrise to dark so anyone can pack their bag and walk, then fire up the ovens for whoever is still hanging round at supper."
+  ],
+  "Concord/creed": [
+   "We hold the worlds on lease from the Sleepers. The rent is due whether or not they wake to collect it.",
+   "These worlds are merely leased to us by the Sleepers, and an honourable tenant pays the rent on the quarter day even when the landlord is asleep."
+  ],
+  "Concord/habits/0": [
+   "Nobody of rank is ever seen carrying anything. There is a servant for the handkerchief.",
+   "Nobody of rank lifts a parcel, and a dedicated footman trails behind purely to carry the handkerchief."
+  ],
+  "Concord/habits/1": [
+   "They sit in order of birth, and a whole hall will stand there hungry for an hour until the right person has sat down.",
+   "Dining chairs are taken strictly by order of birth, so eighty hungry guests will happily let the soup congeal for an hour rather than sit before their elders."
+  ],
+  "Concord/habits/2": [
+   "They say grace to the floor.",
+   "Their dinner grace is spoken directly to the floorboards."
+  ],
+  "Concord/tastes/0/say": [
+   "The third most important person present accepted it, in person. That is very good.",
+   "The third-ranking official touched it bare-handed, which for them is practically an embrace."
+  ],
+  "Concord/tastes/1/say": [
+   "The conversation stopped at once. Two secretaries bowed to it.",
+   "Every teacup froze in midair while two secretaries bowed straight to it."
+  ],
+  "Concord/tastes/2/say": [
+   "The envoy ate it with the correct spoon, and looked surprised that you owned one.",
+   "The envoy tasted it with the proper narrow spoon and wore the faint, startled look of someone finding porcelain in a pigsty."
+  ],
+  "Concord/tastes/3/say": [
+   "It was accepted graciously and sent straight out to the horses.",
+   "They thanked you smoothly, then had a groom tip it into the stable troughs."
+  ],
+  "Concord/tastes/4/say": [
+   "For a moment the envoy thought it might be an insult. Then the envoy was sure, and a clerk began taking notes.",
+   "A flicker of doubt crossed the envoy's face before settling into certainty, at which point a clerk quietly uncapped a fountain pen."
+  ],
+  "Concord/minds/0/say": [
+   "The envoy has asked that the floor not be mentioned in the report. The floor shall be mentioned in the report.",
+   "The envoy requested that your floorboards be omitted from the official minute. Your floorboards will naturally occupy half a page."
+  ],
+  "Concord/minds/1/say": [
+   "The envoy studied your carving for four full minutes and quite forgot to look bored.",
+   "For four uninterrupted minutes the envoy examined your sculpture, forgetting entirely to maintain an expression of polite fatigue."
+  ],
+  "Concord/minds/2/say": [
+   "You keep one of those indoors. We burnt an entire city to be rid of nine.",
+   "You actually keep one of those indoors. We reduced a port city to cinders merely to be rid of nine."
+  ],
+  "Concord/dead/text": [
+   "Nothing less than a stone sarcophagus will do for their dead. Earth is for vegetables.",
+   "Their dead require cut stone lids and dry vaults, since bare soil is considered fit only for turnips."
+  ],
+  "Concord/holidays/0/text": [
+   "The year's tithe is weighed out in public, to the gram, and one coin is dropped down a shaft while an official listens for it to land.",
+   "Once a year the entire tithe is weighed on public scales to the exact gram, before a senior registrar drops one coin down a deep shaft to listen for the clink."
+  ],
+  "Survivors/creed": [
+   "Which ship were you on? That comes first. Your name can wait.",
+   "Tell me the hull you fell out of first. I'll learn your name once I know where we stand."
+  ],
+  "Survivors/habits/0": [
+   "They don't use the calendar. They count their years from the crash.",
+   "Nobody bothers with standard dates, because every year gets counted forward from the morning the hull hit the trees."
+  ],
+  "Survivors/habits/1": [
+   "They all still have the seat belt.",
+   "Nobody ever throws away their old crash harness."
+  ],
+  "Survivors/habits/2": [
+   "There's always one plate too many on the table.",
+   "However many eat, one extra tin plate always sits clean on the table."
+  ],
+  "Survivors/dead/text": [
+   "They bury their dead with the berth number, in case somebody comes looking.",
+   "They carve the dead person's berth number onto the marker, just in case a salvage crew ever turns up with a manifest."
+  ],
+  "Pirate/creed": [
+   "You don't fuck with the split. Everything before the split is negotiable.",
+   "Touch the split and you're dead. Everything before the pile gets counted is anybody's fucking business."
+  ],
+  "Pirate/habits/0": [
+   "Steal from a crewmate and they make you cook.",
+   "Rob a shipmate and the crew hands you the galley ladle."
+  ],
+  "Pirate/habits/1": [
+   "A dead crewmate's kit is auctioned the same night, and nobody bids like a tight-arse.",
+   "The evening a mate buys it, their gear goes up for auction on the deck, and anyone who bids cheap gets a boot in the ribs."
+  ],
+  "Pirate/habits/2": [
+   "Nobody robs a midwife. Somebody tried once.",
+   "Midwives sail untouched. One fool tried his luck years back."
+  ],
+  "Pirate/dead/text": [
+   "They sell off the dead crewmate's kit before midnight and drink the money.",
+   "Before midnight strikes, they knock down every boot and knife the dead mate owned and pour the takings straight down their throats."
+  ],
+  "Pirate/holidays/0/text": [
+   "The year's takings are laid out on one table and shared. Nobody sails, nobody raids, and nobody is daft enough to sit with their back to the table.",
+   "Every haul from the past twelve months gets heaped onto one long table for the yearly share-out, with every hull tied up fast and nobody soft enough to turn their back on the pile."
+  ],
+  "RedLedger/creed": [
+   "The job was finished on time. What the job was is the client's business.",
+   "The work was completed by the agreed hour. What we were paid to do belongs entirely to the client."
+  ],
+  "RedLedger/habits/0": [
+   "They call each other by invoice number, even four drinks in.",
+   "Four whiskies deep in a back-street taproom, they still address one another by current invoice number."
+  ],
+  "RedLedger/habits/1": [
+   "A dead member's family is paid to the day, by hand, in small coins.",
+   "A courier delivers a dead operative's exact wages to the family, counted in small coin."
+  ],
+  "RedLedger/habits/2": [
+   "They leave a place tidier than they found it, apart from the one thing on the rug.",
+   "They wipe the sideboard and straighten the curtains before locking up behind them, leaving nothing out of place except the mess on the hearthrug."
+  ],
+  "RedLedger/dead/text": [
+   "They pay for their dead and close the ledger. They don't discuss them.",
+   "Once the final wage clears, they rule a red line through the name and drop the subject."
+  ],
+  "RedLedger/holidays/0/text": [
+   "No contract is opened until every old one is paid. The whole company shuts the doors and adds up.",
+   "Once a year the shutters come down across every office while the partners balance the books, and no fresh contract gets touched until the last old balance clears."
+  ]
+ }
+}

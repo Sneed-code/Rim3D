@@ -771,7 +771,7 @@ TEST_CASE("story: the machine says it is too early, and stands there again if it
     std::string label;
     std::string error;
     CHECK(sim.sites().usable(her, site->uses[0].entity, label, error));
-    CHECK(error == "it has no power: find out what happened to the ship first");
+    CHECK(error == "no power yet: work out what happened to the ship first");
     CHECK_FALSE(sim.sites().use(her, site->uses[0].entity, error));
     CHECK_FALSE(sim.sites().usable(her, her, label, error));
     const Entity first = site->uses[0].entity;

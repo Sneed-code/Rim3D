@@ -1,7 +1,7 @@
 [
   {
     "defName": "RefugeesChased", "source": "ours", "label": "refugees on the run", "questType": "Refugees",
-    "text": "A few travellers are running for your camp with raiders on their heels. Take them in, and stand with them when it comes.",
+    "text": "A handful of travellers are sprinting towards your fence with a raiding party right behind them. Open the gate and you'll have to help fight off the chase when it arrives.",
     "weight": 1.0, "earliestDay": 5, "minColonists": 2, "offerDays": [1, 3],
     "people": [1, 3], "faction": "Pirate", "effort": [1, 3], "delayHours": [1, 3], "deadlineHours": 24,
     "rewards": [{"thing": "Silver", "count": [60, 180]}],
@@ -9,20 +9,20 @@
   },
   {
     "defName": "WandererAsks", "source": "ours", "label": "a wanderer asks to join", "questType": "Wanderer",
-    "text": "A lone traveller has seen your smoke and wants to know if there's a bunk going.",
+    "text": "One wanderer spotted your chimney smoke from the ridge and wants to know if you've a spare mattress and a bowl of stew.",
     "weight": 1.5, "earliestDay": 0, "minColonists": 1, "offerDays": [1, 3],
     "onlyAsked": true, "notes": "Accepting brings one colonist in at a map edge. Same person the WandererJoin incident would bring, but you can say no. onlyAsked: never by chance any more, people who want to join come through NewcomerRules (docs/design/newcomers.md)."
   },
   {
     "defName": "SupplyCache", "source": "ours", "label": "a supply cache", "questType": "Stash",
-    "text": "A dead courier's beacon marks a cache nobody has claimed. Call it in and a drop pod puts the lot down at your door.",
+    "text": "A dead runner's transponder is pinging over an untouched stash. Ping the code back and a drop pod will dump the whole crate right outside your yard.",
     "weight": 1.0, "earliestDay": 0, "minColonists": 1, "offerDays": [2, 5],
     "rewards": [{"thing": "Steel", "count": [80, 200]}, {"thing": "ComponentIndustrial", "count": [2, 6]}],
     "notes": "Accepting drops the goods near the colony's middle at once."
   },
   {
     "defName": "HoldTheLine", "source": "ours", "label": "hold the line", "questType": "Defend",
-    "text": "Scouts say a raiding party is coming down the valley. Stop it here, and the farms downriver will pay you for it.",
+    "text": "Spotters report a pack of raiders marching down the valley track. Break them at your gates and the smallholders downriver will make it worth your trouble.",
     "weight": 1.0, "earliestDay": 8, "minColonists": 3, "offerDays": [1, 3],
     "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "Silver", "count": [150, 400]}],
@@ -30,7 +30,7 @@
   },
   {
     "defName": "ArchotechRelicArm", "source": "ours", "label": "an archotech arm", "questType": "Defend",
-    "text": "A trader's courier is carrying an archotech arm, a machine-mind relic worth more than most villages, and a war band means to have it. Keep the courier alive until they're beaten and the arm is yours.",
+    "text": "A merchant runner has an archotech arm strapped to their back, an old machine-mind prize worth more than six farms put together, and a war band is hunting them for it. Keep the runner breathing until the pursuers are dealt with and you can keep the arm.",
     "weight": 0.15, "earliestDay": 30, "minColonists": 3, "offerDays": [1, 3],
     "faction": "Pirate", "effort": [4, 4], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "ArchotechArm", "count": [1, 1]}],
@@ -38,7 +38,7 @@
   },
   {
     "defName": "ArchotechRelicLeg", "source": "ours", "label": "an archotech leg", "questType": "Defend",
-    "text": "A trader's courier is carrying an archotech leg, a machine-mind relic somebody has already been killed for twice, and a war band is close behind. Hide the courier until they're beaten and the leg is yours.",
+    "text": "A merchant runner is bolting through the scrub with an archotech leg, a machine-mind piece that has already put two previous owners in the dirt, with a war band closing fast. Shelter the runner until the hunters are beaten off and the leg belongs to you.",
     "weight": 0.15, "earliestDay": 30, "minColonists": 3, "offerDays": [1, 3],
     "faction": "Pirate", "effort": [4, 4], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "ArchotechLeg", "count": [1, 1]}],
@@ -46,18 +46,18 @@
   },
   {
     "defName": "SleeperShardCourier", "source": "ours", "label": "a Sleeper shard", "questType": "Defend",
-    "text": "Word has got out that you mean to wake a Sleeper. A courier with a Sleeper shard, the mind you build a ship's computer core round, is an hour ahead of the war band that wants it. Beat them off and the shard is yours.",
+    "text": "Rumour says you're crazy enough to try waking a Sleeper. A runner carrying a Sleeper shard, the core piece you wire a starship's mind around, is barely an hour clear of the war band chasing it. See them off and you get the shard.",
     "weight": 3.0, "earliestDay": 20, "minColonists": 3, "offerDays": [2, 4],
     "needsResearch": "SleeperPersuasion", "notWhileOwned": ["SleeperShard", "ShipComputerCore"],
     "faction": "Pirate", "effort": [4, 4], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "SleeperShard", "count": [1, 1]}],
     "notes": "The sure way to the ship's computer core (docs/design/ship.md): RimWorld lets you buy a persona core's place for 1,500 silver once Starflight basics is done. Offered often, but only after Sleeper persuasion is researched and while the colony has neither a shard nor a core. Weight, day and points ours."
   },
-  {"defName": "SeedCourier", "source": "ours", "label": "a resonant seed", "questType": "Defend", "text": "A barefoot pilgrim is carrying a resonant seed, the thing that wakes resonance in a person, or kills them trying. A war band wants it badly. Shelter the pilgrim until it's beaten and the seed is yours.", "weight": 1.0, "earliestDay": 10, "minColonists": 2, "offerDays": [2, 4], "notWhileOwned": ["ResonantSeed"], "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "ResonantSeed", "count": [1, 1]}], "notes": "The main way to resonance (docs/design/resonance.md). RimWorld gives a neuroformer as a quest reward every 45 to 60 days. Weight, day and points ours."},
-  {"defName": "BinderLinkRelic", "source": "ours", "label": "a binder link", "questType": "Defend", "text": "A salvager cut a binder link out of a Remnant wreck, and its old owners want it back. Hide the thieving sod until the hunters are beaten and the link is yours.", "weight": 2.0, "earliestDay": 6, "minColonists": 1, "offerDays": [2, 4], "notWhileOwned": ["BinderLink"], "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "BinderLink", "count": [1, 1]}], "notes": "The main way to machines of your own (docs/design/binders.md), RimWorld's mechanitor ship quest. Weight, day and points ours."},
+  {"defName": "SeedCourier", "source": "ours", "label": "a resonant seed", "questType": "Defend", "text": "A footsore pilgrim is clutching a resonant seed, the nasty little marvel that either wakes resonance in a human skull or cooks it trying. A war band is tearing up the trail behind them. Keep the pilgrim safe until the band is broken and the seed is yours.", "weight": 1.0, "earliestDay": 10, "minColonists": 2, "offerDays": [2, 4], "notWhileOwned": ["ResonantSeed"], "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "ResonantSeed", "count": [1, 1]}], "notes": "The main way to resonance (docs/design/resonance.md). RimWorld gives a neuroformer as a quest reward every 45 to 60 days. Weight, day and points ours."},
+  {"defName": "BinderLinkRelic", "source": "ours", "label": "a binder link", "questType": "Defend", "text": "Some chancer prised a binder link loose from a Remnant hulk, and the machines aren't inclined to let it go. Stash the greedy bastard until the retrieval pack is scrap and you keep the link.", "weight": 2.0, "earliestDay": 6, "minColonists": 1, "offerDays": [2, 4], "notWhileOwned": ["BinderLink"], "faction": "Pirate", "effort": [2, 3], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "BinderLink", "count": [1, 1]}], "notes": "The main way to machines of your own (docs/design/binders.md), RimWorld's mechanitor ship quest. Weight, day and points ours."},
   {
     "defName": "ConcordDeserters", "source": "ours", "label": "deserters in a stolen lander", "questType": "Refugees",
-    "text": "A few Concord troopers have stolen a lander and run for it. They want to set down with you and stay for good. The Concord will send landers of its own after them.",
+    "text": "A squad of Concord soldiers nicked a lander and skipped out on their hitch. They want to drop into your camp and sign on permanently, which means Concord pursuit craft won't be far behind.",
     "weight": 0.7, "earliestDay": 12, "minColonists": 3, "offerDays": [1, 3], "needsRelation": {"faction": "Concord", "max": 1},
     "people": [2, 3], "shuttle": {"craft": "Shuttle_ConcordLander", "faction": "Concord"},
     "faction": "Concord", "raidByLander": true, "effort": [3, 3], "delayHours": [2, 5], "deadlineHours": 24,
@@ -66,7 +66,7 @@
   },
   {
     "defName": "ConcordRelief", "source": "ours", "label": "a Concord supply flight", "questType": "Stash",
-    "text": "A Concord supply pilot has more aboard than the garrison ordered, and would rather lose it here than do the paperwork. Say yes and a cargo shuttle sets down with it.",
+    "text": "A Concord quartermaster pilot ended up with extra crates off the manifest and would sooner dump the surplus on you than explain it to an auditor. Give the nod and a cargo shuttle will land with the lot.",
     "weight": 0.6, "earliestDay": 6, "minColonists": 1, "offerDays": [1, 3], "needsRelation": {"faction": "Concord", "min": 1},
     "shuttle": {"craft": "Shuttle_ConcordCargo", "faction": "Concord"},
     "rewards": [{"thing": "MedicineIndustrial", "count": [6, 14]}, {"thing": "ComponentIndustrial", "count": [3, 8]}, {"thing": "Steel", "count": [80, 160]}],

@@ -4,7 +4,7 @@
  "source": "ours",
  "notes": "Every word of the quests that use the world (docs/design/world-quests.md), and nothing else: swap this one file to change the writing. A list holds different ways to say a thing, one is picked for each quest. Slots: {giver} who asks, {who} the name of the one talking, {foe} who is in the way, {leader} their boss, {place}, {town}, {cargo}, {guest} {guestFull} {he} {him} {his} the person it is about. Option hints (tells) are made from what an option really does.",
  "strangerName": "a stranger",
- "again": ["The radio again, and a voice you know.", "They liked how you handled the last one."],
+ "again": ["Someone you have worked for before is back on the radio.", "You know this caller. Evidently you did all right last time."],
 
  "givers": {
   "ThirdShift": ["a Third Shift foreman, calling at three in the morning", "a drow lampman who wants it quiet", "the Third Shift's clerk, asking what day it is"],
@@ -111,307 +111,307 @@
   "claim": "Walk through to its deepest room first."
  },
  "failed": {
-  "late": ["You left it too late. They found somebody else, and gave them an earful about you."],
-  "lost": ["It went wrong, and nobody who wanted it done is left alive."],
-  "dropped": ["You called it off. They stayed on the open line for a bit, breathing, and hung up."],
-  "gone": ["There's nothing there. The map lied, or the jungle has eaten it. Nobody blames you."]
+  "late": ["By the time you got round to it, they had hired another crew and spent half an hour slagging you off."],
+  "lost": ["The whole thing fell apart, and nobody who hired you survived it."],
+  "dropped": ["You told them you were out. Nobody swore at you. Someone just breathed into the mic for ten seconds and clicked off."],
+  "gone": ["Only mud sits where the chart pointed. Either the map was rubbish or the bush swallowed it, so nobody holds a grudge."]
  },
  "claim": {
-  "done": ["{place} is yours. Sweep up the teeth and light the stove."]
+  "done": ["{place} belongs to you now. Mop the doorway and put the kettle on."]
  },
 
  "jobs": {
   "Errand_Rescue": {
-   "title": ["Get {guest} out of {place}", "Bring {guest} back"],
+   "title": ["Fetch {guest} from {place}", "Bring {guest} home"],
    "offer": [
-    "{giver} is on the radio, keeping it quiet. {guestFull} went out for lamp oil and never came back. {foe} have {him} at {place}. They sent home one of {his} boots with the sock folded neatly inside. \"Send a finger like a normal person,\" {who} says. \"What kind of sick bastard folds the sock?\"",
-    "{giver} wants {guestFull} back from {place}, where {foe} have {him}. \"Half of us voted to leave the prick there,\" {who} says. \"{he} cheats at cards and {he} owes me a milking goat. Bring {him} back anyway.\"",
-    "{who} gets it all out in one breath. {foe} have {guestFull} at {place}. They put {him} on the radio yesterday to prove {he} was alive, and {he} spent two minutes complaining about the soup. The pay is real and so is the hurry. They stopped asking for ransom this morning, and {who} knows what comes next."
+    "{who} calls for {giver} in a low voice, cupped close to the handset. {guestFull} popped out to borrow a tin of grease and walked straight into {foe}, who have {him} holed up at {place}. This morning someone left {his} watch on the doorstep, wound to the minute and wrapped in a clean tea towel. \"Chop a toe off like decent folk,\" {who} says. \"Winding the bloody watch is sick.\"",
+    "{foe} have {guestFull} over at {place}, and {giver} wants {him} fetched back. \"We took a show of hands on letting the sod rot,\" {who} says. \"{he} pinches dry firewood and {he} still has my good spanner. Haul {him} out anyway.\"",
+    "{who} talks so fast the radio clips every second word. {foe} grabbed {guestFull} and dragged {him} to {place}. Yesterday they held the mic to {him} for proof of life and {he} spent the whole minute telling them their roof was about to go. At dawn the ransom calls stopped, so the money is sitting ready and you need to move."
    ],
-   "freed": ["{guest} looks at the door, then at you, then asks if you brought anything to eat. {he} can walk. {he} will do whatever you tell {him} until you get {him} home.", "{guest} is counting ceiling bolts out loud and is up to four hundred and six. {he} stands up as soon as the door opens. Take {him} home."],
+   "freed": ["{guest} squints out into the daylight and asks if you have any biscuits on you. {he} is stiff in the knees, though {he} can walk fine and will stay right behind you until you get {him} home.", "{guest} has sorted a heap of loose gravel into neat piles by size. The second the latch lifts, {he} kicks the piles flat and stands up. Get {him} back."],
    "ask": [
-    "{guest} is sitting by your fire with somebody else's supper. {who} is on the radio asking to have {him} sent home. {guest} looks at the floor and says {he} is good with a shovel and eats very little.",
-    "{guest} slept fourteen hours, dead to the world, then fixed your gate hinge before anyone was up. {who} wants {him} on the next cart. Two other people have called about {him} since dawn, and one of them opened with a price."
+    "{guest} is scraping the last of a stew bowl clean by your stove while {who} crackles over the radio wanting {him} put on the road. Without looking up, {guest} mentions that {he} can mend dry stone walls and never asks for seconds.",
+    "{guest} slept straight through the storm and had your leaking gutter patched before breakfast. {who} wants {him} sent back on the morning wagon. Since sunup two strange voices have rung your set asking after {him}, and the second one started straight in with silver."
    ],
    "endings": {
-    "sendBack": { "label": "Send {guest} home", "told": ["{guest} walks off with {his} blanket still round {his} shoulders. At the bend {he} turns and waves with the wrong hand, the bandaged one."] },
-    "keep": { "label": "Let {guest} stay", "told": ["You tell {who} that {guest} is staying. {who} calls you a thieving cunt and hangs up. {guest} has already picked a bunk, the one by the draught."] },
-    "ransom": { "label": "Sell {him} to the highest caller", "told": ["The silver is good and it comes fast. {guest} works out what you've done when the cart misses the left turn and picks up speed. {he} doesn't shout. At supper everybody talks very loudly about the rain."] }
+    "sendBack": { "label": "Send {guest} back", "told": ["{guest} sets off down the track in a borrowed coat with {his} tin mug knocking against {his} belt. Just before the scrub swallows the path, {he} stops to tip a stiff salute with two splinted fingers."] },
+    "keep": { "label": "Keep {guest} here", "told": ["You let {who} know that {guest} isn't coming back. {who} calls you a thieving cunt and slams the handset down. By the time you look round, {guest} has already claimed the crooked cot beside the coal bin."] },
+    "ransom": { "label": "Sell {him} to the best offer", "told": ["The coin arrives heavy and prompt. {guest} clocks what is happening the second the wagon skips the river bridge and the driver whips the mules on. {he} sits still in the back without making a sound. That evening nobody at your table will stop talking about the price of nails."] }
    },
-   "failed": { "lost": ["{guest} is dead. {who} asks if it was quick, and asks you to say yes even if it wasn't."], "late": ["A crate came for {giver} this morning. {who} says you don't need to fetch {guest} any more. Most of {guest} fitted in the box."] }
+   "failed": { "lost": ["{guest} didn't make it. Over the radio {who} asks whether {guest} knew what was coming, then tells you to lie if the answer is yes."], "late": ["Someone left a salt barrel outside {giver}'s gate before dawn. {who} calls to say you can stand down on {guest}, since nearly all of {guest} turned up on the step."] }
   },
   "Errand_Salvage": {
-   "title": ["Salvage the goods at {place}", "What's left at {place}"],
+   "title": ["Fetch the haul from {place}", "Clear the stash at {place}"],
    "offer": [
-    "{giver} has a cargo list, a map and two ruined legs. The goods are at {place}: {cargo}. {foe} are camped on top of them. \"My last crew went in drunk and singing,\" {who} says. \"Do me a favour and don't sing.\"",
-    "{who} is calling about {place}. {cargo}, still crated, still sealed, signed for by an uncle who is wanted in two towns for it. {foe} have moved in on top. {giver} will pay well to have it fetched, and would rather you didn't ask why customs never saw it."
+    "{giver} has a clean manifest and a bad hip, which means the haul stays put at {place}: {cargo}. {foe} have lit cooking fires right across the yard. \"The last lot I hired brought a concertina and three jugs of rum,\" {who} says. \"Just bring rifles.\"",
+    "{who} rings up about a locked shed at {place} holding {cargo}, all stamped in the name of a cousin who left the coast in a hurry. {foe} are squatting on the verandah now. {giver} has good coin for whoever hauls it clear and no patience for questions about harbour stamps."
    ],
-   "ask": ["The goods are home and stacked by the wall: {cargo}. {who} is on the radio, tapping a fingernail on something, wanting to know if the seals are whole.", "You have it: {cargo}. {who} has already sent a cart. It will turn up either way, and what goes in the back of it is up to you."],
+   "ask": ["You have {cargo} stacked dry under your eaves. On the radio {who} keeps clicking a lighter open and shut while asking whether any of the wax stamps got cracked on the road.", "The haul is sitting in your yard: {cargo}. {who} already has a dray rattling down the track, and what you choose to heave onto the floorboards is nobody's business until it arrives."],
    "endings": {
-    "handOver": { "label": "Hand it all over", "told": ["The carter counts everything twice and signs with a muddy thumb. {who} sent a jar of pickled limes along with the pay. They take the skin off your gums, and everybody wants another."] },
-    "half": { "label": "Say half of it was spoiled", "told": ["\"Spoiled,\" {who} says. \"By what?\" You say damp. There is a long pause while {who} works out what a gunfight costs against half a load. You are paid for half."] },
-    "keep": { "label": "Keep the lot", "told": ["You tell the carter there was nothing there. The carter looks at the crates behind you, then at your rifles. Fair enough, the carter says, that's what {who} will hear."] }
+    "handOver": { "label": "Give the lot back", "told": ["The driver tallies every crate with a stub of chalk and puts a crooked cross on the chit. Along with your coin, {who} tucked in a crock of mustard pickles so fierce they make your eyes water. By supper the crock is half empty."] },
+    "half": { "label": "Claim half got ruined", "told": ["\"Ruined,\" {who} says. \"Ruined by what?\" The chit you sent with the driver blames rainwater. For ten long seconds the radio just hums while {who} prices up a gunfight against half a load. You get paid for half."] },
+    "keep": { "label": "Keep every crate", "told": ["Word goes to the driver that the yard was bare. The driver eyes the crates stacked behind your porch, then checks the shotguns on the rail. Bare as a winter cupboard, the driver agrees, and that is what {who} will hear."] }
    },
-   "failed": { "late": ["Somebody beat you to {place}. {who} knows because the bastards have already called, offering to sell it back."] }
+   "failed": { "late": ["Another crew got into {place} ahead of you. {who} only found out when the cheeky sods rang up offering a fair price on the lot."] }
   },
   "Errand_Hunt": {
-   "title": ["Kill {leader} at {place}", "The price on {leader}"],
+   "title": ["Put {leader} down at {place}", "Bounty on {leader}"],
    "offer": [
-    "{giver} is paying for one body. {leader} runs {foe} and has gone to ground at {place}. \"Don't send me the fucking head,\" {who} says. \"People keep sending heads. I live in two rooms.\"",
-    "{leader} burned a school down to dry some socks. That is what {who} says, and {who} has kept the socks. {foe} are with {leader} at {place}. {giver} pays when none of them gets back up."
+    "{giver} wants one grave dug at {place}, where {leader} is holed up with {foe}. \"Leave the bloody head where it falls,\" {who} says. \"Every idiot with a rifle brings me a sack that leaks through the hall rug. Just bring the belt buckle.\"",
+    "{leader} torched a dry-goods barn just to boil a kettle, or so {who} claims, and {who} still keeps the melted tin on the shelf. {foe} are bunked down with {leader} at {place}. {giver} settles the bill once nobody there is breathing."
    ],
-   "ask": ["{leader} is dead, and {place} is quiet enough to hear the flies find the door. In a tin under the bed there are nine letters from somebody's mother, all opened, none answered. {who} is waiting to hear.", "It's done. {leader} got as far as the back wall and was digging under it with a dinner plate. {who} wants to know how you'd like to be paid."],
+   "ask": ["{leader} is cold, and the only movement left at {place} is a kettle boiling dry on the hob. Under the mattress sits a biscuit tin stuffed with pressed flowers and seven birthday cards signed by the same shaky hand. {who} is waiting on the radio.", "Finished. {leader} made it halfway up the chimney flue before getting wedged by the boots. {who} is on the line asking how you want the bill settled."],
    "endings": {
-    "pay": { "label": "Take the money", "told": ["The money comes in a flour sack, still floury. {who} asks if {leader} said anything at the end. You say no."] },
-    "favour": { "label": "Ask for a favour instead", "told": ["{who} laughs, stops laughing, and says all right. {giver} keeps the silver and writes your name in the front of the book."] },
-    "brag": { "label": "Put your name to it on every channel", "told": ["By nightfall there are three versions going round and a filthy song. {who} pays you extra for the advertisement. Somewhere out there, what's left of {foe} are listening too."] }
+    "pay": { "label": "Take the silver", "told": ["Your pay turns up tied inside an oatmeal bag that dusts everybody's knuckles white. {who} asks whether {leader} left any last message. The radio clicks twice for no."] },
+    "favour": { "label": "Take a favour instead", "told": ["{who} lets out a sharp laugh, then sobers up and agrees. {giver} puts the silver back in the drawer and writes your name on the clean front page of the ledger."] },
+    "brag": { "label": "Claim it on every channel", "told": ["Before dark the story has grown two extra gunfights and a rude chorus sung by the barge crews. {who} throws in a bonus for the free warning. Out in the bush, whoever is left of {foe} has a working radio as well."] }
    },
-   "failed": { "late": ["{leader} has moved on. {who} got a postcard."] }
+   "failed": { "late": ["{leader} bolted. {who} got a polite thank-you note by courier."] }
   },
   "Errand_Escort": {
-   "title": ["Walk {guest} to {town}", "See {guest} to {town}"],
+   "title": ["Escort {guest} to {town}", "Get {guest} to {town}"],
    "offer": [
-    "{guestFull} has to get to {town}, and nobody at {giver}'s end will walk with {him}. {foe} have been stopping carts to ask after {him}. \"{he} is no trouble at all,\" {who} says, much too fast. \"{he} hums.\"",
-    "{giver} will send {guestFull} to your gate if you'll take {him} on to {town}. {he} is carrying a sealed jar wrapped in a rag and won't say what's floating in it. {foe} seem to know. {who} is offering enough silver to put a roof on a barn, and didn't haggle."
+    "{guestFull} needs to reach {town}, and not a single hand at {giver} will take the walk with {him}. {foe} have been pulling wagons over along the ridge to ask after {him}. \"Dead easy company,\" {who} says in a rush. \"Only {he} hums a bit.\"",
+    "{giver} wants to drop {guestFull} at your fence so you can walk {him} down to {town}. {he} hugs a waxed pickle jar wrapped in flannel and refuses to explain what is bobbing inside the brine. {foe} appear to have a fair idea. {who} offered enough silver to buy three good mules and never blinked at the sum."
    ],
-   "ask": ["{guest} sees the smoke of {town} and stops dead. {who} is waiting at the edge with two big men and a chair with straps on it. \"For the walk,\" {who} says, cheerful as anything. {guest} looks at you.", "This is {town}, and that's {who} by the pump with your silver already stacked on a barrel. {guest} has retied {his} boots three times since the last hill. {he} asks, as if it doesn't matter, whether you've got room for one more at home."],
+   "ask": ["The chimneys of {town} come into view and {guest} plants both boots in the mud. Out by the toll post sits {who} beside two broad-shouldered lads and a wooden stretcher fitted with leather buckles. \"Saves the feet,\" {who} says, all smiles. {guest} turns straight to you.", "You have reached {town}, and {who} is leaning on the stone trough with your silver already piled in neat stacks on a plank. {guest} has stopped twice in the last mile to shake phantom stones out of {his} boot. Offhand, {he} asks whether your place has a spare corner going."],
    "endings": {
-    "handOver": { "label": "Hand {guest} over", "told": ["{guest} shakes hands with each of you, very formal, like somebody leaving a job. The door shuts. A boy pays you out of a tin, counting every coin aloud."] },
-    "keep": { "label": "Turn round and take {guest} home", "told": ["You walk {guest} straight back the way you came. {who} shouts something after you about a contract. {guest} doesn't hum for an hour, and then does."] },
-    "haggle": { "label": "Raise the price at the gate", "told": ["{who} calls you a greedy fucking vulture and digs deeper in the purse. {guest} watches the extra silver change hands and gives one slow nod."] }
+    "handOver": { "label": "Turn {guest} over", "told": ["{guest} nods stiffly to every one of your crew, polite as a clerk leaving an office, then steps inside. The bolt slides across. A thin lad comes round the side alley with a biscuit tin and counts your silver into your palm coin by coin."] },
+    "keep": { "label": "Take {guest} back home", "told": ["You spin on your heel and bring {guest} straight back up the lane. {who} shouts something furious about broken bargains at your backs. For two miles {guest} walks without a peep, then that low hum starts up again."] },
+    "haggle": { "label": "Demand more at the gate", "told": ["{who} calls you a grabbing fucking pirate and shakes another handful of coin out of the pouch. {guest} watches the extra silver drop into your bag and gives a small, satisfied nod."] }
    },
-   "failed": { "lost": ["{guest} is dead. {who} asks about the humming, then about the jar, in that order."], "late": ["They gave up waiting for {guest} at {town}. The room has been let."] }
+   "failed": { "lost": ["{guest} is gone. First {who} asks whether the humming stopped before the end, and straight after that asks if the jar stayed whole."], "late": ["Nobody at {town} is holding the bed for {guest} any longer. The padlock is back on the door."] }
   },
   "Errand_Investigate": {
-   "title": ["Find out what happened at {place}", "No word from {place}"],
+   "title": ["Look into {place}", "Find what went wrong at {place}"],
    "offer": [
-    "Every tenth day for six years, {place} sent {giver} a neat little receipt for nothing at all. Last month they stopped. \"I'd got used to the fuckers,\" {who} says. \"Go in and read whatever's lying about.\" {foe} have moved in since.",
-    "{giver} lost a sister at {place} and got a pension instead of a reason. \"They can shove the pension,\" {who} says. \"Find out what happened to her.\" There will be papers, there always are. There will also be {foe}."
+    "Every ten days for six years straight, {place} posted {giver} a tidy slip of paper marked nil received. Four weeks back the slips stopped turning up. \"I'd grown fond of the daft bastards,\" {who} says. \"Fetch me whatever paperwork is still dry.\" {foe} are bunked in there now.",
+    "A sister from {giver} vanished at {place}, and all the office sent back was a monthly stipend and a blank form. \"They can stick the stipend,\" {who} says. \"Go and see what actually killed her.\" Places like that always leave ledgers behind, and right now {foe} are sitting on them."
    ],
    "trails": [
     [
-     "Day book, first page. They have sent us forty mattresses and not one bed. {who}'s sister says to stack them against the pump room door, because of the noise.",
-     "Day book, later. The noise is people. They were in the pump room when we got here. The order says count them and do not open. I have counted them. I have written back to ask if there is a second order.",
-     "Day book, last page. No second order came. I opened it. I want it written down that I opened it. They were very polite about it for almost a whole day."
+     "Station log, page one. The barge dropped off forty wool mattresses and zero bedframes. {who}'s sister told us to wedge the lot up against the pump room door to deaden the racket.",
+     "Station log, halfway through. It is people behind the door. They were already inside the pump room the day we unlocked the gate. Our standing chit says tally the voices and keep the bolt shot. I have sent a runner up to ask if another chit is coming.",
+     "Station log, back leaf. Nobody wrote back, so I pulled the bolt myself. Let the record show it was my hand on the iron. They thanked us properly and minded their manners for nearly twenty hours."
     ],
     [
-     "A receipt, in triplicate. Received from {giver}: one silence, in good condition. Signed for by the cook, who has drawn a little face by the stamp.",
-     "A pay sheet with eleven names. From the second month on, the same hand signs for all eleven. The signatures are bad at first and get better every week. By the winter you couldn't tell.",
-     "A letter to {who}, never posted. They were all dead by the spring, and the money kept coming, and I have a boy with bad lungs. I buried them properly and I kept their beds made. If anybody asks, I kept their beds made."
+     "A triplicate docket on blue paper. Received from {giver}: one full quiet, undamaged and dry. Signed at the bottom by the cook, who drew a winking pig next to the ink stamp.",
+     "A wage roll listing eleven hands. Starting in the second month, one pen signs for all eleven. The copies look clumsy for the first few weeks, then steadier each Friday. By the rains you could not pick the forgeries from the originals.",
+     "An unsealed letter addressed to {who}. Every last one of them died before the wet ended, yet the wage pouch kept dropping every month, and my lad has a weak chest. I dug proper graves with markers and aired their blankets every Sunday. Tell anyone who asks that I kept their bunks neat."
     ],
     [
-     "On the back of a menu. Vote taken: nine for eating the horse, two against. The horse is called Minister.",
-     "On the back of another menu. Vote taken: six for, three against. Nobody has written down what the vote was for. Somebody has drawn a very good horse in the corner.",
-     "On the last menu, in shaky pencil. Vote taken: one for, none against. Carried. Tell {giver} the road was open the whole time. We never sent a single sod to look."
+     "Scrawled on the back of a supper card. Show of hands: nine in favour of butchering the mare, two against. Below that, somebody has written her name: Minister.",
+     "On a grease-stained second card. Show of hands: six for, three against. Nobody bothered to write down what they were voting on. In the bottom margin sits a surprisingly careful pencil sketch of a horse.",
+     "On the final card, pressed hard in blunt lead. Show of hands: one for, none against, motion carried. Let {giver} know the ridge track was clear the whole bloody winter. Not one of us ever walked up to check."
     ]
    ],
-   "ask": ["You've read what there was. {who} is on the radio and has gone stiff and formal, the way people do when they're hoping to be lied to and won't ask.", "That's the lot, then. {who} wants to know what you found. So does somebody else, a cheerful vulture from a newspaper on the coast, who is offering good silver for exactly the pages {giver} would burn."],
+   "ask": ["That is all the paper left in the place. On the radio {who} has dropped into clipped, polite sentences, the exact tone folk use when they want a soft lie and have too much pride to beg for one.", "You have the full pile now. {who} is waiting for your report, and so is a breezy hack from a coastal rag who rang on the open band offering heavy silver for the exact sheets {giver} would throw straight on the fire."],
    "endings": {
-    "truth": { "label": "Tell {who} all of it", "told": ["{who} listens to the end, then asks you to read one line again. The money arrives with an extra coin wrapped in a note: for the reading."] },
-    "kind": { "label": "Tell a kinder story", "told": ["You make something up: a fever, quick, everybody asleep. {who} says yes, that sounds like them, and thanks you until the battery nearly goes."] },
-    "sell": { "label": "Sell it to the other caller", "told": ["The vulture reads it back to you with better commas and a title. By the end of the week {who} has heard the whole thing from a stranger, with a drawing."] }
+    "truth": { "label": "Give {who} the whole truth", "told": ["{who} listens to the final line, then asks to hear one sentence a second time. Your pay comes wrapped in canvas with an extra coin folded in a scrap marked for reading it straight."] },
+    "kind": { "label": "Make up a kinder tale", "told": ["You send back a tidy lie about a sudden chill that took them in their sleep. {who} says that sounds right and keeps thanking you until the radio valve dims to orange."] },
+    "sell": { "label": "Sell the pages to the press", "told": ["The hack tidies up the spelling and slaps a loud headline across the top. By Friday somebody on a ferry has read the whole printed piece aloud to {who}, woodcut and all."] }
    },
-   "failed": { "late": ["{who} has decided not to know after all. Somebody else is on the channel now."] }
+   "failed": { "late": ["{who} decided some boxes stay shut for a reason. A stranger is using that channel now."] }
   },
   "Errand_Raid": {
-   "title": ["Empty the strongbox at {place}", "Rob {leader}"],
+   "title": ["Clear out the strongbox at {place}", "Fleece {leader}"],
    "offer": [
-    "{leader} keeps the takings at {place}: {cargo}. {giver} knows, because some of it was theirs last month. {foe} guard it in shifts. \"The night shift drinks,\" says {who}. \"So does the day shift. But the night shift sings when they're pissed, so you'll know.\"",
-    "{who} has had a bad year and has drawn you a map in what looks like gravy. It shows {place}, and {foe}, and a strongbox: {cargo}. {giver} would like a share, and will pay on top if you leave nobody alive to come asking. \"It is gravy,\" says {who}. \"Don't fucking ask.\""
+    "{leader} has stashed {cargo} out at {place}, and {giver} knows the exact pile because part of it was theirs three weeks ago. {foe} run a guard rota on the gate. \"Try after dark,\" says {who}. \"Both shifts drink, only the night lot get noisy over cards so you'll know where they're sitting.\"",
+    "Things have gone poorly for {who} lately, judging by the map drawn on a greaseproof wrapper in brown sauce. It marks {place} where {foe} sit on a locked box of {cargo}. {giver} wants a cut and will pay a bonus if nobody survives to trace it back. \"I had no pencil,\" says {who}. \"Leave the fucking sauce out of it.\""
    ],
-   "ask": ["The strongbox is home: {cargo}. There's a ledger in the lid with {giver} and nineteen other names in it, each with a number and a tick. {who} is already calling about the share.", "{leader}'s money is on your table: {cargo}. Some of it has hair on it. {who} would like to talk about halves."],
+   "ask": ["The strongbox is back on your floor, full of {cargo}. Wedged inside the lid is a damp notebook listing {giver} and nineteen other names, each with an amount beside it. You have barely put the crowbar down before {who} calls about the split.", "Everything you lifted from {leader} is heaped across your table: {cargo}. Part of the pile smells faintly of wet ferret. {who} comes on the radio wanting to talk about fifty-fifty."],
    "endings": {
-    "share": { "label": "Give {who} the half", "told": ["{who} counts the half and flicks one coin back at you. \"That one's a fake,\" says {who}. \"I'd know. I made it.\""] },
-    "keep": { "label": "Keep it all", "told": ["You tell {who} that there were expenses. \"There always are,\" says {who}. \"Don't worry, I've got a clean page for you in my book.\""] },
-    "giveBack": { "label": "Pay back everyone in the ledger", "told": ["It takes two days on the radio. Some of them cry. One of them claims to be three of them. {who} calls it the stupidest fucking thing anyone has done all year, and promises to tell everybody."] }
+    "share": { "label": "Split it with {who}", "told": ["{who} checks the half and pings one coin back across the table at you. \"That one's lead,\" says {who}. \"I ought to know. I cast the batch.\""] },
+    "keep": { "label": "Keep the lot", "told": ["You explain to {who} that overheads ate the entire haul. \"Funny how that happens,\" says {who}. \"Never mind. I'll start a fresh column with your name at the top.\""] },
+    "giveBack": { "label": "Return what the ledger lists", "told": ["Sorting it out keeps the radio busy for two solid days. Half the callers blub on the line, and one bloke tries doing two different accents to collect twice. {who} calls it the daftest fucking stunt of the decade and swears every town on the coast will hear about it."] }
    },
-   "failed": { "late": ["{leader} has spent the lot on a four-day party. {who} was invited, which is somehow worse."] }
+   "failed": { "late": ["{leader} drank the whole lot away over four days. Even worse, {who} got sent a formal invitation."] }
   },
   "Errand_BreakTown": {
-   "title": ["Break {town}", "March on {town}"],
+   "title": ["Smash {town}", "Move on {town}"],
    "offer": [
-    "{giver} wants {town} finished. {foe} hold the place, and they've been stopping carts and then starting on the drivers. \"They leave most of them breathing,\" says {who}. \"Just short a few fingers, so the rest take up knitting.\"",
-    "{who} speaks for four villages that hate each other's guts and agree on one thing, which is {town}. {foe} took the well, charged for it, and then pissed in it. Go there with everything you have. {giver} has passed a bucket round, and it came back heavy."
+    "{giver} wants {town} put out of business for good. {foe} run the place now and have taken to blocking the track so they can work the carters over. \"Oh, they usually let them walk home,\" says {who}. \"Minus a thumb or two, which does wonders for the local flute band.\"",
+    "Four neighbouring hamlets that usually steal each other's goats have sent {who} on the radio because they all hate {town} more. {foe} fenced off the shared well to sell water by the cup, then fouled the shaft for a laugh. Bring every gun you have. {giver} passed a collection tin round and it came back heavy enough to sprain a wrist."
    ],
-   "ask": ["What's left of {town} is kneeling in the square with its hands up. Somebody's grandfather has put on a clean shirt to come out and ask, very politely, what happens now. {who} says that's up to you.", "{town} has no fight left in it. A dog is going from door to door, licking the steps. {who} is on the radio, asking if you're done or just getting started."],
+   "ask": ["The survivors of {town} are huddled on their knees in the dirt square with their palms showing. An old man wearing a freshly pressed collar steps out to ask, with painful courtesy, what you mean to do with them. On the radio, {who} tells you it is your call.", "Nobody in {town} is shooting back any more. A thin hound trots along the alley, sniffing at each open doorway. {who} crackles over the radio to ask if you are finished or only warming up."],
    "endings": {
-    "spare": { "label": "Leave them be", "told": ["The grandfather goes back in and comes out with a cake. It's a fucking terrible cake. {who} calls you soft, and pays you."] },
-    "tribute": { "label": "Take what they have", "told": ["It comes out house by house: spoons, a clock, a child's coat, coins cut out of a mattress. {who} doesn't ask for a share. The people of {town} look at your faces for a long time, learning them."] },
-    "mercy": { "label": "Leave them your pay", "told": ["You empty {giver}'s bucket of silver out in the square and leave it there. Nobody in {town} moves until you're well down the track. {who} shouts at you on the radio for ten minutes, then calls back an hour later and is quieter."] }
+    "spare": { "label": "Let them go", "told": ["The old man fetches a slab of dry fruitcake wrapped in greaseproof paper. It tastes like boiled sawdust and damp socks. {who} tells you your nerve gave out, though the pay still comes through."] },
+    "tribute": { "label": "Take all they own", "told": ["They bring the haul out onto the flagstones door by door: brass kettles, a wind-up watch, a patched wool shawl, and silver prised from behind loose floorboards. {who} turns down a cut. Nobody in {town} blinks while your crew loads up, because they are making sure they will know your faces next year."] },
+    "mercy": { "label": "Hand over your pay", "told": ["You tip {giver}'s silver straight onto the cobbles and walk back to your carts. Not a soul in {town} steps forward for it until you have cleared the ridge. {who} spends ten solid minutes swearing your ear off over the radio, then calls back an hour later in a much smaller voice."] }
    },
-   "failed": { "late": ["{town} is still there. {giver} isn't, or nobody answers."] }
+   "failed": { "late": ["{town} is still standing. As for {giver}, nobody picks up the handset any more."] }
   },
   "Errand_Barter": {
      "title": [
-      "{prize} for a cartload",
-      "What {town} will swap"
+      "Trade a load for {prize}",
+      "A swap with {town}"
      ],
      "offer": [
-      "{who} at {town} has {prize} in a drawer and a town that badly needs {cargo}. \"Nobody here can work it,\" says {who}. \"We tried. It took my brother-in-law's eyebrows off.\" Bring the goods and it's yours. {foe} heard the same broadcast, so watch the road.",
-      "{giver} would sooner swap than pay, and wants {cargo} at {town}. You'd get {prize}, one careful owner, now inside several crabs. {who} swears it's been washed. {foe} have been hanging round the road there."
+      "Over at {town}, {who} has {prize} locked in a cupboard while the locals are desperate for {cargo}. \"None of us can work the thing,\" says {who}. \"My cousin poked it and blew the kitchen curtains off the rail.\" Bring the supplies and it is yours, though {foe} heard the call so watch the road.",
+      "{giver} prefers barter to coin and wants {cargo} hauled to {town}. You get {prize}, previously owned by a man who lost an argument with the tide and the reef crabs. {who} swears it was scrubbed with lye. Keep your eyes open, because {foe} have been loitering along the track."
      ],
      "ask": [
-      "The whole of {town} has turned out to look at what you've brought. {who} puts {prize} down on an oily rag and keeps one hand on it.",
-      "{who} counts what you've brought, then counts the children, and goes quiet over the sums. {prize} is on the counter in a biscuit tin."
+      "Half of {town} crowds round the cart to peer under the tarp. {who} lays {prize} on a folded sack and keeps two fingers pinned firmly on the edge.",
+      "{who} checks the weight of your load against the line of children sitting along the porch and stops talking to do the maths. {prize} waits on the counter in a chipped tea tin."
      ],
      "endings": {
       "swap": {
-       "label": "Swap, as agreed",
+       "label": "Make the trade",
        "told": [
-        "{who} lets go of it one finger at a time. By dark the goods have been shared out, down to the string. You're given the biscuit tin as well."
+        "{who} peels each finger off the prize like it hurts. Before dusk falls, the locals have divided up your whole load right down to the twine from the bales. They let you keep the tea tin on top."
        ]
       },
       "coin": {
-       "label": "Ask for silver instead",
+       "label": "Take silver instead",
        "told": [
-        "They pass a bucket round. The silver comes in socks, in a hat, and once in the case for a glass eye, with the eye still in it. {who} puts the other thing away and looks relieved."
+        "A cracked washbasin goes round the houses. People empty coins from a spare boot and from a spectacle case that still has one lens rattling inside it. {who} locks the swap back away looking visibly lighter."
        ]
       },
       "gift": {
-       "label": "Take nothing for it",
+       "label": "Leave it as a gift",
        "told": [
-        "Nobody says anything for a while. Then a man you've never met comes over with a hammer and fixes your cart, badly. They'll be telling this one about you for years, and getting your name wrong."
+        "For a long minute nobody moves a muscle. Then a stranger wanders over with a rusty spanner and tightens your wheel nuts so unevenly the axle squeaks all the way home. Folk round here will repeat this tale for decades while mangling your name every single time."
        ]
       }
      },
      "failed": {
       "late": [
-       "{who} radios to say never mind. They've eaten the seed corn. {prize} went to a man with a mule."
+       "{who} calls to tell you not to bother. They broke into the planting grain yesterday, and {prize} went to a pedlar with two pack goats."
       ]
      }
     },
     "Errand_Deliver": {
-   "title": ["Take the goods to {town}", "A parcel for {town}"],
+   "title": ["Haul the shipment to {town}", "Run a parcel to {town}"],
    "offer": [
-    "{giver} needs a parcel walked to {town}: {cargo}. It'll be dropped at your gate, and {foe} on the way are your problem. \"There's people there waiting on it,\" says {who}. \"I won't say what for. You'd throw it in a ditch.\"",
-    "The carrier for {town} quit this morning by lying face down in the road and refusing to get up. {who} has {cargo} and nobody to carry it. {giver} pays at the far end, once {who}'s mother has counted it. She ran a customs dock for twenty years."
+    "{giver} needs {cargo} carried overland to {town}. They will dump the crates outside your gate, and if {foe} try jumping you along the track, that is between you and them. \"Folk are counting on this lot arriving,\" says {who}. \"Don't ask why, or you'll tip it straight into a bog.\"",
+    "The regular runner for {town} resigned at dawn by tossing his boots into the creek and locking himself in a woodshed. That leaves {who} stuck with {cargo} and nobody to haul it. {giver} pays on arrival once {who}'s mother checks the tally, and you should know she spent twenty years catching smugglers at a harbour weighbridge."
    ],
-   "ask": ["You're at {town} with the goods, and {who} has a table set up for the counting. People have come out of their houses to watch the crates and not say anything. A man at the back catches your eye and pats his purse.", "{who}'s mother is waiting with a pencil. Behind her there's a queue, and it's for what you're carrying: {cargo}. A man at the back of it catches your sleeve and names a better price."],
+   "ask": ["You pull into {town} to find {who} already waiting behind a trestle table with a tally sheet weighted down by a brick. Doors stand open along the lane while townsfolk stare at your crates without a word. Near the back of the crowd, a well-fed bloke catches your look and taps a fat leather pouch at his belt.", "{who}'s mother stands by the gate with a stubby pencil ready, and a long queue snakes behind her waiting on {cargo}. Before you can untie the straps, a man at the tail of the line tugs your cuff and mutters a figure well above your contract."],
    "endings": {
-    "handOver": { "label": "Hand it over, all of it", "told": ["It's counted, sniffed, and signed for. They have the lids off before you've got your money. An old woman gives you half a biscuit and tells you to sit down, so you do."] },
-    "skim": { "label": "Hold some back", "told": ["The pencil stops. The pencil goes back to the top of the page and starts again. \"Short,\" says {who}'s mother, to nobody, and underlines your name."] },
-    "sell": { "label": "Sell it to the man at the back", "told": ["He pays in clean notes and has a wagon ready, which should have told you something. The queue stands there and watches you go. {who} doesn't shout. {who} asks how you spell your name."] }
+    "handOver": { "label": "Deliver the whole lot", "told": ["Every crate gets weighed and checked against the docket, and half the lids are already prised up before your coin hits your palm. An old woman presses a lukewarm mug of tea into your hand and points at a stool, so you take the weight off your feet."] },
+    "skim": { "label": "Keep a cut back", "told": ["The pencil stops dead halfway down the sheet, and {who}'s mother starts the count over from the top. \"Light,\" she says to nobody in particular, drawing two thick lines under your name."] },
+    "sell": { "label": "Sell to the buyer at the back", "told": ["He counts out fresh banknotes and already has a hitched dray round the corner, which tells you plenty about how long he planned this. Nobody in the queue says a word as you walk away. {who} doesn't raise a voice either, only asking you to spell out your surname slowly."] }
    },
-   "failed": { "late": ["Nobody at {town} needs it now. They dug for two days. {who} tells you to keep the goods, and says it in a voice you'll remember."] }
+   "failed": { "late": ["Nobody in {town} needs the shipment any more, after two days spent with spades on the hillside. {who} tells you to keep the lot, in a voice that stays in your head all week."] }
   },
   "Errand_Defend": {
-   "title": ["Hold {place}", "Stand at {place}"],
+   "title": ["Defend {place}", "Stand guard at {place}"],
    "offer": [
-    "{giver} has eleven people in the cellar at {place} and {foe} coming up the road. The only one guarding the door is a dentist with a bird gun. \"He's a brave dentist,\" says {who}. \"Couldn't hit a fucking barn.\"",
-    "{foe} want {place}. Nobody knows why, since there's nothing in it but damp and dead rats. {giver} won't let them have it, out of pure spite, and will pay you to be spiteful as well. Get there, dig in, and be there when they come."
+    "{giver} has eleven folk crammed into the cellar under {place} with {foe} already halfway up the lane. All that stands on the porch is a short-sighted chemist holding an antique duck gun. \"Loads of pluck,\" says {who}. \"Couldn't hit a fucking water tank from inside it.\"",
+    "{foe} have set their hearts on taking {place}, which makes no sense because the walls sweat green mould and the floorboards are held up by rot. {giver} intends to keep it purely to ruin their week and will pay you handsomely to share the grudge. Get over there and dig in before they show up."
    ],
-   "ask": ["They've gone, those that could still crawl. {place} has new holes in it and still belongs to {giver}, who wants to know what you think it's worth. {who} says, not very seriously, that you could always keep the damned thing.", "It's over. Somebody is sweeping up brass with a church broom. {who} has come up from the cellar, blinking, with the money in a biscuit tin and a question about what happens next time."],
+   "ask": ["The attackers have dragged themselves back into the scrub, or at least the ones who could still use their elbows. {place} now lets daylight through two blown-out walls, though {giver} still holds the deed and asks what you reckon the job is worth. {who} jokes, mostly, that you are welcome to keep the bloody wreck.", "The shooting stops for good. Someone starts shovelling spent brass off the porch with a dustpan while {who} blinks up from the cellar holding your pay in a biscuit tin, wondering what on earth they will do next time."],
    "endings": {
-    "pay": { "label": "Take the tin and go", "told": ["You leave them sweeping. The money is in the biscuit tin, and under the money, by mistake or not, there are some biscuits."] },
-    "claim": { "label": "Keep {place} as your own", "told": ["{who} looks at the roof for about two seconds. \"Fine. You bled on it.\" The key is a foot long and doesn't fit any of the locks."] },
-    "stayFriends": { "label": "Tell them to keep the money", "told": ["{who} puts the lid back on the tin very slowly, in case you change your mind. You've got friends here now. They'll expect you at the weddings, which is its own punishment."] }
+    "pay": { "label": "Collect the tin and leave", "told": ["You head off while they are still tidying the porch. Down beneath the coins in the tin, left there on purpose or forgotten, sits half a layer of stale ginger nuts."] },
+    "claim": { "label": "Claim {place} for yourself", "told": ["{who} glances up at the sagging rafters for two heartbeats and shrugs. \"Fair enough. Your blood is on the floorboards.\" The iron key you get handed weighs half a pound and turns nothing on the whole property."] },
+    "stayFriends": { "label": "Let them keep the money", "told": ["{who} eases the lid back onto the tin at a crawl, clearly waiting for you to take it back. Now you have neighbours who owe you one, which means getting dragged to every harvest supper and wedding for the next ten years."] }
    },
-   "failed": { "lost": ["{place} is taken. The cellar had one door. {who} had the radio down there, and left it on."], "late": ["Nobody came to {place} in time, except {foe}."] }
+   "failed": { "lost": ["{place} fell before dusk. There was only one set of stairs down into that cellar, and {who} forgot to switch the handset off."], "late": ["{foe} were the only ones who reached {place} in time."] }
   }
  },
 
  "twists": {
   "HuntersBid": {
-   "ask": ["A new voice on your radio, cracking a crab claw. {foe} know you have {guest}. They'd like to buy {him}. \"Easy silver if you sell,\" the voice says. \"No hard feelings if you don't. Well. Some.\""],
+   "ask": ["Someone new comes on the radio, chewing something loud and wet. Word has reached {foe} that you're sheltering {guest}, and they'd rather buy {him} than fetch {him}. \"Saves everyone a long walk,\" the voice says, swallowing. \"Say no if you like. I won't take it personally. Most of us won't.\""],
    "options": {
-    "refuse": { "label": "Tell them to fuck off", "told": ["The cracking stops. \"Fine,\" the voice says. \"Sleep well.\""] },
-    "sell": { "label": "Sell {guest}", "told": ["They turn up on time with exact change and a sack for {guest}. Nobody in camp looks up while the ropes go on. {giver} will hear of it before supper."] },
-    "payOff": { "label": "Pay them to forget it", "told": ["They bite two of the coins and swear they've never heard of {guest}. They're very good at it."] }
+    "refuse": { "label": "Tell them to piss off", "told": ["The chewing stops. \"Suit yourself,\" the voice says. \"Keep the kettle on.\""] },
+    "sell": { "label": "Hand {guest} over", "told": ["They arrive on the dot with a counted pouch of silver and a canvas hood for {guest}. Everyone in camp suddenly finds something urgent to mend on the far side of the yard. {giver} will know what you did before the soup cools."] },
+    "payOff": { "label": "Bribe them to walk away", "told": ["They weigh the purse on one palm and look blank at the mention of {guest}. You almost believe them yourself."] }
    }
   },
   "DoubleGuards": {
-   "ask": ["{who} again, sounding ill. A goatherd counted heads at {place} and there are a lot more than there were. {giver} will pay extra if you go in anyway, or you can wait while some of them wander off."],
+   "ask": ["{who} calls back, coughing into the handset. Somebody selling firewood past {place} saw twice the boots on the gate as yesterday. {giver} will sweeten the pot if you still want the job, or you can sit tight until half of them get bored and drift home."],
    "options": {
-    "pressOn": { "label": "Go in anyway, for more", "told": ["\"Good for you,\" {who} says, in the voice people use on a sick mule."] },
-    "wait": { "label": "Wait for them to thin out", "told": ["You wait. {who} knocks something off the pay and calls it a holding fee."] },
-    "bribe": { "label": "Pay some of them to be elsewhere", "told": ["Half a garrison, it turns out, costs less than a pig."] }
+    "pressOn": { "label": "Take the extra and go in", "told": ["\"Brave soul,\" {who} says, sounding like somebody patting a horse with three good legs."] },
+    "wait": { "label": "Sit it out for a bit", "told": ["You hold off. {who} docks the pay for the delay and has the brass neck to call it storage."] },
+    "bribe": { "label": "Bribe half the watch to vanish", "told": ["Turns out you can buy a whole shift of guards for the price of two decent goats."] }
    }
   },
   "Deserter": {
-   "ask": ["There's somebody at your fence in a shirt and nothing else, with both hands up. Until midnight this was one of {foe}. For a bunk, or silver, or trousers, you can have the watch times at {place}."],
+   "ask": ["A barefoot stranger is at your gate in a ragged vest and a tied-on flour sack, waving a piece of chalk. Until dawn this was one of {foe}. Give them a bunk, or pay up and throw in some trousers, and you can have the guard changes at {place}."],
    "options": {
-    "takeIn": { "label": "Take the deserter in", "told": ["The watch times are good. The deserter also turns out to make bread. {foe} will want both back."] },
-    "payOff": { "label": "Pay for the watch times", "told": ["You copy the times off a sunburnt forearm. The deserter sets off up the track in somebody's second-best trousers."] },
-    "turnAway": { "label": "Send the deserter off", "told": ["The hands come down. The deserter has nowhere else to go, and starts back along the road {foe} will be coming up."] }
+    "takeIn": { "label": "Let the deserter stay", "told": ["The rota checks out, and the deserter knows how to mend a leaky stove. {foe} are going to miss the stove work almost as much as the traitor."] },
+    "payOff": { "label": "Buy the rota", "told": ["You copy the shift times off a damp scrap of greaseproof paper. The deserter heads up the ridge wearing a pair of spare trousers rolled twice at the ankle."] },
+    "turnAway": { "label": "Turn the deserter away", "told": ["The stranger drops the chalk, checks both ways down the empty track, and starts trudging straight back towards {foe}."] }
    }
   },
   "RivalCrew": {
-   "ask": ["You aren't the only ones going to {place}. A crew in matching red hats has asked your people for directions. They seem to know what they're doing, which is annoying. Their boss has brought a bottle and wants to talk about a split."],
+   "ask": ["Another outfit has its eye on {place}. Four of them in matching yellow caps just stopped by your perimeter to ask where the bridge is, and worse, their rifles are clean. Their boss has brought a jug of cane spirit to talk over splitting the job."],
    "options": {
-    "share": { "label": "Go in with them, for a cut", "told": ["They go in first, on account of the fucking hats. You'll have less to do and less to show for it."] },
-    "race": { "label": "Beat them to it", "told": ["The race is on. {who} is taking bets on it and won't tell you the odds."] },
-    "warnOff": { "label": "Warn them off with a gun", "told": ["They take the bottle and go. On the way out one of them paces along your wall, counting."] }
+    "share": { "label": "Split the work and the pay", "told": ["They insist on walking point because of those bloody caps. Your people take fewer bruises and a smaller pile of silver."] },
+    "race": { "label": "Get there first", "told": ["You pack fast. {who} has already opened a book on who arrives first, and refuses to say what you're paying out at."] },
+    "warnOff": { "label": "Chase them off at gunpoint", "told": ["They pack up the jug and walk. One of them lingers near the fence, measuring the gap between your posts by eye."] }
    }
   },
   "Plea": {
-   "ask": ["A kid brings a letter and holds out a hand for a coin. It's from {leader}, and the spelling is a crime by itself. {leader} is tired, has a bad hip, would like to go a very long way away, and encloses a first payment."],
+   "ask": ["A boy jogs up with a folded note and waits with his palm out for delivery pay. It's from {leader}, pencilled on the back of a tin label in atrocious spelling. {leader} is tired of running on a dodgy knee and wants to vanish down the coast. A down payment is folded inside."],
    "options": {
-    "goAnyway": { "label": "Go after {leader} regardless", "told": ["You give the kid a coin and no answer. The kid says the last lot did the same."] },
-    "letGo": { "label": "Take the money, let {leader} go", "told": ["{leader} is gone by morning, bad hip and all. {who} asks if you're sure it was the right body. You say there was a lot of fire."] },
-    "trick": { "label": "Take the money and go anyway", "told": ["The silver is good. {leader} believed you, and has already sent half the guards ahead with the luggage. Nobody eats much at supper."] }
+    "goAnyway": { "label": "Ignore it and hunt {leader}", "told": ["You drop a coin in the boy's hand and send him off empty. He shrugs and says the previous hunters did the exact same thing."] },
+    "letGo": { "label": "Take the bribe and let {leader} slip away", "told": ["By daybreak {leader} is miles down the coast, bad knee forgotten. {who} asks if you're certain you got the right corpse. You tell {who} the hut went up fast and there wasn't much left to inspect."] },
+    "trick": { "label": "Pocket the silver and strike anyway", "told": ["Every coin is real. Taking you at your word, {leader} has already dispatched half the escort down the road with the trunks. Supper is very quiet in your camp tonight."] }
    }
   },
   "Cough": {
-   "ask": ["{guest} has a cough, a wet one with a click at the end of it. {he} keeps saying it's pollen. Half the bunkhouse has already dragged its bedding outside."],
+   "ask": ["{guest} has developed a chesty rattle that ends in a squeak like a rusty hinge. {he} insists it's just jungle dust, though half your crew have already hauled their mattresses out under the eaves."],
    "options": {
-    "nurse": { "label": "Nurse {him} by the fire", "told": ["Somebody sits up all night feeding {guest} boiled bark. Around four in the morning {he} confesses to stealing a mule in Thalassa."] },
-    "apart": { "label": "Keep {him} in the shed until it clears", "told": ["{guest} coughs in the tool shed for two days. Through the planks you can hear {him} calling each of you a cunt, by name."] },
-    "doctor": { "label": "Pay a travelling doctor", "told": ["The doctor listens to {his} chest with a length of fuel hose and sells you a bottle of black syrup. It works, which surprises the doctor."] }
+    "nurse": { "label": "Look after {him} indoors", "told": ["One of your lot stays up all night spooning hot ginger and bark tea into {guest}. Around three in the morning {he} gets feverish and admits to nicking a prize mule in Thalassa."] },
+    "apart": { "label": "Lock {him} in the shed till it passes", "told": ["{guest} spends two days wheezing among the shovels in the tool shed. Whenever anyone walks past the slats, you can hear {him} going down the camp list calling every last one of you a cunt by name."] },
+    "doctor": { "label": "Hire a passing quack", "told": ["A travelling sawbones presses an inverted tin funnel to {his} ribs and charges a small fortune for a jar of tar-black tonic. It actually clears the chest, leaving the sawbones looking genuinely baffled."] }
    }
   },
   "LateBuyer": {
-   "ask": ["A buyer has turned up. You didn't advertise. The buyer has very clean fingernails, knows exactly what you picked up at {place}, and slides a number across the table on a slip of paper so as not to say it out loud."],
+   "ask": ["An uninvited trader walks into camp wearing polished boots in this mud. They know down to the ounce what you pulled out of {place}, and write a figure on the back of a playing card rather than saying it where the walls can hear."],
    "options": {
-    "stayTrue": { "label": "It's promised already", "told": ["The buyer takes the slip back, eats it, and leaves."] },
-    "sell": { "label": "Sell it to the buyer", "told": ["The goods go off under a tarpaulin. When {who} calls, your people draw straws to see who has to answer."] },
-    "useIt": { "label": "Use the offer to raise your price", "told": ["{who} says nothing for ten seconds. Then {who} pays up, and writes your name down in red."] }
+    "stayTrue": { "label": "Stick to your word", "told": ["The trader folds the card into a mouthful and swallows it dry on the way out."] },
+    "sell": { "label": "Take the trader's offer", "told": ["The haul leaves wrapped in oiled canvas. When the radio starts chirping with {who} on the line, everybody in the room suddenly stares at the floorboards."] },
+    "useIt": { "label": "Play them off for higher pay", "told": ["The line goes dead quiet while {who} breathes into the mouthpiece. Eventually {who} agrees to the new sum, and you hear a pen scratch hard across a ledger."] }
    }
   },
   "InTheBox": {
-   "ask": ["One of the crates for {town} is ticking. Somebody knocked on the lid with a spanner, and it knocked back."],
+   "ask": ["One of the boxes bound for {town} has started clicking from the inside. One of your crew rapped the pine lid with a wrench handle, and whatever's in there rapped right back."],
    "options": {
-    "leave": { "label": "Not your crate", "told": ["You throw a wet blanket over it. The ticking slows down, as if it was tired as well."] },
-    "open": { "label": "Open it", "told": ["Straw, a clockwork duck, a purse, and a note: \"For the nosy bastard. I looked too.\" You nail it shut again, badly. {who} is going to notice the nails."] },
-    "ask": { "label": "Ask {who} for danger money", "told": ["There's nothing on the line for a full minute. \"It's a fucking duck,\" {who} says. \"It's for my mother.\" You still get some of the money."] }
+    "leave": { "label": "Leave the lid shut", "told": ["You drape a damp woollen blanket over the box to muffle it. After an hour the clicking drags slower, like it's nodding off too."] },
+    "open": { "label": "Prise it open", "told": ["Packed in wood shavings you find a wind-up tin duck with a small purse tied to its neck and a scribbled note underneath: \"To the next nosy sod. I peeked too.\" You hammer the lid back crooked, and {who} is definitely going to notice the bent nails."] },
+    "ask": { "label": "Demand hazard pay from {who}", "told": ["You listen to {who} breathing heavily on the radio for thirty seconds. \"It's a bloody wind-up duck,\" {who} says at last. \"It's my mother's birthday.\" Even so, a few extra coins find their way to you."] }
    }
   },
   "OldMap": {
-   "ask": ["On a wall at {place}, under the damp, somebody has painted the country round here in charcoal and red mud. One spot has been rubbed with a thumb so often that it's worn through to the brick."],
+   "ask": ["Beneath a blister of flaking lime plaster at {place}, someone has sketched the local ridges and creeks in soot and clay. One hollow in the hills has been jabbed at with a greasy finger so many times the plaster is rubbed bare to the stone."],
    "options": {
-    "copy": { "label": "Copy it down", "told": ["You copy it. The worn-out spot is a real place, and it's on your map now."] },
-    "sell": { "label": "Sell the tracing", "told": ["A collector buys the tracing, and offers double if you'll go back for the wall."] },
-    "giveIt": { "label": "Send it to {who}", "told": ["{who} calls back in an hour. The thumb was a relative."] }
+    "copy": { "label": "Trace it for yourself", "told": ["You take a clean rubbing. That bare patch lines up with a real gully, and you've marked it on your charts."] },
+    "sell": { "label": "Hawk the copy", "told": ["An antiquities dealer pays good silver for the charcoal rubbing, then asks what you'd charge to crowbar the actual masonry loose."] },
+    "giveIt": { "label": "Pass it along to {who}", "told": ["An hour later {who} rings back sounding oddly subdued. Turns out the greasy finger belonged to an uncle."] }
    }
   },
   "TollGate": {
-   "ask": ["There's a log across the road to {town}, and behind the log a skinny man at a card table with a rubber stamp, and two shotguns in the bushes. It wasn't there last week. They live off this road, and they want paying."],
+   "ask": ["Someone has felled a palm trunk across the track to {town}. Behind it sits a bony bloke at a wobbly folding table with an ink pad, backed up by two sawn-off barrels poking out of the ferns. None of this existed on Tuesday, and they're calling it a road tax."],
    "options": {
-    "pay": { "label": "Pay the toll", "told": ["You get a pink receipt with a little swan on it."] },
-    "ram": { "label": "Go straight through it", "told": ["The log rolls. The skinny man stamps the page anyway, and writes down which way you went."] },
-    "goRound": { "label": "Go the long way round", "told": ["The long way round is knee-deep and full of leeches. {who} takes the delay out of your pay, and doesn't want to hear about the leeches."] }
+    "pay": { "label": "Hand over the toll", "told": ["You get a damp blue chit stamped with a wonky crab."] },
+    "ram": { "label": "Smash straight through", "told": ["You shove the trunk into the ditch. The bony bloke calmly stamps his ledger anyway and jots down which turn you took."] },
+    "goRound": { "label": "Skirt round through the swamp", "told": ["The detour runs thigh-deep through stinkmud and biting flies. {who} docks your fee for arriving late and hangs up halfway through your speech about the flies."] }
    }
   },
   "ShortClock": {
-   "ask": ["{who}, talking too fast. It has to be sooner. {giver} can't say why on an open channel, and then says why on an open channel: there's a wedding, and some prick is bringing a shotgun."],
+   "ask": ["{who} comes on the radio out of breath, rattling off dates. The deadline just moved up. {giver} swears it's too sensitive for open air, then blurts it out over open air anyway: somebody's marrying somebody's sister and an uninvited bastard is cleaning a rifle."],
    "options": {
-    "hurry": { "label": "Agree, for more money", "told": ["\"God bless you,\" {who} says, and is gone before you can ask whose wedding."] },
-    "asAgreed": { "label": "A deal is a deal", "told": ["{who} says that's fair. Then {who} says it again, slower."] }
+    "hurry": { "label": "Move faster, for extra pay", "told": ["\"You're a lifesaver,\" {who} says, cutting the line before you can find out who's holding the bouquet."] },
+    "asAgreed": { "label": "Hold to the original terms", "told": ["{who} says fair enough. After a long pause, {who} repeats it word for word, much more slowly."] }
    }
   },
   "MoreOfThem": {
-   "ask": ["Bad news off the road. {foe} have been round collecting cousins, and there'll be a lot more of them at {place} than {who} told you. {who} would like it remembered who rang you the minute the word came in."],
+   "ask": ["Fresh trouble down the wire. {foe} have been drumming up in-laws from every creek around {place}, so the crowd waiting for you is twice what {who} promised. {who} makes sure to mention twice how promptly you got the warning."],
    "options": {
-    "stand": { "label": "Stand anyway, for more", "told": ["\"Thank fuck,\" {who} says, away from the handset, to a room full of people."] },
-    "hire": { "label": "Hire guns to thin them out", "told": ["The hired guns want paying up front and do about half of what they promised, which is good, for hired guns."] },
-    "leave": { "label": "Leave {place} to them", "told": ["{who} says it's fine, and keeps on saying it's fine until the battery goes."] }
+    "stand": { "label": "Hold the line, for higher pay", "told": ["You hear {who} turn away from the mic and say \"Christ almighty, thank fuck\" to at least four cheering voices in the background."] },
+    "hire": { "label": "Pay freelancers to whittle them down", "told": ["The mercenaries demand silver before lifting a rifle and manage roughly half the kills they bragged about, which counts as a bargain with mercenaries."] },
+    "leave": { "label": "Walk away from {place}", "told": ["{who} insists it's no trouble at all, and carries on insisting it's no trouble at all until the radio battery finally dies."] }
    }
   },
   "TownPays": {
-   "ask": ["{town} has heard you're coming. A rider has brought a bag of silver and a pickle jar full of eyes. You can have the silver if you stay at home. The jar, the rider says, is just what they do."],
+   "ask": ["{town} already knows you're on the road. A sweaty runner turns up with a drawstring pouch of silver and a vinegar jar floating with eyes. Take the silver to turn round and go home. As for the jar, the runner shrugs and says it's local custom."],
    "options": {
-    "march": { "label": "Send the rider back", "told": ["The rider leaves the jar."] },
-    "take": { "label": "Take the silver and stay home", "told": ["{who} hears about the bag before you've finished counting it. Round the villages they're passing the hat again, and this time it's about you."] },
-    "both": { "label": "Take the silver, then march", "told": ["The bag is in your store and your boots are on. In {town} they're putting their boots on too, and ringing up cousins."] }
+    "march": { "label": "Turn the runner away", "told": ["The jar stays on your gatepost."] },
+    "take": { "label": "Keep the silver and call it off", "told": ["Word reaches {who} before the last coin hits your strongbox. Neighbouring settlements are already passing a tin round to hire someone for a fresh job, and your name is at the top of the sheet."] },
+    "both": { "label": "Pocket the silver and march anyway", "told": ["You lock the pouch in your cupboard and lace up. Back in {town}, people are oiling rifles and sending runners for every relative who owns a shotgun."] }
    }
   }
  }

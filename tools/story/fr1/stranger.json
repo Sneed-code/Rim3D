@@ -1,0 +1,132 @@
+{
+ "StoryLogs/StoryLogs.json": {
+  "Call_Stranger_1/text": [
+   "Unknown station: Keying a dead ship's set. Brave, or thick as pigshit. We'll find out which.\n\n{persona:ShipPersona}: That isn't a voice, it's what's left when you've put one through a mincer. I can't tell you who it was before.\n\nUnknown station: I know the ship. I know who bought the fuel and packed the pods. You want names, you do a job for me first.\n\nUnknown station: You can't do it alone. Get nine bodies under your roof, counting yourself. Nine who won't piss off when the shooting starts. I'll know when.\n\nUnknown station: Don't ask if you can trust me. You can't. We want the same thing anyway. You just don't know what it is yet.\n\n{persona:ShipPersona}: They've gone. They said they'd know when. I'd draw the curtains.",
+   "Unknown station: Calling out on a dead hull's frequency. Either you've got nerve or your brains leaked out in the crash.\n\n{persona:ShipPersona}: Three filters stacked over a scrambler. Whoever's talking has stripped every trace of breath and accent right off it.\n\nUnknown station: I know who funded that hull and who bolted the pods down. If you want names, you earn them.\n\nUnknown station: You'll make a hash of it solo. Get nine people in your camp, counting you, who won't scatter the second shots crack. I'll know when you've got nine.\n\nUnknown station: Save your breath asking if you can trust me. You can't. We're still after the same prize, though, even if you haven't worked out what it is yet.\n\n{persona:ShipPersona}: Gone. Did you hear that bit about knowing when? I'd nail a blanket over the windows."
+  ],
+  "Call_Stranger_2/text": [
+   "Unknown station: Nine. Counted twice. Took you long enough.\n\nUnknown station: A day out from you sits a village called Bask. It isn't on your map because the locals leave surveyors in the mud. It is now.\n\nUnknown station: Marl Longnoon runs it. Kill Longnoon and saw the head off. You can kick it home in a sack if you like. Somebody made sure it won't crack.\n\n{persona:ShipPersona}: I'd like it on record that I was going to suggest trade.\n\nUnknown station: You've got three days. Bask has clocked your camp since the ship came down, and they're already smoking meat for the march. Get there first, or they'll turn up at your gate with Longnoon out front.\n\nUnknown station: Take a crowd. More than you reckon you need.\n\n{persona:ShipPersona}: Gone again. No name and no please.",
+   "Unknown station: Nine of you now, checked twice. Took your time.\n\nUnknown station: One day's march from you lies a village called Bask. Nobody's mapped it because the cartographers tend to drown face-down in the ditch. Look at your chart now.\n\nUnknown station: Marl Longnoon runs the place. Drop Longnoon and take the head off at the collar. Bounce it home in a grain bag if you fancy. Somebody made sure it'll hold together.\n\n{persona:ShipPersona}: For the log, I had a very nice speech ready about swapping salt for vegetables.\n\nUnknown station: Three days, tops. Bask watched your smoke go up the day you crashed, and they're already salting rations for the walk. Hit them at home, or you'll wake up to Longnoon kicking your gate in.\n\nUnknown station: Take a proper mob. Whatever number feels safe, add half again.\n\n{persona:ShipPersona}: Hung up again. No name, not a single please."
+  ],
+  "Call_Stranger_3/text": [
+   "Unknown station: You've got it. Keep it off a pole, and don't let anybody cook near it.\n\nUnknown station: Get somewhere nobody's shooting at you. Answer me there, and I'll show you what you've been lugging round.\n\n{persona:ShipPersona}: I'm in the same coat as it, you realise.",
+   "Unknown station: Good, you've got the parcel. Keep it off any fence pole, and don't let your lot cook anywhere near it.\n\nUnknown station: Get back somewhere nobody's trying to ventilate you. Pick up there, and I'll show you what you've been hauling home.\n\n{persona:ShipPersona}: Remind me which pocket I'm in, and which pocket Longnoon's in."
+  ],
+  "Call_Stranger_4/text": [
+   "Unknown station: Flip it round. Behind the ear, there's a scar with corners.\n\nUnknown station: You know a joywire. People get one stitched in so they'll grin straight through a gutting.\n\nUnknown station: Somebody cracked this one open and rewired it for a different job.\n\nUnknown station: It takes down everything the host sees and hears.\n\nUnknown station: Every face, every word. Longnoon carried it eleven years and swore it was a rotten tooth.\n\n{persona:ShipPersona}: Somebody took my days out every morning.\n\n{persona:ShipPersona}: Somebody kept all of Longnoon's. I'd like to get those two in a room.\n\nUnknown station: Press beside the scar. It'll pop. Only cold meat holding it now.\n\nUnknown station: Hold still. I'm reading it.\n\nUnknown station: The lot who sent your ship came through Bask.\n\nUnknown station: They sat at Longnoon's fire and described somebody.\n\nUnknown station: Now I know who they described.\n\nUnknown station: They're done looking for the wreck.\n\nUnknown station: They're hunting what walked out of it.\n\nUnknown station: Keep the chip. It's empty now. I'll call when I want you.\n\n{persona:ShipPersona}: Well. They didn't say thank you either.",
+   "Unknown station: Turn it over. Behind the ear, you'll find a little four-sided scar.\n\nUnknown station: Heard of a joywire? People have them fitted so they'll chuckle through an amputation.\n\nUnknown station: Someone prised this one open and rebuilt the guts for another trade.\n\nUnknown station: Whatever goes in through the eyes and ears, it writes down.\n\nUnknown station: Every visitor, every muttered deal. Longnoon spent eleven years cursing a bad molar.\n\n{persona:ShipPersona}: Someone scrubbed my logs clean every morning.\n\n{persona:ShipPersona}: Someone else hoarded eleven years of Longnoon's. I'd love to seat those two together.\n\nUnknown station: Press hard beside the scar. Dead muscle won't fight you for it.\n\nUnknown station: Hold still. Let me pull the feed.\n\nUnknown station: The crowd who launched your hull passed through Bask.\n\nUnknown station: They warmed their hands at Longnoon's fire and described somebody.\n\nUnknown station: Now I know who fits the bill.\n\nUnknown station: They've given up combing the mud for wreckage.\n\nUnknown station: Now they're tracking whatever climbed out of the scrap.\n\nUnknown station: Pocket the chip. Nothing left on it now. I'll ring when I need you.\n\n{persona:ShipPersona}: Marvellous. No thank you either, then."
+  ]
+ },
+ "Scenes/TheRadio.json": {
+  "TheRadio/shots/0/lines/0/persona": [
+   "Big switch on the left.",
+   "Left-hand toggle. Give it a proper shove."
+  ],
+  "TheRadio/shots/0/lines/1/persona": [
+   "No. Your other left.",
+   "Other side. Honestly, it's a wonder we ever get dressed."
+  ],
+  "TheRadio/shots/1/lines/0/ship": [
+   "This is the hospital ship Long Mercy, on all channels.",
+   "All bands, this is hospital vessel Long Mercy calling."
+  ],
+  "TheRadio/shots/1/lines/1/ship": [
+   "She came down. Some of us didn't.",
+   "The ship broke up. We're still breathing down here."
+  ],
+  "TheRadio/shots/1/lines/2/ship": [
+   "If you knew her, say so.",
+   "Anyone who knew her, come back on this channel."
+  ],
+  "TheRadio/shots/2/lines/0/narrator": [
+   "Nothing comes back. Just dead air, and the casing getting warm in your hand.",
+   "Nobody answers. Only flat hiss, and the metal housing warming against your knuckles."
+  ],
+  "TheRadio/shots/2/lines/1/persona": [
+   "Give it a day. Guilty people take a while to find the microphone.",
+   "Give it a day. People with something to hide always dither over the button."
+  ]
+ },
+ "Scenes/TheChip.json": {
+  "TheChip/shots/0/lines/0/narrator": [
+   "The eyes are still open. The left one lags behind.",
+   "The lids never shut. Tilt the chin, and the left eye drifts late."
+  ],
+  "TheChip/shots/1/lines/0/stranger": [
+   "Flip it round. Behind the ear, there's a scar with corners.",
+   "Turn it over. Behind the ear, you'll find a little four-sided scar."
+  ],
+  "TheChip/shots/1/lines/1/narrator": [
+   "There is.",
+   "Sure enough."
+  ],
+  "TheChip/shots/2/lines/0/stranger": [
+   "You know a joywire. People get one stitched in so they'll grin straight through a gutting.",
+   "Heard of a joywire? People have them fitted so they'll chuckle through an amputation."
+  ],
+  "TheChip/shots/2/lines/1/stranger": [
+   "Somebody cracked this one open and rewired it for a different job.",
+   "Someone prised this one open and rebuilt the guts for another trade."
+  ],
+  "TheChip/shots/2/lines/2/stranger": [
+   "It takes down everything the host sees and hears.",
+   "Whatever goes in through the eyes and ears, it writes down."
+  ],
+  "TheChip/shots/3/lines/0/stranger": [
+   "Every face, every word. Longnoon carried it eleven years and swore it was a rotten tooth.",
+   "Every visitor, every muttered deal. Longnoon spent eleven years cursing a bad molar."
+  ],
+  "TheChip/shots/3/lines/1/persona": [
+   "Somebody took my days out every morning.",
+   "Someone scrubbed my logs clean every morning."
+  ],
+  "TheChip/shots/3/lines/2/persona": [
+   "Somebody kept all of Longnoon's. I'd like to get those two in a room.",
+   "Someone else hoarded eleven years of Longnoon's. I'd love to seat those two together."
+  ],
+  "TheChip/shots/4/lines/0/stranger": [
+   "Press beside the scar. It'll pop. Only cold meat holding it now.",
+   "Press hard beside the scar. Dead muscle won't fight you for it."
+  ],
+  "TheChip/shots/4/lines/1/narrator": [
+   "It slides out dry. Not a smear of blood on it.",
+   "Out it comes, bone dry, clean as a dropped coin."
+  ],
+  "TheChip/shots/5/lines/0/stranger": [
+   "Hold still. I'm reading it.",
+   "Hold still. Let me pull the feed."
+  ],
+  "TheChip/shots/6/lines/0/stranger": [
+   "The lot who sent your ship came through Bask.",
+   "The crowd who launched your hull passed through Bask."
+  ],
+  "TheChip/shots/6/lines/1/stranger": [
+   "They sat at Longnoon's fire and described somebody.",
+   "They warmed their hands at Longnoon's fire and described somebody."
+  ],
+  "TheChip/shots/6/lines/2/stranger": [
+   "Now I know who they described.",
+   "Now I know who fits the bill."
+  ],
+  "TheChip/shots/6/lines/3/narrator": [
+   "You say nothing. The voice hangs there a second, waiting for you to bite.",
+   "You stay quiet. The line hangs open, waiting to see if you'll ask."
+  ],
+  "TheChip/shots/7/lines/0/stranger": [
+   "They're done looking for the wreck.",
+   "They've given up combing the mud for wreckage."
+  ],
+  "TheChip/shots/7/lines/1/stranger": [
+   "They're hunting what walked out of it.",
+   "Now they're tracking whatever climbed out of the scrap."
+  ],
+  "TheChip/shots/8/lines/0/stranger": [
+   "Keep the chip. It's empty now. I'll call when I want you.",
+   "Pocket the chip. Nothing left on it now. I'll ring when I need you."
+  ],
+  "TheChip/shots/8/lines/1/persona": [
+   "Well. They didn't say thank you either.",
+   "Marvellous. No thank you either, then."
+  ]
+ }
+}

@@ -1,0 +1,562 @@
+{
+ "Gatherings/Gatherings.json": {
+  "Feast/notice": [
+   "A feast at {place} {day}, at {hour}. It wants {meals} meals on the table.",
+   "The whole colony is eating at {place} {day}, starting at {hour}. Put {meals} meals together before they turn up."
+  ],
+  "Feast/about": [
+   "Good food, a drink each, and music if somebody can play. The colonists carry the meals to the table themselves.",
+   "Proper hot food, a measure of drink apiece, and whatever music someone can coax out of a battered tin whistle. Everyone hauls a dish to the table."
+  ],
+  "Feast/acts/0/says/0": [
+   "They sit down to eat.",
+   "Benches fill up and spoons get moving."
+  ],
+  "Feast/acts/0/says/1": [
+   "Somebody counts the chairs, then the people, and goes to fetch a crate.",
+   "Someone realises they are two seats short and drags an upturned crate over from the stores."
+  ],
+  "Feast/acts/0/says/2": [
+   "Nobody says anything for a while. That is a good sign for the cook.",
+   "Five minutes pass with nothing heard but spoons scraping tin. The cook looks quietly pleased."
+  ],
+  "Feast/acts/0/says/3": [
+   "The good knives come out. There are two.",
+   "Both of the colony's good knives get shared down the bench."
+  ],
+  "Feast/acts/0/says/4": [
+   "They eat with their elbows in, and it is still a tight fit.",
+   "Everyone tucks their elbows tight to their ribs and still knocks someone's mug over."
+  ],
+  "Feast/acts/1/says/0": [
+   "Somebody shoves the benches back and the floor fills.",
+   "The benches scrape back to the wall and the middle fills up."
+  ],
+  "Feast/acts/1/says/1": [
+   "The first song is one only three of them know. By the second verse it doesn't matter.",
+   "Only three people know the words to the opening tune, which stops nobody from roaring through the chorus."
+  ],
+  "Feast/acts/1/says/2": [
+   "Boots come off. Somebody will regret that.",
+   "Half the room goes barefoot. Some poor toes are doomed."
+  ],
+  "Feast/acts/1/says/3": [
+   "Two people start dancing and the rest run out of excuses.",
+   "Once the first pair get up to dance, everyone else loses their nerve for sitting out."
+  ],
+  "Feast/acts/1/says/4": [
+   "The tune is played too fast, and nobody complains.",
+   "Whoever is playing rushes the beat, and the dancers just stamp harder."
+  ],
+  "Feast/acts/2/says/0": [
+   "The plates are scraped. Nobody goes home yet.",
+   "The pots are licked clean, and still nobody wants to leave."
+  ],
+  "Feast/acts/2/says/1": [
+   "They sit on whatever is still warm and talk about nothing.",
+   "People slump by the last of the coals, trading half-finished stories about nowhere in particular."
+  ],
+  "Feast/acts/2/says/2": [
+   "Somebody tells the one about the goat. Everybody has heard the one about the goat.",
+   "Someone starts up on the story about the runaway goat again. Nobody interrupts, because they like the ending."
+  ],
+  "Feast/acts/2/says/3": [
+   "The last of the bread gets divided with a lot of ceremony.",
+   "The final crust gets sawed into tiny pieces as if it were treaty paper."
+  ],
+  "Feast/acts/2/says/4": [
+   "A few of them start washing up, badly, and get told to sit down.",
+   "Two well-meaning souls try rinsing the pans in cold water until the cook shoos them back to the benches."
+  ],
+  "Wedding/notice/0": [
+   "{a} and {b} are to be married {day} at {hour}, by {place}. The others are already arguing over who gets to hang the bunting.",
+   "{a} and {b} are getting wed {day} at {hour}, by {place}. Half the camp is already squabbling over the strip of salvaged bunting."
+  ],
+  "Wedding/notice/1": [
+   "{a} and {b} have set a time: {day}, {hour}, at {place}. Bring something to eat if you can carry it.",
+   "{a} and {b} picked their hour: {day} at {hour}, at {place}. Turn up with a plate of something if your hands are free."
+  ],
+  "Wedding/notice/2": [
+   "There is a wedding {day}. {a} and {b}, {hour}, at {place}. The rest have been told to wash.",
+   "{a} and {b} are tying the knot {day} at {hour}, at {place}. Word has gone round that everyone else ought to scrub their necks first."
+  ],
+  "Wedding/about": [
+   "Vows, a meal and a dance. One of them may still think better of it.",
+   "A few promises, a shared supper and a turn round the floor, assuming neither of them bolts before the food arrives."
+  ],
+  "Wedding/acts/0/says/0": [
+   "{speaker} marries {a} and {b}, reading it off the back of a ration label.",
+   "{speaker} conducts the vows for {a} and {b} straight off the cardboard back of a ration tin."
+  ],
+  "Wedding/acts/0/says/1": [
+   "{speaker} marries {a} and {b}. It takes four minutes, and two of those are {speaker} looking for the right page.",
+   "{speaker} gets {a} and {b} wed in four minutes flat, half of it spent shuffling crumpled sheets for the proper bit."
+  ],
+  "Wedding/acts/0/says/2": [
+   "{speaker} asks {a}, then {b}. Both say yes before the question is finished.",
+   "{speaker} barely gets the words out to {a} and {b} before both of them cut in with yes."
+  ],
+  "Wedding/acts/0/says/3": [
+   "{speaker} has written it all out, loses the paper, and marries {a} and {b} from memory.",
+   "{speaker} pats every pocket for the speech, gives up, and joins {a} and {b} with whatever lines come to mind."
+  ],
+  "Wedding/acts/1/says/0": [
+   "They eat. The couple get the chairs that don't wobble.",
+   "Supper starts, and the couple get the only two chairs with level legs."
+  ],
+  "Wedding/acts/1/says/1": [
+   "They eat. {a} and {b} are made to try everything first.",
+   "Supper starts, and {a} and {b} have to taste every pot before anyone else digs in."
+  ],
+  "Wedding/acts/1/says/2": [
+   "Somebody has carved both names into the table edge, and spelled one of them wrong.",
+   "Someone took a pocketknife to the table edge to cut both names in, and botched the spelling on one."
+  ],
+  "Wedding/acts/1/says/3": [
+   "They eat. {a} hasn't let go of {b}'s sleeve yet.",
+   "Bowls go round the table while {a} keeps a firm hold on {b}'s cuff."
+  ],
+  "Wedding/acts/2/says/0": [
+   "{a} and {b} have the floor first, then everyone does.",
+   "{a} and {b} get one quiet turn before the whole room piles in."
+  ],
+  "Wedding/acts/2/says/1": [
+   "{a} steps on {b}'s foot in the first ten seconds. They keep going.",
+   "{a} stamps square on {b}'s boot before the chorus even starts, and neither of them misses a beat."
+  ],
+  "Wedding/acts/2/says/2": [
+   "{a} and {b} dance once round on their own. Then it's a crush.",
+   "{a} and {b} manage a single lap in the clear before elbows and boots swallow the floor."
+  ],
+  "HarvestSupper/notice": [
+   "The crop is in: {picked} plants since the last one. Supper for everybody at {place} {day}, at {hour}.",
+   "The fields are cleared, {picked} plants hauled in since last time. Everyone eats together at {place} {day}, starting at {hour}."
+  ],
+  "HarvestSupper/about": [
+   "Held when a good crop has been brought in. Whoever knows the fields best gets the first plate.",
+   "A full table to mark a decent yield. The colony's best hand in the dirt gets served before anyone else."
+  ],
+  "HarvestSupper/acts/0/says/0": [
+   "{speaker} gets the first plate and the end of the loaf.",
+   "{speaker} is handed the first brimming bowl along with the thick heel of the bread."
+  ],
+  "HarvestSupper/acts/0/says/1": [
+   "{speaker} is made to sit down first and hates every second of it.",
+   "Everyone marches {speaker} to the head of the table, where {speaker} sits looking thoroughly cornered."
+  ],
+  "HarvestSupper/acts/0/says/2": [
+   "The first plate goes to {speaker}, and nobody picks up a fork until it's half empty.",
+   "They set the first helping in front of {speaker}, and every fork stays on the wood until half of it is gone."
+  ],
+  "HarvestSupper/acts/1/says/0": [
+   "There is still soil on most of the boots that hit the floor.",
+   "Clods of dried mud flake off half the boots the moment the dancing starts."
+  ],
+  "HarvestSupper/acts/1/says/1": [
+   "Somebody tries to dance with a sack of potatoes. It goes better than expected.",
+   "Someone grabs a full sack of spuds as a dance partner and manages surprisingly well."
+  ],
+  "HarvestSupper/acts/1/says/2": [
+   "They dance between the empty sacks.",
+   "They hop between heaps of empty sacks."
+  ],
+  "HarvestSupper/acts/2/says/0": [
+   "They sit about guessing at next season.",
+   "Everyone lounges about making rash predictions for next year's rain."
+  ],
+  "HarvestSupper/acts/2/says/1": [
+   "A bet is made on next year's crop. The stake is a pair of dry socks.",
+   "Two people wager a clean pair of dry wool socks on what next season's fields will yield."
+  ],
+  "HarvestSupper/acts/2/says/2": [
+   "Two of them argue about manure until the lantern needs filling.",
+   "A loud disagreement over compost and muck drags on until the lamp oil runs low."
+  ],
+  "BucketDay/notice": [
+   "Bucket Day is {day}. From {hour} anybody out of doors by {place} gets soaked.",
+   "Bucket Day falls {day}. Step outside by {place} after {hour} and you are getting drenched."
+  ],
+  "BucketDay/about": [
+   "The hottest stretch of the year. In the first one the pump jammed open and nobody shut it off for an hour. Everyone ends up drenched, and clean.",
+   "Marks the worst of the heat. The first year, a stuck valve left the water pump gushing for a full hour and nobody bothered fixing it. By the end everyone is sopping wet and actually clean."
+  ],
+  "BucketDay/acts/0/says/0": [
+   "The first bucket goes over {speaker}, who had been warned.",
+   "{speaker} takes the opening dousing square over the head, despite having had fair warning."
+  ],
+  "BucketDay/acts/0/says/1": [
+   "{speaker} thought they were out of range. They were not.",
+   "{speaker} stepped back out of range and misjudged the throw badly."
+  ],
+  "BucketDay/acts/0/says/2": [
+   "They start with {speaker}, from behind, and it goes downhill from there.",
+   "Someone creeps up behind {speaker} with a full pail, and all order vanishes inside ten seconds."
+  ],
+  "BucketDay/acts/1/says/0": [
+   "They eat wet, with their boots off.",
+   "Everyone eats barefoot and dripping down their collars."
+  ],
+  "BucketDay/acts/1/says/1": [
+   "Everything on the table is a bit damp, the bread most of all.",
+   "Nothing on the boards stays dry for long, and the bread turns into a sponge."
+  ],
+  "BucketDay/acts/2/says/0": [
+   "Shirts go up on the line.",
+   "A row of sodden shirts drips over the rope."
+  ],
+  "BucketDay/acts/2/says/1": [
+   "They lie about in the sun until they stop dripping.",
+   "Everyone sprawls in the warm glare until the puddles stop forming under them."
+  ],
+  "CountNight/notice": [
+   "Count Night is {day}. At {hour} the names get read out by {place}, everyone here and everyone buried here.",
+   "Count Night falls {day} at {hour}, by {place}. Every name gets called aloud, the living and the buried alike."
+  ],
+  "CountNight/about": [
+   "One person reads out every name, the dead as well. Each of the living answers. After that, old quarrels are supposed to be dropped, and some are.",
+   "Someone reads the full roll, including the graves, and those still breathing call back when they hear themselves. Custom says grudges end there, though only half of them actually do."
+  ],
+  "CountNight/acts/0/says": [
+   "{speaker} reads the list: {count} answer, {dead}.",
+   "{speaker} reads the roll: {count} call back, {dead}."
+  ],
+  "CountNight/acts/1/says/0": [
+   "They eat. Nobody hurries it.",
+   "Everyone takes their time over the bowls."
+  ],
+  "CountNight/acts/1/says/1": [
+   "They eat, and tell the ones who came late who some of those names were.",
+   "Over the bowls, the older hands tell the newcomers a bit about the names that did not answer."
+  ],
+  "CountNight/acts/2/says/0": [
+   "People who don't usually talk end up on the same bench.",
+   "Folks who have spent weeks avoiding each other find themselves sharing a bench."
+  ],
+  "CountNight/acts/2/says/1": [
+   "Somebody says sorry for something from months ago.",
+   "Someone mutters an apology for a row from months back."
+  ],
+  "DentDay/notice": [
+   "Dent Day is {day}: a year more since the pods hit the ground. Throwing starts at {hour}, by {place}.",
+   "Dent Day is {day}, marking another year since the pods slammed down. First throw goes off at {hour}, by {place}."
+  ],
+  "DentDay/about": [
+   "The day the pods came down. A plate off one of them is propped up and people throw bolts at it. The best dent wins.",
+   "Marks the anniversary of the crash. Someone props a sheet of pod plating against a post, everyone chucks heavy bolts at it, and the deepest pit takes the prize."
+  ],
+  "DentDay/acts/0/says/0": [
+   "They take turns throwing bolts at the pod plate. It is already badly dented.",
+   "People queue up to chuck bolts at the pod panel, which barely has a flat spot left."
+  ],
+  "DentDay/acts/0/says/1": [
+   "The line is scratched in the dirt with a heel, and then moved, twice, by people who missed.",
+   "Someone scrapes a throwing mark in the mud with a boot heel, and two bad shots later it has somehow crept closer twice."
+  ],
+  "DentDay/acts/1/says/0": [
+   "They eat, and argue over which dent is whose.",
+   "Over supper, half the table argues about whose bolt left which mark."
+  ],
+  "DentDay/acts/1/says/1": [
+   "They eat, and tell the landing again. It gets higher and faster every year.",
+   "Between mouthfuls they retell the drop, adding another mile of altitude and twice the flames every year."
+  ],
+  "DentDay/acts/2/says/0": [
+   "The plate makes a passable drum.",
+   "The dented panel makes a fair enough drum."
+  ],
+  "DentDay/acts/2/says/1": [
+   "Somebody beats time on the plate with a wrench.",
+   "Someone pounds out a steady rhythm on the metal using a heavy spanner."
+  ]
+ },
+ "Backstories/Backstories.json": {
+  "Child_FarmHand/description": [
+   "Grew up between rows of barley on a fallen-world farm, where every hand counted after the Hush.",
+   "Spent childhood working barley rows on a fallen-world farm, where the Hush left no spare hands to sit idle."
+  ],
+  "Child_MineTown/description": [
+   "Raised in a company town under a dead moon, breathing rock dust and learning which tunnels not to enter.",
+   "Came up in a company mining town beneath a dead moon, coughing grey grit and memorising which shafts to stay out of."
+  ],
+  "Child_ShipBorn/description": [
+   "Born in the cold decks of a sleeper freighter and woken only for the watch rotations; never touched soil until grown.",
+   "Born inside a sleeper freighter's cold decks and thawed only for watch shifts, reaching adulthood without once putting a boot on soil."
+  ],
+  "Child_StreetUrchin/description": [
+   "Fought for scraps in the lanes of a sprawl world's undercity, and learned to read a crowd before a face.",
+   "Scrambled for leftovers in the back alleys of a sprawl world's undercity, picking up the habit of judging a whole crowd before looking at a single face."
+  ],
+  "Child_Bookworm/description": [
+   "Spent childhood in a half-powered archive, reading what the Lattice left behind and what little the Hush spared.",
+   "Curled up under flickering archive lamps through most of childhood, devouring old Lattice files and whatever books the Hush hadn't wiped out."
+  ],
+  "Child_HuntersKid/description": [
+   "Followed a trapper parent across the ridge lines, learning to carry a rifle before a full pack.",
+   "Trailed a trapper parent over the high ridges and could shoulder a rifle years before managing a full pack."
+  ],
+  "Child_KitchenHelper/description": [
+   "Peeled roots and stirred pots in a settlement canteen that fed three hundred on a bad harvest.",
+   "Stood on a crate scraping root veg and stirring cauldrons for a settlement canteen that stretched bad harvests across three hundred mouths."
+  ],
+  "Child_Tinkerer/description": [
+   "Took apart every broken relay panel in the settlement scrapyard and sometimes got one working.",
+   "Stripped down every dead relay box in the local scrapyard for parts, and every now and then coaxed one back to life."
+  ],
+  "Child_Pampered/description": [
+   "Grew up in a Concord-friendly household where servants did the lifting and tutors did the talking.",
+   "Raised inside a comfortable Concord-aligned house where hired staff carried anything heavier than a teacup and private tutors filled the afternoons."
+  ],
+  "Child_CampMedic/description": [
+   "Ran bandages and water through a refugee camp when a plague ship docked; learned fast or lost people.",
+   "Hauled clean water and dressings across a refugee camp after a plague ship made port, picking up triage at a run because hesitation cost lives."
+  ],
+  "Child_CadetSchool/description": [
+   "Drilled from dawn in a free-hold cadet school, taught that a steady hand is worth more than a sharp tongue.",
+   "Marched from first light at a free-hold cadet academy where instructors had plenty of use for steady hands and none at all for clever backchat."
+  ],
+  "Child_Painter/description": [
+   "Painted murals on shelter walls for a few coins and a warm meal, and never stopped.",
+   "Daubed big murals across concrete shelter walls for pocket change and a hot supper, and never put the brushes down afterwards."
+  ],
+  "Child_Builder/description": [
+   "Hauled planks and mixed mortar for a settlement crew that rebuilt after every storm.",
+   "Lugged timber and stirred wet mortar for a settlement gang that spent half the year patching walls back together after gales."
+  ],
+  "Child_Wanderer/description": [
+   "Rode in a trading caravan between fallen-world towns, minding the beasts and learning who to haggle with.",
+   "Travelled the dust tracks between fallen-world towns with a trading train, tending the pack beasts and working out which buyers could be talked up."
+  ],
+  "Adult_Colonist/description": [
+   "Left a crowded orbital for the frontier, planted a first crop, raised a first roof, and stayed.",
+   "Quit a cramped orbital habitat for frontier dirt, put seed in the ground, nailed up a tin roof and saw no reason to head back."
+  ],
+  "Adult_Miner/description": [
+   "Spent a working life cutting ore on a dead asteroid, with a drill for company and silence for the rest.",
+   "Put in whole decades chewing ore out of a lifeless rock, with a rotary drill for company and nobody around to interrupt."
+  ],
+  "Adult_Engineer/description": [
+   "Kept a sleeper freighter's drives alive for two decades of crossings, patching what could not be replaced.",
+   "Nursed a sleeper freighter's engines through twenty years of star crossings, welding and bodging parts the makers stopped building a century back."
+  ],
+  "Adult_Soldier/description": [
+   "Served a free hold's militia through three border wars and came home to find home had moved.",
+   "Served three border campaigns in a free hold's militia, only to get back and find the whole home town had packed up elsewhere."
+  ],
+  "Adult_Mercenary/description": [
+   "Hired out to whoever paid, from clan feuds to Compact escort jobs, and kept the receipts.",
+   "Worked for whoever had coin on the barrel, from backwoods clan grudges to Compact convoy escorts, and filed every single invoice."
+  ],
+  "Adult_Cook/description": [
+   "Fed a freighter's crew through lean decades with ration packs, a spice cabinet and some stubborn pride.",
+   "Kept a freighter crew fed through lean decades out of grey ration tins and a padlocked spice rack, mostly out of sheer bloody-minded pride."
+  ],
+  "Adult_Doctor/description": [
+   "Worked a field clinic on a plague world, carrying the one working scanner from bed to bed.",
+   "Ran rounds in a canvas field clinic on a plague world, lugging the ward's sole working scanner from cot to cot."
+  ],
+  "Adult_Researcher/description": [
+   "Combed Lattice ruins for readable cores, trusting data over everyone, including the Sleepers.",
+   "Sifted through collapsed Lattice sites hunting intact memory cores, putting faith in hard numbers instead of people or Sleepers."
+  ],
+  "Adult_Farmer/description": [
+   "Ran the hydroponic racks on a lumen-world relay station, and sulked at open soil.",
+   "Tended neat hydroponic trays aboard a lumen-world relay station and still treats outdoor mud with deep suspicion."
+  ],
+  "Adult_Rancher/description": [
+   "Herded hardy beasts across a fallen world's high pastures, with a rifle ready for the wolves.",
+   "Drove tough-hided livestock over high fallen-world grazing country, keeping a loaded rifle slung across the saddle in case wolves came sniffing round."
+  ],
+  "Adult_Builder/description": [
+   "Raised habitat domes and hab-spines for a Compact charter company, never the same blueprint twice.",
+   "Put up habitat domes and hab-spines on contract for a Compact charter outfit that seemed allergic to using the same blueprint twice."
+  ],
+  "Adult_Trader/description": [
+   "Worked the orbital markets of a fray world, swapping salvage for promises and promises for salvage.",
+   "Worked the dockside stalls in orbit above a fray world, trading scrap iron for IOUs and flipping those IOUs back into scrap."
+  ],
+  "Adult_Artist/description": [
+   "Sculpted light in a gallery that outlasted its patrons, and still can't see the point of a fight.",
+   "Built light sculptures for a gallery that stayed standing long after its rich patrons went broke, and still finds brawling baffling."
+  ],
+  "Adult_Smuggler/description": [
+   "Ran sealed crates between ports that disagreed about the law, and talked their way out of the inspections.",
+   "Hauled locked crates between ports with very different ideas about tariffs, charming customs inspectors out of breaking the seals."
+  ],
+  "Adult_Scavenger/description": [
+   "Cut metal from wrecks on a battlefield moon, and knew the bones of old machines better than the new.",
+   "Torched salvage plate off hulks on a battlefield moon, getting far better acquainted with dead war rigs than modern kit."
+  ],
+  "Adult_Hunter/description": [
+   "Tracked marks across three systems for the bounty and had little patience for chores.",
+   "Chased bounty targets across three star systems and never developed much stomach for sweeping floors afterwards."
+  ],
+  "Adult_Teacher/description": [
+   "Taught reading, sums and manners to a settlement's children until the school lost its funding.",
+   "Drilled settlement children in letters, arithmetic and basic decency right up until the council cut the schoolroom budget."
+  ],
+  "Adult_Laborer/description": [
+   "Loaded and unloaded freight for a dock gang, strong in the back and not asked what he thought.",
+   "Shifted crates on and off barges for a dockside gang, hired for a broad back and never asked an opinion."
+  ],
+  "Child_ClanBorn/description": [
+   "Grew up in a clan camp where every child learns the herd, the spear and the saga before the age of ten.",
+   "Raised in a clan camp where ten-year-olds already know how to herd beasts, chuck a spear and recite the family sagas."
+  ],
+  "Child_ShamanApprentice/description": [
+   "Fetched herbs and kept the fire for a clan shaman who talked to the dreaming ground.",
+   "Gathered bitter roots and fed the hearth for a clan shaman who spent whole evenings conversing with the dreaming ground."
+  ],
+  "Child_Courier/description": [
+   "Ran messages between towns that lost the Lattice and no longer trusted a signal.",
+   "Carried paper messages between towns that had lost the Lattice and wouldn't trust a radio wave again."
+  ],
+  "Child_OrphanRaider/description": [
+   "Raised in a pirate camp where kindness was a rumour and every meal had to be won.",
+   "Came up in a pirate camp where nobody handed out favours and even a bowl of stew had to be earned first."
+  ],
+  "Child_Sprawler/description": [
+   "Never saw open sky until grown; learned wiring, haggling and quiet in a stacked city.",
+   "Grew to adulthood under a stacked city's metal ceilings, picking up circuit wiring and stall haggling while learning to stay unheard."
+  ],
+  "Child_Herder/description": [
+   "Minded flocks at the end of the valley alone from the age of eight.",
+   "Sent to the far end of the valley at eight years old to mind the flocks alone."
+  ],
+  "Child_Choir/description": [
+   "Sang in a hill temple whose gods were mostly old maintenance routines.",
+   "Sang hymns in a hilltop shrine whose sacred chants were mostly lifted straight off old machine maintenance logs."
+  ],
+  "Child_Mechanic/description": [
+   "Grew up under the belly of vehicles that should have been scrap long ago.",
+   "Spent half of childhood flat on a grease rag underneath rusted rigs that had no business still running."
+  ],
+  "Child_Scout/description": [
+   "Carried messages across contested ground and learned to be quiet and unnoticed.",
+   "Slipped dispatches across disputed border country by keeping out of sight and never snapping a twig."
+  ],
+  "Child_Noble/description": [
+   "Raised to rule on a Concord world, and to leave heavy things to other hands.",
+   "Groomed from the cradle to give orders on a Concord world and let somebody else shift anything heavy."
+  ],
+  "Child_GardenKid/description": [
+   "Climbed fruit trees and pickled the harvest in a sheltered valley community.",
+   "Spent summers up orchard trees and autumns pickling the crop in a sheltered valley settlement."
+  ],
+  "Child_Smithy/description": [
+   "Pumped bellows in a village forge, where the heat and the hammering shaped a patient child.",
+   "Worked the leather bellows at a village smithy, picking up deep patience alongside the soot and ringing iron."
+  ],
+  "Child_Medic/description": [
+   "Ran supplies between clinic cots and learned to hold still when others could not.",
+   "Fetched splints and swabs between clinic beds, learning to keep steady hands when everyone else in the room went to pieces."
+  ],
+  "Child_Streetfighter/description": [
+   "Fought for coins in an underground ring before they could shave.",
+   "Stepped into cellar fighting rings for purse money years before needing a razor."
+  ],
+  "Adult_Pilot/description": [
+   "Flew shuttles between a sleeper hull and a hundred small ports, always one fuel check from disaster.",
+   "Ferried shuttles back and forth between a sleeper hull and a hundred backwater landing pads, always gambling on the last cupful of fuel."
+  ],
+  "Adult_Guard/description": [
+   "Held a gate at a Compact port and learned that most trouble sorts itself out if you stand tall.",
+   "Stood watch on a Compact harbour gate and discovered that half of all dockside trouble walks away if you refuse to budge."
+  ],
+  "Adult_Warlord/description": [
+   "Led a pirate fleet by threat and charm; fell out with every partner eventually.",
+   "Ran a pirate squadron on charm and threats, falling out with every single partner sooner or later."
+  ],
+  "Adult_Brigand/description": [
+   "Took what travellers carried on the fallen-world roads, and called it a toll.",
+   "Relieved travellers of their packs along the fallen-world roads and politely billed it as upkeep."
+  ],
+  "Adult_Slaver/description": [
+   "Made a living selling people to the highest bidder, and a worse one when the buyers lost interest.",
+   "Built a trade auctioning captives to the richest buyer, then scraped bottom the moment the market soured."
+  ],
+  "Adult_Tinker/description": [
+   "Travelled between villages repairing pumps, relays and reapers in exchange for meals and whispers.",
+   "Tramped between villages mending broken pumps, relays and harvesting gear in return for supper and fresh gossip."
+  ],
+  "Adult_Brewer/description": [
+   "Brewed flower wine and mean spirits for half a province, and tasted every batch.",
+   "Ran stills turning out floral wine and paint-stripping liquor for half a province, making sure to test every cask personally."
+  ],
+  "Adult_Herbalist/description": [
+   "Mixed poultices and tisanes in a hilltop hut, and taught the valley the names of useful plants.",
+   "Ground poultices and steeped bitter teas in a hilltop cottage, showing half the valley which weeds could save a fever."
+  ],
+  "Adult_Fisher/description": [
+   "Worked nets on a fallen-world river and gutted the catch before dawn.",
+   "Hauled wet nets along a fallen-world river and had the morning's catch scaled and gutted before first light."
+  ],
+  "Adult_Prospector/description": [
+   "Chased veins from system to system on a promise and a pocket of dust.",
+   "Hopped between star systems tracking rumoured ore seams on bad credit and a pocketful of dust."
+  ],
+  "Adult_Archivist/description": [
+   "Sat in the dead hall of a Lattice relay for thirty years, cataloguing silence.",
+   "Spent thirty years at a desk inside a dead Lattice relay hall, dutifully logging empty channels every single morning."
+  ],
+  "Adult_Cultist/description": [
+   "Kept vigil over a Black Spire for a brotherhood that never explained why.",
+   "Stood watch over a Black Spire for a secretive order that never explained what it was for."
+  ],
+  "Adult_Shaman/description": [
+   "Spoke for the clan to the dreaming ground, treated its sick, and was never allowed to carry a blade.",
+   "Acted as the clan's voice to the dreaming ground and tended its sick, bound by custom never to touch a blade."
+  ],
+  "Adult_Gladiator/description": [
+   "Won the pit for six seasons, which is five more than most.",
+   "Walked out of the fighting pit on top six seasons straight, five more than most manage."
+  ],
+  "Adult_Hermit/description": [
+   "Lived alone above the tree line until the avalanche season sent them down.",
+   "Kept a lone cabin above the tree line until a bad run of avalanches shoved the whole slope downhill."
+  ],
+  "Adult_Gardener/description": [
+   "Kept a hundred beds in bloom for an estate whose owners barely visited.",
+   "Tended a hundred flowerbeds for a grand estate whose owners turned up maybe twice a decade."
+  ],
+  "Adult_Welder/description": [
+   "Sealed hull plates in a drydock while the stars turned, all day, every day.",
+   "Ran seam welds along drydock hull plates shift after endless shift while the stars wheeled slowly overhead."
+  ],
+  "Adult_Clerk/description": [
+   "Counted bags of grain and copies of treaties in a Compact tax house for twenty years.",
+   "Spent twenty years inside a Compact tax bureau tallying grain sacks and filing duplicate treaties in triplicate."
+  ],
+  "Adult_Butcher/description": [
+   "Worked a processing line where one learns what a body is made of.",
+   "Put in shifts on a cold processing line until nothing about how a body comes apart seemed strange anymore."
+  ],
+  "Adult_Sniper/description": [
+   "Sold their patience and their eyes to those who could not afford to miss.",
+   "Hired out sharp eyes and the patience to lie still in wet grass for clients who needed one clean shot."
+  ],
+  "Adult_Medic/description": [
+   "Followed troops into three campaigns with a med-kit and a short-barrelled carbine.",
+   "Marched behind troops through three wars packing a strapped med-kit and a stubby carbine."
+  ],
+  "Adult_Nomad/description": [
+   "Drove pack animals in a far-trader's string across half a continent, one market at a time.",
+   "Led a string of laden pack beasts for a long-haul merchant across half a continent, stopping from one dusty market to the next."
+  ],
+  "Adult_Archer/description": [
+   "Stood night watch on a settlement wall for ten winters; nothing ever came, until it did.",
+   "Walked night guard on a settlement wall for ten cold winters with a bow ready, until the one night trouble finally showed."
+  ],
+  "Adult_Charlatan/description": [
+   "Sold tonics and verdicts to frightened villagers; occasionally one worked.",
+   "Peddled bottled cures and grand rulings to nervous villagers, and occasionally one actually worked."
+  ],
+  "Adult_Technician/description": [
+   "Kept an ageing relay station powered long after anyone answered the signals.",
+   "Nursed the generators in an ageing relay post for years after the last reply died out."
+  ],
+  "Adult_Pyre/description": [
+   "Fired bricks and pots in a kiln village, and watched flames like others watch the sea.",
+   "Stoked brick ovens and pottery kilns in a soot-black village, staring into the firebox the way coastal folk stare at high tide."
+  ]
+ }
+}

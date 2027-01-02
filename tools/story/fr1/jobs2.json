@@ -1,0 +1,296 @@
+{
+ "QuestTexts/QuestTexts.json": {
+  "QuestTexts/again/0": [
+   "The radio again, and a voice you know.",
+   "Someone you have worked for before is back on the radio."
+  ],
+  "QuestTexts/again/1": [
+   "They liked how you handled the last one.",
+   "You know this caller. Evidently you did all right last time."
+  ],
+  "QuestTexts/failed/late/0": [
+   "You left it too late. They found somebody else, and gave them an earful about you.",
+   "By the time you got round to it, they had hired another crew and spent half an hour slagging you off."
+  ],
+  "QuestTexts/failed/lost/0": [
+   "It went wrong, and nobody who wanted it done is left alive.",
+   "The whole thing fell apart, and nobody who hired you survived it."
+  ],
+  "QuestTexts/failed/dropped/0": [
+   "You called it off. They stayed on the open line for a bit, breathing, and hung up.",
+   "You told them you were out. Nobody swore at you. Someone just breathed into the mic for ten seconds and clicked off."
+  ],
+  "QuestTexts/failed/gone/0": [
+   "There's nothing there. The map lied, or the jungle has eaten it. Nobody blames you.",
+   "Only mud sits where the chart pointed. Either the map was rubbish or the bush swallowed it, so nobody holds a grudge."
+  ],
+  "QuestTexts/claim/done/0": [
+   "{place} is yours. Sweep up the teeth and light the stove.",
+   "{place} belongs to you now. Mop the doorway and put the kettle on."
+  ],
+  "QuestTexts/jobs/Errand_Raid/title/0": [
+   "Empty the strongbox at {place}",
+   "Clear out the strongbox at {place}"
+  ],
+  "QuestTexts/jobs/Errand_Raid/title/1": [
+   "Rob {leader}",
+   "Fleece {leader}"
+  ],
+  "QuestTexts/jobs/Errand_Raid/offer/0": [
+   "{leader} keeps the takings at {place}: {cargo}. {giver} knows, because some of it was theirs last month. {foe} guard it in shifts. \"The night shift drinks,\" says {who}. \"So does the day shift. But the night shift sings when they're pissed, so you'll know.\"",
+   "{leader} has stashed {cargo} out at {place}, and {giver} knows the exact pile because part of it was theirs three weeks ago. {foe} run a guard rota on the gate. \"Try after dark,\" says {who}. \"Both shifts drink, only the night lot get noisy over cards so you'll know where they're sitting.\""
+  ],
+  "QuestTexts/jobs/Errand_Raid/offer/1": [
+   "{who} has had a bad year and has drawn you a map in what looks like gravy. It shows {place}, and {foe}, and a strongbox: {cargo}. {giver} would like a share, and will pay on top if you leave nobody alive to come asking. \"It is gravy,\" says {who}. \"Don't fucking ask.\"",
+   "Things have gone poorly for {who} lately, judging by the map drawn on a greaseproof wrapper in brown sauce. It marks {place} where {foe} sit on a locked box of {cargo}. {giver} wants a cut and will pay a bonus if nobody survives to trace it back. \"I had no pencil,\" says {who}. \"Leave the fucking sauce out of it.\""
+  ],
+  "QuestTexts/jobs/Errand_Raid/ask/0": [
+   "The strongbox is home: {cargo}. There's a ledger in the lid with {giver} and nineteen other names in it, each with a number and a tick. {who} is already calling about the share.",
+   "The strongbox is back on your floor, full of {cargo}. Wedged inside the lid is a damp notebook listing {giver} and nineteen other names, each with an amount beside it. You have barely put the crowbar down before {who} calls about the split."
+  ],
+  "QuestTexts/jobs/Errand_Raid/ask/1": [
+   "{leader}'s money is on your table: {cargo}. Some of it has hair on it. {who} would like to talk about halves.",
+   "Everything you lifted from {leader} is heaped across your table: {cargo}. Part of the pile smells faintly of wet ferret. {who} comes on the radio wanting to talk about fifty-fifty."
+  ],
+  "QuestTexts/jobs/Errand_Raid/endings/share/label": [
+   "Give {who} the half",
+   "Split it with {who}"
+  ],
+  "QuestTexts/jobs/Errand_Raid/endings/share/told/0": [
+   "{who} counts the half and flicks one coin back at you. \"That one's a fake,\" says {who}. \"I'd know. I made it.\"",
+   "{who} checks the half and pings one coin back across the table at you. \"That one's lead,\" says {who}. \"I ought to know. I cast the batch.\""
+  ],
+  "QuestTexts/jobs/Errand_Raid/endings/keep/label": [
+   "Keep it all",
+   "Keep the lot"
+  ],
+  "QuestTexts/jobs/Errand_Raid/endings/keep/told/0": [
+   "You tell {who} that there were expenses. \"There always are,\" says {who}. \"Don't worry, I've got a clean page for you in my book.\"",
+   "You explain to {who} that overheads ate the entire haul. \"Funny how that happens,\" says {who}. \"Never mind. I'll start a fresh column with your name at the top.\""
+  ],
+  "QuestTexts/jobs/Errand_Raid/endings/giveBack/label": [
+   "Pay back everyone in the ledger",
+   "Return what the ledger lists"
+  ],
+  "QuestTexts/jobs/Errand_Raid/endings/giveBack/told/0": [
+   "It takes two days on the radio. Some of them cry. One of them claims to be three of them. {who} calls it the stupidest fucking thing anyone has done all year, and promises to tell everybody.",
+   "Sorting it out keeps the radio busy for two solid days. Half the callers blub on the line, and one bloke tries doing two different accents to collect twice. {who} calls it the daftest fucking stunt of the decade and swears every town on the coast will hear about it."
+  ],
+  "QuestTexts/jobs/Errand_Raid/failed/late/0": [
+   "{leader} has spent the lot on a four-day party. {who} was invited, which is somehow worse.",
+   "{leader} drank the whole lot away over four days. Even worse, {who} got sent a formal invitation."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/title/0": [
+   "Break {town}",
+   "Smash {town}"
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/title/1": [
+   "March on {town}",
+   "Move on {town}"
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/offer/0": [
+   "{giver} wants {town} finished. {foe} hold the place, and they've been stopping carts and then starting on the drivers. \"They leave most of them breathing,\" says {who}. \"Just short a few fingers, so the rest take up knitting.\"",
+   "{giver} wants {town} put out of business for good. {foe} run the place now and have taken to blocking the track so they can work the carters over. \"Oh, they usually let them walk home,\" says {who}. \"Minus a thumb or two, which does wonders for the local flute band.\""
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/offer/1": [
+   "{who} speaks for four villages that hate each other's guts and agree on one thing, which is {town}. {foe} took the well, charged for it, and then pissed in it. Go there with everything you have. {giver} has passed a bucket round, and it came back heavy.",
+   "Four neighbouring hamlets that usually steal each other's goats have sent {who} on the radio because they all hate {town} more. {foe} fenced off the shared well to sell water by the cup, then fouled the shaft for a laugh. Bring every gun you have. {giver} passed a collection tin round and it came back heavy enough to sprain a wrist."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/ask/0": [
+   "What's left of {town} is kneeling in the square with its hands up. Somebody's grandfather has put on a clean shirt to come out and ask, very politely, what happens now. {who} says that's up to you.",
+   "The survivors of {town} are huddled on their knees in the dirt square with their palms showing. An old man wearing a freshly pressed collar steps out to ask, with painful courtesy, what you mean to do with them. On the radio, {who} tells you it is your call."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/ask/1": [
+   "{town} has no fight left in it. A dog is going from door to door, licking the steps. {who} is on the radio, asking if you're done or just getting started.",
+   "Nobody in {town} is shooting back any more. A thin hound trots along the alley, sniffing at each open doorway. {who} crackles over the radio to ask if you are finished or only warming up."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/endings/spare/label": [
+   "Leave them be",
+   "Let them go"
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/endings/spare/told/0": [
+   "The grandfather goes back in and comes out with a cake. It's a fucking terrible cake. {who} calls you soft, and pays you.",
+   "The old man fetches a slab of dry fruitcake wrapped in greaseproof paper. It tastes like boiled sawdust and damp socks. {who} tells you your nerve gave out, though the pay still comes through."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/endings/tribute/label": [
+   "Take what they have",
+   "Take all they own"
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/endings/tribute/told/0": [
+   "It comes out house by house: spoons, a clock, a child's coat, coins cut out of a mattress. {who} doesn't ask for a share. The people of {town} look at your faces for a long time, learning them.",
+   "They bring the haul out onto the flagstones door by door: brass kettles, a wind-up watch, a patched wool shawl, and silver prised from behind loose floorboards. {who} turns down a cut. Nobody in {town} blinks while your crew loads up, because they are making sure they will know your faces next year."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/endings/mercy/label": [
+   "Leave them your pay",
+   "Hand over your pay"
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/endings/mercy/told/0": [
+   "You empty {giver}'s bucket of silver out in the square and leave it there. Nobody in {town} moves until you're well down the track. {who} shouts at you on the radio for ten minutes, then calls back an hour later and is quieter.",
+   "You tip {giver}'s silver straight onto the cobbles and walk back to your carts. Not a soul in {town} steps forward for it until you have cleared the ridge. {who} spends ten solid minutes swearing your ear off over the radio, then calls back an hour later in a much smaller voice."
+  ],
+  "QuestTexts/jobs/Errand_BreakTown/failed/late/0": [
+   "{town} is still there. {giver} isn't, or nobody answers.",
+   "{town} is still standing. As for {giver}, nobody picks up the handset any more."
+  ],
+  "QuestTexts/jobs/Errand_Barter/title/0": [
+   "{prize} for a cartload",
+   "Trade a load for {prize}"
+  ],
+  "QuestTexts/jobs/Errand_Barter/title/1": [
+   "What {town} will swap",
+   "A swap with {town}"
+  ],
+  "QuestTexts/jobs/Errand_Barter/offer/0": [
+   "{who} at {town} has {prize} in a drawer and a town that badly needs {cargo}. \"Nobody here can work it,\" says {who}. \"We tried. It took my brother-in-law's eyebrows off.\" Bring the goods and it's yours. {foe} heard the same broadcast, so watch the road.",
+   "Over at {town}, {who} has {prize} locked in a cupboard while the locals are desperate for {cargo}. \"None of us can work the thing,\" says {who}. \"My cousin poked it and blew the kitchen curtains off the rail.\" Bring the supplies and it is yours, though {foe} heard the call so watch the road."
+  ],
+  "QuestTexts/jobs/Errand_Barter/offer/1": [
+   "{giver} would sooner swap than pay, and wants {cargo} at {town}. You'd get {prize}, one careful owner, now inside several crabs. {who} swears it's been washed. {foe} have been hanging round the road there.",
+   "{giver} prefers barter to coin and wants {cargo} hauled to {town}. You get {prize}, previously owned by a man who lost an argument with the tide and the reef crabs. {who} swears it was scrubbed with lye. Keep your eyes open, because {foe} have been loitering along the track."
+  ],
+  "QuestTexts/jobs/Errand_Barter/ask/0": [
+   "The whole of {town} has turned out to look at what you've brought. {who} puts {prize} down on an oily rag and keeps one hand on it.",
+   "Half of {town} crowds round the cart to peer under the tarp. {who} lays {prize} on a folded sack and keeps two fingers pinned firmly on the edge."
+  ],
+  "QuestTexts/jobs/Errand_Barter/ask/1": [
+   "{who} counts what you've brought, then counts the children, and goes quiet over the sums. {prize} is on the counter in a biscuit tin.",
+   "{who} checks the weight of your load against the line of children sitting along the porch and stops talking to do the maths. {prize} waits on the counter in a chipped tea tin."
+  ],
+  "QuestTexts/jobs/Errand_Barter/endings/swap/label": [
+   "Swap, as agreed",
+   "Make the trade"
+  ],
+  "QuestTexts/jobs/Errand_Barter/endings/swap/told/0": [
+   "{who} lets go of it one finger at a time. By dark the goods have been shared out, down to the string. You're given the biscuit tin as well.",
+   "{who} peels each finger off the prize like it hurts. Before dusk falls, the locals have divided up your whole load right down to the twine from the bales. They let you keep the tea tin on top."
+  ],
+  "QuestTexts/jobs/Errand_Barter/endings/coin/label": [
+   "Ask for silver instead",
+   "Take silver instead"
+  ],
+  "QuestTexts/jobs/Errand_Barter/endings/coin/told/0": [
+   "They pass a bucket round. The silver comes in socks, in a hat, and once in the case for a glass eye, with the eye still in it. {who} puts the other thing away and looks relieved.",
+   "A cracked washbasin goes round the houses. People empty coins from a spare boot and from a spectacle case that still has one lens rattling inside it. {who} locks the swap back away looking visibly lighter."
+  ],
+  "QuestTexts/jobs/Errand_Barter/endings/gift/label": [
+   "Take nothing for it",
+   "Leave it as a gift"
+  ],
+  "QuestTexts/jobs/Errand_Barter/endings/gift/told/0": [
+   "Nobody says anything for a while. Then a man you've never met comes over with a hammer and fixes your cart, badly. They'll be telling this one about you for years, and getting your name wrong.",
+   "For a long minute nobody moves a muscle. Then a stranger wanders over with a rusty spanner and tightens your wheel nuts so unevenly the axle squeaks all the way home. Folk round here will repeat this tale for decades while mangling your name every single time."
+  ],
+  "QuestTexts/jobs/Errand_Barter/failed/late/0": [
+   "{who} radios to say never mind. They've eaten the seed corn. {prize} went to a man with a mule.",
+   "{who} calls to tell you not to bother. They broke into the planting grain yesterday, and {prize} went to a pedlar with two pack goats."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/title/0": [
+   "Take the goods to {town}",
+   "Haul the shipment to {town}"
+  ],
+  "QuestTexts/jobs/Errand_Deliver/title/1": [
+   "A parcel for {town}",
+   "Run a parcel to {town}"
+  ],
+  "QuestTexts/jobs/Errand_Deliver/offer/0": [
+   "{giver} needs a parcel walked to {town}: {cargo}. It'll be dropped at your gate, and {foe} on the way are your problem. \"There's people there waiting on it,\" says {who}. \"I won't say what for. You'd throw it in a ditch.\"",
+   "{giver} needs {cargo} carried overland to {town}. They will dump the crates outside your gate, and if {foe} try jumping you along the track, that is between you and them. \"Folk are counting on this lot arriving,\" says {who}. \"Don't ask why, or you'll tip it straight into a bog.\""
+  ],
+  "QuestTexts/jobs/Errand_Deliver/offer/1": [
+   "The carrier for {town} quit this morning by lying face down in the road and refusing to get up. {who} has {cargo} and nobody to carry it. {giver} pays at the far end, once {who}'s mother has counted it. She ran a customs dock for twenty years.",
+   "The regular runner for {town} resigned at dawn by tossing his boots into the creek and locking himself in a woodshed. That leaves {who} stuck with {cargo} and nobody to haul it. {giver} pays on arrival once {who}'s mother checks the tally, and you should know she spent twenty years catching smugglers at a harbour weighbridge."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/ask/0": [
+   "You're at {town} with the goods, and {who} has a table set up for the counting. People have come out of their houses to watch the crates and not say anything. A man at the back catches your eye and pats his purse.",
+   "You pull into {town} to find {who} already waiting behind a trestle table with a tally sheet weighted down by a brick. Doors stand open along the lane while townsfolk stare at your crates without a word. Near the back of the crowd, a well-fed bloke catches your look and taps a fat leather pouch at his belt."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/ask/1": [
+   "{who}'s mother is waiting with a pencil. Behind her there's a queue, and it's for what you're carrying: {cargo}. A man at the back of it catches your sleeve and names a better price.",
+   "{who}'s mother stands by the gate with a stubby pencil ready, and a long queue snakes behind her waiting on {cargo}. Before you can untie the straps, a man at the tail of the line tugs your cuff and mutters a figure well above your contract."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/endings/handOver/label": [
+   "Hand it over, all of it",
+   "Deliver the whole lot"
+  ],
+  "QuestTexts/jobs/Errand_Deliver/endings/handOver/told/0": [
+   "It's counted, sniffed, and signed for. They have the lids off before you've got your money. An old woman gives you half a biscuit and tells you to sit down, so you do.",
+   "Every crate gets weighed and checked against the docket, and half the lids are already prised up before your coin hits your palm. An old woman presses a lukewarm mug of tea into your hand and points at a stool, so you take the weight off your feet."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/endings/skim/label": [
+   "Hold some back",
+   "Keep a cut back"
+  ],
+  "QuestTexts/jobs/Errand_Deliver/endings/skim/told/0": [
+   "The pencil stops. The pencil goes back to the top of the page and starts again. \"Short,\" says {who}'s mother, to nobody, and underlines your name.",
+   "The pencil stops dead halfway down the sheet, and {who}'s mother starts the count over from the top. \"Light,\" she says to nobody in particular, drawing two thick lines under your name."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/endings/sell/label": [
+   "Sell it to the man at the back",
+   "Sell to the buyer at the back"
+  ],
+  "QuestTexts/jobs/Errand_Deliver/endings/sell/told/0": [
+   "He pays in clean notes and has a wagon ready, which should have told you something. The queue stands there and watches you go. {who} doesn't shout. {who} asks how you spell your name.",
+   "He counts out fresh banknotes and already has a hitched dray round the corner, which tells you plenty about how long he planned this. Nobody in the queue says a word as you walk away. {who} doesn't raise a voice either, only asking you to spell out your surname slowly."
+  ],
+  "QuestTexts/jobs/Errand_Deliver/failed/late/0": [
+   "Nobody at {town} needs it now. They dug for two days. {who} tells you to keep the goods, and says it in a voice you'll remember.",
+   "Nobody in {town} needs the shipment any more, after two days spent with spades on the hillside. {who} tells you to keep the lot, in a voice that stays in your head all week."
+  ],
+  "QuestTexts/jobs/Errand_Defend/title/0": [
+   "Hold {place}",
+   "Defend {place}"
+  ],
+  "QuestTexts/jobs/Errand_Defend/title/1": [
+   "Stand at {place}",
+   "Stand guard at {place}"
+  ],
+  "QuestTexts/jobs/Errand_Defend/offer/0": [
+   "{giver} has eleven people in the cellar at {place} and {foe} coming up the road. The only one guarding the door is a dentist with a bird gun. \"He's a brave dentist,\" says {who}. \"Couldn't hit a fucking barn.\"",
+   "{giver} has eleven folk crammed into the cellar under {place} with {foe} already halfway up the lane. All that stands on the porch is a short-sighted chemist holding an antique duck gun. \"Loads of pluck,\" says {who}. \"Couldn't hit a fucking water tank from inside it.\""
+  ],
+  "QuestTexts/jobs/Errand_Defend/offer/1": [
+   "{foe} want {place}. Nobody knows why, since there's nothing in it but damp and dead rats. {giver} won't let them have it, out of pure spite, and will pay you to be spiteful as well. Get there, dig in, and be there when they come.",
+   "{foe} have set their hearts on taking {place}, which makes no sense because the walls sweat green mould and the floorboards are held up by rot. {giver} intends to keep it purely to ruin their week and will pay you handsomely to share the grudge. Get over there and dig in before they show up."
+  ],
+  "QuestTexts/jobs/Errand_Defend/ask/0": [
+   "They've gone, those that could still crawl. {place} has new holes in it and still belongs to {giver}, who wants to know what you think it's worth. {who} says, not very seriously, that you could always keep the damned thing.",
+   "The attackers have dragged themselves back into the scrub, or at least the ones who could still use their elbows. {place} now lets daylight through two blown-out walls, though {giver} still holds the deed and asks what you reckon the job is worth. {who} jokes, mostly, that you are welcome to keep the bloody wreck."
+  ],
+  "QuestTexts/jobs/Errand_Defend/ask/1": [
+   "It's over. Somebody is sweeping up brass with a church broom. {who} has come up from the cellar, blinking, with the money in a biscuit tin and a question about what happens next time.",
+   "The shooting stops for good. Someone starts shovelling spent brass off the porch with a dustpan while {who} blinks up from the cellar holding your pay in a biscuit tin, wondering what on earth they will do next time."
+  ],
+  "QuestTexts/jobs/Errand_Defend/endings/pay/label": [
+   "Take the tin and go",
+   "Collect the tin and leave"
+  ],
+  "QuestTexts/jobs/Errand_Defend/endings/pay/told/0": [
+   "You leave them sweeping. The money is in the biscuit tin, and under the money, by mistake or not, there are some biscuits.",
+   "You head off while they are still tidying the porch. Down beneath the coins in the tin, left there on purpose or forgotten, sits half a layer of stale ginger nuts."
+  ],
+  "QuestTexts/jobs/Errand_Defend/endings/claim/label": [
+   "Keep {place} as your own",
+   "Claim {place} for yourself"
+  ],
+  "QuestTexts/jobs/Errand_Defend/endings/claim/told/0": [
+   "{who} looks at the roof for about two seconds. \"Fine. You bled on it.\" The key is a foot long and doesn't fit any of the locks.",
+   "{who} glances up at the sagging rafters for two heartbeats and shrugs. \"Fair enough. Your blood is on the floorboards.\" The iron key you get handed weighs half a pound and turns nothing on the whole property."
+  ],
+  "QuestTexts/jobs/Errand_Defend/endings/stayFriends/label": [
+   "Tell them to keep the money",
+   "Let them keep the money"
+  ],
+  "QuestTexts/jobs/Errand_Defend/endings/stayFriends/told/0": [
+   "{who} puts the lid back on the tin very slowly, in case you change your mind. You've got friends here now. They'll expect you at the weddings, which is its own punishment.",
+   "{who} eases the lid back onto the tin at a crawl, clearly waiting for you to take it back. Now you have neighbours who owe you one, which means getting dragged to every harvest supper and wedding for the next ten years."
+  ],
+  "QuestTexts/jobs/Errand_Defend/failed/lost/0": [
+   "{place} is taken. The cellar had one door. {who} had the radio down there, and left it on.",
+   "{place} fell before dusk. There was only one set of stairs down into that cellar, and {who} forgot to switch the handset off."
+  ],
+  "QuestTexts/jobs/Errand_Defend/failed/late/0": [
+   "Nobody came to {place} in time, except {foe}.",
+   "{foe} were the only ones who reached {place} in time."
+  ]
+ }
+}

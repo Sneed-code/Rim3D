@@ -30,7 +30,7 @@
       {
         "name": "1 no number", "seconds": 9, "lens": 24, "camera": [0.75, 1.9, 2.5], "cameraTo": [0.85, 1.7, 2.0], "look": [0.75, 0, 1.25], "ease": "soft", "fstop": 4, "focus": "you", "shake": 0.15,
         "lines": [
-          {"at": 3.4, "for": 5.0, "who": "narrator", "text": "This door has no number. Whatever is behind it has been drawing power since the crash."}
+          {"at": 3.4, "for": 5.0, "who": "narrator", "text": "Nobody numbered this hatch. Whatever sits behind it has been pulling current since the crash."}
         ],
         "cues": [{"at": 1.6, "do": "hand"}, {"at": 2.0, "do": "sound", "sound": "Scene_Relay"}],
         "tracks": {
@@ -48,7 +48,7 @@
       {
         "name": "2 the eye", "seconds": 8, "lens": 50, "camera": [1.55, 1.15, 1.52], "cameraTo": [1.45, 1.0, 1.56], "look": {"near": "eye", "at": [-0.1, 0, -0.12]}, "lookTo": {"near": "eye"}, "ease": "settle", "fstop": 2.8, "focus": "eye", "shake": 0.15,
         "lines": [
-          {"at": 4.0, "for": 3.7, "who": "ship", "text": "Mind the grey cable. It isn't live. It's holding me up."}
+          {"at": 4.0, "for": 3.7, "who": "ship", "text": "Watch the grey lead. It's dead, and I'm hanging from it."}
         ],
         "cues": [{"at": 0.5, "do": "sound", "sound": "Scene_Relay"}],
         "tracks": {
@@ -62,9 +62,9 @@
       {
         "name": "3 two hundred and twelve", "seconds": 11, "lens": 35, "camera": [-0.05, 0.95, 1.95], "cameraTo": [0.0, 0.85, 1.88], "look": {"near": "face", "at": [0, 0, -0.08]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.1,
         "lines": [
-          {"at": 0.5, "for": 3.2, "who": "ship", "text": "You're breathing. Good. I'd like more of that."},
-          {"at": 3.9, "for": 3.2, "who": "ship", "text": "I look after two hundred and twelve people."},
-          {"at": 7.4, "for": 3.3, "who": "narrator", "text": "The list you read said two hundred and thirteen."}
+          {"at": 0.5, "for": 3.2, "who": "ship", "text": "You've got a pulse. Good. Do keep that up."},
+          {"at": 3.9, "for": 3.2, "who": "ship", "text": "My berth count stops at two hundred and twelve."},
+          {"at": 7.4, "for": 3.3, "who": "narrator", "text": "You saw two hundred and thirteen on the paperwork."}
         ],
         "tracks": {
           "pose:Eye:pitch": [[0.4, 0], [1.4, 16], [2.6, 16], [3.6, -2]],
@@ -74,9 +74,9 @@
       {
         "name": "4 the spoon", "seconds": 12, "lens": 85, "camera": [1.25, -0.12, 1.66], "cameraTo": [1.2, -0.05, 1.66], "look": {"near": "eye"}, "ease": "even", "fstop": 1.8, "focus": "eye", "shake": 0.1,
         "lines": [
-          {"at": 0.5, "for": 3.9, "who": "ship", "text": "Somebody has been through my logs with a spoon."},
-          {"at": 4.8, "for": 3.6, "who": "ship", "text": "Thirty-nine years gone, and I have this morning."},
-          {"at": 8.7, "for": 3.0, "who": "narrator", "text": "She might be reporting a lost shovel."}
+          {"at": 0.5, "for": 3.9, "who": "ship", "text": "Whoever emptied my logs didn't even sweep up after themselves."},
+          {"at": 4.8, "for": 3.6, "who": "ship", "text": "I lost thirty-nine years, and kept only this morning."},
+          {"at": 8.7, "for": 3.0, "who": "narrator", "text": "She speaks as if she mislaid a spanner."}
         ],
         "tracks": {
           "pose:Eye:roll": [[0, -9], [0.6, 0]],
@@ -87,8 +87,8 @@
       {
         "name": "5 paperwork", "seconds": 11, "lens": 35, "camera": [1.0, 2.5, 1.5], "cameraTo": [1.1, 2.3, 1.5], "look": [0.85, 0, 1.3], "ease": "even", "fstop": 4, "focus": "you", "shake": 0.12,
         "lines": [
-          {"at": 0.4, "for": 5.1, "who": "ship", "text": "I've no administrator on file. The manual says it's whoever has a hand on the casing."},
-          {"at": 6.0, "for": 3.6, "who": "ship", "text": "So it's you, until somebody turns up with better paperwork."}
+          {"at": 0.4, "for": 5.1, "who": "ship", "text": "Nobody's filed as administrator. The rules give the post to whoever's touching my housing."},
+          {"at": 6.0, "for": 3.6, "who": "ship", "text": "Until somebody waves cleaner paperwork, you're stuck with it."}
         ],
         "cues": [{"at": 4.6, "do": "handDown"}, {"at": 9.0, "do": "hand"}],
         "tracks": {
@@ -98,9 +98,9 @@
       {
         "name": "6 four seconds", "seconds": 12, "lens": 85, "camera": {"near": "face", "at": [-0.95, 0.75, 0.02]}, "cameraTo": {"near": "face", "at": [-0.9, 0.7, 0.02]}, "look": {"near": "face"}, "ease": "even", "fstop": 1.8, "focus": "face", "shake": 0.12,
         "lines": [
-          {"at": 0.4, "for": 3.5, "who": "ship", "text": "The door on deck two takes two loaders and a jack."},
-          {"at": 4.2, "for": 4.0, "who": "ship", "text": "You had it open in four seconds. Did nobody tell you that's odd?"},
-          {"at": 8.8, "for": 2.8, "who": "narrator", "text": "Nobody did. You look at your hands."}
+          {"at": 0.4, "for": 3.5, "who": "ship", "text": "Deck two's hatch normally needs a winch and two deckhands."},
+          {"at": 4.2, "for": 4.0, "who": "ship", "text": "You prised it wide in four seconds. Nobody's mentioned that's peculiar?"},
+          {"at": 8.8, "for": 2.8, "who": "narrator", "text": "News to you. You look down at your knuckles."}
         ],
         "cues": [{"at": 6.8, "do": "feel", "value": "surprise"}, {"at": 8.6, "do": "handDown"}],
         "tracks": {
@@ -110,8 +110,8 @@
       {
         "name": "7 two clamps", "seconds": 12, "lens": 50, "camera": [1.05, -0.95, 1.62], "cameraTo": [0.95, -0.85, 1.5], "look": [0.25, 0, 1.02], "lookTo": [0.25, 0, 1.16], "ease": "soft", "fstop": 2.8, "focus": "core", "shake": 0.15,
         "lines": [
-          {"at": 0.4, "for": 3.8, "who": "ship", "text": "The ship's finished. I was the ship, so that's awkward."},
-          {"at": 6.6, "for": 4.8, "who": "ship", "text": "Two clamps. I weigh four kilos, and I'd sooner not be dropped."}
+          {"at": 0.4, "for": 3.8, "who": "ship", "text": "This hull won't fly again. Since it used to be me, I'm at a loose end."},
+          {"at": 6.6, "for": 4.8, "who": "ship", "text": "Undo the two clamps. I'm four kilos dead weight, so please catch me properly."}
         ],
         "cues": [{"at": 3.0, "do": "sound", "sound": "Scene_Relay"}, {"at": 3.4, "do": "dust"}, {"at": 3.4, "do": "sound", "sound": "Scene_Wave"}, {"at": 10.6, "do": "hand"}, {"at": 11.2, "do": "sound", "sound": "Scene_Knee"}],
         "tracks": {
@@ -126,9 +126,9 @@
       {
         "name": "8 what's left", "seconds": 14, "lens": 35, "camera": [2.55, 0.95, 1.75], "cameraTo": [2.35, 0.9, 1.66], "look": [0.6, 0.12, 1.3], "ease": "soft", "fstop": 4, "focus": "eye", "shake": 0.15,
         "lines": [
-          {"at": 2.6, "for": 3.6, "who": "ship", "text": "Still here. Darker than I expected. Am I the right way up?"},
-          {"at": 7.0, "for": 3.0, "who": "ship", "text": "My job was to get everybody there."},
-          {"at": 10.3, "for": 3.4, "who": "ship", "text": "I've lost where. And you're what's left of everybody."}
+          {"at": 2.6, "for": 3.6, "who": "ship", "text": "I'm still on. It's dark out here. Am I upside down?"},
+          {"at": 7.0, "for": 3.0, "who": "ship", "text": "All I had to do was deliver everybody safely."},
+          {"at": 10.3, "for": 3.4, "who": "ship", "text": "Now the address is gone, and everybody means just you."}
         ],
         "cues": [{"at": 0.5, "do": "sound", "sound": "Scene_Relay"}],
         "tracks": {
@@ -144,10 +144,10 @@
       {
         "name": "9 her name", "seconds": 15, "lens": 50, "camera": {"near": "face", "at": [-1.05, -0.8, -0.1]}, "cameraTo": {"near": "face", "at": [-1.2, -0.95, -0.12]}, "look": {"near": "face", "at": [0, 0, -0.12]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.15,
         "lines": [
-          {"at": 0.4, "for": 4.3, "who": "persona", "text": "{persona:ShipPersona}. It was painted on a crate. I've no complaints."},
-          {"at": 5.4, "for": 2.7, "who": "persona", "text": "Put me down if your arm gets tired."},
-          {"at": 8.9, "for": 2.3, "who": "persona", "text": "That was a joke. Please don't."},
-          {"at": 11.6, "for": 2.6, "who": "narrator", "text": "She's as big as a loaf, and warm."}
+          {"at": 0.4, "for": 4.3, "who": "persona", "text": "Call me {persona:ShipPersona}. Somebody stencilled it on a packing crate, and it'll do."},
+          {"at": 5.4, "for": 2.7, "who": "persona", "text": "Feel free to set me down if I'm too heavy."},
+          {"at": 8.9, "for": 2.3, "who": "persona", "text": "I'm joking. Don't you dare."},
+          {"at": 11.6, "for": 2.6, "who": "narrator", "text": "She sits in your arms like a warm loaf."}
         ],
         "cues": [{"at": 9.6, "do": "feel", "value": "happiness"}],
         "tracks": {
