@@ -61,14 +61,14 @@ def crest(sex,G,N):
     for R in(mid,side,[(-a,b,c) for a,b,c in side]):
         q=[]
         for x,y,h in R:
-            b=top(Y,T,x+L[0],y+L[1]); _,n,_=sk.at(b); h=h*k*(.8 if w and x==0 else 1.); o=unit(n*[1,1,1]+np.array([np.sign(x)*.22 if x else 0,-.10,.75])); s=spine(b,o,(np.sign(x)*.10 if x else 0,.95,-.15),h,.40*h**.72+.16,flat=.40); out.append(s); q.append(s)
+            b=top(Y,T,x+L[0],y+L[1]); _,n,_=sk.at(b); h=h*k*(.8 if w and x==0 else 1.); o=unit(n*[1,1,1]+np.array([np.sign(x)*.20 if x else 0,-.10,1.1])); s=spine(b,o,(np.sign(x)*.12 if x else 0,.62,.10),h,.50*h**.74+.18,flat=.46); out.append(s); q.append(s)
         rows.append(q)
     for s_ in(1,2):      # skin between the rows
         for a,b in zip(rows[0],rows[s_]):
-            m=10; u=np.linspace(0,.80,m); A=a['base']+(a['tip']-a['base'])*u[:,None]; B=b['base']+(b['tip']-b['base'])*u[:,None]; d=-unit((a['tip']-a['base'])+(b['tip']-b['base'])); h=np.linalg.norm(a['tip']-a['base']); out.append(web(A,B,(u**1.3)[:,None]*d*h*.34,kind='web'))
+            m=10; u=np.linspace(0,.36,m); A=a['base']+(a['tip']-a['base'])*u[:,None]; B=b['base']+(b['tip']-b['base'])*u[:,None]; d=-unit((a['tip']-a['base'])+(b['tip']-b['base'])); h=np.linalg.norm(a['tip']-a['base']); out.append(web(A,B,(u*1.)[:,None]*d*h*.42,kind='web'))
     for q in rows:       # and along each row: a low fin from spike to spike
         for a,b in zip(q[:-1],q[1:]):
-            m=8; u=np.linspace(-.05,.62,m); A=a['base']+(a['tip']-a['base'])*u[:,None]; B=b['base']+(b['tip']-b['base'])*(u*.55)[:,None]; d=-unit(b['tip']-b['base']); out.append(web(A,B,np.clip(u,0,1)[:,None]*d*np.linalg.norm(a['tip']-a['base'])*.22,n=8,kind='fin'))
+            m=8; u=np.linspace(-.05,.34,m); A=a['base']+(a['tip']-a['base'])*u[:,None]; B=b['base']+(b['tip']-b['base'])*(u*.55)[:,None]; d=-unit(b['tip']-b['base']); out.append(web(A,B,np.clip(u,0,1)[:,None]*d*np.linalg.norm(a['tip']-a['base'])*.22,n=8,kind='fin'))
     return out
 def ears(sex,G,N):
     "a fin behind each cheek: bony ribs fanned back with skin between them"

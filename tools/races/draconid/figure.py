@@ -30,9 +30,9 @@ def nape(Bd,Pb,G,cc):
         v=x-J; al=(v@u)*100; r=v-(v@u)[:,None]*u; k=(.62 if Bd.sex=='m' else .32)*np.exp(-((al+1.5)/6.5)**2)*m; x=x+r*k[:,None]
         J=Bd.B['foot'+sd]; d=np.linalg.norm(Bd.p-J,axis=1)*100; m=ss(13,7,d)*ss(-3,0,(Bd.p[:,2]-J[2])*100)
         for _ in range(70): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
-        J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .032))[:,None]
+        J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .046))[:,None]
     return x
-def keepform(Bd,Pb):
+def keepform(Bd,Pb,even=True):
     "where the shared body is finely made, a build must not fold it: along the middle of the hips the points move and grow as one piece with what lies round them"
     V=Bd.p*100; O=Pb*100-V; z=Bd.B['thigh_l'][2]*100; pw=Bd.W[:,MAIN.index('pelvis')]; near=(np.abs(V[:,0])<14)&(V[:,2]<z+9)&(V[:,2]>z-26)&(V[:,1]<12); m=near&(np.abs(V[:,0])<6.5)&(V[:,2]<z+1)&(pw>.3)
     for _ in range(3): m=m|(near&(Bd.Wd@m.astype(float)>.5))      # whole, without holes
@@ -43,14 +43,14 @@ def keepform(Bd,Pb):
     sc=X[:3].T+np.eye(3); print('hips grow by',np.linalg.svd(sc)[1].round(2)); Q=V+O*(1-w)[:,None]+F*w[:,None]; T=Bd.T; ar=lambda p:np.linalg.norm(np.cross(p[T[:,1]]-p[T[:,0]],p[T[:,2]]-p[T[:,0]]),axis=1); tr=Bd.ix('spine')>.6
     for _ in range(6):      # and no fine face on the trunk is pulled to many times its size: the move is evened out round it
         bad=(ar(Q)>3*ar(V))&tr[T].all(1)
-        if not bad.any(): break
+        if not bad.any() or not even: break
         h=np.zeros(len(V)); h[T[bad]]=1; h=np.clip(Bd.smooth(h,6)*4,0,1)[:,None]; d=Q-V; Q=V+d*(1-h)+Bd.smooth(d,25)*h
     return Q/100
 def shape(sex,bust=0.):
     "the whole body before it is posed: cm, with feet, hands, head and neck; G is the head's record, K the sizes its bones are drawn at"
     Bd=Body(sex); K=pickle.load(open(f'w/W_{sex}.pkl','rb')); G,Pb=K['G'],K['P'].copy(); V=Bd.p*100; D=Bd.D; W=D['body_w']; B={b:p*100 for b,p in Bd.B.items()}; cc=G['V'][0]-V[0]      # head space = V + cc
     if bust: Pb=Pb+bust*Bd.key('BreastsLarge')
-    fy,t1=paws4.feet(V,Bd.A,B,W,Bd.g,sex); hy,t2=paws4.hands(V,W,Bd.g,B,sex); off0=Pb*100-V; hk_=(KT(fy),KT(hy)); Pb=Pb+(fy-V+hy-V)/100; Pb=nape(Bd,Pb,G,cc); Pb=__import__('muscle').muscles(Bd,Pb,sex); Pb=keepform(Bd,Pb); Pb=__import__('browform').brow(Bd,Pb,G,cc,sex); P=Pb*100; N=vnorm(P,Bd.T); tips=[(e+off0[hk_[nm[:3]!='toe'].query(e,k=6)[1]].mean(0),d,up,nm,sd,R,Lc) for e,d,up,nm,sd,R,Lc in t1+t2]; return Bd,K,G,Pb,P,N,cc,tips,fy-V,hy-V
+    fy,t1=paws4.feet(V,Bd.A,B,W,Bd.g,sex); hy,t2=paws4.hands(V,W,Bd.g,B,sex); off0=Pb*100-V; hk_=(KT(fy),KT(hy)); Pb=Pb+(fy-V+hy-V)/100; Pb=nape(Bd,Pb,G,cc); Pb=keepform(Bd,Pb); Pb=__import__('muscle').muscles(Bd,Pb,sex); Pb=keepform(Bd,Pb,False); Pb=__import__('browform').brow(Bd,Pb,G,cc,sex); P=Pb*100; N=vnorm(P,Bd.T); tips=[(e+off0[hk_[nm[:3]!='toe'].query(e,k=6)[1]].mean(0),d,up,nm,sd,R,Lc) for e,d,up,nm,sd,R,Lc in t1+t2]; return Bd,K,G,Pb,P,N,cc,tips,fy-V,hy-V
 def claws_of(tips):
     out=[]
     for e,d,up,nm,sd,R,Lc in tips: p_,f_,al=paws4.claw(e,d,up,R*(1.22 if nm[:3]=='toe' else 1.3),Lc*(1.25 if nm[:3]=='toe' else 1.5),1.35 if nm[:3]=='toe' else .85); out.append(part(p_,np.r_[f_[:,[0,1,2]],f_[:,[0,2,3]]],'claw',al,np.tile(np.linspace(0,1,12,endpoint=False),len(al)//12),bone=('ball_' if nm[:3]=='toe' else nm+'_03_')+sd)); out.append(cuff(e,d,up,R*(1.12 if nm[:3]=='toe' else 1.25),out[-1]['bone']))
