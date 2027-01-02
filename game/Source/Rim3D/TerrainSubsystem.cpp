@@ -874,14 +874,12 @@ namespace
 		const colony::Map& Map = Sim.map();
 		const int32 Wide = TerrChunksFor(Map.width());
 		const int32 High = TerrChunksFor(Map.height());
-		TArray<uint8> NoRoof;
-		NoRoof.Init(0, Map.width() * Map.height());
 		Out->Ground.SetNum(Wide * High);
 		Out->Roof.SetNum(Wide * High);
 		const FTerrRoads Roads = TerrRoadsOf(Sim);
 		for (int32 K = 0; K < Wide * High; ++K)
 		{
-			TerrBuildChunkMeshes(Map, Sim.plants(), Roads, NoRoof, Ahead.bTextured, K % Wide, K / Wide, Out->Ground[K], Out->Roof[K], &Sim.terrainDress(), 1);
+			TerrBuildChunkMeshes(Map, Sim.plants(), Roads, Ahead.bTextured, K % Wide, K / Wide, Out->Ground[K], Out->Roof[K], &Sim.terrainDress(), 1);
 		}
 		if (Ahead.bLibrary)
 		{
