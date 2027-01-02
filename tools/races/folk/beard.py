@@ -72,8 +72,13 @@ def plaits(kind, q, n, ear, out, seed, k=1.0):
     rng = np.random.default_rng(seed + 5); G, rings = [], []
     for s in (1, -1):
         e = ear[s]; lobe = e[np.argmin(e[:, 2])]
+        if kind == "temple":        # from the temple back over the ear, tied with its twin behind the head
+            r, cnt = .0042, 1500; c = np.array([0, (q[:, 1][q[:, 2] > e[:, 2].mean()].min() + q[:, 1][q[:, 2] > e[:, 2].mean()].max()) / 2, 0]); top = np.median(e[:, 2]) + .030; back = q[:, 1][q[:, 2] > lobe[2]].max(); front = e[:, 1].min(); an = np.linspace(0, 1, 9); wide = abs(e[:, 0]).min() + .004
+            P = np.array([[s * wide * np.cos(t * np.pi / 2) ** .6 + s * .007, front - .016 + (back + .012 - front + .016) * np.sin(t * np.pi / 2), top + .012 - .030 * t] for t in an] + [[s * .007, back + .016 + .004 * j, top - .030 - .028 * j] for j in range(1, 7)]); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; P = np.stack([np.interp(np.linspace(0, l[-1], 60), l, P[:, j]) for j in range(3)], 1); way = np.linspace(0, 1, 60); high = np.interp(way, [0, .16, .40, .65, 1], [-.004, .006, .019, .024, .024]); lie = np.interp(way, [0, .55, .68], [1, 1, 0])[:, None]
+            for w_ in range(14):        # it lies on the combed hair, as high off the scalp as the hair is thick there
+                P[1:-1] = .5 * P[1:-1] + .25 * (P[:-2] + P[2:]); d_, k_ = out.t.query(P, k=6); n_ = unit(out.n[k_].mean(1)); g_ = ((P - out.p[k_].mean(1)) * n_).sum(1); P = P + (high - g_)[:, None] * n_ * np.where(g_ < high, 1, lie[:, 0])[:, None]
+            B, cc, D, t = braid(rng, cnt, P, r, 170); G.append((B, np.full(B.shape[:2], 6.5e-5))); i = 153; rings.append(ring(cc[i], D[i], r * t[i] * 1.15, h=.007)); continue
         if kind == "thick": r, long, cnt = .0150, .36 * k, 7000; a = np.array([e[:, 0][np.argmax(e[:, 1])] - s * .012, e[:, 1].max() + .012, lobe[2] + .030]); pts = [a + [0, .004, .012], a, a + [s * .002, -.008, -.045], a + [s * .006, -.045, -.100]]; x = pts[-1][0] + s * .012
-        else: r, long, cnt = .0048, .30 * k, 1600; a = np.array([lobe[0] - s * .002, e[:, 1].min() - .012, e[:, 2].max() - .030 if len(e) < 1 else lobe[2] + .062]); pts = [a + [-s * .004, .002, .012], a, a + [s * .003, 0, -.05]]; x = pts[-1][0]
         top = pts[-1][2]; zs = np.linspace(top - .03, top - long, 16); fy = np.array([out.front(x, z) for z in zs]); fy = np.where(np.isnan(fy), pts[-1][1], fy) - r * 1.1; pts += [np.array([x, min(f, pts[-1][1] + .03), z]) for f, z in zip(fy, zs)]; P = np.array(pts); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; P = np.stack([np.interp(np.linspace(0, l[-1], 60), l, P[:, j]) for j in range(3)], 1)
         for w_ in range(44):
             P[1:-1] = .5 * P[1:-1] + .25 * (P[:-2] + P[2:])
@@ -81,3 +86,17 @@ def plaits(kind, q, n, ear, out, seed, k=1.0):
         B, c, D, t = braid(rng, cnt, P, r, 150); G.append((B, np.full(B.shape[:2], 6.5e-5)))
         for f in ((.90,) if kind == "temple" else (.55, .90)): i = int(f * 149); rings.append(ring(c[i], D[i], r * t[i] * 1.12, h=.009 if kind == "temple" else .012))
     return G, rings
+
+
+def baby(q, tri, n, where, out, seed, count=2600):
+    "the short fine hairs along the hairline, combed back with the rest: where(triangles, weights) -> 0..1"
+    rng = np.random.default_rng(seed + 9); a = q[tri]; area = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1); i = rng.choice(len(tri), count * 60, p=area / area.sum()); w = rng.dirichlet((1, 1, 1), len(i)); p = np.einsum("ik,ikj->ij", w, a[i]); m = unit(np.einsum("ik,ikj->ij", w, n[tri[i]])); keep = np.nonzero(rng.random(len(p)) < where(i, w))[0][:count]; p, m = p[keep], m[keep]
+    d = np.stack([p[:, 0] * 2.2, np.full(len(p), .75), np.full(len(p), .62)], 1) + rng.normal(0, .16, p.shape); d = unit(d - m * (d * m).sum(1, keepdims=True) + m * .22); u = np.linspace(0, 1, 12)[None, :, None]; L = rng.uniform(.012, .042, len(p))[:, None, None]; H = p[:, None] + (d[:, None] * u + np.array([0, .25, -.1]) * u ** 2) * L
+    for _ in range(3): H = out.push(H, .0004 + .0035 * u[..., 0]); H = smooth(H); H[:, 0] = p
+    return H, np.linspace(1, .3, 12) * 4.2e-5 * np.ones((len(H), 1))
+
+
+def brows(card, f, uv, alpha, out, seed, long=.011, count=1500):
+    "bushy brows stand off the skin: hairs rooted where the game's brow card is thick, lying outwards and a little down"
+    rng = np.random.default_rng(seed + 13); f = np.array([(a[0], a[i], a[i + 1]) for a in f for i in range(1, len(a) - 1)]); k = np.cumsum([0] + [len(a) for a in f]); a = card[f]; area = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1); i = rng.choice(len(f), count * 12, p=area / area.sum()); w = rng.dirichlet((1, 1, 1), len(i)); p = np.einsum("ik,ikj->ij", w, a[i]); t = np.einsum("ik,ikj->ij", w, uv[i]); H_, W_ = alpha.shape; keep = np.nonzero(rng.random(len(p)) < alpha[np.clip(((1 - t[:, 1]) * H_).astype(int), 0, H_ - 1), np.clip((t[:, 0] * W_).astype(int), 0, W_ - 1)])[0][:count]; p = p[keep]
+    s = np.sign(p[:, 0]); inner = np.clip(1 - (abs(p[:, 0]) - .012) / .016, 0, 1); _, j = out.t.query(p, k=4); n = unit(out.n[j].mean(1)); d = np.stack([s * (1 - .7 * inner), np.full(len(p), .05), .75 * inner - .18], 1) + rng.normal(0, .22, p.shape); d = unit(unit(d) + n * .55); u = np.linspace(0, 1, 10)[None, :, None]; L = long * rng.uniform(.55, 1.15, len(p))[:, None, None]; H = p[:, None] + (d[:, None] * u + np.stack([s * .12, 0 * s, np.full(len(s), -.30)], 1)[:, None] * u ** 2) * L; H = out.push(H, .0003 + .002 * u[..., 0]); return H, np.linspace(1, .35, 10) * 5.5e-5 * np.ones((len(H), 1))

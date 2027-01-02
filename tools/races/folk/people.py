@@ -48,8 +48,8 @@ RACES = {
         "head_m": {"chin-prominent-incr": 0.5, "nose-scale-depth-incr": 0.12, "nose-scale-horiz-incr": 0.5},
         "bones": [push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.45, -0.45, 0.0)),       # cheekbones
                   push((6.1, 7.4, -7.2), (2.3, 3.2, 2.6), (0.40, 0, -0.05))],        # the jaw's corner
-        "bones_m": [push((2.9, 0.4, 2.3), (2.3, 2.0, 0.95), (0.10, -0.85, -0.22)),    # the ridge over the eyes
-                    push((0, 0.0, 2.1), (1.5, 2.0, 1.0), (0, -0.55, 0)), push((0, -2.3, -3.6), (1.5, 1.6, 1.2), (0, -0.05, -0.25))],
+        "bones_m": [push((2.9, 0.4, 2.3), (2.4, 2.0, 1.35), (0.10, -0.80, -0.25)),    # the ridge over the eyes
+                    push((0, 0.0, 2.1), (1.9, 2.0, 1.5), (0, -0.38, -0.05)), push((0, -2.3, -3.6), (1.5, 1.6, 1.2), (0, -0.05, -0.25))],
         "bones_f": [push((2.9, 0.4, 2.3), (2.3, 2.0, 1.0), (0.05, -0.30, -0.08)), push((5.0, 2.6, -4.6), (2.0, 2.4, 1.8), (0.20, -0.22, 0))],
         "lids": {"hood": 0.9},
         "body": {"neck-scale-horiz-incr": 0.6, "neck-scale-depth-incr": 0.45, "torso-scale-depth-incr": 0.75, "torso-scale-horiz-incr": 0.85, "hip-scale-horiz-incr": 0.5, "hip-scale-depth-incr": 0.4, **both("upperarm-scale-horiz-incr", 0.25), **both("upperarm-scale-depth-incr", 0.25), **both("upperleg-scale-horiz-incr", 0.6), **both("upperleg-scale-depth-incr", 0.5), **both("lowerarm-muscle-incr", 0.6), **both("lowerarm-scale-horiz-incr", 0.55), **both("lowerarm-scale-depth-incr", 0.4), **both("lowerleg-scale-horiz-incr", 0.4), **both("lowerleg-scale-depth-incr", 0.3)},
@@ -78,19 +78,19 @@ def look(skin, lip, iris, hair, style, brow, beard=None, wear=(), **more): retur
 ELF_COAT, DWARF_COAT = "CardiganLong", "VikingTunic"
 LOOKS = {
     "Liriel": look((.845, .715, .650), (.72, .45, .42), (.13, .20, .17), (.52, .42, .28), "SweptLong", ("Soft arch", .8, .9, .4), plaits="temple", wear=(("VikingTunic", "Linen", (.20, .26, .20)), ("PantsWool", "Twill", (.10, .09, .07)))),
-    "Anvethe": look((.660, .490, .375), (.56, .34, .29), (.16, .11, .035), (.020, .012, .008), "Ponytail", ("High arch", .9, 1.1, .3), wear=(("Blouse", "Silk", (.42, .36, .27)), ("PantsWool", "Twill", (.055, .065, .06)))),
+    "Anvethe": look((.660, .490, .375), (.56, .34, .29), (.16, .11, .035), (.020, .012, .008), "Ponytail", ("High arch", .9, 1.1, .3), wear=(("ShirtStriped", "Silk", (.30, .24, .17)), ("PantsWool", "Twill", (.055, .065, .06)))),
     "Sabrae": look((.385, .260, .195), (.37, .20, .175), (.075, .045, .018), (.012, .009, .008), "SweptCurls", ("Rounded", .95, 1.1, .1), wear=(("VikingTunic", "Cotton", (.25, .17, .085)), ("PantsWool", "Twill", (.06, .05, .045)))),
     "Ysolde": look((.860, .695, .625), (.74, .43, .40), (.10, .17, .24), (.26, .085, .022), "SweptWavy", ("Soft arch", .85, .9, .2), wear=(("ShirtStriped", "Linen", (.50, .46, .38)), ("PantsWool", "Wool", (.05, .09, .11)))),
     "Corvane": look((.770, .625, .545), (.62, .41, .37), (.12, .17, .22), (.030, .018, .011), "SweptLong", ("Angled", 1.0, 1.1, 0.), wear=(("VikingTunic", "Linen", (.05, .075, .055)), ("PantsWool", "Twill", (.05, .045, .04)))),
     "Ithren": look((.755, .640, .575), (.58, .42, .39), (.20, .17, .09), (.62, .58, .52), "HalfTied", ("Straight", .9, 1.0, 0.), plaits="temple", wear=(("CardiganLong", "Wool", (.10, .11, .15)), ("ShirtUntucked", "Linen", (.48, .45, .38)), ("PantsWool", "Twill", (.05, .05, .055)))),
-    "Oduran": look((.335, .220, .160), (.33, .19, .165), (.060, .036, .016), (.010, .008, .007), "Braid", ("Natural", 1.0, 1.1, 0.), wear=(("VikingTunic", "Cotton", (.22, .10, .05)), ("PantsWool", "Twill", (.045, .04, .04)))),
+    "Oduran": look((.335, .220, .160), (.33, .19, .165), (.060, .036, .016), (.010, .008, .007), "Braid", ("Natural", 1.0, 1.1, 0.), wear=(("VikingTunic", "Cotton", (.16, .085, .05)), ("PantsWool", "Twill", (.045, .04, .04)))),
     "Faelun": look((.800, .635, .530), (.66, .42, .37), (.15, .16, .06), (.21, .12, .050), "Messy", ("Natural", .9, 1.0, .1), wear=(("ShirtUntucked", "Linen", (.40, .38, .30)), ("PantsWool", "Wool", (.075, .07, .05)))),
     "Hildra": look((.800, .590, .505), (.66, .38, .35), (.10, .16, .20), (.24, .075, .018), "SweptShort", ("Natural", 1.15, 1.2, .1), plaits="thick", wear=(("VikingTunic", "Wool", (.15, .045, .03)), ("PantsWool", "Twill", (.075, .06, .045)))),
     "Brynja": look((.725, .545, .445), (.58, .37, .33), (.13, .12, .05), (.055, .028, .014), "Braid", ("Straight", 1.2, 1.2, 0.), wear=(("SweaterFisherman", "Knit", (.30, .26, .19)), ("PantsWool", "Wool", (.05, .055, .06)))),
     "Marrow": look((.425, .285, .210), (.40, .215, .185), (.070, .042, .018), (.012, .009, .008), "Afro", ("Rounded", 1.1, 1.2, .2), wear=(("VikingTunic", "Cotton", (.075, .115, .115)), ("PantsWool", "Twill", (.06, .05, .04)))),
     "Torvi": look((.840, .665, .575), (.70, .42, .39), (.13, .19, .15), (.42, .29, .14), "ShoulderWavy", ("Soft arch", 1.05, 1.1, .2), wear=(("ShirtStriped", "Linen", (.42, .36, .26)), ("PantsWool", "Wool", (.10, .06, .035)))),
-    "Dorrik": look((.745, .540, .450), (.58, .36, .32), (.09, .14, .18), (.17, .055, .016), "ShoulderWavy", ("Bushy", 1.35, 1.4, 0.), "Full", wear=(("VikingTunic", "Wool", (.055, .085, .13)), ("PantsWool", "Twill", (.07, .055, .04)))),
-    "Haldrun": look((.715, .550, .470), (.55, .38, .34), (.14, .16, .15), (.42, .40, .37), "Short", ("Bushy", 1.5, 1.3, 0.), "Forked", wear=(("VikingTunic", "Wool", (.17, .04, .03)), ("PantsWool", "Twill", (.06, .055, .05)))),
+    "Dorrik": look((.745, .540, .450), (.58, .36, .32), (.09, .14, .18), (.17, .055, .016), "HalfTied", ("Bushy", 1.5, 1.5, 0.), "Full", wear=(("VikingTunic", "Wool", (.055, .085, .13)), ("PantsWool", "Twill", (.07, .055, .04)))),
+    "Haldrun": look((.715, .550, .470), (.55, .38, .34), (.14, .16, .15), (.42, .40, .37), "SweptShort", ("Bushy", 1.6, 1.5, 0.), "Forked", wear=(("VikingTunic", "Wool", (.17, .04, .03)), ("PantsWool", "Twill", (.06, .055, .05)))),
     "Obrek": look((.455, .310, .230), (.42, .26, .22), (.065, .038, .016), (.014, .010, .008), "NaturalCurls", ("Bushy", 1.3, 1.4, 0.), "Round", wear=(("SweaterFisherman", "Knit", (.20, .17, .12)), ("PantsWool", "Wool", (.055, .05, .045)))),
     "Stenn": look((.790, .595, .505), (.63, .38, .34), (.13, .14, .05), (.40, .24, .095), "Ponytail", ("Bushy", 1.25, 1.3, 0.), "Plaited", wear=(("VikingTunic", "Cotton", (.09, .12, .06)), ("PantsWool", "Twill", (.08, .06, .04)))),
 }

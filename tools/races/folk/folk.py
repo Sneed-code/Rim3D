@@ -55,12 +55,19 @@ class Folk:
         k = R["size"][sex] * who.get("size", 1.0)            # the whole head, about the foot of the skull
         neck = p0[o.h.joint_verts["head"]].mean(0)
         q = q + (q - neck) * (k - 1)
-        q = p0 + o.sym(q - p0) * head_only.share(p0, eye0)[:, None]
+        q = p0 + o.sym(q - p0) * (head_only.share(p0, eye0) * o.above(sex))[:, None]
         # the eyes: lids with a fold, the ball in the middle of them
         L = dict(ME.LIDS[sex]); L.update(R.get("lids", {})); L.update(who.get("lids", {})); q = ME.seated(o.h, ME.folded(o.h, q, **L), rise=who.get("rise", 0.0010))
         q[:S] = p0[:S] + (q[:S] - p0[:S] + (q[:S] - p0[:S])[o.mir] * [-1, 1, 1]) / 2
         e = o.ears(q, {**R["ears"], **who.get("ears", {})}) if "ears" in R else np.zeros_like(q)
         return {"face": q - p0, "ears": e}
+
+    def above(o, sex):
+        "0 on the points every race's check calls body (head_only.body_numbers, one list for both sexes), easing to 1 within 3 cm"
+        from scipy.spatial import cKDTree
+        if not hasattr(o, "_a"): o._a = {}
+        if sex not in o._a: p = o.base[sex]; x = np.clip(cKDTree(p[head_only.body_numbers()]).query(p)[0] / .03, 0, 1); o._a[sex] = x * x * (3 - 2 * x)
+        return o._a[sex]
 
     def earskin(o):
         "the ear's own points: what stands off the side of the plain head, with soft edges nowhere near the skull"
@@ -117,5 +124,5 @@ def main(data, what="check"):
 
 
 if __name__ == "__main__":
-    if sys.argv[2:3] == ["export"]: import export; sys.exit(export.main(sys.argv[1]))
+    if sys.argv[2:3] == ["export"]: import export; sys.exit(1 if export.main(sys.argv[1], *sys.argv[3:4]) else 0)
     sys.exit(1 if main(*sys.argv[1:3]) else 0)

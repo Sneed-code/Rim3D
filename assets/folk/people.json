@@ -1,0 +1,665 @@
+{
+ "comment": "Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength: share of the leg the skeleton gains or loses. Not read by the game yet.",
+ "elf": {
+  "height": {
+   "f": 1.07,
+   "m": 1.06
+  },
+  "legLength": 0.05,
+  "people": [
+   {
+    "name": "Liriel",
+    "sex": "f",
+    "face": 0,
+    "builds": {
+     "Thin": 0.5,
+     "Muscular": 0.15
+    },
+    "age": 0.0,
+    "skin": [
+     0.845,
+     0.715,
+     0.65
+    ],
+    "lip": [
+     0.72,
+     0.45,
+     0.42
+    ],
+    "iris": [
+     0.13,
+     0.2,
+     0.17
+    ],
+    "hair": [
+     0.52,
+     0.42,
+     0.28
+    ],
+    "style": "SweptLong",
+    "brow": [
+     "Soft arch",
+     0.8,
+     0.9,
+     0.4
+    ],
+    "beard": null,
+    "plaits": "temple"
+   },
+   {
+    "name": "Anvethe",
+    "sex": "f",
+    "face": 1,
+    "builds": {
+     "Thin": 0.5,
+     "Muscular": 0.15
+    },
+    "age": 0.0,
+    "skin": [
+     0.66,
+     0.49,
+     0.375
+    ],
+    "lip": [
+     0.56,
+     0.34,
+     0.29
+    ],
+    "iris": [
+     0.16,
+     0.11,
+     0.035
+    ],
+    "hair": [
+     0.02,
+     0.012,
+     0.008
+    ],
+    "style": "Ponytail",
+    "brow": [
+     "High arch",
+     0.9,
+     1.1,
+     0.3
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Sabrae",
+    "sex": "f",
+    "face": 2,
+    "builds": {
+     "Thin": 0.5,
+     "Muscular": 0.15
+    },
+    "age": 0.0,
+    "skin": [
+     0.385,
+     0.26,
+     0.195
+    ],
+    "lip": [
+     0.37,
+     0.2,
+     0.175
+    ],
+    "iris": [
+     0.075,
+     0.045,
+     0.018
+    ],
+    "hair": [
+     0.012,
+     0.009,
+     0.008
+    ],
+    "style": "SweptCurls",
+    "brow": [
+     "Rounded",
+     0.95,
+     1.1,
+     0.1
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Ysolde",
+    "sex": "f",
+    "face": 3,
+    "builds": {
+     "Thin": 0.5,
+     "Muscular": 0.15
+    },
+    "age": 0.0,
+    "skin": [
+     0.86,
+     0.695,
+     0.625
+    ],
+    "lip": [
+     0.74,
+     0.43,
+     0.4
+    ],
+    "iris": [
+     0.1,
+     0.17,
+     0.24
+    ],
+    "hair": [
+     0.26,
+     0.085,
+     0.022
+    ],
+    "style": "SweptWavy",
+    "brow": [
+     "Soft arch",
+     0.85,
+     0.9,
+     0.2
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Corvane",
+    "sex": "m",
+    "face": 0,
+    "builds": {
+     "Thin": 0.35,
+     "Muscular": 0.35
+    },
+    "age": 0.04,
+    "skin": [
+     0.77,
+     0.625,
+     0.545
+    ],
+    "lip": [
+     0.62,
+     0.41,
+     0.37
+    ],
+    "iris": [
+     0.12,
+     0.17,
+     0.22
+    ],
+    "hair": [
+     0.03,
+     0.018,
+     0.011
+    ],
+    "style": "SweptLong",
+    "brow": [
+     "Angled",
+     1.0,
+     1.1,
+     0.0
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Ithren",
+    "sex": "m",
+    "face": 1,
+    "builds": {
+     "Thin": 0.35,
+     "Muscular": 0.35
+    },
+    "age": 0.04,
+    "skin": [
+     0.755,
+     0.64,
+     0.575
+    ],
+    "lip": [
+     0.58,
+     0.42,
+     0.39
+    ],
+    "iris": [
+     0.2,
+     0.17,
+     0.09
+    ],
+    "hair": [
+     0.62,
+     0.58,
+     0.52
+    ],
+    "style": "HalfTied",
+    "brow": [
+     "Straight",
+     0.9,
+     1.0,
+     0.0
+    ],
+    "beard": null,
+    "plaits": "temple"
+   },
+   {
+    "name": "Oduran",
+    "sex": "m",
+    "face": 2,
+    "builds": {
+     "Thin": 0.35,
+     "Muscular": 0.35
+    },
+    "age": 0.04,
+    "skin": [
+     0.335,
+     0.22,
+     0.16
+    ],
+    "lip": [
+     0.33,
+     0.19,
+     0.165
+    ],
+    "iris": [
+     0.06,
+     0.036,
+     0.016
+    ],
+    "hair": [
+     0.01,
+     0.008,
+     0.007
+    ],
+    "style": "Braid",
+    "brow": [
+     "Natural",
+     1.0,
+     1.1,
+     0.0
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Faelun",
+    "sex": "m",
+    "face": 3,
+    "builds": {
+     "Thin": 0.35,
+     "Muscular": 0.35
+    },
+    "age": 0.04,
+    "skin": [
+     0.8,
+     0.635,
+     0.53
+    ],
+    "lip": [
+     0.66,
+     0.42,
+     0.37
+    ],
+    "iris": [
+     0.15,
+     0.16,
+     0.06
+    ],
+    "hair": [
+     0.21,
+     0.12,
+     0.05
+    ],
+    "style": "Messy",
+    "brow": [
+     "Natural",
+     0.9,
+     1.0,
+     0.1
+    ],
+    "beard": null,
+    "plaits": null
+   }
+  ]
+ },
+ "dwarf": {
+  "height": {
+   "f": 0.83,
+   "m": 0.82
+  },
+  "legLength": -0.17,
+  "people": [
+   {
+    "name": "Hildra",
+    "sex": "f",
+    "face": 0,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.6,
+     "Heavy": 0.7,
+     "Fat_Hips": 0.35,
+     "Fat_Upper": 0.35
+    },
+    "age": 0.4,
+    "skin": [
+     0.8,
+     0.59,
+     0.505
+    ],
+    "lip": [
+     0.66,
+     0.38,
+     0.35
+    ],
+    "iris": [
+     0.1,
+     0.16,
+     0.2
+    ],
+    "hair": [
+     0.24,
+     0.075,
+     0.018
+    ],
+    "style": "SweptShort",
+    "brow": [
+     "Natural",
+     1.15,
+     1.2,
+     0.1
+    ],
+    "beard": null,
+    "plaits": "thick"
+   },
+   {
+    "name": "Brynja",
+    "sex": "f",
+    "face": 1,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.6,
+     "Heavy": 0.7,
+     "Fat_Hips": 0.35,
+     "Fat_Upper": 0.35
+    },
+    "age": 0.38,
+    "skin": [
+     0.725,
+     0.545,
+     0.445
+    ],
+    "lip": [
+     0.58,
+     0.37,
+     0.33
+    ],
+    "iris": [
+     0.13,
+     0.12,
+     0.05
+    ],
+    "hair": [
+     0.055,
+     0.028,
+     0.014
+    ],
+    "style": "Braid",
+    "brow": [
+     "Straight",
+     1.2,
+     1.2,
+     0.0
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Marrow",
+    "sex": "f",
+    "face": 2,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.6,
+     "Heavy": 0.7,
+     "Fat_Hips": 0.35,
+     "Fat_Upper": 0.35
+    },
+    "age": 0.3,
+    "skin": [
+     0.425,
+     0.285,
+     0.21
+    ],
+    "lip": [
+     0.4,
+     0.215,
+     0.185
+    ],
+    "iris": [
+     0.07,
+     0.042,
+     0.018
+    ],
+    "hair": [
+     0.012,
+     0.009,
+     0.008
+    ],
+    "style": "Afro",
+    "brow": [
+     "Rounded",
+     1.1,
+     1.2,
+     0.2
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Torvi",
+    "sex": "f",
+    "face": 3,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.6,
+     "Heavy": 0.7,
+     "Fat_Hips": 0.35,
+     "Fat_Upper": 0.35
+    },
+    "age": 0.28,
+    "skin": [
+     0.84,
+     0.665,
+     0.575
+    ],
+    "lip": [
+     0.7,
+     0.42,
+     0.39
+    ],
+    "iris": [
+     0.13,
+     0.19,
+     0.15
+    ],
+    "hair": [
+     0.42,
+     0.29,
+     0.14
+    ],
+    "style": "ShoulderWavy",
+    "brow": [
+     "Soft arch",
+     1.05,
+     1.1,
+     0.2
+    ],
+    "beard": null,
+    "plaits": null
+   },
+   {
+    "name": "Dorrik",
+    "sex": "m",
+    "face": 0,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.8,
+     "Heavy": 0.45,
+     "Massive": 0.35
+    },
+    "age": 0.34,
+    "skin": [
+     0.745,
+     0.54,
+     0.45
+    ],
+    "lip": [
+     0.58,
+     0.36,
+     0.32
+    ],
+    "iris": [
+     0.09,
+     0.14,
+     0.18
+    ],
+    "hair": [
+     0.17,
+     0.055,
+     0.016
+    ],
+    "style": "HalfTied",
+    "brow": [
+     "Bushy",
+     1.5,
+     1.5,
+     0.0
+    ],
+    "beard": "Full",
+    "plaits": null
+   },
+   {
+    "name": "Haldrun",
+    "sex": "m",
+    "face": 1,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.8,
+     "Heavy": 0.45,
+     "Massive": 0.35
+    },
+    "age": 0.55,
+    "skin": [
+     0.715,
+     0.55,
+     0.47
+    ],
+    "lip": [
+     0.55,
+     0.38,
+     0.34
+    ],
+    "iris": [
+     0.14,
+     0.16,
+     0.15
+    ],
+    "hair": [
+     0.42,
+     0.4,
+     0.37
+    ],
+    "style": "SweptShort",
+    "brow": [
+     "Bushy",
+     1.6,
+     1.5,
+     0.0
+    ],
+    "beard": "Forked",
+    "plaits": null
+   },
+   {
+    "name": "Obrek",
+    "sex": "m",
+    "face": 2,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.8,
+     "Heavy": 0.45,
+     "Massive": 0.35
+    },
+    "age": 0.3,
+    "skin": [
+     0.455,
+     0.31,
+     0.23
+    ],
+    "lip": [
+     0.42,
+     0.26,
+     0.22
+    ],
+    "iris": [
+     0.065,
+     0.038,
+     0.016
+    ],
+    "hair": [
+     0.014,
+     0.01,
+     0.008
+    ],
+    "style": "NaturalCurls",
+    "brow": [
+     "Bushy",
+     1.3,
+     1.4,
+     0.0
+    ],
+    "beard": "Round",
+    "plaits": null
+   },
+   {
+    "name": "Stenn",
+    "sex": "m",
+    "face": 3,
+    "builds": {
+     "BigBoned": 1.0,
+     "Muscular": 0.8,
+     "Heavy": 0.45,
+     "Massive": 0.35
+    },
+    "age": 0.26,
+    "skin": [
+     0.79,
+     0.595,
+     0.505
+    ],
+    "lip": [
+     0.63,
+     0.38,
+     0.34
+    ],
+    "iris": [
+     0.13,
+     0.14,
+     0.05
+    ],
+    "hair": [
+     0.4,
+     0.24,
+     0.095
+    ],
+    "style": "Ponytail",
+    "brow": [
+     "Bushy",
+     1.25,
+     1.3,
+     0.0
+    ],
+    "beard": "Plaited",
+    "plaits": null
+   }
+  ]
+ }
+}

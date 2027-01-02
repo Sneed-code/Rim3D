@@ -136,7 +136,7 @@ def make(data, work, race, sex, i, eye=True):
     # skin under cloth is not drawn (the game cuts it away too), well inside every hem
     A = rings(D.tri, S); inner = cover.astype(float)
     for _ in range(3): inner = np.where(A @ inner > .999, inner, 0)
-    hem = np.concatenate(hides); hid = (inner > .5) & (cKDTree(hem).query(q[:S])[0] > .050); f = [a for a in h.faces if max(a) < S]; fu = [h.uv[b] for a, b in zip(h.faces, h.uv_faces) if max(a) < S]; show = [not hid[a].all() for a in f]; bf = np.array([a for a, s in zip(f, show) if s]); bu = np.array([b for b, s in zip(fu, show) if s]).reshape(-1, 2)
+    hem = np.concatenate(hides); hid = (inner > .5) & (cKDTree(hem).query(q[:S])[0] > .085); f = [a for a in h.faces if max(a) < S]; fu = [h.uv[b] for a, b in zip(h.faces, h.uv_faces) if max(a) < S]; show = [not hid[a].all() for a in f]; bf = np.array([a for a, s in zip(f, show) if s]); bu = np.array([b for b, s in zip(fu, show) if s]).reshape(-1, 2)
     p = q; nearE = np.minimum(*(np.linalg.norm(p[bf.ravel()] - ME.ball(p, s)[0], axis=1) for s in (1, -1))); hole = np.hypot((bu[:, 0] - .8715) / .0040, (np.abs(1 - bu[:, 1] - .5166) - .0165) / .0050); thick = np.interp(nearE, [.019, .030], [.12, 1.]) * np.interp(hole, [1., 2.6], [.15, 1.]); ear = F.earskin(); thick = thick * (1 - .6 * ear[bf.ravel()]); out.update(body_p=p[:S], body_f=bf, body_uv=bu, body_thick=thick, body_hole=np.interp(hole, [.7, 1.5], [.35, 1.]))
     # eyes: the shell drawn from its own table (eye_turn.py), laid on this face's own ball
     mid = {s: ME.ball(p, s)[0] for s in (1, -1)}; rad = ME.ball(p, 1)[1]; out["mid"] = (mid[1] + mid[-1]) / 2; R_ = np.r_[0, np.linspace(.0015, .0562, 26)]; an = np.linspace(0, 2 * np.pi, 48, endpoint=False)
@@ -163,6 +163,14 @@ def make(data, work, race, sex, i, eye=True):
         bare = ~cover & (arm < .3) & (F.earskin()[:S] < .05); OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); eo = F.earskin()[:S] > .6; G, rg = BD.plaits(L["plaits"], q[:S], D.n, {s: q[:S][eo & (q[:S, 0] * s > 0)] for s in (1, -1)}, OUT, D.who["seed"])
         for H, r in G: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.5
         for j, (P, f) in enumerate(rg): put(f"tie{j}", P, f, np.array([(P[i][0] / .1, P[i][2] / .1) for q_ in f for i in q_]), "Bronze" if race == "dwarf" else "Silver", np.array([.62, .36, .15]) if race == "dwarf" else np.array([.75, .73, .69]), sub=1, metal=1, crease=.0004, folds=200, sheen=0)
+    if L["style"] != "Afro":
+        import beard as BD
+        sh = SP.rgba(SP.RULES + "scalp.png")[..., 0]; bare = ~cover & (arm < .3); OUT = BD.Out(q[:S][bare], D.n[bare]); brow = mid[1][2] + .030
+        def edge(i, w): r = sheet(sh, i, w, (.60, .5166, .40, .40)); z = np.einsum("ik,ikj->ij", w, q[qt[i]]); side = np.clip((abs(z[:, 0]) - .050) / .012, 0, 1); return np.clip(np.maximum(4 * r * (1 - r), r * side), 0, 1) * (z[:, 2] > brow - .012 * side) * (z[:, 1] < mid[1][1] + .115)
+        H, r = BD.baby(q[:S], qt, D.n, edge, OUT, D.who["seed"], 5200); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.1
+    if bs[0] == "Bushy":
+        import beard as BD
+        bare = ~cover & (arm < .3); OUT = BD.Out(q[:S][bare], D.n[bare]); fb = out["brow_f"]; ub = np.asarray(out["brow_uv"]).reshape(len(fb), -1, 2); H, r = BD.brows(out["brow_p"], fb, np.concatenate([ub[:, [0, 1, 2]], ub[:, [0, 2, 3]]], 1).reshape(-1, 3, 2) if ub.shape[1] == 4 else ub, b[..., 1] / 255., OUT, D.who["seed"]); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = .8
     # hair: the game's style grown on this head by the game's own scripts; where cloth lies over the skin the hair rests on the cloth
     st = L["style"]; grow = os.path.join(home, "hair_" + st); d, j = cKDTree(allp).query(q[:S]); off = np.where(cover & (arm < .9), np.clip(((allp[j] - q[:S]) * D.n).sum(1), 0, .05) + .004, 0); g = q[:S] + D.n * off[:, None]; hd, nk = (q[h.joint_verts[b]].mean(0) for b in ("head", "neck_01")); key = json.dumps([np.round(g[::50], 4).tolist(), st, json.load(open(os.path.join(HERE, "hair.json")))["styles"].get(st)])
     if not os.path.exists(os.path.join(grow, "key")) or open(os.path.join(grow, "key")).read() != key:
@@ -176,13 +184,15 @@ def make(data, work, race, sex, i, eye=True):
         open(os.path.join(grow, "key"), "w").write(key)
     full = f"{grow}/out/{st}.abc" if os.path.exists(f"{grow}/out/{st}.abc") else f"{grow}/grown/{st}.abc"; out["head"] = hd
     # skin sheets: the shared human skin under this person's own tone
-    skin = {**SP.LOOK[sex], "skin": L["skin"], "lip": L["lip"], "live": 1., "age": .25 + .9 * D.who.get("age", people.RACES[race]["age"][sex]), "flush": .75 if race == "dwarf" else .4, "hair": tuple(np.clip(np.array(L["hair"]) ** (1 / 2.2), 0, 1) * .8)}; skin["stubble"] = .75 if L["beard"] else 0; key = json.dumps([skin, 2], default=float); parts = {**{k: v[0] for k, v in SP.PARTS.items()}, "whole": (0., 0., 1., 1.)}
+    skin = {**SP.LOOK[sex], "skin": L["skin"], "lip": L["lip"], "live": 1., "age": .25 + .9 * D.who.get("age", people.RACES[race]["age"][sex]), "flush": .75 if race == "dwarf" else .4, "hair": tuple(np.clip(np.array(L["hair"]) ** (1 / 2.2), 0, 1) * .8)}; skin["stubble"] = .75 if L["beard"] else 0; key = json.dumps([skin, 4], default=float); parts = {**{k: v[0] for k, v in SP.PARTS.items()}, "whole": (0., 0., 1., 1.)}
     if not os.path.exists(home + "/skinkey") or open(home + "/skinkey").read() != key:
         SP.PARTS["whole"] = ((0., 0., 1., 1.), 3072, 3072)
         for part in SP.PARTS: SP.go(home, sex, skin, part=part)
+        for part in ("skin", "whole"):        # the roots of the hair on the scalp, as the game paints them (scalp_sheet.py)
+            (u0, v0, uw, vh), W_, H_ = SP.PARTS[part]; f_ = f"{home}/{part}_{sex}_colour.png"; im = cv2.imread(f_, -1).astype("f4") / 65535; H_, W_ = im.shape[:2]; U_, V_ = np.meshgrid(u0 + (np.arange(W_) + .5) / W_ * uw, v0 + (np.arange(H_) + .5) / H_ * vh); U_, V_ = U_.astype("f4"), np.where(V_ < .5166, 1.0332 - V_, V_).astype("f4"); sc_ = SP.rgba(SP.RULES + "scalp.png"); ok_ = (U_ > .602) & (V_ < .915) & (U_ < .998); a = np.clip(.60 * SP.crop(sc_[..., 0], (.60, .5166, .40, .40), U=U_, V=V_) + .5 * SP.crop(sc_[..., 1], (.60, .5166, .40, .40), U=U_, V=V_), 0, .88) * ok_; hc = np.clip(np.array(L["hair"]) * .55, 0, 1) ** (1 / 2.2); im = im + (hc[::-1] - im[..., :3]) * a[..., None]; cv2.imwrite(f_, (np.clip(im, 0, 1) * 65535).astype("u2"))
         open(home + "/skinkey", "w").write(key)
     np.savez(home + "/scene.npz", **out); tone = [float(x) for x in L["hair"]]; fs = subprocess.run(["true"])
-    job = dict(scene=home + "/scene.npz", sex=sex, work=home, wear=os.path.join(HERE, "dress.py"), cloth=cloth, sheets=SHEETS, strands=strands, strand_tone=stone, parts=parts, micro=1.0, shine=1.2, lash=FP.LASH[sex], hair=[min(x * 1.5 + .004, .42) for x in tone], tone=tone, beard_tone=[x * .92 for x in tone], skip=["none"], height=people.RACES[race]["height"][sex], style=full, under=f"{grow}/grown/{st}Under.abc", iris=L["iris"], seed=D.who["seed"]); json.dump(job, open(home + "/job.json", "w")); print(tag, D.who["name"], "made", flush=True)
+    job = dict(scene=home + "/scene.npz", sex=sex, work=home, wear=os.path.join(HERE, "dress.py"), cloth=cloth, sheets=SHEETS, strands=strands, strand_tone=stone, parts=parts, micro=1.0, shine=1.2, lash=FP.LASH[sex], hair=[min(x * 1.0 + .003, .40) for x in tone], tone=tone, beard_tone=[x * .92 for x in tone], skip=["none"], height=people.RACES[race]["height"][sex], style=full, under=f"{grow}/grown/{st}Under.abc", iris=L["iris"], seed=D.who["seed"]); json.dump(job, open(home + "/job.json", "w")); print(tag, D.who["name"], "made", flush=True)
 
 
 def eyes(job, cam, pixel, tag=""):
