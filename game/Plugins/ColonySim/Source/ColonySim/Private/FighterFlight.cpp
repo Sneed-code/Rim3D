@@ -35,6 +35,7 @@ constexpr float kFlyFightOut = 28.0f;      // metres it draws off to for the nex
 constexpr float kFlyFightLandNear = 24.0f; // from what it has come to carry off it starts down
 constexpr float kFlyFightStoneFalls = 45.0f;  // steps, about, from its height
 constexpr int64_t kFlyFightRunMost = 420;  // steps it tries for one attack before it thinks of another
+constexpr int kFlyFightLooks = 600;        // steps it circles with nobody to fight and nowhere to go before it comes down
 
 float flyFightDist(float ax, float ay, float bx, float by) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
 
@@ -261,8 +262,10 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
             } else {
                 flight_->circle(pawn, gx, gy, height, radius);
             }
-        } else {
-            flight_->circle(pawn, pos.x, pos.y, height, radius);
+        } else if (flight.phase != FlightPhase::Circle) {
+            flight_->circle(pawn, pos.x, pos.y, height, radius);  // round the place where it lost them, not round itself as it goes
+        } else if (flight.step > kFlyFightLooks) {
+            flight_->land(pawn, flight.goalX, flight.goalY);  // nobody to be seen: down again
         }
         return;
     }

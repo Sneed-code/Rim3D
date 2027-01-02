@@ -8,6 +8,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
@@ -493,6 +494,11 @@ TEST_CASE("paratroopers: a faction's craft flies over, everybody jumps, and they
                     seen.push_back(e);
                 }
             }
+            for (const Entity e : s.reg().view<Flight, Raider>()) {  // one born with wings opens them instead
+                if (s.reg().get<Flight>(e).phase != FlightPhase::Ground && std::find(seen.begin(), seen.end(), e) == seen.end()) {
+                    seen.push_back(e);
+                }
+            }
             most = std::max(most, up);
             if (up >= 2 && !saved) {
                 saved = true;
@@ -503,7 +509,7 @@ TEST_CASE("paratroopers: a faction's craft flies over, everybody jumps, and they
                 CHECK(saveSim(*back.sim) == bytes);
             }
             for (const Entity e : seen) {
-                if (s.reg().valid(e) && !s.reg().all_of<Gliding>(e) && s.reg().all_of<Position>(e) && !s.reg().all_of<Mount>(e)) {
+                if (s.reg().valid(e) && !s.reg().all_of<Gliding>(e) && !s.sim->flight().aloft(e) && s.reg().all_of<Position>(e) && !s.reg().all_of<Mount>(e)) {
                     if (landed.size() < seen.size() && std::none_of(landed.begin(), landed.end(), [&](const Position& p) { return p.level == static_cast<int>(entt::to_integral(e)); })) {
                         Position mark = s.reg().get<Position>(e);
                         CHECK(std::hypot(mark.x - static_cast<float>(target.x), mark.y - static_cast<float>(target.y)) < 130.0f);

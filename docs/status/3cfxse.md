@@ -20,4 +20,9 @@ What it is and how it is made: `docs/design/tieflings.md`.
 - Eyes and close-up skin of the accepted human version go on unchanged when they are ready (`tieflings.md` "Eyes and skin are on loan").
 
 ## Checked in the cloud
-(see the end of this file)
+Passed: check_defs, uecheck, simcheck on the changed Unreal files, all tool tests, surfaces/edges/doubles on both bodies, clothes (as on humans),
+eyes centred in the lids on all sixteen (within 0.2 mm), the sim's whole test run (Linux). No Windows build, no online run.
+Three faults with winged people, found by these tests and mended by rule (every race):
+- Big battles count who has wings person by person (`Battlefield.cpp`); raiders born with wings get no shield (`Raids.cpp`).
+- A guest or townsman with wings walks to any place on the map it can walk to (`FighterFlight.cpp`). Before, one flew round its post and never stood there.
+- A fighter in the air with nobody to fight and nowhere to go circles one spot for 20 s, then lands. Before, it drifted to the map's corner for good.
