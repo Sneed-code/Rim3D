@@ -21,7 +21,7 @@ for line in doc[doc.index('## Batch 6'):].splitlines():
         continue
     numbered = cells[0].isdigit()
     text = cells[1] if numbered else cells[1]
-    for name in re.findall(r'\b[A-Z][a-z]+(?:[A-Z][a-z]*)+\b|\bRefuel\b|\bSkygaze\b|\bCheer\b', cells[-1] if numbered else cells[0]):
+    for name in re.findall(r'\b[A-Z][a-z]+(?:[A-Z][a-z]*)+\b|\bRefuel\b|\bSkygaze\b|\bCheer\b|^[A-Z]\w+', cells[-1] if numbered else cells[0]):
         about.setdefault(name, text)
 for line in (mocap / 'README.md').read_text(encoding='utf-8').splitlines():
     m = re.match(r'\|\s*((?:omni|muse)_[^|]+?)\s*\|\s*(.+?)\s*\|$', line)
@@ -46,11 +46,12 @@ spec = json.loads((REPO / 'assets/mocap_clips.json').read_text(encoding='utf-8')
 report = json.loads((mocap / 'clean/clean_report.json').read_text(encoding='utf-8'))
 finished = {p.name for p in (mocap / 'clean').iterdir() if p.is_dir()}
 videos = {p.stem: f'{k}/{p.name}' for k in ('omni', 'muse', 'grok') for p in (mocap / k).glob('*.mp4')}
-groups = {'omni': 'Filmed with Omni (one person, work and daily life)', 'muse': 'Filmed with Meta Muse (two people)',
-          'grok': 'Filmed with Grok (mounts, spells, storms, fright, monsters)', 'cmu': 'Free recordings of real people (CMU library, no video)'}
+groups = {'omni': 'Filmed with Omni (one person, work and daily life)', 'muse': 'Filmed with Meta Muse (mostly two people)',
+          'grok': 'Filmed with Grok (mounts, spells, storms, fright, monsters, smoking and drugs, town life)', 'cmu': 'Free recordings of real people (CMU library, no video)'}
 rows, seen, waiting = {g: [] for g in groups}, set(), []
 for clip in spec['clips']:
     v, kind = clip['video'], clip['video'].split('_')[0]
+    kind = {'msolo': 'muse'}.get(kind, kind)
     source = videos.get(v) or videos.get(re.sub(r'_(red|blue)$', '_pair', v)) or next((f for n, f in videos.items() if v.split('_')[1].rstrip('rs') == n.split('_')[1] and n.startswith(kind)), 'see clean_report')
     if clip.get('drop'):
         continue

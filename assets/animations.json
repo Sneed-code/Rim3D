@@ -2815,6 +2815,36 @@
           -1.097
         ]
       }
+    },
+    {
+      "name": "PairPorters",
+      "fbx": "game/Saved/Mocap/PairPorters/PairPorters.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_F_two_porters, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPortersPartner starts [0.229, -2.108] m away.",
+      "source": "project files Mocap/clean/PairPorters/PairPorters.fbx",
+      "pair": {
+        "initiator": "PairPorters",
+        "partner": "PairPortersPartner",
+        "offset": [
+          0.229,
+          -2.108
+        ]
+      }
+    },
+    {
+      "name": "PairPortersPartner",
+      "fbx": "game/Saved/Mocap/PairPortersPartner/PairPortersPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_F_two_porters, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairPorters: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPortersPartner/PairPortersPartner.fbx",
+      "pair": {
+        "initiator": "PairPorters",
+        "partner": "PairPortersPartner",
+        "offset": [
+          0.229,
+          -2.108
+        ]
+      }
     }
   ],
   "sets": [

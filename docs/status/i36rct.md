@@ -22,3 +22,10 @@ comes next: project files `Mocap/prompts/batch8.md`. The one index of all clips:
 ## 1 Jan, smoking and drugs (sneed, first in line)
 28 videos filmed with Grok (Muse used up until about 6 Jan, Omni until 2 Jan 6pm), 27 good, waiting on the PC desktop; names and plan: project files Mocap/prompts/batch9_smoking.md. SmokeStandB (free CMU 80_28) is finished and passes the clipping check on 7 bodies. Game side: thread "Add smoking and drug motions".
 2 Jan, 3:20am QLD: all smoking and drug clips done (table in docs/design/mocap-clips.md), each passes the clipping check on 7 bodies and the shoulder check. Two-person videos now keep both people (names ending in `_pair`). SmokeLounge was replaced the same day (2 Jan, noon) and SmokeChair, SmokeRailing, SmokeNervous added; all four pass the same checks.
+
+## 2 Jan, 2pm QLD: town life done
+All 37 town life videos are motions (38 cuts: the haggling became PairHaggle and PairSealDeal), table "Town life" in docs/design/mocap-clips.md. Each passes the clipping check on 7 bodies and the shoulder check, each preview was looked at; none has run in the game. Whoever merges this runs `tools/mocap/shoulder_check.py <Names> --write` once (branch 2zbqeb), or check_defs there fails for clips missing in assets/shoulders_checked.json.
+To know: PairLoadCart has both people on one floor, raise the Partner by the platform; PairPorters needs a chest about 1.3 m long between them; seated clips need a seat at the height in the table.
+Grok is stopped (sneed, 2 Jan). If a clip must be filmed: Gemini Omni in the browser.
+Left: a copy of videos 218 to 221 on D: (they are in the project files and as grok_batch_smoke4.tar on the Desktop).
+
