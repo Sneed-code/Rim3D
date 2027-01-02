@@ -25,8 +25,8 @@
   "proof": "log:docs/gate/logs/atlas-scenes.txt"
  },
  "compiled": {
-  "digest": "31a4f9f338",
-  "answer": "The whole game built in the trial's copy on the PC on c6b2c648c, 0 errors; 4b0a7f5c6 only brings main's merge commit, the code is the same.",
+  "digest": "b6ede7c79c",
+  "answer": "The whole game built in the trial's copy on the PC: all of it on c6b2c648c, and the one changed test file (menus) and the link again on 17e793f7c, 0 errors.",
   "proof": "log:docs/gate/logs/atlas-compiled.txt"
  },
  "files-there": {
