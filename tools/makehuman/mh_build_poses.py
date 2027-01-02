@@ -95,7 +95,7 @@ def tri_normals(p, t):
 
 def crotch_hidden(garment, bits):
     """Trousers also cut away the skin between the legs (MakeHumanCrotchCoverBit)."""
-    return (bits >> 31) & 1 if any(w in garment for w in ("Pants", "Jeans", "Trousers")) else bits * 0
+    return (bits >> 31) & 1 if any(w in garment for w in ("Pants", "Jeans", "Trousers", "Leggings", "Shorts", "Skirt")) else bits * 0
 
 
 def cover_bits(cover_png, uv):
@@ -222,6 +222,8 @@ def over_legwear(fit, garment, keys, worn):
     points = fit.d["g/" + garment + "/base"].astype(np.float64)
     start = {k: np.zeros_like(points) for k in keys}
     for legs, lifted in worn.items():
+        if max(np.abs(lifted[k]).max(initial=0.0) for k in keys) < 0.001:
+            continue
         cloth = fit.d["g/" + legs + "/base"]
         tree = KDTree(len(cloth))
         for i, c in enumerate(cloth):
@@ -246,8 +248,9 @@ def split(morphs, keys):
     return {k: w / total for k, w in on.items()}
 
 
-def lift(fit, bits, keys, log=print):
-    """Lifts the garments' build keys in `fit` (in place) until the cloth clears the drawn skin in every pose."""
+def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
+    """Lifts the garments' build keys in `fit` (in place) until the cloth clears the drawn skin in every pose. `only`: these of the
+    BODIES; `sweeps` 0: only what still comes through (the finer level, whose garments were lifted already)."""
     faces = fit.d["body/tris"].astype(np.int64)
     corner = np.concatenate([faces, np.stack([faces[:, 0], faces[:, 1], faces[:, 1]], axis=1)])   # middles, and edges
     base = fit.d["body/base"].astype(np.float64)
@@ -284,13 +287,15 @@ def lift(fit, bits, keys, log=print):
         r = np.array(rows)
         face = tris[r[:, 1].astype(int)]
         return r[:, 0].astype(int), face, barycentric(p[face], r[:, 2:5]), r[:, 5] + LEAST
-    bodies = {b: m for b, m in BODIES.items() if split(m, keys)}
+    bodies = {b: m for b, m in BODIES.items() if split(m, keys) and (only is None or b in only)}
     # Only spots some garment lies over with the skin still drawn.
     lying = {}
     for g in fit.meta["garments"]:
         if g in fit.meta["cover"]:       # (hair and the like: nothing is meant to be hidden under it)
             hidden = ((bits >> fit.meta["cover"][g]) & 1) | crotch_hidden(g, bits)
             lying[g] = under(fit, g, skin, dirs, np.tile(hidden == 0, 2))
+        elif g in fit.meta.get("bare", ()):     # cloth that hides no skin ("cover": false) has all of it to clear
+            lying[g] = under(fit, g, skin, dirs, np.tile(crotch_hidden(g, bits) == 0, 2))
     lying = {g: v for g, v in lying.items() if v is not None}
     wanted = np.zeros(len(skin), dtype=bool)
     for v in lying.values():
@@ -326,7 +331,7 @@ def lift(fit, bits, keys, log=print):
             frames[key] = a, back
         lifted = {k: np.zeros_like(fit.d[tag + "/base"], dtype=np.float64) for k in keys}
         below, most = [], LIFT          # the trousers under a coat or a shirt, followed the same way
-        if fit.d[tag + "/base"][:, 2].min() < hips + 0.10 and not legwear(fit, g):
+        if sweeps and fit.d[tag + "/base"][:, 2].min() < hips + 0.10 and not legwear(fit, g):
             most = COAT_LIFT
             for legs in trousers:
                 cloth, legs_tris = fit.d["g/" + legs + "/base"].astype(np.float64), fit.d["g/" + legs + "/tris"].astype(np.int64)
@@ -339,8 +344,8 @@ def lift(fit, bits, keys, log=print):
             for k in keys:
                 fit.d[tag + "/key/" + k] = ((0 if start[k] is None else start[k]) + lifted[k]).astype(np.float32)
         near = Near(fit.d[tag + "/base"].astype(np.float64))
-        for sweep in range(SWEEPS + EXACT):
-            if sweep in (SWEEPS - 1, SWEEPS):       # cloth lies in long curves: what one spot asked for is shared out
+        for sweep in range(sweeps + EXACT):
+            if sweep in (sweeps - 1, sweeps) and sweeps:       # cloth lies in long curves: what one spot asked for is shared out
                 for k in keys:
                     lifted[k] = near.eased(lifted[k], 10 if below else 6)
                     fit.d[tag + "/key/" + k] = ((0 if start[k] is None else start[k]) + lifted[k]).astype(np.float32)
@@ -351,7 +356,7 @@ def lift(fit, bits, keys, log=print):
                     a, back = frames[b, pose]
                     p = np.einsum("nij,nj->ni", a[:, :, :3], fit.shaped(tag, morphs, pose)) + a[:, :, 3]
                     q, n, look = (v[at] for v in moved[b, pose])
-                    if sweep < SWEEPS:
+                    if sweep < sweeps:
                         away = np.einsum("ij,ijk->ik", bary, p[tri]) - q
                         high = (away * n).sum(1)
                         aside = np.linalg.norm(away - n * high[:, None], axis=1)
@@ -366,7 +371,7 @@ def lift(fit, bits, keys, log=print):
                         which, face, place, short = found
                         push = pushed(len(p), face, place, n[which], short)
                     worst = max(worst, float(short.max(initial=0.0)))
-                    if below and sweep < SWEEPS:
+                    if below and sweep < sweeps:
                         for legs, legs_tris, spot, over, place in below:
                             under_p = trouser_pose(legs, b, pose)
                             way = under_p[1][spot]
@@ -380,7 +385,7 @@ def lift(fit, bits, keys, log=print):
                                 push[bigger] = more[bigger]
                     if not push.any():
                         continue
-                    push = near.spread(np.einsum("nij,nj->ni", back, push), 3 if sweep < SWEEPS else WIDE)
+                    push = near.spread(np.einsum("nij,nj->ni", back, push), 3 if sweep < sweeps else WIDE)
                     for k, w in shares.items():
                         new = lifted[k] + push * w
                         size = np.linalg.norm(new, axis=1)

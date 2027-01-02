@@ -31,7 +31,7 @@ SWING_FREE = 0.00005 # ... and metres that are always fine
 HARD = 65.0          # clothes: two faces that meet at more degrees than this meet in a sharp edge
 RIM_CORNER = 50.0    # clothes: a rim that turns more than this at a point has a corner there
 NEAR, FAR = 0.02, 0.05   # clothes this near the skin (metres) move out with it where it became round, from FAR on not at all
-LIFT, LIFT_ROUNDS = 0.006, 3     # skin that stands this far through cloth that hides none is covered by it (Skin.lift)
+LIFT, LIFT_ROUNDS = 0.006, 3     # drawn skin that stands this far through cloth is covered by it (Skin.lift)
 OVER = 0.0006            # ... and this much more, for what is left between the two nets' points
 ROUNDS = 14          # of working out the net: what is left is under a hundredth of a millimetre
 
@@ -517,7 +517,8 @@ class Skin:
         self.world = np.array(body.matrix_world)
         self.unit = float(np.mean(np.abs(body.matrix_world.to_scale()))) * (0.01 if body.dimensions.z > 10 else 1.0)
         self.scale = 0.01 if body.dimensions.z > 10 else 1.0
-        self.made = _finer(mesh, blocks, first, keys, self.unit)[0]
+        self.finer = _finer(mesh, blocks, first, keys, self.unit)
+        self.made = self.finer[0]
         self.first = first
         self.tris = fan(Net(self.made.faces, self.made.sizes, self.made.points))[0]
         flat = (np.concatenate([first, self.made.flat_move(first)]) @ self.world[:3, :3].T + self.world[:3, 3]) * self.scale
@@ -529,6 +530,10 @@ class Skin:
         self.up /= np.maximum(np.linalg.norm(self.up, axis=1, keepdims=True), 1e-14)
         self.tree = BVHTree.FromPolygons(flat.tolist(), self.tris.tolist(), all_triangles=True)
         self.known = {}
+        self.texture = np.zeros((self.made.points, 2))      # one place on the skin's picture for each point
+        if mesh.uv_layers.active:
+            at = self.made.corners(_read(mesh.uv_layers.active.data, "uv", 2).astype(np.float64))
+            self.texture[self.made.faces[::-1]] = at[::-1]
 
     def under(self, points):
         """For these points (metres): the skin's points each goes with and how much."""
@@ -574,13 +579,13 @@ class Skin:
 
     def lift(self, name, cloth, tris, leave=None):
         """How far this cloth (metres) must move for no skin to come through it in this shape: pushed out over what stands through (a
-        nipple, a fold), less and less round about. `leave`: where the skin is let be (points -> bool)."""
+        nipple, a fold), less and less round about. `leave`: the skin's points that are let be (one bool each)."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
         skin, way = self.round(name)
         near = ((skin > cloth.min(0) - 0.01) & (skin < cloth.max(0) + 0.01)).all(1)
         if leave is not None:
-            near &= ~leave(skin)
+            near &= ~leave
         near = np.flatnonzero(near)
         sides = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
         sides = np.concatenate([sides, sides[:, ::-1]])
@@ -614,11 +619,12 @@ class Skin:
         return moved
 
 
-def smooth_body(body, log=print, cloth=False, unit=None, skin=None, leave=None):
+def smooth_body(body, log=print, cloth=False, unit=None, skin=None, leave=None, finer=None):
     """Makes this body (or garment: `cloth`) object finer in place (its mesh must be its own copy). Returns how many points it had and has.
     `unit`: metres in one of its units, where its size doesn't tell (a small garment). `skin`: the Skin it is worn on.
-    `leave`: for cloth that hides no skin (drawn skin may lie anywhere under it): lifted off what comes through, but not where this
-    (points in metres -> bool) says so."""
+    `leave`: then it is also lifted off what skin still comes through, in every shape, but not where this says so (one bool
+    for each point of the rounder skin: hidden under it, or between the legs).
+    `finer`: what _finer made of it already."""
     import bpy
     mesh = body.data
     if unit is None:
@@ -638,7 +644,7 @@ def smooth_body(body, log=print, cloth=False, unit=None, skin=None, leave=None):
         moved = [m if m is None else m + over for m in moved]
         keys = [(first + plain).astype(np.float32)] + [k + (plain if m is None else m / unit).astype(np.float32) for k, m in zip(keys[1:], moved)]
         first = first + plain
-    made, shapes, left, lying = _finer(mesh, blocks, first, keys, unit, cloth)
+    made, shapes, left, lying = finer or _finer(mesh, blocks, first, keys, unit, cloth)
 
     fine = bpy.data.meshes.new(mesh.name + "_fine")
     fine.vertices.add(made.points)

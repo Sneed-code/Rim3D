@@ -152,6 +152,13 @@ class Smooth(unittest.TestCase):
         _, tips = sm.sharp_edges(corner + [v + n for v in corner], size * 2, twice)
         self.assertEqual(int(tips.sum()), 14 + 4)
 
+    def test_skin_between_the_legs_is_hidden_under_everything_worn_on_the_legs(self):
+        import mh_build_poses as poses
+        bits = np.array([1 << 31, 1], np.uint32)
+        for name in ("Leggings", "ShortsDenim", "SkirtPleated", "CargoPants"):
+            self.assertEqual(poses.crotch_hidden(name, bits).tolist(), [1, 0], name)
+        self.assertEqual(poses.crotch_hidden("CropTee", bits).tolist(), [0, 0])
+
 
 if __name__ == "__main__":
     unittest.main()
