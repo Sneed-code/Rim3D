@@ -126,7 +126,8 @@ float lips = 0.0, sheen = 0.0;
     OutSpec = S = lerp(S, 0.5, lips);
   }
 }
-// Fine detail only close up: how much of the texture one pixel spans (0.002 is about 2 m away, 0.005 about 5 m).
+)HLSL")
+TEXT(R"HLSL(// Fine detail only close up: how much of the texture one pixel spans (0.002 is about 2 m away, 0.005 about 5 m).
 float span = max(length(DX), length(DY));
 float shown = span > 0.0 ? 1.0 - smoothstep(0.002, 0.005, span) : 0.0;
 [branch] if (shown < 0.004) return SKIN_LIGHT(Base);
