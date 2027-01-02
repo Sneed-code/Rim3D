@@ -55,10 +55,32 @@ keep, build or load. Saves don't know about the box.
 
 ## The outline
 
-sneed, 2026-12-23: jagged fingertips, toes, feet and shoulders. `tools/makehuman/mh_smooth.py` adds points only where the surface turns
-sharply and puts them on its curve; shapes, weights and texture follow. About 14,000 points become 27,000. It is written as `<body>_Smooth.fbx`,
-becomes the body's second level of detail, and is drawn within 7 m of the camera (`Pawns.SmoothOutlineMetres`). The first level is the
-body as it was. The METAHUMAN MESH body doesn't have one yet.
+sneed, 2026-12-23: jagged fingertips, toes, feet and shoulders; 2027-01-02: corners an inch apart on the breasts and the rest of the body.
+The body's own faces are up to 25 mm wide (10 to 15 on most of the trunk and limbs) and meet at up to 25 to 35 degrees.
+
+`tools/makehuman/mh_smooth.py` adds points between the body's own, on one smooth surface (Catmull and Clark's) that goes through every old
+point. Rules:
+
+- **No old point moves**, so no part of the anatomy is rounded off, covered or reshaped. (The version before, 12-23, eased sharp points inward by
+  up to 5 mm on the plain body, nipples by about 1 mm. That is gone.)
+- One fixed sum for every shape key and the skin weights: sliders, builds, races and faces add up as before. Texture places lie between the old ones.
+- A face is cut once or twice where a flat face would show in ANY of the body's shapes: more than 6 degrees and a gap to the curve of more than
+  0.3 mm (plain body, breast sizes) or 0.6 mm (builds, races). Shapes of the face don't decide.
+- Folds too tight for a curve, and places where the surface would ripple (rings close together by nails and toes), are laid back flat.
+
+About 14,000 points become 55,000 (women) and 71,000 (men; the orc and the giant ask for most). Written as `<body>_Smooth.fbx`, also for the
+METAHUMAN MESH bodies, it is the body's second level of detail, drawn within 5 m of the camera (`Pawns.SmoothOutlineMetres`; 7 m before, the
+mesh was lighter). The first level is the body as it was. Clothes are not made finer.
+
+Measured 2027-01-02 on MakeHuman's plain body (the finished anatomy mesh is only on the PC), gap between flat faces and the curve, the worst
+1 %, in mm: old body / version of 12-23 / now.
+
+| | Women | Women, big breasts | Men | Male orc |
+|---|---|---|---|---|
+| Breast | 1.15 / 1.02 / 0.16 | 2.63 / 1.50 / 0.26 | 0.67 / 0.76 / 0.10 | 1.91 / 2.33 / 0.33 |
+| Trunk | 1.25 / 1.03 / 0.18 | 1.68 / 1.17 / 0.21 | 1.21 / 0.99 / 0.16 | 3.28 / 2.59 / 0.38 |
+| Legs | 1.43 / 1.32 / 0.19 | the same | 1.71 / 1.42 / 0.16 | 6.20 / 4.81 / 0.55 |
+| Arms | 0.93 / 0.76 / 0.18 | the same | 1.02 / 0.87 / 0.16 | 2.64 / 2.10 / 0.31 |
 
 ## Clothes
 

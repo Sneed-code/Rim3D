@@ -2376,6 +2376,7 @@ namespace
 		{
 			return 1;
 		}
+		MhAddSmoothOutline(Mesh, Files.Fbx);
 		int32 Matched = 0;
 		for (FSkeletalMaterial& Material : Mesh->GetMaterials())
 		{

@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "makehuman"))
 import mh_build_keys  # noqa: E402
 import mh_muscle_map  # noqa: E402
 import mh_muscles  # noqa: E402
-import mh_smooth  # noqa: E402
 import suit_builds  # noqa: E402
 
 BUILDS = ["Obese", "FatBelly", "FatHips", "FatUpper", "Massive", "MuscleTorso", "MuscleArms", "MuscleLegs", "Petite", "BigBoned"]
@@ -92,14 +91,6 @@ class Builds(unittest.TestCase):
         out, mask, _ = mh_muscle_map.make_map(g[t], p[t], p[t], np.zeros(t.shape), None, 64)
         self.assertTrue(mask.mean() > 0.95)
         self.assertTrue(np.allclose(out, [0.5, 0.5, 1.0]))
-
-    def test_a_rounder_edge_lies_on_the_curve(self):
-        a = np.radians(30)
-        p = np.array([[1.0, 0, 0], [np.cos(a), np.sin(a), 0]])
-        mid = mh_smooth.curved_middles(p, p.copy(), np.array([[0, 1]]))[0]
-        self.assertAlmostEqual(float(np.linalg.norm(mid)), 1.0, delta=0.002)     # on the circle, not on the chord
-        flat = mh_smooth.curved_middles(p, np.tile([0.0, 0, 1], (2, 1)), np.array([[0, 1]]))[0]
-        self.assertTrue(np.allclose(flat, p.mean(0)))
 
 
 class RaceWear(unittest.TestCase):
