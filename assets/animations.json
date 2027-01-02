@@ -2734,6 +2734,20 @@
       "loop": true,
       "comment": "Video mocap (grok_221_nervous_smoke, 6.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeNervous/SmokeNervous.fbx"
+    },
+    {
+      "name": "ScrubWashing",
+      "fbx": "game/Saved/Mocap/ScrubWashing/ScrubWashing.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_171_scrub_washing, 5.1 s, 2.57-7.67 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ScrubWashing/ScrubWashing.fbx"
+    },
+    {
+      "name": "PlayFlute",
+      "fbx": "game/Saved/Mocap/PlayFlute/PlayFlute.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_172_flute, 5.3 s, 0.1-5.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlayFlute/PlayFlute.fbx"
     }
   ],
   "sets": [
