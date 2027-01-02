@@ -239,7 +239,7 @@
       "JuggleBall": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownJuggleBall/SM_Tool_TownJuggleBall.SM_Tool_TownJuggleBall"}, "hold": "grip", "thickCm": 3.3, "lies": {"up": "y", "cm": 3.3}, "round": true},
       "Flute": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownFlute/SM_Tool_TownFlute.SM_Tool_TownFlute"}, "hold": "flute", "thickCm": 1.0, "lies": {"up": "y", "cm": 1.2}},
       "HandBell": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownHandBell/SM_Tool_TownHandBell.SM_Tool_TownHandBell"}, "hold": "grip", "thickCm": 1.0, "lies": {"up": "y", "cm": 7.8}, "tipM": 0.17},
-      "Scroll": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownScroll/SM_Tool_TownScroll.SM_Tool_TownScroll"}, "hold": "sheet", "thickCm": 1.0, "lies": {"up": "y", "cm": 1.5}},
+      "Scroll": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownScroll/SM_Tool_TownScroll.SM_Tool_TownScroll"}, "hold": "sheet", "thickCm": 1.0, "lies": {"up": "y", "cm": 1.5}, "wideCm": 36},
       "Apple": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownApple/SM_Tool_TownApple.SM_Tool_TownApple"}, "hold": "grip", "thickCm": 3.2, "lies": {"up": "z", "cm": 3.5}, "round": true},
       "Posy": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownPosy/SM_Tool_TownPosy.SM_Tool_TownPosy"}, "hold": "grip", "thickCm": 1.0, "lies": {"up": "y", "cm": 9.3}, "tipM": 0.2},
       "Spear": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownSpear/SM_Tool_TownSpear.SM_Tool_TownSpear"}, "hold": "staff", "thickCm": 1.0, "lies": {"up": "z", "cm": 2.4}, "big": true, "tipM": 1.05, "tailM": 1.05},
@@ -259,7 +259,7 @@
       "Rag": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownRag/SM_Tool_TownRag.SM_Tool_TownRag"}, "hold": "grip", "thickCm": 1.0, "lies": {"up": "z", "cm": 2.6}},
       "Bowl": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownBowl/SM_Tool_TownBowl.SM_Tool_TownBowl"}, "hold": "palm", "thickCm": 1, "lies": {"up": "z", "cm": 0.2}},
       "Coin": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownCoin/SM_Tool_TownCoin.SM_Tool_TownCoin"}, "hold": "grip", "thickCm": 1.0, "lies": {"up": "z", "cm": 0.2}},
-      "Chest": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownChest/SM_Tool_TownChest.SM_Tool_TownChest"}, "hold": "between", "thickCm": 1.0, "lies": {"up": "z", "cm": 25.0}, "big": true},
+      "Chest": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownChest/SM_Tool_TownChest.SM_Tool_TownChest"}, "hold": "between", "thickCm": 1.0, "lies": {"up": "z", "cm": 25.0}, "big": true, "shared": true},
       "Tankard": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownTankard/SM_Tool_TownTankard.SM_Tool_TownTankard"}, "hold": "grip", "thickCm": 1.0, "lies": {"up": "x", "cm": 1.7}},
       "SoupLadle": {"visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Tool_TownSoupLadle/SM_Tool_TownSoupLadle.SM_Tool_TownSoupLadle"}, "hold": "grip", "thickCm": 1.0, "lies": {"up": "y", "cm": 6.7}, "tipM": 0.35}},
     "toolkitTools": {

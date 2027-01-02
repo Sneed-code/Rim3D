@@ -53,6 +53,8 @@ struct COLONY_API Kind {
     double lies = 1.0;    // cm from its origin down to the ground then
     double tip = 0.0;     // cm from its origin to its far ends along x, ahead and behind: a long thing topples over its end
     double tail = 0.0;
+    bool shared = false;  // two carry it: it hangs between the hands of both, across the line from one to the other
+    double wide = 0.0;    // cm between the two palms that hold a sheet by its handles: it is as wide as this body holds it
 };
 COLONY_API std::vector<Kind> readKinds(const DefDatabase& defs);
 
@@ -139,6 +141,7 @@ private:
     };
     const Item* has(const std::string& thing) const;
     Placed held(const Item& item, const Ask& ask) const;
+    double size(const Item& item, const Ask& ask) const;
     Placed belt(const Item& item, const Ask& ask) const;
     static void letGo(const Item& item, const Ask& ask, bool placed);
     static void start(Item& item, const Placed& from, double seconds, const Ask& ask);
@@ -147,6 +150,8 @@ private:
 
     std::vector<Item> items_;
     std::vector<Shown> shown_;
+    V3 palms_;            // between this body's two hands, as last drawn: a partner who carries the same thing asks for it
+    bool drawn_ = false;
     int nextId_ = 1;
     uint32_t serial_ = 0;
     int rounds_ = 0;

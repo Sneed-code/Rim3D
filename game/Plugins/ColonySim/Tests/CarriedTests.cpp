@@ -273,3 +273,63 @@ TEST_CASE("carried: three balls fly in an arc, and all three fall when the juggl
     CHECK(w.lying.size() == 3);
     for (const Loose& l : w.lying) CHECK(l.still());
 }
+
+TEST_CASE("carried: what two lift hangs level between the hands of both, across the way from one to the other, and is set down there") {
+    const std::vector<Span> spans{carriedSpan("Chest", By::Both, 0.5f, 2.0f, Source::Ground, End::Ground)};
+    CarriedWatch a;
+    CarriedWatch b;
+    const auto kind = std::find_if(carriedKinds().begin(), carriedKinds().end(), [](const Kind& k) { return k.name == "Chest"; });
+    CARRIED_REQUIRE(kind != carriedKinds().end());
+    CHECK(kind->shared);
+    Placed stood;
+    stood.at = V3{67.0, 0.0, kind->lies};
+    stood.x = V3{0.0, 1.0, 0.0};
+    a.lying.emplace_back(*kind, stood, V3{}, true);
+    a.lying.back().rest();
+    for (int i = 0; i < 90; ++i) {
+        const float t = static_cast<float>(i) / 30.0f;
+        const double lift = t < 0.5f || t > 1.9f ? -90.0 : -90.0 + 60.0 * std::min(1.0, std::min(t - 0.5, 1.9 - t) * 2.0);
+        Carrier::Ask other = carriedAsk(nullptr, t, 3.0f, 1);
+        other.body = carriedBody(0.0, lift);
+        for (V3* p : {&other.body.right.wrist, &other.body.right.index1, &other.body.right.middle1, &other.body.right.pinky1, &other.body.left.wrist, &other.body.left.index1,
+                      &other.body.left.middle1, &other.body.left.pinky1}) {
+            p->x = 134.0 - p->x;  // face to face, 1.34 m off
+        }
+        b.step(other);
+        Carrier::Ask ask = carriedAsk(&spans, t, 3.0f, 1);
+        ask.body = carriedBody(0.0, lift);
+        ask.partner = &b.carrier;
+        a.step(ask);
+        if (t > 1.0f && t < 1.9f) {
+            CARRIED_REQUIRE(a.carrier.shown().size() == 1);
+            const Placed& at = a.carrier.shown()[0].at;
+            CHECK(std::fabs(at.at.x - 67.0) < 1.0);
+            CHECK(std::fabs(at.at.y) < 2.5);
+            CHECK(at.x.y > 0.99);  // never turned round
+            CHECK(at.z.z > 0.99);
+        }
+    }
+    CHECK(a.furthest < 12.0);
+    CHECK(a.fell == 1);
+    CARRIED_REQUIRE(a.lying.size() == 1);
+    CHECK(std::fabs(a.lying[0].at().at.z - kind->lies) < 0.5);
+    CHECK(carriedGap(a.lying[0].at().at, stood.at) < 5.0);
+}
+
+TEST_CASE("carried: a scroll is as wide as the one who reads it holds it") {
+    const std::vector<Span> spans{carriedSpan("Scroll", By::Both, 0.0f, 0.0f, Source::Belt, End::Belt)};
+    double scales[2] = {0.0, 0.0};
+    for (const int wide : {0, 1}) {
+        CarriedWatch w;
+        for (int i = 0; i < 60; ++i) {
+            Carrier::Ask ask = carriedAsk(&spans, static_cast<float>(i) / 30.0f, 4.0f, 1);
+            for (V3* p : {&ask.body.right.wrist, &ask.body.right.index1, &ask.body.right.pinky1}) p->y += 4.0 + 10.0 * wide;
+            w.step(ask);
+        }
+        CARRIED_REQUIRE(w.carrier.shown().size() == 1);
+        scales[wide] = w.carrier.shown()[0].scale;
+    }
+    CHECK(scales[0] > 0.84);
+    CHECK(scales[1] > scales[0] + 0.15);
+    CHECK(scales[1] < 1.41);
+}

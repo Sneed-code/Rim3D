@@ -213,6 +213,31 @@ TEST_CASE("town life: everything the filmed chores name is there, and two who do
     CHECK(std::any_of(rules.chores.begin(), rules.chores.end(), [](const TownChore& c) { return (c.when & kChoreStartled) != 0; }));
 }
 
+TEST_CASE("town life: what is served over has room for one on both its long sides") {
+    int seen = 0, blocked = 0;
+    for (const char* style : {"ClanGentle", "Ropewalk"}) {
+        uint32_t id = 0;
+        auto sim = lifeTown(style, style, id);
+        TOWNLIFE_REQUIRE(sim != nullptr);
+        for (const auto [e, thing, owned, print] : sim->things().registry().view<const Thing, const TownOwned, const Footprint>().each()) {
+            if (owned.town != id || !sim->defs().get(thing.def).flag("building.counter")) continue;
+            ++seen;
+            const CellRect r = print.rect();
+            const bool along = r.sizeX >= r.sizeY;
+            for (int side = 0; side < 2; ++side) {
+                bool free = true;
+                for (int i = 0; i < (along ? r.sizeX : r.sizeY); ++i) {
+                    const CellPos c = along ? CellPos{r.minX + i, side == 0 ? r.minY - 1 : r.minY + r.sizeY, r.level} : CellPos{side == 0 ? r.minX - 1 : r.minX + r.sizeX, r.minY + i, r.level};
+                    free = free && sim->map().buildingAt(c) == kNoEntity;
+                }
+                blocked += free ? 0 : 1;
+            }
+        }
+    }
+    CHECK(seen >= 2);
+    CHECK(blocked == 0);
+}
+
 TEST_CASE("town life: two begin together, face to face, and a shot ends every chore among the clans") { lifeTwoBegin("ClanGentle"); }
 TEST_CASE("town life: two begin together, face to face, and a shot ends every chore in an industrial town") { lifeTwoBegin("Ropewalk"); }
 

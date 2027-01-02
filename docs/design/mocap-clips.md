@@ -237,7 +237,7 @@ kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in
 poses the game has (side by side, spooning, embracing).
 
 ## Smoking and drugs (1 Jan 2027, filmed with Grok)
-Right hand holds the thing. Seats 45 cm. Ready only when also in `assets/animations.json`.
+Right hand holds the thing. Seats 45 cm. Ready only when also in `assets/animations.json`. All are played in the towns (`Rules/TownLife.json`, motions `Town*` and `PairTown*`).
 
 | Clip | What it shows | Video |
 |---|---|---|

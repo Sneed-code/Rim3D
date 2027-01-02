@@ -78,6 +78,7 @@ if __name__ == "__main__":
         rows, closer = found(motion)
         given = [t for t in motion.get("touches", []) if t.get("given")]  # a thing that goes from hand to hand: theirs meet then, whatever the film had
         rows = given + [r for r in rows if not any(r["by"] == t["by"] and r["hand"] == t["hand"] and r["from"] < t["to"] and r["to"] > t["from"] for t in given)]
+        closer = closer if len(rows) > len(given) else 0.0  # all given: the distance is, too, and the arm reaches the rest
         lines[i] = line_with(line, rows, closer)
         print(motion["defName"], "closer", closer, *(f"{r['by']} {r['hand']} on {r['side']} {r['on']} {r['from']}-{r['to']}" for r in rows), sep="\n  ")
     new = "\n".join(lines)

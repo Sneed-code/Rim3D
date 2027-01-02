@@ -25,6 +25,10 @@ constexpr double kCarriedOver = 0.65;   // a load from the hands onto the head o
 constexpr double kCarriedGap = 0.60;        // a big thing waits this long in the hands for the motion that carries it on
 constexpr double kCarriedNear = 160.0;      // cm: what lies this near is what is picked up
 constexpr double kCarriedFastest = 450.0;   // cm/s, as thrown out of a hand
+constexpr double kCarriedUnder = 10.0;      // what two carry is held under its sides: its middle is this far above their palms
+
+// The middle of the palm.
+V3 carriedPalm(const holds::Hand& h) { return mul(add(h.wrist, mul(add(h.index1, h.pinky1), 0.5)), 0.5); }
 
 double carriedSmooth(double t) {
     const double s = std::clamp(t, 0.0, 1.0);
@@ -95,6 +99,8 @@ std::vector<Kind> readKinds(const DefDatabase& defs) {
         k.lies = rules->number((at + "lies.cm").c_str(), 1.0);
         k.tip = rules->number((at + "tipM").c_str(), 0.0) * 100.0;
         k.tail = rules->number((at + "tailM").c_str(), 0.0) * 100.0;
+        k.shared = rules->flag((at + "shared").c_str());
+        k.wide = rules->number((at + "wideCm").c_str(), 0.0);
         out.push_back(std::move(k));
     }
     return out;
@@ -166,7 +172,27 @@ bool Carrier::holds(bool right) const {
     });
 }
 
-Placed Carrier::held(const Item& item, const Ask& ask) const { return holds::bear(item.kind.hold, ask.body, item.by != By::Left, item.kind.thick); }
+Placed Carrier::held(const Item& item, const Ask& ask) const {
+    Placed out = holds::bear(item.kind.hold, ask.body, item.by != By::Left, item.kind.thick);
+    if (item.kind.shared && ask.partner != nullptr && ask.partner->drawn_) {
+        const V3 line = sub(ask.partner->palms_, palms_);
+        const V3 across = cross(out.z, line);
+        const double far = length(across);
+        if (far > 1.0) {
+            const V3 x = mul(across, 1.0 / far);
+            out.x = dot(x, item.at.x) < 0.0 ? mul(x, -1.0) : x;  // as it stood, never turned round
+            out.at = add(mul(add(palms_, ask.partner->palms_), 0.5), mul(out.z, kCarriedUnder));
+        }
+    }
+    return out;
+}
+
+double Carrier::size(const Item& item, const Ask& ask) const {
+    if (item.kind.wide <= 0.0) {
+        return 1.0;
+    }
+    return std::clamp(length(sub(carriedPalm(ask.body.right), carriedPalm(ask.body.left))) / item.kind.wide, 0.85, 1.4);
+}
 
 // At the belt or in the pocket behind it: small, upright, half under the clothes.
 Placed Carrier::belt(const Item& item, const Ask& ask) const {
@@ -281,6 +307,8 @@ void Carrier::come(const Span& span, const Kind& kind, int index, int ball, cons
 
 void Carrier::step(const std::vector<Kind>& kinds, const Ask& ask) {
     const double dt = std::max(0.0, ask.dt);
+    palms_ = mul(add(carriedPalm(ask.body.right), carriedPalm(ask.body.left)), 0.5);
+    drawn_ = true;
     if (ask.spans != nullptr) {
         if (ask.serial != serial_) {
             serial_ = ask.serial;
@@ -391,7 +419,7 @@ void Carrier::step(const std::vector<Kind>& kinds, const Ask& ask) {
             from.z = carriedWorld(f, i.offset.z);
             to = carriedMix(from, to, t);
         }
-        i.scale = i.scaleFrom + ((leaves ? (i.going ? 0.3 : 0.55) : 1.0) - i.scaleFrom) * t;
+        i.scale = i.scaleFrom + ((leaves ? (i.going ? 0.3 : 0.55) : size(i, ask)) - i.scaleFrom) * t;
         if (dt > 1e-4) {
             i.speed = add(mul(i.speed, 0.4), mul(sub(to.at, i.at.at), 0.6 / dt));
         }
