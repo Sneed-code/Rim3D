@@ -221,7 +221,8 @@ private:
             const TownRoomJson& names = townRoomAt(places, place);
             if (names.is_array() && std::find(names.begin(), names.end(), TownRoomJson(name)) != names.end()) return place;
         }
-        return "Wall";
+        const Def* def = defs_.find("Things", name);
+        return def != nullptr && def->flag("building.counter") ? "Middle" : "Wall";  // served over: room on both its sides
     }
     CellRect footprint(const std::string& name, int x, int y, int rot) const {
         const Def* def = defs_.find("Things", name);
@@ -337,13 +338,24 @@ private:
             }
         }
         if (!best(name, tries)) return false;
-        hearts_.push_back(rects_.back());
+        if (const Def* def = defs_.find("Things", name); def == nullptr || !def->flag("building.counter")) hearts_.push_back(rects_.back());
         return true;
     }
 
     // At a table or a fire, looking at it.
     bool seat(const std::string& name) {
         std::vector<Try> tries;
+        // A loom or a potter's wheel without its stool comes first: before its front, looking at it.
+        for (size_t i = 0; i < out_.size(); ++i) {
+            const Def* def = defs_.find("Things", out_[i].thing);
+            if (def == nullptr || out_[i].cell.level != storey_ || !def->flag("building.workSeat")) continue;
+            const int rot = static_cast<int>(out_[i].rot);
+            const CellRect r = footprint(out_[i].thing, out_[i].cell.x - x0_, out_[i].cell.y - y0_, rot);
+            const int fx = -kTownRoomBackX[rot], fy = -kTownRoomBackY[rot];
+            const int x = fx != 0 ? (fx > 0 ? r.minX + r.sizeX : r.minX - 1) : r.minX + (r.sizeX - 1) / 2;
+            const int y = fy != 0 ? (fy > 0 ? r.minY + r.sizeY : r.minY - 1) : r.minY + (r.sizeY - 1) / 2;
+            if (at(x, y) == Cell::Free && put(name, x, y, (rot + 2) % 4)) return true;
+        }
         for (size_t i = 0; i < hearts_.size(); ++i) {
             const CellRect r = hearts_[i];
             for (int y = r.minY - 1; y <= r.minY + r.sizeY; ++y) {

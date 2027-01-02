@@ -21,6 +21,7 @@ constexpr double kCarriedGravity = 981.0;   // cm/s2
 constexpr double kCarriedOut = 0.28;        // seconds from the belt into the hand, and back (ours)
 constexpr double kCarriedPile = 0.12;       // out of a pile or into it
 constexpr double kCarriedHand = 0.20;       // from hand to hand, or from hand to head
+constexpr double kCarriedOver = 0.65;   // a load from the hands onto the head or the shoulders, and back
 constexpr double kCarriedGap = 0.60;        // a big thing waits this long in the hands for the motion that carries it on
 constexpr double kCarriedNear = 160.0;      // cm: what lies this near is what is picked up
 constexpr double kCarriedFastest = 450.0;   // cm/s, as thrown out of a hand
@@ -237,6 +238,9 @@ void Carrier::come(const Span& span, const Kind& kind, int index, int ball, cons
     Item item;
     item.id = nextId_++;
     item.kind = kind;
+    if (span.hold != Hold::None) {
+        item.kind.hold = span.hold;
+    }
     item.by = span.by;
     item.span = index;
     item.end = span.end;
@@ -300,6 +304,7 @@ void Carrier::step(const std::vector<Kind>& kinds, const Ask& ask) {
         if (ask.time < span.from || ask.time > end || kind == kinds.end()) {
             continue;
         }
+        const Hold hold = span.hold != Hold::None ? span.hold : kind->hold;
         const int balls = span.throws.empty() ? 1 : 3;
         for (int b = 0; b < balls; ++b) {
             const int ball = balls > 1 ? b : -1;
@@ -309,11 +314,13 @@ void Carrier::step(const std::vector<Kind>& kinds, const Ask& ask) {
                 continue;
             }
             mine->claimed = true;
-            if (mine->going || mine->by != span.by || mine->kind.hold != kind->hold) {
+            if (mine->going || mine->by != span.by || mine->kind.hold != hold) {
                 mine->going = false;
                 mine->by = span.by;
+                const bool over = mine->kind.hold != hold && kind->big;  // up onto the head or down off the shoulders
                 mine->kind = *kind;
-                start(*mine, mine->at, kCarriedHand, ask);
+                mine->kind.hold = hold;
+                start(*mine, mine->at, over ? kCarriedOver : kCarriedHand, ask);
             }
             mine->span = static_cast<int>(s);
             mine->end = span.end;

@@ -1,0 +1,1105 @@
+{
+ "note": "What town life needs in hand and about the streets, written by tools/townlife/pack.py",
+ "prep": {
+  "TP_BarCounter": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_BegMat": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_Bench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_Brazier": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_Chest": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_DoughTable": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_HandMill": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_LampPost": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_Loom": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_ScaleTable": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_ShearBench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_SoupStand": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_Steps": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_WashLine": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "TP_WashLineShirts": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownApple": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownBowl": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownChest": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownCoin": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownCrate": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownFlute": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownHandBell": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownHeadBasket": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownJug": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownJuggleBall": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownKnife": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownLampPole": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownLantern": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownLoaf": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownPail": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownPaintBrush": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownPaper": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownPosy": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownPurse": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownRag": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownScroll": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownShears": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownSoupLadle": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownSpear": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownTankard": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownTray": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownWashCloth": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownWetCloth": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TownYoke": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "TL_Textures",
+   "lamps": false,
+   "tinted": true
+  }
+ },
+ "buildings": [
+  {
+   "def": "TP_BarCounter",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_BarCounter",
+    "fbx": "assets/raw/codex/TP_BarCounter/TP_BarCounter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_BegMat",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_BegMat",
+    "fbx": "assets/raw/codex/TP_BegMat/TP_BegMat_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_Bench",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_Bench",
+    "fbx": "assets/raw/codex/TP_Bench/TP_Bench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_Brazier",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_Brazier",
+    "fbx": "assets/raw/codex/TP_Brazier/TP_Brazier_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_Chest",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_Chest",
+    "fbx": "assets/raw/codex/TP_Chest/TP_Chest_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_DoughTable",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_DoughTable",
+    "fbx": "assets/raw/codex/TP_DoughTable/TP_DoughTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_HandMill",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_HandMill",
+    "fbx": "assets/raw/codex/TP_HandMill/TP_HandMill_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_LampPost",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_LampPost",
+    "fbx": "assets/raw/codex/TP_LampPost/TP_LampPost_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_Loom",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_Loom",
+    "fbx": "assets/raw/codex/TP_Loom/TP_Loom_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_ScaleTable",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_ScaleTable",
+    "fbx": "assets/raw/codex/TP_ScaleTable/TP_ScaleTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_ShearBench",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_ShearBench",
+    "fbx": "assets/raw/codex/TP_ShearBench/TP_ShearBench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_SoupStand",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_SoupStand",
+    "fbx": "assets/raw/codex/TP_SoupStand/TP_SoupStand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_Steps",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_Steps",
+    "fbx": "assets/raw/codex/TP_Steps/TP_Steps_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_WashLine",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_WashLine",
+    "fbx": "assets/raw/codex/TP_WashLine/TP_WashLine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "TP_WashLineShirts",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "TP_WashLineShirts",
+    "fbx": "assets/raw/codex/TP_WashLineShirts/TP_WashLineShirts_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownApple",
+    "fbx": "assets/raw/codex/Tool_TownApple/Tool_TownApple_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownBowl",
+    "fbx": "assets/raw/codex/Tool_TownBowl/Tool_TownBowl_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownChest",
+    "fbx": "assets/raw/codex/Tool_TownChest/Tool_TownChest_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownCoin",
+    "fbx": "assets/raw/codex/Tool_TownCoin/Tool_TownCoin_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownCrate",
+    "fbx": "assets/raw/codex/Tool_TownCrate/Tool_TownCrate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownFlute",
+    "fbx": "assets/raw/codex/Tool_TownFlute/Tool_TownFlute_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownHandBell",
+    "fbx": "assets/raw/codex/Tool_TownHandBell/Tool_TownHandBell_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownHeadBasket",
+    "fbx": "assets/raw/codex/Tool_TownHeadBasket/Tool_TownHeadBasket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownJug",
+    "fbx": "assets/raw/codex/Tool_TownJug/Tool_TownJug_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownJuggleBall",
+    "fbx": "assets/raw/codex/Tool_TownJuggleBall/Tool_TownJuggleBall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownKnife",
+    "fbx": "assets/raw/codex/Tool_TownKnife/Tool_TownKnife_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownLampPole",
+    "fbx": "assets/raw/codex/Tool_TownLampPole/Tool_TownLampPole_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownLantern",
+    "fbx": "assets/raw/codex/Tool_TownLantern/Tool_TownLantern_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownLoaf",
+    "fbx": "assets/raw/codex/Tool_TownLoaf/Tool_TownLoaf_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownPail",
+    "fbx": "assets/raw/codex/Tool_TownPail/Tool_TownPail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownPaintBrush",
+    "fbx": "assets/raw/codex/Tool_TownPaintBrush/Tool_TownPaintBrush_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownPaper",
+    "fbx": "assets/raw/codex/Tool_TownPaper/Tool_TownPaper_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownPosy",
+    "fbx": "assets/raw/codex/Tool_TownPosy/Tool_TownPosy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownPurse",
+    "fbx": "assets/raw/codex/Tool_TownPurse/Tool_TownPurse_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownRag",
+    "fbx": "assets/raw/codex/Tool_TownRag/Tool_TownRag_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownScroll",
+    "fbx": "assets/raw/codex/Tool_TownScroll/Tool_TownScroll_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownShears",
+    "fbx": "assets/raw/codex/Tool_TownShears/Tool_TownShears_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownSoupLadle",
+    "fbx": "assets/raw/codex/Tool_TownSoupLadle/Tool_TownSoupLadle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownSpear",
+    "fbx": "assets/raw/codex/Tool_TownSpear/Tool_TownSpear_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownTankard",
+    "fbx": "assets/raw/codex/Tool_TownTankard/Tool_TownTankard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownTray",
+    "fbx": "assets/raw/codex/Tool_TownTray/Tool_TownTray_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownWashCloth",
+    "fbx": "assets/raw/codex/Tool_TownWashCloth/Tool_TownWashCloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownWetCloth",
+    "fbx": "assets/raw/codex/Tool_TownWetCloth/Tool_TownWetCloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, from our own finished pieces (Codex Astra 6.3) and tools/townlife/props.py; textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TownYoke",
+    "fbx": "assets/raw/codex/Tool_TownYoke/Tool_TownYoke_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/TownLife/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  }
+ ]
+}

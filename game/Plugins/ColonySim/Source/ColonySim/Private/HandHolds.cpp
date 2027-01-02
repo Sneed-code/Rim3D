@@ -77,6 +77,7 @@ Hold holdFrom(const std::string& name) {
     if (name == "tray") return Hold::Tray;
     if (name == "grip") return Hold::Fist;
     if (name == "hang") return Hold::Hang;
+    if (name == "flute") return Hold::Flute;
     if (name == "palm") return Hold::Palm;
     if (name == "staff") return Hold::Staff;
     if (name == "between") return Hold::Between;
@@ -188,7 +189,8 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
         case Hold::Between:
         case Hold::Sheet:
         case Hold::Head:
-        case Hold::Shoulders: {
+        case Hold::Shoulders:
+        case Hold::Flute: {
             Bearer one;
             (hand.right ? one.right : one.left) = hand;
             one.ahead = ahead;
@@ -254,6 +256,15 @@ Placed bear(Hold hold, const Bearer& body, bool right, double thick) {
             out.at = mid;
             out.x = holdFlat(apart, up, cross(up, ahead));
             out.z = holdSquare(holdUnit(add(up, mul(ahead, 0.35)), up), out.x, up);
+            break;
+        }
+        case Hold::Flute: {
+            // Across, from the mouth to the other hand: the left one is at the lips, the right one further out.
+            const V3 tips = mul(add(body.left.index2, body.left.middle2), 0.5);
+            const V3 far = mul(add(body.right.index2, body.right.middle2), 0.5);
+            out.at = tips;
+            out.x = holdUnit(sub(far, tips), ahead);
+            out.z = holdSquare(up, out.x, up);
             break;
         }
         case Hold::Head:

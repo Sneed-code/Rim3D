@@ -179,6 +179,14 @@ void townGenPurposes(const DefDatabase& defs, TownGenJson& j) {
         j["program"].push_back(std::move(item));
     }
     j["purposes"] = std::move(out);
+    // What its people do in the open needs (TownPurposes `life`), whatever people they are.
+    if (const TownGenJson& life = townGenAt(townGenAt(root, "life"), level.c_str()); life.is_array()) {
+        if (!j["things"].is_array()) j["things"] = TownGenJson::array();
+        for (TownGenJson t : life) {
+            townGenWords(t, words);
+            j["things"].push_back(std::move(t));
+        }
+    }
 }
 
 // A style with everything its level brings.

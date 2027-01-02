@@ -3339,6 +3339,104 @@
           -2.108
         ]
       }
+    },
+    {
+      "name": "PairBarkeeperB",
+      "fbx": "game/Saved/Mocap/PairBarkeeperB/PairBarkeeperB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairBarkeeper, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairBarkeeperPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairBarkeeperB/PairBarkeeperB.fbx"
+    },
+    {
+      "name": "PairBegCoinB",
+      "fbx": "game/Saved/Mocap/PairBegCoinB/PairBegCoinB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairBegCoin, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairBegCoinPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairBegCoinB/PairBegCoinB.fbx"
+    },
+    {
+      "name": "PairBlessingB",
+      "fbx": "game/Saved/Mocap/PairBlessingB/PairBlessingB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairBlessing, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairBlessingPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairBlessingB/PairBlessingB.fbx"
+    },
+    {
+      "name": "PairGateGuardB",
+      "fbx": "game/Saved/Mocap/PairGateGuardB/PairGateGuardB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairGateGuard, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairGateGuardPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairGateGuardB/PairGateGuardB.fbx"
+    },
+    {
+      "name": "PairGiveBreadB",
+      "fbx": "game/Saved/Mocap/PairGiveBreadB/PairGiveBreadB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairGiveBread, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairGiveBreadPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairGiveBreadB/PairGiveBreadB.fbx"
+    },
+    {
+      "name": "PairHaggleB",
+      "fbx": "game/Saved/Mocap/PairHaggleB/PairHaggleB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairHaggle, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairHagglePartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairHaggleB/PairHaggleB.fbx"
+    },
+    {
+      "name": "PairLoadCartB",
+      "fbx": "game/Saved/Mocap/PairLoadCartB/PairLoadCartB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairLoadCart, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairLoadCartPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairLoadCartB/PairLoadCartB.fbx"
+    },
+    {
+      "name": "PairPickpocketB",
+      "fbx": "game/Saved/Mocap/PairPickpocketB/PairPickpocketB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairPickpocket, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairPickpocketPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairPickpocketB/PairPickpocketB.fbx"
+    },
+    {
+      "name": "PairPortersB",
+      "fbx": "game/Saved/Mocap/PairPortersB/PairPortersB.fbx",
+      "loop": false,
+      "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPortersPartner 0.0-3.4 s, PairPortersPartner 3.4-0.0 s backwards.",
+      "source": "project files Mocap/clean/PairPortersB/PairPortersB.fbx"
+    },
+    {
+      "name": "PairSealDealB",
+      "fbx": "game/Saved/Mocap/PairSealDealB/PairSealDealB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairSealDeal, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairSealDealPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairSealDealB/PairSealDealB.fbx"
+    },
+    {
+      "name": "PairServePotB",
+      "fbx": "game/Saved/Mocap/PairServePotB/PairServePotB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairServePot, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairServePotPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairServePotB/PairServePotB.fbx"
+    },
+    {
+      "name": "PickUpLoad",
+      "fbx": "game/Saved/Mocap/PickUpLoad/PickUpLoad.fbx",
+      "loop": false,
+      "comment": "Bends to a basket or box on the ground and comes up with it in both hands. Cut by tools/mocap/game_prep.py from PickUpBasket 0.4-1.3 s.",
+      "source": "project files Mocap/clean/PickUpLoad/PickUpLoad.fbx"
+    },
+    {
+      "name": "PutDownLoad",
+      "fbx": "game/Saved/Mocap/PutDownLoad/PutDownLoad.fbx",
+      "loop": false,
+      "comment": "Sets a basket or box down on the ground and straightens up (the picking up, backwards). Cut by tools/mocap/game_prep.py from PickUpBasket 1.3-0.4 s backwards.",
+      "source": "project files Mocap/clean/PutDownLoad/PutDownLoad.fbx"
+    },
+    {
+      "name": "PairPortersA",
+      "fbx": "game/Saved/Mocap/PairPortersA/PairPortersA.fbx",
+      "loop": false,
+      "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPorters 0.0-3.4 s, PairPorters 3.4-0.0 s backwards.",
+      "source": "project files Mocap/clean/PairPortersA/PairPortersA.fbx"
     }
   ],
   "sets": [

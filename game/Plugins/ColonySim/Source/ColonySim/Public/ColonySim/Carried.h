@@ -39,6 +39,7 @@ struct COLONY_API Span {
     // Three balls in the air: when each throw leaves a hand, seconds, and whether the right one throws first.
     std::vector<float> throws;
     bool rightFirst = true;
+    Hold hold = Hold::None;  // else held like this (a basket lifted in both hands goes onto the head)
 };
 
 // A thing as the rules know it (WorkTools motionTools).

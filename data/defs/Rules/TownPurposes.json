@@ -2,7 +2,7 @@
  {
   "defName": "TownPurposes",
   "source": "ours (docs/design/faction-towns.md \"What a town is made of\"); sneed 2026-12-24: a town has buildings of varied purpose and function, colony things too where its craft allows",
-  "note": "Every building any people's town can have. A level's own block says that towns of that craft have it and how many by tier (`count`, 14, 24, 38 and 60 buildings) and how often more (`share`), and can change anything else. $Names are the style's own things (TownStyles `words`).",
+  "note": "Every building any people's town can have. A level's own block says that towns of that craft have it and how many by tier (`count`, 14, 24, 38 and 60 buildings) and how often more (`share`), and can change anything else. $Names are the style's own things (TownStyles `words`). `life`: what stands about in every town of that craft for its people to use (TownLife chores).",
   "levels": {
    "Tribal": "clans: fire, clay, hides, no wires",
    "Industrial": "smoke, belts, oil, first wires",
@@ -55,9 +55,14 @@
         "TW_DryingRack",
         "TP_SawHorse",
         "TP_Barrels",
-        "TP_Hive"
+        "TP_Hive",
+        "TP_Steps",
+        "TP_HandMill"
        ],
-       "count": 1
+       "count": [
+        1,
+        2
+       ]
       }
      ]
     },
@@ -121,7 +126,23 @@
       5
      ],
      "fence": "$Fence",
-     "garden": true
+     "garden": true,
+     "things": [
+      {
+       "things": [
+        "TP_WashLine",
+        "TP_WashLineShirts"
+       ],
+       "count": 1
+      },
+      {
+       "things": [
+        "TP_Steps"
+       ],
+       "count": 1,
+       "where": "Rim"
+      }
+     ]
     },
     "lean": {
      "chance": 0.35,
@@ -499,6 +520,20 @@
        "$Crate"
       ],
       "count": 2
+     },
+     {
+      "things": [
+       "TP_SoupStand",
+       "TP_ScaleTable"
+      ],
+      "count": 1
+     },
+     {
+      "things": [
+       "TP_BegMat"
+      ],
+      "count": 1,
+      "where": "Rim"
      }
     ],
     "strew": {
@@ -606,7 +641,8 @@
      "$Shelf",
      "$Shelf",
      "$Crate",
-     "$Crate"
+     "$Crate",
+     "TP_ScaleTable"
     ],
     "Tribal": {
      "count": [
@@ -749,7 +785,11 @@
      "$Shelf",
      "$Seat",
      "$Lamp",
-     "Dresser"
+     "Dresser",
+     "TP_Loom",
+     "$Seat",
+     "$Seat",
+     "$Seat"
     ],
     "Tribal": {
      "count": [
@@ -935,6 +975,7 @@
     },
     "furnish": [
      "FueledStove",
+     "TP_DoughTable",
      "$Shelf",
      "$Shelf",
      "TP_Barrels",
@@ -1133,6 +1174,7 @@
     },
     "furnish": [
      "$Lamp",
+     "TP_BarCounter",
      "$Table",
      "$Seat",
      "$Seat",
@@ -1841,7 +1883,8 @@
      "TP_Sacks",
      "TP_Sacks",
      "$Shelf",
-     "$Lamp"
+     "$Lamp",
+     "TP_HandMill"
     ],
     "buildWork": 20000,
     "wood": 280,
@@ -1930,6 +1973,13 @@
        ],
        "count": 2,
        "where": "Rim"
+      },
+      {
+       "things": [
+        "TW_CrateStack"
+       ],
+       "count": 1,
+       "where": "Rim"
       }
      ]
     },
@@ -1943,7 +1993,8 @@
      "$Crate",
      "TP_Barrels",
      "TP_Sacks",
-     "$Lamp"
+     "$Lamp",
+     "TP_Chest"
     ],
     "buildWork": 20000,
     "wood": 300,
@@ -2322,6 +2373,12 @@
        ],
        "count": 2,
        "where": "Rim"
+      },
+      {
+       "things": [
+        "TP_ShearBench"
+       ],
+       "count": 1
       }
      ]
     },
@@ -2675,6 +2732,12 @@
        "things": [
         "TW_LogBench"
        ]
+      },
+      {
+       "things": [
+        "TP_Brazier"
+       ],
+       "count": 1
       }
      ]
     },
@@ -3209,6 +3272,13 @@
        2
       ],
       "where": "Rim"
+     },
+     {
+      "things": [
+       "TP_WashLine",
+       "TP_WashLineShirts"
+      ],
+      "count": 1
      }
     ],
     "Tribal": {
@@ -3814,6 +3884,194 @@
     "Industrial": {},
     "Spacer": {}
    }
-  ]
+  ],
+  "life": {
+   "Tribal": [
+    {
+     "things": [
+      "TW_NoticeBoard"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ],
+     "radius": 0.72
+    },
+    {
+     "things": [
+      "TP_BegMat"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "radius": 0.8
+    },
+    {
+     "things": [
+      "TP_Bench"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "radius": 0.6
+    },
+    {
+     "things": [
+      "TP_SoupStand"
+     ],
+     "where": "Square",
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "radius": 0.7
+    },
+    {
+     "things": [
+      "TP_Brazier"
+     ],
+     "where": "Gate",
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    },
+    {
+     "things": [
+      "TP_LampPost"
+     ],
+     "where": "LaneSide",
+     "count": [
+      2,
+      3,
+      4,
+      6
+     ],
+     "apart": 12
+    }
+   ],
+   "Industrial": [
+    {
+     "things": [
+      "TW_NoticeBoard"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ],
+     "radius": 0.72
+    },
+    {
+     "things": [
+      "TP_BegMat"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "radius": 0.8
+    },
+    {
+     "things": [
+      "TP_Bench"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "radius": 0.6
+    },
+    {
+     "things": [
+      "TP_SoupStand"
+     ],
+     "where": "Square",
+     "count": [
+      0,
+      1,
+      1,
+      1
+     ],
+     "radius": 0.7
+    },
+    {
+     "things": [
+      "TP_Brazier"
+     ],
+     "where": "Gate",
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ]
+    },
+    {
+     "things": [
+      "TP_LampPost"
+     ],
+     "where": "LaneSide",
+     "count": [
+      2,
+      3,
+      4,
+      6
+     ],
+     "apart": 12
+    }
+   ],
+   "Spacer": [
+    {
+     "things": [
+      "TW_NoticeBoard"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      1,
+      1,
+      2
+     ],
+     "radius": 0.72
+    },
+    {
+     "things": [
+      "TP_Bench"
+     ],
+     "where": "Square",
+     "count": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "radius": 0.6
+    }
+   ]
+  }
  }
 ]

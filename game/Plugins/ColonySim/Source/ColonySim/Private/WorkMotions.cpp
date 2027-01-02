@@ -93,6 +93,7 @@ std::vector<carried::Span> motionThings(const Def& def, const char* list) {
         for (size_t k = 0; k < def.count(key("throws").c_str()); ++k) {
             s.throws.push_back(static_cast<float>(def.numberAt(key("throws").c_str(), k, 0.0)));
         }
+        s.hold = holds::holdFrom(def.text(key("hold").c_str()));
         s.rightFirst = def.text(key("first").c_str()) != "left";
         out.push_back(std::move(s));
     }
