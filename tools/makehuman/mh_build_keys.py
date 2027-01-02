@@ -130,6 +130,7 @@ WORN_WITH = {"Heavy": {}, "Obese": {}, "Muscular": {}, "Massive": {}, "BigBoned"
              "MuscleArms": {"Massive": 1.0}, "MuscleLegs": {"Massive": 1.0}}
 NEW = ("Obese", "Massive", "BigBoned", "FatBelly", "FatHips", "FatUpper", "MuscleTorso", "MuscleArms", "MuscleLegs")
 MUSCLE = ("Massive", "MuscleTorso", "MuscleArms", "MuscleLegs", "BigBoned")
+FINER_BODIES = ("obese", "massive", "massive and obese")     # that the finer level is looked at on once more
 CLEAR = 0.007        # metres cloth keeps off the skin on a big build, where it did at rest (less where it lay closer)
 REACH = 0.06         # metres off the skin a garment still counts as lying over it
 
@@ -157,11 +158,12 @@ def _tris(o):
     return t.reshape(-1, 3)
 
 
-def crotch(rig, points):
-    """0 .. 1: how much each point (metres) lies over the anatomy between the legs, which no trousers may follow on
+def crotch(rig, points, size=1.0):
+    """0 .. 1: how much each point (metres; or `size` of them to a metre, as the rig stands) lies over the anatomy between the legs, which no trousers may follow on
     a muscular build: a pawn's skin is cut away there under them (MakeHumanCrotchCoverBit)."""
     import numpy as np
     top = np.mean([(rig.matrix_world @ rig.data.bones["thigh_" + s].head_local)[:] for s in "lr"], axis=0)
+    points, top = points / size, top / size
     side = 1 - np.clip((np.abs(points[:, 0] - top[0]) - 0.045) / 0.03, 0, 1)
     high = 1 - np.clip((points[:, 2] - top[2] - 0.00) / 0.04, 0, 1)
     low = 1 - np.clip((top[2] - 0.17 - points[:, 2]) / 0.04, 0, 1)
@@ -442,6 +444,8 @@ def fit_arrays(rig, body, garments, cover_png, painted=False):
     for g in garments:
         name = g.get("rim3d_garment") or g.name
         meta["garments"].append(name)
+        if g.get("rim3d_no_cover"):
+            meta.setdefault("bare", []).append(name)
         _dump_mesh(g, "g/" + name, bones, out)
         if painted:
             paint["g/" + name] = _dump_paint(g, "g/" + name, out)
@@ -475,16 +479,18 @@ def dump_fit(rig, body, garments, cover_png, path, log=print):
     log("fit written for the build check:", path)
 
 
-def lift_in_poses(rig, body, garments, builds, cover_png, log=print):
+def lift_in_poses(rig, body, garments, builds, cover_png, log=print, finer=False):
     """Lifts each garment's build keys off the drawn skin in every pose (mh_build_poses.py). After the bend shapes and the
-    cover are made; only the keys the builds brought change, and only on garments that have them."""
+    cover are made; only the keys the builds brought change, and only on garments that have them. `finer`: these are the finer level's body and
+    clothes (mh_smooth.py): only what still comes through there, on the biggest bodies."""
     import os
     import numpy as np
     import mh_build_poses as poses
     if body is None or not body.data.shape_keys or not garments or not os.path.exists(cover_png):
         return
     fit = poses.Fit(fit_arrays(rig, body, garments, cover_png), builds)
-    lifted = poses.lift(fit, poses.cover_bits(cover_png, fit.d["body/tri_uv"]), NEW, log=log)
+    lifted = poses.lift(fit, poses.cover_bits(cover_png, fit.d["body/tri_uv"]), NEW, log=log,
+                        **(dict(only=FINER_BODIES, sweeps=0) if finer else {}))
     for g in garments:
         moves = lifted.get(g.get("rim3d_garment") or g.name, {})
         back = np.linalg.inv(np.array(g.matrix_world)[:3, :3])
@@ -497,5 +503,7 @@ def lift_in_poses(rig, body, garments, builds, cover_png, log=print):
             co = np.empty(len(g.data.vertices) * 3, dtype=np.float32)
             key.data.foreach_get("co", co)
             key.data.foreach_set("co", (co.reshape(-1, 3) + move @ back.T).astype(np.float32).reshape(-1))
+    if finer:
+        return
     from mh_cover_gaps import give_back
     give_back(fit, cover_png, log=log)      # and where the cloth hangs open, the skin under it is drawn

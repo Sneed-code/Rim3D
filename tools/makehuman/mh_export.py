@@ -163,6 +163,55 @@ def export_smooth(body, out):
     log("done", out_smooth)
 
 
+def finer_garments(rig, body, garments, out_dir, builds):
+    """Each garment's own finer level, a copy of it, for the body's (export_smooth): they are drawn together near the camera, so snug
+    cloth shows no corners the skin no longer has and no skin comes through. Call before prepare_for_unreal, with the cover made;
+    the body is left finer."""
+    from mh_build_keys import crotch, lift_in_poses
+    from mh_build_poses import cover_bits
+    from mh_smooth import Skin, smooth_body
+    skin = Skin(body)
+    # What a garment need not clear: skin the game hides under it, and the skin between the legs, which cloth doesn't show
+    # (mh_build_keys.smooth_over_crotch).
+    between = crotch(rig, skin.round(None)[0]) > 0
+    cover = os.path.join(out_dir, "cover.png")
+    bits = cover_bits(cover, skin.texture[:, None])
+    with open(os.path.join(out_dir, "cover.json"), encoding="utf-8") as f:
+        which = json.load(f)
+    out = []
+    for g in garments:
+        name = g.get("rim3d_garment") or g.name
+        fine = g.copy()
+        fine.data = g.data.copy()
+        bpy.context.scene.collection.objects.link(fine)
+        leave = between | ((bits >> which[name]) & 1 > 0) if name in which else between
+        smooth_body(fine, log=log, cloth=True, unit=1.0, skin=skin, leave=leave)
+        out.append(fine)
+    if builds:
+        smooth_body(body, log=log, finer=skin.finer)
+        bpy.context.view_layer.update()
+        lift_in_poses(rig, body, out, builds, cover, log=log, finer=True)
+    return out
+
+
+def export_finer(rig, garments, finer, out_dir):
+    """The copies finer_garments made, as <garment>_Smooth.fbx beside each garment's own file and under its name."""
+    for g, fine in zip(garments, finer):
+        name = g.get("rim3d_garment") or g.name
+        label, g.name = g.name, g.name + "_far"
+        fine.name = label
+        bpy.ops.object.select_all(action="DESELECT")
+        rig.select_set(True)
+        fine.select_set(True)
+        bpy.context.view_layer.objects.active = rig
+        out = os.path.join(out_dir, name, name + "_Smooth.fbx")
+        bpy.ops.export_scene.fbx(filepath=out, use_selection=True, object_types={"ARMATURE", "MESH"},
+                                 apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
+                                 mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="STRIP", embed_textures=False,
+                                 axis_forward="-Y", axis_up="Z")
+        log("done", out)
+
+
 try:
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -457,8 +506,12 @@ try:
             from mh_build_keys import dump_fit
             dump_fit(rig, body, garments, os.path.join(garments_out, "cover.png"), cfg["dump_fit"], log=log)
             sys.exit(0)
-        prepare_for_unreal(rig, garments + limbs)
+        finer = []
+        if cfg.get("smooth_outline") and cfg.get("morphs") and garments:
+            finer = finer_garments(rig, body, garments, garments_out, cfg.get("builds"))
+        prepare_for_unreal(rig, garments + limbs + finer)
         export_garments(rig, garments + limbs, garments_out, log=log)
+        export_finer(rig, garments, finer, garments_out)
         if limbs:
             from mh_limbs import write_limb_materials
             for limb in limbs:

@@ -3528,10 +3528,21 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 	}
 }
 
+namespace
+{
+	// How many people stand close enough for the rounder outline: counted each frame for the next one. With more than this many, only
+	// the nearest of them get it, so a crowd in front of the camera costs no more than they do.
+	constexpr int32 PawnSmoothMost = 12;
+	uint64 PawnSmoothFrame = 0;
+	int32 PawnSmoothCounting = 0;
+	int32 PawnSmoothCounted = 0;
+}
+
 void ASimPawnActor::UpdateSmoothOutline()
 {
 	// The body's second level of detail is the same body with a rounder outline (tools/makehuman/mh_smooth.py): near the
-	// camera only, and only with the new bodies switched on (docs/design/body-builds.md).
+	// camera only, and only with the new bodies switched on (docs/design/body-builds.md). Its clothes have the same second level, made
+	// to lie over that rounder skin, so body and clothes always change together.
 	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
 	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
 	if (!Asset || Asset->GetLODNum() < 2)
@@ -3543,8 +3554,18 @@ void ASimPawnActor::UpdateSmoothOutline()
 	const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (Metres > 0.0f && Controller && Controller->PlayerCameraManager && CreatorPeople::BuildsOn())
 	{
-		const double Reach = Metres * 100.0 * (Mesh->GetForcedLOD() == 2 ? 1.15 : 1.0);
-		bNear = FVector::DistSquared(Controller->PlayerCameraManager->GetCameraLocation(), Mesh->GetComponentLocation()) < Reach * Reach;
+		if (PawnSmoothFrame != GFrameCounter)
+		{
+			PawnSmoothCounted = PawnSmoothFrame + 1 == GFrameCounter ? PawnSmoothCounting : 0;
+			PawnSmoothCounting = 0;
+			PawnSmoothFrame = GFrameCounter;
+		}
+		const double Away = FVector::DistSquared(Controller->PlayerCameraManager->GetCameraLocation(), Mesh->GetComponentLocation());
+		PawnSmoothCounting += Away < FMath::Square(Metres * 100.0) ? 1 : 0;
+		// People stand on a floor: half the reach holds a quarter of them.
+		const double Crowd = FMath::Sqrt(static_cast<double>(PawnSmoothMost) / FMath::Max(PawnSmoothCounted, PawnSmoothMost));
+		const double Reach = Metres * 100.0 * Crowd * (Mesh->GetForcedLOD() == 2 ? 1.15 : 1.0);
+		bNear = Away < Reach * Reach;
 	}
 	const int32 Wanted = bNear ? 2 : 1;  // counted from 1
 	if (bNear)
@@ -3563,6 +3584,15 @@ void ASimPawnActor::UpdateSmoothOutline()
 	if (Mesh->GetForcedLOD() != Wanted)
 	{
 		Mesh->SetForcedLOD(Wanted);
+	}
+	for (UMeshComponent* Worn : WornMeshes)
+	{
+		USkeletalMeshComponent* Garment = Cast<USkeletalMeshComponent>(Worn);
+		const USkeletalMesh* Cloth = Garment ? Garment->GetSkeletalMeshAsset() : nullptr;
+		if (Cloth && Cloth->GetLODNum() > 1 && Garment->GetForcedLOD() != Wanted)
+		{
+			Garment->SetForcedLOD(Wanted);
+		}
 	}
 }
 

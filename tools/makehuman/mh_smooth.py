@@ -11,6 +11,10 @@
 #     face turns over in any shape.
 #   - Points are added only where a flat face would show: a face is cut once or twice by the worst of ALL the body's shapes
 #     (big breasts, obese, orc ...), not by how the plain body looks.
+#   - Clothes (cloth=True) are made finer by the same rule, so a tight top shows no corners the body no longer has. Two things differ:
+#     an open rim (neckline, hem, cuff) is a smooth line itself, except at its corners and where another piece is sewn on; and a
+#     sharp edge (a sole, a brim, a pleat: HARD) stays sharp. And snug cloth was laid over the body's FLAT faces: first each of its
+#     points moves as far as the skin under it did when that became round (up to 2 to 3 mm, class Skin), or the skin would come through.
 # It is written beside the body as <name>_Smooth.fbx and becomes the body's second level of detail, drawn near the camera only.
 # The sums are plain numpy (tests: tools/tests/test_mh_smooth.py); only smooth_body needs Blender.
 import numpy as np
@@ -18,11 +22,17 @@ import numpy as np
 TURN = 6.0           # degrees between two faces ...
 GAP = 0.0003         # ... and metres between the flat face and the curve: both more than this shows, and the face is cut
 GAP_FAR = 0.0006     # the same for the shapes far from the plain body (races, builds): twice as much, or everybody pays for the giant
+CLOTH = 1.7          # clothes may show this much more: cloth has folds of its own, and a person wears several pieces
 NEAR_KEYS = ("Breasts",)           # shapes looked at as closely as the plain body (the first of the shapes)
-FACE_KEYS = ("Face_", "Shape")     # shapes of the face: many, small, and on skin that is fine already
+FACE_KEYS = ("Face_", "Shape", "Bend_")     # (Bend_: clothes at bent joints) shapes of the face: many, small, and on skin that is fine already
 FOLD_ROUNDS = 6      # of laying points flat in tight folds
 SWING = 1.25         # how much further than the skin's directions ask for a new point may lie ...
 SWING_FREE = 0.00005 # ... and metres that are always fine
+HARD = 65.0          # clothes: two faces that meet at more degrees than this meet in a sharp edge
+RIM_CORNER = 50.0    # clothes: a rim that turns more than this at a point has a corner there
+NEAR, FAR = 0.02, 0.05   # clothes this near the skin (metres) move out with it where it became round, from FAR on not at all
+LIFT, LIFT_ROUNDS = 0.006, 3     # drawn skin that stands this far through cloth is covered by it (Skin.lift)
+OVER = 0.0006            # ... and this much more, for what is left between the two nets' points
 ROUNDS = 14          # of working out the net: what is left is under a hundredth of a millimetre
 
 
@@ -66,9 +76,10 @@ class Sum:
 
 
 class Net:
-    """Faces (any number of corners): `corner` the points, `start` where each face begins."""
+    """Faces (any number of corners): `corner` the points, `start` where each face begins. For clothes: `hard` the sides (two
+    points each) that stay sharp, `tips` the points of a rim or sharp edge that stay where they are (None: all of them)."""
 
-    def __init__(self, corner, size, points):
+    def __init__(self, corner, size, points, hard=None, tips=None):
         self.corner, self.size, self.points = np.asarray(corner, np.int64), np.asarray(size, np.int64), int(points)
         self.start = np.r_[0, np.cumsum(self.size)]
         self.face = np.repeat(np.arange(len(self.size)), self.size)
@@ -81,19 +92,41 @@ class Net:
         key, self.edge, self.uses = np.unique(ends[:, 0] * self.points + ends[:, 1], return_inverse=True, return_counts=True)
         self.ends = np.stack([key // self.points, key % self.points], 1)      # of each edge; .edge: of each corner, the side after it
         self.rim = self.uses != 2
+        if hard is not None and len(hard):
+            hard = np.sort(hard, 1)
+            self.rim = self.rim | np.isin(key, hard[:, 0] * self.points + hard[:, 1])
+        self.tips = tips
 
     def finer(self):
         """Once cut: the net of quads (each corner's own quad: the point, the side after it, the middle, the side before it),
         its points the old ones, then the sides' middles, then the faces' middles."""
         n, e = self.points, len(self.ends)
         quads = np.stack([self.corner, n + self.edge, n + e + self.face, n + self.edge[self.before]], 1)
-        return Net(quads.ravel(), np.full(len(quads), 4), n + e + len(self.size))
+        rim = np.flatnonzero(self.rim)
+        hard = np.concatenate([np.stack([self.ends[rim, i], n + rim], 1) for i in (0, 1)])
+        tips = None if self.tips is None else np.r_[self.tips, np.zeros(e + len(self.size), bool)]
+        return Net(quads.ravel(), np.full(len(quads), 4), n + e + len(self.size), hard, tips)
 
     def _stays(self):
         """Points on an open rim (or where more than two faces meet): they stay, and the rim keeps its line, so a part that
         meets the body there still does."""
-        odd = np.bincount(self.ends[self.rim].ravel(), minlength=self.points) > 0
+        rims = np.bincount(self.ends[self.rim].ravel(), minlength=self.points)
+        odd = rims > 0 if self.tips is None else (rims > 0) & ((rims != 2) | self.tips)
         return odd | (np.bincount(self.corner, minlength=self.points) == 0)
+
+    def _along(self, stays, put, own, beside):
+        """The points of a smooth rim: a sum of themselves and the two rim points beside them."""
+        if self.tips is None:
+            return stays
+        ends = self.ends[self.rim]
+        line = np.bincount(ends.ravel(), minlength=self.points) > 0
+        line &= ~stays
+        at = np.flatnonzero(line)
+        put(at, at, own)
+        for i in (0, 1):
+            ok = line[ends[:, i]]
+            put(ends[ok, i], ends[ok, 1 - i], beside)
+        return stays | line
 
     def cut(self):
         """Catmull and Clark's sum from this net's points to the finer net's."""
@@ -118,7 +151,7 @@ class Net:
         put(n + self.edge[sides][which], self.corner[into], 0.25 / size[which])
         # the old points
         k = np.maximum(np.bincount(self.ends[~self.rim].ravel(), minlength=n), 1).astype(float)
-        plain = ~stays
+        plain = ~self._along(stays, put, 0.75, 0.125)
         at = np.flatnonzero(plain)
         put(at, at, (k[at] - 2) / k[at])
         for i in (0, 1):
@@ -142,7 +175,7 @@ class Net:
         def put(r, c, v):
             R.append(r), C.append(c), V.append(np.broadcast_to(v, r.shape).astype(float))
         k = np.bincount(self.ends.ravel(), minlength=self.points).astype(float)
-        plain = ~stays
+        plain = ~self._along(stays, put, 2 / 3, 1 / 6)
         at = np.flatnonzero(plain)
         put(at, at, k[at] / (k[at] + 5))
         for i in (0, 1):
@@ -219,6 +252,57 @@ def fan(net):
     return np.concatenate(tri), np.concatenate(own)
 
 
+def rim_turns(net):
+    """Where a rim goes on: pairs of its sides and the point between them (points with two of them)."""
+    rim = np.flatnonzero(net.rim)
+    at = np.concatenate([net.ends[rim, 0], net.ends[rim, 1]])
+    side = np.r_[rim, rim]
+    order = np.argsort(at, kind="stable")
+    at, side = at[order], side[order]
+    first = np.flatnonzero(np.r_[True, at[1:] != at[:-1]])
+    two = first[np.diff(np.r_[first, len(at)]) == 2]
+    return at[two], side[two], side[two + 1]
+
+
+def rim_bends(net, points, turns):
+    """How much a rim turns at each of these places (degrees), and its shorter side there."""
+    at, a, b = turns
+    u = points[at] - points[net.ends[a].sum(1) - at]
+    v = points[net.ends[b].sum(1) - at] - points[at]
+    lu, lv = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
+    return np.degrees(np.arccos(np.clip((u * v).sum(1) / np.maximum(lu * lv, 1e-14), -1, 1))), np.minimum(lu, lv)
+
+
+def rim_shows(net, points, most_gap):
+    """Each side: True where it is part of a smooth rim whose corners show."""
+    turns = rim_turns(net)
+    turn, long = rim_bends(net, points, turns)
+    bad = (turn > TURN) & (np.radians(turn) * long / 8 > most_gap) & ~net._stays()[turns[0]]
+    out = np.zeros(len(net.ends), bool)
+    out[turns[1][bad]] = out[turns[2][bad]] = True
+    return out
+
+
+def sharp_edges(corner, size, points, unit=1.0):
+    """What of a garment stays sharp, as it is on the plain body: (sides, points that are corners of a rim)."""
+    net = Net(corner, size, len(points))
+    normal = np.add.reduceat(np.cross(points[net.corner], points[net.corner[net.next]]), net.start[:-1], axis=0)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-14)
+    order = np.argsort(net.edge, kind="stable")
+    edge, face = net.edge[order], net.face[order]
+    two = np.flatnonzero((edge[1:] == edge[:-1]) & (net.uses[edge[1:]] == 2))
+    bent = (normal[face[two]] * normal[face[two + 1]]).sum(1) < np.cos(np.radians(HARD))
+    hard = net.ends[edge[two[bent]]]
+    net = Net(corner, size, len(points), hard, np.zeros(len(points), bool))
+    turns = rim_turns(net)
+    tips = np.zeros(len(points), bool)
+    tips[turns[0][rim_bends(net, points, turns)[0] > RIM_CORNER]] = True
+    # Two points in one place: another piece is sewn on here, and both keep the same straight line.
+    place = np.round(points * unit / 0.00005).astype(np.int64)
+    _, same, count = np.unique(place, axis=0, return_inverse=True, return_counts=True)
+    return hard, tips | (count[same.ravel()] > 1)
+
+
 def depths(surface, shapes, unit=1.0, gaps=None):
     """How often each of the body's faces is cut (0, 1 or 2): until in none of these shapes a flat face shows. No two
     neighbours differ by more than once. `gaps`: how much may show in each shape (GAP)."""
@@ -228,12 +312,15 @@ def depths(surface, shapes, unit=1.0, gaps=None):
     for level, (flat, own) in enumerate(((net, np.arange(len(net.size))), (surface.one, parent))):
         tris, part = fan(flat)
         sides = shared_sides(tris)
+        sharp = np.isin(sides[0][:, 0] * flat.points + sides[0][:, 1], (flat.ends[:, 0] * flat.points + flat.ends[:, 1])[flat.rim])
         for x, most_gap in zip(shapes, gaps or [GAP] * len(shapes)):
             p = x if level == 0 else surface.at_one(surface.net_through(x))
             turn, gap = corner_sizes(p * unit, tris, sides)
-            bad = (turn > TURN) & (gap > most_gap)
-            for f in (sides[1][bad], sides[2][bad]):
-                face = own[part[f]]
+            bad = (turn > TURN) & (gap > most_gap) & ~sharp
+            shows = [own[part[f]] for f in (sides[1][bad], sides[2][bad])]
+            if net.tips is not None:
+                shows.append(own[flat.face[rim_shows(flat, p * unit, most_gap)[flat.edge]]])
+            for face in shows:
                 deep[face[deep[face] >= level]] = level + 1
     for _ in range(2):
         most = np.zeros(len(net.ends), np.int64)
@@ -310,10 +397,10 @@ def pieces(surface, deep):
 
 
 class Finer:
-    """A body's net made finer. `shapes`: the whole body (points x 3) in every shape that decides where."""
+    """A body's (or a garment's: `cloth`) net made finer. `shapes`: the whole body (points x 3) in every shape that decides where."""
 
-    def __init__(self, corner, size, points, shapes, unit=1.0, gaps=None):
-        self.surface = Surface(Net(corner, size, points))
+    def __init__(self, corner, size, points, shapes, unit=1.0, gaps=None, cloth=False):
+        self.surface = Surface(Net(corner, size, points, *(sharp_edges(corner, size, shapes[0], unit) if cloth else ())))
         self.deep = depths(self.surface, shapes, unit, gaps)
         made = pieces(self.surface, self.deep)
         ids = np.array([p for ring, _ in made for p, _ in ring], np.int64)
@@ -338,7 +425,7 @@ class Finer:
         self.move = self.surface.at_two.rows(used[points:])
         self.flat = np.zeros(self.points - points)          # of each new point: 0 on the curve, 1 flat
         for x, gap in zip(shapes, gaps or [GAP] * len(shapes)):
-            if gap <= GAP:
+            if gap <= (GAP * CLOTH if cloth else GAP):
                 self.calm(x, unit)
 
     def calm(self, x, unit):
@@ -396,32 +483,168 @@ class Finer:
         return left, int((self.flat > 0).sum())
 
 
-def smooth_body(body, log=print):
-    """Makes this body object finer in place (its mesh must be its own copy)."""
-    import bpy
-    mesh = body.data
-    unit = float(np.mean(np.abs(body.matrix_world.to_scale())))
-    if body.dimensions.z > 10:
-        unit *= 0.01        # already in Unreal's centimetres
-    n = len(mesh.vertices)
+def _read(data, name, width, kind=np.float32):
+    a = np.empty(len(data) * width, dtype=kind)
+    data.foreach_get(name, a)
+    return a.reshape(-1, width) if width > 1 else a
 
-    def read(data, name, width, kind=np.float32):
-        a = np.empty(len(data) * width, dtype=kind)
-        data.foreach_get(name, a)
-        return a.reshape(-1, width) if width > 1 else a
 
-    blocks = list(mesh.shape_keys.key_blocks) if mesh.shape_keys else []
-    first = read(blocks[0].data if blocks else mesh.vertices, "co", 3).astype(np.float64)
-    keys = [read(k.data, "co", 3) for k in blocks]
-    deciding, gaps = [first], [GAP]
+def _finer(mesh, blocks, first, keys, unit, cloth=False):
+    """The mesh's net made finer, by all the shapes that count, and its tight folds laid flat."""
+    more = CLOTH if cloth else 1.0
+    deciding, gaps = [first], [GAP * more]
     for b, k in list(zip(blocks, keys))[1:]:
         if not b.name.startswith(FACE_KEYS) and np.abs(k - first).max() * unit > 0.002:
             deciding.append(k.astype(np.float64))
-            gaps.append(GAP if b.name.startswith(NEAR_KEYS) else GAP_FAR)
-    made = Finer(read(mesh.loops, "vertex_index", 1, np.int32), read(mesh.polygons, "loop_total", 1, np.int32), n, deciding, unit, gaps)
-
+            gaps.append((GAP if b.name.startswith(NEAR_KEYS) else GAP_FAR) * more)
+    made = Finer(_read(mesh.loops, "vertex_index", 1, np.int32), _read(mesh.polygons, "loop_total", 1, np.int32), len(mesh.vertices),
+                 deciding, unit, gaps, cloth)
     faces = [k.astype(np.float64) for b, k in zip(blocks, keys) if b.name.startswith(FACE_KEYS) and np.abs(k - first).max() * unit > 0.004]
     left, lying = made.lay_folds(deciding + faces[::max(1, len(faces) // 40)])
+    return made, len(deciding), left, lying
+
+
+class Skin:
+    """How far a body's skin moved out when its flat faces became round, for the clothes on it. In metres, as it stands in the scene."""
+
+    def __init__(self, body):
+        from mathutils.bvhtree import BVHTree
+        mesh = body.data
+        blocks = list(mesh.shape_keys.key_blocks) if mesh.shape_keys else []
+        keys = [_read(k.data, "co", 3) for k in blocks]
+        self.shapes = {b.name: k for b, k in zip(blocks, keys)}         # (kept as numbers: the mesh itself may go)
+        first = _read(blocks[0].data if blocks else mesh.vertices, "co", 3).astype(np.float64)
+        self.world = np.array(body.matrix_world)
+        self.unit = float(np.mean(np.abs(body.matrix_world.to_scale()))) * (0.01 if body.dimensions.z > 10 else 1.0)
+        self.scale = 0.01 if body.dimensions.z > 10 else 1.0
+        self.finer = _finer(mesh, blocks, first, keys, self.unit)
+        self.made = self.finer[0]
+        self.first = first
+        self.tris = fan(Net(self.made.faces, self.made.sizes, self.made.points))[0]
+        flat = (np.concatenate([first, self.made.flat_move(first)]) @ self.world[:3, :3].T + self.world[:3, 3]) * self.scale
+        self.flat = flat
+        normal = np.cross(flat[self.tris[:, 1]] - flat[self.tris[:, 0]], flat[self.tris[:, 2]] - flat[self.tris[:, 0]])
+        self.up = np.zeros_like(flat)
+        for i in range(3):
+            np.add.at(self.up, self.tris[:, i], normal)
+        self.up /= np.maximum(np.linalg.norm(self.up, axis=1, keepdims=True), 1e-14)
+        self.tree = BVHTree.FromPolygons(flat.tolist(), self.tris.tolist(), all_triangles=True)
+        self.known = {}
+        self.texture = np.zeros((self.made.points, 2))      # one place on the skin's picture for each point
+        if mesh.uv_layers.active:
+            at = self.made.corners(_read(mesh.uv_layers.active.data, "uv", 2).astype(np.float64))
+            self.texture[self.made.faces[::-1]] = at[::-1]
+
+    def under(self, points):
+        """For these points (metres): the skin's points each goes with and how much."""
+        from mathutils import Vector
+        tri, spot, far = np.zeros(len(points), np.int64), points.copy(), np.full(len(points), np.inf)
+        for i, p in enumerate(points):
+            hit = self.tree.find_nearest(Vector(p), FAR)
+            if hit[0] is not None:
+                spot[i], tri[i], far[i] = hit[0][:], hit[2], hit[3]
+        t = np.clip((FAR - np.minimum(far, FAR)) / (FAR - NEAR), 0, 1)
+        corner = self.tris[tri]
+        a, b, c = (self.flat[corner[:, i]] for i in range(3))
+        u, v, w = b - a, c - a, spot - a
+        uu, uv, vv, wu, wv = (u * u).sum(1), (u * v).sum(1), (v * v).sum(1), (w * u).sum(1), (w * v).sum(1)
+        den = np.maximum(uu * vv - uv * uv, 1e-20)
+        y, z = (vv * wu - uv * wv) / den, (uu * wv - uv * wu) / den
+        mix = np.clip(np.stack([1 - y - z, y, z], 1), 0, 1)
+        mix /= mix.sum(1, keepdims=True)
+        return corner, mix * (t * t * (3 - 2 * t))[:, None]
+
+    def out(self, name, under):
+        """How far the skin under these points moved out in this shape (metres; zero in a shape the body doesn't have: None)."""
+        if name not in self.known:
+            if name is not None and name not in self.shapes:
+                return None
+            x = self.first if name is None else self.shapes[name].astype(np.float64)
+            curve, flat = self.made.both(x)
+            moved = (flat - curve) * (self.made.flat[:, None] - 1)
+            self.known[name] = np.concatenate([np.zeros((self.made.old, 3)), moved]) @ self.world[:3, :3].T * self.scale
+        corner, mix = under
+        return (self.known[name][corner] * mix[:, :, None]).sum(1)
+
+
+    def round(self, name):
+        """The whole rounder skin in this shape (None: the plain body), and which way it faces at each point."""
+        x = self.first if name is None else self.shapes[name].astype(np.float64)
+        p = (self.made(x) @ self.world[:3, :3].T + self.world[:3, 3]) * self.scale
+        n = np.zeros_like(p)
+        whole = np.cross(p[self.tris[:, 1]] - p[self.tris[:, 0]], p[self.tris[:, 2]] - p[self.tris[:, 0]])
+        for i in range(3):
+            np.add.at(n, self.tris[:, i], whole)
+        return p, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-14)
+
+    def lift(self, name, cloth, tris, leave=None):
+        """How far this cloth (metres) must move for no skin to come through it in this shape: pushed out over what stands through (a
+        nipple, a fold), less and less round about. `leave`: the skin's points that are let be (one bool each)."""
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        skin, way = self.round(name)
+        near = ((skin > cloth.min(0) - 0.01) & (skin < cloth.max(0) + 0.01)).all(1)
+        if leave is not None:
+            near &= ~leave
+        near = np.flatnonzero(near)
+        sides = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+        sides = np.concatenate([sides, sides[:, ::-1]])
+        long = np.linalg.norm(cloth[sides[:, 0]] - cloth[sides[:, 1]], axis=1)
+        moved = np.zeros_like(cloth)
+        for _ in range(LIFT_ROUNDS):
+            tree = BVHTree.FromPolygons((cloth + moved).tolist(), tris.tolist(), all_triangles=True)
+            push, out = np.zeros(len(cloth)), np.zeros_like(cloth)
+            left = []
+            for i in near:
+                n = Vector(way[i])
+                hit = tree.ray_cast(Vector(skin[i] - way[i] * LIFT), n, LIFT + OVER / 2)
+                if hit[0] is None or hit[1].dot(n) < 0.5:
+                    continue
+                left.append(i)
+                for v in tris[hit[2]]:
+                    need = LIFT + OVER - hit[3]
+                    if need > push[v]:
+                        push[v], out[v] = need, way[i]
+            if not left:
+                break
+            near = np.array(left) if _ else near                # (after the second look only where there still was some)
+            for _round in range(12):                            # a slope of one in two at most round what is lifted
+                least = push[sides[:, 1]] - long * 0.5
+                more = np.flatnonzero(least > push[sides[:, 0]] + 1e-6)
+                if not len(more):
+                    break
+                more = more[np.argsort(least[more])]
+                push[sides[more, 0]], out[sides[more, 0]] = least[more], out[sides[more, 1]]
+            moved += out * push[:, None]
+        return moved
+
+
+def smooth_body(body, log=print, cloth=False, unit=None, skin=None, leave=None, finer=None):
+    """Makes this body (or garment: `cloth`) object finer in place (its mesh must be its own copy). Returns how many points it had and has.
+    `unit`: metres in one of its units, where its size doesn't tell (a small garment). `skin`: the Skin it is worn on.
+    `leave`: then it is also lifted off what skin still comes through, in every shape, but not where this says so (one bool
+    for each point of the rounder skin: hidden under it, or between the legs).
+    `finer`: what _finer made of it already."""
+    import bpy
+    mesh = body.data
+    if unit is None:
+        unit = float(np.mean(np.abs(body.matrix_world.to_scale())))
+        if body.dimensions.z > 10:
+            unit *= 0.01        # already in Unreal's centimetres
+    n = len(mesh.vertices)
+
+    blocks = list(mesh.shape_keys.key_blocks) if mesh.shape_keys else []
+    first = _read(blocks[0].data if blocks else mesh.vertices, "co", 3).astype(np.float64)
+    keys = [_read(k.data, "co", 3) for k in blocks]
+    if skin is not None:
+        under = skin.under(first * unit)
+        over = (skin.up[under[0]] * under[1][:, :, None]).sum(1) * OVER
+        plain = (skin.out(None, under) + over) / unit
+        moved = [skin.out(b.name, under) for b in blocks[1:]]
+        moved = [m if m is None else m + over for m in moved]
+        keys = [(first + plain).astype(np.float32)] + [k + (plain if m is None else m / unit).astype(np.float32) for k, m in zip(keys[1:], moved)]
+        first = first + plain
+    made, shapes, left, lying = finer or _finer(mesh, blocks, first, keys, unit, cloth)
 
     fine = bpy.data.meshes.new(mesh.name + "_fine")
     fine.vertices.add(made.points)
@@ -434,10 +657,10 @@ def smooth_body(body, log=print):
     for m in mesh.materials:
         fine.materials.append(m)
     for name, kind in (("material_index", np.int32), ("use_smooth", bool)):
-        fine.polygons.foreach_set(name, read(mesh.polygons, name, 1, kind)[made.old_face])
+        fine.polygons.foreach_set(name, _read(mesh.polygons, name, 1, kind)[made.old_face])
     for layer in mesh.uv_layers:
         new = fine.uv_layers.new(name=layer.name)
-        new.data.foreach_set("uv", made.corners(read(layer.data, "uv", 2).astype(np.float64)).astype(np.float32).ravel())
+        new.data.foreach_set("uv", made.corners(_read(layer.data, "uv", 2).astype(np.float64)).astype(np.float32).ravel())
         new.active_render = layer.active_render
     if mesh.uv_layers.active:
         fine.uv_layers.active = fine.uv_layers[mesh.uv_layers.active.name]
@@ -461,6 +684,16 @@ def smooth_body(body, log=print):
         group = body.vertex_groups.new(name=g)
         for v in np.flatnonzero(weights[:, i] > 0):
             group.add([int(v)], float(weights[v, i]), "REPLACE")
+    lifts = {}
+    if leave is not None:
+        tris = fan(Net(made.faces, made.sizes, made.points))[0]
+        lifts[None] = skin.lift(None, places * unit, tris, leave) / unit
+        for b, k in list(zip(relative, keys))[1:]:
+            move = k - first
+            if b[0] in skin.shapes and not b[0].startswith(FACE_KEYS) and np.abs(move).max() * unit > 0.002:
+                lifts[b[0]] = lifts[None] + skin.lift(b[0], (places + lifts[None] + made(move.astype(np.float64))) * unit, tris, leave) / unit
+        log("lifted off the skin: at most %.1f mm" % max(np.linalg.norm(m, axis=1).max() * unit * 1000 for m in lifts.values()))
+        fine.vertices.foreach_set("co", (places + lifts[None]).astype(np.float32).ravel())
     if blocks:
         for at in range(0, len(keys), 48):                     # many at once: the same sum for each
             some = np.stack([k - first for k in keys[at:at + 48]], 2).reshape(n, -1)
@@ -468,7 +701,7 @@ def smooth_body(body, log=print):
             for i in range(moves.shape[2]):
                 row = relative[at + i]
                 key = body.shape_key_add(name=row[0], from_mix=False)
-                key.data.foreach_set("co", (places + moves[:, :, i]).astype(np.float32).ravel())
+                key.data.foreach_set("co", (places + moves[:, :, i] + lifts.get(row[0], lifts.get(None, 0.0))).astype(np.float32).ravel())
         for row in relative:
             key = fine.shape_keys.key_blocks[row[0]]
             key.relative_key = fine.shape_keys.key_blocks[row[1]]
@@ -478,4 +711,5 @@ def smooth_body(body, log=print):
     fine.update()
     miss = np.abs(made.surface.through(made.surface.net_through(first)) - first).max() * unit
     log("smooth outline: %d points to %d, %d faces (%d cut once, %d twice) by %d shapes; the surface passes %.4f mm from the old points; %d new points laid back (folds, ripples), %d small faces stay turned over" % (
-        n, made.points, len(made.sizes), int((made.deep == 1).sum()), int((made.deep == 2).sum()), len(deciding), miss * 1000, lying, left))
+        n, made.points, len(made.sizes), int((made.deep == 1).sum()), int((made.deep == 2).sum()), shapes, miss * 1000, lying, left))
+    return n, made.points

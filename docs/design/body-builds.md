@@ -70,17 +70,35 @@ point. Rules:
 
 About 14,000 points become 55,000 (women) and 71,000 (men; the orc and the giant ask for most). Written as `<body>_Smooth.fbx`, also for the
 METAHUMAN MESH bodies, it is the body's second level of detail, drawn within 5 m of the camera (`Pawns.SmoothOutlineMetres`; 7 m before, the
-mesh was lighter). The first level is the body as it was. Clothes are not made finer.
+mesh was lighter). The first level is the body as it was. With more than 12 people that close, only the nearest of them get it
+(`PawnSmoothMost` in `PawnActor.cpp`).
 
-Measured 2027-01-02 on MakeHuman's plain body (the finished anatomy mesh is only on the PC), gap between flat faces and the curve, the worst
-1 %, in mm: old body / version of 12-23 / now.
+**Clothes** get the same as `<garment>_Smooth.fbx` (`mh_export.py smooth_garments`; not limbs and stumps) and change level together with the body.
+What differs (`smooth_body(cloth=True)`):
 
-| | Women | Women, big breasts | Men | Male orc |
-|---|---|---|---|---|
-| Breast | 1.15 / 1.02 / 0.16 | 2.63 / 1.50 / 0.26 | 0.67 / 0.76 / 0.10 | 1.91 / 2.33 / 0.33 |
-| Trunk | 1.25 / 1.03 / 0.18 | 1.68 / 1.17 / 0.21 | 1.21 / 0.99 / 0.16 | 3.28 / 2.59 / 0.38 |
-| Legs | 1.43 / 1.32 / 0.19 | the same | 1.71 / 1.42 / 0.16 | 6.20 / 4.81 / 0.55 |
-| Arms | 0.93 / 0.76 / 0.18 | the same | 1.02 / 0.87 / 0.16 | 2.64 / 2.10 / 0.31 |
+- Rims (necklines, hems, cuffs) become round lines, except at corners and where another piece is sewn on. Edges sharper than 65 degrees stay sharp.
+- Snug cloth was laid over the body's flat faces, so its points first move out as far as the skin under them did, and 0.6 mm more (class `Skin`).
+  Without that the rounder skin came through: 5 garments, big breasts, worst pose, 42 to 68 cm2 instead of 10 to 22.
+- It is then lifted off whatever drawn skin still comes through at rest, in the plain body and in every shape (`Skin.lift`), except between the
+  legs; and in all 8 poses on the three biggest bodies (`lift_in_poses(finer=True)`).
+- Half as strict as the body (`CLOTH` 1.7): 1.1 to 3.4 times the points (a man's MuscleTee 4.7: loose cloth far out on the giant).
+
+`lift_in_poses` (far level too) used to skip garments that hide no skin (`"cover": false`: leggings, shorts, most tops), so a very fat or giant
+body came through them when it sat or crouched. Since 2027-01-02 they are in it like all others.
+
+Measured 2027-01-02 in the cloud on MakeHuman's plain body, made-by-rule women's garments. Gap between flat faces and the curve, worst 1 %, in mm,
+then skin through the cloth in the worst of 8 poses (`build_check.py`, skin the game hides not counted), cm2; before all this / now, near level:
+
+| | Points | Gap, big breasts | Gap, obese | Skin, average | Skin, big breasts | Skin, obese | Skin, massive |
+|---|---|---|---|---|---|---|---|
+| Camisole | 10,878 / 21,477 | 0.81 / 0.36 | 1.64 / 0.53 | 12.8 / 4.2 | 22.4 / 5.0 | 43.9 / 6.4 | 21.6 / 14.9 |
+| CropTee | 9,123 / 29,404 | 0.93 / 0.27 | 4.54 / 0.99 | 5.2 / 5.4 | 5.9 / 4.7 | 7.3 / 8.9 | 15.4 / 1.2 |
+| SportsBra | 4,938 / 8,626 | 1.20 / 0.39 | 1.02 / 0.41 | 0 / 0.5 | 0 / 0.5 | 0 / 0.3 | 0 / 0 |
+| Swimsuit | 2,905 / 9,752 | 1.65 / 0.47 | 2.62 / 0.65 | 0.4 / 1.0 | 0.4 / 1.0 | 2.2 / 3.5 | 23.6 / 4.1 |
+| Leggings | 10,877 / 11,891 | the same | 0.74 / 0.57 | 2.0 / 2.9 | 2.0 / 2.9 | 33.0 / 11.2 | 5.2 / 0.6 |
+
+No garment shows more than 3 cm2 more than before in any pose. The stand-in body makes the rule garments wrongly in places (leggings on the
+wrists), so these numbers compare before and now, they don't say how it looks in the game.
 
 ## Clothes
 

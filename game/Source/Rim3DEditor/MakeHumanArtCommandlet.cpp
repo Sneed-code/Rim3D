@@ -2350,7 +2350,7 @@ namespace
 		const int32 Morphs = Mesh->GetMorphTargets().Num();
 		if (Mesh->GetLODNum() != 1 || USkeletalMeshEditorSubsystem::ImportLOD(Mesh, 1, Smooth) != 1)
 		{
-			UE_LOG(LogMakeHumanArt, Warning, TEXT("%s: its smooth outline did not import; the body is drawn as before"), *Mesh->GetName());
+			UE_LOG(LogMakeHumanArt, Warning, TEXT("%s: its smooth outline did not import; it is drawn as before"), *Mesh->GetName());
 			return;
 		}
 		if (FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(1))
@@ -3357,6 +3357,7 @@ namespace
 				++Failures;
 				continue;
 			}
+			MhAddSmoothOutline(Mesh, Fbx);
 			// Materials: materials.json beside the FBX (slot -> colour and normal maps), as the body's.
 			FString Text;
 			TSharedPtr<FJsonObject> Manifest;
