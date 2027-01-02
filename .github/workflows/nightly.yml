@@ -3,6 +3,8 @@ name: Nightly soak
 # Raid soak (F7, docs/design/raid-soak.md): firefights and raids over many seeds, once a night.
 # Reports deaths, stuck fighters and fight length in the run's summary and fails if a rule broke.
 # Not on pull requests, so it costs nothing per change.
+# The same machine and compiler as sim.yml: ubuntu-latest became 26.04, whose newer compiler stopped at a warning, and a bare
+# --parallel used up the machine's memory; every night from 2026-12-22 on failed in the build, unseen.
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -14,14 +16,21 @@ on:
 
 jobs:
   raid-soak:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Install ccache
+        run: sudo apt-get install -y --no-install-recommends ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
       - name: Build
         run: |
-          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --config Release --parallel --target simrun
+          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER="$PWD/tools/ci/ccache_one_big.sh"
+          cmake --build build --config Release --parallel 4 --target simrun
       - name: Play the seeds
         run: |
           set -o pipefail
@@ -46,11 +55,18 @@ jobs:
   sim-cost:
     # The sim cost check (task S9, docs/design/sim-cost.md): a game day of a Stage 2 sized colony on a 1 km map,
     # timed per system. Fails if the average step costs more than the budget in docs/decisions/0006-sim-cost-budget.md.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Install ccache
+        run: sudo apt-get install -y --no-install-recommends ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
       - name: Configure
-        run: cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER="$PWD/tools/ci/ccache_one_big.sh"
       - name: Build
         run: cmake --build build --parallel 4 --target simrun
       - name: Sim cost
@@ -71,14 +87,21 @@ jobs:
     # with farming, clothes, fuel, temperature, animals and the narrator, on three seeds. Reports who is alive,
     # who starved and who got stuck. It fails while the colony does not last the year (winter food, BACKLOG.md),
     # so it is allowed to fail: read the summary.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - name: Install ccache
+        run: sudo apt-get install -y --no-install-recommends ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
       - name: Build
         run: |
-          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER="$PWD/tools/ci/ccache_one_big.sh"
           cmake --build build --parallel 4 --target simrun
       - name: Play the seeds
         run: |
