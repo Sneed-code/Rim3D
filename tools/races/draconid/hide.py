@@ -23,7 +23,7 @@ class Hide:
         # the pale belly: how far to the side it reaches, by height
         zn,zp=B['neck_01'][2],B['pelvis'][2]; s.zn,s.zp=zn,zp; f=(V[:,2]-zp)/(zn-zp)
         if w: half=np.interp(f,[-.25,0,.15,.35,.55,.8,.95,1.1,1.5],[3.5,7.5,8.5,7.6,7.0,11,10,6.2,5.5])
-        else: half=np.interp(f,[-.25,0,.15,.4,.62,.8,.92,1.05,1.5],[4,8.5,10,10,10.5,16,15,9,8.5])
+        else: half=np.interp(f,[-.25,0,.15,.4,.62,.8,.92,1.05,1.5],[4,8.5,10,10,10.,12.5,11.5,9,8.5])
         s.half=half; bl=(trunk+nk+hd*ss(-9.5,-12,zz+.25*np.minimum(yy,0))*ss(-9,-5,yy))*front*(1-np.clip(arms,0,1)); s.bl=np.clip(bl,0,1); s.ax0=ax; s.f=f; s.trunk=np.clip(trunk+nk,0,1); s.hd=hd; s.nk=nk; s.br=br; inner=np.clip((arm*ss(9,15,np.minimum(*[np.linalg.norm(V-B['upperarm'+q_],axis=1) for q_ in('_l','_r')]))+fore*(.9 if w else .35))*(1-outer)+(thigh+calf*(.8 if w else .25))*(1. if w else .85)*ss(.35,-.35,sgn*N[:,0]+.25*ny)*ss(.45,-.1,ny),0,1); s.inner=inner*(1-.0*foot); s.sole=np.clip(foot*ss(-.25,-.75,nz)+(hand+fing)*ss(.35,-.35,nz)*.35,0,1); s.back=back; s.vz=V[:,2]; s.jaw=hd*ss(-.15,-.75,nz)*(G['mv']>.3); s.er=np.where(near,er,9); s.bare=np.maximum(Z['bare'],0); s.ins=(G['ins']&near).astype(float); s.nos=G['nostril']; s.lipm=G['lip']; s.hue=np.clip(.0+fore*.35+calf*.25+hd*.3,0,1)
         rng=np.random.default_rng(5); kb=seeds(P,T,Z,rng,8); s.L=Laid(P,T,Z,*kb); import lattice; gz=lambda *a:ix(*a); sd=V[:,0]; zl={'trunk':trunk+nk,'rest':hd+hand+fing+foot}
         for q_,sg in(('_l',1),('_r',-1)): zl['arm'+q_]=(arm+fore)*(sd*sg>0); zl['leg'+q_]=(thigh+calf)*(sd*sg>0)
@@ -40,7 +40,7 @@ class Hide:
         for _ in range(14): q_=q_*.4+.6*(M_@q_)
         cv=((q_-P)*N).sum(1)
         for _ in range(4): cv=M_@cv
-        s.fold=ss(.06,.50,cv)*(1-hd)      # in a deep fold scales and plates lie flat, or they would run through each other
+        s.cv=cv; s.fold=ss(.06,.50,cv)*(1-hd)      # in a deep fold scales and plates lie flat, or they would run through each other
         s.rid=__import__('browform').fine(sex,G,P,N,G['V'][0]-V[0]); s.vmz=s.hd*ss(1.5,-4,yy); print(sex,nC,'scales')
     def on(s,q,t,b): return (q[s.T[t]]*(b[...,None] if q.ndim>1 else b)).sum(1)
     def field(s,Q,NQ,t,b):
@@ -48,24 +48,24 @@ class Hide:
         g=lambda q:s.on(q,t,b); n=len(Q); hd=g(s.hd); mz=g(s.vmz); wob=np.c_[noise(Q,2.1,51),noise(Q,2.1,52),noise(Q,2.1,53)]-.5; fin=np.c_[noise(Q,.55,54),noise(Q,.55,55),noise(Q,.55,56)]-.5
         I,O=s.L.at(Q+(wob*1.1+fin*.22)*(1-.6*hd)[:,None],NQ,None,14); a,c,e,_=O.T; num=s.num[I]; r1,r2,r3=s.r1[I],s.r2[I],s.r3[I]; H=g(s.H); sz=s.L.sz[I]; body=1-hd
         # some scales are split by an old crack across or along them
-        k=(r3>.70)&(hd<.5); cr=np.where(r2>.5,c+.28*(r1-.5)+.16*np.sin(a*3+r1*9),a+.5*(r1-.5)+.16*np.sin(c*3+r1*9)); crack=np.where(k,ss(.075,.0,np.abs(cr)),0)*ss(.02,.2,e)
-        rise=ss(-1.05,.95,a+.12*(r1-.5)); rim=ss(0,.11,e); dome=np.sqrt(np.clip(1-.75*c*c-.35*a*a,.02,1)); fine=noise(Q,.10,5)-.5; grit=noise(Q,.24,6)-.5; fold=noise(np.c_[c*5.+num*90,a*1.4,num*50],1.,57)-.5; ring_=np.sin((np.hypot(a-.3,c)*3.1+noise(Q,.7,8)*.7)*2*np.pi)
-        h=H*(rim*(.20+.50*rise+.52*dome+.10*(s.tilt[I,0]*a+s.tilt[I,1]*c))*(1-.55*crack)+.11*fold*rim+.07*grit+.055*fine+.022*ring_*rim); h=h*(1-.52*hd)*(1-.45*mz)*(1-.7*g(s.fold))
-        gap=(1-ss(.0,.075,e))*(.55+.45*ss(-.2,.7,a)); gap=np.maximum(gap,.75*crack); shade=ss(.15,-.95,a)*ss(.9,.0,e+.25)*.75+.35*(1-ss(0,.22,e)); gap=gap*(1-.62*hd); shade=shade*(1-.6*hd)
+        k=(r3>.90)&(hd<.5); cr=np.where(r2>.5,c+.28*(r1-.5)+.16*np.sin(a*3+r1*9),a+.5*(r1-.5)+.16*np.sin(c*3+r1*9)); crack=np.where(k,ss(.075,.0,np.abs(cr)),0)*ss(.02,.2,e)
+        rise=ss(-1.05,.95,a+.12*(r1-.5)); rim=ss(-.02,.17,e)**.8; dome=np.sqrt(np.clip(1-.75*c*c-.35*a*a,.02,1)); fine=noise(Q,.10,5)-.5; grit=noise(Q,.24,6)-.5; fold=noise(np.c_[c*5.+num*90,a*1.4,num*50],1.,57)-.5; ring_=np.sin((np.hypot(a-.3,c)*3.1+noise(Q,.7,8)*.7)*2*np.pi)
+        h=H*(rim*(.18+.42*rise+.66*dome+.10*(s.tilt[I,0]*a+s.tilt[I,1]*c))*(1-.55*crack)+.11*fold*rim+.07*grit+.055*fine+.022*ring_*rim); h=h*(1. if not s.w else .78)*(1-.52*hd)*(1-.45*mz)*(1-.7*g(s.fold))
+        gap=(1-ss(.0,.050,e))*(.55+.45*ss(-.2,.7,a)); gap=np.maximum(gap,.75*crack); shade=ss(.15,-.95,a)*ss(.9,.0,e+.25)*.55+.35*(1-ss(0,.22,e)); gap=gap*(1-.62*hd); shade=shade*(1-.6*hd)
         # cross plates on toes, instep and fingers
         mk=g(s.mk); 
         if (mk>.02).any():
-            ln=g(s.ln); u=(g(s.run)+.5*(noise(Q,2.6,58)-.5)+.12*(noise(Q,.6,59)-.5))/ln; i2=np.floor(u); f2=u-i2; w2=ss(.30,.62,mk+.25*(noise(Q,1.6,60)-.5)); rb=np.mod(np.sin(i2*7.7+3.)*917.3,1); hp=H*1.55*(.30+.75*f2**.8)*ss(0,.05,f2)*ss(0,.055,1-f2)+H*(.14*(noise(Q*[1,1,1],.5,61)-.5)+.07*fine)+.0; gp=np.maximum(ss(.07,0,f2),ss(.05,0,1-f2)); sh2=.75*ss(.5,.0,f2)
+            ln=g(s.ln); u=(g(s.run)+.5*(noise(Q,2.6,58)-.5)+.12*(noise(Q,.6,59)-.5))/ln; i2=np.floor(u); f2=u-i2; w2=ss(.30,.62,mk+.25*(noise(Q,1.6,60)-.5)); rb=np.mod(np.sin(i2*7.7+3.)*917.3,1); hp=H*(1.55 if not s.w else 1.1)*(.30+.75*f2**.8)*ss(0,.05,f2)*ss(0,.055,1-f2)+H*(.14*(noise(Q*[1,1,1],.5,61)-.5)+.07*fine)+.0; gp=np.maximum(ss(.07,0,f2),ss(.05,0,1-f2)); sh2=.75*ss(.5,.0,f2)
             h=h*(1-w2)+hp*w2; gap=gap*(1-w2)+gp*w2; shade=shade*(1-w2)+sh2*w2; num=num*(1-w2)+rb*w2; rise=rise*(1-w2)+f2*w2; rim=rim*(1-w2)+w2*(1-gp)
         # belly
         ax=np.abs(Q[:,0]); hf=g(s.half); bl=g(s.bl); f=g(s.f); vz=g(s.vz); pr=np.clip(s.in_c[I]*1.05+.42*(r1-.5),0,1); ps=np.clip(g(s.inner)+.3*(noise(Q,3.,31)-.5),0,1)
         if s.w:
-            edge=ax-hf+3.2*(noise(Q,3.2,3)-.5)+1.3*(r1-.5); belly=np.clip(bl*ss(2.2,-2.0,edge),0,1); cr=np.abs(np.sin((Q[:,2]*.9+1.6*(noise(Q,4.,21)-.5)*2)*np.pi/2.1)); hx=noise(Q,.42,71)-.5; p2=noise(Q,.16,22); net=ss(.09,0,np.abs(noise(Q*[1,1,1.5],.55,72)-.5)); net2=ss(.07,0,np.abs(noise(Q,1.15,73)-.5))
-            hb=.05*(noise(Q,.9,23)-.5)+.045*hx+.022*(p2-.5)-.045*net-.055*net2-.03*ss(.10,0,cr)*noise(Q,2.5,24); lineb=.16*net+.24*net2+.12*ss(.12,0,cr)*noise(Q,2.5,24); shb=.10*net2; lb=.90+.20*noise(Q,1.3,25); fadeh=1-ss(.15,.85,belly); ib=num
+            edge=ax-hf+3.2*(noise(Q,3.2,3)-.5)+1.3*(r1-.5); belly=np.clip(bl*ss(2.2,-2.0,edge),0,1); cr=np.abs(np.sin((Q[:,2]*.9+1.6*(noise(Q,4.,21)-.5)*2)*np.pi/2.1)); hx=noise(Q,.42,71)-.5; p2=noise(Q,.16,22); hb_k=.5; net=ss(.09,0,np.abs(noise(Q*[1,1,1.5],.55,72)-.5)); net2=ss(.07,0,np.abs(noise(Q,1.15,73)-.5))
+            hb=.05*(noise(Q,.9,23)-.5)+.045*hx+.022*(p2-.5)-.045*net-.055*net2-.03*ss(.10,0,cr)*noise(Q,2.5,24); hb=hb*hb_k; lineb=.08*net+.12*net2+.12*ss(.12,0,cr)*noise(Q,2.5,24); shb=.10*net2; lb=.90+.20*noise(Q,1.3,25); fadeh=1-ss(.15,.85,belly); ib=num
         else:
             fg=np.linspace(-.6,1.8,600); zg=np.array([s.zp+q*(s.zn-s.zp) for q in fg]); ug=np.r_[0,np.cumsum(np.diff(zg)/np.interp(fg[1:],[-.2,.5,.85,1.,1.5],[4.6,5.0,5.0,3.1,2.6]))]; u=np.interp(vz-ax*np.interp(f,[0,.5,.9,1.1,1.3],[.62,.70,.80,.45,.25]),zg,ug)+.16*(noise(Q,6,4)-.5)+.05*(noise(Q,.9,74)-.5); i_=np.floor(u); fr=u-i_; ib=np.mod(np.sin(i_*12.99)*437.5,1); ib2=np.mod(np.sin(i_*5.1+np.sign(Q[:,0])*2.)*733.1,1)
             hfj=hf*(.82+.42*ib2); belly=np.clip(bl*ss(.55,-.35,ax-hfj+.9*(fr-.5)*-1.5),0,1); sg_=ax-hf*(.50+.14*ib2)+1.1*(fr-.5); cut=ss(.16,0,np.abs(sg_)+.05*(noise(Q,.5,75)-.5)); cut2=ss(.10,0,np.abs(ax-hf*(.20+.10*ib))+.16*(noise(Q,.8,76)-.35))*(ib>.62)
-            body_=(1-fr)**.75; hb=1.05*(.20+.80*body_)*ss(0,.045,1-fr)*ss(0,.055,fr)*(1-.55*cut)*(1-.25*cut2)+.12*(noise(Q*[.35,1,1.6],.35,27)-.5)+.07*(noise(Q,1.0,26)-.5)+.045*(noise(Q,.13,28)-.5)+.05*(noise(Q*[3.2,1,.45],.8,77)-.5); lineb=np.maximum(ss(.065,0,fr),.8*ss(.95,1.,fr)); lineb=np.maximum(lineb,np.maximum(.85*cut,.5*cut2)); shb=.85*ss(.45,1.,fr)+.25*cut; hb=hb*(1-.8*g(s.fold)); lb=(.74+.34*(1-fr))*(.86+.26*ib)*(1-.0*cut); fadeh=1-ss(.35,.65,belly)
+            body_=(1-fr)**.75; hb=.88*(.20+.80*body_)*ss(0,.045,1-fr)*ss(0,.055,fr)*(1-.55*cut)*(1-.25*cut2)+.12*(noise(Q*[.35,1,1.6],.35,27)-.5)+.07*(noise(Q,1.0,26)-.5)+.045*(noise(Q,.13,28)-.5)+.05*(noise(Q*[3.2,1,.45],.8,77)-.5); lineb=np.maximum(ss(.065,0,fr),.8*ss(.95,1.,fr)); lineb=np.maximum(lineb,np.maximum(.85*cut,.5*cut2)); shb=.85*ss(.45,1.,fr)+.25*cut; hb=hb*(1-.8*g(s.fold)); lb=(.74+.34*(1-fr))*(.86+.26*ib)*(1-.0*cut); fadeh=1-ss(.35,.65,belly)
         h=h*fadeh+hb*(1-fadeh); gap=gap*fadeh+lineb*(1-fadeh); shade=shade*fadeh+shb*(1-fadeh)
         side=np.zeros(n) if s.w else np.clip(s.bl_c[I]*ss(1.55,.95,s.ax_c[I]/s.hf_c[I]+.30*(r1-.5)),0,1)*.75      # scales beside the belly turn pale one by one
         pale=np.maximum(belly,np.maximum(ss(.38,.95,.62*pr+.38*ps)*(.90 if s.w else .74),side)); sole=g(s.sole); pale=np.maximum(pale,.75*sole); pale=np.maximum(pale,(.85 if s.w else .0)*g(s.jaw)*ss(-.1,.3,bl))
@@ -77,8 +77,9 @@ class Hide:
             for kd,wd_,hh_,ln_,lp in s.rid:
                 d_,j_=kd.query(Q[hm],distance_upper_bound=3.); ok=np.isfinite(d_); q_=hm[ok]; d_,j_=d_[ok],j_[ok]; rr=d_/wd_[j_]; up_=hh_[j_]*(1-np.sqrt(np.clip(rr,0,1)**2+.02)*.99).clip(0)*1.0; ph=ln_[j_]/lp+.30*rr; fp=np.abs(ph-np.round(ph))*lp; sm=ss(.11,.02,fp)*ss(1.,.7,rr); up_=up_-.10*sm*ss(.1,.4,hh_[j_]); tk=up_>rh[q_]; rh[q_]=np.maximum(rh[q_],up_); m_=ss(1.,.72,rr)*ss(.08,.3,hh_[j_]); rg[q_]=np.where(m_>rm[q_],sm,rg[q_]); rm[q_]=np.maximum(rm[q_],m_)
             qd=ss(1.0,1.3,er)*hd; h=h*(1-.72*rm)+rh*qd+rm*.03*(grit+fine); gap=np.maximum(gap*(1-.8*rm),.75*rg*rm); shade=shade*(1-.7*rm)
-        wr=np.abs(noise(Q*[1.5,.55,1.3],.8,78)-.5); h=h-hd*quiet*.05*ss(.07,0,wr)*(.4+mz)+hd*quiet*.025*(noise(Q,.2,79)-.5)
-        mot=noise(Q,1.5,80)-.5; spk=ss(.70,.86,noise(Q,.30,81)); tone=(1+.50*(num-.5)*(fadeh+.0))*(.86+.28*noise(Q,7,9))*(1+.30*mot)*(1+.24*grit+.16*fine)*(1+.22*fold*rim); tone=tone*(1-.45*hd)+.45*hd*(1+.25*mot+.14*grit); lit=np.maximum(rise*rim*fadeh*(1-.3*hd),rm*.95)
+        wr=np.abs(noise(Q*[1.5,.55,1.3],.8,78)-.5); h=h-hd*quiet*(.02 if s.w else .05)*ss(.07,0,wr)*(.4+mz)+hd*quiet*.025*(noise(Q,.2,79)-.5)
+        mot=noise(Q,1.5,80)-.5; spk=ss(.70,.86,noise(Q,.30,81)) if not s.w else np.maximum(ss(.70,.86,noise(Q,.30,81)),1.6*ss(.80,.60,r1+.0)*0+2.2*ss(.90,.94,r3)*ss(.5,.2,np.hypot(a,c)))*ss(.3,.6,noise(Q,9,83)+.15); tone=(1+.36*(num-.5)*(fadeh+.0))*(.86+.28*noise(Q,7,9))*(1+.30*mot)*(1+.24*grit+.16*fine)*(1+.22*fold*rim); tone=tone*(1-.45*hd)+.45*hd*(1+.25*mot+.14*grit); lit=np.maximum(rise*rim*fadeh*(1-.3*hd),rm*.95)
+        cv=g(s.cv); tone=tone*(1-.50*ss(.03,.55,cv)+.16*ss(.05,.5,-cv)); lit=np.clip(lit+.25*ss(.05,.5,-cv)*(1-belly),0,1.1); lb=lb*(1-.45*ss(.03,.55,cv))
         return dict(h=h*(1-ins),gap=np.clip(gap*quiet,0,1),shade=np.clip(shade*quiet,0,1),pale=pale,tone=tone*np.where(belly>.5,lb,1),high=lit,num=num,tint=(r2*fadeh+.5*(1-fadeh))*(1-.5*hd)+.27*hd,spk=spk*rim*(1-gap),ins=ins,nos=g(s.nos),lid=lid,hue=g(s.hue),back=g(s.back),n2=noise(Q,11,40),belly=belly,grain=grit+.6*fine)
 lin=lambda c:np.where(np.array(c)/255.<.04045,np.array(c)/255./12.92,((np.array(c)/255.+.055)/1.055)**2.4)
 COL=dict(
@@ -87,11 +88,11 @@ COL=dict(
  bronze=dict(base=lin((138,96,46)),two=lin((106,70,34)),dark=lin((38,24,10)),pale=lin((196,174,132)),paled=lin((128,104,70)),web=lin((96,60,34)),horn=lin((92,78,62)),hornd=lin((44,36,28)),claw=lin((32,27,23)),spike=lin((96,62,30)),iris=lin((120,190,90))),
  white=dict(base=lin((166,164,158)),two=lin((138,138,138)),dark=lin((62,60,62)),pale=lin((194,186,178)),paled=lin((140,126,120)),web=lin((126,128,148)),horn=lin((94,90,88)),hornd=lin((46,44,44)),claw=lin((40,37,36)),spike=lin((126,128,136)),iris=lin((120,180,226))),
  red=dict(base=lin((120,50,41)),two=lin((96,38,34)),dark=lin((46,12,10)),pale=lin((186,164,136)),paled=lin((120,92,66)),web=lin((98,44,44)),horn=lin((138,120,94)),hornd=lin((84,68,50)),claw=lin((34,27,24)),spike=lin((98,34,30)),iris=lin((235,170,20))),
-         blue=dict(base=lin((58,80,124)),two=lin((43,58,102)),dark=lin((18,26,58)),pale=lin((188,172,166)),paled=lin((168,138,134)),web=lin((108,94,136)),horn=lin((140,122,98)),hornd=lin((86,72,54)),claw=lin((38,31,27)),spike=lin((48,64,112)),iris=lin((240,176,24))))
+         blue=dict(base=lin((62,79,119)),two=lin((46,58,97)),dark=lin((18,26,58)),pale=lin((188,172,166)),paled=lin((168,138,134)),web=lin((108,94,136)),horn=lin((140,122,98)),hornd=lin((86,72,54)),claw=lin((38,31,27)),spike=lin((48,64,112)),iris=lin((240,176,24))))
 def paint(f,C):
     """linear colour and gloss: every scale has its own red between three, darker where the one before lies over it, lighter and worn towards its free edge"""
     m=lambda a,b,t:np.asarray(a)*(1-t[:,None])+np.asarray(b)*t[:,None]; n=len(f['gap']); g=lambda k,d=0.:np.asarray(f[k]) if k in f else np.full(n,d); tint=g('tint',.5); sh=g('shade'); base=np.array(C['base']); two=np.array(C['two']); warm=base*np.array([1.22,1.30,1.18]); deep=two*np.array([.72,.66,.80])
-    c=m(two,base,np.clip(.25+.9*(tint-.2)+.5*(.5-f['n2']),0,1)); c=m(c,warm,ss(.68,1.,tint)*.8); c=m(c,deep,np.maximum(ss(.26,.0,tint)*.75,.35*ss(.55,.9,f['n2']))); c=c*f['tone'][:,None]; hi=f['high']; c=c*(.82+.50*hi)[:,None]; c=m(c,warm*1.25,.30*ss(.72,1.,hi)); c=m(c,np.minimum(warm*1.9+.03,.9),.30*g('spk')*hi)
+    c=m(two,base,np.clip(.25+.9*(tint-.2)+.5*(.5-f['n2']),0,1)); c=m(c,warm,ss(.68,1.,tint)*.8); c=m(c,deep,np.maximum(ss(.26,.0,tint)*.48,.35*ss(.55,.9,f['n2']))); c=c*f['tone'][:,None]; hi=f['high']; c=c*(.82+.50*hi)[:,None]; c=m(c,warm*1.25,.30*ss(.72,1.,hi)); c=m(c,np.minimum(warm*1.9+.03,.9),.30*g('spk')*hi)
     p=m(C['pale'],C['paled'],np.clip(.12+.45*(1-f['tone'])*2+.25*sh+.25*ss(.5,.9,f['n2']),0,1))*np.clip(f['tone'],.6,1.3)[:,None]; c=m(c,p,f['pale'])
     c=m(c,c*(np.array(C['dark'])/np.maximum(np.array(C['base']),1e-3)*.5+.18),sh*.85); dk=m(np.tile(C['dark'],(n,1))*.75,np.tile(C['paled']*.34,(n,1)),f['pale']); c=m(c,dk,f['gap']*.93); c=m(c,np.tile(C['dark']*.5,(n,1)),f['ins']); c=m(c,np.tile(C['dark']*.3,(n,1)),ss(.35,.9,f['nos'])); c=m(c,c*.35,f['lid']*.8)
-    return np.clip(c,0,1),np.clip(.41-.14*hi+.28*f['gap']+.14*sh+.20*g('grain')-.10*g('spk')+.10*(f['n2']-.5)+.05*f['pale'],.16,.95)
+    return np.clip(c,0,1),np.clip(.345-.13*hi+.28*f['gap']+.14*sh+.20*g('grain')-.10*g('spk')+.10*(f['n2']-.5)+.05*f['pale'],.16,.95)

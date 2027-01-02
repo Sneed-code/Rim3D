@@ -10,10 +10,10 @@ for p in back_spikes(Bd,V,P,N,B,sex)+(skinparts(Bd,V,P,N,B,sex,H) if 'skinparts'
     if 'on' in p and np.ndim(p['on'])==0: i=p['on']; p['q']=p['p']/100@Am[i].T+(q[i]-Am[i]@Pb[i])
     else: p['q']=poseW(Bd,p['p']/100,p['W'])
     prt.append(p)
-L=[dress(p,C,sex) for p in prt]; pq_=q[ARMS(Bd)<.3]; hz=Bd.M['thigh_l'][2][2]; L.append(wrapcloth(pq_,hz,.045 if sex=='m' else .055,.30 if sex=='m' else .25))      # always dressed
+L=[dress(p,C,sex) for p in prt]; pq_=q[ARMS(Bd)<.3]; hz=Bd.M['thigh_l'][2][2]; L.append(wrapcloth(pq_,hz,.045 if sex=='m' else .055,.23 if sex=='m' else .19))      # always dressed
 if sex=='f': cz=q[Bd.grp('breast')>.5]; cz=cz[cz[:,1]<cz[:,1].min()+.03,2].mean(); L.append(wrapcloth(pq_,hz,.075,.085,nz=50,chest=cz))
 mid=(J('spine_03')+J('spine_02'))/2; fl=(J('foot_l')+J('ball_l'))/2
-SPOT=dict(fold=(mid+[.11,-.1,.08],8,0,.24,6),face=(h0+[0,-.05,.02],0,2,.48,6),side=(h0+[0,-.02,.03],82,2,.52,6),chest=(mid+[0,-.1,.06],0,2,.62,6),arm=(J('lowerarm_l')+[.0,0,.06],25,3,.50,6),hand=(J('hand_l')+[0,-.02,-.10],70,3,.36,6),foot=(fl+[0,-.02,.03],20,16,.46,6),thigh=(J('calf_l')+[0,0,-.02],35,3,.52,6),back=(mid+[0,.1,.1],180,2,.75,6))
+SPOT=dict(heel=(J('foot_l')+[0,0.02,.0],160,8,.40,6),neck=(h0+[.08,0,-.2],20,2,.55,6),tail=(h0*0,0,0,1,0),fold=(mid+[.11,-.1,.08],8,0,.24,6),face=(h0+[0,-.05,.02],0,2,.48,6),side=(h0+[0,-.02,.03],82,2,.52,6),chest=(mid+[0,-.1,.06],0,2,.62,6),arm=(J('lowerarm_l')+[.0,0,.06],25,3,.50,6),hand=(J('hand_l')+[0,-.02,-.10],70,3,.36,6),foot=(fl+[0,-.02,.03],20,16,.46,6),thigh=(J('calf_l')+[0,0,-.02],35,3,.52,6),back=(mid+[0,.1,.1],180,2,.75,6))
 im=[]; pq=q[Bd.T].mean(1)
 for s in SP:
     at,y,pi,w,lv=SPOT[s]; rs_=600; a=np.radians(y); r=np.array([np.cos(a),np.sin(a),0]); d=np.array([np.sin(a),-np.cos(a),0]); v=pq-at; fn=vnorm(q,Bd.T)[Bd.T].mean(1); k=(np.abs(v@r)<.62*w)&(np.abs(v[:,2])<.66*w)&(fn@d>-.35); A=[]; k&=np.abs(v@d)<(.45 if s in('foot','hand') else 9)
