@@ -1,0 +1,5 @@
+# THIS PART: TAMSIN
+
+Everything here is said by Tamsin, except entries whose place ends in "narrator" (the dry narrator) and "ask" (the button for a question: keep those as they are in meaning, an instruction of a few words starting with Ask or Read).
+`guide` is her advice for the step of the quest the player is on: it must still say plainly what to do, where, and what to bring. `comments` she says when something happens. `topics` are her answers in a longer talk. The ShipCore scene is how they met, spoken aloud against a clock: never more than three words longer than the old line.
+Facts that stay: she counts 212 and stops. Somebody wiped her every morning for thirty-nine years, and was sorry. She has the first hour and this morning. Her name was stencilled on a crate. She turned the ship and doesn't know why. She wants everybody to arrive. She has no drawings; data packs are grey, the size of a brick, often holding a door open. Door on deck two: four seconds. She weighs four kilos. The player is administrator until somebody turns up with better paperwork. She knows nothing she would have to guess at, and says so.
