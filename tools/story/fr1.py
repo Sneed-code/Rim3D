@@ -42,6 +42,22 @@ BATCHES = {
     "events": ("events", [("Incidents/Incidents.json", r"/(text|one|more)$"), ("Letters/Letters.json", r"/(text|thing|target)$")]),
     "life": ("life", [("Gatherings/Gatherings.json", r"/(says(/\d+)?|notice(/\d+)?|about)$"), ("Backstories/Backstories.json", r"/description$")]),
 }
+CLOCK = {}  # a scene's line by file and path: the most words that can be said in its time (about three a second)
+
+
+def clock(name):
+    if name not in CLOCK:
+        out = {}
+        raw = subprocess.run(["git", "show", f"{BASE}:data/defs/{name}"], cwd=ROOT, capture_output=True, check=True).stdout.decode()
+        for scene in json.loads(raw):
+            for i, shot in enumerate(scene.get("shots", [])):
+                for j, line in enumerate(shot.get("lines", [])):
+                    room = (shot["lines"][j + 1]["at"] if j + 1 < len(shot["lines"]) else shot["seconds"]) - line["at"]
+                    out[line["text"]] = max(len(line["text"].split()), int(room * 2.9))
+        CLOCK[name] = out
+    return CLOCK[name]
+
+
 NOT_SAID = re.compile(r"\u2014|\b(echo(es)?|whispers?|the void|tapestry|testament|ozone)\b", re.I)
 SEXUAL = re.compile(r"\b(sexy?|sexual|naked|nude|lust|desire[sd]?|arous\w*|kiss\w*|breasts?|tits?|thighs?|cock|erotic|flirt\w*|moan\w*|seduc\w*|gorgeous|beautiful)\b", re.I)
 
@@ -86,8 +102,9 @@ def entries(batch):
 
 def ask(batch):
     lines = [(HERE / "brief.md").read_text(encoding="utf-8"), (HERE / f"{BATCHES[batch][0]}.md").read_text(encoding="utf-8"), "# THE TEXT\n"]
-    for n, (_, path, _, text) in enumerate(entries(batch), 1):
-        lines.append(f"{n} [{path}] " + text.replace("\n", "\\n"))
+    for n, (name, path, _, text) in enumerate(entries(batch), 1):
+        most = f", at most {clock(name)[text]} words" if name.startswith("Scenes/") else ""
+        lines.append(f"{n} [{path}{most}] " + text.replace("\n", "\\n"))
     return "\n".join(lines) + "\n"
 
 
@@ -110,8 +127,10 @@ def take(batch, answer):
         for rule in (NOT_SAID, SEXUAL):
             if rule.search(text) and not rule.search(old):
                 wrong.append(f"{n} {path}: {rule.search(text).group(0)!r}")
-        if len(text) > max(70, len(old) * 1.6):
+        if len(text) > max(70, len(old) * 1.8):
             wrong.append(f"{n} {path}: {len(old)} characters became {len(text)}")
+        if name.startswith("Scenes/") and len(text.split()) > clock(name)[old]:
+            wrong.append(f"{n} {path}: {len(text.split())} words, room for {clock(name)[old]}")
         if piece is not None and not text.startswith(old.split(": ")[0] + ": "):
             wrong.append(f"{n} {path}: nobody says it")
         pieces.setdefault((name, path), []).append((old, text))

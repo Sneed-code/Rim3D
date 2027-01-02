@@ -6,5 +6,4 @@ The voice: nobody can tell if it is a man, a woman, old, young, or one person. N
 Marl Longnoon and the people of Bask are lizard-folk; the player finds that out on the spot, so don't mention it.
 
 Things Tamsin's lines answer to, which must stay: the voice says it will "know when" there are nine, it says no please and no thanks and gives no name, it tells her not to cook near the head or put it on a pole, it tells her to press beside the scar and to hold still, and at the end to keep the empty chip.
-Lines out of the scene (TheChip, TheRadio) are spoken aloud against a clock: never longer than the old line by more than two words.
 Tamsin's lines are rewritten too this time. She and the voice should sound as if they are in the same conversation and she doesn't trust it. An entry may stand here twice, once in the log and once in the scene: the words must then be the same.

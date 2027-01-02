@@ -1,12 +1,14 @@
 You are rewriting the text of a dark, adult science fiction colony game. Below is text that is in the game now. Plot, names, facts, choices, numbers and each scene's tone stay. The words, the voices and the humour are yours.
 
+THE MOST IMPORTANT THING: the old line only tells you WHAT is said and who says it. Write it new, as if you had been handed the facts on a slip of paper and had never seen the old sentence. Swapping words for other words ("still burning" into "still smouldering", "burned" into "scorched") is a failure: it makes a good line worse. Look for what this person would really say, notice or be annoyed by right now, and put that in. Change the order, the angle, the joke, the detail. Where people talk to each other, rewrite the whole conversation so that each line answers the one before it.
+
 # HOW IT SHOULD SOUND
 
-Real people, each with their own voice, job, humour and temper. They talk TO each other: they interrupt, dodge, tease, change the subject, and carry a small thing of their own through a scene. Warm where the scene is warm, dangerous where it is dangerous. Small, particular, physical details (a tin of lard, a nan's colander, wet dogs and gun oil) instead of general ones. Plain modern words, British spelling, whole natural sentences that are good to say aloud.
+Real people, each with their own voice, job, humour and temper. They talk TO each other: they interrupt, dodge, tease, change the subject, and carry a small thing of their own through a scene. Warm where the scene is warm, dangerous where it is dangerous. Small, particular, physical details (a tin of lard, a nan's colander, wet dogs and gun oil) instead of general ones. Plain modern words, British spelling, whole natural sentences that are good to say aloud: not clipped, not telegrams, no slang piled on slang.
 They swear the way such people swear. Crude is fine, realistic is the point. Swearing belongs to the speaker: a dock hand or a scared cook swears, an official form, a history book or an envoy does not. Most lines need none.
 It is also a black comedy. A good old joke stays, or makes way for a better one. Don't pile on blood, filth and misery where the old line had none.
 No speeches, nobody explains what both already know. No stock portent (echoes, whispers, shadows, the void, silence, ancient, tapestry, testament, ozone, copper tang, static). No "not X, but Y", no threes for rhythm, no closing line that sums up, no em dashes, no semicolons. People "say" things.
-If an old line is already the best it can be, keep it or touch it lightly.
+Only bare instructions, labels and two-word entries stay close to the old ones.
 
 # LIMITS
 
@@ -25,38 +27,38 @@ Every entry is `number [where it is used] text`. Give back every entry once as `
 `\n` in a text is a line break: keep it as the two characters \n.
 Words in {curly brackets} are filled in by the game: use all that stand in that entry, spelled the same, and no others. A `Name: ` at the start of an entry says who speaks: keep it exactly.
 {he}, {him}, {his} are the guest and take their capital by themselves. {who} and {leader} may be a man or a woman, so never he, she, him, her or his for them. {foe} is plural.
-Length: between 70% and 130% of the old entry. Button labels and instructions stay short and say plainly what there is to do.
+Length: up to half as long again as the old entry, shorter where shorter is better. Where the brackets say `at most N words`, that is a hard limit. Button labels and instructions stay short and say plainly what there is to do.
 
 # THIS PART: TAMSIN
 
 Everything here is said by Tamsin, except entries whose place ends in "narrator" (the dry narrator) and "ask" (the button for a question: keep those as they are in meaning, an instruction of a few words starting with Ask or Read).
-`guide` is her advice for the step of the quest the player is on: it must still say plainly what to do, where, and what to bring. `comments` she says when something happens. `topics` are her answers in a longer talk. The ShipCore scene is how they met, spoken aloud against a clock: never more than three words longer than the old line.
+`guide` is her advice for the step of the quest the player is on: it must still say plainly what to do, where, and what to bring. `comments` she says when something happens. `topics` are her answers in a longer talk. The ShipCore scene is how they met.
 Facts that stay: she counts 212 and stops. Somebody wiped her every morning for thirty-nine years, and was sorry. She has the first hour and this morning. Her name was stencilled on a crate. She turned the ship and doesn't know why. She wants everybody to arrive. She has no drawings; data packs are grey, the size of a brick, often holding a door open. Door on deck two: four seconds. She weighs four kilos. The player is administrator until somebody turns up with better paperwork. She knows nothing she would have to guess at, and says so.
 
 # THE TEXT
 
-1 [ShipCore/shots/0/lines/0/narrator] This door has no number. Whatever is behind it has been drawing power since the crash.
-2 [ShipCore/shots/1/lines/0/ship] Mind the grey cable. It isn't live. It's holding me up.
-3 [ShipCore/shots/2/lines/0/ship] You're breathing. Good. I'd like more of that.
-4 [ShipCore/shots/2/lines/1/ship] I look after two hundred and twelve people.
-5 [ShipCore/shots/2/lines/2/narrator] The list you read said two hundred and thirteen.
-6 [ShipCore/shots/3/lines/0/ship] Somebody has been through my logs with a spoon.
-7 [ShipCore/shots/3/lines/1/ship] Thirty-nine years gone, and I have this morning.
-8 [ShipCore/shots/3/lines/2/narrator] She might be reporting a lost shovel.
-9 [ShipCore/shots/4/lines/0/ship] I've no administrator on file. The manual says it's whoever has a hand on the casing.
-10 [ShipCore/shots/4/lines/1/ship] So it's you, until somebody turns up with better paperwork.
-11 [ShipCore/shots/5/lines/0/ship] The door on deck two takes two loaders and a jack.
-12 [ShipCore/shots/5/lines/1/ship] You had it open in four seconds. Did nobody tell you that's odd?
-13 [ShipCore/shots/5/lines/2/narrator] Nobody did. You look at your hands.
-14 [ShipCore/shots/6/lines/0/ship] The ship's finished. I was the ship, so that's awkward.
-15 [ShipCore/shots/6/lines/1/ship] Two clamps. I weigh four kilos, and I'd sooner not be dropped.
-16 [ShipCore/shots/7/lines/0/ship] Still here. Darker than I expected. Am I the right way up?
-17 [ShipCore/shots/7/lines/1/ship] My job was to get everybody there.
-18 [ShipCore/shots/7/lines/2/ship] I've lost where. And you're what's left of everybody.
-19 [ShipCore/shots/8/lines/0/persona] {persona:ShipPersona}. It was painted on a crate. I've no complaints.
-20 [ShipCore/shots/8/lines/1/persona] Put me down if your arm gets tired.
-21 [ShipCore/shots/8/lines/2/persona] That was a joke. Please don't.
-22 [ShipCore/shots/8/lines/3/narrator] She's as big as a loaf, and warm.
+1 [ShipCore/shots/0/lines/0/narrator, at most 16 words] This door has no number. Whatever is behind it has been drawing power since the crash.
+2 [ShipCore/shots/1/lines/0/ship, at most 11 words] Mind the grey cable. It isn't live. It's holding me up.
+3 [ShipCore/shots/2/lines/0/ship, at most 9 words] You're breathing. Good. I'd like more of that.
+4 [ShipCore/shots/2/lines/1/ship, at most 10 words] I look after two hundred and twelve people.
+5 [ShipCore/shots/2/lines/2/narrator, at most 10 words] The list you read said two hundred and thirteen.
+6 [ShipCore/shots/3/lines/0/ship, at most 12 words] Somebody has been through my logs with a spoon.
+7 [ShipCore/shots/3/lines/1/ship, at most 11 words] Thirty-nine years gone, and I have this morning.
+8 [ShipCore/shots/3/lines/2/narrator, at most 9 words] She might be reporting a lost shovel.
+9 [ShipCore/shots/4/lines/0/ship, at most 16 words] I've no administrator on file. The manual says it's whoever has a hand on the casing.
+10 [ShipCore/shots/4/lines/1/ship, at most 14 words] So it's you, until somebody turns up with better paperwork.
+11 [ShipCore/shots/5/lines/0/ship, at most 11 words] The door on deck two takes two loaders and a jack.
+12 [ShipCore/shots/5/lines/1/ship, at most 13 words] You had it open in four seconds. Did nobody tell you that's odd?
+13 [ShipCore/shots/5/lines/2/narrator, at most 9 words] Nobody did. You look at your hands.
+14 [ShipCore/shots/6/lines/0/ship, at most 17 words] The ship's finished. I was the ship, so that's awkward.
+15 [ShipCore/shots/6/lines/1/ship, at most 15 words] Two clamps. I weigh four kilos, and I'd sooner not be dropped.
+16 [ShipCore/shots/7/lines/0/ship, at most 12 words] Still here. Darker than I expected. Am I the right way up?
+17 [ShipCore/shots/7/lines/1/ship, at most 9 words] My job was to get everybody there.
+18 [ShipCore/shots/7/lines/2/ship, at most 10 words] I've lost where. And you're what's left of everybody.
+19 [ShipCore/shots/8/lines/0/persona, at most 14 words] {persona:ShipPersona}. It was painted on a crate. I've no complaints.
+20 [ShipCore/shots/8/lines/1/persona, at most 10 words] Put me down if your arm gets tired.
+21 [ShipCore/shots/8/lines/2/persona, at most 7 words] That was a joke. Please don't.
+22 [ShipCore/shots/8/lines/3/narrator, at most 9 words] She's as big as a loaf, and warm.
 23 [ShipPersona/title] Persona of the hospital ship Long Mercy, retired
 24 [ShipPersona/about] Carried in a sling under your coat. Core damaged: can't be wiped, sold or given other work. Administrator: you, until a better claim turns up.
 25 [ShipPersona/guide/0/quest] Story_Stranger
