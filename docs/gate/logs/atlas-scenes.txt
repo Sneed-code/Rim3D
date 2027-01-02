@@ -1,4 +1,5 @@
 commit 8d3ee967dce703053932add606a954865fb02872
+Compared 2027-01-02 with commit e18574c9de6559d73b59c1000317e7f6fd485071: sim, data and the quests and scenes tests are the same as when it was played. New is hud's list of road kinds: read beside RoadSystem (Roads.cpp 126 to 141, one kind for each def of type kind) and data/defs/Roads, six on both sides, the same names (also checked by tools/check_lessons.py, road-strip).
 Sim half of the quests test's telephone chapter, against this pack's own library, played again 2027-01-01 after more's fixes came in.
 
 --- quests_call.cpp

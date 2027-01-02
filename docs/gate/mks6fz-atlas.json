@@ -20,8 +20,8 @@
   "proof": "log:docs/gate/logs/atlas-art.txt"
  },
  "scene": {
-  "digest": "2c891898c5",
-  "answer": "The new chapter of the quests test was played in the cloud on this pack's code, in both kinds of world: the call leads to chapter 4, the scene TheChip starts and its item is there after 10 steps. Not covered: what is drawn.",
+  "digest": "b3399d7b49",
+  "answer": "The new chapter of the quests test was played in the cloud on this pack's code, in both kinds of world: the call leads to chapter 4, the scene TheChip starts and its item is there after 10 steps. Not covered: what is drawn. 2027-01-02: the hud test's list of road kinds got the highway after it failed in the trial; its six names are the data's six.",
   "proof": "log:docs/gate/logs/atlas-scenes.txt"
  },
  "compiled": {
