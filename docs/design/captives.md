@@ -21,6 +21,8 @@ here touches romance, and a colony's own slaves wear no irons: they go about the
 
 Numbers: `data/defs/Rules/CaptiveRules.json`. Which clip: `when` "captive ..." in the `Motions` defs. The clips: `mocap-clips.md`.
 
+In real cold the game gives people for sale something warm (`Sim::dressForCold`), as it does everybody it brings in, or they would freeze at the stall.
+
 ## The line
 The first one walks where the caravan goes. Each of the others is drawn along behind the one before, as a trailer is, 1.12 m apart. The whole
 visit goes no faster than the shortest pair of irons in the line lets it. When somebody stumbles, all wait. One who is down is left off the

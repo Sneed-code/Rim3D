@@ -17,3 +17,5 @@ neck, prisoners hang in wall shackles and frames. `docs/design/captives.md`.
 - No painted build menu icon for the two buildings yet (the icons are on another branch).
 
 Rough film: project files `l2iv9g/captives_rough.mp4`, by `tools/captives/film.py` with the game's own rule.
+
+Checks, 2 January 2027, in the cloud: all unit tests, all 50 other ctest runs, `check_defs`, tools tests, `uecheck` clean; `simcheck` clean on the changed files.
