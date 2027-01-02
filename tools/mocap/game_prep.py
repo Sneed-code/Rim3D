@@ -55,6 +55,10 @@ CLIPS = {
                     "comment": "One sideways stroke with the right hand, over and over."},
     "SmokeEasy": {"parts": [("SmokeDraw", 0.5, 4.2, False), ("SmokeDraw", 4.2, 3.5, True, 5)], "origin": "start", "loop": True, "close": True,
                     "comment": "A draw on a smoke, standing; then the arm held out at ease for a while."},
+    "PickUpLoad": {"parts": [("PickUpBasket", 0.4, 1.3, False, 1.6)], "origin": "end",
+                   "comment": "Bends to a basket or box on the ground and comes up with it in both hands."},
+    "PutDownLoad": {"parts": [("PickUpBasket", 1.3, 0.4, True, 1.6)], "origin": "start",
+                    "comment": "Sets a basket or box down on the ground and straightens up (the picking up, backwards)."},
     "PairCuddleB": {"parts": [("PairCuddlePartner", 0.0, None, False)], "own": True, "pair": "PairCuddle", "loop": True},
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
@@ -62,6 +66,20 @@ CLIPS = {
     "PairPassJointB": {"parts": [("PairPassJointPartner", 0.0, None, False)], "own": True, "pair": "PairPassJoint"},
     "PairGiveLightB": {"parts": [("PairGiveLightPartner", 0.0, None, False)], "own": True, "pair": "PairGiveLight"},
     "PairTalkSmokeB": {"parts": [("PairTalkSmokePartner", 0.0, None, False)], "own": True, "pair": "PairTalkSmoke", "loop": True},
+    "PairBarkeeperB": {"parts": [("PairBarkeeperPartner", 0.0, None, False)], "own": True, "pair": "PairBarkeeper"},
+    "PairBegCoinB": {"parts": [("PairBegCoinPartner", 0.0, None, False)], "own": True, "pair": "PairBegCoin"},
+    "PairBlessingB": {"parts": [("PairBlessingPartner", 0.0, None, False)], "own": True, "pair": "PairBlessing"},
+    "PairGateGuardB": {"parts": [("PairGateGuardPartner", 0.0, None, False)], "own": True, "pair": "PairGateGuard"},
+    "PairGiveBreadB": {"parts": [("PairGiveBreadPartner", 0.0, None, False)], "own": True, "pair": "PairGiveBread"},
+    "PairHaggleB": {"parts": [("PairHagglePartner", 0.0, None, False)], "own": True, "pair": "PairHaggle"},
+    "PairLoadCartB": {"parts": [("PairLoadCartPartner", 0.0, None, False)], "own": True, "pair": "PairLoadCart"},
+    "PairPickpocketB": {"parts": [("PairPickpocketPartner", 0.0, None, False)], "own": True, "pair": "PairPickpocket"},
+    "PairPortersA": {"parts": [("PairPorters", 0.0, 3.4, False), ("PairPorters", 3.4, 0.0, True)], "own": True, "pair": "PairPorters",
+                     "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood."},
+    "PairPortersB": {"parts": [("PairPortersPartner", 0.0, 3.4, False), ("PairPortersPartner", 3.4, 0.0, True)], "own": True, "pair": "PairPorters",
+                     "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood."},
+    "PairSealDealB": {"parts": [("PairSealDealPartner", 0.0, None, False)], "own": True, "pair": "PairSealDeal"},
+    "PairServePotB": {"parts": [("PairServePotPartner", 0.0, None, False)], "own": True, "pair": "PairServePot"},
     "PairShareBenchA": {"parts": [("PairShareBench", 0.0, 8.7, False), ("PairShareBench", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
                         "comment": "Two on a bench: one draws, hands it over, the other draws; then the same backwards, so it comes back (Grok)."},
     "PairShareBenchB": {"parts": [("PairShareBenchPartner", 0.0, 8.7, False), ("PairShareBenchPartner", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
@@ -77,7 +95,8 @@ CLIPS = {
     "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
                          "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py)."},
 }
-PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
+PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None),
+         "PairBarkeeper": (0.0, None), "PairBegCoin": (3.0, 6.0), "PairBlessing": (1.0, 7.0), "PairGateGuard": (1.5, None), "PairGiveBread": (0.3, 2.5), "PairHaggle": (0.0, None), "PairLoadCart": (2.0, 3.4), "PairPickpocket": (3.0, 7.0), "PairPorters": (0.5, 3.0), "PairSealDeal": (0.5, None), "PairServePot": (0.0, None)}
 BLEND = 0.35
 
 

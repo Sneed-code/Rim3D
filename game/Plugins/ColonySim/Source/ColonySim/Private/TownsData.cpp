@@ -200,6 +200,9 @@ std::string TownBrain::saveText() const {
         j["template"] = t.templateId;
         j["live"] = t.live;
         j["alarm"] = t.alarm == TownAlarm::Alarm;
+        if (t.startledUntil >= 0) {
+            j["startled"] = t.startledUntil;
+        }
         j["quietHours"] = t.quietHours;
         j["hostile"] = t.hostile;
         j["ruined"] = t.ruined;
@@ -313,6 +316,7 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.templateId = townStr(j, "template");
         t.live = townBool(j, "live");
         t.alarm = townBool(j, "alarm") ? TownAlarm::Alarm : TownAlarm::Calm;
+        t.startledUntil = j.contains("startled") ? townInt(j, "startled") : -1;
         t.quietHours = townNum(j, "quietHours");
         t.hostile = townBool(j, "hostile");
         t.ruined = townBool(j, "ruined");

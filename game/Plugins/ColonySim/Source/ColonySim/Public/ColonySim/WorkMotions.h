@@ -6,6 +6,7 @@
 // it is worked out afresh for every snapshot, never saved and never hashed.
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Carried.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/PairFit.h"
@@ -137,6 +138,11 @@ struct COLONY_API WorkMotion {
     std::string smokes;             // it breathes smoke after each draw: "joint", "pipe" or "bong" (Exhale.h); empty: none
     bool bothHold = false;          // of a pair: each has one of these in hand
     std::vector<float> passes;      // of a pair: when the thing in hand goes to the other one, seconds into the clip
+    // Everything it has in the hands, on the head or across the shoulders over the main clip, by the one rule for that
+    // (Carried.h), and what the other one of a pair has.
+    std::vector<carried::Span> things;
+    std::vector<carried::Span> partnerThings;
+    bool upper = false;             // only the upper body plays it, over the walk or the stand under it: a load that is carried
     bool older = false;             // no clip of its own: Unreal's older motions play on, but the pawn keeps its seat
     std::vector<int> variants;      // other motions that do as well: one is taken by pawn
 };
@@ -229,7 +235,8 @@ public:
     // `wanted` null: no motion now. `mustLeave`: the pawn walks, fights, was hurt or is otherwise needed, so it leaves the
     // clip at once by a blend and plays no getting up. `syncSeconds` 0 or more: the moment is the sim's (a pair's shared clock,
     // how far a body is up on the back).
-    Frame step(const MotionBook& book, const WorkMotion* wanted, MotionSide side, float dt, bool mustLeave, float syncSeconds = -1.0f);
+    // `who`: everybody at the same thing begins it elsewhere and goes at their own pace, a little (0: exactly as filmed).
+    Frame step(const MotionBook& book, const WorkMotion* wanted, MotionSide side, float dt, bool mustLeave, float syncSeconds = -1.0f, uint32_t who = 0);
     // At the motion itself, neither sitting down to it nor getting up from it (what it holds is in its hands).
     bool atMain() const { return frame_.part == Part::Main; }
     void reset();
