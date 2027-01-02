@@ -174,11 +174,10 @@ def raw(PV):
     return np.stack([x + PV.SHELL[0], y + PV.SHELL[1]], -1)
 
 
-def draw(job):
+def person(job):
+    """One person's skin, eyes, lashes, brows, hair and clothes, put into the scene that is open."""
     import bpy
-    from mathutils import Vector
     d, work, sex = np.load(job["scene"]), job["work"], job["sex"]
-    bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
 
     def mesh(name, p, f, uv, smooth=True):
@@ -272,7 +271,7 @@ def draw(job):
     # the skin: one material for the head, one for neck, shoulders and chest, each with its own sheets (skin_preview.PARTS)
     o, nt, b = mesh("body", d["body_p"], d["body_f"], d["body_uv"])
     sub = o.modifiers.new("s", "SUBSURF")
-    sub.render_levels = sub.levels = 3
+    sub.render_levels = sub.levels = job.get("sub", 3)
     sub.boundary_smooth = "PRESERVE_CORNERS"
     layer = o.data.color_attributes.new("t", "FLOAT_COLOR", "CORNER")
     layer.data.foreach_set("color", np.c_[d["body_thick"] * 0.0020, d["body_hole"], d["body_hole"], np.ones(len(d["body_hole"]))].astype("f4").ravel())
@@ -281,7 +280,16 @@ def draw(job):
     m.use_nodes = True
     o.data.materials.append(m)
     skin(m.node_tree, m.node_tree.nodes["Principled BSDF"], "trunk", *job["parts"]["trunk"])
-    o.data.polygons.foreach_set("material_index", (d["body_uv"].reshape(len(d["body_f"]), -1, 2)[..., 0].mean(1) < 0.62).astype("i4"))
+    spot = d["body_uv"].reshape(len(d["body_f"]), -1, 2)
+    which = (spot[..., 0].mean(1) < 0.62).astype("i4")
+    if "whole" in job["parts"]:        # a whole figure: one coarser sheet of all the skin where the fine ones don't reach
+        m = bpy.data.materials.new("whole")
+        m.use_nodes = True
+        o.data.materials.append(m)
+        skin(m.node_tree, m.node_tree.nodes["Principled BSDF"], "whole", *job["parts"]["whole"])
+        inside = [((spot[..., 0] > u) & (spot[..., 0] < u + w) & (1 - spot[..., 1] > v) & (1 - spot[..., 1] < v + h)).all(1) for u, v, w, h in (job["parts"][k] for k in ("skin", "trunk"))]
+        which = np.where(np.where(which == 0, *inside), which, 2)
+    o.data.polygons.foreach_set("material_index", which.astype("i4"))
     # the eyes
     for k in ("1", "-1"):
         o, nt, b = mesh("eye" + k, d[f"eye{k}_p"], d[f"eye{k}_f"], d[f"eye{k}_uv"])
@@ -363,9 +371,25 @@ def draw(job):
                 nt.links.new(b.outputs[0], end.inputs[0])
                 o.data.materials.clear()
                 o.data.materials.append(h)
+    if "wear" in job:        # clothes and strands of a race's own (tools/races/folk/dress.py)
+        sys.path.insert(0, os.path.dirname(job["wear"]))
+        __import__(os.path.basename(job["wear"])[:-3]).put_on(job, mesh, node, held)
     for name in job["skip"]:
         if name in bpy.data.objects:
             bpy.data.objects.remove(bpy.data.objects[name])
+
+
+def draw(job):
+    """The pictures: one person, or several side by side (job["group"]: a job each, with "at" and "yaw" and "height")."""
+    import bpy
+    from mathutils import Matrix, Vector
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    for one in job.get("group", [job]):
+        was = set(bpy.data.objects)
+        person(one)
+        for o in set(bpy.data.objects) - was:
+            o.matrix_world = Matrix.Translation(one.get("at", (0, 0, 0))) @ Matrix.Rotation(np.radians(one.get("yaw", 0.0)), 4, "Z") @ Matrix.Scale(one.get("height", 1.0), 4) @ o.matrix_world
     # light: a window to one side, a weak fill, a rim
     at = Vector(job["centre"])
 
@@ -377,13 +401,18 @@ def draw(job):
         a.location = at + Vector((np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el), np.sin(el))) * far
         a.rotation_euler = (a.location - at).to_track_quat("Z", "Y").to_euler()
         s.collection.objects.link(a)
-    if job["light"] == "side":        # a low warm sun from one side behind, the sky from the other: shine and relief show
+    if job["light"] == "none":
+        pass
+    elif job["light"] == "side":        # a low warm sun from one side behind, the sky from the other: shine and relief show
         area(82, 24, 1.5, 0.35, 34, (1.0, 0.86, 0.70))
         area(-35, 28, 1.6, 0.5, 16, (0.84, 0.92, 1.0))
     else:
         area(job["key"], 30, 1.5, 0.45, 26, (1.0, 0.965, 0.92))
         area(50, 8, 1.8, 1.6, 7, (0.80, 0.90, 1.0))
         area(150, 25, 1.2, 0.5, 9, (0.88, 0.94, 1.0))
+    if "stage" in job:        # several people on plain ground
+        sys.path.insert(0, os.path.dirname(job["stage"]))
+        __import__(os.path.basename(job["stage"])[:-3]).stage(job, s)
     w = bpy.data.worlds.new("w")
     s.world, w.use_nodes = w, True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.72, 1)
@@ -406,6 +435,10 @@ def draw(job):
     s.render.resolution_x, s.render.resolution_y = job["px"], job["py"]
     s.render.image_settings.file_format, s.render.image_settings.color_depth = "PNG", "16"
     s.render.filepath = job["out"]
+    if "border" in job:        # one figure of a row, on nothing: laid over the ground afterwards
+        s.render.film_transparent, s.render.image_settings.color_mode = True, "RGBA"
+        s.render.use_border = True
+        s.render.border_min_x, s.render.border_max_x = job["border"]
     bpy.ops.render.render(write_still=True)
     print("RENDERED")
 

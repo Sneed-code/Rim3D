@@ -1,0 +1,96 @@
+"""Who the elves and dwarves are: numbers only (folk.py puts them on). Places of 'bones' in centimetres on the average man's head from between the eyes:
+x to the side, y back, z up (mh_races.push). All of them grown people: a dwarf's age is at least a human's of forty."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "makehuman"))
+from mh_races import both, push
+
+RACES = {
+    # Tall, light-boned, ageless. Long oval skull, high cheekbones over flat cheeks, large eyes a little aslant set under a clean brow, a narrow straight nose,
+    # a fine firm jaw, a long neck, long hands. Ears a hand's breadth long: up, back and a little out.
+    "elf": {
+        "real": 0.85, "age": {"f": 0.0, "m": 0.04}, "size": {"f": 0.985, "m": 0.985}, "form": 1.0,
+        "head": {"head-oval": 0.35, "head-fat-decr": 0.25, "head-scale-vert-incr": 0.10, "nose-width1-decr": 0.3, "nose-width2-decr": 0.35, "nose-point-width-decr": 0.35, "nose-flaring-decr": 0.35,
+                 "nose-hump-decr": 0.2, "chin-width-decr": 0.25, "chin-prominent-incr": 0.15,
+                 **both("cheek-bones-incr", 0.35), **both("cheek-trans-up", 0.45), **both("eye-scale-incr", 0.45), **both("eye-corner1-up", 0.55), **both("eye-corner2-down", 0.10)},
+        "head_f": {"chin-triangle": 0.25, "mouth-lowerlip-volume-incr": 0.2, "mouth-upperlip-volume-incr": 0.15, "nose-point-up": 0.2, **both("eye-scale-incr", 0.65)},
+        "head_m": {"chin-bones-incr": 0.25, "chin-height-incr": 0.15, "head-rectangular": 0.15},
+        "bones": [push((4.5, 1.4, 2.3), (1.5, 1.8, 0.8), (0.05, -0.20, 0.25)),      # the brow's outer end flies up
+                  push((5.7, 3.2, -1.7), (1.8, 2.4, 1.1), (0.10, -0.22, 0.18)),      # cheekbones high and clear
+                  push((4.7, 3.0, -5.0), (1.6, 2.4, 1.7), (-0.18, 0.12, 0.0)),       # the cheek under them flat, not starved
+                  push((6.0, 7.2, -7.0), (2.0, 3.0, 2.2), (-0.12, 0, 0.12))],        # a light jaw
+        "lids": {"hood": 0.5},
+        "ears": {"point": 1.55, "wing": 0.55, "scale": 0.25, "long": 0.030, "up": 0.62, "back": 0.66, "out": 0.34, "slim": 0.18, "nolobe": 0.6},
+        "body": {"neck-scale-horiz-decr": 0.35, "neck-scale-vert-incr": 0.0, "torso-scale-depth-decr": 0.2, "measure-waist-circ-decr": 0.25, **both("lowerarm-scale-horiz-decr", 0.2), **both("lowerleg-scale-horiz-decr", 0.2)},
+        "body_f": {"neck-scale-horiz-decr": 0.5, "neck-scale-depth-decr": 0.25},
+        "hands": {**both("hand-fingers-length-incr", 0.55), **both("hand-fingers-diameter-decr", 0.45)},
+        "feet": {**both("foot-scale-horiz-decr", 0.35)},
+        "builds": {"f": {"Thin": 0.50, "Muscular": 0.15}, "m": {"Thin": 0.35, "Muscular": 0.35}}, "height": {"f": 1.07, "m": 1.06}, "legLength": 0.05,
+        "f": [
+            dict(name="Liriel", seed=62, head={"head-diamond": 0.2, "nose-scale-vert-incr": 0.15, **both("eye-trans-out", 0.2)}, bones=[], ears={"long": 0.032}),
+            dict(name="Anvethe", seed=610, head={"head-rectangular": 0.25, "chin-height-incr": 0.25, "nose-scale-vert-incr": 0.4, "nose-hump-incr": 0.35, "mouth-scale-horiz-incr": 0.25, **both("eye-height2-decr", 0.35), **both("cheek-volume-decr", 0.25)}, bones=[push((6.0, 7.2, -7.2), (1.8, 2.8, 1.8), (0.18, 0, -0.1))], ears={"long": 0.040, "up": 0.45, "back": 0.80}),
+            dict(name="Sabrae", seed=647, head={"nose-width3-incr": 0.5, "nose-flaring-incr": 0.45, "nose-point-width-incr": 0.35, "mouth-upperlip-volume-incr": 0.45, "mouth-lowerlip-volume-incr": 0.45, "mouth-upperlip-height-incr": 0.35, **both("cheek-volume-incr", 0.2)}, bones=[], ears={"long": 0.026, "up": 0.70, "back": 0.60}),
+            dict(name="Ysolde", seed=21, head={"head-invertedtriangular": 0.45, "chin-height-decr": 0.3, "nose-point-up": 0.35, "nose-scale-vert-decr": 0.15, "mouth-scale-horiz-decr": 0.2, **both("eye-scale-incr", 0.2), **both("cheek-volume-incr", 0.25)}, bones=[], ears={"long": 0.022, "out": 0.5, "up": 0.66}),
+        ],
+        "m": [
+            dict(name="Corvane", seed=531, head={"head-rectangular": 0.25, "nose-scale-vert-incr": 0.1, "chin-prominent-incr": 0.2, "eyebrows-trans-down": 0.35}, bones=[push((6.0, 7.2, -7.2), (1.8, 2.8, 1.8), (0.25, 0, -0.15)), push((3.0, 0.3, 2.2), (2.4, 1.8, 0.9), (0, -0.25, -0.08))], ears={"long": 0.034}),
+            dict(name="Ithren", seed=684, head={"head-diamond": 0.35, "nose-hump-incr": 0.5, "nose-scale-vert-incr": 0.35, "chin-height-incr": 0.2, "mouth-upperlip-height-decr": 0.2, **both("cheek-volume-decr", 0.4), **both("eye-height2-decr", 0.35)}, bones=[push((4.7, 3.0, -5.0), (1.6, 2.4, 1.7), (-0.15, 0.15, 0.0))], ears={"long": 0.044, "up": 0.42, "back": 0.82}),
+            dict(name="Oduran", seed=33, head={"nose-width3-incr": 0.55, "nose-flaring-incr": 0.5, "nose-point-width-incr": 0.4, "mouth-upperlip-volume-incr": 0.45, "mouth-lowerlip-volume-incr": 0.4, "head-square": 0.2}, bones=[push((3.0, 0.3, 2.2), (2.4, 1.8, 0.9), (0, -0.15, -0.05))], ears={"long": 0.028, "up": 0.70, "back": 0.58}),
+            dict(name="Faelun", seed=57, head={"head-age-decr": 0.1, "nose-point-up": 0.3, "nose-scale-vert-decr": 0.1, "mouth-lowerlip-volume-incr": 0.2, "eyebrows-trans-down": 0.25, **both("eye-scale-incr", 0.2)}, bones=[push((6.0, 7.2, -7.2), (1.8, 2.8, 1.8), (0.12, 0, -0.05))], ears={"long": 0.024, "out": 0.48}),
+        ],
+    },
+    # Short, broad and heavy-boned, never childlike: a big low skull, a heavy brow with a frown in it, a strong broad nose, cheekbones like knuckles, a square
+    # jaw under a wide mouth, lined skin, thick neck, barrel chest, forearms and hands of people who lift.
+    "dwarf": {
+        "real": 0.80, "age": {"f": 0.40, "m": 0.36}, "size": {"f": 1.05, "m": 1.10}, "form": 1.0,
+        "head": {"head-round": 0.45, "head-scale-horiz-incr": 0.7, "head-scale-vert-decr": 0.25, "forehead-scale-vert-decr": 0.35, "nose-volume-incr": 0.6, "nose-width1-incr": 0.35, "nose-width2-incr": 0.7, "nose-width3-incr": 0.75, "nose-point-width-incr": 0.9, "nose-flaring-incr": 0.6,
+                 "chin-width-incr": 0.7, "chin-bones-incr": 0.5, "chin-height-decr": 0.2, "mouth-scale-horiz-incr": 0.45, "mouth-laugh-lines-in": 0.25, **both("cheek-bones-incr", 0.5), **both("ear-scale-incr", 0.35), **both("eye-scale-decr", 0.10)},
+        "head_f": {"nose-width1-incr": 0.0, "nose-width2-incr": 0.35, "nose-width3-incr": 0.45, "nose-point-width-incr": 0.65, "nose-volume-incr": 0.35, "nose-scale-vert-decr": 0.25, "head-round": 0.25, "chin-width-incr": 0.35, "chin-bones-incr": 0.15, "chin-height-decr": 0.3, "mouth-lowerlip-volume-incr": 0.2, "mouth-upperlip-volume-incr": 0.15, "mouth-laugh-lines-in": 0.1, **both("cheek-volume-incr", 0.15)},
+        "head_m": {"chin-prominent-incr": 0.5, "nose-scale-depth-incr": 0.12, "nose-scale-horiz-incr": 0.5},
+        "bones": [push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.45, -0.45, 0.0)),       # cheekbones
+                  push((6.1, 7.4, -7.2), (2.3, 3.2, 2.6), (0.40, 0, -0.05))],        # the jaw's corner
+        "bones_m": [push((2.9, 0.4, 2.3), (2.3, 2.0, 0.95), (0.10, -0.85, -0.22)),    # the ridge over the eyes
+                    push((0, 0.0, 2.1), (1.5, 2.0, 1.0), (0, -0.55, 0)), push((0, -2.3, -3.6), (1.5, 1.6, 1.2), (0, -0.05, -0.25))],
+        "bones_f": [push((2.9, 0.4, 2.3), (2.3, 2.0, 1.0), (0.05, -0.30, -0.08)), push((5.0, 2.6, -4.6), (2.0, 2.4, 1.8), (0.20, -0.22, 0))],
+        "lids": {"hood": 0.9},
+        "body": {"neck-scale-horiz-incr": 0.6, "neck-scale-depth-incr": 0.45, "torso-scale-depth-incr": 0.75, "torso-scale-horiz-incr": 0.85, "hip-scale-horiz-incr": 0.5, "hip-scale-depth-incr": 0.4, **both("upperarm-scale-horiz-incr", 0.25), **both("upperarm-scale-depth-incr", 0.25), **both("upperleg-scale-horiz-incr", 0.6), **both("upperleg-scale-depth-incr", 0.5), **both("lowerarm-muscle-incr", 0.6), **both("lowerarm-scale-horiz-incr", 0.55), **both("lowerarm-scale-depth-incr", 0.4), **both("lowerleg-scale-horiz-incr", 0.4), **both("lowerleg-scale-depth-incr", 0.3)},
+        "body_f": {"neck-scale-horiz-incr": 0.35, "neck-scale-depth-incr": 0.25, "torso-scale-depth-incr": 0.6, "torso-scale-horiz-incr": 0.8, "hip-scale-horiz-incr": 0.6, **both("lowerarm-muscle-incr", 0.35)},
+        "hands": {**both("hand-scale-incr", 0.55), **both("hand-fingers-diameter-incr", 0.8), "measure-wrist-circ-incr": 0.5},
+        "feet": {**both("foot-scale-incr", 0.3), **both("foot-scale-horiz-incr", 0.6)},
+        "builds": {"f": {"BigBoned": 1.0, "Muscular": 0.6, "Heavy": 0.7, "Fat_Hips": 0.35, "Fat_Upper": 0.35}, "m": {"BigBoned": 1.0, "Muscular": 0.8, "Heavy": 0.45, "Massive": 0.35}}, "height": {"f": 0.83, "m": 0.82}, "legLength": -0.17,
+        "f": [
+            dict(name="Hildra", seed=62, head={"head-round": 0.15, "nose-point-up": 0.2, **both("cheek-volume-incr", 0.15)}, bones=[]),
+            dict(name="Brynja", seed=610, head={"head-rectangular": 0.3, "nose-hump-incr": 0.5, "nose-scale-vert-incr": 0.25, "chin-height-incr": 0.15, "mouth-upperlip-height-decr": 0.15, **both("eye-height2-decr", 0.3)}, bones=[push((2.9, 0.4, 2.3), (2.3, 2.0, 1.0), (0.05, -0.14, -0.08))], age=0.38),
+            dict(name="Marrow", seed=647, head={"nose-width3-incr": 0.35, "nose-flaring-incr": 0.4, "mouth-upperlip-volume-incr": 0.5, "mouth-lowerlip-volume-incr": 0.45, "mouth-upperlip-height-incr": 0.3}, bones=[], age=0.30),
+            dict(name="Torvi", seed=330, head={"head-diamond": 0.3, "nose-point-width-incr": 0.35, "nose-point-up": 0.3, "chin-cleft-incr": 0.35, **both("cheek-bones-incr", 0.3)}, bones=[push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.10, -0.15, 0.1))], age=0.28),
+        ],
+        "m": [
+            dict(name="Dorrik", seed=531, head={"nose-scale-vert-incr": 0.2, "nose-point-width-incr": 0.25}, bones=[], age=0.34),
+            dict(name="Haldrun", seed=684, head={"head-rectangular": 0.2, "nose-hump-incr": 0.75, "nose-scale-vert-incr": 0.45, "nose-point-down": 0.3, **both("cheek-volume-decr", 0.35), **both("eye-height2-decr", 0.3)}, bones=[], age=0.55),
+            dict(name="Obrek", seed=33, head={"nose-width3-incr": 0.5, "nose-flaring-incr": 0.5, "nose-width1-incr": 0.3, "mouth-upperlip-volume-incr": 0.4, "mouth-lowerlip-volume-incr": 0.4, "head-round": 0.2}, bones=[], age=0.30),
+            dict(name="Stenn", seed=57, head={"head-round": 0.25, "head-fat-incr": 0.2, "nose-point-up": 0.25, "nose-point-width-incr": 0.5, "nose-volume-incr": 0.3, **both("cheek-volume-incr", 0.3)}, bones=[], age=0.26),
+        ],
+    },
+}
+
+# How each one looks. skin, lip: sRGB; iris, hair: linear; style: a hair style of the game's; brow: shape, thickness, fullness, arch (BrowHairs.cpp); beard: beard.STYLES;
+# wear: what the pictures dress them in (the game's own garments; cloth, dye), never part of the race.
+def look(skin, lip, iris, hair, style, brow, beard=None, wear=(), **more): return dict(skin=skin, lip=lip, iris=iris, hair=hair, style=style, brow=brow, beard=beard, wear=wear, **more)
+ELF_COAT, DWARF_COAT = "CardiganLong", "VikingTunic"
+LOOKS = {
+    "Liriel": look((.845, .715, .650), (.72, .45, .42), (.13, .20, .17), (.52, .42, .28), "SweptLong", ("Soft arch", .8, .9, .4), plaits="temple", wear=(("VikingTunic", "Linen", (.20, .26, .20)), ("PantsWool", "Twill", (.10, .09, .07)))),
+    "Anvethe": look((.660, .490, .375), (.56, .34, .29), (.16, .11, .035), (.020, .012, .008), "Ponytail", ("High arch", .9, 1.1, .3), wear=(("Blouse", "Silk", (.42, .36, .27)), ("PantsWool", "Twill", (.055, .065, .06)))),
+    "Sabrae": look((.385, .260, .195), (.37, .20, .175), (.075, .045, .018), (.012, .009, .008), "SweptCurls", ("Rounded", .95, 1.1, .1), wear=(("VikingTunic", "Cotton", (.25, .17, .085)), ("PantsWool", "Twill", (.06, .05, .045)))),
+    "Ysolde": look((.860, .695, .625), (.74, .43, .40), (.10, .17, .24), (.26, .085, .022), "SweptWavy", ("Soft arch", .85, .9, .2), wear=(("ShirtStriped", "Linen", (.50, .46, .38)), ("PantsWool", "Wool", (.05, .09, .11)))),
+    "Corvane": look((.770, .625, .545), (.62, .41, .37), (.12, .17, .22), (.030, .018, .011), "SweptLong", ("Angled", 1.0, 1.1, 0.), wear=(("VikingTunic", "Linen", (.05, .075, .055)), ("PantsWool", "Twill", (.05, .045, .04)))),
+    "Ithren": look((.755, .640, .575), (.58, .42, .39), (.20, .17, .09), (.62, .58, .52), "HalfTied", ("Straight", .9, 1.0, 0.), plaits="temple", wear=(("CardiganLong", "Wool", (.10, .11, .15)), ("ShirtUntucked", "Linen", (.48, .45, .38)), ("PantsWool", "Twill", (.05, .05, .055)))),
+    "Oduran": look((.335, .220, .160), (.33, .19, .165), (.060, .036, .016), (.010, .008, .007), "Braid", ("Natural", 1.0, 1.1, 0.), wear=(("VikingTunic", "Cotton", (.22, .10, .05)), ("PantsWool", "Twill", (.045, .04, .04)))),
+    "Faelun": look((.800, .635, .530), (.66, .42, .37), (.15, .16, .06), (.21, .12, .050), "Messy", ("Natural", .9, 1.0, .1), wear=(("ShirtUntucked", "Linen", (.40, .38, .30)), ("PantsWool", "Wool", (.075, .07, .05)))),
+    "Hildra": look((.800, .590, .505), (.66, .38, .35), (.10, .16, .20), (.24, .075, .018), "SweptShort", ("Natural", 1.15, 1.2, .1), plaits="thick", wear=(("VikingTunic", "Wool", (.15, .045, .03)), ("PantsWool", "Twill", (.075, .06, .045)))),
+    "Brynja": look((.725, .545, .445), (.58, .37, .33), (.13, .12, .05), (.055, .028, .014), "Braid", ("Straight", 1.2, 1.2, 0.), wear=(("SweaterFisherman", "Knit", (.30, .26, .19)), ("PantsWool", "Wool", (.05, .055, .06)))),
+    "Marrow": look((.425, .285, .210), (.40, .215, .185), (.070, .042, .018), (.012, .009, .008), "Afro", ("Rounded", 1.1, 1.2, .2), wear=(("VikingTunic", "Cotton", (.075, .115, .115)), ("PantsWool", "Twill", (.06, .05, .04)))),
+    "Torvi": look((.840, .665, .575), (.70, .42, .39), (.13, .19, .15), (.42, .29, .14), "ShoulderWavy", ("Soft arch", 1.05, 1.1, .2), wear=(("ShirtStriped", "Linen", (.42, .36, .26)), ("PantsWool", "Wool", (.10, .06, .035)))),
+    "Dorrik": look((.745, .540, .450), (.58, .36, .32), (.09, .14, .18), (.17, .055, .016), "ShoulderWavy", ("Bushy", 1.35, 1.4, 0.), "Full", wear=(("VikingTunic", "Wool", (.055, .085, .13)), ("PantsWool", "Twill", (.07, .055, .04)))),
+    "Haldrun": look((.715, .550, .470), (.55, .38, .34), (.14, .16, .15), (.42, .40, .37), "Short", ("Bushy", 1.5, 1.3, 0.), "Forked", wear=(("VikingTunic", "Wool", (.17, .04, .03)), ("PantsWool", "Twill", (.06, .055, .05)))),
+    "Obrek": look((.455, .310, .230), (.42, .26, .22), (.065, .038, .016), (.014, .010, .008), "NaturalCurls", ("Bushy", 1.3, 1.4, 0.), "Round", wear=(("SweaterFisherman", "Knit", (.20, .17, .12)), ("PantsWool", "Wool", (.055, .05, .045)))),
+    "Stenn": look((.790, .595, .505), (.63, .38, .34), (.13, .14, .05), (.40, .24, .095), "Ponytail", ("Bushy", 1.25, 1.3, 0.), "Plaited", wear=(("VikingTunic", "Cotton", (.09, .12, .06)), ("PantsWool", "Twill", (.08, .06, .04)))),
+}

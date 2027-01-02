@@ -1,0 +1,133 @@
+{
+ "comment": "The elves' and dwarves' own ways to wear hair, in grow_hair.py's words (tools/makehuman/hair_styles.json explains them). Swept*: back from the brow, so long ears stand free. Nape: combed back into the plaits of beard.py (people.LOOKS 'plaits').",
+ "styles": {
+  "SweptLong": {
+   "count": 52000,
+   "to": "waist",
+   "part": "gather",
+   "segments": 64,
+   "lift": 0.005,
+   "volume": 0.007,
+   "stiffness": 0.72,
+   "gravity": 0.3,
+   "back": 0.0,
+   "clump": 0.6,
+   "clump_size": 0.012,
+   "wave": 0.003,
+   "wave_period": 0.16,
+   "frizz": 0.001,
+   "u_cut": 0.06,
+   "width_root": 8e-05,
+   "width_tip": 4e-05,
+   "fringe": 0.0,
+   "gather": {
+    "up": 0.0,
+    "back": 0.008,
+    "band": 0.024,
+    "tail_spread": 0.085
+   }
+  },
+  "SweptWavy": {
+   "count": 52000,
+   "to": "mid_back",
+   "part": "gather",
+   "segments": 72,
+   "lift": 0.007,
+   "volume": 0.01,
+   "stiffness": 0.72,
+   "gravity": 0.3,
+   "back": 0.0,
+   "clump": 0.65,
+   "clump_size": 0.012,
+   "wave": 0.011,
+   "wave_period": 0.085,
+   "frizz": 0.0013,
+   "u_cut": 0.04,
+   "width_root": 8e-05,
+   "width_tip": 5e-05,
+   "fringe": 0.0,
+   "gather": {
+    "up": -0.012,
+    "back": 0.008,
+    "band": 0.026,
+    "tail_spread": 0.1
+   }
+  },
+  "HalfTied": {
+   "count": 42000,
+   "to": "mid_back",
+   "part": "gather",
+   "segments": 64,
+   "lift": 0.004,
+   "volume": 0.005,
+   "stiffness": 0.72,
+   "gravity": 0.3,
+   "back": 0.0,
+   "gather": {
+    "up": -0.02,
+    "back": 0.006,
+    "band": 0.013,
+    "tail_spread": 0.05
+   },
+   "clump": 0.5,
+   "clump_size": 0.01,
+   "wave": 0.0,
+   "frizz": 0.0012,
+   "u_cut": 0.03,
+   "width_root": 8e-05,
+   "width_tip": 4e-05,
+   "fringe": 0.0
+  },
+  "SweptShort": {
+   "count": 42000,
+   "length": 0.16,
+   "part": "gather",
+   "segments": 48,
+   "lift": 0.006,
+   "volume": 0.006,
+   "stiffness": 0.72,
+   "gravity": 0.3,
+   "back": 0.0,
+   "gather": {
+    "up": -0.05,
+    "back": 0.002,
+    "band": 0.016,
+    "tail_spread": 0.01
+   },
+   "clump": 0.5,
+   "clump_size": 0.01,
+   "wave": 0.0,
+   "frizz": 0.0014,
+   "u_cut": 0.0,
+   "width_root": 8e-05,
+   "width_tip": 5e-05,
+   "fringe": 0.0
+  },
+  "SweptCurls": {
+   "count": 52000,
+   "to": "mid_back",
+   "part": "gather",
+   "segments": 150,
+   "lift": 0.007,
+   "volume": 0.012,
+   "stiffness": 0.72,
+   "gravity": 0.3,
+   "back": 0.0,
+   "clump": 0.7,
+   "clump_size": 0.01,
+   "wave": 0.01,
+   "wave_period": 0.03,
+   "frizz": 0.0013,
+   "u_cut": 0.04,
+   "width_root": 8e-05,
+   "width_tip": 5e-05,
+   "fringe": 0.0,
+   "gather": {
+    "up": -0.012,
+    "back": 0.008,
+    "band": 0.026,
+    "tail_spread": 0.1
+   }
+  }
+ }
+}
