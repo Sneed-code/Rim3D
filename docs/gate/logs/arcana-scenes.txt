@@ -1,4 +1,5 @@
 commit 235774a051f968dc630f8899b1458b7d945ea27a
+Compared 2027-01-02 with commit 30a2325af9bb236ffa2d911168c457d03ff099cc: of game and data only two shader texts of the cloth (Lumen's card capture) and hud's list of road kinds changed since, both passed on the PC with atlas on 2027-01-02; nothing this log speaks of.
 Sim halves of belts, spells, mind and focus, run again 2027-01-02 against this pack's own library and data, all four; the same numbers as on 12-31.
 
 --- belts.cpp

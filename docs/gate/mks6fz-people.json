@@ -1,27 +1,27 @@
 {
- "both-sides": {
-  "digest": "9623ca21ac",
-  "answer": "Read whole on 12-26; compared line by line on 12-31 and the 417 lines new since read: the other races' lifelike faces (47tlkc) and the finer shade with its texture room, which stays off in PC tests. They touch faces, race skin and the sky's settings only, none of the arcana pack's lines; saved looks keep the new number by its own key.",
-  "proof": "log:docs/gate/logs/people-lines.txt"
- },
- "lost-lines": {
-  "digest": "719a4c9d0a",
-  "answer": "Compared one by one on 12-31. The seven launchers, field by field: nothing of arcana's (holds, sounds) is gone, new is only their ammo, and singleUse and craftable went on purpose with it (ia71q7). Pace, command list and scan-skin-bake each carry both sides in one line now.",
-  "proof": "log:docs/gate/logs/people-lines.txt"
- },
- "old-rule": {
-  "digest": "3e5fe84e7d",
-  "answer": "Looked at 12-31: the T-shirt only gained cuts to choose from, the two grenades a market price. The named PC tests read neither.",
-  "proof": "commit:37ad86b96"
- },
- "art-run": {
-  "digest": "594d8fd6b3",
-  "answer": "Looked at 12-31: everything a new or changed step reads is in Git or on the list. hair-life runs before hair-grooms, which stops with a clear line if a loosened style is missing; race-art's second sheets are there for all seven races; garments without a shine of their own keep the old one. The Blender and Python steps were run in the cloud by the threads that wrote them; the others are only named because a shared file changed.",
-  "proof": "log:docs/gate/logs/people-art.txt"
- },
- "scene": {
-  "digest": "ce6ca85009",
-  "answer": "Played in the cloud 12-31: the twister leaves 14 of 28 wooden walls (24 at most wanted) and all 28 of stone (26 wanted), the wide cyclone is there; a climber comes out of the rift whole on two maps; all 7 launchers fill again from a crate; both looks of an outfit are kept. Read only, since nothing of them is in the sim: creator (play mode), the lifelike people pictures of newgame (need the bodies of creator-bodies, scan-skin-bake, skin-rules), the tone curves and shade pictures of look, and idle's new rule for feet under a blow. Those are first seen in the trial.",
-  "proof": "log:docs/gate/logs/people-scenes.txt"
- }
+  "both-sides": {
+    "digest": "9623ca21ac",
+    "answer": "Read whole on 12-26; compared line by line on 12-31 and the 417 lines new since read: the other races' lifelike faces (47tlkc) and the finer shade with its texture room, which stays off in PC tests. They touch faces, race skin and the sky's settings only, none of the arcana pack's lines; saved looks keep the new number by its own key.",
+    "proof": "log:docs/gate/logs/people-lines.txt"
+  },
+  "lost-lines": {
+    "digest": "4f32f57f6e",
+    "answer": "Compared one by one on 12-31. The seven launchers, field by field: nothing of arcana's (holds, sounds) is gone, new is only their ammo, and singleUse and craftable went on purpose with it (ia71q7). Pace, command list and scan-skin-bake each carry both sides in one line now. 2027-01-02: new here is only newgame's time of 900 seconds in smoke_map.json, kept beside this pack's own paths.",
+    "proof": "log:docs/gate/logs/people-lines.txt"
+  },
+  "old-rule": {
+    "digest": "3e5fe84e7d",
+    "answer": "Looked at 12-31: the T-shirt only gained cuts to choose from, the two grenades a market price. The named PC tests read neither.",
+    "proof": "commit:37ad86b96"
+  },
+  "art-run": {
+    "digest": "d1f22cf718",
+    "answer": "Looked at 12-31: everything a new or changed step reads is in Git or on the list. hair-life runs before hair-grooms, which stops with a clear line if a loosened style is missing; race-art's second sheets are there for all seven races; garments without a shine of their own keep the old one. The Blender and Python steps were run in the cloud by the threads that wrote them; the others are only named because a shared file changed. 2027-01-02: no file these steps read or run changed since; only three list entries came from the packs below, run on the PC with more.",
+    "proof": "log:docs/gate/logs/people-art.txt"
+  },
+  "scene": {
+    "digest": "ce6ca85009",
+    "answer": "Played in the cloud 12-31: the twister leaves 14 of 28 wooden walls (24 at most wanted) and all 28 of stone (26 wanted), the wide cyclone is there; a climber comes out of the rift whole on two maps; all 7 launchers fill again from a crate; both looks of an outfit are kept. Read only, since nothing of them is in the sim: creator (play mode), the lifelike people pictures of newgame (need the bodies of creator-bodies, scan-skin-bake, skin-rules), the tone curves and shade pictures of look, and idle's new rule for feet under a blow. Those are first seen in the trial.",
+    "proof": "log:docs/gate/logs/people-scenes.txt"
+  }
 }
