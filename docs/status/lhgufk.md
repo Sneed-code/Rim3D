@@ -28,3 +28,5 @@ The four combed-back hair styles in `hair.json` go into `tools/makehuman/hair_st
 
 **Not proven:** nothing was seen in Unreal. Clothes in the pictures are the preview's fit, not the game's own.
 **Found on the way, not changed:** the game's SweaterFisherman garment misses one face on the breastbone, a hole about 3 cm high, on women and men.
+**Pictures:** project files `lhgufk/elves-dwarves-all-16.jpg`, `elves-dwarves-faces.jpg`; waiting for sneed's look. In the preview two garments over
+each other still poke through (shirt under the long cardigan), so everybody wears one layer; the game has its own rule for that.
