@@ -5,6 +5,11 @@
 // (clock, the clock a frame ago, 2 moving or 1 hanging still, live slots); Past 1 when asked for the frame before; the pictures Film and Near.
 // Gives the move in cm, and Turn: how far the normal turned, in the world.
 Turn = float3(0.0f, 0.0f, 0.0f);
+#if defined(LUMEN_CARD_CAPTURE) && LUMEN_CARD_CAPTURE
+// Lumen's small photographs of each model, for the light that bounces: cloth stands still in them, and its sum is left out.
+// With it the city's shaders crashed the graphics card in that pass (PC, 2027-01-02; docs/design/cloth.md).
+return float3(0.0f, 0.0f, 0.0f);
+#endif
 if (C2.x < 1023.5f || Go.z < 0.5f)
 {
 	return float3(0.0f, 0.0f, 0.0f);

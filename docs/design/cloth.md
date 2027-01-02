@@ -102,6 +102,13 @@ cloud on one 2.x GHz core: about 1.5 ms for each cloth for each 1/60 s; so 12 cl
 PC, **not measured in Unreal yet**). Clothes: 2 to 2.6 ms of one such core for each whole suit in motion for each 1/30 s, on the other cores, held under 3 ms a frame in all; a torn piece about 0.6 ms for its few
 seconds; still cloth nothing. These are **estimates from the cloud**, to be measured on the PC (`Cloth.Dump`, fps at Off, Low and High). `Cloth.Dump` says what it costs. The material reads about 47 picture samples for each point of a cloth; nothing for models without cloth.
 
+## Lumen's photographs
+
+Lumen photographs each model once, from six sides, for the light that bounces off it. There the cloth hangs as it was modelled and its
+sum is left out (`LUMEN_CARD_CAPTURE` in `ClothVertex.hlsl` and `ClothPixel.hlsl`): it would run three times for every pixel, and the
+city's cloth materials crashed the graphics card in that pass (PC, 2027-01-02). Anything heavy added to a material's points or surface
+that Lumen doesn't need gets the same few lines. `tools/cloth/check_shader.py` fails when the cloth reads a picture there.
+
 ## Checks
 
 - `Tests/ClothTests.cpp`: holds together from calm to storm, wind and water, indoors, bodies and walls, film loop, near against far, dressing, detail levels, clothes, and that the shader text run as
