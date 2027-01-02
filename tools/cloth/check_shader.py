@@ -22,18 +22,23 @@ Texture2D Film, Cover, Near, Crease; SamplerState S;
 """
 
 
-def compile_text(dxc, name, kind, text):
+def compile_text(dxc, name, kind, text, card=False):
+    """card: as in Lumen's card capture, where the cloth's sum must be left out (it crashed the graphics card there, 2027-01-02)."""
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, name + ".hlsl")
         with open(path, "w") as f:
             f.write(text)
         out = path + ".txt"
-        run = subprocess.run([dxc, "-T", kind, "-E", "main", "-HV", "2021", "-Wno-conversion", "-Fc", out, path], capture_output=True, text=True)
+        run = subprocess.run([dxc, "-T", kind, "-E", "main", "-HV", "2021", "-Wno-conversion", *(["-D", "LUMEN_CARD_CAPTURE=1"] if card else []), "-Fc", out, path], capture_output=True, text=True)
         if run.returncode:
             print(name, "FAILED\n" + run.stderr[:4000])
             return False
         code = open(out).read()
+        read = code.count("dx.op.sample") + code.count("dx.op.textureLoad")
         print("%s: fine; %d picture samples and %d loads, %d lines" % (name, code.count("dx.op.sample"), code.count("dx.op.textureLoad"), code.count("\n")))
+        if card and read:
+            print(name, "FAILED: reads pictures in Lumen's card capture")
+            return False
         return True
 
 
@@ -46,7 +51,7 @@ def main():
         worn = open(path + ".worn").read()
         damage = open(path + ".damage").read()
         wrinkle = open(path + ".wrinkle").read()
-    good = compile_text(dxc, "points", "vs_6_6", COMMON + "float3 Node(" + VERTEX_INPUTS + ")\n{\n" + vertex + """
+    points = (COMMON + "float3 Node(" + VERTEX_INPUTS + ")\n{\n" + vertex + """
 }
 void main(float2 C1 : TEXCOORD1, float2 C2 : TEXCOORD2, float2 C3 : TEXCOORD3, float3 P : POSITION, out float4 Out : SV_Position, out float3 Turn : TEXCOORD0)
 {
@@ -55,6 +60,8 @@ void main(float2 C1 : TEXCOORD1, float2 C2 : TEXCOORD2, float2 C3 : TEXCOORD3, f
     Turn = T;
 }
 """)
+    good = compile_text(dxc, "points", "vs_6_6", points)
+    good &= compile_text(dxc, "points in Lumen's photographs", "vs_6_6", points, True)
     good &= compile_text(dxc, "points of what is worn", "vs_6_6", COMMON + "float3 Node(float Slot, float3 Rest, float Past, Texture2D Near, SamplerState NearSampler, inout float3 Turn)\n{\n" + worn + """
 }
 void main(float3 P : POSITION, out float4 Out : SV_Position, out float3 Turn : TEXCOORD0)
@@ -82,7 +89,7 @@ void main(float3 P : POSITION, float3 Rest : TEXCOORD0, float3 Turn : TEXCOORD1,
 """)
     pixel = open(PIXEL).read()
     for world in (0, 1):
-        good &= compile_text(dxc, "surface, normals in " + ("the world" if world else "the tangent"), "ps_6_6", COMMON + "#define CLOTH_WORLD %d\n" % world +
+        surface = (COMMON + "#define CLOTH_WORLD %d\n" % world +
             "float3 Node(FMaterialParameters Parameters, " + PIXEL_INPUTS + ")\n{\n" + pixel + """
 }
 void main(float2 C1 : TEXCOORD1, float2 C2 : TEXCOORD2, float2 C3 : TEXCOORD3, float3 P : POSITION, float3 Turn : TEXCOORD0, out float4 C : SV_Target0, out float4 N : SV_Target1)
@@ -95,6 +102,9 @@ void main(float2 C1 : TEXCOORD1, float2 C2 : TEXCOORD2, float2 C3 : TEXCOORD3, f
     N = float4(Out, 1);
 }
 """)
+        name = "surface, normals in " + ("the world" if world else "the tangent")
+        good &= compile_text(dxc, name, "ps_6_6", surface)
+        good &= compile_text(dxc, name + ", in Lumen's photographs", "ps_6_6", surface, True)
     sys.exit(0 if good else 1)
 
 

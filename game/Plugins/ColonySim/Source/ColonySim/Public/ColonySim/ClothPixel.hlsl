@@ -4,6 +4,9 @@
 // Inputs: Base the colour and Nrm the normal the material had; Turn out of the point node; C1, C2, C3 the cloth numbers; P the
 // world point (cm); Crease the crumpled tile (ClothPiece.h creaseTile). CLOTH_WORLD 1 when the material's normals are in the world.
 OutNormal = Nrm;
+#if defined(LUMEN_CARD_CAPTURE) && LUMEN_CARD_CAPTURE
+return Base;  // as in ClothVertex.hlsl: its creases are finer than Lumen's photographs
+#endif
 if (C2.x < 1023.5f)
 {
 	return Base;
