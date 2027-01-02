@@ -28,8 +28,8 @@ namespace CreatorPeople
 	 * or for a negative Seed the creator's untouched base person (DefaultLooks, the gun range's woman: kDefaultSeed),
 	 * with the player's changes on top, by name. It travels through the sim as text (PawnLooks::creator,
 	 * "seed=12;female=1;height=1.02;"), so in-game pawns are drawn with exactly the same CreatorApply as the creator:
-	 * hair, clothes and body updates show in both. Names: height (mesh scale), sex, older, weight, muscle (-1..1
-	 * where they are signed), breasts (-1..2), hairStyle (index, HairStyleLabel), hairR/G/B, skinR/G/B, irisR/G/B (sRGB 0..1),
+	 * hair, clothes and body updates show in both. Names: height (mesh scale), sex, older, weight, muscle, breasts (-1..1
+	 * where they are signed), hairStyle (index, HairStyleLabel), hairR/G/B, skinR/G/B, irisR/G/B (sRGB 0..1),
 	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved), legLength, armLength (times the body's own), harpy (1 on a woman:
 	 * wings, bird legs and swept ears) with HarpyArt.h's HarpySliders and HarpyColours,
 	 * kin (0 human, else KinArt.h's Kins) with its KinSliders and KinColours,

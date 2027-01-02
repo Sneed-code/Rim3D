@@ -5627,12 +5627,6 @@
           "targets": {
             "{uneven}/ear": 1.0
           }
-        },
-        "BreastsFull": {
-          "comment": "On top of BreastsLarge at 1: the breast slider from 1 to 2 (mh_breasts.py). Stays last; women only.",
-          "targets": {
-            "{builds}/f_breasts_full": 1.0
-          }
         }
       }
     },

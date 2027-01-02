@@ -130,11 +130,6 @@ WORN_WITH = {"Heavy": {}, "Obese": {}, "Muscular": {}, "Massive": {}, "BigBoned"
              "MuscleArms": {"Massive": 1.0}, "MuscleLegs": {"Massive": 1.0}}
 NEW = ("Obese", "Massive", "BigBoned", "FatBelly", "FatHips", "FatUpper", "MuscleTorso", "MuscleArms", "MuscleLegs")
 MUSCLE = ("Massive", "MuscleTorso", "MuscleArms", "MuscleLegs", "BigBoned")
-# The largest breasts (mh_breasts.py): a pass of its own, only for garments that lie over them, so every other garment and key
-# stays what it was and takes no longer.
-CHEST = {"BreastsFull": {"BreastsLarge": 1.0}}
-CHEST_LIFTS = {"BreastsLarge": {}, **CHEST}     # in the poses, MakeHuman's largest too: skin came through snug tops
-CHEST_MOVES = 0.01   # metres its key moves some point of a garment that lies over them
 FINER_BODIES = ("obese", "massive", "massive and obese")     # that the finer level is looked at on once more
 CLEAR = 0.007        # metres cloth keeps off the skin on a big build, where it did at rest (less where it lay closer)
 REACH = 0.06         # metres off the skin a garment still counts as lying over it
@@ -152,7 +147,7 @@ def _keys(o):
     blocks = o.data.shape_keys.key_blocks
     base = read(blocks[0])
     races = race_keys()
-    return base, {k.name: read(k) - base for k in blocks[1:] if k.name in WORN_WITH or k.name in races or k.name in CHEST_LIFTS}, m
+    return base, {k.name: read(k) - base for k in blocks[1:] if k.name in WORN_WITH or k.name in races}, m
 
 
 def _tris(o):
@@ -255,11 +250,6 @@ def lift_clear(skin_at, dirs, cloth, tris, face, bary, want, most=1.0, rounds=12
     return lift
 
 
-def over_chest(move):
-    import numpy as np
-    return float(np.linalg.norm(move, axis=1).max(initial=0.0)) > CHEST_MOVES
-
-
 def lift_off_skin(body, garments, rounds=12, log=print, female=False):
     """Lifts each garment's build keys until no skin that it covers at rest comes through it."""
     import numpy as np
@@ -312,26 +302,21 @@ def lift_off_skin(body, garments, rounds=12, log=print, female=False):
         want, over_skin = np.clip(off, 0.0, CLEAR), ~anatomy[at]
         most = 0.0
         seen = set()
-        for name, extra in [(k, WORN_WITH[k]) for k in NEW] + race_wear(female) + list(CHEST_LIFTS.items()):
-            if name not in moves or name not in own or (name in CHEST_LIFTS and not over_chest(own[name])):
+        for name, extra in [(k, WORN_WITH[k]) for k in NEW] + race_wear(female):
+            if name not in moves or name not in own:
                 continue
             body_now = skin + moves[name] + sum(moves[k] * w for k, w in extra.items() if k in moves)
             cloth_now = cloth + own[name] + sum(own[k] * w for k, w in extra.items() if k in own)
-            race, chest = name.startswith("Race"), name in CHEST_LIFTS
-            if (race or chest) and name not in seen:
+            race = name.startswith("Race")
+            if race and name not in seen:
                 seen.add(name)
-                now = own[name] if chest else cloth_now - cloth
-                even = evened(now, tris, seams(cloth), SMOOTH if name != "BreastsLarge" else 8) - now
+                now = cloth_now - cloth
+                even = evened(now, tris, seams(cloth)) - now
                 own[name], cloth_now = own[name] + even, cloth_now + even
             n = normals(body_now)
             q, dirs = body_now[corner[at]].mean(axis=1), n[corner[at]].mean(axis=1)
             most_of = over_skin if race or name in MUSCLE else 1.0
             lift = lift_clear(q, dirs, cloth_now, tris, face, bary, want, most_of, rounds)
-            if chest:     # cloth is stretched over the whole bulge: wide first, then less and less, or each small spot under it shows
-                lift = np.zeros_like(lift)
-                for wide in (24, 16, 10, 6, 4):
-                    lift += evened(1.5 * lift_clear(q, dirs, cloth_now + lift, tris, face, bary, want, most_of, rounds), tris, seams(cloth), wide)
-                lift *= np.minimum(1.0, RACE_LIFT / np.maximum(np.linalg.norm(lift, axis=1), 1e-9))[:, None]
             if race:      # (evened out, or it leaves dents; then what is still too low)
                 lift = evened(lift, tris, seams(cloth), 6)
                 lift += evened(lift_clear(q, dirs, cloth_now + lift, tris, face, bary, want, most_of, rounds), tris, seams(cloth), 4)
@@ -506,14 +491,6 @@ def lift_in_poses(rig, body, garments, builds, cover_png, log=print, finer=False
     fit = poses.Fit(fit_arrays(rig, body, garments, cover_png), builds)
     lifted = poses.lift(fit, poses.cover_bits(cover_png, fit.d["body/tri_uv"]), NEW, log=log,
                         **(dict(only=FINER_BODIES, sweeps=0) if finer else {}))
-    # Then the breasts: first as large as MakeHuman has them, then the rest of the way.
-    for name, extra in CHEST_LIFTS.items():
-        chest = [g for g in fit.meta["garments"] if over_chest(fit.d.get("g/" + g + "/key/" + name, np.zeros((1, 3))))]
-        if chest:
-            on = {b + name: dict(m, **{name: 1.0}, **extra) for b, m in poses.CHEST_BODIES.items()}
-            for g, moves in poses.lift(fit, poses.cover_bits(cover_png, fit.d["body/tri_uv"]), (name,), log=log, bodies=on,
-                                       garments=chest, sweeps=0 if finer else 2).items():
-                lifted.setdefault(g, {}).update(moves)
     for g in garments:
         moves = lifted.get(g.get("rim3d_garment") or g.name, {})
         back = np.linalg.inv(np.array(g.matrix_world)[:3, :3])

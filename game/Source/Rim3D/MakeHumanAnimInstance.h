@@ -705,7 +705,7 @@ public:
 	bool IsSoftTissueEnabled() const { return GetProxyOnGameThread<FMakeHumanAnimProxy>().Jiggle.bEnabled; }
 	/** Breast jiggle, 0 (the default: firm, a small lag) to 1 (softer, looser and bouncier, still damped). */
 	void SetBreastJiggle(float Amount);
-	/** How big the breasts are (the creator's breast slider, -1 small .. 1 large .. 2 largest, with the body's weight -1 .. 1 adding a
+	/** How big the breasts are (the creator's breast slider, -1 small .. 1 large, with the body's weight -1 .. 1 adding a
 	 *  little): bigger breasts are heavier, so they swing lower, slower and further (sneed 2026-11-26: "larger breasts need
 	 *  to jiggle more proportionate to size"); small ones hardly move. On top of SetBreastJiggle's looseness. */
 	void SetBreastSize(float Size, float Weight = 0.0f);

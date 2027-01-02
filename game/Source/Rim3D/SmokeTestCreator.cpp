@@ -1559,7 +1559,6 @@ namespace
 		}
 		Pawn.SetBodyBuild(colony::bodyGirth(Build), colony::clothBend(Build));
 		Set(TEXT("BreastsLarge"), P.bFemale ? P.Breasts : 0.0f);
-		Set(TEXT("BreastsFull"), P.bFemale ? P.Breasts - 1.0f : 0.0f);  // 1 .. 2, on top of BreastsLarge (body-builds.md)
 		Set(TEXT("BreastsSmall"), P.bFemale ? -P.Breasts : 0.0f);
 		// Headgear that covers the ears tucks pointed ears in: fully covered, back to a human ear's size (nothing pokes out
 		// of a helmet); only the top covered, their tips pulled down under it.
@@ -3201,7 +3200,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					}
 					if (P.bFemale)
 					{
-						ImGui::SliderFloat("Breasts", &P.Breasts, -1.0f, 2.0f, "%.2f");
+						ImGui::SliderFloat("Breasts", &P.Breasts, -1.0f, 1.0f, "%.2f");
 					}
 					ImGui::SeparatorText("Build");
 					for (int32 f = 0; f < CreatorFaceShapeCount; ++f)

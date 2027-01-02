@@ -30,7 +30,7 @@ struct Swing {
     bool started = false;
 };
 
-// The breasts' mass against the default body's: the slider (-1 small, 0, 1 large, up to 2 for the largest) and the body's
+// The breasts' mass against the default body's: the slider (-1 small, 0, 1 large) and the body's
 // weight (-1 .. 1), which adds a little.
 COLONY_API double breastMass(double size, double weight);
 // Their spring for a looseness (0 firm .. 1 loose) and that mass: heavier is slower, settles later and swings further.

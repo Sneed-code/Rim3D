@@ -100,33 +100,6 @@ then skin through the cloth in the worst of 8 poses (`build_check.py`, skin the 
 No garment shows more than 3 cm2 more than before in any pose. The stand-in body makes the rule garments wrongly in places (leggings on the
 wrists), so these numbers compare before and now, they don't say how it looks in the game.
 
-## Breasts
-
-sneed, 2027-01-02: a lot larger than the slider went, twice the movement, "smooth and naturally uniformly increase without extrusion".
-
-- The slider goes from -1 to 2 (the character screen from -0.9). Up to 1 it is what it was: `BreastsSmall`, `BreastsLarge`. From 1 to 2 `BreastsFull` comes on top,
-  the last shape of `CreatorFemale`. Nobody who exists changes, and random people stay between -0.9 and 0.9.
-- **The shape** (`tools/makehuman/mh_breasts.py`, writes `assets/mh_builds/f_breasts_full.target.gz`): MakeHuman's change pushed further becomes a cone. So
-  it is worked out as a soft skin filled further: the skin grows evenly in every direction, the filling presses more the lower it lies, the chest
-  around holds it, the two lie against each other and on the ribs. About 2.7 litres more a side (1 has 0.9 more than the smallest), 20 x 19 x 22 cm,
-  5 cm lower. Every spot of skin is stretched between 1.25 and 1.78 times, so nothing is pulled out of shape. The skin's own detail rides along unchanged.
-- **Every race and build** on the women's body gets it, added like any other shape.
-- **Movement**: soft-body.md "Breasts". **Arms and guns** keep out of a ball per breast (`breastBall`). It sat before the breastbone, so arms
-  went through large ones at the sides; from about 0.4 on the slider it moves to where the breast is, and the skin lies within a centimetre of it. The no-clipping tubes are measured from the skin with all its shapes. **Hair**: `StrandHair.cpp` grows its breast shapes with it.
-- **Clothes** (`CHEST`, `CHEST_LIFTS` in `mh_build_keys.py`): only garments the shape moves by more than a centimetre get a pass of their own. The cloth is
-  stretched over the whole bulge, evened out, and lifted wide first and then less wide, so no small spot of skin under it shows. The same pass runs for
-  `BreastsLarge`, where skin came through snug tops and dresses. No other garment and no other shape is touched.
-- A garment made by a rule must get the same number of points on every body, or it has no shape for that body and nobody is told: PunkTop
-  lost `Obese` that way. So every body's faces are now cut the same way, and a limb's twist bones count with the limb (`make_rule_garments`, `_arm_skin`).
-
-Skin through the cloth in the worst of 4 poses (`build_check.py`, far level, MakeHuman's plain body), cm2:
-
-| | slider 1, before | 1 | 1.5 | 2 | 2 and very fat |
-|---|---|---|---|---|---|
-| Camisole, CropTee, SportsBra | 0 | 0 | 0 | 0 | 6, 13, 0 |
-| KnitDress | 29 | 11 | 11 | 8 | 7 |
-| PunkTop | 0 | 0 | 0 | 0 | 4 |
-
 ## Clothes
 
 A garment takes the skin's own move under it (as before), then `lift_off_skin` raises it wherever a big build's skin would come

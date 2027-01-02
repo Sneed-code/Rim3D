@@ -39,16 +39,16 @@ double softTestWidest(const soft::Spring& spring, double seconds, double from, d
 
 }  // namespace
 
-TEST_CASE("breasts: the slider's old range keeps its weights, the new end goes on from there") {
+TEST_CASE("breasts: the slider's weights, heavier is slower and goes further") {
     CHECK(soft::breastMass(0.0, 0.0) == doctest::Approx(1.0));
     CHECK(soft::breastMass(1.0, 0.0) == doctest::Approx(2.297).epsilon(0.01));
     CHECK(soft::breastMass(1.0, 1.0) == doctest::Approx(2.6));
     CHECK(soft::breastMass(-1.0, 0.0) == doctest::Approx(0.435).epsilon(0.01));
-    CHECK(soft::breastMass(2.0, 0.0) > 5.0);
+    CHECK(soft::breastMass(5.0, 0.0) == soft::breastMass(1.0, 0.0));
     double mass = 0.0;
     double stiff = 1e9;
     double room = 0.0;
-    for (double size = -1.0; size <= 2.001; size += 0.05) {  // heavier, slower and further all the way, no step anywhere
+    for (double size = -1.0; size <= 1.001; size += 0.05) {  // heavier, slower and further all the way, no step anywhere
         const double m = soft::breastMass(size, 0.0);
         const soft::Spring s = soft::breastSpring(0.0, m);
         CHECK(m > mass);
@@ -80,14 +80,14 @@ TEST_CASE("breasts: steady movement doesn't hold them back, a stop swings them o
         }
         end = arm::length(d);
     }
-    CHECK(furthest > 3.0);  // on, ahead
+    CHECK(furthest > 2.0);  // on, ahead
     CHECK(end < 0.05);      // and settled
 }
 
 TEST_CASE("breasts: a landing swings them, the larger the further, the same at any frame rate") {
     const auto drop = [](double t) { return V3{0, 0, t < 0.4 ? -490.5 * t * t : -490.5 * 0.16}; };
     double before = 0.0;
-    for (const double size : {-1.0, 0.0, 1.0, 2.0}) {
+    for (const double size : {-1.0, 0.0, 1.0}) {
         const soft::Spring spring = soft::breastSpring(0.0, soft::breastMass(size, 0.0));
         const double wide = softTestWidest(spring, 2.0, 0.0, 60, drop);
         CHECK(wide > before);
@@ -98,7 +98,7 @@ TEST_CASE("breasts: a landing swings them, the larger the further, the same at a
 }
 
 TEST_CASE("breasts: nothing wild after a teleport, a long frame or no time at all") {
-    const soft::Spring spring = soft::breastSpring(1.0, 6.0);
+    const soft::Spring spring = soft::breastSpring(1.0, 2.6);
     soft::Swing s;
     soft::swing(s, spring, {0, 0, 0}, kSoftTestAhead, kSoftTestUp, 0.016);
     CHECK(arm::length(soft::swing(s, spring, {0, 5000, 0}, kSoftTestAhead, kSoftTestUp, 0.016)) == 0.0);
@@ -113,9 +113,9 @@ TEST_CASE("breasts: nothing wild after a teleport, a long frame or no time at al
     const V3 right{-15, 0, 0};
     CHECK(soft::breastBall(left, right, kSoftTestAhead, 1.0, true).middle.x == doctest::Approx(0.0));
     for (const bool mine : {false, true}) {
-        const V3 middle = soft::breastBall(left, right, kSoftTestAhead, 5.3, mine).middle;
+        const V3 middle = soft::breastBall(left, right, kSoftTestAhead, 2.3, mine).middle;
         CHECK((mine ? -middle.x : middle.x) > 8.0);
-        CHECK(middle.y > 12.0);
-        CHECK(middle.z < -8.0);
+        CHECK(middle.y > 11.0);
+        CHECK(middle.z < -7.0);
     }
 }

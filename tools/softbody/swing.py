@@ -65,7 +65,7 @@ def measure(o,ahead,up,a,b):
 if __name__=='__main__':
     still(); P,A,U,S=path([p for _,p in PARTS]); dt=1/60
     print('swing on screen, cm: typical (rms) and widest way up and down / sideways')
-    for size in(-.5,0,.5,1,1.5,2):
+    for size in(-.5,0,.5,1):
         m=middle(mass(size)); q=P+np.cross(A,U)*m[0]+A*m[1]+U*m[2]; n=new(q,A,U,dt,size); print(f'size {size:+.1f}  mass {mass(size):.2f}  {np.sqrt(spring(0,mass(size))[0])/6.283:.2f} Hz  room {spring(0,mass(size))[2]:.1f}')
         o=old(P,dt,size) if size<=1 else None; R=[]
         for (name,_),(a,b) in zip(PARTS,S):

@@ -39,7 +39,7 @@ Other bones' weights are scaled down to make room, as for the buttock bones.
 
 | Bone | Stiffness (1/s²) | Damping (1/s) | Room (cm) | Body softness scales it |
 | --- | --- | --- | --- | --- |
-| breast_l/r | 165 (jiggle slider down to 72), less with size | 6.7 (to 3.9) | 7 (to 11), more with size | no; see "Breasts" |
+| breast_l/r | 150 (jiggle slider down to 65), less with size | 6.5 (to 3.8) | 10 (to 14), more with size | no; see "Breasts" |
 | butt_l/r | 110 | 5 | 4 | yes |
 | genital | 70 | 3.5 | 3.5 | no |
 | belly | 120 | 5 | 3 | yes |
@@ -55,6 +55,8 @@ Other bones' weights are scaled down to make room, as for the buttock bones.
   (1.3 times) and in and out (1.7), and only 0.4 of a move towards the ribs is drawn.
 - What swings is the middle of the breast (`breastMiddle`), so turning the body throws them too. Half of the move is the bone turning about the breastbone,
   half shifting: the far end moves most, the root hardly.
+- Half of the body's change of speed throws them (`kSoftShare`), the rest of the chest carries the other half. That number sets how much they move in all;
+  the first try, with all of it, swung 2 to 4 times as far as before.
 - Heavier is slower, settles later and goes further: `breastMass` (the slider and the body's weight), `breastSpring`.
 - Hits push them as they do the other parts. Cost: two bones with 2 to 4 small sums each per frame and only within `Pawns.SoftBodyFar`.
 
@@ -62,12 +64,16 @@ How far, by `python tools/softbody/swing.py` (the game's own code on real walkin
 
 | Size on the slider | Mass | Swings a second | Walk, before / now | Run, before / now | Jump, before / now |
 | --- | --- | --- | --- | --- | --- |
-| -0.5 | 0.66 | 2.52 | 0.4 / 1.4 | 0.8 / 3.4 | 2.5 / 4.1 |
-| +0.0 | 1.00 | 2.04 | 0.5 / 1.8 | 1.0 / 4.1 | 3.2 / 5.1 |
-| +0.5 | 1.52 | 1.66 | 0.7 / 2.8 | 1.2 / 5.0 | 4.1 / 6.2 |
-| +1.0 | 2.30 | 1.35 | 0.8 / 3.3 | 1.6 / 6.1 | 5.3 / 7.7 |
-| +1.5 | 3.48 | 1.22 | - / 3.4 | - / 6.6 | - / 9.5 |
-| +2.0 | 5.28 | 1.10 | - / 3.4 | - / 7.3 | - / 11.7 |
+| -0.5 | 0.66 | 2.40 | 0.4 / 0.7 | 0.8 / 2.2 | 2.5 / 3.8 |
+| +0.0 | 1.00 | 1.95 | 0.5 / 1.0 | 1.0 / 2.7 | 3.2 / 4.9 |
+| +0.5 | 1.52 | 1.58 | 0.7 / 1.5 | 1.3 / 3.0 | 4.1 / 6.7 |
+| +1.0 | 2.30 | 1.29 | 0.8 / 1.7 | 1.6 / 3.8 | 5.3 / 8.7 |
+
+Over walk, run, stops, turns and jumps together about 2.1 times as far as before (2.5 at +0.5).
+
+**Arms and guns** keep out of a ball per breast (`breastBall`). It sat before the breastbone, so forearms went into large ones at the sides; from about 0.4 on the
+slider it moves to where the breast is, and the skin lies within a centimetre of it. At the slider's 1 a forearm now goes in 2.0 cm at most
+in the recorded clips (praying 2.7 before, clapping 3.3), which is where skin meets skin and gives.
 
 Clothes follow by the skin's weights. Suits of armour don't: their plates hang on the trunk's bones.
 

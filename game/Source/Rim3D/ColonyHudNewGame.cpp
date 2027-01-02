@@ -1945,7 +1945,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	}
 	if (Look.bFemale)
 	{
-		Slider(TEXT("Breasts"), TEXT("breasts"), -0.9f, 2.0f);  // random people stay under 0.9
+		Slider(TEXT("Breasts"), TEXT("breasts"), -0.9f, 0.9f);
 	}
 	// Its own slider, apart from thin to heavy (sneed 2026-11-30): a fuller, rounder bottom, not a fatter body; fuller
 	// jiggles more. The same value as "Buttocks: flat to full" under Build in detail.

@@ -275,8 +275,8 @@ slide". One system for the game, the colony creator and the Debug creator (`Smok
 
 "Larger breasts need to jiggle more proportionate to size": `UMakeHumanAnimInstance::SetBreastSize` takes the breast
 slider and the body's weight as the breasts' mass (about 0.35 to 2.6 times the default's, doubling per +0.83 on the
-slider, up to 5.3 at the slider's new end). The same tissue with more mass on it: slower, later to settle and further. Since 2027-01-02 the movement is
-`ColonySim/SoftSwing.h` (soft-body.md "Breasts"), the larger end body-builds.md "Breasts". On top of the creator's
+slider). The same tissue with more mass on it: slower, later to settle and further. Since 2027-01-02 the movement is
+`ColonySim/SoftSwing.h` (soft-body.md "Breasts"). On top of the creator's
 Breast jiggle (looseness) slider.
 
 ## Skin realism (sneed 2026-11-26)
