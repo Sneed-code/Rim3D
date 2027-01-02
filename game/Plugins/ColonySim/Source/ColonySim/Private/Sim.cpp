@@ -1,4 +1,5 @@
 #include "ColonySim/Blizzard.h"
+#include "ColonySim/Captives.h"
 #include "ColonySim/FrostNova.h"
 #include "ColonySim/Waves.h"
 #include "ColonySim/Sim.h"
@@ -5568,6 +5569,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "gatherings"); gatherings_->step(events_); }  // feasts, weddings, holidays (gatherings.md)
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
+    { SimLap lap(profile_, "captives"); captives_->step(time_.steps); }  // the chained lines, behind their leaders (captives.md)
     { SimLap lap(profile_, "outland"); outland_->step(time_.steps); }
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
@@ -7861,6 +7863,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.terror.left = static_cast<float>(terror->stepsLeft) / static_cast<float>(kStepsPerRealSecondAt1x);
             view.cowering = view.cowering || terror->cowers;
         }
+        if (const HeldPawn* held = captives_->held(entity)) {
+            view.bound.wrists = static_cast<uint8_t>(held->holds.wrists);
+            view.bound.ankles = held->holds.ankles;
+            view.bound.hogtied = held->holds.hogtied;
+            view.bound.collar = held->holds.collar;
+            view.bound.rope = held->holds.rope;
+            view.bound.ahead = held->ahead;
+            view.bound.shackles = held->shackles;
+        }
         view.prisonBed = reg.all_of<PrisonBed>(entity);
         if (const Visitor* visitor = reg.try_get<Visitor>(entity)) {
             view.visitor = true;
@@ -9502,11 +9513,20 @@ float Sim::pawnMoveFactor(Entity pawn) const {
             gait = gaitRules_.aiEverydayFactor;
         }
     }
-    return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
+    const float chained = captives_->paceLimit(pawn);
+    if (chained == 0.0f) {
+        return 0.0f;  // held where it is, or drawn along by the one it is chained to
+    }
+    const float factor = jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
            pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) * spells_->moveFactor(pawn) * rifts_->moveFactor(pawn) * cyclones_->moveFactor(pawn) * gravity_->moveFactor(pawn) * blizzards_->moveFactor(pawn) * nova_->moveFactor(pawn) *
            (reg.valid(pawn) && reg.all_of<SwimFresh>(pawn) && reg.get<SwimFresh>(pawn).until > time_.seconds ? swimPools_->rules().freshMove : 1.0f) *
            (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
+    const Mover* mover = chained > 0.0f && reg.valid(pawn) ? reg.try_get<Mover>(pawn) : nullptr;
+    if (mover == nullptr || mover->metresPerStep <= 0.0f) {
+        return factor;
+    }
+    return std::min(factor, chained / (static_cast<float>(kStepsPerRealSecondAt1x) * mover->metresPerStep));  // as far as the ankle chain lets it step
 }
 
 bool Sim::pawnSprinting(Entity pawn) const {

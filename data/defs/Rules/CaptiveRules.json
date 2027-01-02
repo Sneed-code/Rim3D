@@ -1,0 +1,19 @@
+[
+  {
+    "defName": "CaptiveRules",
+    "source": "ours (docs/design/captives.md): RimWorld draws no restraints",
+    "gapM": 1.12,
+    "joinM": 2.5,
+    "catchUp": 1.6,
+    "stumbleEvery": 95,
+    "stumbleSeconds": 3.7,
+    "poseSeconds": 45,
+    "sitShare": 0.4,
+    "hogtiedShare": 0.34,
+    "pullEvery": 38,
+    "freedSeconds": 4.2,
+    "shackleHours": 4,
+    "restHours": 1,
+    "notes": "gapM: between two people chained neck to neck. stumbleEvery, stumbleSeconds, poseSeconds, pullEvery, freedSeconds: real seconds at 1x. shackleHours, restHours: game hours a prisoner hangs in the shackles of its cell, and rests from them. How far hands and feet can move apart is in Bound.h."
+  }
+]

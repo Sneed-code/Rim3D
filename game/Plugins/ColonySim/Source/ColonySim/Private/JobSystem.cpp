@@ -184,6 +184,7 @@ static_assert(kDoBillPickUpStep == 1 && kDoBillDepositStep == 3, "the DoBill ste
 constexpr JobStepKind kJobsRecreateSteps[] = {JobStepKind::WalkToSpot, JobStepKind::Play};
 constexpr JobStepKind kJobsResearchSteps[] = {JobStepKind::GotoCell, JobStepKind::ResearchWork};
 constexpr JobStepKind kJobsDeepSteps[] = {JobStepKind::GotoCell, JobStepKind::DeepWork};
+constexpr JobStepKind kJobsShackledSteps[] = {JobStepKind::WalkToSpot, JobStepKind::Wait};
 constexpr JobStepKind kJobsBedRestSteps[] = {JobStepKind::WalkToSpot, JobStepKind::BedRestLie};
 constexpr JobStepKind kJobsTendSteps[] = {JobStepKind::TendMedicine, JobStepKind::TendPickUp, JobStepKind::TendGotoPatient,
                                           JobStepKind::TendWork};
@@ -304,6 +305,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::EquipWeapon: return {kJobsEquipSteps, static_cast<int>(std::size(kJobsEquipSteps))};
         case JobType::Research: return {kJobsResearchSteps, static_cast<int>(std::size(kJobsResearchSteps))};
         case JobType::CleanFilth: return {kJobsCleanSteps, static_cast<int>(std::size(kJobsCleanSteps))};
+        case JobType::Shackled: return {kJobsShackledSteps, static_cast<int>(std::size(kJobsShackledSteps))};
         case JobType::BedRest: return {kJobsBedRestSteps, static_cast<int>(std::size(kJobsBedRestSteps))};
         case JobType::TendPatient: return {kJobsTendSteps, static_cast<int>(std::size(kJobsTendSteps))};
         case JobType::Rescue: return {kJobsRescueSteps, static_cast<int>(std::size(kJobsRescueSteps))};
@@ -507,6 +509,7 @@ const char* jobTypeName(JobType type) {
         case JobType::Research: return "Research";
         case JobType::CleanFilth: return "CleanFilth";
         case JobType::BedRest: return "BedRest";
+        case JobType::Shackled: return "Shackled";
         case JobType::TendPatient: return "TendPatient";
         case JobType::Rescue: return "Rescue";
         case JobType::WearApparel: return "WearApparel";
@@ -843,6 +846,9 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             if (job.thing == kNoEntity) {
                 return 0;
             }
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
+        case JobType::Shackled:
             out[0] = keyOf(JobTarget{kNoEntity, job.cell});
             return 1;
         case JobType::Operate: {
@@ -2714,6 +2720,10 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     }
     if (job.type == JobType::Attend) {
         return failCheckAttend(pawn, job, why);
+    }
+    if (job.type == JobType::Shackled) {
+        why = "nothing holds it there any more";
+        return things_.spawned(job.thing) && things_.registry().all_of<Prisoner>(pawn);
     }
     if (job.type == JobType::BedRest) {
         return failCheckBedRest(pawn, job, why);

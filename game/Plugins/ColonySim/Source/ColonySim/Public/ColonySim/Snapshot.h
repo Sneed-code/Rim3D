@@ -459,6 +459,19 @@ struct ThingView {
     bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
     bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
+    // Cuffs, irons, ropes and chains on it (docs/design/captives.md), all false when nothing holds it: a bound::Wrists number, the rest of
+    // bound::Holds, who it is chained to by the neck and the wall shackles or frame it hangs in.
+    struct Bound {
+        uint8_t wrists = 0;
+        bool ankles = false;
+        bool hogtied = false;
+        bool collar = false;
+        bool rope = false;
+        Entity ahead = kNoEntity;
+        Entity shackles = kNoEntity;
+        bool any() const { return wrists != 0 || ankles || hogtied || collar; }
+    };
+    Bound bound;
     bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md), or out of terror (Terror)
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;

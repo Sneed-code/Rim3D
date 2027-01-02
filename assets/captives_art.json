@@ -1,0 +1,238 @@
+{
+ "note": "What holds captives, written by tools/captives/props.py",
+ "prep": {
+  "Bound_Cuff": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "Bound_Iron": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "Bound_Collar": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "Bound_Link": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "Bound_LinkHeavy": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "Bound_Wrap": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "Bound_Rope": {
+   "kind": "item",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true,
+   "turn": "none"
+  },
+  "WallShackles": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "ShackleFrame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "CP_Textures",
+   "lamps": false,
+   "tinted": true
+  }
+ },
+ "buildings": [
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_Cuff",
+    "fbx": "assets/raw/codex/Bound_Cuff/Bound_Cuff_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_Iron",
+    "fbx": "assets/raw/codex/Bound_Iron/Bound_Iron_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_Collar",
+    "fbx": "assets/raw/codex/Bound_Collar/Bound_Collar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_Link",
+    "fbx": "assets/raw/codex/Bound_Link/Bound_Link_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_LinkHeavy",
+    "fbx": "assets/raw/codex/Bound_LinkHeavy/Bound_LinkHeavy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_Wrap",
+    "fbx": "assets/raw/codex/Bound_Wrap/Bound_Wrap_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Bound_Rope",
+    "fbx": "assets/raw/codex/Bound_Rope/Bound_Rope_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "vertexTint": "KD_",
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ]
+   }
+  },
+  {
+   "def": "WallShackles",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "WallShackles",
+    "fbx": "assets/raw/codex/WallShackles/WallShackles_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "ShackleFrame",
+   "credit": "ours, tools/captives/props.py; surfaces: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "ShackleFrame",
+    "fbx": "assets/raw/codex/ShackleFrame/ShackleFrame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CP_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Captives/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "vertexTint": "KD_"
+   }
+  }
+ ]
+}

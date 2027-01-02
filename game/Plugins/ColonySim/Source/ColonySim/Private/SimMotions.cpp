@@ -22,6 +22,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Captives.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
@@ -112,6 +113,37 @@ float motionGirth(const PawnLooks* a, const PawnLooks* b) {
 }
 
 }  // namespace
+
+bool Sim::heldMotion(const HeldPawn& held, const ThingView& v, MotionView& out) const {
+    const entt::registry& reg = things_->registry();
+    if (looksOf(held.pawn) == nullptr || !motionUpright(v) || v.posture == PawnPosture::Lie || v.asleep || v.mentalBreak.valid() || reg.all_of<PlayerControl>(held.pawn)) {
+        return false;  // hit, down, dead, asleep or in somebody's arms: the body is its own, and what binds it still does (Bound.h)
+    }
+    const Worker* worker = reg.try_get<Worker>(held.pawn);
+    const bool idle = worker == nullptr || worker->job.type == JobType::None || worker->job.type == JobType::Wait || worker->job.type == JobType::Shackled;
+    const bool walking = !motionAble(v);
+    if (held.stumble < 0 && held.shackles == kNoEntity && ((!idle && !walking) || (v.talkWith != kNoEntity && v.talkSecondsLeft > 0))) {
+        return false;  // it eats, or somebody talks to it
+    }
+    const HeldActing acting = captives_->acting(held, walking);
+    const WorkMotion* motion = acting.when != nullptr ? motionBook_.during(acting.when) : nullptr;
+    if (motion == nullptr) {
+        return false;
+    }
+    out.def = motion->def;
+    if (acting.since >= 0) {
+        out.sync = static_cast<float>(acting.since) / static_cast<float>(kStepsPerRealSecondAt1x);
+    }
+    if (held.shackles != kNoEntity && reg.valid(held.shackles)) {
+        const CaptiveSystem::Place at = captives_->hangAt(held.shackles);
+        out.placed = true;
+        out.x = at.x;
+        out.y = at.y;
+        out.faceX = at.faceX;
+        out.faceY = at.faceY;
+    }
+    return true;
+}
 
 void Sim::addMotions(Snapshot& out) const {
     if (motionBook_.motions.empty()) {
@@ -206,6 +238,28 @@ void Sim::addMotions(Snapshot& out) const {
                 m.faceY = p.faceY;
                 add(*v, m);
             }
+        }
+    }
+
+    // In irons or ropes (docs/design/captives.md): what they do while nothing else is asked of them, and the moment after they are let go.
+    for (const HeldPawn& h : captives_->all()) {
+        ThingView* v = viewOf(h.pawn);
+        MotionView m;
+        if (v != nullptr && v->motion < 0 && heldMotion(h, *v, m)) {
+            add(*v, m);
+        }
+    }
+    for (const auto [entity, markOf] : reg.view<const HeldMark>().each()) {
+        ThingView* v = markOf.held ? nullptr : viewOf(entity);
+        const WorkMotion* rub = v != nullptr && v->motion < 0 && looksOf(entity) != nullptr && motionUpright(*v) && v->posture == PawnPosture::Stand && !v->drafted &&
+                                        v->carryingPawn == kNoEntity && !reg.all_of<PlayerControl>(entity)
+                                    ? motionBook_.during("captive freed")
+                                    : nullptr;
+        if (rub != nullptr) {
+            MotionView m;
+            m.def = rub->def;
+            m.sync = static_cast<float>(captives_->freedFor(entity)) / static_cast<float>(kStepsPerRealSecondAt1x);
+            add(*v, m);
         }
     }
 

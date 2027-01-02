@@ -1,0 +1,64 @@
+{
+ "CaptiveFreed": {
+  "seconds": 4.2,
+  "loop": false
+ },
+ "CaptiveHang": {
+  "seconds": 8.533,
+  "loop": true
+ },
+ "CaptiveHangPull": {
+  "seconds": 4.733,
+  "loop": true
+ },
+ "CaptiveHogtied": {
+  "seconds": 5.033,
+  "loop": true
+ },
+ "CaptiveHogtiedStruggle": {
+  "seconds": 6.733,
+  "loop": true
+ },
+ "CaptiveKneel": {
+  "seconds": 5.433,
+  "loop": true
+ },
+ "CaptiveKneelDown": {
+  "seconds": 1.767,
+  "loop": false
+ },
+ "CaptiveKneelUp": {
+  "seconds": 3.2,
+  "loop": false
+ },
+ "CaptiveRestless": {
+  "seconds": 13.533,
+  "loop": true
+ },
+ "CaptiveSit": {
+  "seconds": 4.7,
+  "loop": true
+ },
+ "CaptiveSitBehind": {
+  "seconds": 9.7,
+  "loop": true
+ },
+ "CaptiveStand": {
+  "seconds": 8.733,
+  "loop": true
+ },
+ "CaptiveStumble": {
+  "seconds": 3.7,
+  "loop": false
+ },
+ "CaptiveWalk": {
+  "seconds": 1.267,
+  "loop": true,
+  "metresPerSecond": 0.523
+ },
+ "CaptiveWalkBehind": {
+  "seconds": 1.233,
+  "loop": true,
+  "metresPerSecond": 0.251
+ }
+}

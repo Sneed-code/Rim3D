@@ -243,5 +243,18 @@
   {"defName": "NoddingOff", "face": "Tired", "order": 18, "hediffs": ["SmokeleafHigh"], "fromSeverity": 0.7, "every": 800, "seated": true, "anchor": "seat", "clip": "NodOff", "exit": "StandUp", "fadeIn": 0.7, "fadeOut": 0.7, "note": "0.7: more than one smoke in it. On a seat with nothing in the hands."},
   {"defName": "Dreamy", "face": "Bored", "order": 19, "hediffs": ["SmokeleafHigh", "AmbrosiaHigh"], "fromSeverity": 0.2, "every": 1000, "clip": "DreamySway", "fadeIn": 0.7, "fadeOut": 0.7},
   {"defName": "Amped", "face": "Determined", "order": 18, "hediffs": ["GoJuiceHigh"], "fromSeverity": 0.1, "every": 900, "clip": "AmpedIdle", "fadeIn": 0.5, "fadeOut": 0.5},
-  {"defName": "Wired", "face": "Surprised", "order": 19, "hediffs": ["FlakeHigh", "YayoHigh", "WakeUpHigh"], "fromSeverity": 0.1, "every": 900, "clip": "WiredIdle", "fadeIn": 0.5, "fadeOut": 0.5}
+  {"defName": "Wired", "face": "Surprised", "order": 19, "hediffs": ["FlakeHigh", "YayoHigh", "WakeUpHigh"], "fromSeverity": 0.1, "every": 900, "clip": "WiredIdle", "fadeIn": 0.5, "fadeOut": 0.5},
+  {"defName": "CaptiveStandFront", "order": 20, "when": "captive standing", "clip": "CaptiveRestless", "fadeIn": 0.5, "fadeOut": 0.5},
+  {"defName": "CaptiveSitFront", "order": 20, "when": "captive sitting", "clip": "CaptiveSit", "fadeIn": 0.9, "fadeOut": 0.8},
+  {"defName": "CaptiveStandBehind", "order": 20, "when": "captive standing, hands behind", "clip": "CaptiveStand", "fadeIn": 0.5, "fadeOut": 0.5},
+  {"defName": "CaptiveKneelBehind", "order": 20, "when": "captive kneeling", "clip": "CaptiveKneel", "fadeIn": 0.5, "fadeOut": 0.5, "enter": "CaptiveKneelDown", "exit": "CaptiveKneelUp"},
+  {"defName": "CaptiveSitBehind", "order": 20, "when": "captive sitting, hands behind", "clip": "CaptiveSitBehind", "fadeIn": 0.9, "fadeOut": 0.8},
+  {"defName": "CaptiveHogtied", "order": 20, "when": "captive hogtied", "clip": "CaptiveHogtied", "fadeIn": 0.9, "fadeOut": 0.9},
+  {"defName": "CaptiveHogtiedStruggle", "order": 20, "when": "captive struggling", "clip": "CaptiveHogtiedStruggle", "fadeIn": 0.7, "fadeOut": 0.9},
+  {"defName": "CaptiveHang", "order": 20, "when": "captive hanging", "clip": "CaptiveHang", "fadeIn": 0.8, "fadeOut": 0.8},
+  {"defName": "CaptiveHangPull", "order": 20, "when": "captive pulling", "clip": "CaptiveHangPull", "fadeIn": 0.6, "fadeOut": 0.7},
+  {"defName": "CaptiveWalk", "order": 20, "when": "captive walking", "clip": "CaptiveWalk", "fadeIn": 0.4, "fadeOut": 0.4, "upper": true},
+  {"defName": "CaptiveWalkBehind", "order": 20, "when": "captive walking, hands behind", "clip": "CaptiveWalkBehind", "fadeIn": 0.4, "fadeOut": 0.4, "upper": true},
+  {"defName": "CaptiveStumble", "order": 20, "when": "captive stumbling", "clip": "CaptiveStumble", "fadeIn": 0.2, "fadeOut": 0.5, "once": true},
+  {"defName": "CaptiveFreed", "order": 20, "when": "captive freed", "clip": "CaptiveFreed", "fadeIn": 0.3, "fadeOut": 0.5, "once": true, "upper": true}
 ]

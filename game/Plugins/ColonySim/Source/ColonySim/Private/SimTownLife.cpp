@@ -131,7 +131,34 @@ std::map<std::string, int> townWallGoods(const entt::registry& reg, const Constr
     return out;
 }
 
+void Sim::makeCaptives() {
+    captives_ = std::make_unique<CaptiveSystem>(*things_, map_, *health_, *defs_);
+    captives_->setTrade(trade_.get());
+    captives_->setRooms(rooms_.get());
+    captives_->setHeight([this](Entity pawn) { return bodyHeightM(pawn); });
+    // A prisoner hangs in the shackles of its cell for some hours, then has an hour's rest from them; each at a time of their own.
+    jobs_->setShackles([this](Entity pawn, Job& out) {
+        const CaptiveRules& rules = captives_->rules();
+        const int64_t hang = static_cast<int64_t>(rules.shackleHours) * kSecondsPerHour;
+        const int64_t round = hang + static_cast<int64_t>(rules.restHours) * kSecondsPerHour;
+        const int64_t own = static_cast<int64_t>(splitMix64(static_cast<uint64_t>(entt::to_integral(pawn))) % static_cast<uint64_t>(round));
+        const int64_t at = (time_.seconds + own) % round;
+        Entity building = kNoEntity;
+        CellPos cell;
+        if (!rules.present || at >= hang || health_->incapacitated(pawn) || !captives_->findShackles(pawn, building, cell)) {
+            return false;
+        }
+        out = Job{};
+        out.type = JobType::Shackled;
+        out.thing = building;
+        out.cell = cell;
+        out.until = time_.seconds + hang - at;
+        return true;
+    });
+}
+
 void Sim::wireTownLife(uint64_t seed) {
+    makeCaptives();
     townLife_ = std::make_unique<TownLife>(*things_, map_, *jobs_, *weather_, *rooms_, *defs_, time_, splitMix64(seed ^ 0x746F776E4C696665ULL));
     townLife_->setTowns([this]() -> const TownBrain* { return towns_.get(); });
     townLife_->setWary([this](const std::string& faction) {

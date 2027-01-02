@@ -84,7 +84,8 @@ enum class JobType : uint8_t {
     TownChore,         // one of a town's people at something of their own: the anvil, the doorstep, a talk (docs/design/town-ai.md)
     LayEgg,            // squat by the bed and lay an egg (docs/design/egg-laying.md)
     FollowPlayer,      // goes along with the player's character (docs/design/party.md): walks to where it belongs, stands there
-    Last = FollowPlayer  // the newest (saves and defs check against it): move it when one is added
+    Shackled,          // a prisoner walks to the wall shackles or frame of its cell and hangs in them (docs/design/captives.md)
+    Last = Shackled  // the newest (saves and defs check against it): move it when one is added
 };
 
 COLONY_API const char* jobTypeName(JobType type);

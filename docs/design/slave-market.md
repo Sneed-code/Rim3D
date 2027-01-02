@@ -11,7 +11,8 @@ already in the data on `Slaver` (free hold caravans and bases). A trade ship nev
 
 - `Slaver` caravans and bases bring 1 to 3 people along (`SlaveMarketRules.brought`, ours).
 - The city's market has the trader kind `SlaveMarket` and a visit of its own beside the town's. Its people don't wander: `Visit::range` is 0.
-- People for sale are pawns with `Visitor{role Slave}`, of the pawn kind `MarketSlave`: always adults, dressed, unarmed. They take no part when the
+- People for sale are pawns with `Visitor{role Slave}`, of the pawn kind `MarketSlave`: always adults (18 and over, tested), unarmed, and with no clothes of their own (sneed 2027-01-02: being undressed is an ordinary state of
+  anybody in this game, as after stripping). Once bought they dress by the colony's outfit rules like everybody else. They take no part when the
   town turns hostile, and nobody shoots at them.
 - Empty stalls fill up when the town restocks (`settlementRestockDays`). Sold people walk to a free stall.
 - Hostile to the Concord: the market is shut (`startSlaveMarket` starts nothing).

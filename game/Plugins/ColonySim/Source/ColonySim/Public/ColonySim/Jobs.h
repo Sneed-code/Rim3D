@@ -579,6 +579,8 @@ public:
     // The concubine role and its work (Attendants.h).
     void setTownLife(TownLife* townLife) { townLife_ = townLife; }  // what a town's people do beside their work (TownLife.h)
     TownLife* townLife() const { return townLife_; }
+    // The wall shackles or frame a prisoner with nothing to do hangs in for a while (Captives.h): false if its cell has none free.
+    void setShackles(std::function<bool(Entity, Job&)> shackles) { shackles_ = std::move(shackles); }
     void setEggLaying(EggLaying* eggs) { eggs_ = eggs; }  // the races whose women lay eggs (EggLaying.h)
     EggLaying* eggLaying() const { return eggs_; }
     bool dangerAt(const Position& at) const { return dangerNear_ && dangerNear_(at); }  // enemies about
@@ -1358,6 +1360,7 @@ private:
     PrisonerSystem* prisoners_ = nullptr;
     AttendantSystem* attendants_ = nullptr;
     TownLife* townLife_ = nullptr;
+    std::function<bool(Entity, Job&)> shackles_;
     EggLaying* eggs_ = nullptr;
     int liftSteps_ = 0;
     int laySteps_ = 0;

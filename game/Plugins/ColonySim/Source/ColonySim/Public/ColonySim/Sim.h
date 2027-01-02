@@ -144,6 +144,8 @@ class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
 class TownChildren;
+class CaptiveSystem;
+struct HeldPawn;
 class TownLife;
 class EggLaying;
 struct Town;
@@ -1001,6 +1003,7 @@ public:
     const FrostSystem& frost() const { return *frost_; }
     BlizzardSystem& blizzards() { return *blizzards_; }
     const BlizzardSystem& blizzards() const { return *blizzards_; }
+    const CaptiveSystem& captives() const { return *captives_; }
     FrostNovaSystem& nova() { return *nova_; }
     const FrostNovaSystem& nova() const { return *nova_; }
     RootSystem& roots() { return *roots_; }
@@ -1716,6 +1719,9 @@ private:
     SimSettings settings_;
     // What everyday motion each pawn plays and where its body goes meanwhile (SimMotions.cpp), into a finished snapshot.
     void addMotions(Snapshot& out) const;
+    // What somebody held does with nothing to do (Captives.h). False: nothing of its own.
+    bool heldMotion(const HeldPawn& held, const ThingView& v, MotionView& out) const;
+    void makeCaptives();
 
     std::shared_ptr<const DefDatabase> defs_;
     MotionBook motionBook_;  // read from the defs, never saved
@@ -1812,6 +1818,7 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
     std::unique_ptr<EggLaying> eggLaying_;       // the races whose women lay eggs (EggLaying.h)
+    std::unique_ptr<CaptiveSystem> captives_;    // who is held, and by what (Captives.h)
     std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map

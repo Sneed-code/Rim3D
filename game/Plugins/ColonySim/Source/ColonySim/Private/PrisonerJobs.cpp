@@ -526,7 +526,7 @@ bool JobSystem::startOversee(Entity pawn, Entity slave, std::string& error) {
 void JobSystem::stepPrisoner(Entity pawn) {
     entt::registry& reg = things_.registry();
     Worker& worker = reg.get<Worker>(pawn);
-    const bool idle = worker.job.type == JobType::None || worker.job.type == JobType::Wait;
+    const bool idle = worker.job.type == JobType::None || worker.job.type == JobType::Wait || worker.job.type == JobType::Shackled;
     if (idle) {
         Job job;
         bool have = false;
@@ -543,6 +543,9 @@ void JobSystem::stepPrisoner(Entity pawn) {
                 job.cell = cell;
                 have = true;
             }
+        }
+        if (!have && shackles_ && worker.job.type != JobType::Shackled) {
+            have = shackles_(pawn, job);  // its cell has some: it hangs in them for a few hours (docs/design/captives.md)
         }
         if (!have && worker.job.type == JobType::None) {
             have = thinkIdle(pawn, job);
