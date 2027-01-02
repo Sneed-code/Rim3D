@@ -67,7 +67,7 @@ def grain(s):
     return np.tanh(2.4 * (a * noise(q * [1, 1, 0.55], 0.0023, 545, 1) + (1 - a) * noise(q * [0.55, 1, 1], 0.0023, 546, 1)))
 
 
-def warts(s, count=70):
+def warts(s, count=52):
     """Few, where goblins have them: round the nose, on cheeks, brow, chin, ears, neck and shoulders; never two the same size."""
     r = np.random.default_rng(88)
     like = 0.02 + 1.0 * bump(s.near([(0, -2.3, -3.0), (1.3, -1.0, -3.4)]), 1.6) + 0.5 * bump(s.near([(4.8, 2.4, -2.6), (5.6, 4.0, -4.6)]), 1.8) + 0.35 * bump(s.near([(0, 0, -9.8), (2.5, 0.8, -9.8)]), 1.6)
@@ -76,8 +76,9 @@ def warts(s, count=70):
     size = r.uniform(0.0009, 0.0026, count) * (1 + 0.6 * (r.random(count) > 0.9))
     from scipy.spatial import cKDTree
     d, i = cKDTree(at).query(s.p, workers=-1)
-    k = step(1.0, 0.55, d / size[i] + 0.12 * noise(s.p, 0.0015, 551))
-    return k, k * size[i] * 0.55
+    far = d / size[i] * (1 + 0.18 * noise(s.p, 0.0015, 551))
+    k = np.clip(1 - far * far, 0, 1)        # a low round swelling, no edge to it
+    return step(0.05, 0.6, k), k ** 1.3 * size[i] * 0.42
 
 
 def drawn(s):
@@ -95,7 +96,7 @@ def drawn(s):
     vein = step(0.06, 0.0, vein) * np.clip(step(0.15, 0.5, s.arm) * (1 - s.palm) + 0.4 * step(0.4, 0.9, s.leg), 0, 1) * step(-0.3, 0.2, noise(s.p, 0.09, 75))
     ear = s.ears
     ribs = bump(np.sin((s.q[:, 2] * 0.9 - s.q[:, 1] * 0.5 + 0.5 * noise(s.p, 0.02, 76)) * 1.5), 0.25) * ear
-    h = -0.00072 * groove + 0.00030 * roll + 0.000085 * net * (1 - 0.6 * s.lips) * (1 - 0.6 * hand) - 0.00009 * step(0.3, 0, pore) * (1 - s.lips) + high + 0.0011 * vein
+    h = -0.00095 * groove + 0.00042 * roll + 0.000085 * net * (1 - 0.6 * s.lips) * (1 - 0.6 * hand) - 0.00009 * step(0.3, 0, pore) * (1 - s.lips) + high + 0.0011 * vein
     h += -0.00030 * step(0.18, 0, plate) * np.clip(0.25 + 0.6 * limb + 0.6 * s.knuckle + 0.4 * back, 0, 1) * (1 - s.on_head * 0.8) + 0.00022 * noise(s.p, 0.011, 77, 3) + 0.0003 * ribs
     # colour: olive that breaks up into darker and paler patches, freckles over the top, dark round the eyes and at every end
     cloud, spot = 0.5 + 0.5 * noise(s.p, 0.050, 21, 4, 0.6), 0.5 + 0.5 * noise(s.p, 0.009, 22, 3, 0.6)

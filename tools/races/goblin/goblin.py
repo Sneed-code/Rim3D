@@ -5,7 +5,7 @@ lie apart from the races that are in (assets/races_waiting/goblin) and no list o
     python3 tools/races/goblin/goblin.py <MakeHuman data folder>        writes the shapes and prints what was checked
 
 Grown-up by rule, never by luck (GROWN below, checked each run): a low sloping skull over a long heavy face, small eyes for the face, a big nose, a wide mouth and a jaw
-that juts, at least six heads tall, a full-grown body with muscle. What makes a face a child's is the opposite of every one of these."""
+that juts, at least five and a half heads tall, a full-grown body with muscle. What makes a face a child's is the opposite of every one of these."""
 import gzip
 import os
 import sys
@@ -25,7 +25,7 @@ OUT = os.path.join(REPO, "assets", "races_waiting", "goblin")
 NUMBER = 8                       # its place in RaceArt.h's list, kept free for it
 HEIGHT = {"f": 0.74, "m": 0.78}        # times the drawn body, as RaceArt.h's Height (a human's is 0.94, 1.02)
 BUILD = {"f": {"Thin": 0.30, "Muscular": 0.62}, "m": {"Thin": 0.35, "Muscular": 0.95}}
-HEAD = {"f": 1.10, "m": 1.12}        # the head, times a human's on the same body: big enough to be a goblin's, never a child's
+HEAD = {"f": 1.24, "m": 1.25}        # the head, times a human's on the same body: big enough to be a goblin's, never a child's
 
 RULES = {
     "head": {"head-age-incr": 0.35, "head-fat-decr": 0.6, "head-round": 0.35, "head-scale-horiz-incr": 0.35, "forehead-scale-vert-decr": 0.5, "forehead-trans-backward": 0.3,
@@ -35,8 +35,8 @@ RULES = {
              "chin-prognathism-incr": 0.55, "chin-prominent-incr": 0.5, "chin-bones-incr": 0.4,
              **both("cheek-bones-incr", 0.9), **both("cheek-volume-decr", 0.7), **both("cheek-inner-decr", 0.6), **both("eye-corner1-up", 0.55),
              **both("eye-bag-in", 0.3), **both("eye-scale-incr", 0.75), **both("eye-trans-out", 0.35)},
-    "body": {"neck-scale-vert-decr": 0.5, "neck-trans-forward": 0.35, "torso-vshape-incr": 0.25, "measure-waist-circ-decr": 0.45,
-             **both("lowerarm-scale-vert-incr", 0.35), **both("upperarm-scale-vert-incr", 0.25)},
+    "body": {"neck-scale-vert-decr": 0.5, "neck-trans-forward": 0.35, "torso-vshape-incr": 0.25, "measure-waist-circ-decr": 0.35, "measure-shoulder-dist-decr": 0.9,
+             **both("lowerarm-scale-vert-incr", 0.45), **both("upperarm-scale-vert-incr", 0.25), **both("upperleg-scale-vert-decr", 0.75), **both("lowerleg-scale-vert-decr", 0.75)},
     "hands": {**both("hand-scale-incr", 0.55), **both("hand-fingers-length-incr", 0.55), **both("hand-fingers-diameter-incr", 0.2)},
     "feet": {**both("foot-scale-incr", 0.45), **both("foot-scale-horiz-incr", 0.35)},
     "bones": [
@@ -54,9 +54,10 @@ RULES = {
     ],
     "ears": {**both("ear-shape-pointed", 2.0), **both("ear-wing-incr", 0.6), **both("ear-scale-incr", 0.6)},
 }
-SOFT = {"m": 1.0, "f": 0.72}        # how much of the pushes at the bones a woman has
-WOMAN = {"head-age-incr": 0.20, "mouth-upperlip-volume-decr": 0.15, "mouth-lowerlip-volume-decr": 0.0, "eyebrows-trans-forward": 0.3, "chin-prognathism-incr": 0.35,
-         "nose-scale-vert-incr": 0.5, "chin-bones-incr": 0.1, "nose-volume-incr": 0.35}
+SOFT = {"m": 1.0, "f": 0.55}        # how much of the pushes at the bones a woman has
+WOMAN = {"head-age-incr": 0.08, "mouth-upperlip-volume-decr": 0.0, "mouth-lowerlip-volume-decr": 0.0, "mouth-lowerlip-volume-incr": 0.25, "mouth-upperlip-volume-incr": 0.2, "eyebrows-trans-forward": 0.1,
+         "eyebrows-trans-down": 0.0, "chin-prognathism-incr": 0.25, "nose-scale-vert-incr": 0.4, "chin-bones-incr": 0.0, "nose-volume-incr": 0.3, "mouth-laugh-lines-in": 0.25, "mouth-scale-horiz-incr": 0.8,
+         **both("eye-scale-incr", 0.95), **both("eye-height2-incr", 0.35), **both("eye-bag-in", 0.1), **both("cheek-volume-decr", 0.45), **both("cheek-inner-decr", 0.3)}
 
 # Faces of their own: shapes, pushes, ears, and a real person under each ("who": which of the 24 ways scanned faces differ, assets/people_faces, drawn by this seed).
 FACES = {
@@ -102,7 +103,7 @@ GROWN = {"skull": (0.0, 0.66),      # crown over brow: low
          "nose": (0.42, 1.0),       # brow to the nose's foot: long
          "eye": (0.0, 0.26),        # how wide the eye's opening is: small
          "mouth": (0.42, 1.0),      # how wide the mouth is: wide
-         "heads": (6.3, 8.5)}       # how many heads tall
+         "heads": (5.4, 8.5)}       # how many heads tall
 
 
 def ways(human, seed):

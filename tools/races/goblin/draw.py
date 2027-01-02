@@ -162,6 +162,7 @@ w.node_tree.nodes["Background"].inputs[0].default_value = (0.36, 0.38, 0.42, 1)
 w.node_tree.nodes["Background"].inputs[1].default_value = J.get("sky", 0.55)
 r = S.render
 r.engine, S.cycles.samples, S.cycles.use_denoising = "CYCLES", J.get("samples", 24), True
+S.cycles_curves.shape, S.cycles_curves.subdivisions = "RIBBONS", 1
 S.cycles.max_bounces, S.cycles.transparent_max_bounces = 6, 12
 S.view_settings.view_transform = J.get("curve", "AgX")
 r.image_settings.file_format = "PNG"
