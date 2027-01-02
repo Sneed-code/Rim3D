@@ -6,9 +6,24 @@
   "name": "Thalassa",
   "faction": "Concord",
   "biomes": ["TropicalRainforest", "TropicalSwamp"],
+  "districts": {
+   "crown_centre": {"name": "Crown Centre", "east": 0, "south": 1},
+   "stacks": {"name": "The Stacks", "east": 0, "south": 2},
+   "palatine": {"name": "Palatine", "east": -2, "south": 1},
+   "furnace": {"name": "The Furnace", "east": -1, "south": 2},
+   "highgarden": {"name": "Highgarden", "east": 1, "south": 1},
+   "drowned_coast": {"name": "Drowned Coast", "east": -1, "south": 1},
+   "docks": {"name": "The docks", "east": 1, "south": 0},
+   "greenbelt": {"name": "Greenbelt", "east": -2, "south": 2}
+  },
   "mapSize": 384,
   "people": 60,
-  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people"],
-  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns."
+  "railHighM": 9.0,
+  "railOverM": 7.5,
+  "railSlope": 0.04,
+  "highwayM": 14.0,
+  "roadM": 9.0,
+  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people", "districts", "railHighM", "railOverM", "railSlope", "highwayM", "roadM"],
+  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns. `railHighM` and the rest: the world's railway goes over the city on a viaduct, its roads come in over the sides. `districts` are the city's other tiles: scene, name, and how many tiles east and south of the city's own they lie."
  }
 ]

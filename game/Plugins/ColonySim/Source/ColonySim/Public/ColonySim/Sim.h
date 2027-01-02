@@ -112,6 +112,7 @@ class OuterLand;
 class TrainSystem;
 struct TrainSeat;
 struct RailLayout;
+struct HighwayLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
@@ -165,6 +166,8 @@ class NestSystem;
 class CustomsSystem;
 class CallerSystem;
 class QuestSystem;
+struct StoryChiefState;
+struct StoryVillage;
 class ShipSystem;
 class StarshipSystem;
 struct Aircraft;
@@ -223,7 +226,7 @@ struct WorldSettings {
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kPlanetGenerator &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kHomeGenerator &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 
@@ -452,7 +455,7 @@ public:
     // Only the quests and the story: they are the colony's, also while another map is the one looked at.
     void writeQuests(Snapshot& out) const;
     void personaHears();  // tells the ship's persona what happened this step
-    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
+    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage", "People" (QuestSystem::HomeCounter)
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
@@ -472,6 +475,15 @@ public:
     bool canStart(const Quest& quest, std::string& why) const;
     // The story's word on what is open yet (talents, things to use), on the colony's own map or on another one of its.
     void shareStory(const Sim& home);
+    // The story's village and its chief (docs/design/story.md "A village that comes up").
+    int makeVillage(const StoryVillage& village, int minHops, int maxHops);
+    void settleVillage(const StoryVillage& village);  // on this map's world and every other map's
+    bool atVillage(int tile) const;                   // somebody of the colony is up and about on that tile's map
+    StoryChiefState chiefOf(const StoryVillage& village);
+    bool chiefMissing(const std::string& faction) const;
+    bool headToTake(const QuestSystem& story, Entity thing) const;
+    bool enemyNear(Entity pawn, float metres) const;
+    bool startScene(uint32_t quest, std::string& error);
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
@@ -1021,6 +1033,7 @@ public:
     const ErrandSystem& errands() const { return *errands_; }
     // The railway over this map and its trains (Railway.h, Trains.h); null where none runs.
     const RailLayout* railway() const { return railway_.get(); }
+    const HighwayLayout* highway() const { return highway_.get(); }  // the home world's (Highway.h); null where none runs
     const TrainSystem* trains() const { return trains_.get(); }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
@@ -1384,6 +1397,8 @@ private:
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
     // The railway of this map, laid into its ground (SimRailway.cpp); null where none runs. For the constructor.
     std::unique_ptr<RailLayout> makeRailway();
+    std::unique_ptr<HighwayLayout> makeHighway();
+    std::function<float(float, float)> sharedEdge(float overWater, float overLand) const;
     // Trains move, people wait for them to pass.
     void stepTrains();
     void joinRails();      // SimTrainRide.cpp
@@ -1417,6 +1432,7 @@ private:
     std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
     std::unique_ptr<RailLayout> railway_;  // shaped into the map before anything reads it
+    std::unique_ptr<HighwayLayout> highway_;  // the same, after the railway
     std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)

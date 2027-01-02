@@ -100,7 +100,7 @@ CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const CellPos c{x, y, 0};
-            const int here = map_.onRailway(c) ? -4 : map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
+            const int here = map_.onRailway(c) || map_.onHighway(c) ? -4 : map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
             open[static_cast<size_t>((y + 1) * (w + 1) + x + 1)] = here + open[static_cast<size_t>(y * (w + 1) + x + 1)] +
                                                                     open[static_cast<size_t>((y + 1) * (w + 1) + x)] -
                                                                     open[static_cast<size_t>(y * (w + 1) + x)];

@@ -5,7 +5,7 @@ railway and the roads joining all the towns. Later sneed wants to ride a train o
 
 ## On the world map
 
-- `WorldRoutes.cpp` lays both when a world is made. The home world names its stops in `data/defs/WorldGen/Homeworld.json`
+- `WorldRoutes.cpp` lays both when a world is made. The home world names its stops in `HomeAtlas.json` ([home-atlas.md](home-atlas.md)); the first one, generator 3, in `Homeworld.json`
   ("railway": Thalassa, Saltreach with the port, Tormere, Argate, Belwick, Norburg); generated worlds choose them by rule
   (near towns first, one of them on the coast). A generated world whose city is shut off by sea or impassable
   mountains has none. `World::railStops()`, `railLines()`, `rails()`, `portTile()`.

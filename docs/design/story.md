@@ -23,13 +23,14 @@ played while frozen. The crew's papers only ever say "the subject". That the sub
 | 1 | `Story_PlaceToStand` "establish a colony" | a place to sleep for everybody in bedrooms (closed and roofed rooms), 20 storage cells under a roof, 100 cells growing food (any order) | the Primer's four entries are in the log book from the start; effort 1, 5 XP |
 | 2 | `Story_LongMercy` "find and investigate the ship you came on" | walk to the wreck on the home map, past one to five of its own broken security machines (`ShipSecurity`); read three logs | effort 2, 10 XP; the beacon calls the Vigil: `Story_VigilScouts`, two or three days later |
 | 3 | `Story_ShipCore` "the voice in the wreck" | find the records room in the wreck and put a hand on the casing in it; the scene plays ([scenes.md](scenes.md)) | **talents open, and the first point comes, at any level; Tamsin comes along** ([persona.md](persona.md)); effort 1 |
-| 4 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
-| 5 to 7 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
+| 4 | `Story_Stranger` "somebody who knows the ship" | ask Tamsin who might know (topic `radio`); call from the radio in the wreck; 8 to 20 hours later somebody answers; have nine people; get to the village of Bask within three days, or it comes to you; kill Marl Longnoon; take the head; answer the call (scene `TheChip`) | the head becomes the chip; effort 3 |
+| 5 | `Story_ColdDeck` | travel 2 to 4 tiles to the rear half (Remnant guards); read two records | effort 3, 20 XP |
+| 6 to 8 | not built | the listening post; the door under the hill; off world | BACKLOG.md |
 
 The Vigil comes in bigger numbers each time: scouts, a capture squad, several squads, a siege, an army. It is a faction that
 is `secret` (no goodwill line), holds no towns (`settlements: false`) and is never picked by the narrator (`canRaid: false`).
 
-Chapters 2 and 4 each open two talents inside the four trees (`story` on a Talents def; [talents.md](talents.md)).
+`Story_LongMercy` and `Story_ColdDeck` each open two talents inside the four trees (`story` on a Talents def; [talents.md](talents.md)).
 
 **Data pads.** Twelve pads lie about the wreck besides the three logs the quest asks for: short, optional, each somebody's own (the
 cook, the nurse, the man with the key), and three parts of the Ordo Historia, the history of the known worlds. They are read where they lie and kept in the log book. No chapter needs them.
@@ -39,6 +40,40 @@ story from her own page. An older save past chapter 2 gets the core in its wreck
 
 **Side quests with steps** (`"side": true`, e.g. `Side_DataPack`) run on the same rules, are begun by something else (a talk with
 Tamsin) and don't hold up the chapters. `teaches` lists research projects the colony knows once one is done.
+
+## The stranger (sneed 2026-12-25)
+
+sneed's words: find somebody who might know something about the ship, by radio, on the machine's advice; "they (they remain anonymous) say you cannot
+do it alone as its part of a longer path quest"; "we have the same interests even if you don't know it yet"; at nine people a village
+nearby "that spawns you don't see it prior", three days, else "you are attacked by said village"; kill the leader, take the head, which is
+indestructible; the chip in it is "a retrofitted joywire" and its contents go to the benefactor.
+
+- **Nobody knows who the stranger is.** The voice is masked: no name, no side, no word that says a man or a woman, always "they". Tamsin and the
+  narrator keep to it too, and never guess right. What they want is left open; that they look for *the one who walked out* is as near as it gets
+  to who the player is. `StrangerTests.cpp` looks for the words that would give it away.
+- **Nine people** (`People`): the colony's own, the player counted, wherever they are (home, road, another map), no guests, prisoners or slaves. Once
+  there have been nine the mission is given for good, however many are left. A colony that has nine already still waits three hours
+  (`afterHours`), so that two calls don't come at once.
+- **It can't be lost.** Too late: the village comes with Longnoon in front, and the head can be won at home. Longnoon gets away from there: back in
+  the village, no hurry any more. The body burns, falls apart or is left behind: she has the head all the same. The village is razed
+  with Longnoon in it: the same.
+
+## A village that comes up
+
+`village` of a Quests def: `faction`, `name`, `minHops` and `maxHops` from home, `days` until its people come, `points` (at least this much raid),
+`raidText`, `awayText`, `prefer` (a world tile to take if it is free and near enough). The first step with the goal `Reach` asks for it: it is put
+on the world as a settlement like any other (`World::addSettlement`), on the nearest free tile that nobody has been to, off every road, so
+nobody can have seen that the place was empty and nothing pops into a view. It is saved with the quests and put back into the world after loading.
+The people, their town and their chief are the faction's: `chief` in Factions names one person (`first`, `nick`, `last`, `kind`), who is there
+once and never twice (`StoryChief`); `townTier` fixes how big its places are. The faction of Bask is `LowWater`: tribal lizard-kin, grown up, who
+build as the Sluice Board does, `secret` and enemies for good.
+
+## Quest items
+
+`data/defs/QuestItems/`, one rule for all of them (sneed 2026-12-25): a thing of the story is **no thing on a map**. It is a name in the quests' state
+(`QuestSystem::giveItem`, `hasItem`), so it can't be dropped, sold, stolen, burnt, shot to pieces or lost with the one who carried it, and nothing that
+is done to things in the game needs to know about it. A step gives one with `gives`, a chapter turns one into another with `itemsTurn`. They are
+shown under "Quest items" beside the bag with their own model as the picture. Use this for any quest that would break if something got lost.
 
 ## How a chapter works
 
@@ -54,18 +89,27 @@ Tamsin) and don't hold up the chapters. `teaches` lists research projects the co
 | `Crops` | `count` growing-zone cells have their crop in them |
 | `Enter` | somebody has been at the place `site` |
 | `Read` | every one of `clues` has been read there |
+| `Ask` | she has asked the persona about `topic` |
+| `Wait` | so many `hours` (lowest, highest) have gone by since the step before |
+| `People` | the colony has `count` people |
+| `Reach` | somebody is in the chapter's village, or its people have set out |
+| `Kill` | the village's chief is dead |
+| `Head` | the head is taken: F at the body |
+| `Scene` | she has taken the call: the scene `scene` plays where she stands; `button` is what the quest window says (or F with nothing in front of her) |
 | `Clear` | the place's guards are beaten |
 | `Use` | the main character has put her hand on the thing `use` there (`uses` of the site); before its chapter the player reads `notYet` |
 
+- Any step may have `logs` and `doneText` (given when it is done), `gives` (a quest item) and `afterHours` (never sooner after the step before).
 - `sites` are the places it needs, asked of the site system ([explore-sites.md](explore-sites.md), `Sim::askSite`) by `key`: on the home map between two
   distances, or on the world between two hop counts. `fromStart` ones are made with the new game. One that is refused is asked
   for again every hour. What is read at a place before its chapter still counts.
 - `logs` are given at its start, `doneLogs` at its end, `then` starts raids that follow (their size is `points`, or
   `threatShare` of the colony's own raid points if that is more).
 - `talentPoints` gives points at the end; `unlockedBy` in `TalentRules.json` names the chapter that opens the talents page.
-- StoryLogs def: `label`, `kind` (`primer`, `log`, `pad` or `record`), `from`, `date`, `text`.
+- StoryLogs def: `label`, `kind` (`primer`, `log`, `pad`, `record`, or `call`: heard over the radio, "Speaker: words" with an empty line
+  between, shown on the screen one after the other; `inScene`: heard in a scene already), `from`, `date`, `text`.
 
-Commands (`QuestCommand`): `readLog`; for tests `beginStory`, `advanceStory`. Events `StoryStepDone`, `StoryLogFound`, and
+Commands (`QuestCommand`): `readLog`; `scene` takes a call; for tests `beginStory`, `advanceStory`, `advanceStep`. Events `StoryStepDone`, `StoryLogFound`, and
 `Letter` when a chapter begins and ends. Snapshot: `QuestView` (`story`, `chapter`, `steps`, `site...`), `storyPlaces`,
 `storyLogs`. Save section `quests` 2. While you look at another map the quests shown are still the colony's (`Sim::writeQuests`), and
 a chapter finished out there pays its XP to the main character wherever she is.

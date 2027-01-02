@@ -580,6 +580,8 @@ public:
     // One of a squad's people out of a craft overhead, enlisted and armed; kNoEntity when it is all over and it stays in its seat.
     bool dropping(uint32_t squad) const;  // its craft are on their way over
     Entity paratrooper(uint32_t squad, const std::string& kind, CellPos cell);
+    // One more of the squad where it came in, over and above what its points paid for (a chief who leads it).
+    Entity joinSquad(uint32_t squad, const std::string& kind);
     void disembark(const Shuttle& lander);
     void landerLost(const Shuttle& lander);
 

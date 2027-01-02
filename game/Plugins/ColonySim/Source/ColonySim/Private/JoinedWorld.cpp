@@ -94,8 +94,10 @@ JoinedWorldRules JoinedWorldRules::read(const DefDatabase& defs) {
     return r;
 }
 
+constexpr int kCityMostTiles = 6;  // no district lies further north or south of the city's own tile
+
 float Sim::tileRise(int tile) const {
-    return joined() && tile != world_->startTile() && tile == cityTile(*world_, *defs_) ? outerLand_->settings().flat.height : 0.0f;
+    return joined() && tile != world_->startTile() && cityDistrictAt(*world_, *defs_, tile).any() ? outerLand_->settings().flat.height : 0.0f;
 }
 
 // The big city's paving is level: the land is too where it stands, at about its own height there, and comes up to it all round.
@@ -119,6 +121,13 @@ void Sim::layCityFlat() {
     const float sea = outerLand_->seaLevel();
     const float ground = std::isnan(sea) || p.ground < sea ? p.ground : sea + (p.ground - sea) * flat.lowShare;
     flat.height = std::max(ground, (std::isnan(sea) ? p.ground : sea) + 1.5f);
+    // Its other districts lie as high, each on a level square of its own.
+    for (int tile = 0; tile < world_->tileCount(); ++tile) {
+        const bool near = std::abs(world_->tileY(tile) - world_->tileY(city)) <= kCityMostTiles && tile != city && tile != site_->tile;
+        if (near && cityDistrictAt(*world_, *defs_, tile).any() && tilePlace(tile, x, y, size)) {
+            flat.also.push_back({static_cast<double>(x), static_cast<double>(y)});
+        }
+    }
     outerLand_->setFlat(flat);
 }
 
@@ -135,7 +144,7 @@ bool Sim::tilePlace(int tile, int& x, int& y, int& size) const {
     }
     const JoinedWorldRules rules = JoinedWorldRules::read(*defs_);
     const int pitch = std::max(rules.tileMetres, map_.width());
-    size = std::min(tile == cityTile(*world_, *defs_) ? CityRules::read(*defs_).mapSize : rules.mapSize, pitch);
+    size = std::min(cityDistrictAt(*world_, *defs_, tile).any() ? CityRules::read(*defs_).mapSize : rules.mapSize, pitch);
     if (const Sim* made = otherMap(tile)) {
         size = made->map().width();
     }

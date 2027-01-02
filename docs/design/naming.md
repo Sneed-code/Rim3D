@@ -137,6 +137,8 @@ Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Se
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |
 | (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
+| (none: the lizard-kin village of main quest three, and its leader) | | Bask, Marl "Longnoon" (sneed 2026-12-25 gave the story, the names are ours) | `LowWater`, `StoryChief` |
+| (none: the voice on the radio, never named, never a he or a she) | | the unknown station, the stranger | |
 | stellarch (title) | | exarch | |
 | royal tribute collector | | tithe collector | |
 | tribute (to the Empire) | | tithe | |

@@ -1,0 +1,37 @@
+{
+ "both-sides": {
+  "digest": "185f08455a",
+  "answer": "Read: the simulation's functions are unchanged since the world was joined (4ce39403c), read then with the railway tests. New on the Unreal side: WeaponDraw asks UFilmSubsystem::HandsFull before it draws a weapon and keeps the other branches' carrying rules; WorldScreen marks its places from the list of places by key; SmokeTestQuests keeps both branches' phases in their order.",
+  "proof": "commit:3433b0d37"
+ },
+ "lost-lines": {
+  "digest": "cd431ee012",
+  "answer": "Looked at 12-26 by thread 90pglz: 703 lines, 688 of them only an older form of a parent branch that world already had newer. Of the other 15 each is there with one more parameter (edgeZ, links, rules, the kept tile of the village). No line of world and none of the four branches is missing.",
+  "proof": "commit:4ce39403c"
+ },
+ "old-rule": {
+  "digest": "7a24449bec",
+  "answer": "Looked at 12-31: only the pictures of ConeOfCold, Fireball, Telekinesis, Thunderbolt, DarkVision, Overclock and SteadyAim changed, and ShipPersona got new lines for this pack's quest. No number, range, cost or time. The PC tests that name these defs read none of the changed fields.",
+  "proof": "commit:3433b0d37"
+ },
+ "art-run": {
+  "digest": "778bc3abcc",
+  "answer": "Looked at 12-31: district-art's 844 new files unpacked in the cloud with this pack's own tool, none missing or wrong, every scan its materials name is on the list. The other changed step only gained a material setting whose default is the old value.",
+  "proof": "log:docs/gate/logs/atlas-art.txt"
+ },
+ "scene": {
+  "digest": "b3399d7b49",
+  "answer": "The new chapter of the quests test was played in the cloud on this pack's code, in both kinds of world: the call leads to chapter 4, the scene TheChip starts and its item is there after 10 steps. Not covered: what is drawn. 2027-01-02: the hud test's list of road kinds got the highway after it failed in the trial; its six names are the data's six.",
+  "proof": "log:docs/gate/logs/atlas-scenes.txt"
+ },
+ "compiled": {
+  "digest": "b6ede7c79c",
+  "answer": "The whole game built in the trial's copy on the PC: all of it on c6b2c648c, and the one changed test file (menus) and the link again on 17e793f7c, 0 errors.",
+  "proof": "log:docs/gate/logs/atlas-compiled.txt"
+ },
+ "files-there": {
+  "digest": "70196c79fd",
+  "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing, after the 844 city files were laid in.",
+  "proof": "log:docs/gate/logs/atlas-files.txt"
+ }
+}

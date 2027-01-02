@@ -4,6 +4,7 @@
 
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Highway.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/RailDress.h"
@@ -54,10 +55,33 @@ int Sim::townSizeHere() const {
 }
 
 CellPos Sim::townSquare(int sizeX, int sizeY, int margin) const {
-    if (railway_ && railway_->town.x >= 0 && sizeX <= railway_->townSize && sizeY <= railway_->townSize) {
+    const bool byHighway = highway_ && highway_->town.x >= 0;  // where it stands by both, or by the road alone
+    if (railway_ && railway_->town.x >= 0 && !highway_ && sizeX <= railway_->townSize && sizeY <= railway_->townSize) {
         return CellPos{railway_->town.x + (railway_->townSize - sizeX) / 2, railway_->town.y + (railway_->townSize - sizeY) / 2, 0};
     }
+    if (byHighway && sizeX <= highway_->townSize && sizeY <= highway_->townSize) {
+        return CellPos{highway_->town.x + (highway_->townSize - sizeX) / 2, highway_->town.y + (highway_->townSize - sizeY) / 2, 0};
+    }
     return openSquare(sizeX, sizeY, margin);
+}
+
+// One connected world: how high a railway or highway leaves the map at a point of its edge, so that the next tile's meets it.
+// It lies on the shared land there, or a bridge's height over its water. Empty anywhere else.
+std::function<float(float, float)> Sim::sharedEdge(float overWater, float overLand) const {
+    if (!site_->joined) {
+        return {};
+    }
+    return [this, overWater, overLand](float x, float y) {
+        const CellPos c{std::clamp(static_cast<int>(x), 0, map_.width() - 1), std::clamp(static_cast<int>(y), 0, map_.height() - 1), 0};
+        float ground = map_.groundHeight(c);
+        float water = map_.waterSurface(c);
+        if (settings_.land != nullptr) {
+            const OuterLandPoint p = settings_.land->at(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y));
+            ground = p.ground - settings_.landZ;
+            water = p.waterLevel - settings_.landZ;
+        }
+        return !std::isnan(water) && water > ground ? water + overWater : ground + overLand;
+    };
 }
 
 std::unique_ptr<RailLayout> Sim::makeRailway() {
@@ -65,27 +89,25 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
         return nullptr;
     }
     const RailRules rules = RailRules::read(*defs_);
-    // One connected world: the bed lies on the shared land at the edge, or a bridge's height over its water.
-    std::function<float(float, float)> edge;
-    if (site_->joined) {
-        edge = [this, &rules](float x, float y) {
-            const CellPos c{std::clamp(static_cast<int>(x), 0, map_.width() - 1), std::clamp(static_cast<int>(y), 0, map_.height() - 1), 0};
-            float ground = map_.groundHeight(c);
-            float water = map_.waterSurface(c);
-            if (settings_.land != nullptr) {
-                const OuterLandPoint p = settings_.land->at(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y));
-                ground = p.ground - settings_.landZ;
-                water = p.waterLevel - settings_.landZ;
-            }
-            return !std::isnan(water) && water > ground ? water + rules.bridgeLiftM : ground + kRailOverBedM;
-        };
-    }
-    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), edge));
+    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), sharedEdge(rules.bridgeLiftM, kRailOverBedM)));
     if (!layout->any()) {
         return nullptr;
     }
     shapeRailway(map_, *layout, rules);
     railSolids(map_, *defs_, railStands(map_, *layout, rules, site_->mapSeed));
+    return layout;
+}
+
+std::unique_ptr<HighwayLayout> Sim::makeHighway() {
+    if (settings_.flatMap || !world_ || !site_ || std::find(site_->roadEdges.begin(), site_->roadEdges.end(), RoadKind::Highway) == site_->roadEdges.end()) {
+        return nullptr;
+    }
+    const HighwayRules rules = HighwayRules::read(*defs_);
+    auto layout = std::make_unique<HighwayLayout>(planHighway(map_, *site_, rules, townSizeHere(), railway_.get(), sharedEdge(rules.bridgeLiftM, 0.0f)));
+    if (!layout->any()) {
+        return nullptr;
+    }
+    shapeHighway(map_, *layout, rules);
     return layout;
 }
 

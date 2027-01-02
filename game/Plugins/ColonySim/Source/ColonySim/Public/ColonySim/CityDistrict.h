@@ -88,14 +88,136 @@ struct Commons {           // open ground under a raised road at the end of a ma
     std::vector<Vec2> edge;    // building line on the inner side
 };
 
+// What the exporter measured about each kit piece (data/city/district_pieces.json): its convex solids, corners as x, y, z.
+struct PieceInfo {
+    std::vector<std::vector<float>> solids;
+    float box[6] = {};             // min x, y, z, max x, y, z
+    bool nanite = false;
+};
+using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
+
 struct Input {
     std::vector<Street> streets;
     std::vector<Commons> commons;  // filled in by the rules
     std::vector<Venue> venues;
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
+    std::vector<DeckSpan> tracks;  // the maglev's beam: houses keep clear of it, the road rules don't count it
     std::vector<Vec2> piers;
     std::vector<std::vector<Vec2>> water;
+    PieceBook sizes;               // with a railway over the streets: every piece's box (no solids), so that none reaches into its way
+};
+
+// ---- what a district builds (data/city/districts.json, docs/design/city-estates.md) ----
+
+struct Choice {                // one of several, by weight
+    std::string name;
+    double weight = 1.0;
+};
+
+// A tall building is a stack of rings. Every side of a ring is a row of bay pieces, in courses one above the other.
+struct BuildingRing {
+    double high = 12.0;            // one course, metres
+    int least = 1;                 // courses; `most` 0 means as many as the plot's storeys still ask for
+    int most = 1;
+    double inset = 0.0;            // steps back this far from the ring below
+    double side = 0.0;             // never wider or deeper than this; 0 as the ring below
+    double cut = 0.0;              // corners: cut off by this much, in so many steps (half a side in 3 steps makes it round)
+    int cutSteps = 1;
+    double deep = 0.4;             // how far its pieces reach back; the solid core starts there
+    std::vector<Choice> faces;
+    std::string corner;            // stands at every corner, 3 m high, stretched
+    std::string turn;              // the covered walk's bay at a free corner: this name with 0 (corner at its left) or 1
+    std::vector<Choice> rims;      // along its top, where the building steps back or ends
+};
+
+struct BuildingRule {
+    std::string id;
+    double bay = 6.0;              // metres
+    double storey = 4.0;
+    int leastStoreys = 4;          // whatever the plan says
+    bool afloat = false;           // may stand in the water
+    double front = 0.0;            // metres of its plot kept open before it, laid out as the ground `forecourt`
+    std::string forecourt;
+    double grow = 0.0;             // its plot grows towards the streets by up to this much on each side
+    std::vector<int> finishes;
+    std::vector<BuildingRing> rings;
+    std::vector<Choice> roof;      // what stands on top, in the middle
+    int roofMost = 4;              // how many of them
+    std::vector<std::string> roofGreen;  // shrubs and small trees between it
+};
+
+// What makes one district unlike another. An empty one (Harbourside) means the packed, patched houses of the first rules.
+// Something that stands along a street or on open ground again and again (data/city/districts.json "things", "edge", "fill", "set").
+struct Dressing {
+    std::vector<Choice> what;
+    double least = 10.0;           // metres from one to the next
+    double most = 10.0;
+    std::string from = "kerb";     // what `at` is measured from: the kerb, the house wall, the middle of the road
+    double at = 1.2;
+    double x = 0.0;                // "set" only: where on the ground, from -1 to 1
+    double y = 0.0;
+    double z = 0.0;
+    double room = 1.0;             // free metres it needs either way
+    double turn = 0.0;             // degrees; 0 faces the road, or out of the ground
+    bool spin = false;             // any way round
+    double share = 1.0;            // how many of the places are used
+    double small = 1.0;            // size, from and to
+    double large = 1.0;
+    double narrowest = 0.0;        // width of the streets that have it
+    double widest = 1000.0;
+    double reach = 1.0;            // of the radius that is built in full
+    bool lit = false;
+    std::string light;             // kind of lamp in it
+    double lightZ = 3.0;
+    double lightOut = 0.0;         // towards the road
+    double kelvin = 2900.0;
+    double watts = 60.0;
+    std::string on;                // "land" or "water" when it must stand there
+    double apart = 6.0;            // "rows" only: metres from one row to the next
+    std::vector<std::string> people;
+};
+
+// Open ground of one kind: a farmyard, a container yard, a garden.
+struct GroundRule {
+    std::string floor;             // "commons", "paving" or a name of district_materials.json; empty: bare ground
+    double inset = 1.5;            // from the ground's edge to the middle of what stands round it
+    double gate = 6.0;             // left open in the front of the edge
+    std::vector<Dressing> set;        // once, at its place
+    std::vector<Dressing> edge;       // round the edge, one after another
+    std::vector<Dressing> rows;       // in straight rows that fill it, `least` metres apart in a row
+    std::vector<Dressing> fill;       // scattered, `least` metres apart
+    double folk = 0.0;             // people on a hundred square metres
+};
+
+struct Character {
+    std::string id;
+    std::map<std::string, std::string> plots;  // plot type to building; types not named here stay with the packed houses
+    std::vector<Choice> rows;      // buildings that close the streets between the plots
+    int rowLeast = 6;              // storeys of those
+    int rowMost = 9;
+    int rowDeep = 12;
+    double pavement = 0.0;         // width; 0 keeps the rules' own
+    double alleyChance = -1.0;
+    std::string street;            // "avenue": trees, lamps, beds; empty: poles, wires and clutter
+    std::string road;              // the roadway's surface, a name of district_materials.json; empty: asphalt
+    std::vector<std::string> trees;
+    std::vector<Dressing> things;     // along its streets; empty: the avenue's own trees, lamps and beds
+    std::vector<Choice> cars;      // what drives and parks; empty: the avenue's
+    double traffic = 1.0;          // how many of them
+    double rowShare = 1.0;         // how much of the street wall is built; 0 leaves the plots alone on their ground
+    double folk = 1.0;             // people on the pavements
+    std::vector<Dressing> shore;      // along the water's edge, facing it; `at` is metres inland
+    std::string base;              // the bare ground between everything, a name of district_materials.json; empty: concrete
+    std::string bridge;            // a covered way, 6 m a piece, between tall buildings that face one another
+    std::map<std::string, GroundRule> grounds;
+};
+
+// How a part of the city looks from far off (tools/citygen/district/estate_far.py): rows of its picture for square and round buildings.
+struct FarLook {
+    std::vector<int> square;
+    std::vector<int> round;
+    double roundChance = 0.0;
 };
 
 // ---- rules (defaults follow docs/design/city-district-rules.md) ----
@@ -120,11 +242,15 @@ struct Rules {
     double slaveMarketFar = 130.0;
     int lotMin = 6;
     int lotMax = 13;
+    Character character;
+    std::vector<Dressing> underRail;    // what is set up under the world railway's viaduct, on both sides of its middle
+    std::map<std::string, BuildingRule> buildings;
+    std::map<std::string, FarLook> looks;  // by the two letters that name a part of the city; the others keep the patched houses
 };
 
 // ---- output ----
 
-enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office };  // Office: no shops on the ground floor
+enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office, Estate };  // Office: no shops on the ground floor; Estate: by a BuildingRule
 
 struct Lot {
     std::string id;
@@ -140,6 +266,8 @@ struct Lot {
     bool joinLeft = false;         // shares a wall with the next lot on that side
     bool joinRight = false;
     int order = 0;
+    std::string building;          // Estate: which rule
+    double walk = 0.0;             // Estate: the covered walk round its foot is this deep; the ground inside it is solid
     double height() const;
 };
 
@@ -208,6 +336,7 @@ struct Output {
     std::vector<Frontage> frontages;
     std::vector<Commons> commons;
     std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
+    std::string base = "YARD";              // surface of the ground nothing else lies on
     std::vector<Slope> slopes;              // where the ground people walk on is higher than the street (CityGround.cpp)
 };
 
@@ -218,8 +347,56 @@ COLONY_API bool readHighway(const std::string& json, Input& in);
 
 // A scene file (tools/citygen/district/scene.py): tile and highway in one, with where to look and the seed.
 COLONY_API bool readScene(const std::string& json, Input& in, Rules& rules, std::uint64_t& seed);
+// The character the scene asks for and all buildings, from data/city/districts.json; call it after readScene. True when the
+// scene asks for none. False when the text is damaged or lacks what is asked for.
+COLONY_API bool readDistricts(const std::string& json, Rules& rules);
 
 COLONY_API Output build(const Input& in, const Rules& rules, std::uint64_t seed);
+
+// ---- the world's roads and railways at a district's edge (CityDistrictLinks.cpp) ----
+
+inline constexpr const char* kLinkRoadId = "world.road.";  // how the streets begin that a world road is laid as
+inline constexpr const char* kLinkRailId = "world.rail";    // the route of the world railway's beams (Links::beams)
+inline constexpr int kLinkPierEvery = 8;  // points of a line (2 m each) from one pier of the viaduct to the next
+
+struct LinkAsk {
+    struct Road {
+        int dir = 0;           // the side, 0..7 as World::kNeighbourDx/Dy
+        double cross = 0.5;    // how far along that side, 0..1 (west to east, or by rising y)
+        double width = 9.0;
+    };
+    struct Line {
+        int from = -1;
+        int to = -1;
+        double fromCross = 0.5;
+        double toCross = 0.5;
+    };
+    double size = 384.0;       // the map's side, its middle at the rules' focus
+    double railHigh = 9.0;     // the rails over the streets
+    double railOver = 7.5;     // and over a raised road's surface
+    double railSlope = 0.04;
+    double railWidth = 10.0;
+    std::vector<Road> roads;
+    std::vector<Line> rails;
+};
+
+struct Links {
+    struct Line {
+        int from = -1;
+        int to = -1;
+        int ownFrom = 0;           // the points before it are the same as an earlier line's
+        std::vector<Vec2> points;  // every 2 m
+        std::vector<double> z;     // the top of the rails, over the district's ground
+        std::vector<int> piers;    // the points its own piers stand under, kLinkPierEvery apart or a multiple of it
+    };
+    std::vector<Street> roads;
+    std::vector<Line> lines;
+    std::vector<DeckSpan> beams;   // the viaduct, for the houses
+    std::vector<Vec2> piers;       // and its piers, for the traffic
+    PieceBook sizes;               // Input::sizes
+};
+COLONY_API Links planLinks(const Input& in, const Rules& rules, const LinkAsk& ask, const PieceBook& book);
+COLONY_API void addLinks(Input& in, const Links& links);  // before build
 
 // Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
 // per finish, 60 m apart along Y and all alike: 24 m of frame house, 15 m of market house, 12 m of walk-up, 12 m of a free side and
@@ -240,18 +417,11 @@ COLONY_API float viewDistance(const std::string& mesh, Quality quality);
 // Real lights near the player; the rest only glow.
 COLONY_API int lightBudget(Quality quality);
 
-// What the exporter measured about each kit piece (data/city/district_pieces.json): its convex solids, corners as x, y, z.
-struct PieceInfo {
-    std::vector<std::vector<float>> solids;
-    float box[6] = {};             // min x, y, z, max x, y, z
-    bool nanite = false;
-};
-using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
 COLONY_API bool readPieceBook(const std::string& json, PieceBook& book);
 // The solid shapes of all placed pieces within `radius` of a point, where walkers and physics meet them.
 COLONY_API std::vector<SolidPlate> placedSolids(const Output& out, const PieceBook& book, Vec2 at, double radius);
 
 // True when two lots' floor plans overlap by more than a hair; exposed for the tests.
-COLONY_API bool lotsOverlap(const Lot& a, const Lot& b);
+COLONY_API bool lotsOverlap(const Lot& a, const Lot& b, double slack = 0.05);
 
 }  // namespace colony::district

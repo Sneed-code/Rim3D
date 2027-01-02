@@ -5,6 +5,11 @@
 
 #include "DistrictSubsystem.generated.h"
 
+namespace colony::district
+{
+struct Links;
+}
+
 class AActor;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
@@ -59,7 +64,7 @@ class RIM3D_API UDistrictSubsystem : public UTickableWorldSubsystem
 
 public:
 	/** Builds the scene with its focus at Origin (world cm). Quality 0..3; whatever was drawn before goes first. */
-	bool Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach = 0.0);
+	bool Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach = 0.0, const colony::district::Links* Links = nullptr);
 	void Hide();
 	const FDistrictStats& GetStats() const { return Stats; }
 	/** The stadium's spectators, its lamp screens (world boxes) and their material; a new Generation says they were made anew. */

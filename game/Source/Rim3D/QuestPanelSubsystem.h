@@ -35,6 +35,8 @@ struct FQuestPanelStats
 	int32 ListHeadings = 0;  // "Main quest" and "Side quests", as far as there are any
 	int32 MarkerFrames = 0;
 	int32 PageFrames = 0;
+	/** Frames the window offered to take a call of the story's. */
+	int32 CallFrames = 0;
 	/** Commands the panel sent since the sim started. */
 	int32 CommandsSent = 0;
 };
@@ -139,6 +141,7 @@ private:
 	void DrawPlaces(USimSubsystem& Bridge, float Scale);
 	/** The button "Start now", or that the quest is under way. */
 	void DrawStart(const colony::QuestView& Quest);
+	void DrawCall(const colony::QuestView& Quest);
 	/** The list down the right side, in both views: every quest under way with its steps. */
 	void DrawList(USimSubsystem& Bridge, bool bWalking);
 	void DrawListQuest(const USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);

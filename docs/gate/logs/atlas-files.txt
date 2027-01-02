@@ -1,0 +1,4 @@
+commit c6b2c648c06b7dc057f91f6c63e9989b9d0e7360
+0 missing
+PC, 2027-01-02 1:52pm QLD: 844 city files added to Rim3D_Codex\CityDistrict (none there before, none replaced); then python tools/pack_files.py in C:\Dev\Rim3D-base733 said "0 missing for HEAD", exit 0.
+Again 2027-01-02 8:00pm QLD on commit 17e793f7c8c677682bbddef464afcef8d04195ec: pack_files.py said "0 missing for HEAD", exit 0.

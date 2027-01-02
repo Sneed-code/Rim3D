@@ -12620,7 +12620,8 @@
    "SluiceBoard": {
     "base": "Clan",
     "factions": [
-     "SluiceBoard"
+     "SluiceBoard",
+     "LowWater"
     ],
     "label": "Sluice Board lock town",
     "tiers": [

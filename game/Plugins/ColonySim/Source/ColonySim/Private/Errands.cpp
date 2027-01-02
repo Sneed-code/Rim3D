@@ -130,6 +130,18 @@ std::vector<ErrandSystem::Town> ErrandSystem::townsNear(int most) const {
     return out;
 }
 
+void markChief(entt::registry& reg, Entity pawn, const Def* faction, const std::string& kind) {
+    if (faction == nullptr || kind.empty() || !faction->has("chief") || faction->text("chief.kind") != kind) {
+        return;
+    }
+    if (Colonist* who = reg.try_get<Colonist>(pawn)) {
+        who->firstName = faction->text("chief.first", who->firstName);
+        who->nickName = faction->text("chief.nick", who->nickName);
+        who->lastName = faction->text("chief.last", who->lastName);
+    }
+    reg.emplace_or_replace<StoryChief>(pawn, StoryChief{faction->defName(), false});
+}
+
 bool ErrandSystem::findGuest(uint32_t quest, GuestAt& out) const {
     out = GuestAt{};
     const auto look = [&](Sim& map, int tile) {

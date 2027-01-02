@@ -36,6 +36,7 @@ MOODS = {
     "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
     "dusk": dict(hdri="overcast_soil_puresky", sky=.5, tint=(.33, .45, .86), gamma=2.5, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
     "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=0, wet=.5, sun=None, haze=(.5, .52, .54)),
+    "sun": dict(hdri="kloofendal_48d_partly_cloudy_puresky", sky=1.5, tint=(1, 1, 1), night=0, wet=.1, sun=None, haze=(.5, .56, .62)),
 }
 
 
@@ -220,7 +221,7 @@ def highway_rows(path, closed=(), rebuilt=()):
             sx, sy, sz = p["lengthM"], p["widthM"], p["heightM"]
         elif mesh == "HW_NoiseWallPanel":
             sx = p["lengthM"] / 4.0
-        out.setdefault(mesh, []).append([p["x"], p["y"], p["z"], p["yawDeg"], p["pitchDeg"], p["rollDeg"], sx, sy, sz,
+        out.setdefault(mesh, []).append([p["x"], p["y"], p["z"] - p.get("groundZ", 0.0), p["yawDeg"], p["pitchDeg"], p["rollDeg"], sx, sy, sz,
                                          (p["index"] * .377) % 1, 0, 1])
     return out
 
@@ -236,10 +237,10 @@ def traffic(path, rows, closed=()):
         off = side * r.uniform(2.2, 6.4) * p["widthM"] / 18
         x, y = p["x"] - math.sin(a) * off, p["y"] + math.cos(a) * off
         if p["meshId"] == "CT_X_Deck":  # the traffic reads as streaks of light
-            rows.setdefault("DX_LightTrail", []).append([p["x"], p["y"], p["z"], p["yawDeg"], 0, 0, p.get("lengthM", 8.0) / 8.0, 1, 1, r.random(), 0, 1])
+            rows.setdefault("DX_LightTrail", []).append([p["x"], p["y"], p["z"] - p.get("groundZ", 0.0), p["yawDeg"], 0, 0, p.get("lengthM", 8.0) / 8.0, 1, 1, r.random(), 0, 1])
         if r.random() > .62:
             continue
-        rows.setdefault("TR_Car", []).append([x, y, p["z"] + .02, p["yawDeg"] + (0 if side < 0 else 180), 0, 0, 1, 1, 1, r.random(), r.randrange(5), 1])
+        rows.setdefault("TR_Car", []).append([x, y, p["z"] - p.get("groundZ", 0.0) + .02, p["yawDeg"] + (0 if side < 0 else 180), 0, 0, 1, 1, 1, r.random(), r.randrange(5), 1])
 
 
 def ribbons(d, origin, scene):
@@ -251,19 +252,19 @@ def ribbons(d, origin, scene):
         scene.collection.objects.link(ob)
     s = 3500
     names = {"paving": "LANE", "commons": "LANE"}
-    flat("ground", [(origin[0] - s, origin[1] - s), (origin[0] + s, origin[1] - s), (origin[0] + s, origin[1] + s), (origin[0] - s, origin[1] + s)], -.02, "YARD")
+    flat("ground", [(origin[0] - s, origin[1] - s), (origin[0] + s, origin[1] - s), (origin[0] + s, origin[1] + s), (origin[0] - s, origin[1] + s)], -.02, d.get("base", "YARD"))
     for w in d.get("water", []):
-        flat("water", w, .02, "WATER")
+        flat("water", w, -.012, "WATER")
     for r in d["ribbons"]:
-        for a, b in zip(r["points"], r["points"][1:]):
+        for k, (a, b) in enumerate(zip(r["points"], r["points"][1:])):
             dx, dy = b[0] - a[0], b[1] - a[1]
             l = math.hypot(dx, dy) or 1
             nx, ny = -dy / l * r["width"] / 2, dx / l * r["width"] / 2
             ex, ey = dx / l * r["width"] / 2, dy / l * r["width"] / 2
-            if r["material"] in names:
+            if r["material"] in names or r["material"] == "WATER":
                 ex = ey = 0
             flat("road", [(a[0] - ex - nx, a[1] - ey - ny), (b[0] + ex - nx, b[1] + ey - ny), (b[0] + ex + nx, b[1] + ey + ny), (a[0] - ex + nx, a[1] - ey + ny)],
-                 .001 + .00012 * r["order"] + (.03 if r["material"] in names else 0), names.get(r["material"], "ASPHALT"))
+                 .001 + .00012 * r["order"] + (.0012 * (k % 4) if len(r["points"]) > 9 else 0) + (.03 if r["material"] in names else 0), names.get(r["material"], r["material"] if r["material"] in bpy.data.materials else "ASPHALT"))
 
 
 def cables(d, origin, scene):
@@ -271,7 +272,7 @@ def cables(d, origin, scene):
     cu.dimensions = "3D"
     cu.bevel_depth = 1.0
     cu.bevel_resolution = 1
-    for ax, ay, az, bx, by, bz, sag, r in d["cables"]:
+    for ax, ay, az, bx, by, bz, sag, r in d.get("cables", []):
         s = cu.splines.new("POLY")
         n = 14
         s.points.add(n - 1)
@@ -290,7 +291,7 @@ def kelvin(k):
 def lights(d, origin, scene, eye, reach, night):
     cache = {}
     n = 0
-    for x, y, z, k, w, kind in d["lights"]:
+    for x, y, z, k, w, kind in d.get("lights", []):
         if math.hypot(x - eye[0], y - eye[1]) > reach:
             continue
         key = (kind, k)
@@ -318,7 +319,7 @@ def people_rows(d, lib, eye):
              "walk": ["walk"], "sit": ["sit"], "captive": ["stand"], "dealer": ["vendor", "stand"], "warden": ["guard", "stand"]}
     out, turn = {}, {}
     for x, y, z, yaw, action, seed in d.get("people", []):
-        if math.hypot(x - eye[0], y - eye[1]) < 4.6 and abs(z - eye[2]) < 2.5:
+        if math.hypot(x - eye[0], y - eye[1]) < 6.5 and abs(z - eye[2]) < 2.5:
             continue  # nobody stands in front of the lens
         for a in alias.get(action, [action]):
             pool = [n for n in names if n.startswith("P_%s_" % a)]
@@ -460,7 +461,7 @@ def main():
     count = 0
     for name, rr in sorted(rows.items()):
         keep = []
-        far = name.startswith(("DX_Tower", "DX_House", "DX_Slab", "DX_Mist"))
+        far = name.startswith(("DX_Tower", "DX_House", "DX_Slab", "DX_Mist", "CC_Far", "ST_Far"))
         for r in rr:
             dx, dy = r[0] - eye[0], r[1] - eye[1]
             dist = math.hypot(dx, dy)

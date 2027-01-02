@@ -90,5 +90,46 @@
   {
     "defName": "Data_PowerAndLight", "source": "ours", "label": "data pack 4 of 9", "kind": "record", "chapter": 0, "from": "On a shelf in the laboratory, holding up a kettle", "date": "Pressed 6204",
     "text": "PUBLIC WORKS, PACK 4 OF 9: POWER AND LIGHT\n\nDrawings, tables and a parts list. Suitable for settlements of up to 2,000. Do not store near magnets. Do not use as a coaster.\n\n[There is a ring on the case where somebody used it as a coaster.]\n\nIf any drawing is unclear, ask your nearest Sleeper, who will be pleased to explain."
+  },
+  {
+    "defName": "Call_Stranger_1",
+    "source": "ours",
+    "label": "the station that answered",
+    "kind": "call",
+    "chapter": 4,
+    "from": "The radio of the Long Mercy, relayed",
+    "date": "Now",
+    "text": "Unknown station: You're using a dead ship's radio. Either you're brave or you don't know what it's for.\n\n{persona:ShipPersona}: That isn't a voice, it's what's left when you've put one through a mincer. I can't tell you who it was before.\n\nUnknown station: I know the ship. I know who paid for it. I have something you'll want to hear, and you'll have it when you've done something for me.\n\nUnknown station: It isn't something you can do alone. Get nine people under your roof, counting you. Nine who'd stand up if you did. I'll know when.\n\nUnknown station: You'll be wondering if you can trust me. I wouldn't. But we want the same thing, you and I. You just haven't found out what it is yet.\n\n{persona:ShipPersona}: They've gone. They said they'd know when. I'd draw the curtains."
+  },
+  {
+    "defName": "Call_Stranger_2",
+    "source": "ours",
+    "label": "nine",
+    "kind": "call",
+    "chapter": 4,
+    "from": "Unknown station, relayed",
+    "date": "Now",
+    "text": "Unknown station: Nine. Good. I counted twice.\n\nUnknown station: A day or so from you there's a village called Bask. It isn't on your map, because the people in it go to some trouble about that. It is now.\n\nUnknown station: Marl Longnoon runs it. I need Longnoon dead, and I need the head. You won't have to be careful with it. Somebody made sure it doesn't break.\n\n{persona:ShipPersona}: I'd like it on record that I was going to suggest trade.\n\nUnknown station: You have three days. They've known where you sleep since your ship came down, and they've started smoking meat for a journey. If you don't go to them they'll come to you, and Longnoon will be walking in front.\n\nUnknown station: Take people with you. Take more than you think.\n\n{persona:ShipPersona}: Gone again. No name and no please."
+  },
+  {
+    "defName": "Call_Stranger_3",
+    "source": "ours",
+    "label": "don't put it on a pole",
+    "kind": "call",
+    "chapter": 4,
+    "from": "Unknown station, relayed",
+    "date": "Now",
+    "text": "Unknown station: You have it. Don't bury it, don't put it on a pole, and don't let anybody cook near it.\n\nUnknown station: Get somewhere quiet, where nobody is shooting at you. Then answer me, and I'll show you what you've been carrying.\n\n{persona:ShipPersona}: I'm in the same coat as it, you realise."
+  },
+  {
+    "defName": "Call_Stranger_4",
+    "inScene": true,
+    "source": "ours",
+    "label": "what Longnoon saw",
+    "kind": "call",
+    "chapter": 4,
+    "from": "Unknown station, face to face as far as that goes",
+    "date": "Now",
+    "text": "Unknown station: Turn it round. Behind the ear there's a scar with corners.\n\nUnknown station: You'll have heard of a joywire. People have one put in so that nothing hurts any more.\n\nUnknown station: This one was opened up and made to do something else.\n\nUnknown station: It writes down everything the wearer sees and hears.\n\nUnknown station: Every step, every face. Longnoon wore it for eleven years and thought it was a bad tooth.\n\n{persona:ShipPersona}: Somebody took my days out every morning.\n\n{persona:ShipPersona}: Somebody kept all of Longnoon's. I'd like to get those two in a room.\n\nUnknown station: Press next to it. It'll come. It's only held in by habit.\n\nUnknown station: Now hold still. I'm reading it.\n\nUnknown station: The people who sent your ship came to Bask.\n\nUnknown station: They sat at Longnoon's fire and described somebody.\n\nUnknown station: Now I know who they described.\n\nUnknown station: They've stopped looking for the wreck.\n\nUnknown station: They're looking for what walked out of it.\n\nUnknown station: Keep the chip. There's nothing on it now. I'll call you.\n\n{persona:ShipPersona}: Well. They didn't say thank you either."
   }
 ]

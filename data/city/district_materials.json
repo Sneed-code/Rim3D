@@ -9,12 +9,94 @@
   "sid": "worn_asphalt",
   "slabs": null,
   "tile": 4.5,
+  "tint": null,
   "under": [
    0.8,
    0.72,
    0.6
   ],
   "wet": 0.6
+ },
+ "AV_GLASS": {
+  "colour": [
+   0.012,
+   0.016,
+   0.018
+  ],
+  "kind": "simple",
+  "metal": 0.2,
+  "name": "AV_GLASS",
+  "rough": 0.07,
+  "spec": 0.8,
+  "trans": 0.0
+ },
+ "AV_PAINT": {
+  "base": false,
+  "grime": 0.22,
+  "kind": "scan_mat",
+  "metal": 0.25,
+  "name": "AV_PAINT",
+  "palette": [
+   [
+    0.62,
+    0.6,
+    0.55
+   ],
+   [
+    0.09,
+    0.1,
+    0.11
+   ],
+   [
+    0.3,
+    0.06,
+    0.05
+   ],
+   [
+    0.09,
+    0.15,
+    0.24
+   ],
+   [
+    0.35,
+    0.38,
+    0.36
+   ],
+   [
+    0.5,
+    0.44,
+    0.3
+   ],
+   [
+    0.12,
+    0.2,
+    0.16
+   ]
+  ],
+  "rough": 0.34,
+  "sid": "painted_concrete_02",
+  "spec": 0.4,
+  "strength": 0.12,
+  "tile": 1.7,
+  "tint": [
+   1.15,
+   1.13,
+   1.1
+  ],
+  "worn": 0.74
+ },
+ "AV_TYRE": {
+  "colour": [
+   0.022,
+   0.021,
+   0.02
+  ],
+  "kind": "simple",
+  "metal": 0.0,
+  "name": "AV_TYRE",
+  "rough": 0.82,
+  "spec": 0.5,
+  "trans": 0.0
  },
  "AWNING": {
   "kind": "cloth",
@@ -47,7 +129,8 @@
    0.42,
    0.03,
    0.025
-  ]
+  ],
+  "worn": 0.5
  },
  "BELFRYGLASS": {
   "core": [
@@ -84,7 +167,8 @@
    0.34,
    0.3,
    0.26
-  ]
+  ],
+  "worn": 0.5
  },
  "BOARDTEXT": {
   "attr": null,
@@ -115,7 +199,8 @@
    0.8,
    0.42,
    0.3
-  ]
+  ],
+  "worn": 0.5
  },
  "BRONZE": {
   "base": false,
@@ -133,7 +218,8 @@
    0.8,
    0.63,
    0.43
-  ]
+  ],
+  "worn": 0.5
  },
  "BULBGLASS": {
   "core": [
@@ -288,7 +374,8 @@
    0.95,
    0.9,
    0.82
-  ]
+  ],
+  "worn": 0.5
  },
  "CONCDARK": {
   "fine": 6.0,
@@ -342,6 +429,28 @@
   "spec": 0.5,
   "trans": 0.0
  },
+ "DC_SAND": {
+  "dark": 0.6,
+  "grime": 0.25,
+  "kind": "ground",
+  "mix": 0.0,
+  "name": "DC_SAND",
+  "second": "coral_mud_01",
+  "sid": "damp_beach_sand",
+  "slabs": null,
+  "tile": 3.0,
+  "tint": [
+   1.35,
+   1.25,
+   1.1
+  ],
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
+  "wet": 0.3
+ },
  "DIALGLASS": {
   "kind": "dial_glass",
   "name": "DIALGLASS",
@@ -363,7 +472,21 @@
    0.2,
    0.155,
    0.11
-  ]
+  ],
+  "worn": 0.5
+ },
+ "ESTATESHEET": {
+  "diff": "T_EstateSheet_diff.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": false,
+  "name": "ESTATESHEET",
+  "nor": "T_EstateSheet_nor.jpg",
+  "orm": "T_EstateSheet_orm.jpg",
+  "power": 0.55,
+  "sheet": true,
+  "spec": 0.35
  },
  "EYE": {
   "colour": [
@@ -387,6 +510,21 @@
   "i": 1,
   "kind": "plaster",
   "name": "FINISH@1"
+ },
+ "FINISH@10": {
+  "i": 10,
+  "kind": "plaster",
+  "name": "FINISH@10"
+ },
+ "FINISH@11": {
+  "i": 11,
+  "kind": "plaster",
+  "name": "FINISH@11"
+ },
+ "FINISH@12": {
+  "i": 12,
+  "kind": "plaster",
+  "name": "FINISH@12"
  },
  "FINISH@2": {
   "i": 2,
@@ -418,6 +556,16 @@
   "kind": "plaster",
   "name": "FINISH@7"
  },
+ "FINISH@8": {
+  "i": 8,
+  "kind": "plaster",
+  "name": "FINISH@8"
+ },
+ "FINISH@9": {
+  "i": 9,
+  "kind": "plaster",
+  "name": "FINISH@9"
+ },
  "FISH": {
   "kind": "fish",
   "name": "FISH"
@@ -443,7 +591,108 @@
    0.4,
    0.4,
    0.36
-  ]
+  ],
+  "worn": 0.5
+ },
+ "FU_BRICK": {
+  "base": false,
+  "grime": 0.7,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "FU_BRICK",
+  "palette": null,
+  "rough": 0.85,
+  "sid": "red_brick_plaster_patch_02",
+  "spec": 0.4,
+  "strength": 0.8,
+  "tile": 1.9,
+  "tint": [
+   0.62,
+   0.58,
+   0.56
+  ],
+  "worn": 0.5
+ },
+ "FU_GROUND": {
+  "dark": 0.6,
+  "grime": 0.8,
+  "kind": "ground",
+  "mix": 0.0,
+  "name": "FU_GROUND",
+  "second": "gravelly_sand",
+  "sid": "dirty_concrete",
+  "slabs": null,
+  "tile": 4.5,
+  "tint": null,
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
+  "wet": 0.18
+ },
+ "GB_MUD": {
+  "dark": 0.6,
+  "grime": 0.1,
+  "kind": "ground",
+  "mix": 0.0,
+  "name": "GB_MUD",
+  "second": "brown_mud_03",
+  "sid": "farm_soil",
+  "slabs": null,
+  "tile": 2.4,
+  "tint": [
+   0.75,
+   0.62,
+   0.5
+  ],
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
+  "wet": 0.36
+ },
+ "GB_SOIL": {
+  "dark": 0.6,
+  "grime": 0.15,
+  "kind": "ground",
+  "mix": 0.0,
+  "name": "GB_SOIL",
+  "second": "sparse_grass",
+  "sid": "red_laterite_soil_stones",
+  "slabs": null,
+  "tile": 2.8,
+  "tint": [
+   1.25,
+   1.15,
+   1.05
+  ],
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
+  "wet": -0.5
+ },
+ "GB_THATCH": {
+  "base": false,
+  "grime": 0.3,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "GB_THATCH",
+  "palette": null,
+  "rough": 1.0,
+  "sid": "thatch_roof_angled",
+  "spec": 0.4,
+  "strength": 0.8,
+  "tile": 1.4,
+  "tint": [
+   1.15,
+   0.95,
+   0.7
+  ],
+  "worn": 0.5
  },
  "GLOW": {
   "attr": null,
@@ -484,7 +733,8 @@
    1.25,
    0.78,
    0.3
-  ]
+  ],
+  "worn": 0.5
  },
  "G_PLATE": {
   "kind": "armour",
@@ -506,7 +756,8 @@
    0.075,
    0.08,
    0.09
-  ]
+  ],
+  "worn": 0.5
  },
  "G_VISOR": {
   "colour": [
@@ -537,7 +788,8 @@
    1.2,
    1.15,
    1.03
-  ]
+  ],
+  "worn": 0.5
  },
  "HALLDOME": {
   "base": false,
@@ -555,7 +807,8 @@
    0.62,
    0.55,
    0.42
-  ]
+  ],
+  "worn": 0.5
  },
  "HALLGOLD": {
   "base": false,
@@ -573,7 +826,8 @@
    1.9,
    1.2,
    0.45
-  ]
+  ],
+  "worn": 0.5
  },
  "HALLROOF": {
   "base": false,
@@ -591,7 +845,8 @@
    0.55,
    0.27,
    0.18
-  ]
+  ],
+  "worn": 0.5
  },
  "HALLTRIM": {
   "base": false,
@@ -609,7 +864,8 @@
    1.45,
    1.4,
    1.26
-  ]
+  ],
+  "worn": 0.5
  },
  "HEADLAMP": {
   "attr": null,
@@ -623,6 +879,63 @@
   "palette": null,
   "sampling": "NONE",
   "strength": 30.0
+ },
+ "HG_POOLTILE": {
+  "base": false,
+  "grime": 0.05,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "HG_POOLTILE",
+  "palette": null,
+  "rough": 0.4,
+  "sid": "square_tiled_wall",
+  "spec": 0.4,
+  "strength": 0.2,
+  "tile": 1.1,
+  "tint": [
+   0.35,
+   0.85,
+   0.9
+  ],
+  "worn": 0.5
+ },
+ "HG_RENDER": {
+  "base": false,
+  "grime": 0.3,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "HG_RENDER",
+  "palette": null,
+  "rough": 0.85,
+  "sid": "concrete_wall_007",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 2.4,
+  "tint": [
+   2.3,
+   2.2,
+   2.0
+  ],
+  "worn": 0.5
+ },
+ "HG_TILE": {
+  "base": false,
+  "grime": 0.5,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "HG_TILE",
+  "palette": null,
+  "rough": 0.95,
+  "sid": "worn_plaster_wall",
+  "spec": 0.4,
+  "strength": 0.35,
+  "tile": 1.1,
+  "tint": [
+   1.0,
+   0.42,
+   0.26
+  ],
+  "worn": 0.5
  },
  "ICE": {
   "colour": [
@@ -650,7 +963,8 @@
    0.85,
    0.72,
    0.52
-  ]
+  ],
+  "worn": 0.5
  },
  "IRON": {
   "base": false,
@@ -668,7 +982,8 @@
    0.22,
    0.2,
    0.19
-  ]
+  ],
+  "worn": 0.5
  },
  "KERB": {
   "base": false,
@@ -686,7 +1001,8 @@
    0.7,
    0.67,
    0.6
-  ]
+  ],
+  "worn": 0.5
  },
  "LAMPGLASS": {
   "core": [
@@ -736,7 +1052,8 @@
    0.62,
    0.64,
    0.6
-  ]
+  ],
+  "worn": 0.5
  },
  "LANE": {
   "dark": 0.95,
@@ -751,6 +1068,7 @@
    0.46
   ],
   "tile": 2.4,
+  "tint": null,
   "under": [
    0.8,
    0.72,
@@ -848,7 +1166,8 @@
    0.55,
    0.62,
    0.6
-  ]
+  ],
+  "worn": 0.5
  },
  "MISTBANK": {
   "colour": [
@@ -875,7 +1194,8 @@
    0.5,
    0.55,
    0.5
-  ]
+  ],
+  "worn": 0.5
  },
  "NOISEGLASS": {
   "colour": [
@@ -906,7 +1226,8 @@
    0.5,
    0.56,
    0.45
-  ]
+  ],
+  "worn": 0.5
  },
  "PANE": {
   "colour": [
@@ -950,12 +1271,35 @@
   "sid": "rectangular_paving",
   "slabs": null,
   "tile": 2.2,
+  "tint": null,
   "under": [
    0.8,
    0.72,
    0.6
   ],
   "wet": 0.6
+ },
+ "PA_LAWN": {
+  "dark": 0.75,
+  "grime": 0.08,
+  "kind": "ground",
+  "mix": 0.0,
+  "name": "PA_LAWN",
+  "second": "sparse_grass",
+  "sid": "grass_ground",
+  "slabs": null,
+  "tile": 2.6,
+  "tint": [
+   0.42,
+   0.74,
+   0.32
+  ],
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
+  "wet": -1.2
  },
  "PIERCONC": {
   "fine": 1.0,
@@ -986,7 +1330,8 @@
    0.75,
    0.68,
    0.6
-  ]
+  ],
+  "worn": 0.5
  },
  "PLANKS": {
   "base": true,
@@ -1004,7 +1349,8 @@
    0.55,
    0.42,
    0.33
-  ]
+  ],
+  "worn": 0.5
  },
  "PODIUM": {
   "base": false,
@@ -1022,7 +1368,8 @@
    0.7,
    0.68,
    0.62
-  ]
+  ],
+  "worn": 0.5
  },
  "RAILBRASS": {
   "base": false,
@@ -1040,7 +1387,8 @@
    1.75,
    1.4,
    0.95
-  ]
+  ],
+  "worn": 0.5
  },
  "ROOF": {
   "base": false,
@@ -1058,7 +1406,8 @@
    0.55,
    0.53,
    0.5
-  ]
+  ],
+  "worn": 0.5
  },
  "ROPE": {
   "colour": [
@@ -1089,7 +1438,30 @@
    0.62,
    0.55,
    0.5
-  ]
+  ],
+  "worn": 0.5
+ },
+ "SETTS": {
+  "dark": 0.45,
+  "grime": 0.18,
+  "kind": "ground",
+  "mix": 0.0,
+  "name": "SETTS",
+  "second": null,
+  "sid": "patterned_cobblestone",
+  "slabs": null,
+  "tile": 2.6,
+  "tint": [
+   2.7,
+   2.6,
+   2.45
+  ],
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
+  "wet": 0.06
  },
  "SHADE": {
   "base": false,
@@ -1107,7 +1479,8 @@
    0.32,
    0.4,
    0.36
-  ]
+  ],
+  "worn": 0.5
  },
  "SHEET": {
   "base": false,
@@ -1151,7 +1524,8 @@
    1,
    1,
    1
-  ]
+  ],
+  "worn": 0.5
  },
  "SHEETBOX": {
   "base": false,
@@ -1169,7 +1543,8 @@
    1.5,
    1.5,
    1.5
-  ]
+  ],
+  "worn": 0.5
  },
  "SHUTTER": {
   "base": false,
@@ -1218,7 +1593,8 @@
    1,
    1,
    1
-  ]
+  ],
+  "worn": 0.5
  },
  "SHUTTERBOX": {
   "base": false,
@@ -1236,7 +1612,8 @@
    0.6,
    0.56,
    0.5
-  ]
+  ],
+  "worn": 0.5
  },
  "SHUTTERWOOD": {
   "base": false,
@@ -1254,7 +1631,8 @@
    0.45,
    0.6,
    0.55
-  ]
+  ],
+  "worn": 0.5
  },
  "SIGNFRAME": {
   "base": false,
@@ -1272,7 +1650,8 @@
    0.5,
    0.46,
    0.36
-  ]
+  ],
+  "worn": 0.5
  },
  "SIGNGLOW": {
   "colour": [
@@ -1326,7 +1705,8 @@
    0.16,
    0.1,
    0.06
-  ]
+  ],
+  "worn": 0.5
  },
  "STEAM": {
   "colour": [
@@ -1353,7 +1733,27 @@
    1.5,
    1.6,
    1.7
-  ]
+  ],
+  "worn": 0.5
+ },
+ "ST_SHELL": {
+  "base": false,
+  "grime": 0.6,
+  "kind": "scan_mat",
+  "metal": 0.05,
+  "name": "ST_SHELL",
+  "palette": null,
+  "rough": 0.75,
+  "sid": "painted_concrete_02",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 2.2,
+  "tint": [
+   1.5,
+   1.52,
+   1.5
+  ],
+  "worn": 0.5
  },
  "TAILLAMP": {
   "attr": null,
@@ -1445,7 +1845,8 @@
    0.7,
    0.62,
    0.5
-  ]
+  ],
+  "worn": 0.5
  },
  "TOWERFRAME": {
   "colour": [
@@ -1544,7 +1945,8 @@
    0.78,
    0.74,
    0.7
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_BOARD": {
   "attr": null,
@@ -1575,7 +1977,8 @@
    2.0,
    1.92,
    1.74
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_BREAK": {
   "base": false,
@@ -1593,7 +1996,8 @@
    0.92,
    0.84,
    0.74
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_BULB": {
   "attr": null,
@@ -1624,7 +2028,8 @@
    0.42,
    0.72,
    0.62
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_CRIMSON": {
   "base": false,
@@ -1642,7 +2047,8 @@
    0.44,
    0.042,
    0.045
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_DARKM": {
   "base": false,
@@ -1660,7 +2066,8 @@
    0.42,
    0.43,
    0.47
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_EMBLEM": {
   "diff": "IS_Emblem_col.jpg",
@@ -1704,7 +2111,8 @@
    6.4,
    6.1,
    5.6
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_FAN": {
   "colour": [
@@ -1762,7 +2170,8 @@
    1.75,
    1.18,
    0.52
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_GOLDPAINT": {
   "base": false,
@@ -1780,7 +2189,8 @@
    1.25,
    0.86,
    0.3
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_GREY": {
   "base": false,
@@ -1814,7 +2224,8 @@
    1,
    1,
    1
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_GRIME": {
   "base": false,
@@ -1832,7 +2243,8 @@
    0.42,
    0.4,
    0.33
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_HULL": {
   "diff": "IS_White_col.jpg",
@@ -1912,7 +2324,8 @@
    1.5,
    1.46,
    1.36
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_MAT": {
   "base": false,
@@ -1930,7 +2343,8 @@
    2.6,
    2.3,
    2.0
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_MEDAL": {
   "diff": "IS_Medal_col.jpg",
@@ -1961,7 +2375,8 @@
    2.3,
    2.3,
    2.35
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_NAVY": {
   "base": false,
@@ -1979,7 +2394,8 @@
    0.55,
    0.5,
    0.62
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_NEON": {
   "attr": null,
@@ -2023,7 +2439,8 @@
    0.13,
    0.11,
    0.09
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_PAPER": {
   "base": false,
@@ -2041,7 +2458,8 @@
    1.75,
    1.65,
    1.42
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_PIT": {
   "dark": 0.5,
@@ -2053,6 +2471,7 @@
   "sid": "damp_sand",
   "slabs": null,
   "tile": 2.3,
+  "tint": null,
   "under": [
    0.5,
    0.42,
@@ -2076,7 +2495,8 @@
    1.5,
    1.52,
    1.6
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_REDPAINT": {
   "base": false,
@@ -2094,7 +2514,8 @@
    0.62,
    0.07,
    0.055
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_ROOFGLASS": {
   "kind": "clear_glass",
@@ -2122,7 +2543,8 @@
    0.92,
    0.82,
    0.66
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_SAIL": {
   "kind": "cloth",
@@ -2175,7 +2597,8 @@
    1.3,
    1.2,
    1.02
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_SCREEN": {
   "diff": "VN_Screen_col.jpg",
@@ -2227,7 +2650,8 @@
    1.0,
    1.0,
    1.0
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_SETT": {
   "base": false,
@@ -2245,7 +2669,8 @@
    0.72,
    0.7,
    0.68
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_SLAB": {
   "base": true,
@@ -2263,7 +2688,27 @@
    0.6,
    0.66,
    0.74
-  ]
+  ],
+  "worn": 0.5
+ },
+ "VN_SOLAR": {
+  "base": false,
+  "grime": 0.25,
+  "kind": "scan_mat",
+  "metal": 0.4,
+  "name": "VN_SOLAR",
+  "palette": null,
+  "rough": 0.3,
+  "sid": "square_tiled_wall",
+  "spec": 0.4,
+  "strength": 0.15,
+  "tile": 1.25,
+  "tint": [
+   0.05,
+   0.075,
+   0.15
+  ],
+  "worn": 0.5
  },
  "VN_STATUE": {
   "base": false,
@@ -2281,7 +2726,8 @@
    0.62,
    0.5,
    0.33
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_STEEL": {
   "base": false,
@@ -2299,7 +2745,8 @@
    0.95,
    1.0,
    1.05
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_TREAD": {
   "base": false,
@@ -2317,7 +2764,8 @@
    2.0,
    1.9,
    1.72
-  ]
+  ],
+  "worn": 0.5
  },
  "VN_WHITE": {
   "base": false,
@@ -2356,7 +2804,8 @@
    1.0,
    1.0,
    1.0
-  ]
+  ],
+  "worn": 0.5
  },
  "WALLSHEET": {
   "diff": "T_WallSheet_diff.jpg",
@@ -2372,17 +2821,23 @@
   "spec": 0.35
  },
  "WATER": {
-  "colour": [
-   0.012,
-   0.02,
-   0.022
-  ],
-  "kind": "simple",
+  "base": false,
+  "grime": 0,
+  "kind": "scan_mat",
   "metal": 0.0,
   "name": "WATER",
-  "rough": 0.06,
+  "palette": null,
+  "rough": 0.09,
+  "sid": "dirty_concrete",
   "spec": 0.8,
-  "trans": 0.0
+  "strength": 0.05,
+  "tile": 5.0,
+  "tint": [
+   0.045,
+   0.085,
+   0.08
+  ],
+  "worn": 0.5
  },
  "WICKER": {
   "colour": [
@@ -2413,7 +2868,8 @@
    0.6,
    0.44,
    0.32
-  ]
+  ],
+  "worn": 0.5
  },
  "WOODPOLE": {
   "base": false,
@@ -2431,7 +2887,8 @@
    0.34,
    0.22,
    0.14
-  ]
+  ],
+  "worn": 0.5
  },
  "YARD": {
   "dark": 0.75,
@@ -2443,6 +2900,7 @@
   "sid": "cracked_concrete_wall",
   "slabs": null,
   "tile": 4.0,
+  "tint": null,
   "under": [
    0.8,
    0.72,
@@ -2522,6 +2980,56 @@
     0.97,
     0.88
    ]
+  ],
+  [
+   "concrete_wall_007",
+   "concrete_wall_008",
+   [
+    2.45,
+    2.36,
+    2.16
+   ],
+   0.22
+  ],
+  [
+   "grey_plaster_03",
+   "concrete_wall_007",
+   [
+    2.15,
+    2.12,
+    2.0
+   ],
+   0.2
+  ],
+  [
+   "concrete_wall_005",
+   "concrete_wall_008",
+   [
+    1.75,
+    1.77,
+    1.8
+   ],
+   0.3
+  ],
+  [
+   "concrete_layers_02",
+   "concrete_wall_007",
+   [
+    2.35,
+    2.08,
+    1.68
+   ],
+   0.28
+  ],
+  [
+   "painted_concrete_02",
+   "concrete_wall_008",
+   [
+    1.65,
+    2.05,
+    1.88
+   ],
+   0.3
   ]
  ]
 }

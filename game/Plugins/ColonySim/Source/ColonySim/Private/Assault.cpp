@@ -9,6 +9,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -632,6 +633,13 @@ void Sim::stepAssault() {
             continue;
         }
         const CellPos at = cellOf(reg.get<Position>(e));
+        if (reg.all_of<StoryChief>(e)) {
+            // Whoever leads them doesn't run from their own houses.
+            Fighter& stays = reg.get<Fighter>(e);
+            stays.mode = FightMode::Fight;
+            stays.hasGoal = false;
+            continue;
+        }
         if (at.x <= 2 || at.y <= 2 || at.x >= map_.width() - 3 || at.y >= map_.height() - 3) {
             raids_->leaveMap(e);
         }

@@ -8,6 +8,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Economy.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -893,6 +894,7 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     if (soldier) {
         outfitTroop(things_, health_, defs_, troops, base, pawn);
     }
+    markChief(reg, pawn, defs_.find("Factions", visit.faction), kind.def != nullptr ? kind.def->defName() : std::string());
     // Walking as a fighter in the Flee mode: it never looks for enemies or shoots, it only goes to its goal. A settlement's
     // defender fights, from a post in its base.
     Fighter& f = fighters_.enlist(pawn, defending ? "defending" : "visiting");
@@ -1396,6 +1398,10 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
         }
         bringPeople(visit.traderKind, bring);
     }
+    // One of them is who leads them, if the story isn't done with that person.
+    if (const std::string chief = factionDef->text("chief.kind"); !chief.empty() && chiefWanted_ && chiefWanted_(faction)) {
+        bring.back().first = chief;
+    }
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
         KindInfo info;
@@ -1452,7 +1458,7 @@ void TradeSystem::townControl(uint32_t id) {
     }
 }
 
-Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error) {
+Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind) {
     Visit* visit = nullptr;
     for (Visit& v : state_.visits) {
         if (v.id == id) {
@@ -1470,8 +1476,13 @@ Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, s
     std::vector<std::pair<std::string, VisitorRole>> bring;
     KindInfo info;
     if (!pickKinds(*factionDef, guard || defending ? guardList : villagerList, guard ? VisitorRole::Guard : VisitorRole::Visitor, 1,
-                   bring, error) ||
-        !readKind(bring.front().first, info, error)) {
+                   bring, error)) {
+        return kNoEntity;
+    }
+    if (!kind.empty()) {
+        bring.front().first = kind;
+    }
+    if (!readKind(bring.front().first, info, error)) {
         return kNoEntity;
     }
     const size_t before = visit->members.size();

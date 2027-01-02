@@ -1,15 +1,21 @@
 // Writes what the game would draw of plants on one piece of a real map: every plant, ground cover and forest piece with its model.
-//   mapdump <repo data folder> <seed> <x0> <y0> <width> <height> <out prefix>
+//   mapdump <repo data folder> <seed> <x0> <y0> <width> <height> <out prefix> [<cover x0> <y0> <width> <height>]
 // The one start map (docs/design/start-location.md), 1000 m. <out>.txt: one line a plant, `mesh x y z yaw scale scaleZ how` in map metres
 // (y grows south), how = plant, cover, edge, dress, hang or side (yaw is then the way the bark faces). <out>.f32: ground heights at
-// half metres, row by row. The picking follows UTerrainSubsystem (PlantKind, PlantTransform, GatherCover) and UProcDressSubsystem.
+// half metres, row by row. With a cover rectangle: ground cover only in it, and the land itself for tools/terrain_preview/start_view.py:
+// <out>.top.f32 the same heights with the rock on them, <out>.kind one byte a cell (Terrain, + 64 on rocky shore), <out>.props the rocks and
+// driftwood TerrainDress lays (`kind x y z yaw sx sy sz lean`), <out>.far.f32 the land past the map: 601 x 601 points 40 m apart round the map's middle, ground
+// then water level (-999 none), <out>.json the numbers. The picking follows UTerrainSubsystem (PlantKind, PlantTransform, GatherCover) and UProcDressSubsystem.
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MapPlan.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/PlantLibrary.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/ProcDress.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/TerrainDress.h"
 #include "ColonySim/World.h"
 
 #include <algorithm>
@@ -42,6 +48,9 @@ int main(int argc, char** argv) {
     const int x0 = std::atoi(argv[3]), y0 = std::atoi(argv[4]), w = std::atoi(argv[5]), h = std::atoi(argv[6]);
     const std::string out = argv[7];
     const Map& map = sim.map();
+    const bool land = argc >= 12;
+    const int cx0 = land ? std::atoi(argv[8]) : x0, cy0 = land ? std::atoi(argv[9]) : y0;
+    const int cx1 = cx0 + (land ? std::atoi(argv[10]) : w), cy1 = cy0 + (land ? std::atoi(argv[11]) : h);
     const Plants& plants = sim.plants();
     const PlantLibrary lib = PlantLibrary::from(*defs);
     const WorldSite* place = sim.site();
@@ -60,6 +69,54 @@ int main(int argc, char** argv) {
         }
     }
     std::fclose(f);
+    if (land) {
+        const TerrainDress& dress = sim.terrainDress();
+        f = std::fopen((out + ".top.f32").c_str(), "wb");
+        for (int y = 0; y <= 2 * h; ++y) {
+            for (int x = 0; x <= 2 * w; ++x) {
+                const float px = static_cast<float>(x0) + 0.5f * static_cast<float>(x), py = static_cast<float>(y0) + 0.5f * static_cast<float>(y);
+                const CellPos c{std::clamp(static_cast<int>(px), 0, map.width() - 1), std::clamp(static_cast<int>(py), 0, map.height() - 1), 0};
+                const float z = map.terrain(c) == Terrain::Rock ? std::max(map.heightAt(px, py), dress.rockTop(map, px, py)) : map.heightAt(px, py);
+                std::fwrite(&z, 4, 1, f);
+            }
+        }
+        std::fclose(f);
+        f = std::fopen((out + ".kind").c_str(), "wb");
+        for (int y = y0; y < y0 + h; ++y) {
+            for (int x = x0; x < x0 + w; ++x) {
+                const MapCoast::Here here = map.coast().at(static_cast<float>(x), static_cast<float>(y));
+                std::fputc(static_cast<int>(map.terrain({x, y, 0})) + (map.coast().on && here.rocky && here.s > -here.beachW ? 64 : 0), f);
+            }
+        }
+        std::fclose(f);
+        f = std::fopen((out + ".props").c_str(), "w");
+        for (int cy = 0; cy < dress.chunksY(); ++cy) {
+            for (int cx = 0; cx < dress.chunksX(); ++cx) {
+                for (const TerrainPiece& p : dress.chunk(cx, cy)) {
+                    std::fprintf(f, "%s %.2f %.2f %.2f %.1f %.3f %.3f %.3f %.1f\n", dress.pieceNames()[p.kind].c_str(), static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z), static_cast<double>(p.yawDeg),
+                                 static_cast<double>(p.sx), static_cast<double>(p.sy), static_cast<double>(p.sz), static_cast<double>(p.leanDeg));
+                }
+            }
+        }
+        std::fclose(f);
+        f = std::fopen((out + ".far.f32").c_str(), "wb");
+        for (int y = -300; y <= 300; ++y) {
+            for (int x = -300; x <= 300; ++x) {
+                const OuterLandPoint p = sim.outerLand()->at(500.0 + 40.0 * x, 500.0 + 40.0 * y);
+                const float two[2] = {p.ground, p.hasWater() ? p.waterLevel : -999.0f};
+                std::fwrite(two, 4, 2, f);
+            }
+        }
+        std::fclose(f);
+        f = std::fopen((out + ".json").c_str(), "w");
+        std::fprintf(f, "{\"water\": %.3f, \"areas\": [", static_cast<double>(map.waterTable()));
+        for (size_t i = 0; map.plan() != nullptr && i < map.plan()->areas().size(); ++i) {
+            const PlanArea& a = map.plan()->areas()[i];
+            std::fprintf(f, "%s[\"%s\", %.1f, %.1f, %.1f, %.1f]", i > 0 ? ", " : "", a.name.c_str(), static_cast<double>(a.x), static_cast<double>(a.y), static_cast<double>(a.rx), static_cast<double>(a.ry));
+        }
+        std::fprintf(f, "]}\n");
+        std::fclose(f);
+    }
     f = std::fopen((out + ".txt").c_str(), "w");
     const auto put = [&](int model, float x, float y, float z, float yaw, float s, float sz, const char* how) {
         std::fprintf(f, "%s %.3f %.3f %.3f %.1f %.3f %.3f %s\n", lib.models()[static_cast<size_t>(model)].mesh.c_str(), static_cast<double>(x), static_cast<double>(y), static_cast<double>(z),
@@ -84,7 +141,7 @@ int main(int argc, char** argv) {
             const float fx = static_cast<float>(x), fy = static_cast<float>(y);
             const PlantSite site = sites.at(fx + 0.5f, fy + 0.5f, plants.fertility(c));
             const bool has = plants.has(c);
-            if (map.terrain(c) == Terrain::Soil && map.buildingAt(c) == kNoEntity && plants.fertility(c) >= 0.5f && open >= 0) {
+            if (map.terrain(c) == Terrain::Soil && map.buildingAt(c) == kNoEntity && plants.fertility(c) >= 0.5f && open >= 0 && x >= cx0 && y >= cy0 && x < cx1 && y < cy1) {
                 const float rich = std::clamp((plants.fertility(c) - 0.5f) / 0.9f, 0.0f, 1.0f);
                 const uint64_t e = hash(static_cast<uint64_t>(index) * 8ULL + 7ULL + 0x3D91A7B5ULL);
                 if (!has && site.shade > 0.04f && site.shade < 0.96f && part(e, 0) < 0.3f * 4.0f * site.shade * (1.0f - site.shade)) {

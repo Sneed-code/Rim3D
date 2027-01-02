@@ -316,6 +316,11 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     CHECK(scouts->launchAt >= sim->time().seconds + 47 * kSecondsPerHour);
     chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->kind == "Story_Stranger");  // StrangerTests.cpp
+    STORY_REQUIRE(storyAdvance(*sim));
+    storyRun(*sim, 2);
+    chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
     CHECK(chapter->kind == "Story_ColdDeck");
     STORY_REQUIRE(places.asked.count("story.cold_deck") == 1);
     CHECK_FALSE(places.asked["story.cold_deck"].home);
@@ -539,14 +544,18 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
         STORY_REQUIRE(sim.quests().personaDef() != nullptr);
         CHECK(sim.quests().personaDef()->defName() == "ShipPersona");
 
-        // The far half: another tile, a few steps off, whose map is not made before somebody goes.
+        // The far half, once the stranger has had their say (StrangerTests.cpp): another tile, a few steps off, whose map is not
+        // made before somebody goes.
+        CHECK_FALSE(sim.siteByKey("story.cold_deck").has_value());
+        STORY_REQUIRE(storyAdvance(sim));
+        storyRun(sim, 12);
         const std::optional<SiteStatus> deck = sim.siteByKey("story.cold_deck");
         STORY_REQUIRE(deck.has_value());
         CHECK_FALSE(deck->mapExists);
         CHECK(deck->tile >= 0);
         CHECK(deck->tile != sim.world()->startTile());
         sim.writeSnapshot(snapshot);
-        const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 4; });
+        const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 5; });
         STORY_REQUIRE(view != snapshot.quests.end());
         CHECK(view->siteTile == deck->tile);
         CHECK_FALSE(view->siteHome);
@@ -698,7 +707,8 @@ TEST_CASE("story: every chapter's data holds together") {
         for (size_t i = 0; i < def.count("steps"); ++i) {
             const std::string base = "steps." + std::to_string(i) + ".";
             const std::string goal = def.text((base + "goal").c_str());
-            const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage";
+            const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage" || goal == "People" || goal == "Ask" ||
+                                 goal == "Wait" || goal == "Reach" || goal == "Kill" || goal == "Head" || goal == "Scene";  // needs no place of its own
             CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear" || goal == "Use"));
             const std::string site = def.text((base + "site").c_str());
             bool known = site.empty() && counted;

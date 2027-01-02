@@ -266,8 +266,24 @@ Map::Map(const MapSettings& settings)
     }
     solids_->resize(width_, height_);
     if (!settings.flat && settings.land == nullptr && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
-        coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
-                             width_, height_, seed_, settings.coastReefs, settings.terrainRules->coastCoolShelfShare);
+        MapCoast shape = settings.terrainRules->coastShape;
+        float deg = settings.coastDeg;
+        const MapPlan::Shore* drawn = plan_ != nullptr && plan_->shore.on && deg == deg ? &plan_->shore : nullptr;
+        if (drawn != nullptr) {
+            shape.bayM = drawn->bayM;
+            shape.baySpanM = drawn->baySpanM;
+            shape.coveM = drawn->coveM;
+            shape.coveSpanM = drawn->coveSpanM;
+            shape.beachMinM = drawn->beachMinM;
+            shape.beachMaxM = drawn->beachMaxM;
+            shape.rockyShare = drawn->rockyShare;
+            deg = drawn->deg;
+        }
+        coast_ = mapCoastFor(shape, deg, settings.coastShare, settings.terrainRules->coastKeepMiddleM, width_, height_, seed_, settings.coastReefs,
+                             settings.terrainRules->coastCoolShelfShare);
+        if (drawn != nullptr) {
+            coast_.shoreAt = drawn->away;
+        }
     }
     if (!settings.flat && settings.land != nullptr) {
         cutFromLand(*settings.land, settings.landX, settings.landY);
@@ -752,7 +768,9 @@ void Map::setDeck(CellPos c) {
         top = std::max(top, surface);
     }
     const bool had = !std::isnan(deck_[i]);
-    deck_[i] = deckWant_.empty() ? top + kDeckLiftM : std::max(top + kDeckLiftM, deckWant_[i]);
+    // A railway's or highway's bridge lies at its line's own height, level with the banks it runs on to.
+    const bool wanted = !deckWant_.empty() && deckWant_[i] > std::numeric_limits<float>::lowest();
+    deck_[i] = wanted ? std::max(top, deckWant_[i]) : top + kDeckLiftM;
     noteTerrain(c);
     if (!had) {
         ++deckCount_;
@@ -3052,6 +3070,15 @@ void Map::setRailGround(std::vector<uint8_t> ground) {
     railGround_ = std::move(ground);
     for (size_t i = 0; i < railGround_.size() && i < firm_.size(); ++i) {
         if (railGround_[i] != 0) {
+            setFirm(cellAt(static_cast<int>(i)), kFirmWorks, true);
+        }
+    }
+}
+
+void Map::setHighwayGround(std::vector<uint8_t> ground) {
+    highwayGround_ = std::move(ground);
+    for (size_t i = 0; i < highwayGround_.size() && i < firm_.size(); ++i) {
+        if (highwayGround_[i] != 0) {
             setFirm(cellAt(static_cast<int>(i)), kFirmWorks, true);
         }
     }

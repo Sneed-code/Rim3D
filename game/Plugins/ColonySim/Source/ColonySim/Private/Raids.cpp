@@ -858,6 +858,29 @@ Entity RaidSystem::paratrooper(uint32_t squadId, const std::string& kindName, Ce
     return kNoEntity;
 }
 
+Entity RaidSystem::joinSquad(uint32_t squadId, const std::string& kindName) {
+    for (Squad& squad : state_.squads) {
+        PawnKind kind;
+        std::string ignored;
+        if (squad.id != squadId || !readPawnKind(kindName, defs_.find("Factions", squad.faction), kind, ignored)) {
+            continue;
+        }
+        const std::vector<CellPos> cells = cellsFrom(squad.entry, squad.members.size() + 1);  // the last is one nobody stands on
+        const size_t before = squad.members.size();
+        if (!cells.empty()) {
+            enlistRaider(squad, kind, cells.back());
+        }
+        if (squad.members.size() == before) {
+            return kNoEntity;
+        }
+        const Entity pawn = squad.members.back();
+        std::sort(squad.members.begin(), squad.members.end());
+        ++squad.started;
+        return pawn;
+    }
+    return kNoEntity;
+}
+
 void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) {
     entt::registry& reg = things_.registry();
     uint64_t seed = 0;
@@ -881,6 +904,7 @@ void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) 
     if (kind.troops.any()) {
         outfitTroop(things_, health_, defs_, kind.troops, seed, pawn);
     }
+    markChief(reg, pawn, defs_.find("Factions", squad.faction), kind.defName);
     squad.nerve = kind.troops.nerve;
     const bool siege = squad.strategy == RaidStrategy::Siege;
     Fighter& f = fighters_.enlist(pawn, "raiding");

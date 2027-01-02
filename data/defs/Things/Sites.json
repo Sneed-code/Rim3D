@@ -18,5 +18,32 @@
   "note": "Something left behind in a place to explore that can be read: walk up to it. Not built by anyone."
  },
  {"defName": "ShipCore", "parent": "BuildingBase", "label": "persona housing", "source": "ours (docs/design/persona.md)", "size": [2, 2], "fillPercent": 1.0, "stats": {"flammability": 0}, "mapFeature": true, "use": {"label": "put your hand on the casing", "after": "there is nothing in it any more", "notYou": "nothing happens for anybody else's hand", "scene": "ShipCore", "becomes": "ShipCoreEmpty"}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ShipCore/SM_ShipCore.SM_ShipCore", "turnEastWest": true}, "description": "Where the ship's persona sits: a core the size of a loaf under two shutters, a rack of what is left of her records, and one jointed arm with an eye on it. Whoever built this expected her to be alone for a long time and gave her something to look around with.", "note": "In the wreck of the Long Mercy (sneed 2026-12-24). No hit points, so nothing breaks it; `use` keeps it from being taken apart. `becomes`: what stands there a few seconds after it was used, once the scene has started."},
- {"defName": "ShipCoreEmpty", "parent": "BuildingBase", "label": "empty persona housing", "source": "ours (docs/design/persona.md)", "size": [2, 2], "fillPercent": 1.0, "stats": {"flammability": 0}, "mapFeature": true, "use": {"label": "look into the empty housing", "after": "there is nothing in it any more"}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ShipCoreEmpty/SM_ShipCoreEmpty.SM_ShipCoreEmpty", "turnEastWest": true}, "description": "The shutters stand open and the clamps are undone. The arm with the eye on it hangs down. The core that was in here went with you.", "note": "What is left of ShipCore once the persona has been taken along."}
+ {"defName": "ShipCoreEmpty", "parent": "BuildingBase", "label": "empty persona housing", "source": "ours (docs/design/persona.md)", "size": [2, 2], "fillPercent": 1.0, "stats": {"flammability": 0}, "mapFeature": true, "use": {"label": "look into the empty housing", "after": "there is nothing in it any more"}, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/ShipCoreEmpty/SM_ShipCoreEmpty.SM_ShipCoreEmpty", "turnEastWest": true}, "description": "The shutters stand open and the clamps are undone. The arm with the eye on it hangs down. The core that was in here went with you.", "note": "What is left of ShipCore once the persona has been taken along."},
+  {
+    "defName": "ShipRadio",
+    "parent": "BuildingBase",
+    "label": "the ship's radio",
+    "source": "ours (docs/design/story.md)",
+    "size": [
+      2,
+      3
+    ],
+    "fillPercent": 0.5,
+    "passability": "PassThroughOnly",
+    "stats": {
+      "flammability": 0
+    },
+    "mapFeature": true,
+    "use": {
+      "label": "put out a call",
+      "after": "it's still sending: the ship's name, over and over",
+      "notYou": "the radio wants a hand it knows",
+      "scene": "TheRadio"
+    },
+    "visual": {
+      "mesh": "/Game/Rim3D/Generated/Buildings/PilotConsole/SM_PilotConsole.SM_PilotConsole"
+    },
+    "description": "The Long Mercy's own set, on its own battery. Half the bridge is gone and this still has a light on.",
+    "note": "In the wreck of the Long Mercy, for the quest Story_Stranger (sneed 2026-12-25). No hit points, so nothing breaks it."
+  }
 ]

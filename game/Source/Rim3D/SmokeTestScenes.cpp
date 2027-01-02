@@ -312,4 +312,43 @@ void USmokeTestSubsystem::BuildScenesPhases()
 			Fail(TEXT("scenes_end: something of the scene stayed behind"));
 		}
 	}, [=]() { return !Film()->IsPlaying(); });
+
+	// 7. A scene that belongs to no thing: it plays where she stands, and what she holds in it hangs from her hand.
+	AddPhase(TEXT("scenes_held"), [=, this]()
+	{
+		const colony::Def* Def = Bridge()->GetSim()->defs().find("Scenes", "TheChip");
+		if (!Def)
+		{
+			Fail(TEXT("scenes_held: there is no scene TheChip"));
+			State->bReady = false;
+			return;
+		}
+		State->Film = colony::readFilm(*Def);
+		State->Finished = Film()->GetFinished();
+		if (!Film()->Play(TEXT("TheChip"), colony::kNoEntity, Prot()->GetControlled()))
+		{
+			Fail(TEXT("scenes_held: the scene does not play without a thing"));
+			State->bReady = false;
+		}
+	}, [=, this]()
+	{
+		if (!Film()->IsPlaying() || !UFilmSubsystem::HandsFull(GetWorld(), Prot()->GetControlled()))
+		{
+			Fail(TEXT("scenes_held: the scene is not playing, or she still has her weapon in hand"));
+		}
+		int32 Models = 0;
+		for (const colony::FilmPart& Part : State->Film.parts)
+		{
+			Models += LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Part.mesh.c_str()), nullptr, LOAD_NoWarn | LOAD_Quiet) ? 1 : 0;
+		}
+		if (Film()->GetPartsDrawn() != Models)
+		{
+			Fail(FString::Printf(TEXT("scenes_held: %d of %d things she holds are drawn"), Film()->GetPartsDrawn(), Models));
+		}
+		Film()->Skip();
+		if (UFilmSubsystem::HandsFull(GetWorld(), Prot()->GetControlled()) || !Prot()->IsDirectMode())
+		{
+			Fail(TEXT("scenes_held: her hands are still full after the scene"));
+		}
+	}, [=]() { return Film()->IsPlaying(); });
 }

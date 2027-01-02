@@ -123,7 +123,7 @@ void Procgen::planRuins(Map& map) {
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
         const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);  // the insect lair's hole
-        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || nest || map.onRailway(c) ? 1 : 0;
+        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || nest || map.onRailway(c) || map.onHighway(c) ? 1 : 0;
         // No ruin where the map's plan keeps the ground free.
         grid.roadMask_[i] = map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) ? 1 : 0;
     }
@@ -495,7 +495,7 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
         // No jungle under a mountain or in a cave or on the railway.
         const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
-        in.footprintMask[i] = map.roof(c) != Roof::None || nest || map.onRailway(c) ? 1 : 0;
+        in.footprintMask[i] = map.roof(c) != Roof::None || nest || map.onRailway(c) || map.onHighway(c) ? 1 : 0;
     }
     if (map.plan() != nullptr) {
         in.open.resize(cells);

@@ -340,7 +340,10 @@ public:
     // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
     void townControl(uint32_t id);
     // One more person for a settlement visit (a town's newcomer) at `cell`: a guard or a villager of the faction's kinds.
-    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error);
+    // `kind`: a PawnKinds def of its own instead (the village's chief).
+    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind = std::string());
+    // Whether a settlement of this faction is to have its chief in it (Sim::shareStory).
+    void setChiefWanted(std::function<bool(const std::string& faction)> wanted) { chiefWanted_ = std::move(wanted); }
     // A visit's trader stock and silver, set from outside (a town's offers).
     void setVisitStock(uint32_t id, std::vector<TradeLine> stock, int silver);
     // Another map's trade system asks the colony's for goodwill: the colony's standings are the only ones, so gifts, a
@@ -569,6 +572,7 @@ private:
     int traitPoints_ = -1;
     std::function<bool(Entity)> running_;
     TradeSystem* owner_ = nullptr;
+    std::function<bool(const std::string&)> chiefWanted_;
 };
 
 }  // namespace colony

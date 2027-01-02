@@ -137,19 +137,26 @@ OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDa
     if (def == nullptr) {
         return s;
     }
-    s.tileSpanM = def->number("outlook.tileSpanM", s.tileSpanM);
-    s.reliefScale = def->number("outlook.reliefScale", s.reliefScale);
-    s.regionFullM = def->number("outlook.regionFullM", s.regionFullM);
-    s.regionFadeM = def->number("outlook.regionFadeM", s.regionFadeM);
-    s.hillRampM = def->number("outlook.hillRampM", s.hillRampM);
-    s.distantRangeM = def->number("outlook.distantRangeM", s.distantRangeM);
-    s.worldReach = static_cast<int>(def->integer("outlook.worldReach", s.worldReach));
-    s.elevationShare = def->number("outlook.elevationShare", s.elevationShare);
-    s.peakScale = def->number("outlook.peakScale", s.peakScale);
-    s.ridgeM = def->number("outlook.ridgeM", s.ridgeM);
-    s.rangeSolid = def->number("outlook.rangeSolid", s.rangeSolid);
-    s.riverWanderM = def->number("outlook.riverWanderM", s.riverWanderM);
-    s.strayTiles = def->number("outlook.strayTiles", s.strayTiles);
+    // The land's own numbers, then those the atlas changes for its start.
+    const Def* atlas = world->generator() == World::kHomeGenerator ? defs.find("WorldGen", "HomeAtlas") : nullptr;
+    for (const Def* from : {def, atlas}) {
+        if (from == nullptr) {
+            continue;
+        }
+        s.tileSpanM = from->number("outlook.tileSpanM", s.tileSpanM);
+        s.reliefScale = from->number("outlook.reliefScale", s.reliefScale);
+        s.regionFullM = from->number("outlook.regionFullM", s.regionFullM);
+        s.regionFadeM = from->number("outlook.regionFadeM", s.regionFadeM);
+        s.hillRampM = from->number("outlook.hillRampM", s.hillRampM);
+        s.distantRangeM = from->number("outlook.distantRangeM", s.distantRangeM);
+        s.worldReach = static_cast<int>(from->integer("outlook.worldReach", s.worldReach));
+        s.elevationShare = from->number("outlook.elevationShare", s.elevationShare);
+        s.peakScale = from->number("outlook.peakScale", s.peakScale);
+        s.ridgeM = from->number("outlook.ridgeM", s.ridgeM);
+        s.rangeSolid = from->number("outlook.rangeSolid", s.rangeSolid);
+        s.riverWanderM = from->number("outlook.riverWanderM", s.riverWanderM);
+        s.strayTiles = from->number("outlook.strayTiles", s.strayTiles);
+    }
     return s;
 }
 
@@ -406,6 +413,10 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
                 temperature_[k] = t.temperature;
                 anySea = anySea || t.water;
             }
+        }
+        if (anySea && map.coast().on) {
+            // A map with a shore: the sea out there is the map's own sea, at its level, whatever its edges' hills say.
+            plain_ = static_cast<float>(map.waterTable() + startElevation_ * settings_.reliefScale);
         }
         if (anySea) {
             seaLevel_ = static_cast<float>(plain_ - startElevation_ * settings_.reliefScale);
@@ -704,9 +715,15 @@ OuterLandPoint OuterLand::at(double x, double y) const {
                 p.rockTop = seaLevel_ + (p.rockTop - seaLevel_) * share;
             }
         }
-        if (d < flat.rim) {
-            const double t = 1.0 - outerSmooth(0.0, flat.rim, d);
-            const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, d));
+        double level = d;  // to the nearest of the squares
+        for (const std::array<double, 2>& more : flat.also) {
+            const double mx = std::max({more[0] - x, 0.0, x - more[0] - flat.size});
+            const double my = std::max({more[1] - y, 0.0, y - more[1] - flat.size});
+            level = std::min(level, std::sqrt(mx * mx + my * my));
+        }
+        if (level < flat.rim) {
+            const double t = 1.0 - outerSmooth(0.0, flat.rim, level);
+            const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, level));
             p.ground = outerLerp(p.ground, flat.height, t);
             p.rock = outerLerp(p.rock, 0.0f, bare);
             p.trees = outerLerp(p.trees, 0.0f, bare);

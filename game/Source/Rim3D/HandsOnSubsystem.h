@@ -105,6 +105,8 @@ private:
 	/** A weapon lying within reach of the pawn: F picks it up into the hands. */
 	bool IsLooseWeapon(const USimSubsystem& Bridge, colony::Entity Thing, colony::Entity Pawn) const;
 	void Interact(USimSubsystem& Bridge, bool bDown);
+	/** The quest whose caller waits for an answer (docs/design/story.md), 0 for none: F with nothing in front takes it. */
+	static uint32 WaitingCall(const USimSubsystem& Bridge);
 	void UpdateBuilding(USimSubsystem& Bridge, class APlayerController* PC);
 	void DrawHud(USimSubsystem& Bridge);
 	/** The item looked at: its pick-up key and name drawn over it in the world (sneed 2026-11-25). */
