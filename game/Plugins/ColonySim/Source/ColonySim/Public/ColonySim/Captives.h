@@ -86,7 +86,9 @@ public:
     // How tall somebody is, metres: the chain between short legs is a shorter one.
     void setHeight(std::function<float(Entity)> height) { height_ = std::move(height); }
 
-    // Looks who is held and moves the chained lines on behind their leaders. Once a step, after the movement.
+    // Looks who is held, from what the world is like now and nothing else. First thing in a step, so that a loaded game goes on the same.
+    void look(int64_t steps);
+    // The same again once all have moved, and the chained lines go on behind their leaders.
     void step(int64_t steps);
 
     // Null for somebody free.
@@ -116,8 +118,8 @@ public:
 
 private:
     void find();
-    void lines();
-    void lead(const Visit& visit);
+    void lines(bool move);
+    void lead(const Visit& visit, bool move);
     void mark();
     uint32_t draw(Entity pawn, int64_t round, uint32_t salt) const;
     float paceOf(Entity pawn) const;

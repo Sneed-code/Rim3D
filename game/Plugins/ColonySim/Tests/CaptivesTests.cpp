@@ -13,6 +13,7 @@
 #include "ColonySim/Newcomers.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -87,6 +88,34 @@ pairfit::Body captiveBody(double size, double armsOut) {
 }
 
 double captiveApart(const arm::V3& a, const arm::V3& b) { return arm::length(arm::sub(a, b)); }
+
+// A colony that passing slavers with at least two people on the chain have come to.
+std::unique_ptr<Sim> captiveCaravan(std::vector<Entity>& line) {
+    const std::shared_ptr<const DefDatabase> defs = captiveDefs();
+    std::unique_ptr<Sim> sim;
+    for (uint64_t seed = 12; seed < 24 && line.size() < 2; ++seed) {
+        line.clear();
+        SimSettings s;
+        s.seed = seed;
+        s.mapSize = 96;
+        s.scenario = "Crashlanded";
+        sim = std::make_unique<Sim>(s, defs);
+        sim->submit(SetNarratorCommand{"", ""});
+        sim->step();
+        uint32_t id = 0;
+        std::string error;
+        if (!sim->newcomers().come("Newcomer_Slavers", id, error) || sim->trade().state().visits.empty()) {
+            continue;
+        }
+        for (const Entity member : sim->trade().state().visits[0].members) {
+            const Visitor* v = sim->things().registry().try_get<Visitor>(member);
+            if (v != nullptr && v->role == VisitorRole::Slave) {
+                line.push_back(member);
+            }
+        }
+    }
+    return sim;
+}
 
 }  // namespace
 
@@ -195,30 +224,8 @@ TEST_CASE("captives: people for sale are grown, have nothing on, wear irons, and
 }
 
 TEST_CASE("captives: a caravan's people walk chained neck to neck at the pace of their irons, and wait for one who stumbles") {
-    const std::shared_ptr<const DefDatabase> defs = captiveDefs();
-    std::unique_ptr<Sim> sim;
     std::vector<Entity> line;
-    for (uint64_t seed = 12; seed < 24 && line.size() < 2; ++seed) {
-        line.clear();
-        SimSettings s;
-        s.seed = seed;
-        s.mapSize = 96;
-        s.scenario = "Crashlanded";
-        sim = std::make_unique<Sim>(s, defs);
-        sim->submit(SetNarratorCommand{"", ""});
-        sim->step();
-        uint32_t id = 0;
-        std::string error;
-        if (!sim->newcomers().come("Newcomer_Slavers", id, error) || sim->trade().state().visits.empty()) {
-            continue;
-        }
-        for (const Entity member : sim->trade().state().visits[0].members) {
-            const Visitor* v = sim->things().registry().try_get<Visitor>(member);
-            if (v != nullptr && v->role == VisitorRole::Slave) {
-                line.push_back(member);
-            }
-        }
-    }
+    const std::unique_ptr<Sim> sim = captiveCaravan(line);
     CAPTIVE_REQUIRE(line.size() >= 2);
     const entt::registry& reg = sim->things().registry();
     const CaptiveRules& rules = sim->captives().rules();
@@ -371,4 +378,21 @@ TEST_CASE("captives: people held in an enemy's base are tied with rope, some hog
     CHECK(sim.captives().held(people[0]) == nullptr);
     CHECK(sim.captives().paceLimit(people[0]) < 0.0f);
     CHECK(sim.captives().freedFor(people[0]) >= 0);
+}
+
+TEST_CASE("captives: a game saved with a chained line under way goes on the same when it is loaded") {
+    std::vector<Entity> line;
+    const std::unique_ptr<Sim> sim = captiveCaravan(line);
+    CAPTIVE_REQUIRE(line.size() >= 2);
+    sim->stepMany(900);
+    SaveLoadResult game = loadSim(saveSim(*sim), captiveDefs());
+    INFO(game.error);
+    CAPTIVE_REQUIRE(game.sim != nullptr);
+    // In irons at once, for the picture of a game that is loaded and stands still.
+    CHECK(game.sim->captives().all().size() == sim->captives().all().size());
+    for (int i = 0; i < 6; ++i) {
+        sim->stepMany(500);
+        game.sim->stepMany(500);
+        CHECK(game.sim->stateHash() == sim->stateHash());
+    }
 }

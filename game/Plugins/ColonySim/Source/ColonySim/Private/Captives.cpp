@@ -86,13 +86,22 @@ float CaptiveSystem::paceOf(Entity pawn) const {
     return static_cast<float>(bound::chainWalkSpeed(static_cast<double>(std::clamp(tall, 0.6f, 6.0f) / kHeldBodyM)));
 }
 
+void CaptiveSystem::look(int64_t steps) {
+    if (!rules_.present) {
+        return;
+    }
+    steps_ = steps;
+    find();
+    lines(false);
+}
+
 void CaptiveSystem::step(int64_t steps) {
     if (!rules_.present) {
         return;
     }
     steps_ = steps;
     find();
-    lines();
+    lines(true);
     mark();
 }
 
@@ -161,21 +170,21 @@ void CaptiveSystem::find() {
     held_.erase(std::unique(held_.begin(), held_.end(), [](const HeldPawn& a, const HeldPawn& b) { return a.pawn == b.pawn; }), held_.end());
 }
 
-void CaptiveSystem::lines() {
+void CaptiveSystem::lines(bool move) {
     slow_.clear();
     if (trade_ == nullptr) {
         return;
     }
     for (const Visit& visit : trade_->state().visits) {
         if (visit.kind != VisitKind::Settlement && visit.kind != VisitKind::Orbital && visit.phase != VisitPhase::Defending) {
-            lead(visit);
+            lead(visit, move);
         }
     }
 }
 
 // The people a caravan sells walk chained neck to neck. The first goes where the caravan goes, and each of the others is drawn along at
 // the chain's length behind the one before, as a trailer is: over ground that one has just walked.
-void CaptiveSystem::lead(const Visit& visit) {
+void CaptiveSystem::lead(const Visit& visit, bool move) {
     entt::registry& reg = things_.registry();
     std::vector<HeldPawn*> line;
     for (const Entity member : visit.members) {
@@ -221,8 +230,10 @@ void CaptiveSystem::lead(const Visit& visit) {
         h.ahead = line[i - 1]->pawn;
         h.led = true;
         Mover& mover = reg.get<Mover>(h.pawn);
-        mover.vx = 0.0f;
-        mover.vy = 0.0f;
+        if (move) {
+            mover.vx = 0.0f;
+            mover.vy = 0.0f;
+        }
         if (halted || far <= rules_.gapM || far < 0.01f) {
             continue;
         }
@@ -247,6 +258,9 @@ void CaptiveSystem::lead(const Visit& visit) {
             if (!open(at.x + mx, at.y + my)) {
                 continue;
             }
+        }
+        if (!move) {
+            continue;
         }
         at.x += mx;
         at.y += my;

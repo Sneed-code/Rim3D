@@ -5390,6 +5390,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     fire_->setNow(last);
     parkour_->setNow(last);
     aircraft_->setNow(last);
+    captives_->look(last);
     // A controlled pawn only has a velocity in the steps it was moved.
     for (const auto [pawn, mover] : things_->registry().view<Mover, const PlayerControl>().each()) {
         mover.vx = 0.0f;
