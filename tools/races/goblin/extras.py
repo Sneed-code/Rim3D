@@ -100,3 +100,23 @@ def eyes(p, iris, wide=0.50, pupil=0.17, white=(0.50, 0.42, 0.27)):
     both = faces + [tuple(i + n for i in f) for f in faces]
     c = np.clip(col.reshape(-1, 3), 0.001, 1)
     return np.concatenate(inner), np.concatenate(outer), both, np.r_[c, c]
+
+
+def lashes(p, plain, up=110, low=45, length=0.0075, seed=3):
+    """Single hairs along the lids' edges: (points of each, points)."""
+    import eye_pieces
+    r, out = np.random.default_rng(seed), []
+    flip = eye_pieces.mirror(plain)
+    for side in (1, -1):
+        for line, n, tall, dz in ((eye_pieces.UPPER, up, length, 1.0), (eye_pieces.LOWER, low, length * 0.5, -0.55)):
+            e = p[line if side > 0 else flip[line]]
+            far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(e, axis=0), axis=1))]
+            t = np.sort(r.random(n) * 0.93 + 0.05)
+            at = np.stack([np.interp(t * far[-1], far, e[:, k]) for k in range(3)], 1) - [0, 0.0005, 0]
+            d = np.c_[side * 0.75 * np.clip((t - 0.25) / 0.75, -0.3, 1), -0.85 * np.ones(n), 0.18 * dz * np.ones(n)] + r.normal(0, 0.09, (n, 3))
+            d /= np.linalg.norm(d, axis=1)[:, None]
+            much = (tall * (0.55 + 0.55 * np.clip(t * 1.25, 0, 1)) * r.uniform(0.8, 1.1, n))[:, None, None]
+            u = np.linspace(0, 1, 8)[None, :, None]
+            out.append(at[:, None] + d[:, None] * much * u + np.array([0, 0, dz]) * much * 0.62 * u ** 2.2)
+    out = np.concatenate(out)
+    return np.full(len(out), 8), out.reshape(-1, 3)

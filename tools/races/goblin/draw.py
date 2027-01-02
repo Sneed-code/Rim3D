@@ -152,7 +152,10 @@ for q in J["things"]:
     (hair if q.get("kind") == "hair" else mesh)(q, D)
 if J.get("ground"):
     me = bpy.data.meshes.new("ground")
-    me.from_pydata([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [], [(0, 1, 2, 3)])
+    # a floor that bends up into a wall: no edge behind anybody's head
+    bend = [(-12.0, 0.0)] + [(1.2 + 1.5 * math.sin(a), 1.5 - 1.5 * math.cos(a)) for a in (k * math.pi / 32 for k in range(17))] + [(2.7, 9.0)]
+    me.from_pydata([(x, y, z) for x in (-12, 12) for y, z in bend], [], [(k, k + len(bend), k + len(bend) + 1, k + 1) for k in range(len(bend) - 1)])
+    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     o = bpy.data.objects.new("ground", me)
     S.collection.objects.link(o)
     me.materials.append(material(dict(name="ground", colour=(0.20, 0.20, 0.21), rough=0.9)))

@@ -15,6 +15,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, "..", "..", "..")
 sys.path[:0] = [os.path.join(REPO, "tools", "makehuman"), os.path.join(REPO, "tools", "races")]
+import eye_pieces    # noqa: E402
 import head_only     # noqa: E402
 import mh_builds     # noqa: E402
 import mh_eyes       # noqa: E402
@@ -126,7 +127,8 @@ def eye_level(p):
 
 
 def shapes(human, sex):
-    """{part: how far each of MakeHuman's points moves, metres}: head, body, hands, feet, ears for all, face0 and on for each of FACES."""
+    """{part: how far each of MakeHuman's points moves, metres}: head, body, hands, feet, ears for all, face0 and on for each of FACES.
+    main() adds blink0 and on: what each face's eyes need on top of everybody's blink, as the measured orcs have them."""
     p = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))
     head = mh_races.Head(human, p)
     only = head_only.share(p, eye_level(p))[:, None]
@@ -202,6 +204,54 @@ def builds(human, sex):
     return mh_builds.metres(lean * BUILD[sex]["Thin"] + strong * BUILD[sex]["Muscular"])
 
 
+def stored(name):
+    d = np.zeros((19158, 3))
+    with open(os.path.join(REPO, "assets", "mh_faceshapes", name + ".target"), encoding="utf-8") as f:
+        r = np.array([x.split() for x in f if x.strip() and x[0] != "#"], float)
+    d[r[:, 0].astype(int)] = r[:, 1:]
+    return mh_builds.metres(d)
+
+
+def shut(p, over=0.0009):
+    """What a face needs on top of everybody's blink so that its own bigger eye is shut (worn as far as the eye is shut): the upper lid's edge comes down on
+    the lower one and no further, and both lids lie over the ball. As the orcs' (orc/express.py)."""
+    from scipy.spatial import cKDTree
+    n = mh_builds.SKIN
+    flip = eye_pieces.mirror(p)
+    d = stored("eyeBlinkLeft") + stored("eyeBlinkRight")
+    o = p + d
+    q = o[:n].copy()
+
+    def far(a):
+        v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[a][:, [0, 2]], axis=0), axis=1))]
+        return v / v[-1]
+    for side in (1, -1):
+        c, R = mh_eyes.ball(o, side)
+        u, low = (np.array(x) if side > 0 else flip[x] for x in (eye_pieces.UPPER, eye_pieces.LOWER))
+        meet = np.stack([np.interp(far(u), far(low), q[low, k]) for k in range(3)], 1)
+        move = meet - q[u]
+        move[:, 2] -= 0.0003        # over the lower edge by a hair
+        near = np.nonzero((p[:n, 0] * side > 0) & (np.linalg.norm(p[:n] - c, axis=1) < R + 0.024) & (p[:n, 1] < c[1] + 0.004))[0]
+        du, k = cKDTree(p[u]).query(p[near])
+        dl = cKDTree(p[low]).query(p[near])[0]
+        q[near] += move[k] * np.where(du <= dl, np.exp(-(du / 0.007) ** 2), 0)[:, None]
+        fall = np.clip(1 - (np.minimum(du, dl) - 0.009) / 0.009, 0, 1)
+        for _ in range(3):
+            r = q[near] - c
+            rr = np.linalg.norm(r, axis=1)
+            q[near] += r / rr[:, None] * (np.maximum(R * 1.02 + over - rr, 0) * (r[:, 1] < 0.001) * fall)[:, None]
+    out = np.zeros_like(p)
+    e = q - o[:n]
+    out[:n] = 0.5 * (e + e[flip] * [-1, 1, 1])
+    return out
+
+
+def peeks(human, p):
+    """Square millimetres of eyeball that show: open, shut, and shut a little too far (1.1, as the game's blink may go)."""
+    b, mine, tri = stored("eyeBlinkLeft") + stored("eyeBlinkRight"), shut(p), mh_eyes.triangles(human)
+    return [max(mh_eyes.shows(q, tri, *mh_eyes.ball(q, side))[2].sum() for side in (1, -1)) * (mh_eyes.STEP * 1000) ** 2 for q in (p, p + b + mine, p + 1.1 * (b + mine))]
+
+
 def measured(human, p):
     skin = p[:mh_builds.SKIN]
     eyes = eye_level(p)
@@ -221,6 +271,27 @@ def measured(human, p):
             "mouth": np.ptp(lips[:, 0]) / face, "heads": np.ptp(skin[:, 2]) / (skin[:, 2].max() - chin)}
 
 
+def kept(human, sex, plain, p):
+    """The body stays whole: [(part, its size, how much of its form is there)] against the plain body, form as how far each point stands out from those round
+    it for the size of that part. 1 is the same form; well under 1 would mean smoothed over."""
+    n = mh_builds.SKIN
+    e = human.edges
+    J = {b: plain[v].mean(0) for b, v in human.joint_verts.items()}
+    q = plain[:n]
+    chest = (np.abs(q[:, 0]) < 0.15) & (np.abs(q[:, 2] - J["upperarm_l"][2] + 0.14) < 0.08) & (q[:, 1] < J["spine_03"][1] - 0.03)
+    groin = (np.abs(q[:, 0]) < 0.05) & (np.abs(q[:, 2] - J["thigh_l"][2] + 0.07) < 0.07)
+
+    def form(x):
+        ring = np.stack([np.bincount(e[:, 0], x[e[:, 1], k], n) for k in range(3)], 1) / human.degree
+        return np.linalg.norm(x[:n] - ring, axis=1)
+    length = lambda x, on: np.linalg.norm(x[e[on[e].all(1), 0]] - x[e[on[e].all(1), 1]], axis=1).mean()     # noqa: E731
+    out = []
+    for name, on in (("chest", chest), ("groin", groin)):
+        size = length(p, on) / length(plain, on)
+        out.append((name, size, form(p)[on].mean() / form(plain)[on].mean() / size))
+    return out
+
+
 def check(human, sex, made):
     """Grown up, eyes straight, nothing of the body moved by a head. What is wrong, in words."""
     bad, plain = [], mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))
@@ -229,12 +300,18 @@ def check(human, sex, made):
     for k, d in made.items():
         if (k in ("head", "ears") or k.startswith("face")) and np.abs(d[body]).max() > 1e-4:
             bad.append(f"{sex} {k} moves the body by {np.abs(d[body]).max() * 1000:.1f} mm")
+    for where, much, least in kept(human, sex, plain, whole(human, sex, 0, made)):
+        print(f"{sex} {where}: size {much:.2f}, form {least:.2f} of the plain body's")
+        bad += [f"{sex} {where} is smoothed over"] if least < 0.75 else []
     for i, face in enumerate(FACES[sex]):
         p = whole(human, sex, i, made)
         m = measured(human, p)
         e = mh_eyes.measure(p, tri)
         print(sex, face["name"], " ".join(f"{k} {v:.2f}" for k, v in m.items()), "iris off %.2f mm" % (e["off"] * 1000), "open %.1f mm" % (e["open"] * 1000))
         bad += [f"{sex} {face['name']}: {k} {m[k]:.2f} is not grown up ({lo} to {hi})" for k, (lo, hi) in GROWN.items() if not lo <= m[k] <= hi]
+        seen = peeks(human, p)
+        print("    eyeball that shows, mm2: open %.0f, shut %.1f, a tenth past shut %.1f" % tuple(seen))
+        bad += [f"{sex} {face['name']}: the eye does not shut ({max(seen[1:]):.1f} mm2 shows)"] if max(seen[1:]) > 2.0 else []
         bad += [f"{sex} {face['name']}: looks crossed"] if abs(e["off"]) > mh_eyes.OFF else []
     return bad
 
@@ -245,6 +322,8 @@ def main(data):
     for sex in "fm":
         made = shapes(human, sex)
         bad += check(human, sex, made)
+        for i in range(len(FACES[sex])):
+            made["blink%d" % i] = shut(whole(human, sex, i, made))
         for part, d in made.items():
             u = mh_builds.units(d)
             at = np.nonzero(np.abs(u).max(1) > 1e-3)[0]

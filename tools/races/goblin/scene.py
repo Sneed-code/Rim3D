@@ -30,6 +30,10 @@ CAST = [
     dict(sex="f", face=1, kind=1, iris=1, hair="OrcTousled", hue=(0.13, 0.035, 0.015), wear=[("CropTee", (0.50, 0.20, 0.13)), ("ShortsDenim", (0.55, 0.40, 0.26))]),
     dict(sex="m", face=1, kind=3, iris=2, hair=None, hue=None, wear=[("Henley", (0.36, 0.34, 0.22)), ("ShortsChino", (0.28, 0.20, 0.14))]),
     dict(sex="f", face=3, kind=2, iris=0, hair="OrcBraids", hue=(0.022, 0.018, 0.016), wear=[("WrapDress", (0.42, 0.33, 0.20))]),
+    dict(sex="m", face=2, kind=2, iris=3, hair=None, hue=None, wear=[("MuscleTee", (0.30, 0.25, 0.20)), ("ShortsChino", (0.36, 0.25, 0.16))]),
+    dict(sex="f", face=0, kind=0, iris=0, hair="OrcCrown", hue=(0.030, 0.014, 0.008), wear=[("KnitDress", (0.45, 0.28, 0.17))]),
+    dict(sex="m", face=3, kind=1, iris=1, hair="OrcCrest", hue=(0.020, 0.016, 0.014), wear=[("Henley", (0.34, 0.20, 0.13)), ("ShortsChino", (0.24, 0.22, 0.17))]),
+    dict(sex="f", face=2, kind=3, iris=2, hair="OrcSweep", hue=(0.24, 0.20, 0.16), wear=[("SunDress", (0.40, 0.30, 0.22))]),
 ]
 
 
@@ -248,6 +252,9 @@ def figures(work, line=1, heads=1, px=520, samples=24, only=None, out="goblins")
             D[tag + "hair_size"], D[tag + "hair_p"] = count, on_head(h)
             D[tag + "hair_r"] = np.full(len(h), 8e-5)
             things.append(dict(key=tag + "hair", name=tag + "hair", kind="hair", colour=c["hue"]))
+        D[tag + "lash_size"], q = extras.lashes(p, plain)
+        D[tag + "lash_p"], D[tag + "lash_r"] = on_head(q), np.tile(np.linspace(1, 0.15, 8) * 7e-5, len(q) // 8)
+        things.append(dict(key=tag + "lash", name=tag + "lash", kind="hair", colour=(0.01, 0.008, 0.006)))
         eye = on_head((goblin.eye_level(p))[None])[0]
         tops.append((eye, place(body[:N])[:, 2].max()))
         x += space
@@ -255,7 +262,7 @@ def figures(work, line=1, heads=1, px=520, samples=24, only=None, out="goblins")
     print("height, m:", [round(float(t), 2) for _, t in tops])
     k, (eye, _) = only[0], tops[0]
     if line:
-        views.append(dict(yaw=[16, -14, 10, -18][k % 4], pitch=4, at=[0, 0, 0.71], wide=0.84, px=[px, int(px * 1.55 / 0.84)], far=5.0, reach=1.3, out=os.path.join(work, f"{out}_line{k}.png")))
+        views.append(dict(yaw=[16, -14, 10, -18][k % 4], pitch=4, at=[0, 0, 0.71], wide=0.84, px=[px // 2, int(px / 2 * 1.55 / 0.84)], far=5.0, reach=1.3, out=os.path.join(work, f"{out}_line{k}.png")))
     if heads:
         views.append(dict(yaw=[-28, 24, 8, -20][k % 4], pitch=2, at=[eye[0], eye[1] + 0.05, eye[2] - 0.02], wide=0.38, px=[px, int(px * 1.05)], far=1.6, reach=0.42, out=os.path.join(work, f"{out}_head{k}.png")))
     job = dict(data=os.path.join(work, f"scene{only[0]}.npz"), things=things, views=views, ground=1, samples=samples, sky=0.5, light=1.0)
@@ -273,7 +280,9 @@ def main(work, only=None, out="goblins", **how):
         for f in [pool.submit(figures, work, only=[k], out=out, **how) for k in who]:
             f.result()
     rows = [[Image.open(f) for f in (os.path.join(work, f"{out}_{kind}{k}.png") for k in who) if os.path.exists(f)] for kind, on in (("line", how.get("line", 1)), ("head", how.get("heads", 1))) if on]
-    sheet = Image.new("RGB", (max(sum(i.width for i in r) for r in rows), sum(r[0].height for r in rows)))
+    wide = max(r[0].width for r in rows) * min(len(who), 4)
+    rows = [r[k:k + wide // r[0].width] for r in rows for k in range(0, len(r), wide // r[0].width)]
+    sheet = Image.new("RGB", (wide, sum(r[0].height for r in rows)))
     y = 0
     for r in rows:
         for n, i in enumerate(r):

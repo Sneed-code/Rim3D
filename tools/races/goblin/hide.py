@@ -50,8 +50,16 @@ def creases(s):
     groove, roll = np.zeros(len(s.p), "f4"), np.zeros(len(s.p), "f4")
     warp, rough = 0.16 * noise(s.p, 0.009, 501, 2), 0.72 + 0.42 * noise(s.p, 0.014, 502, 2)
     side = 1 + 0.25 * np.sign(s.p[:, 0]) * noise(np.c_[s.p[:, 2], s.p[:, 1], 0 * s.x], 0.03, 503)
+    from scipy.spatial import cKDTree
+    from scipy.interpolate import PchipInterpolator
+    face = s.q[(s.on_head > 0.5) | (s.on_face > 0.3)][::3]
+    tree = cKDTree(face)
     for line, deep, wide in lines():
-        d = s.near(line)
+        # a bent line through its points, laid down on the skin: a straight one dives under a cheek and leaves pits where it comes up
+        a = np.array(line, float)
+        t = np.linspace(0, len(a) - 1, 3 * (len(a) - 1) + 1)
+        a = face[tree.query(PchipInterpolator(np.arange(len(a)), a)(t))[1]]
+        d = s.near([tuple(q) for q in a])
         if (d < 2).any():
             d = np.abs(d + warp * np.clip(d / 0.2, 0, 1) - 0.0)
             groove = np.maximum(groove, deep * bump(d, wide) * rough * side)
@@ -96,7 +104,7 @@ def drawn(s):
     vein = step(0.06, 0.0, vein) * np.clip(step(0.15, 0.5, s.arm) * (1 - s.palm) + 0.4 * step(0.4, 0.9, s.leg), 0, 1) * step(-0.3, 0.2, noise(s.p, 0.09, 75))
     ear = s.ears
     ribs = bump(np.sin((s.q[:, 2] * 0.9 - s.q[:, 1] * 0.5 + 0.5 * noise(s.p, 0.02, 76)) * 1.5), 0.25) * ear
-    h = -0.00095 * groove + 0.00042 * roll + 0.000085 * net * (1 - 0.6 * s.lips) * (1 - 0.6 * hand) - 0.00009 * step(0.3, 0, pore) * (1 - s.lips) + high + 0.0011 * vein
+    h = -0.00060 * groove + 0.00028 * roll + 0.000085 * net * (1 - 0.6 * s.lips) * (1 - 0.6 * hand) - 0.00009 * step(0.3, 0, pore) * (1 - s.lips) + high + 0.0011 * vein
     h += -0.00030 * step(0.18, 0, plate) * np.clip(0.25 + 0.6 * limb + 0.6 * s.knuckle + 0.4 * back, 0, 1) * (1 - s.on_head * 0.8) + 0.00022 * noise(s.p, 0.011, 77, 3) + 0.0003 * ribs
     # colour: olive that breaks up into darker and paler patches, freckles over the top, dark round the eyes and at every end
     cloud, spot = 0.5 + 0.5 * noise(s.p, 0.050, 21, 4, 0.6), 0.5 + 0.5 * noise(s.p, 0.009, 22, 3, 0.6)
@@ -104,12 +112,12 @@ def drawn(s):
     mottle = step(0.10, 0.20, cloud * 0.5 + spot * 0.35 - 0.34)
     freckle = step(0.60, 0.72, 0.5 + 0.5 * noise(s.p, 0.0048, 24, 2)) * np.clip(0.35 * s.on_head * step(-1, 3, s.q[:, 2]) + 0.5 * back + 0.35 * limb, 0, 1)
     ends = np.clip(step(1.15, 1.85, s.arm) * (1 - 0.6 * s.palm) + step(0.4, 1, s.toes) + ear * step(8, 16, np.abs(s.q[:, 0]) * 0.3 + s.q[:, 1] * 0.5 + s.q[:, 2] + 2), 0, 1)
-    dark = np.clip(0.30 * mottle + 0.34 * freckle + 0.55 * np.clip(socket, 0, 1) + 0.42 * ends * (0.7 + 0.3 * spot) + 0.55 * np.clip(groove, 0, 1) + 0.25 * step(0.3, 0.9, back * cloud) + 0.10 * np.clip(-net, 0, 1)
-                   + 0.30 * s.lips + 0.35 * wart * (own > 0.5), 0, 1)
+    dark = np.clip(0.30 * mottle + 0.34 * freckle + 0.55 * np.clip(socket, 0, 1) + 0.42 * ends * (0.7 + 0.3 * spot) + 0.30 * np.clip(groove, 0, 1) + 0.25 * step(0.3, 0.9, back * cloud) + 0.10 * np.clip(-net, 0, 1)
+                   + 0.30 * s.lips + 0.10 * wart * (own > 0.5), 0, 1)
     belly = step(0.2, 0.9, s.front) * (1 - s.on_head) * (1 - s.on_arm) * step(0.9, 0.3, s.leg)
     throat = s.on_face * step(-10.5, -13.5, s.q[:, 2])
     bone = bump(s.near([(0, -1.6, -0.6), (0, -2.4, -2.8)]), 0.6) + bump(s.near([(4.3, 1.8, -1.9), (5.9, 3.6, -1.3)]), 0.9) + 0.8 * bump(s.near([(0, -0.5, -9.9), (0.8, -0.4, -10.0)]), 1.1) + 0.7 * bump(s.near([(1.5, -0.6, 2.0), (4.2, 0.9, 2.2)]), 0.6)
-    pale = np.clip(0.40 * np.maximum(belly, 0.8 * throat) * (0.6 + 0.4 * cloud) + 0.30 * np.clip(bone, 0, 1) + 0.55 * hand + 0.20 * step(0.55, 0.9, 1 - cloud) + 0.22 * roll + 0.10 * np.clip(net, 0, 1) + 0.25 * wart * (own <= 0.5), 0, 1)
+    pale = np.clip(0.40 * np.maximum(belly, 0.8 * throat) * (0.6 + 0.4 * cloud) + 0.30 * np.clip(bone, 0, 1) + 0.55 * hand + 0.20 * step(0.55, 0.9, 1 - cloud) + 0.22 * roll + 0.10 * np.clip(net, 0, 1) + 0.30 * wart * (own <= 0.5), 0, 1)
     nose = bump(s.near([(0, -2.3, -3.1), (1.3, -1.0, -3.5)]), 1.2)
     blood = np.clip(0.62 * s.lips + 0.60 * ear * (0.35 + 0.65 * step(-0.2, 0.5, s.front)) + 0.50 * nose + 0.65 * s.knuckle + 0.28 * bump(s.near([(3.9, 1.2, -3.0), (5.2, 2.6, -3.0)]), 1.5) + 0.35 * np.clip(socket, 0, 1) + 0.30 * hand + 0.25 * limb * spot * 0.5 + 0.35 * wart, 0, 1)
     shade = 0.5 - 0.20 * np.clip(groove, 0, 1.2) + 0.05 * roll + 0.035 * net - 0.05 * step(0.3, 0, pore)
