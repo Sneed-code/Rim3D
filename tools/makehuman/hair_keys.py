@@ -1,8 +1,10 @@
 """Which hair styles grow_hair.py must grow again (grow_hair_cached.py; no Blender here, so the cloud tests run it).
 
 Each style (with its Hat and Under versions, grown together) is stamped in <out>/grow_keys.json with a key of exactly
-what it was grown from: the body's shape as grow_hair.py reads it (vertices, triangles, head, neck, arms, bones, eyes),
-grow_hair.py and mh_hair_import.py, the style's own settings, the hat, the still list, the seed and, for a MetaHuman
+what it was grown from: the part of the body it was grown on (grow_hair.PARTS: a short cut never asks for skin below the
+shoulders, and grow_hair.py stops a style that does and takes more of the body), the sizes measured on the body, for a
+style that moves the shapes it collides with, the functions of ours that ran for it (shape_store.Watch: a change to the
+braids leaves the bobs alone), the style's own settings, the hat, the still list, the seed and, for a MetaHuman
 groom, its strands file and the MetaHuman head files. A style grows again when its key changed or any of its files or
 grooms.json entries is missing; a style no longer listed is taken out (2026-12-22: one style or garment change made
 every PR test regrow all ~260 grooms, 116 min).
@@ -53,6 +55,26 @@ def geometry_key(verts, tris, head, neck, arms, bone_of, eyes):
     arms_txt = json.dumps({k: [round(float(v), 6) for v in np.ravel(p)] for k, p in sorted((arms or {}).items())})
     return sha(arr(verts), np.asarray(tris, dtype=np.int64).tobytes(), arr(head), arr(neck), arms_txt,
                json.dumps(list(bone_of) if bone_of is not None else None), eyes_txt)
+
+
+def part_key(part, shapes):
+    """One part of the body (grow_hair.Body.part) with what was measured on the whole of it. shapes: what the hair collides with."""
+    import numpy as np
+
+    def arr(x):
+        return np.round(np.asarray(x, dtype=np.float64), 6).astype(np.float32).tobytes()
+    sizes = [part.top, part.bottom, part.height, part.skull_r, part.shoulder_hair] + [part.heights[k] for k in sorted(part.heights)]
+    own = sha(geometry_key(part.verts, part.tris, part.head, part.neck, part.arms, None, part.eyes), arr(part.skull), arr(sizes))
+    return own, sha(own, *(json.dumps([s[0], s[1]]).encode() + arr(s[2]) + arr(s[3]) + arr([s[4]]) + arr(s[5]) for s in shapes))
+
+
+# Keys as they were before 2027-01-02 (one text per style, made from the whole body and these two files as they then were,
+# with either kind of line ending): hair with such a key is today's hair and stays.
+OLD_CODE = [[("grow_hair.py", "967d52324edca546ba1011c94aaaa9cf8082c3d953574d3116e2ffff38e2647d"), ("mh_hair_import.py", "f86ac9589449e240a7b8ff72f7f29c5c3131fa0987324b3bed6a9b305dfbd41e")], [("grow_hair.py", "909951684558139ea81a898c50ca0e792a32efac8b36cd6aa5cd0dfc06b59af0"), ("mh_hair_import.py", "7af113d164fcca7d45b8a560ddabc0ebd968ff22f2c045d57e0bc00835ca6244")]]
+
+
+def old_codes():
+    return [sha(*(f"{name}:{s}" for name, s in files)) for files in OLD_CODE]
 
 
 def jobs_of(name, style, hat, no_hats, still, undercoat):

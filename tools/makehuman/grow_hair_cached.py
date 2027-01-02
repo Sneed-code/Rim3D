@@ -12,6 +12,8 @@ import sys
 import tempfile
 import time
 
+import bpy
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
@@ -19,6 +21,7 @@ sys.path.insert(0, os.path.join(REPO, "tools"))
 import grow_hair  # noqa: E402
 import hair_keys  # noqa: E402
 import hair_own  # noqa: E402
+import shape_store  # noqa: E402
 
 
 def log(*a):
@@ -71,49 +74,72 @@ def main():
 
     t0 = time.time()
     verts, tris, head, neck, keys, arms, bone_of = grow_hair.load_body(body_path, joints)
-    geometry = hair_keys.geometry_key(verts, tris, head, neck, arms, bone_of, grow_hair.LAST_EYES)
-    # Every module of ours grow_hair.py loaded (mh_hair_import.py, and any it imports later, such as a hair check).
+    body = grow_hair.Body(verts, tris, head, neck, arms, bone_of)
+    body.eyes = grow_hair.LAST_EYES
+    shapes = grow_hair.collision_shapes(body)
+    whole = hair_keys.geometry_key(verts, tris, head, neck, arms, bone_of, body.eyes)
+    parts = {part: hair_keys.part_key(body.part(part), shapes) for part in grow_hair.PARTS}
+    # For hair whose own record is missing: every module of ours that grow_hair.py loaded, whole.
     ours = sorted({os.path.abspath(m.__file__) for m in list(sys.modules.values())
                    if getattr(m, "__file__", None) and os.path.dirname(os.path.abspath(m.__file__)) == HERE}
-                  - {os.path.abspath(__file__), os.path.join(HERE, "hair_keys.py"), os.path.join(HERE, "hair_own.py")})
-    code = hair_keys.sha(*(os.path.basename(f) + ":" + hair_keys.file_sha(f) for f in ours))
-    log("grown by", ", ".join(os.path.basename(f) for f in ours))
+                  - {os.path.abspath(__file__), os.path.join(HERE, "hair_keys.py"), os.path.join(HERE, "hair_own.py"), os.path.join(HERE, "shape_store.py")})
+    all_code = hair_keys.sha(*(os.path.basename(f) + ":" + hair_keys.file_sha(f) for f in ours))
     mh_shared = {}
     if os.path.isdir(mh_dir):
         for f in sorted(os.listdir(mh_dir)):
             p = os.path.join(mh_dir, f)
             if os.path.isfile(p) and not f.endswith(".strands"):
                 mh_shared[f] = hair_keys.file_sha(p)
-    keys_now, jobs = {}, {}
-    for name in wanted:
-        st = styles[name]
-        mh_files = {}
-        if name in own:
-            mh_files = {f: hair_keys.file_sha(os.path.join(own_dir, f)) for f in (name + ".strands.xz", "head_%s.json.xz" % st["head"])}
-        elif st.get("metahuman"):
-            mh_files = dict(mh_shared)
-            mh_files[st["metahuman"] + ".strands"] = hair_keys.file_sha(os.path.join(mh_dir, st["metahuman"] + ".strands"))
-        keys_now[name] = hair_keys.style_key(name, st, geometry, code, hat, False, still, seed, count_scale, mh_files)
-        jobs[name] = hair_keys.jobs_of(name, st, hat, False, still, grow_hair.undercoat_style)
-
     keys_path = os.path.join(out, hair_keys.KEYS_FILE)
     manifest_path = os.path.join(out, "grooms.json")
     keys_old = hair_keys.load_json(keys_path, {})
+    mh_files, jobs = {}, {}
+    for name in wanted:
+        st, mh_files[name] = styles[name], {}
+        if name in own:
+            mh_files[name] = {f: hair_keys.file_sha(os.path.join(own_dir, f)) for f in (name + ".strands.xz", "head_%s.json.xz" % st["head"])}
+            mh_files[name]["hair_own.py"] = hair_keys.file_sha(hair_own.__file__)
+        elif st.get("metahuman"):
+            mh_files[name] = dict(mh_shared)
+            mh_files[name][st["metahuman"] + ".strands"] = hair_keys.file_sha(os.path.join(mh_dir, st["metahuman"] + ".strands"))
+        jobs[name] = hair_keys.jobs_of(name, st, hat, False, still, grow_hair.undercoat_style)
+
+    def key_of(name, geometry, code, files=None):
+        return hair_keys.style_key(name, styles[name], geometry, code, hat, False, still, seed, count_scale, mh_files[name] if files is None else files)
+
+    def key_now(name, part, ran):
+        """What the style's key is today, grown on this part of the body by these functions (None: no record, everything counts)."""
+        code = all_code if ran is None else json.dumps(shape_store.code_keys(ran, {}), sort_keys=True)
+        return key_of(name, parts[part][0 if name in still else 1], bpy.app.version_string + " " + code)
+
+    def entry_of(name, part, ran):
+        return {"key": key_now(name, part, ran), "part": part, "ran": ran}
+
+    if any(isinstance(k, str) for k in keys_old.values()):
+        kept = 0
+        for name in [n for n in keys_old if isinstance(keys_old[n], str)]:
+            files = {f: s for f, s in mh_files.get(name, {}).items() if f != "hair_own.py"}
+            same = name in styles and keys_old[name] in [key_of(name, whole, code, files) for code in hair_keys.old_codes()]
+            keys_old[name] = entry_of(name, "whole", None) if same else {}
+            kept += same
+        log(f"{kept} styles are as today's scripts make them: kept, keys written the new way")
     if not keys_old:
         newer = [body_path] + ([os.path.join(mh_dir, f) for f in os.listdir(mh_dir)] if os.path.isdir(mh_dir) else [])
         stamps = os.path.join(REPO, "game", "Saved", "ArtSteps", "stamps.json")
         if hair_keys.may_adopt(out, stamps, hair_keys.legacy_fingerprint(git_blobs), newer):
-            keys_old = dict(keys_now)
+            keys_old = {name: entry_of(name, "whole", None) for name in wanted}
             log("the grooms here were grown from today's inputs (last hair-grow): kept, keys written")
+    keys_now = {n: key_now(n, keys_old[n]["part"], keys_old[n]["ran"]) if keys_old.get(n) else "new" for n in wanted}
     manifest_styles = hair_keys.load_json(manifest_path, {}).get("styles", {})
-    grow = hair_keys.stale(wanted, keys_now, keys_old, out, manifest_styles, jobs)
+    grow = hair_keys.stale(wanted, keys_now, {n: e.get("key") for n, e in keys_old.items()}, out, manifest_styles, jobs)
     keep = [n for n in wanted if n not in grow]
     log(f"{len(grow)} of {len(wanted)} styles to grow ({round(time.time() - t0, 1)} s to check):", ",".join(grow) or "none")
 
     more = ["--count-scale", str(count_scale)] + (["--joints", joints] if joints else [])
     sys.argv = [sys.argv[0], "--", body_path, out, "--skip", ",".join(keep), "--config", a.config,
                 "--metahuman", a.metahuman] + more
-    grow_hair.main()
+    watch = shape_store.Watch()
+    grown_on = grow_hair.main(watch)
     mine = [n for n in grow if n in own]
     if mine:
         with tempfile.TemporaryDirectory() as made:
@@ -126,12 +152,14 @@ def main():
                     json.dump({"styles": entries}, f)
                 sys.argv = [sys.argv[0], "--", body_path, out, "--styles", ",".join(entries), "--config", a.config, "--metahuman", listed,
                             "--metahuman-dir", os.path.join(made, sex)] + more
-                grow_hair.main()
+                grown_on.update(grow_hair.main(watch))
     gone = hair_keys.prune(out, manifest_path, {j for n in wanted for j in jobs[n]})
     if gone:
         log("taken out (no longer listed):", ",".join(gone))
+    for name in grow:
+        keys_old[name] = entry_of(name, grown_on[name], watch.of("parts", name))
     with open(keys_path, "w") as f:
-        json.dump({n: keys_now[n] for n in wanted}, f, indent=1, sort_keys=True)
+        json.dump({n: keys_old[n] for n in wanted}, f, indent=1, sort_keys=True)
     log("done", out)
 
 

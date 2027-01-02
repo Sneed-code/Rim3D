@@ -207,6 +207,7 @@ def face_zone(body):
     if getattr(body, "eyes", None) is None:
         return None
     centre, top = body.eyes
+    body.need(body.skull[2] - 0.15)
     sign = face_side(body.verts, body.skull)
     return sign, float(centre[0]), float(top) + 0.008, float(body.heights["chin"])
 

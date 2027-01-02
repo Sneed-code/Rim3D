@@ -138,6 +138,9 @@ Three slow Blender steps now skip work whose inputs haven't changed, even when u
   clothes don't read (a skin texture, the MetaHuman-layout bases) no longer refits every garment. `--all` fits every
   base again.
 
+Inside a base, creator-bodies, garments-fit and stumps-fit build only the body shapes a change touches, and hair-life loosens
+only the styles it touches (2027-01-02, [shape-store.md](shape-store.md)).
+
 All three set `cacheWhole` and are written only after a step finishes. A missing output file means the work is done again.
 
 **hair-grow's two bases run side by side** (`"runsSideBySide": true`). This happens only when free RAM covers both

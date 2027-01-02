@@ -10,6 +10,8 @@ import os
 
 import numpy as np
 
+import mh_work
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The sliders at their ends: what the game's sliders set the morphs to (ColonySim/BodyBuild.h).
 BODIES = {
@@ -248,6 +250,23 @@ def split(morphs, keys):
     return {k: w / total for k, w in on.items()}
 
 
+def uses(fit, tag, names):
+    """All that lift() and mh_cover_gaps.shown() read of one mesh in `fit`, for mh_work.key."""
+    d = fit.d
+    return [d[tag + "/base"], d[tag + "/tris"], d[tag + "/bones"], d[tag + "/weights"],
+            [[n, d[tag + "/key/" + n]] for n in names if tag + "/key/" + n in d]]
+
+
+def uses_all(fit):
+    """... and of the body, its bones and its poses, and the names of the shapes that count."""
+    names = list(dict.fromkeys([n for m in BODIES.values() for n in m] + [n for on in fit.meta["poses"].values() for n in on]))
+    poses = [[p, fit.d["pose/" + p], on] for p, on in fit.meta["poses"].items()]
+    return names, [uses(fit, "body", names), fit.d["heads"], fit.meta["bones"], fit.meta["parents"], poses, fit.builds]
+
+
+SUM_FILES = ("mh_build_poses.py",)      # the Python a lift is worked out by
+
+
 def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
     """Lifts the garments' build keys in `fit` (in place) until the cloth clears the drawn skin in every pose. `only`: these of the
     BODIES; `sweeps` 0: only what still comes through (the finer level, whose garments were lifted already)."""
@@ -288,20 +307,45 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
         face = tris[r[:, 1].astype(int)]
         return r[:, 0].astype(int), face, barycentric(p[face], r[:, 2:5]), r[:, 5] + LEAST
     bodies = {b: m for b, m in BODIES.items() if split(m, keys) and (only is None or b in only)}
+    # What was worked out before from exactly the same body, garment and trousers under it (mh_work.py).
+    names, shared = uses_all(fit)
+    names = list(dict.fromkeys(names + list(keys)))
+    shared = [shared, list(keys), list(only) if only is not None else None, sweeps]
+    own = {g: [uses(fit, "g/" + g, names),
+               (((bits >> fit.meta["cover"][g]) & 1) | crotch_hidden(g, bits) if g in fit.meta["cover"] else crotch_hidden(g, bits)).astype(bool)]
+           for g in fit.meta["garments"] if g in fit.meta["cover"] or g in fit.meta.get("bare", ())}
+    legs_first = [own[g] for g in own if legwear(fit, g)]
+    legs_key = mh_work.key(SUM_FILES, shared, legs_first)
+    shared_key = mh_work.key(SUM_FILES, shared)
+    sums = {g: mh_work.key(SUM_FILES, shared_key if legwear(fit, g) else legs_key, legwear(fit, g), v) for g, v in own.items()}
+    kind = "lifts" if sweeps else "lifts_fine"
+    kept = {}
+    for g in own:
+        with mh_work.Box(kind, g) as box:
+            kept[g] = box.find(sums[g])
+    del own, legs_first
     # Only spots some garment lies over with the skin still drawn.
     lying = {}
     for g in fit.meta["garments"]:
+        if kept.get(g) is not None:
+            if "worst" in kept[g]:
+                lying[g] = ()
+            continue
         if g in fit.meta["cover"]:       # (hair and the like: nothing is meant to be hidden under it)
             hidden = ((bits >> fit.meta["cover"][g]) & 1) | crotch_hidden(g, bits)
             lying[g] = under(fit, g, skin, dirs, np.tile(hidden == 0, 2))
         elif g in fit.meta.get("bare", ()):     # cloth that hides no skin ("cover": false) has all of it to clear
             lying[g] = under(fit, g, skin, dirs, np.tile(crotch_hidden(g, bits) == 0, 2))
+    for g in [g for g, v in lying.items() if v is None]:
+        with mh_work.Box(kind, g) as box:       # (lies over no drawn skin: nothing to lift)
+            box.put(sums[g], {"none": np.zeros(1)})
     lying = {g: v for g, v in lying.items() if v is not None}
     wanted = np.zeros(len(skin), dtype=bool)
     for v in lying.values():
-        wanted[v[0]] = True
+        if v:
+            wanted[v[0]] = True
     moved = {}
-    for b, m in bodies.items():
+    for b, m in bodies.items() if wanted.any() else ():
         for pose in fit.meta["poses"]:
             p = fit.posed("body", m, pose)
             q, n = spots(p)
@@ -318,8 +362,19 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
         return poses_of[legs, b, pose]
 
     for g in sorted(lying, key=lambda x: not legwear(fit, x)):      # legwear first: coats are worn over it
-        at, tri, bary, want = lying[g]
         tag = "g/" + g
+        if not lying[g]:
+            lifted = {k: kept[g][k] for k in keys}
+            for k in keys:
+                start = fit.d.get(tag + "/key/" + k)
+                fit.d[tag + "/key/" + k] = ((0 if start is None else start) + lifted[k]).astype(np.float32)
+            done[g] = lifted
+            if legwear(fit, g):
+                trousers[g] = lifted
+            log("garment", g, "lifted for the poses of the big builds as the last time, at most %.1f mm, still short %.1f mm" % (
+                max(float(np.linalg.norm(v, axis=1).max()) for v in lifted.values()) * 1000, float(kept[g]["worst"][0]) * 1000))
+            continue
+        at, tri, bary, want = lying[g]
         cloth_tris = fit.d[tag + "/tris"].astype(np.int64)
         frames = {}
         for key in joints:
@@ -397,6 +452,8 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
         done[g] = lifted
         if legwear(fit, g):
             trousers[g] = lifted
+        with mh_work.Box(kind, g) as box:
+            box.put(sums[g], {**lifted, "worst": np.array([worst])})
         size = max(float(np.linalg.norm(v, axis=1).max()) for v in lifted.values())
         log("garment", g, "lifted for the poses of the big builds, at most %.1f mm, still short %.1f mm" % (size * 1000, worst * 1000))
     return done

@@ -12,6 +12,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import shape_store  # noqa: E402
+
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 BLENDER = os.environ.get("BLENDER") or (sorted(__import__("glob").glob(r"C:\Program Files\Blender Foundation\Blender 5.*\blender.exe")) or [r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"])[-1]
 
@@ -67,8 +70,9 @@ def worker_count(jobs, cores=None, free_gb=None, per_job_gb=3.0, reserve_gb=4.0)
     return max(1, min(jobs, n))
 
 
-def run_many(items):
+def run_many(items, run=None):
     """items: [(cfg, work, label)]. Runs them side by side (worker_count) and fails if any failed."""
+    run = run or globals()["run"]
     n = worker_count(len(items))
     if n <= 1:
         for it in items:
@@ -86,7 +90,10 @@ def run(cfg, work, label):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=1)
     started = time.time()
-    result = subprocess.run([BLENDER, "-b", "-noaudio", "--python", os.path.join(HERE, "mh_export.py"), "--", path],
+    script = [os.path.join(HERE, "mh_export.py"), "--", path]
+    if cfg.get("dump_vertices"):     # one shape: with a record of what it was made from (shape_store.py)
+        script = [os.path.join(HERE, "fit_trace.py"), "--", path, script[0], os.path.join(work, label + ".read.json")]
+    result = subprocess.run([BLENDER, "-b", "-noaudio", "--python"] + script,
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = [l for l in result.stdout.splitlines() if l.startswith("[mh_export]") and ("morph" in l or "done" in l or "vertices" in l)]
     print(f"  {label}: exit {result.returncode}, {time.time() - started:.0f} s", *(["\n    " + l for l in lines]))
@@ -169,13 +176,15 @@ def main():
         work = reuse or tempfile.mkdtemp(prefix="mh_creator_" + base["name"] + "_")
         cfg = copy.deepcopy(base["config"])
         cfg["out"] = f"game/Saved/MakeHuman/{base['name']}/{base['name']}.fbx"
+        # Each shape's points are kept (shape_store.py): only the shapes a change touches are built again.
+        store = shape_store.Store("bodies", base["name"], BLENDER)
         # Grown pubic hair: one layout, chosen on the base, so every variant has the same hairs (a first pass makes it).
         if cfg.get("pubic_grow"):
             cfg["pubic_layout"] = os.path.join(work, "pubic_layout.json")
             first = dict(cfg, dump_vertices=os.path.join(work, "_layout.npz"), skin_normal=False)
             first["out"] = os.path.join(work, "_layout", "_layout.fbx")
             if not (reuse and os.path.exists(cfg["pubic_layout"])):
-                run(first, work, "_layout")
+                shape_store.build(store, [(first, work, "_layout")], run, run_many, extra=cfg["pubic_layout"])
         morphs = {}
         sided = {}
         todo = []
@@ -193,7 +202,7 @@ def main():
             if not (reuse and os.path.exists(variant["dump_vertices"])):
                 (linear if change.get("linear") else todo).append((variant, work, name))
             morphs[name] = variant["dump_vertices"]
-        run_many(todo)
+        shape_store.build(store, todo, run, run_many)
         # A corrective morph ({"corrective": [morph, ...], ...its change}) is built with all those morphs' changes at once
         # and keeps only what that build differs by from their sum, so worn together at full they give that build (sneed
         # 2026-12-03: the innie at the largest genital size pushed the inner lips back out, as the size morph pushes all
@@ -204,7 +213,8 @@ def main():
             plain = dict(cfg, dump_vertices=plain_npz, skin_normal=False)
             plain.pop("morphs", None)
             plain["out"] = os.path.join(work, "_base", "_base.fbx")
-            run(plain, work, "_base")
+            shape_store.build(store, [(plain, work, "_base")], run, run_many)
+        print(" ", store.said(), flush=True)
         if linear:
             make_linear(base, linear, morphs, plain_npz)
         for name, parts in correctives.items():
@@ -253,6 +263,7 @@ def main():
             import mh_headtopo
             cfg["mh_head_topology"] = mh_headtopo.ensure(base["mhHeadTopology"])
         run(cfg, work, base["name"])
+        store.tidy()
         # The 4K skin beside it, for the creator's switch (skin_4k.py).
         folder = os.path.join(REPO, "game", "Saved", "MakeHuman", base["name"])
         subprocess.run([sys.executable, os.path.join(HERE, "skin_4k.py"), folder], check=False)

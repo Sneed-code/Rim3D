@@ -19,6 +19,7 @@
 # the head, shoulders and back instead of passing through). Then strands are pulled into clumps towards their tips,
 # waved, given a little frizz, cut to length (a soft U at the back), and checked against the body once more.
 import argparse
+import copy
 import json
 import math
 import os
@@ -257,6 +258,35 @@ def head_axes(body, keys):
     return axes, points, norms, left
 
 
+class TooLow(Exception):
+    """A style asked for skin further down than the part of the body it was growing on."""
+
+
+class UpperSkin:
+    """The skin of a part of the body (Body.above), which only answers what the whole body would answer the same."""
+
+    def __init__(self, tree, floor):
+        self.tree, self.floor = tree, floor
+
+    def find_nearest(self, p, reach=None):
+        found = self.tree.find_nearest(p) if reach is None else self.tree.find_nearest(p, reach)
+        if p[2] - (found[3] if found[0] is not None else float("inf") if reach is None else reach) < self.floor:
+            raise TooLow()
+        return found
+
+    def ray_cast(self, start, way, far):
+        found = self.tree.ray_cast(start, way, far)
+        end = found[0] if found[0] is not None else Vector(start) + Vector(way).normalized() * far
+        if min(start[2], end[2]) < self.floor:
+            raise TooLow()
+        return found
+
+
+# The parts of the body a style is grown on, the smallest first: only the skin from there up, so that a change further down
+# grows nothing again (hair_keys.py). A style that reaches lower takes the next one.
+PARTS = ("head", "waist", "hips", "whole")
+
+
 class Body:
     def __init__(self, verts, tris, head, neck, arms=None, bone_of=None):
         self.verts, self.tris, self.head, self.neck = verts, tris, head, neck
@@ -282,6 +312,29 @@ class Body:
         self.shoulder_hair = 0.11 * self.height / 1.67  # long hair keeps within this of the middle below the neck
         log("skull centre", np.round(self.skull, 3), "radius", round(self.skull_r, 3), "head bone", np.round(head, 3))
 
+    floor = -math.inf      # nothing below this is here (above())
+
+    def part(self, name):
+        """This body from the shoulders ("head"), the waist or the hips up, everything measured on it kept as it is."""
+        low = {"head": self.neck[2] - 0.20, "waist": self.heights["waist"] - 0.12, "hips": self.bottom + 0.5 * self.height - 0.12,
+               "whole": -math.inf}[name]
+        out = copy.copy(self)
+        out.__dict__.pop("_kd", None)
+        if name != "whole":
+            tris = self.tris[(self.verts[self.tris][:, :, 2] >= low).any(axis=1)]
+            ids, where = np.unique(tris, return_inverse=True)
+            out.verts, out.tris, out.floor = self.verts[ids], where.reshape(-1, 3), low
+            out.bone_of = [self.bone_of[i] for i in ids] if self.bone_of else None
+            out.crown_ids = None      # (measured already)
+            out.bvh = UpperSkin(BVHTree.FromPolygons([tuple(v) for v in out.verts], [tuple(t) for t in out.tris]), low)
+        out.nearest_skin(self.skull[None] + np.array([[0.0, 0.0, self.skull_r]]))      # (makes its search tree now, for every style alike)
+        return out
+
+    def need(self, z):
+        """A style is about to look at all the skin from this height up."""
+        if z < self.floor:
+            raise TooLow()
+
     def nearest_skin(self, points):
         """The closest skin point and the skin's normal there for each of points (m, 3): the nearest vertex and its
         normal, then the closest point on the surface round it (fast enough for a groom's millions of points)."""
@@ -297,6 +350,8 @@ class Body:
         for i, p in enumerate(pts):
             idx[i] = find(p)[1]
         nrm = self._normals[idx]
+        if self.floor > -math.inf and len(pts) and (pts[:, 2] - np.linalg.norm(pts - self.verts[idx], axis=1)).min() < self.floor:
+            raise TooLow()
         # On the plane through that vertex: close enough on a body meshed about a centimetre apart.
         d = np.einsum("ij,ij->i", pts - self.verts[idx], nrm)
         return pts - nrm * d[:, None], nrm
@@ -711,6 +766,7 @@ def scalp_frame(body, p):
 
 def scatter_roots(body, count, rng):
     """Roots spread evenly over the scalp: points on the triangles inside the hairline, with their normals."""
+    body.need(min(body.skull[2] - 1.35 * body.skull_r, body.head[2] - 0.01))
     v = body.verts
     t = body.tris
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
@@ -1101,6 +1157,7 @@ def grow(body, style, rng, count_scale):
 def back_profile(body, reach=0.13):
     """How far back the body's back stands (its largest y, MakeHuman faces -y) at each height below the neck, for the
     hair that hangs behind it: (heights rising, back y at each)."""
+    body.need(body.heights["waist"] - 0.07)
     v = body.verts
     near = np.abs(v[:, 0] - body.neck[0]) < reach
     zs = np.arange(body.heights["waist"] - 0.05, body.neck[2] + 0.02, 0.02)
@@ -1422,6 +1479,7 @@ def preview(body_obj_verts, tris, hair_obj, origin, path, head, colour=(0.09, 0.
 
 def metahuman_fit(body, mh_dir):
     """The MetaHuman head (the one its grooms were made on) lined up with this body's head (mh_hair_import.fit_head)."""
+    body.need(body.skull[2] - 0.16)
     mh_points, _, mh_head = mh_hair_import.load_head(os.path.join(mh_dir, "mesh_head.json"))
     fit = mh_hair_import.fit_head(mh_points, mh_head, body.verts, body.head,
                                   lambda p: body.nearest_skin(p)[0], log=log)
@@ -1442,7 +1500,87 @@ def press_under_hat(body, pts, hat):
     return flat.reshape(pts.shape)
 
 
-def main():
+def clear_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+
+
+def first_part(style):
+    """Where to begin in PARTS: what the style itself says of its length."""
+    return PARTS.index("waist") if "to" in style and style["to"] in ("waist", "mid_back", "shoulder") else 0
+
+
+def grow_all(body, name, style, hat, still, shapes, head, seed, count_scale, mh_dir, out, look):
+    """One style with its version under a hat and its undercoat, grown on `body` and written to `out`: their grooms.json entries.
+    Everything they are made from comes in here (hair_keys.style_key). look: the whole skin, for a picture of each."""
+    jobs = [(name, style)]
+    if hat and not style.get("no_hat"):
+        jobs.append((name + "Hat", dict(style, _hat=hat)))  # the same style worn under a hat
+    if style.get("metahuman"):
+        # An imported style's undercoat is made from its own strands (mh_hair_import.undercoat); the short cuts that
+        # keep still show their scalp on purpose (fades, buzz cuts).
+        under = None if name in still or style.get("no_under") else dict(style, _mh_under=True)
+    else:
+        under = undercoat_style(style)
+    if under:
+        jobs.append((name + "Under", under))
+    mh_fit = metahuman_fit(body, mh_dir) if style.get("metahuman") else None
+    imported, entries = None, {}
+    for name, style in jobs:
+        rng = np.random.default_rng([seed, sum(map(ord, name.removesuffix("Hat").removesuffix("Under"))), 1 if name.endswith("Under") else 0])
+        if style.get("_mh_under"):
+            src_pts, src_end, _, seg_len, _ = imported
+            pts, end_idx, roots = mh_hair_import.undercoat(src_pts, src_end.copy(), seg_len, body, body.nearest_skin, rng,
+                                                           share=UNDER_SHARE, length=UNDER_LENGTH, low=UNDER_CLEARANCE)
+            style = dict(style, width_root=0.00012, width_tip=0.00008)   # a little thicker than the hair over it
+        elif style.get("metahuman"):
+            pts, end_idx, roots, seg_len, width_scale = mh_hair_import.import_style(
+                body, style, mh_dir, mh_fit, rng, body.nearest_skin, body.nearest_skin, log=log)
+            if not style.get("_hat"):
+                imported = (pts.copy(), end_idx.copy(), roots, seg_len, width_scale)
+            style = dict(style, width_root=style["width_root"] * width_scale, width_tip=style["width_tip"] * width_scale)
+            if style.get("_hat"):
+                pts = press_under_hat(body, pts, style["_hat"])
+        else:
+            pts, end_idx, roots, seg_len = grow_style(body, style, rng, count_scale)
+        base = name.removesuffix("Hat").removesuffix("Under")
+        simulated = not name.endswith("Under") and base not in still
+        if simulated:  # a still groom never moves, so it never meets the shapes: it stays where it was grown
+            pts, moved = clear_of_shapes(pts, end_idx, shapes)
+            log(name, "points moved clear of the body's collision shapes:", moved)
+        guides = choose_guides(body, pts, end_idx, roots, rng) if simulated else None
+        obj, npts = make_curves(name, pts, end_idx, head, style, guides)
+        export_abc(obj, os.path.join(out, name + ".abc"))
+        lengths = (end_idx * seg_len)
+        entries[name] = {"file": name + ".abc", "strands": int(len(pts)), "points": int(npts),
+                         "guides": int(len(guides)) if guides is not None else 0,
+                         "longest_cm": round(float(lengths.max()) * 100, 1),
+                         "lowest_tip_cm_below_head": round(float((head[2] - pts[np.arange(len(pts)), end_idx][:, 2]).max()) * 100, 1)}
+        log(name, entries[name])
+        if look:
+            cap = None
+            if style.get("_hat"):
+                cap = (body.skull - head, body.skull_r + style["_hat"]["gap"] + 0.006, style["_hat"]["brim"])
+            preview(*look, obj, head, os.path.join(out, name + "_preview.png"), head, cap=cap)
+        bpy.data.objects.remove(obj)
+    return entries
+
+
+class Unwatched:
+    """In place of shape_store.Watch: nobody asks which functions ran."""
+
+    def __call__(self, part):
+        return self
+
+    def __enter__(self):
+        pass
+
+    def __exit__(self, *_):
+        pass
+
+
+def main(watch=None):
+    """Returns the part of the body each style was grown on (PARTS). watch: notes which functions each style used (shape_store.Watch)."""
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument("body")
@@ -1510,64 +1648,22 @@ def main():
                 "styles": {}}
     log("collision shapes:", len(manifest["collision"]), [(c["part"], c["radius_cm"]) for c in manifest["collision"]])
     hat = json.load(open(a.config)).get("hat")
-    jobs = []
+    watch = watch or Unwatched()
+    with watch("parts"):
+        parts = {part: body.part(part) for part in PARTS} if wanted else {}
+    grown_on = {}
     for name in wanted:
-        jobs.append((name, styles[name]))
-        if hat and not a.no_hats and not styles[name].get("no_hat"):
-            jobs.append((name + "Hat", dict(styles[name], _hat=hat)))  # the same style worn under a hat
-        if styles[name].get("metahuman"):
-            # An imported style's undercoat is made from its own strands (mh_hair_import.undercoat); the short cuts that
-            # keep still show their scalp on purpose (fades, buzz cuts).
-            under = None if name in still or styles[name].get("no_under") else dict(styles[name], _mh_under=True)
-        else:
-            under = undercoat_style(styles[name])
-        if under:
-            jobs.append((name + "Under", under))
-    mh_fit = None
-    mh_imported = {}
-    for name, style in jobs:
-        rng = np.random.default_rng([a.seed, sum(map(ord, name.removesuffix("Hat").removesuffix("Under"))), 1 if name.endswith("Under") else 0])
-        if style.get("_mh_under"):
-            base_name = name.removesuffix("Under")
-            if base_name not in mh_imported:
-                continue
-            src_pts, src_end, _, seg_len, _ = mh_imported[base_name]
-            pts, end_idx, roots = mh_hair_import.undercoat(src_pts, src_end.copy(), seg_len, body, body.nearest_skin, rng,
-                                                           share=UNDER_SHARE, length=UNDER_LENGTH, low=UNDER_CLEARANCE)
-            style = dict(style, width_root=0.00012, width_tip=0.00008)   # a little thicker than the hair over it
-        elif style.get("metahuman"):
-            if mh_fit is None:
-                mh_fit = metahuman_fit(body, mh_dir)
-            pts, end_idx, roots, seg_len, width_scale = mh_hair_import.import_style(
-                body, style, mh_dir, mh_fit, rng, body.nearest_skin, body.nearest_skin, log=log)
-            if not style.get("_hat"):
-                mh_imported[name] = (pts.copy(), end_idx.copy(), roots, seg_len, width_scale)
-            style = dict(style, width_root=style["width_root"] * width_scale, width_tip=style["width_tip"] * width_scale)
-            if style.get("_hat"):
-                pts = press_under_hat(body, pts, style["_hat"])
-        else:
-            pts, end_idx, roots, seg_len = grow_style(body, style, rng, a.count_scale)
-        base = name.removesuffix("Hat").removesuffix("Under")
-        simulated = not name.endswith("Under") and base not in still
-        if simulated:  # a still groom never moves, so it never meets the shapes: it stays where it was grown
-            pts, moved = clear_of_shapes(pts, end_idx, shapes)
-            log(name, "points moved clear of the body's collision shapes:", moved)
-        guides = choose_guides(body, pts, end_idx, roots, rng) if simulated else None
-        obj, npts = make_curves(name, pts, end_idx, head, style, guides)
-        path = os.path.join(a.out, name + ".abc")
-        export_abc(obj, path)
-        lengths = (end_idx * seg_len)
-        manifest["styles"][name] = {"file": name + ".abc", "strands": int(len(pts)), "points": int(npts),
-                                    "guides": int(len(guides)) if guides is not None else 0,
-                                    "longest_cm": round(float(lengths.max()) * 100, 1),
-                                    "lowest_tip_cm_below_head": round(float((head[2] - pts[np.arange(len(pts)), end_idx][:, 2]).max()) * 100, 1)}
-        log(name, manifest["styles"][name])
-        if a.preview:
-            cap = None
-            if style.get("_hat"):
-                cap = (body.skull - head, body.skull_r + style["_hat"]["gap"] + 0.006, style["_hat"]["brim"])
-            preview(verts, tris, obj, head, os.path.join(a.out, name + "_preview.png"), head, cap=cap)
-        bpy.data.objects.remove(obj)
+        style = styles[name]
+        with watch(name):
+            for part in PARTS[first_part(style):]:
+                try:
+                    made = grow_all(parts[part], name, style, None if a.no_hats else hat, still, shapes, head, a.seed, a.count_scale, mh_dir, a.out,
+                                    (verts, tris) if a.preview else None)
+                    break
+                except TooLow:
+                    clear_scene()
+        manifest["styles"].update(made)
+        grown_on[name] = part
     # Only some styles grown (--styles): the other styles already in the folder keep their entries.
     old_manifest = os.path.join(a.out, "grooms.json")
     if (a.styles or skip) and os.path.exists(old_manifest):
@@ -1579,6 +1675,7 @@ def main():
     with open(os.path.join(a.out, "grooms.json"), "w") as f:
         json.dump(manifest, f, indent=1)
     log("done", a.out)
+    return grown_on
 
 
 if __name__ == "__main__":

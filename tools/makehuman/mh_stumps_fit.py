@@ -18,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import mh_kin  # noqa: E402
-from mh_creator import merge  # noqa: E402
+import shape_store  # noqa: E402
+from mh_creator import BLENDER, merge  # noqa: E402
 from mh_garments import BODY_ONLY, SKIP_PREFIXES, fit_settings, keep_or_fit, read_by, run, run_many  # noqa: E402
 
 STUMPS_BLENDER = os.path.join(HERE, "mh_stumps_blender.py")
@@ -65,11 +66,14 @@ def main():
                 plain = dict(cfg, dump_vertices=os.path.join(work, "_plain.npz"), out=os.path.join(work, "_plain", "_plain.fbx"),
                              garments_out=os.path.join(work, "_plain", "Garments"))
                 runs.append((plain, work, "_plain"))
-            run_many([it + (STUMPS_BLENDER, garments_dir) for it in runs])
+            store = shape_store.Store("stumps", name, BLENDER)     # only the shapes a change touches are built again
+            shape_store.build(store, [it + (STUMPS_BLENDER, garments_dir) for it in runs], run, run_many)
+            print(" ", store.said(), flush=True)
             if cfg.get("kin_files"):
                 morphs = mh_kin.add_worn(os.path.join(work, "_plain.npz"), morphs, name, os.path.join(work, "_kin"))
             cfg["morphs"] = morphs
             run(cfg, work, name, STUMPS_BLENDER, garments_dir)
+            store.tidy()
             print("stump ends of", name, "in", cfg["garments_out"], flush=True)
             return read_by(work, [label for _, _, label in todo] + [name])
 

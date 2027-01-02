@@ -23,6 +23,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import fit_keys  # noqa: E402
 import mh_kin  # noqa: E402
+import shape_store  # noqa: E402
 from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
@@ -91,8 +92,9 @@ def run(cfg, work, label, script=None, skip=None):
         raise SystemExit(f"{label} failed")
 
 
-def run_many(items):
+def run_many(items, run=None):
     """items: [(cfg, work, label[, script, skip])]. Runs them side by side (worker_count) and fails if any failed."""
+    run = run or globals()["run"]
     n = worker_count(len(items))
     print(f"  {len(items)} Blender runs, {n} at once", flush=True)
     if n <= 1:
@@ -210,11 +212,14 @@ def main():
                 plain = dict(cfg, dump_vertices=os.path.join(work, "_plain.npz"), out=os.path.join(work, "_plain", "_plain.fbx"),
                              garments_out=os.path.join(work, "_plain", "Garments"))
                 runs.append((plain, work, "_plain"))
-            run_many([it + (None, cfg["garments_out"]) for it in runs])
+            store = shape_store.Store("garments", name, BLENDER)     # only the shapes a change touches are built again
+            shape_store.build(store, [it + (None, cfg["garments_out"]) for it in runs], run, run_many)
+            print(" ", store.said(), flush=True)
             if cfg.get("kin_files"):      # the animal kin's heads and chests (docs/design/kin.md)
                 morphs = mh_kin.add_worn(os.path.join(work, "_plain.npz"), morphs, name, os.path.join(work, "_kin"))
             cfg["morphs"] = morphs
             run(cfg, work, name, None, cfg["garments_out"])
+            store.tidy()
             print("garments of", name, "in", cfg["garments_out"], "morphs:", ", ".join(morphs))
             return read_by(work, [label for _, _, label in todo] + [name])
 

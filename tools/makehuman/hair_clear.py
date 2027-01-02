@@ -3,6 +3,8 @@
 The game moves the hair with the head by one scale per axis, a move and a lift (StrandHairHeadShapeOf in StrandHair.cpp, from the
 numbers grow_hair.head_axes measures). This does the same for a cast of heads and bodies, small to huge, and measures how deep any
 hair is in that person's own skin. loosen_hair.py runs it on every style it makes and moves what still goes in back out."""
+import hashlib
+
 import numpy as np
 
 # Sliders that move the head, neck and shoulders, each as far as the creator lets it go, and the builds that go with them.
@@ -61,17 +63,29 @@ def depth(bvh, points, reach=0.03):
 
 
 class People:
-    """The cast on one base, each with their skin and the hair's fit, made once for all styles."""
+    """The cast on one base, each with their skin (from `low` up) and the hair's fit, made once for all styles."""
 
     def __init__(self, verts, tris, keys, scalp, normals, skull, low, rng):
-        from mathutils.bvhtree import BVHTree
+        self.verts, self.scalp, self.normals, self.skull, self.all = verts, scalp, normals, skull, {}
         shapes = {name: moved - verts for name, moved in keys if not name.startswith("Face_")}
-        near = verts[tris].min(1)[:, 2] > low
-        self.all = {}
-        for who, mix in cast(list(shapes), rng).items():
-            skin = verts + sum((w * shapes[k] for k, w in mix.items()), np.zeros_like(verts))
-            fit, grow = head_fit(verts, scalp, normals, skull, skin)
-            self.all[who] = (BVHTree.FromPolygons(skin.tolist(), tris[near].tolist()), fit, grow)
+        self.tris = tris[verts[tris].min(1)[:, 2] > low]
+        self.skins = {who: verts + sum((w * shapes[k] for k, w in mix.items()), np.zeros_like(verts)) for who, mix in cast(list(shapes), rng).items()}
+
+    def key(self):
+        """A fingerprint of everybody's skin (to a thousandth of a millimetre): a shape nobody here wears doesn't change it."""
+        h = hashlib.sha256(self.tris.tobytes())
+        seen = np.unique(np.r_[self.tris.ravel(), self.scalp])
+        for who, skin in self.skins.items():
+            h.update(who.encode() + np.round(skin[seen], 6).astype(np.float32).tobytes())
+        h.update(np.round(self.normals, 6).astype(np.float32).tobytes() + np.round(self.skull, 6).astype(np.float32).tobytes())
+        return h.hexdigest()
+
+    def meet(self):
+        """Each of them ready to be measured against."""
+        from mathutils.bvhtree import BVHTree
+        for who, skin in self.skins.items():
+            fit, grow = head_fit(self.verts, self.scalp, self.normals, self.skull, skin)
+            self.all[who] = (BVHTree.FromPolygons(skin.tolist(), self.tris.tolist()), fit, grow)
 
     def measure(self, pts, rng, most=40000, near=0.004):
         """{who: (share of the hair more than half a millimetre in the skin, deepest in mm)}; the first 4 mm of a strand belong in it."""

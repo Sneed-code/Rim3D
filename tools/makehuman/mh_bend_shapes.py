@@ -26,6 +26,8 @@ import math
 
 import numpy as np
 
+import mh_work
+
 # Examples: (morph name, feature, value). A direction feature's value is (side, forward, up) in its frame; a hinge's is
 # the bend angle in degrees. Each side has its own morph (Bend_<name>_l / _r).
 ARM_EXAMPLES = (
@@ -376,9 +378,19 @@ def add_bend_shapes(rig, body, garments, log=print, only=None):
     # What the rest pose itself would move (clearance, pushes out of the skin): left out of every example's morph, or
     # several morphs at once would add it up several times.
     base_fix = {}
+    # What a garment had to move over exactly this body in exactly this pose is taken from the last time (mh_work.py).
+    boxes = {g.name: mh_work.Box("bends", g.get("rim3d_garment") or g.name).__enter__() for g in garments}
+
+    def fix(g, posed, body_p):
+        body_key = mh_work.key(("mh_bend_shapes.py",), body_p, body_tris) if body_p is not fix.body else fix.key
+        fix.body, fix.key = body_p, body_key
+        att = rest[g.name][1]
+        return boxes[g.name].get(mh_work.key(("mh_bend_shapes.py",), body_key, posed, att),
+                                 lambda: {"move": outward_fix(att, posed, body_p, body_tris)})["move"]
+    fix.body = None
     for g in garments:
         gp, att, names, w, follow, edges = rest[g.name]
-        base_fix[g.name] = outward_fix(att, gp, body_rest, body_tris) * follow[:, None]
+        base_fix[g.name] = fix(g, gp, body_rest) * follow[:, None]
     made = 0
     for morph, kind, side, value in examples():
         if only and morph not in only:
@@ -390,7 +402,7 @@ def add_bend_shapes(rig, body, garments, log=print, only=None):
         for g in garments:
             gp, att, names, w, follow, edges = rest[g.name]
             posed, _, _ = _world_mesh(g, evaluated=True)
-            move = outward_fix(att, posed, body_p, body_tris) * follow[:, None]
+            move = fix(g, posed, body_p) * follow[:, None]
             # Back to rest space through each point's own blended bone matrix (what the game's skinning applies).
             a = np.zeros((len(gp), 3, 3))
             for j, n in enumerate(names):
@@ -414,6 +426,8 @@ def add_bend_shapes(rig, body, garments, log=print, only=None):
             made += 1
             most = max(most, float(np.linalg.norm(delta, axis=1).max()) if len(delta) else 0.0)
         log("bend shape", morph, "on", len(garments), "garments, largest move %.1f mm" % (1000.0 * most))
+    for box in boxes.values():
+        box.__exit__(None, None, None)
     reset_pose(rig)
     bpy.context.view_layer.update()
     log("bend shapes:", made, "made")

@@ -12,9 +12,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mh_build_poses import BODIES, cover_bits, seen, tri_normals  # noqa: E402
+import mh_work  # noqa: E402
+from mh_build_poses import BODIES, cover_bits, seen, tri_normals, uses, uses_all  # noqa: E402
 
 ORDINARY = ("average", "petite")    # bodies as they were before the builds: nothing new may poke through on these
+SUM_FILES = ("mh_cover_gaps.py", "mh_build_poses.py")      # the Python this is worked out by
 WORTH = 3    # a piece of skin has to close a hole this many times as often as it would poke through
 
 ACROSS = 0.15    # of the skin map; the widest honest triangle is 0.062
@@ -64,13 +66,26 @@ def shown(fit, bits, bodies=BODIES):
     under = {g: np.where((bits >> b) & 1)[0] for g, b in cover.items() if "g/" + g + "/tris" in fit.d}
     gaps = {g: {b: np.zeros(len(t), dtype=int) for b in bodies} for g, t in under.items()}
     out = {g: {b: np.zeros(len(t), dtype=int) for b in bodies} for g, t in under.items()}
-    for body, morphs in bodies.items():
+    # A garment that is the same on the same body shows the same gaps as the last time (mh_work.py).
+    names, shared = uses_all(fit)
+    shared = mh_work.key(SUM_FILES, shared, bodies)
+    sums = {g: mh_work.key(SUM_FILES, shared, uses(fit, "g/" + g, names), t) for g, t in under.items()}
+    todo = {}
+    for g, those in under.items():
+        with mh_work.Box("gaps", g) as box:
+            was = box.find(sums[g])
+        if was is None:
+            todo[g] = those
+        else:
+            for k, b in enumerate(bodies):
+                gaps[g][b], out[g][b] = was["gaps"][k], was["pokes"][k]
+    for body, morphs in bodies.items() if todo else ():
         for pose in fit.meta["poses"]:
             p = fit.posed("body", morphs, pose)
             n, _ = tri_normals(p, tris)
             mid = p[tris].mean(axis=1)
             flesh = BVHTree.FromPolygons(p.tolist(), tris.tolist(), all_triangles=True)
-            for g, those in under.items():
+            for g, those in todo.items():
                 points = fit.posed("g/" + g, morphs, pose)
                 faces = fit.d["g/" + g + "/tris"].astype(np.int64)
                 normals, _ = tri_normals(points, faces)
@@ -81,6 +96,9 @@ def shown(fit, bits, bodies=BODIES):
                         gaps[g][body][k] += 1
                     elif pokes(cloth, normals, flesh, spot, way):
                         out[g][body][k] += 1
+    for g in todo:
+        with mh_work.Box("gaps", g) as box:
+            box.put(sums[g], {"gaps": np.stack([gaps[g][b] for b in bodies]), "pokes": np.stack([out[g][b] for b in bodies])})
     return {g: {b: (under[g], gaps[g][b], out[g][b]) for b in bodies} for g in under}
 
 

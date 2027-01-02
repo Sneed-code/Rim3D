@@ -498,6 +498,9 @@ try:
         if cfg.get("bend_shapes", True) and garments and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_QUICK")):
             from mh_bend_shapes import add_bend_shapes
             add_bend_shapes(rig, body, garments, log=log)
+        import mh_work
+        if not cfg.get("dump_fit"):     # (the check measures afresh)
+            mh_work.begin("_".join(os.path.normpath(garments_out).split(os.sep)[-2:]))     # CreatorFemale_Garments
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
         if cfg.get("builds") and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_RAW")):   # (raw: to see what it does)
             from mh_build_keys import lift_in_poses
@@ -512,6 +515,7 @@ try:
         prepare_for_unreal(rig, garments + limbs + finer)
         export_garments(rig, garments + limbs, garments_out, log=log)
         export_finer(rig, garments, finer, garments_out)
+        log(mh_work.said())
         if limbs:
             from mh_limbs import write_limb_materials
             for limb in limbs:

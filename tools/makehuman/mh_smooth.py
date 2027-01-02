@@ -577,9 +577,10 @@ class Skin:
             np.add.at(n, self.tris[:, i], whole)
         return p, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-14)
 
-    def lift(self, name, cloth, tris, leave=None):
+    def lift(self, name, cloth, tris, leave=None, box=None):
         """How far this cloth (metres) must move for no skin to come through it in this shape: pushed out over what stands through (a
-        nipple, a fold), less and less round about. `leave`: the skin's points that are let be (one bool each)."""
+        nipple, a fold), less and less round about. `leave`: the skin's points that are let be (one bool each).
+        `box` (mh_work.Box): what was worked out before from the same cloth and the same skin near it is taken as it was."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
         skin, way = self.round(name)
@@ -587,6 +588,13 @@ class Skin:
         if leave is not None:
             near &= ~leave
         near = np.flatnonzero(near)
+        skin, way, near = skin[near], way[near], np.arange(len(near))       # (nothing else of the skin counts)
+        if box is not None:
+            import mh_work
+            sum_key = mh_work.key(("mh_smooth.py",), skin, way, cloth, tris)
+            kept = box.find(sum_key)
+            if kept is not None:
+                return kept["moved"]
         sides = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
         sides = np.concatenate([sides, sides[:, ::-1]])
         long = np.linalg.norm(cloth[sides[:, 0]] - cloth[sides[:, 1]], axis=1)
@@ -616,6 +624,8 @@ class Skin:
                 more = more[np.argsort(least[more])]
                 push[sides[more, 0]], out[sides[more, 0]] = least[more], out[sides[more, 1]]
             moved += out * push[:, None]
+        if box is not None:
+            box.put(sum_key, {"moved": moved})
         return moved
 
 
@@ -687,11 +697,13 @@ def smooth_body(body, log=print, cloth=False, unit=None, skin=None, leave=None, 
     lifts = {}
     if leave is not None:
         tris = fan(Net(made.faces, made.sizes, made.points))[0]
-        lifts[None] = skin.lift(None, places * unit, tris, leave) / unit
-        for b, k in list(zip(relative, keys))[1:]:
-            move = k - first
-            if b[0] in skin.shapes and not b[0].startswith(FACE_KEYS) and np.abs(move).max() * unit > 0.002:
-                lifts[b[0]] = lifts[None] + skin.lift(b[0], (places + lifts[None] + made(move.astype(np.float64))) * unit, tris, leave) / unit
+        import mh_work
+        with mh_work.Box("smooth", body.get("rim3d_garment") or body.name.split(".")[0]) as box:
+            lifts[None] = skin.lift(None, places * unit, tris, leave, box) / unit
+            for b, k in list(zip(relative, keys))[1:]:
+                move = k - first
+                if b[0] in skin.shapes and not b[0].startswith(FACE_KEYS) and np.abs(move).max() * unit > 0.002:
+                    lifts[b[0]] = lifts[None] + skin.lift(b[0], (places + lifts[None] + made(move.astype(np.float64))) * unit, tris, leave, box) / unit
         log("lifted off the skin: at most %.1f mm" % max(np.linalg.norm(m, axis=1).max() * unit * 1000 for m in lifts.values()))
         fine.vertices.foreach_set("co", (places + lifts[None]).astype(np.float32).ravel())
     if blocks:
