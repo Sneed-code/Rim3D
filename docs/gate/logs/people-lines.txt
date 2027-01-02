@@ -1,4 +1,5 @@
 commit 37ad86b969b8c01c09735762745a186c4d9f2571
+Compared 2027-01-02 with commit a7975219cfedad33cf64bb47f8a72a81a0d3daba: Of what the packs below brought since, compared on 2027-01-02: the launched rocket's blow on a corpse, ice in the spells smoke, hud's list of road kinds; more, world and atlas passed with them on the PC. None touches a line this log speaks of.
 Lines this pack adds to or takes from the game's code against arcana on 12-31 that it didn't have when all was read on 12-26 (b5c3389d5), full list:
 6668 9087 new 417
 ## FaceLooks.cpp
