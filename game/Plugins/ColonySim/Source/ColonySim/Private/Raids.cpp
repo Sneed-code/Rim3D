@@ -1514,7 +1514,7 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
         for (const SkirmishWear& wear : fighters[i].apparel) {
             giveGear(pawn, cell, wear.thing, wear.stuff);
         }
-        if (!lineageFlies(defs_, fighters[i].lineage)) {
+        if (!combat_.winged(pawn)) {
             giveDefaultShield(pawn, cell, faction);  // nothing on the arm of one that flies
         }
         Fighter& f = fighters_.enlist(pawn, "raiding");

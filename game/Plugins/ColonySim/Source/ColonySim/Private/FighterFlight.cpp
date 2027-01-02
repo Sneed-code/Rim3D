@@ -14,9 +14,11 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/Trade.h"
 
 #include <algorithm>
 #include <cmath>
@@ -102,7 +104,10 @@ bool FighterSystem::flyStep(Entity pawn, Fighter& f) {
             up = flyFightDist(pos.x, pos.y, x, y) > over;
         };
         if (f.mode == FightMode::Flee) {
-            if (f.hasGoal && breath > flight_->rules().tired * 1.3f) {
+            // A guest or a townsman going about its day walks to any place on this map it can walk to; it flies off over the edge.
+            const bool edge = f.goal.x <= 0 || f.goal.y <= 0 || f.goal.x >= map_.width() - 1 || f.goal.y >= map_.height() - 1;
+            const bool walks = !edge && reg.all_of<Visitor>(pawn) && map_.regions().canWalk(cellOf(pos), f.goal);
+            if (!walks && f.hasGoal && breath > flight_->rules().tired * 1.3f) {
                 headFor(static_cast<float>(f.goal.x) + 0.5f, static_cast<float>(f.goal.y) + 0.5f, 6.0f);
             }
         } else if (breath >= flight_->rules().rested) {

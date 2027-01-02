@@ -6,6 +6,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
@@ -334,6 +335,8 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts,
                 continue;
             }
             counts.fighters[side] = s.started;
+            // Counted as they stand: some of a race may be born with wings (lineageSometimesGene).
+            counts.winged[side] = static_cast<int>(std::count_if(s.members.begin(), s.members.end(), [&sim](Entity one) { return sim.flight().canFly(one); }));
             for (size_t i = 0; i < s.members.size() && grenadiers > 0; ++i) {
                 if (sim.fighters().weaponRange(s.members[i]) > 0.0f && sim.explosives().give(s.members[i], grenadeDef, perGrenadier) > 0) {
                     --grenadiers;
