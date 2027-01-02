@@ -2748,6 +2748,43 @@
       "loop": true,
       "comment": "Video mocap (grok_172_flute, 5.3 s, 0.1-5.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/PlayFlute/PlayFlute.fbx"
+    },
+    {
+      "name": "WeighGoods",
+      "fbx": "game/Saved/Mocap/WeighGoods/WeighGoods.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_178_weigh_goods, 7.37 s, 0.1-7.47 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WeighGoods/WeighGoods.fbx"
+    },
+    {
+      "name": "PairServePot",
+      "fbx": "game/Saved/Mocap/PairServePot/PairServePot.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_D_serving_food, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairServePotPartner starts [0.13, -1.475] m away.",
+      "source": "project files Mocap/clean/PairServePot/PairServePot.fbx",
+      "pair": {
+        "initiator": "PairServePot",
+        "partner": "PairServePotPartner",
+        "offset": [
+          0.13,
+          -1.475
+        ]
+      }
+    },
+    {
+      "name": "PairServePotPartner",
+      "fbx": "game/Saved/Mocap/PairServePotPartner/PairServePotPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_D_serving_food, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairServePot: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairServePotPartner/PairServePotPartner.fbx",
+      "pair": {
+        "initiator": "PairServePot",
+        "partner": "PairServePotPartner",
+        "offset": [
+          0.13,
+          -1.475
+        ]
+      }
     }
   ],
   "sets": [
