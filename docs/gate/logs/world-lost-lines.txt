@@ -1,4 +1,5 @@
 commit bf21f8c4848c5ee7cdff82e84439891ec5be8d57
+Compared 2027-01-02 with commit e8878c2d915486ae0aa5b6c2aca228ccde7f763f: the list of lines is the same as before (digest 00218adbbe); since the last look only one call in TerrainSubsystem.cpp changed (e8878c2d9) and main's documents came in.
 Looked again 2027-01-01 at commit 9ebc4e87dcdfa15050f9dacf51dc27eda03767bb: the same lines but for one old form of a line in tools/known_fixes.json (lesson 128, names the hair commandlet's former file; the newer form is there).
 Looked again 2027-01-01 at commit 034684a45cdd3e50a224e13d12de69cb612ff74e: the same 53 lines, and none of the files they stand in has changed since (git diff --name-only 1cd65515f).
 The pack's lost lines, each beside the closest line that stands there today (difflib). Read one by one, 12-31.
