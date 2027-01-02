@@ -8,3 +8,4 @@ sneed 2027-01-02: redo all earlier text with FR1 (the AI Studio instruction snee
 - To write more: `fr1.py ask`, paste in AI Studio (FR1, Neon, thinking High), `fr1.py take`. `fr1_show.py <folder>` makes the side-by-side pages.
 - Pages sneed compared: project files `qn8bss/`.
 - Words only: no sim or Unreal code, except one test that quotes a line. Voice lines recorded from the old words, if there are any, no longer match.
+- Full run on GitHub at bec9b572b: two causes of failure (one scene line too long to read, one test quoting old words), both mended after it; every other finished group passed. Not run again yet: the PR line had the machines.
