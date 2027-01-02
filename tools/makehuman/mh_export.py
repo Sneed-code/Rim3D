@@ -147,12 +147,12 @@ def mhbody_key(basemesh, rig, name, weight):
     log("MetaHuman body", name, f"weight {weight}", f"unit {unit}")
 
 
-def export_smooth(body, out):
-    """What is selected, with this body made finer (mh_smooth.py), as <out>_Smooth.fbx; the body itself stays as it was."""
+def export_smooth(body, out, **how):
+    """What is selected, with this body (or garment) made finer (mh_smooth.py), as <out>_Smooth.fbx; the body itself stays as it was."""
     from mh_smooth import smooth_body
     whole = body.data
     body.data = whole.copy()
-    smooth_body(body, log=log)
+    smooth_body(body, log=log, **how)
     out_smooth = os.path.splitext(out)[0] + "_Smooth.fbx"
     bpy.ops.export_scene.fbx(filepath=out_smooth, use_selection=True, object_types={"ARMATURE", "MESH"},
                              apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
@@ -161,6 +161,26 @@ def export_smooth(body, out):
     done, body.data = body.data, whole
     bpy.data.meshes.remove(done)
     log("done", out_smooth)
+
+
+def smooth_garments(rig, body, garments, out_dir):
+    """Each garment's own finer level beside it, for the body's (export_smooth): they are drawn together near the camera, so snug
+    cloth shows no corners the skin no longer has and no skin comes through. Call after export_garments."""
+    from mh_build_keys import crotch
+    from mh_smooth import Skin
+    skin = Skin(body)
+
+    def between(points):        # the cloth between the legs doesn't show what is under it (mh_build_keys.smooth_over_crotch)
+        size = 100.0 if rig.dimensions.z > 10 else 1.0
+        return crotch(rig, points * size, size) > 0
+    for g in garments:
+        bpy.ops.object.select_all(action="DESELECT")
+        rig.select_set(True)
+        g.select_set(True)
+        bpy.context.view_layer.objects.active = rig
+        name = g.get("rim3d_garment") or g.name
+        export_smooth(g, os.path.join(out_dir, name, name + ".fbx"), cloth=True, unit=0.01, skin=skin,
+                      leave=between if g.get("rim3d_no_cover") else None)
 
 
 try:
@@ -459,6 +479,8 @@ try:
             sys.exit(0)
         prepare_for_unreal(rig, garments + limbs)
         export_garments(rig, garments + limbs, garments_out, log=log)
+        if cfg.get("smooth_outline") and cfg.get("morphs") and garments:
+            smooth_garments(rig, body, garments, garments_out)
         if limbs:
             from mh_limbs import write_limb_materials
             for limb in limbs:

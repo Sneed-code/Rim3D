@@ -31,7 +31,7 @@ SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital", "Real", "Uneven")
 # A race's ears and its bare hands and feet (off under gloves and shoes): only its head (collars) and body reach the clothes.
 SKIP_RACE = ("Ears", "Hands", "Feet")
 # Settings that only matter for the body's own export (and cost time).
-BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "smooth_outline", "skin_normal_strength", "save_blend")
+BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "skin_normal_strength", "save_blend")
 
 
 def garments_for(base, spec):

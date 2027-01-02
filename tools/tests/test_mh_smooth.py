@@ -110,6 +110,48 @@ class Smooth(unittest.TestCase):
         self.assertTrue(np.allclose(new[old], p[made.faces[old]][:, :2]))
         self.assertLess(np.abs(new - made(p)[made.faces][:, :2]).max(), 0.004)
 
+    def test_a_garments_rim_gets_round_but_keeps_its_corners_and_its_points(self):
+        # A tube of cloth (a cuff): its two open rims are polygons of 12, and become circles.
+        a = 2 * np.pi * np.arange(12) / 12
+        ring = np.stack([0.05 * np.cos(a), 0.05 * np.sin(a), 0 * a], 1)
+        p = np.concatenate([ring + [0, 0, 0.03 * i] for i in range(4)])
+        faces = [(12 * i + j, 12 * i + (j + 1) % 12, 12 * (i + 1) + (j + 1) % 12, 12 * (i + 1) + j) for i in range(3) for j in range(12)]
+        plain, cloth = finer(p, faces), finer(p, faces, cloth=True)
+        self.assertTrue(np.array_equal(cloth(p)[:len(p)], p))
+
+        def rim(made):
+            q = made(p)[len(p):]
+            q = q[np.abs(q[:, 2]) < 1e-9]
+            self.assertGreaterEqual(len(q), 12)
+            return np.linalg.norm(q[:, :2], axis=1).min()
+        self.assertLess(rim(plain), 0.0485)                # a body's rim keeps its straight line
+        self.assertGreater(rim(cloth), 0.0495)
+        # A square patch keeps its four corners and its straight sides.
+        p, faces = sheet()
+        q = finer(p, faces, [p, p + np.array([0, 0, 9.0]) * (p[:, :1] - 0.05) ** 2], cloth=True)(p)
+        self.assertGreater(len(q), len(p))
+        self.assertGreaterEqual(q[:, :2].min(), -1e-9)
+        self.assertLessEqual(q[:, :2].max(), 0.1 + 1e-9)
+
+    def test_a_garments_sharp_edge_stays_sharp_and_a_seam_shut(self):
+        # A gutter with a right angle along its middle: a brim, a sole.
+        p, faces = sheet(n=7)
+        bent = p.copy()
+        far = p[:, 0] > 0.05 + 1e-9
+        bent[far, 2], bent[far, 0] = p[far, 0] - 0.05, 0.05
+        corner, size = [v for f in faces for v in f], [len(f) for f in faces]
+        hard, tips = sm.sharp_edges(corner, size, bent)
+        self.assertEqual(len(hard), 6)
+        self.assertTrue((np.abs(bent[hard.ravel()][:, 0] - 0.05) < 1e-9).all())
+        bow = bent + np.array([0, 0.3, 0]) * (bent[:, :1] - 0.02) * (bent[:, 1:2] - 0.05)
+        q = finer(bent, faces, [bent, bow], cloth=True)(bent)
+        self.assertLess(np.minimum(np.abs(q[:, 0] - 0.05), np.abs(q[:, 2])).max(), 1e-9)      # both halves stay flat
+        # Two pieces sewn together (the same places twice): the rim points there are corners in both.
+        n = len(p)
+        twice = np.concatenate([p, p + [0.1, 0, 0]])
+        _, tips = sm.sharp_edges(corner + [v + n for v in corner], size * 2, twice)
+        self.assertEqual(int(tips.sum()), 14 + 4)
+
 
 if __name__ == "__main__":
     unittest.main()

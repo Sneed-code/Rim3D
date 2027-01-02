@@ -157,11 +157,12 @@ def _tris(o):
     return t.reshape(-1, 3)
 
 
-def crotch(rig, points):
-    """0 .. 1: how much each point (metres) lies over the anatomy between the legs, which no trousers may follow on
+def crotch(rig, points, size=1.0):
+    """0 .. 1: how much each point (metres; or `size` of them to a metre, as the rig stands) lies over the anatomy between the legs, which no trousers may follow on
     a muscular build: a pawn's skin is cut away there under them (MakeHumanCrotchCoverBit)."""
     import numpy as np
     top = np.mean([(rig.matrix_world @ rig.data.bones["thigh_" + s].head_local)[:] for s in "lr"], axis=0)
+    points, top = points / size, top / size
     side = 1 - np.clip((np.abs(points[:, 0] - top[0]) - 0.045) / 0.03, 0, 1)
     high = 1 - np.clip((points[:, 2] - top[2] - 0.00) / 0.04, 0, 1)
     low = 1 - np.clip((top[2] - 0.17 - points[:, 2]) / 0.04, 0, 1)

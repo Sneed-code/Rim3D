@@ -70,7 +70,32 @@ point. Rules:
 
 About 14,000 points become 55,000 (women) and 71,000 (men; the orc and the giant ask for most). Written as `<body>_Smooth.fbx`, also for the
 METAHUMAN MESH bodies, it is the body's second level of detail, drawn within 5 m of the camera (`Pawns.SmoothOutlineMetres`; 7 m before, the
-mesh was lighter). The first level is the body as it was. Clothes are not made finer.
+mesh was lighter). The first level is the body as it was. With more than 12 people that close, only the nearest of them get it
+(`PawnSmoothMost` in `PawnActor.cpp`).
+
+**Clothes** get the same as `<garment>_Smooth.fbx` (`mh_export.py smooth_garments`; not limbs and stumps) and change level together with the body.
+What differs (`smooth_body(cloth=True)`):
+
+- Rims (necklines, hems, cuffs) become round lines, except at corners and where another piece is sewn on. Edges sharper than 65 degrees stay sharp.
+- Snug cloth was laid over the body's flat faces, so its points first move out as far as the skin under them did, and 0.6 mm more (class `Skin`).
+  Without that the rounder skin came through: 5 garments, big breasts, worst pose, 42 to 68 cm2 instead of 10 to 22.
+- Cloth that hides no skin (`"cover": false`) is lifted off whatever still comes through at rest, in the plain body and in every shape
+  (`Skin.lift`), except between the legs.
+- Half as strict as the body (`CLOTH` 1.7): 1.1 to 3.4 times the points (a man's MuscleTee 4.7: loose cloth far out on the giant).
+
+Measured 2027-01-02 in the cloud on MakeHuman's plain body, made-by-rule women's garments. Gap between flat faces and the curve, worst 1 %, in mm,
+then skin through the cloth in the worst of 8 poses (`build_check.py`), cm2; before / now:
+
+| | Points | Gap, big breasts | Gap, obese | Skin, average | Skin, big breasts | Skin, obese | Skin, massive |
+|---|---|---|---|---|---|---|---|
+| Camisole | 10,878 / 21,477 | 0.81 / 0.36 | 1.64 / 0.53 | 12.8 / 4.2 | 22.4 / 4.7 | 43.9 / 29.4 | 21.6 / 14.7 |
+| CropTee | 9,123 / 29,404 | 0.93 / 0.27 | 4.54 / 0.99 | 5.2 / 5.4 | 5.9 / 4.9 | 7.3 / 9.8 | 15.4 / 15.1 |
+| SportsBra | 4,938 / 8,626 | 1.20 / 0.39 | 1.02 / 0.41 | under 2 | under 2 | under 2 | under 2 |
+| Swimsuit | 2,905 / 9,752 | 1.65 / 0.47 | 2.62 / 0.65 | 9.9 / 8.0 | 9.9 / 8.0 | 58.2 / 73.8 | 132.4 / 129.7 |
+| Leggings | 10,877 / 11,891 | the same | 0.74 / 0.57 | 37.6 / 31.0 | 37.6 / 31.0 | 50.4 / 72.7 | 265.6 / 271.0 |
+
+Worse: the obese body sitting or crouching in leggings or a swimsuit. The stand-in body makes the rule garments wrongly in places (leggings on the
+wrists), so these numbers compare before and now, they don't say how it looks in the game.
 
 Measured 2027-01-02 on MakeHuman's plain body (the finished anatomy mesh is only on the PC), gap between flat faces and the curve, the worst
 1 %, in mm: old body / version of 12-23 / now.
