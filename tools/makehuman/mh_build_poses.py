@@ -310,7 +310,8 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
     # What was worked out before from exactly the same body, garment and trousers under it (mh_work.py).
     names, shared = uses_all(fit)
     names = list(dict.fromkeys(names + list(keys)))
-    shared = [shared, list(keys), list(only) if only is not None else None, sweeps]
+    rest = [list(keys), list(only) if only is not None else None, sweeps]
+    no_body, shared = [shared[1:], rest], [shared, rest]
     own = {g: [uses(fit, "g/" + g, names),
                (((bits >> fit.meta["cover"][g]) & 1) | crotch_hidden(g, bits) if g in fit.meta["cover"] else crotch_hidden(g, bits)).astype(bool)]
            for g in fit.meta["garments"] if g in fit.meta["cover"] or g in fit.meta.get("bare", ())}
@@ -361,20 +362,34 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
             poses_of[legs, b, pose] = p, point_normals(p, fit.d["g/" + legs + "/tris"].astype(np.int64))
         return poses_of[legs, b, pose]
 
+    def as_before(g, was):
+        """A kept answer, put where working it out would have."""
+        tag, lifted = "g/" + g, {k: was[k] for k in keys}
+        for k in keys:
+            start = fit.d.get(tag + "/key/" + k)
+            fit.d[tag + "/key/" + k] = ((0 if start is None else start) + lifted[k]).astype(np.float32)
+        done[g] = lifted
+        if legwear(fit, g):
+            trousers[g] = lifted
+        log("garment", g, "lifted for the poses of the big builds as the last time, at most %.1f mm, still short %.1f mm" % (
+            max(float(np.linalg.norm(v, axis=1).max()) for v in lifted.values()) * 1000, float(was["worst"][0]) * 1000))
+
     for g in sorted(lying, key=lambda x: not legwear(fit, x)):      # legwear first: coats are worn over it
         tag = "g/" + g
         if not lying[g]:
-            lifted = {k: kept[g][k] for k in keys}
-            for k in keys:
-                start = fit.d.get(tag + "/key/" + k)
-                fit.d[tag + "/key/" + k] = ((0 if start is None else start) + lifted[k]).astype(np.float32)
-            done[g] = lifted
-            if legwear(fit, g):
-                trousers[g] = lifted
-            log("garment", g, "lifted for the poses of the big builds as the last time, at most %.1f mm, still short %.1f mm" % (
-                max(float(np.linalg.norm(v, axis=1).max()) for v in lifted.values()) * 1000, float(kept[g]["worst"][0]) * 1000))
+            as_before(g, kept[g])
             continue
         at, tri, bary, want = lying[g]
+        # The body changed somewhere. Did it under this garment? All the rest of this reads of it is how these spots move.
+        under_it = [[uses(fit, "g/" + legs, names), [moves[k] for k in keys]] for legs, moves in trousers.items()] if not legwear(fit, g) else []
+        seen_key = mh_work.key(SUM_FILES, no_body, uses(fit, tag, names), under_it, at.shape, tri, bary, want, [[b, pose, *(v[at] for v in moved[b, pose])] for b, pose in moved])
+        with mh_work.Box(kind + "_near", g) as box:
+            was = box.find(seen_key)
+        if was is not None:
+            with mh_work.Box(kind, g) as box:
+                box.put(sums[g], was, made=False)
+            as_before(g, was)
+            continue
         cloth_tris = fit.d[tag + "/tris"].astype(np.int64)
         frames = {}
         for key in joints:
@@ -454,6 +469,8 @@ def lift(fit, bits, keys, log=print, only=None, sweeps=SWEEPS):
             trousers[g] = lifted
         with mh_work.Box(kind, g) as box:
             box.put(sums[g], {**lifted, "worst": np.array([worst])})
+        with mh_work.Box(kind + "_near", g) as box:
+            box.put(seen_key, {**lifted, "worst": np.array([worst])}, made=False)
         size = max(float(np.linalg.norm(v, axis=1).max()) for v in lifted.values())
         log("garment", g, "lifted for the poses of the big builds, at most %.1f mm, still short %.1f mm" % (size * 1000, worst * 1000))
     return done

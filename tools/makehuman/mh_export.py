@@ -493,14 +493,14 @@ try:
         if cfg.get("builds"):
             from mh_build_keys import lift_off_skin
             lift_off_skin(body, garments, log=log, female=cfg["macro"].get("gender", 0.0) < 0.5)
+        import mh_work
+        if not cfg.get("dump_fit"):     # (the check measures afresh)
+            mh_work.begin("_".join(os.path.normpath(garments_out).split(os.sep)[-2:]))     # CreatorFemale_Garments
         # Corrective morphs that keep the cloth outside the skin at bent joints (mh_bend_shapes.py; the game weights
         # them from the pawn's joints, GarmentBends.h).
         if cfg.get("bend_shapes", True) and garments and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_QUICK")):
             from mh_bend_shapes import add_bend_shapes
             add_bend_shapes(rig, body, garments, log=log)
-        import mh_work
-        if not cfg.get("dump_fit"):     # (the check measures afresh)
-            mh_work.begin("_".join(os.path.normpath(garments_out).split(os.sep)[-2:]))     # CreatorFemale_Garments
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
         if cfg.get("builds") and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_RAW")):   # (raw: to see what it does)
             from mh_build_keys import lift_in_poses

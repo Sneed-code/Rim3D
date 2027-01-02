@@ -60,7 +60,7 @@ def _feed(h, part):
     elif isinstance(part, bytes):
         h.update(b"bytes %d;" % len(part) + part)
     else:
-        text = json.dumps(part, sort_keys=False)
+        text = json.dumps(part, default=lambda v: v.item())       # (numpy's own numbers and yes/no)
         h.update(("text %d;%s" % (len(text), text)).encode())
 
 
@@ -114,8 +114,9 @@ class Box:
         _on["used"] += 1
         return out
 
-    def put(self, k, answer):
-        _on["made"] += 1
+    def put(self, k, answer, made=True):
+        """Keeps an answer under this key (made=False: one that is counted already)."""
+        _on["made"] += made
         if self.path:
             self.new[k] = {name: np.asarray(a) for name, a in answer.items()}
         return answer

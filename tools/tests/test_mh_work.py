@@ -44,6 +44,7 @@ class Sums(unittest.TestCase):
                                            (x, {"a": 1}), (x, {"a": 2}), (x, None))}
         self.assertEqual(len(keys), 10)
         self.assertEqual(W.key(FILES, x), W.key(FILES, x.copy()))
+        self.assertEqual(W.key(FILES, np.bool_(True), {"a": np.int64(3)}), W.key(FILES, True, {"a": 3}))
 
     def test_changed_code_is_another_sum(self):
         was = W.key(FILES, 1)

@@ -160,5 +160,31 @@ class Smooth(unittest.TestCase):
         self.assertEqual(poses.crotch_hidden("CropTee", bits).tolist(), [0, 0])
 
 
+class NearestOnAFace(unittest.TestCase):
+    def test_against_many_spots(self):
+        """The nearest spot on a face: none of a fine grid of its spots is nearer, and it lies on the face."""
+        import mh_smooth
+        rng = np.random.default_rng(1)
+        u, v = np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, 1, 60))
+        u, v = u[u + v <= 1], v[u + v <= 1]
+        for _ in range(60):
+            a, b, c = face = rng.normal(size=(3, 3))
+            p = rng.normal(size=3) * 2
+            got = mh_smooth.nearest_on(p, face)
+            grid = a + u[:, None] * (b - a) + v[:, None] * (c - a)
+            self.assertLessEqual(np.linalg.norm(p - got), np.linalg.norm(p - grid, axis=1).min() + 1e-9)
+            self.assertLess(np.linalg.norm(grid - got, axis=1).min(), 0.15)
+
+    def test_the_same_from_either_side(self):
+        """A spot over the line two faces share is the same place from both."""
+        import mh_smooth
+        a, b = np.array([0.0, 0, 0]), np.array([1.0, 0, 0])
+        p = np.array([0.3, 0, 1.0])
+        one = mh_smooth.nearest_on(p, np.array([a, b, [0, 1, -1]]))
+        two = mh_smooth.nearest_on(p, np.array([b, a, [0, -1, -1]]))
+        np.testing.assert_allclose(one, two, atol=1e-15)
+        np.testing.assert_allclose(one, [0.3, 0, 0], atol=1e-15)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -28,6 +28,7 @@ FACE_KEYS = ("Face_", "Shape", "Bend_")     # (Bend_: clothes at bent joints) sh
 FOLD_ROUNDS = 6      # of laying points flat in tight folds
 SWING = 1.25         # how much further than the skin's directions ask for a new point may lie ...
 SWING_FREE = 0.00005 # ... and metres that are always fine
+MOVED = 0.00002         # metres: a shape that moves the skin less than this doesn't move it
 HARD = 65.0          # clothes: two faces that meet at more degrees than this meet in a sharp edge
 RIM_CORNER = 50.0    # clothes: a rim that turns more than this at a point has a corner there
 NEAR, FAR = 0.02, 0.05   # clothes this near the skin (metres) move out with it where it became round, from FAR on not at all
@@ -426,10 +427,12 @@ class Finer:
         self.flat = np.zeros(self.points - points)          # of each new point: 0 on the curve, 1 flat
         for x, gap in zip(shapes, gaps or [GAP] * len(shapes)):
             if gap <= (GAP * CLOTH if cloth else GAP):
-                self.calm(x, unit)
+                self.calm(x, unit, None if x is shapes[0] else shapes[0])
 
-    def calm(self, x, unit):
-        """Lays back the new points that swing further out than the directions of the skin at the old points ask for."""
+    def calm(self, x, unit, plain=None):
+        """Lays back the new points that swing further out than the directions of the skin at the old points ask for. Of a shape
+        that is not the `plain` body only where it moves the skin beside them: the curve's fading ripple of a bigger breast
+        would else still count at the knees, a millionth of a millimetre, and no trousers could be kept (mh_work.py)."""
         net = self.surface.net
         normal = np.zeros_like(x)
         whole = np.add.reduceat(np.cross(x[net.corner], x[net.corner[net.next]]), net.start[:-1], axis=0)
@@ -444,7 +447,13 @@ class Finer:
         up /= np.maximum(np.linalg.norm(up, axis=1, keepdims=True), 1e-12)
         has, may = ((curve - flat) * up).sum(1), (asked * up).sum(1)
         most = np.where(has * may > 0, np.abs(may) * SWING, 0) + SWING_FREE / unit
-        self.flat = np.maximum(self.flat, 1 - np.minimum(1, most / np.maximum(np.abs(has), 1e-12)))
+        back = 1 - np.minimum(1, most / np.maximum(np.abs(has), 1e-12))
+        if plain is not None:
+            moved = np.abs(x - plain).max(1) * unit > MOVED
+            beside = np.zeros(len(back), bool)
+            np.logical_or.at(beside, row, moved[col])
+            back = np.where(beside, back, 0)
+        self.flat = np.maximum(self.flat, back)
 
     def both(self, x):
         return self.move(self.surface.net_through(x)), self.flat_move(x)
@@ -504,6 +513,26 @@ def _finer(mesh, blocks, first, keys, unit, cloth=False):
     return made, len(deciding), left, lying
 
 
+def nearest_on(p, face):
+    """The nearest place to p on a triangle (3 x 3)."""
+    a, b, c = face
+    u, v, w = b - a, c - a, p - a
+    uu, uv, vv, wu, wv = u @ u, u @ v, v @ v, w @ u, w @ v
+    den = uu * vv - uv * uv
+    if den > 1e-24:
+        y, z = (vv * wu - uv * wv) / den, (uu * wv - uv * wu) / den
+        if y >= 0 and z >= 0 and y + z <= 1:
+            return a + u * y + v * z
+    best = None
+    for s, e in ((a, b), (b, c), (c, a)):
+        d = e - s
+        at = s + d * min(1.0, max(0.0, float((p - s) @ d) / max(float(d @ d), 1e-24)))
+        far = float((p - at) @ (p - at))
+        if best is None or far < best[0]:
+            best = far, at
+    return best[1]
+
+
 class Skin:
     """How far a body's skin moved out when its flat faces became round, for the clothes on it. In metres, as it stands in the scene."""
 
@@ -541,8 +570,15 @@ class Skin:
         tri, spot, far = np.zeros(len(points), np.int64), points.copy(), np.full(len(points), np.inf)
         for i, p in enumerate(points):
             hit = self.tree.find_nearest(Vector(p), FAR)
-            if hit[0] is not None:
-                spot[i], tri[i], far[i] = hit[0][:], hit[2], hit[3]
+            if hit[0] is None:
+                continue
+            # A spot on the line between two faces belongs to both, and which one the search names hangs on how the whole body is
+            # cut. Here it is always the same one, worked out from that face alone: so a change to the breasts' net leaves the trousers
+            # the same to the last digit (mh_work.py).
+            near = [h[2] for h in self.tree.find_nearest_range(hit[0], 1e-6)] or [hit[2]]
+            tri[i] = near[0] if len(near) == 1 else min(near, key=lambda t: tuple(self.flat[self.tris[t]].sum(0)) + tuple(self.flat[self.tris[t]].ravel()))
+            spot[i] = nearest_on(p, self.flat[self.tris[tri[i]]])
+            far[i] = np.linalg.norm(p - spot[i])
         t = np.clip((FAR - np.minimum(far, FAR)) / (FAR - NEAR), 0, 1)
         corner = self.tris[tri]
         a, b, c = (self.flat[corner[:, i]] for i in range(3))
