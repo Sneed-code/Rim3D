@@ -11,6 +11,34 @@
   later PR; `mks6fz-last` has the same lines to change.
 - Checked in the cloud: `test_update.py`, with a new test on the real step list. Not run on the PC.
 
+## Only what a body change touches (third round, 2027-01-02; how it works: docs/setup/shape-store.md)
+
+`creator-bodies`, `garments-fit`, `stumps-fit`, `hair-grow`, `hair-life`: kept per shape, per garment and per style. Measured in the cloud on
+4 cores, the woman only, 15 clothes made by rule (the bought clothes are only on the PC):
+
+| Clothes | Before | Breast shape changed | Leg shape changed | New race |
+|---|---|---|---|---|
+| the shapes | 1130 s (123) | about 40 s (1 new) | about 40 s (1 new) | about 60 s (2 new) |
+| putting together | 1026 s | 776 s | 404 s | 546 s, before the last speed-up |
+
+- In all 36 minutes before; 14 (breast), 7 (leg), 10 (race) now. A breast is dearest: 9 of these 15 pieces are tops, whose close-up level is made again.
+- Estimate for the PC, not measured: `garments-fit` 83, `stumps-fit` 59, `creator-bodies` 21 to 29 minutes before; about 2 of these nearly 3 hours go. What stays
+  after any body change: Unreal reading the whole body (about an hour) and the animal kin (1 to 3 hours).
+- Stumps, 9 shapes: 49 s to 58 s before, 12 s, 13 s and 19 s now. Bodies, 9 shapes: 138 to 145 s before, 104 to 120 s now (most of what is left is writing
+  the two body files; with all shapes the share is far bigger).
+- Hair, 4 styles: nothing grown or loosened in all three cases, where `hair-life` did every style again after any body change (about 10 s a
+  style here) and any change in a hair script grew all of them (55 s a style here). The braid code changed: only `Braid` grown.
+- **Proof:** for each case a run that used kept results and a fresh run with the store off, every file compared by every number (only object ids, dates
+  and folder names left out): bodies 2 of 2 files, stumps 18 of 18, clothes 77 of 77, hair and loosened hair byte for byte but the date.
+- Today's finished hair keeps counting: keys of the old kind are taken over (tried on two styles grown by today's code).
+- Against today's code: bodies and stumps the same. Hair that is grown again differs in single strands, as searches are made on a part of the body
+  (same number in the skin). Clothes at normal distance the same; of the close-up level, trousers and skirts within 0.01 mm on ordinary
+  bodies, tops up to 0.35 mm, and on the biggest builds single spots shift by up to 3 cm, as they do with any change to the breasts;
+  how well it fits (`still short`, all 15 added up) is the same, 389 mm against 386.
+- Joining: these steps run once more in full (`tools/art_steps.json` inputs changed), which fills the store. Do it in a pack that
+  changes a body anyway. Not tried: the PC, Windows, the man's clothes, the bought clothes, limbs.
+- Tool tests: all pass but `test_voices` and `test_mh_headtopo` (need `scipy` and Blender's `mathutils`, the same without this).
+
 ## Inside kin-art (from the PC's log, one of 8 meshes, 587 s)
 
 269 s before the first FBX line (not known what runs there), 94 s to LOD1, LOD1 165 s, LOD2 36 s, LOD3 21 s, some 15 s after each

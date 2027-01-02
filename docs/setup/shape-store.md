@@ -30,6 +30,10 @@ and writing the files is done every time.
 
 A new shared helper that one of these sums calls must be in that sum's list of files (`SUM_FILES`).
 
+Two things keep a change where it is made: a spot of cloth over the line between two faces of skin always takes the same one of them,
+and a shape only counts for the near level's net where it moves the skin (`MOVED` in `mh_smooth.py`). Without them a bigger
+breast moved the trousers by a millionth of a millimetre, and every garment was done again.
+
 ## Hair
 
 - `hair-grow` keys each style on the part of the body it was grown on (head, to the waist, to the hips, whole), the collision
@@ -44,6 +48,9 @@ A new shared helper that one of these sums calls must be in that sum's list of f
 - **Kept per garment inside one shape:** tops are stretched to the highest waistband among all clothes, so a garment's shape depends
   on the others. One shape of one base is the smallest safe piece.
 - **The near level of a garment the changed shape moves:** where its net is made finer depends on all its shapes together.
+- **`kin-parts` and `kin-art`:** ears, tails and fur follow the body's own shapes, and the slow half, `kin-art`, runs in Unreal: it empties
+  the kin's folder and reads every mesh again. Skipping the meshes whose files are the same would save about an hour after most body
+  changes, but needs changed Unreal code and a trial on the PC, so it is not in here.
 - **`makehuman-bodies`:** a body is one file with all shapes in it, and Unreal reads it whole. One changed shape is a new file.
 - **Moving old hair to a changed scalp** isn't done: after the above nothing regrows for sliders, and for a changed plain head it
   couldn't be shown to look the same.

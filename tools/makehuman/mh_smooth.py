@@ -558,7 +558,7 @@ class Skin:
             np.add.at(self.up, self.tris[:, i], normal)
         self.up /= np.maximum(np.linalg.norm(self.up, axis=1, keepdims=True), 1e-14)
         self.tree = BVHTree.FromPolygons(flat.tolist(), self.tris.tolist(), all_triangles=True)
-        self.known = {}
+        self.known, self.rounds = {}, {}
         self.texture = np.zeros((self.made.points, 2))      # one place on the skin's picture for each point
         if mesh.uv_layers.active:
             at = self.made.corners(_read(mesh.uv_layers.active.data, "uv", 2).astype(np.float64))
@@ -604,7 +604,13 @@ class Skin:
 
 
     def round(self, name):
-        """The whole rounder skin in this shape (None: the plain body), and which way it faces at each point."""
+        """The whole rounder skin in this shape (None: the plain body), and which way it faces at each point. Worked out once for all
+        clothes (a few MB a shape)."""
+        if name not in self.rounds:
+            self.rounds[name] = self._round(name)
+        return self.rounds[name]
+
+    def _round(self, name):
         x = self.first if name is None else self.shapes[name].astype(np.float64)
         p = (self.made(x) @ self.world[:3, :3].T + self.world[:3, 3]) * self.scale
         n = np.zeros_like(p)
