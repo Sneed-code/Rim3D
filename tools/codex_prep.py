@@ -916,8 +916,7 @@ def main():
             ok += 1 if prep(src, name, table[name]) else 0
         except Exception as e:  # noqa: BLE001 (Blender raises RuntimeError and others)
             print(f"CODEXPREP {name}: FAILED: {type(e).__name__}: {e}")
-            if not os.path.exists(os.path.join(OUT, name, f"{name}_Game.fbx")):  # else the one made before stays in use
-                failed.append(name)
+            failed.append(name)  # also where the one made before would stay in use: nobody noticed for days (the cruise missile launcher)
     print(f"CODEXPREP done: {ok} of {len(names or table)}")
     if failed:
         # The art step stops here and says so, not a game test an hour later (PR 730: five town doors without a model).
