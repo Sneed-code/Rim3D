@@ -27,6 +27,11 @@ void FJoinedAheadTurn::Finish(TFunctionRef<void()> LetGo)
 
 void FJoinedAheadTurn::Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFunctionRef<void()> Draw, TFunctionRef<void()> LetGo)
 {
+	Run(Sim, DeltaTime, Order, Draw, LetGo, []() { return false; });
+}
+
+void FJoinedAheadTurn::Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFunctionRef<void()> Draw, TFunctionRef<void()> LetGo, TFunctionRef<bool()> Busy)
+{
 	if (LandGeneration != Sim.GetLandGeneration())
 	{
 		if (bDrawing)
@@ -39,8 +44,12 @@ void FJoinedAheadTurn::Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFu
 	const bool bOn = GJoinedAheadOn.GetValueOnGameThread() != 0 && Sim.GetSim() && Sim.IsJoined();
 	const colony::Sim* const Colony = Sim.GetColonySim();
 	const auto MapOf = [Colony](int32 Of) { return Of < 0 ? Colony : Colony->otherMap(Of); };
-	if (bDrawing && (!bOn || !Sim.IsBeyondTile(Tile) || Tile == Sim.GetViewedTile() || Age > JoinedAheadDrawSeconds))
+	if (bDrawing && (!bOn || !Sim.IsBeyondTile(Tile) || Tile == Sim.GetViewedTile() || (Age > JoinedAheadDrawSeconds && !bBusy)))
 	{
+		if (FSeen* const Half = bBusy ? Seen.Find(Tile) : nullptr)
+		{
+			*Half = FSeen();  // out of sight before all of it stood: again next time
+		}
 		Finish(LetGo);  // done, or walked on already: the picture stands until the real drawing does
 	}
 	if (!bOn)
@@ -66,6 +75,7 @@ void FJoinedAheadTurn::Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFu
 			bDrawing = true;
 			Tile = Next;
 			Age = 0.0f;
+			bBusy = false;
 			One.Made = MapOf(Next);
 		}
 	}
@@ -75,6 +85,7 @@ void FJoinedAheadTurn::Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFu
 		if (Look.IsOpen())
 		{
 			Draw();
+			bBusy = Busy();
 		}
 		Age += DeltaTime;
 	}
@@ -140,6 +151,6 @@ void UProcDressAheadSubsystem::Tick(float DeltaTime)
 {
 	if (USimSubsystem* const Sim = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr)
 	{
-		Turn.Run(*Sim, DeltaTime, 7, [this, DeltaTime]() { UProcDressSubsystem::Tick(DeltaTime); }, [this]() { Reset(); });
+		Turn.Run(*Sim, DeltaTime, 7, [this, DeltaTime]() { UProcDressSubsystem::Tick(DeltaTime); }, [this]() { Reset(); }, [this]() { return IsCatchingUp(); });
 	}
 }

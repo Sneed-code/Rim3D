@@ -39,7 +39,7 @@ chunk that changed.
 
 `UProcDressSubsystem` draws them instanced, in regions of 128 m, and rebuilds a region when a chunk's version changes. A kind
 whose mesh is not in the project is skipped and named once in the log (`LogProcDress`). Small pieces fade out sooner and the
-smallest cast no shadow. Console: `ProcDress.Enable`, `ProcDress.CullM`,
+smallest cast no shadow. A new game draws all of it at once; over a tile's edge it is spread (`joined-world.md`). Console: `ProcDress.Enable`, `ProcDress.CullM`,
 `ProcDress.WindM` (how far vines and the like move). Forest pieces take a plant library model where one fits the spot and is held
 the same way (`dressPick`, `docs/design/plant-library.md`); the others keep their own mesh.
 Per-instance data: moss, wet, weather, tint (0 to 3).
