@@ -83,6 +83,12 @@ class SimCheck(unittest.TestCase):
         found = self.faults(code, "#include <string>\n" + LINKS.replace("struct COLONY_API Open", things + "struct COLONY_API Open", 1))
         self.assertEqual([n for _, n, _ in found], [2], found)
 
+    def test_a_call_of_our_own_with_the_wrong_number(self):
+        """TerrBuildChunkMeshes (world, 2026-12-26 to 2027-01-02): one branch took a parameter out, the other brought a new call with it."""
+        code = "namespace { void Own(int32 A, const FVector& B) {} }\nvoid Good() { Own(1, FVector()); }\nvoid Long() { Own(1, FVector(), 2); }\n" \
+               "void Short() { Own(1); }\nvoid Engine() { SetNothingKnown(1, 2, 3, 4); }\n"
+        self.assertEqual([n for _, n, m in self.faults(code) if "Own" in m], [3, 4])
+
     def test_what_the_game_cannot_link(self):
         """Things::count() in the colony view's test: it compiled here and failed the playtest pack's PC build (2026-12-27)."""
         lines = {"S.count()": True, "S.count(1)": True, "colony::Shut::number": True, "S.through()": True, "S.further()": True, "colony::alone(1)": True,
