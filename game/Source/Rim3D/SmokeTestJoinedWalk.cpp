@@ -9,12 +9,14 @@
 #include "HorizonSubsystem.h"
 #include "JoinedPictures.h"
 #include "PawnSubsystem.h"
+#include "ProcDressSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "RailwaySubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
+#include "ColonySim/Apparel.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -34,6 +36,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
+
+#include <string>
 
 namespace
 {
@@ -71,6 +75,8 @@ namespace
 		colony::Entity Friend = colony::kNoEntity;
 		const ASimPawnActor* FriendBody = nullptr;
 		TArray<FJoinedWalkFrame> Frames;
+		/** When the picture stood by the line, with the colonist in hand: what takes long before that is the start of the game. */
+		double ReadyAt = 0.0;
 		double Last = 0.0;
 		/** Seconds between the two frames before. */
 		double LastTook = 0.0;
@@ -144,6 +150,14 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 	const auto Terrain = [this]() { return GetWorld()->GetSubsystem<UTerrainSubsystem>(); };
 	const auto Horizon = [this]() { return GetWorld()->GetSubsystem<UHorizonSubsystem>(); };
 
+	const auto Forget = [=]()
+	{
+		State->Frames.Reset();
+		State->Last = 0.0;
+		State->LastTook = 0.0;
+		State->CrossedAt = 0.0;
+		State->SeenTile = Bridge()->GetViewedTile();
+	};
 	const auto Run = [=, this](float Yaw)
 	{
 		AProtagonistPawn* const Body = Prot()->GetBody();
@@ -153,11 +167,7 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			return;
 		}
 		Body->Look(FMath::FindDeltaAngleDegrees(Body->GetYaw(), Yaw), 0.0f);
-		State->Frames.Reset();
-		State->Last = 0.0;
-		State->LastTook = 0.0;
-		State->CrossedAt = 0.0;
-		State->SeenTile = Bridge()->GetViewedTile();
+		Forget();
 		const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		State->Body = Pawns ? Pawns->FindPawn(Prot()->GetControlled()) : nullptr;
 		Body->SetScriptedInput(0.0, 1.0, false, false);
@@ -166,6 +176,29 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			GEngine->Exec(GetWorld(), TEXT("t.HitchFrameTimeThreshold 40"));
 			GEngine->Exec(GetWorld(), TEXT("stat dumphitches -start"));
 		}
+	};
+	// The longest frames of a whole phase, wherever they fell: the next tile is drawn before the line, the rest of it after.
+	const auto NoteLongest = [=, this](const TCHAR* Name)
+	{
+		TArray<FJoinedWalkFrame> Longest = State->Frames;
+		Longest.Sort([](const FJoinedWalkFrame& A, const FJoinedWalkFrame& B) { return A.Ms > B.Ms; });
+		FString Text = FString::Printf(TEXT("%s: longest frames of all %d:"), Name, Longest.Num());
+		for (int32 I = 0; I < FMath::Min(3, Longest.Num()); ++I)
+		{
+			Text += FString::Printf(TEXT(" %.0f ms"), Longest[I].Ms);
+			if (State->CrossedAt > 0.0)
+			{
+				Text += FString::Printf(TEXT(" (%+.1f s from the line)"), Longest[I].At - State->CrossedAt);
+			}
+		}
+		if (const UProcDressSubsystem* const Dress = GetWorld()->GetSubsystem<UProcDressSubsystem>())
+		{
+			const FProcDressStats& Land = Dress->GetStats();
+			Text += FString::Printf(TEXT("; the land's dressing %s, %lld pieces, %.0f ms of work in %d frames, %.0f ms at most in one go"),
+				Dress->IsCatchingUp() ? TEXT("still coming") : TEXT("stands"), Land.Instances, Land.FullBuildMs, Land.BuildFrames, Land.SlowestStepMs);
+		}
+		Notes.Add(Text);
+		UE_LOG(LogTemp, Display, TEXT("%s"), *Text);
 	};
 	const auto Watch = [=, this]()
 	{
@@ -230,6 +263,11 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			Name, Worst, Median, Over50, Jump, bSameBody ? TEXT("yes") : TEXT("no"), Terrain()->GetSlowestTakeOverMs(), Terrain()->GetSlowestAheadMs());
 		Notes.Add(Line);
 		UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+		NoteLongest(Name);
+		if (const int32 Worn = static_cast<int32>(Bridge()->GetSim()->apparel().worn(Prot()->GetControlled()).size()); Worn != 2 && (WantTile == -1 || WantTile == State->Tile))
+		{
+			Fail(FString::Printf(TEXT("%s: the colonist has %d pieces of clothing on, 2 wanted"), Name, Worn));
+		}
 		if (!Prot()->IsDirectMode())
 		{
 			Fail(FString::Printf(TEXT("%s: the player lost hold of the colonist"), Name));
@@ -298,6 +336,17 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			colony::Position& At = Sim->things().registry().get<colony::Position>(Me);
 			At.x = State->X;
 			At.y = State->Y;
+			// Seed 42's main character is a nudist and lands with nothing on. Dressed, the pictures show whether clothes come over the line.
+			const colony::DefId Cloth = Sim->defs().idOf("Things", "Cloth");
+			for (const char* const Name : {"Apparel_TShirt", "Apparel_Pants"})
+			{
+				std::string Why;
+				const colony::Entity Piece = Sim->apparel().make(Sim->defs().idOf("Things", Name), Cloth, -1, colony::CellPos{FMath::FloorToInt32(At.x), FMath::FloorToInt32(At.y), 0}, &Why);
+				if (Piece == colony::kNoEntity || !Sim->apparel().putOn(Me, Piece, Why))
+				{
+					Fail(FString::Printf(TEXT("joinedwalk: the main character can't be dressed: %s"), UTF8_TO_TCHAR(Why.c_str())));
+				}
+			}
 			// Another colonist stands a few metres behind, to be seen from the other side.
 			for (const auto [E, C] : Sim->things().registry().view<const colony::Colonist>().each())
 			{
@@ -324,6 +373,18 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			}
 			State->LandGeneration = B->GetLandGeneration();
 		};
+		Phase.OnFrame = [=]()
+		{
+			if (State->ReadyAt == 0.0 && Horizon()->IsBuilt() && !Horizon()->IsBusy())
+			{
+				State->ReadyAt = FPlatformTime::Seconds();
+				Forget();
+			}
+			if (State->ReadyAt > 0.0)
+			{
+				Watch();
+			}
+		};
 		Phase.Ready = [=]()
 		{
 			TArray<FTerrainPictureRect> Rects;
@@ -332,6 +393,7 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		};
 		Phase.Verify = [=, this]()
 		{
+			NoteLongest(TEXT("joinedwalk_start"));
 			TArray<FTerrainPictureRect> Rects;
 			Terrain()->GetJoinedPictures(Rects);
 			State->HorizonBuilds = Horizon()->GetStats().Builds;
@@ -375,13 +437,16 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		Phase.MeasureSeconds = 2.0f;
 		Phase.Setup = [=]()
 		{
+			Forget();
 			if (AProtagonistPawn* const Body = Prot()->GetBody())
 			{
 				Body->Look(FMath::FindDeltaAngleDegrees(Body->GetYaw(), State->Yaw + 180.0f), 0.0f);
 			}
 		};
+		Phase.OnFrame = Watch;
 		Phase.Verify = [=, this]()
 		{
+			NoteLongest(TEXT("joinedwalk_back_view"));
 			const UJoinedPictureSubsystem* const Stills = GetWorld()->GetSubsystem<UJoinedPictureSubsystem>();
 			Notes.Add(FString::Printf(TEXT("joinedwalk_back_view: %d still pictures of the colony kept, %d grounds"), Stills ? Stills->GetKeptCount() : 0, Terrain()->GetPictureCount()));
 			if (!Stills || !Stills->HasPicture(-1) || Terrain()->GetPictureCount() < 1)

@@ -2798,6 +2798,24 @@ bool UTerrainSubsystem::TakeOver(USimSubsystem& Sim)
 	return true;
 }
 
+const colony::PlantSites* UTerrainSubsystem::FindPlantSites(const colony::Sim* Of, uint64& OutSeed) const
+{
+	if (Of && bBuilt && BuiltSim == Of)
+	{
+		OutSeed = PlantLibSeed;
+		return &PlantLibSites;
+	}
+	for (const FPicture& Picture : Pictures)
+	{
+		if (Of && Picture.bBuilt && Picture.BuiltSim == Of)
+		{
+			OutSeed = Picture.PlantLibSeed;
+			return &Picture.PlantLibSites;
+		}
+	}
+	return nullptr;
+}
+
 void UTerrainSubsystem::GetJoinedPictures(TArray<FTerrainPictureRect>& Out) const
 {
 	Out.Reset();

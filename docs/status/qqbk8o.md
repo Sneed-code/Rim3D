@@ -1,16 +1,21 @@
 # qqbk8o: one connected world
 
-- **Contains** mks6fz-empire + bn7uf0 (fixed world) + 7wu4mf (railway). Doc: `docs/design/joined-world.md`. Off by default.
-- **Sim, done:** tiles in one frame laid like bricks; small saves (0.2 to 0.3 MB a visited tile); empty tiles not made at speed and dropped when
-  unchanged; horses, vehicles, carried people, chasers and shots go over the line; roads and rails of neighbours meet; Thalassa
-  stands level in the land. No hourly fingerprint in the game any more (it cost 86 ms once an hour).
-- **Unreal, written but never compiled:** tile origins, same body over the line, ground drawn ahead, one horizon, still pictures
-  of the map you left. `uecheck.py` passes.
-- **Part 3 (12-24, on top of mks6fz-world `3044c2c9`):** trains carry the player and drafted friends from tile to tile; Thalassa's line reaches its
-  neighbours; people, animals, weapons and vehicles over the line stay drawn, with the same bodies; a town's buildings, roofs, roads and stops are drawn before
-  the line. New files: `SimTrainRide.cpp`, `BeyondBodies.h`, `JoinedAhead.{h,cpp}`. New drawing code that keeps something for each pawn: use `TBeyondBodies`.
-- **PC checks: new smoke `joinedwalk` (longest frame at the line, a friend left behind, the next tile drawn ahead, a train ride over a line), then `othermap`, `horizon`, `world`, `devtravel`, `saves`.
-- **Clashes:** 3nrc2z owns `WorldTravelRules.tileMetres` (read here, 1000 without it). p8gwn4 (fly mode) also changes `HorizonSubsystem`: keep
-  its camera, and this one's `FHorizonShape` and `GetLandGeneration`. gcu6pv, 5avmlk and any new drawing system with an actor of its own: use
-  `JoinedPictures::Leave` where it destroys that actor. Save: section `world` v5, `maps` v2, `LandPlace.z`.
-- **Checks:** `JoinedWorldTests.cpp`, ctest `simrun_joined`.
+Merged with the world pack (PR 743). Doc: `docs/design/joined-world.md`. Off by default (`World.Joined 1` before a new game).
+
+## After the merge (2027-01-02, on mks6fz-next `3441a3edf`): no 2 second freeze at a tile's edge
+
+- **Cause:** the land's vines, logs and rubble (`UProcDressSubsystem`) were all drawn in one frame, 1.8 s, once for the tile ahead and once after
+  walking over. Now 4 ms a frame, nearest first; the picture from before stays until the new drawing is whole (`JoinedPictures::EKind`).
+- A new game and a loaded one are drawn in one go as before, by the same code.
+- The tile ahead now picks its vines by its own climate and ground (`UTerrainSubsystem::FindPlantSites`), not by the ones of the map you stand on, so
+  nothing changes its looks when you cross.
+- **No clothes in the test's pictures was the test:** seed 42's main character is rolled a nudist and lands bare. The smoke dresses it now and fails if the
+  clothes don't come over the line.
+- **Smoke:** `joinedwalk` notes the three longest frames of every phase and how long the dressing took. Then `world`, `horizon`, `load`.
+  Look at: the two pictures of `joinedwalk` (clothes, forest floor there), and "at most in one go" in the notes: over 50 ms means one kind is still too heavy.
+- **Never compiled in Unreal.** uecheck and simcheck are clean. New here: `LoadPackageAsync`. No sim code, no data, no art step changed.
+
+## Traps for other branches
+
+- A drawing system with an actor of its own hands it to `JoinedPictures::Leave` where it would destroy it. Something kept for each pawn: `TBeyondBodies`.
+- Save: section `world` v5, `maps` v2, `LandPlace.z`. Checks: `JoinedWorldTests.cpp`, ctest `simrun_joined`.
