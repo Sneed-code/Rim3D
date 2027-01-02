@@ -1,5 +1,5 @@
 {
- "comment": "Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength, armLength: share of the limb the skeleton gains or loses. Not read by the game yet.",
+ "comment": "Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength, armLength: share of the limb the skeleton gains or loses; layers: sliders of assets/skin_layers. Not read by the game yet.",
  "elf": {
   "height": {
    "f": 1.07,
@@ -45,7 +45,15 @@
      0.4
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Anvethe",
@@ -84,7 +92,15 @@
      0.3
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Sabrae",
@@ -123,7 +139,15 @@
      0.1
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Ysolde",
@@ -162,7 +186,15 @@
      0.2
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Corvane",
@@ -201,7 +233,15 @@
      0.0
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Ithren",
@@ -240,7 +280,15 @@
      0.0
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Oduran",
@@ -279,7 +327,15 @@
      0.0
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Faelun",
@@ -318,7 +374,15 @@
      0.1
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.0,
+     "weathered": 0.0,
+     "freckles": 0.0,
+     "ruddy": 0.0,
+     "pattern": 0,
+     "scars": {}
+    }
    }
   ]
  },
@@ -371,7 +435,15 @@
      0.35
     ],
     "beard": null,
-    "plaits": "thick"
+    "plaits": "thick",
+    "layers": {
+     "age": 0.4,
+     "weathered": 0.5,
+     "freckles": 0.9,
+     "ruddy": 0.35,
+     "pattern": 0,
+     "scars": {}
+    }
    },
    {
     "name": "Brynja",
@@ -414,7 +486,17 @@
      0.25
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.85,
+     "weathered": 0.8,
+     "freckles": 0.25,
+     "ruddy": 0.25,
+     "pattern": 1,
+     "scars": {
+      "cheek_r": 1.0
+     }
+    }
    },
    {
     "name": "Marrow",
@@ -457,7 +539,15 @@
      0.3
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.45,
+     "weathered": 0.55,
+     "freckles": 0.0,
+     "ruddy": 0.1,
+     "pattern": 2,
+     "scars": {}
+    }
    },
    {
     "name": "Torvi",
@@ -500,7 +590,17 @@
      0.35
     ],
     "beard": null,
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.45,
+     "weathered": 0.5,
+     "freckles": 0.6,
+     "ruddy": 0.22,
+     "pattern": 3,
+     "scars": {
+      "chin_l": 1.0
+     }
+    }
    },
    {
     "name": "Dorrik",
@@ -544,7 +644,17 @@
      0.0
     ],
     "beard": "Full",
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.65,
+     "weathered": 0.8,
+     "freckles": 0.55,
+     "ruddy": 0.7,
+     "pattern": 4,
+     "scars": {
+      "brow_r": 1.0
+     }
+    }
    },
    {
     "name": "Haldrun",
@@ -588,7 +698,15 @@
      0.0
     ],
     "beard": "Forked",
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 1.0,
+     "weathered": 0.9,
+     "freckles": 0.35,
+     "ruddy": 0.22,
+     "pattern": 5,
+     "scars": {}
+    }
    },
    {
     "name": "Obrek",
@@ -632,7 +750,17 @@
      0.0
     ],
     "beard": "Round",
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.6,
+     "weathered": 0.8,
+     "freckles": 0.0,
+     "ruddy": 0.1,
+     "pattern": 6,
+     "scars": {
+      "nose_r": 1.0
+     }
+    }
    },
    {
     "name": "Stenn",
@@ -676,7 +804,15 @@
      0.0
     ],
     "beard": "Plaited",
-    "plaits": null
+    "plaits": null,
+    "layers": {
+     "age": 0.45,
+     "weathered": 0.6,
+     "freckles": 0.4,
+     "ruddy": 0.35,
+     "pattern": 7,
+     "scars": {}
+    }
    }
   ]
  }

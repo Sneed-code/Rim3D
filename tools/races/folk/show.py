@@ -8,7 +8,7 @@ import numpy as np, cv2
 import folk, people
 from folk import B, ME, MR, S, REPO
 from scipy.spatial import cKDTree
-import eye_bake as EB, eye_preview as PV, eye_turn as ET, eye_pieces as EP, face_preview as FP, skin_preview as SP
+import eye_bake as EB, eye_preview as PV, eye_turn as ET, eye_pieces as EP, face_preview as FP, skin_preview as SP, skin_layers
 HERE = os.path.dirname(os.path.abspath(__file__)); SHEETS = "/mnt/project-files/materials/textures"; unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 TILE = dict(Linen=.24, Twill=.22, Cotton=.26, Silk=.24, Wool=.22, Knit=.24, Leather=.5, Suede=.5, Bronze=.25, Brass=.25, Felt=.5)
 
@@ -232,16 +232,16 @@ def make(data, work, race, sex, i, eye=True):
         open(os.path.join(grow, "key"), "w").write(key)
     full = f"{grow}/out/{st}.abc" if os.path.exists(f"{grow}/out/{st}.abc") else f"{grow}/grown/{st}.abc"; out["head"] = hd
     # skin sheets: the shared human skin under this person's own tone
-    skin = {**SP.LOOK[sex], "skin": L["skin"], "lip": L["lip"], "live": 1., "age": .25 + .9 * D.who.get("age", people.RACES[race]["age"][sex]), "flush": .75 if race == "dwarf" else .4, "hair": tuple(np.clip(np.array(L["hair"]) ** (1 / 2.2), 0, 1) * .8)}; skin["stubble"] = .75 if L["beard"] else 0; life = L.get("life"); key = json.dumps([skin, 4, life, open(os.path.join(HERE, "skinlines.py")).read() if life else 0], default=float); parts = {**{k: v[0] for k, v in SP.PARTS.items()}, "whole": (0., 0., 1., 1.)}
+    skin = {**SP.LOOK[sex], "skin": L["skin"], "lip": L["lip"], "live": 1., "age": .25 + .9 * D.who.get("age", people.RACES[race]["age"][sex]), "flush": .75 if race == "dwarf" else .4, "hair": tuple(np.clip(np.array(L["hair"]) ** (1 / 2.2), 0, 1) * .8)}; skin["stubble"] = .75 if L["beard"] else 0; layers = L.get("layers"); key = json.dumps([skin, 4, layers, skin_layers.stamp() if layers else 0], default=float); parts = {**{k: v[0] for k, v in SP.PARTS.items()}, "whole": (0., 0., 1., 1.)}
     if not os.path.exists(home + "/skinkey") or open(home + "/skinkey").read() != key:
         SP.PARTS["whole"] = ((0., 0., 1., 1.), 3072, 3072)
         for part in SP.PARTS: SP.go(home, sex, skin, part=part)
         for part in ("skin", "whole"):        # the roots of the hair on the scalp, as the game paints them (scalp_sheet.py)
             (u0, v0, uw, vh), W_, H_ = SP.PARTS[part]; f_ = f"{home}/{part}_{sex}_colour.png"; im = cv2.imread(f_, -1).astype("f4") / 65535; H_, W_ = im.shape[:2]; U_, V_ = np.meshgrid(u0 + (np.arange(W_) + .5) / W_ * uw, v0 + (np.arange(H_) + .5) / H_ * vh); U_, V_ = U_.astype("f4"), np.where(V_ < .5166, 1.0332 - V_, V_).astype("f4"); sc_ = SP.rgba(SP.RULES + "scalp.png"); ok_ = (U_ > .602) & (V_ < .915) & (U_ < .998); a = np.clip(.60 * SP.crop(sc_[..., 0], (.60, .5166, .40, .40), U=U_, V=V_) + .5 * SP.crop(sc_[..., 1], (.60, .5166, .40, .40), U=U_, V=V_), 0, .88) * ok_; hc = np.clip(np.array(L["hair"]) * .55, 0, 1) ** (1 / 2.2); im = im + (hc[::-1] - im[..., :3]) * a[..., None]; cv2.imwrite(f_, (np.clip(im, 0, 1) * 65535).astype("u2"))
-        if life: import skinlines; skinlines.draw(home, sex, life, D.who["seed"])
+        if layers: skin_layers.draw(home, sex, layers)        # the race's own files over the shared skin, which stays as it is
         open(home + "/skinkey", "w").write(key)
     np.savez(home + "/scene.npz", **out); tone = [float(x) for x in L["hair"]]; fs = subprocess.run(["true"])
-    job = dict(scene=home + "/scene.npz", sex=sex, work=home, wear=os.path.join(HERE, "dress.py"), cloth=cloth, sheets=SHEETS, strands=strands, strand_tone=stone, parts=parts, micro=1.0 + .7 * (life or {}).get("rough", 0), shine=1.2 - .25 * (life or {}).get("rough", 0), lash=FP.LASH[sex], hair=[min(x * 1.0 + .003, .40) for x in tone], tone=tone, beard_tone=[x * .92 for x in tone], skip=["none"], height=people.RACES[race]["height"][sex], style=full, under=f"{grow}/grown/{st}Under.abc", iris=L["iris"], seed=D.who["seed"]); json.dump(job, open(home + "/job.json", "w")); print(tag, D.who["name"], "made", flush=True)
+    job = dict(scene=home + "/scene.npz", sex=sex, work=home, wear=os.path.join(HERE, "dress.py"), cloth=cloth, sheets=SHEETS, strands=strands, strand_tone=stone, parts=parts, micro=1.0 + skin_layers.NUM["pores"] * (layers or {}).get("weathered", 0), shine=1.2 + skin_layers.NUM["shine"] * (layers or {}).get("weathered", 0), lash=FP.LASH[sex], hair=[min(x * 1.0 + .003, .40) for x in tone], tone=tone, beard_tone=[x * .92 for x in tone], skip=["none"], height=people.RACES[race]["height"][sex], style=full, under=f"{grow}/grown/{st}Under.abc", iris=L["iris"], seed=D.who["seed"]); json.dump(job, open(home + "/job.json", "w")); print(tag, D.who["name"], "made", flush=True)
 
 
 def eyes(job, cam, pixel, tag=""):

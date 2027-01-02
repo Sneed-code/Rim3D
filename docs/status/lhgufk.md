@@ -19,8 +19,10 @@ numbers give), blended by whose skin it is; the skin lifted only beside a thick 
 neck and the shoulder caps let down (`lift`, `drop`), the muscle between them a long slope (`traps`), the arm narrow at its root, full at the cap, narrow
 again, full at the biceps: that is what stops shoulders reading as boxes; the builds Muscle_Arms, _Torso, _Legs on top. Man 1.40 m, woman 1.30 m (shape times `height`), heads
 small enough not to read as gnomes. Women's faces: high cheekbones, strong jaw, no full cheeks. `age` of a dwarf never under 0.25 (the test holds it).
-**Lived-in faces.** `age` .34 to .72, own lids, `life` in people.LOOKS: `skinlines.py` draws fold lines, freckles, red cheeks, old scars and rougher skin over the
-shared skin sheets, per person. PREVIEW ONLY so far: in the game these belong in the skin rules (`docs/design/skin-rules.md`), by the person's number. The pictures
+**Lived-in faces.** `age` .34 to .72, own lids, and **skin layers for any humanoid race** (`assets/skin_layers`, made by `tools/makehuman/skin_layers.py build`):
+age folds (8 patterns), weathered skin, freckles, red cheeks, scars (brow, cheek, chin, nose, either side), each a slider 0 to 1 laid over the shared skin, which
+is only read; all at 0 changes nothing. Each person's sliders stand under `layers` in `people.json`; the previews lay on the same files. `layers.json` says how a game
+material must do it (`how`, `numbers`). Scars only where somebody set them, never by chance (`skin-rules.md`). Not in a game material yet. Test: `test_skin_layers.py`. The pictures
 also roll the game's own uneven faces (`mh_uneven.py`); the files in `assets/folk` stay even, because the game adds its own. Dwarves' brows are bushy strands.
 **Arms at rest.** `show.py let_down`: arms come down to `hang` and the forearm turns out until skin is 1 cm clear of trunk and thighs (the plain stand pose put a
 dwarf woman's forearms 2 cm into her hips). THE GAME'S CLIPS NEED THE SAME for dwarves: run the clipping check on this build first.

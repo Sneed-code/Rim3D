@@ -1,0 +1,85 @@
+{
+ "comment": "Skin layers for every humanoid race on the shared body, written by tools/makehuman/skin_layers.py build. In no game yet.",
+ "area": [
+  0.755,
+  0.4166,
+  0.205,
+  0.2
+ ],
+ "sliders": [
+  "age",
+  "weathered",
+  "freckles",
+  "ruddy"
+ ],
+ "patterns": 8,
+ "scars": [
+  "brow_l",
+  "brow_r",
+  "cheek_l",
+  "cheek_r",
+  "chin_l",
+  "chin_r",
+  "nose_l",
+  "nose_r"
+ ],
+ "numbers": {
+  "reach": 1.5,
+  "fold": 1.9,
+  "scar": 1.3,
+  "cushion": 0.05,
+  "cushion_reach": 4.0,
+  "blotch_reach": 4.0,
+  "slope": 5.5,
+  "fold_tint": [
+   0.8,
+   0.69,
+   0.64
+  ],
+  "fold_tint_much": 0.6,
+  "scar_tint": [
+   1.16,
+   1.1,
+   1.1
+  ],
+  "scar_tint_much": 0.9,
+  "freckle_tint": [
+   0.8,
+   0.62,
+   0.48
+  ],
+  "freckle_tint_much": 0.75,
+  "freckle_from": 0.8,
+  "freckle_gain": 0.34,
+  "freckle_edge": 4.0,
+  "ruddy_tint": [
+   1.0,
+   0.7,
+   0.66
+  ],
+  "weather_tint": [
+   0.95,
+   0.86,
+   0.82
+  ],
+  "weather_tint_much": 0.5,
+  "fold_rough": 0.1,
+  "weather_rough": 0.05,
+  "tile": [
+   0.3,
+   0.3
+  ],
+  "pores": 0.7,
+  "shine": -0.25
+ },
+ "how": [
+  "Sheets cover `area` (u0, v0, width, height) of MakeHuman's layout, pictures stored with u across and v down; grain repeats every numbers.tile of the layout. F = where.b. All sliders 0 to 1; tints multiply the colour as colour * mix(1, tint, amount), in sRGB values.",
+  "height = (-fold * reach * age * folds[pattern] + sum over scars of slider * 2 * (scar_height - 128/255) + cushion * weathered * 2 * cushion_reach * (grain.r - 128/255)) * F; folds and scar sheets hold one pattern or place per channel; v above the middle is the right side; a left-side scar reads the sheet mirrored about v = 0.5166",
+  "normal: height's slope per pixel of the full sheet (1/9846 of the layout) * slope, taken off the base normal; roughness + fold_rough * age * reach * folds * F + weather_rough * weathered * F",
+  "s = .55 + .45 * (mean face colour): fold tint and its strength follow s, so dark skin is not reddened: mix(1, tint * s + .2, age * reach * folds * fold_tint_much * F)",
+  "scars: scar_tint by scar_pale * slider * scar_tint_much * F",
+  "freckles: f = clamp((freckles[pattern % 4] - (freckle_from - freckle_gain * slider)) * freckle_edge) * where.r, off at 0: freckle_tint by f * freckle_tint_much * F",
+  "ruddy: ruddy_tint by (.45 + .55 * grain.b) * where.g * slider * F; weathered: weather_tint by clamp(blotch * .5) * weather_tint_much * slider * F, blotch = (grain.g - 128/255) * 2 * blotch_reach",
+  "the shared skin's pore strength * (1 + pores * weathered), shine * (1 + shine / 1.2 * weathered)"
+ ]
+}

@@ -6,6 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 import beard, folk
 from folk import B, ME, S, REPO, head_only
+import skin_layers
 from people import RACES, LOOKS
 OUT = os.path.join(REPO, "assets", "folk"); WORN = 1.1
 
@@ -48,11 +49,11 @@ def main(data, work=None):
             if "ears" in R: write(tag + "ears", np.where(still[:, None], 0, ears))
             for i, h in enumerate(H):
                 write(f"{tag}face{i}", np.where(still[:, None], 0, h["face"] - face + h["ears"] - ears)); p = p0 + h["face"] + h["ears"]; a = shut(F, p, F.tri); wrong = any(v is not None for v in a); bad += wrong; who = R[sex][i]; print(tag + str(i), who["name"], "shut at 1.1" if not wrong else f"OPEN {a} mm", flush=True)
-                L = LOOKS[who["name"]]; info[race]["people"].append(dict(name=who["name"], sex=sex, face=i, builds={**R["builds"][sex], **who.get("builds", {})}, age=who.get("age", R["age"][sex]), **{k: L[k] for k in ("skin", "lip", "iris", "hair", "style", "brow", "beard")}, plaits=L.get("plaits")))
+                L = LOOKS[who["name"]]; info[race]["people"].append(dict(name=who["name"], sex=sex, face=i, builds={**R["builds"][sex], **who.get("builds", {})}, age=who.get("age", R["age"][sex]), **{k: L[k] for k in ("skin", "lip", "iris", "hair", "style", "brow", "beard")}, plaits=L.get("plaits"), layers=skin_layers.checked(L.get("layers", {}))))
                 z = work and os.path.join(work, f"{race}_{sex}{i}", "scene.npz")
                 if z and os.path.exists(z):
                     z = np.load(z); q = z["body_p"]; c = (F.base[sex][:S] - [0, 0, F.base[sex][:S, 2].min()]); g = [z[f"strand{j}_p"].reshape(len(z[f"strand{j}_n"]), -1, 3) for j in range(9) if f"strand{j}_p" in z.files]
                     own = (1 + len(beard.STYLES[L["beard"]].get("braids", [])) if L["beard"] else 0) + (2 if L.get("plaits") else 0)        # show.py's order: beard, plaits, hairline, brows
                     if own: strands(race.title() + (L["beard"] + "Beard" if L["beard"] else L["plaits"].title() + "Plaits") + (who["name"] if L.get("plaits") else ""), g[:own], q, c)
                     if i == 1: strands(race.title() + {"f": "Women", "m": "Men"}[sex] + "Hairline", g[own:own + 1], q, c)        # for every combed-back style: fine hairs at the edge and before the ears
-    json.dump(dict(comment="Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength, armLength: share of the limb the skeleton gains or loses. Not read by the game yet.", **info), open(os.path.join(OUT, "people.json"), "w"), indent=1); return bad
+    json.dump(dict(comment="Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength, armLength: share of the limb the skeleton gains or loses; layers: sliders of assets/skin_layers. Not read by the game yet.", **info), open(os.path.join(OUT, "people.json"), "w"), indent=1); return bad
