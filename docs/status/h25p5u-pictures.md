@@ -70,3 +70,13 @@ powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases
 ```
 
 Send back the `newgame_close_*` and `newgame_eyecolour_*` stills and the film frames 40 to 56; leave `newgame_people.png` out.
+
+## Proof run (about 7 minutes): the patch under the eyes
+
+Only `SkinRulesCommandlet.cpp` changed. Compile, `SkinRules`, then (no film):
+
+```
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_close_woman_front_new+newgame_close_woman_eyes_new+newgame_close_pale_right_all+newgame_close_pale_left_all+newgame_eyecolour_life_blue+newgame_eyecolour_life_brown"
+```
+
+Right when the skin under both inner corners is as even as the cheek, on the fair and on the dark woman.
