@@ -13,6 +13,7 @@ namespace {
 std::vector<Kind> kKinds;
 struct One {
     Carrier carrier;
+    Gripper gripper;
     std::vector<Span> spans;
     bool on = false;
 };
@@ -63,24 +64,37 @@ void cr_span(void* one, const char* name, int by, double from, double to, int so
     s.rightFirst = rightFirst != 0;
     static_cast<One*>(one)->spans.push_back(s);
 }
-// body: right hand (8 joints), left hand (8), head, shoulders r l, hips r l, ahead; size. Returns how many rows of 12 it wrote.
-int cr_step(void* one, void* ground, void* partner, const double* b, double size, int on, double time, double length, int serial, int leaves, double dt, double* out) {
-    One& me = *static_cast<One*>(one);
-    Carrier::Ask ask;
+}  // extern "C"
+namespace {
+// right hand (8 joints), left hand (8), head, shoulders r l, hips r l, ahead, lips, the way the face looks
+Bearer bodyOf(const double* b, double size) {
+    Bearer body;
     for (int h = 0; h < 2; ++h) {
-        holds::Hand& hand = h == 0 ? ask.body.right : ask.body.left;
+        holds::Hand& hand = h == 0 ? body.right : body.left;
         V3* const joints[] = {&hand.wrist, &hand.index1, &hand.index2, &hand.index3, &hand.middle1, &hand.middle2, &hand.pinky1, &hand.thumb3};
         for (int i = 0; i < 8; ++i) *joints[i] = get(b + 24 * h + 3 * i);
         hand.right = h == 0;
         hand.size = size;
     }
-    ask.body.head = get(b + 48);
-    ask.body.shoulderR = get(b + 51);
-    ask.body.shoulderL = get(b + 54);
-    ask.body.hipR = get(b + 57);
-    ask.body.hipL = get(b + 60);
-    ask.body.ahead = get(b + 63);
-    ask.body.size = size;
+    body.head = get(b + 48);
+    body.shoulderR = get(b + 51);
+    body.shoulderL = get(b + 54);
+    body.hipR = get(b + 57);
+    body.hipL = get(b + 60);
+    body.ahead = get(b + 63);
+    body.mouth = true;
+    body.lips = get(b + 66);
+    body.face = get(b + 69);
+    body.size = size;
+    return body;
+}
+}  // namespace
+extern "C" {
+// Returns how many rows of 12 it wrote.
+int cr_step(void* one, void* ground, void* partner, const double* b, double size, int on, double time, double length, int serial, int leaves, double dt, double* out) {
+    One& me = *static_cast<One*>(one);
+    Carrier::Ask ask;
+    ask.body = bodyOf(b, size);
     ask.spans = on != 0 ? &me.spans : nullptr;
     ask.time = static_cast<float>(time);
     ask.length = static_cast<float>(length);
@@ -93,6 +107,34 @@ int cr_step(void* one, void* ground, void* partner, const double* b, double size
     int n = 0;
     for (const Shown& s : me.carrier.shown()) n = put(out, n, kindOf(s.thing), s.at, s.scale, s.id);
     return n;
+}
+// Where the hands go (left, right): weight, wrist, turned, fingers, palm, where on the thing. `holder`: the one of the two who has the thing.
+void cr_grip(void* one, void* ground, void* holder, const double* b, double size, int on, double time, int loses, double dt, double* out) {
+    One& me = *static_cast<One*>(one);
+    One& has = *static_cast<One*>(holder);
+    Gripper::Ask ask;
+    ask.spans = on != 0 ? &has.spans : nullptr;
+    ask.time = static_cast<float>(time);
+    ask.holder = &has.carrier;
+    ask.helps = one != holder;
+    ask.loses = loses != 0;
+    ask.body = bodyOf(b, size);
+    ask.lying = static_cast<std::vector<Loose>*>(ground);
+    ask.dt = dt;
+    me.gripper.step(kKinds, ask);
+    for (int h = 0; h < 2; ++h) {
+        const Want& w = me.gripper.hand(h == 1);
+        const double row[] = {w.weight, w.wrist.x, w.wrist.y, w.wrist.z, w.turned ? (me.gripper.bar() ? 2.0 : 1.0) : 0.0, w.frame.fingers.x, w.frame.fingers.y, w.frame.fingers.z, w.frame.palm.x, w.frame.palm.y, w.frame.palm.z};
+        std::copy(row, row + 11, out + 14 * h);
+        V3 at{};
+        for (const Shown& s : has.carrier.shown()) {
+            const int k = kindOf(s.thing);
+            if (kKinds[static_cast<size_t>(k)].grip.on) at = gripAt(kKinds[static_cast<size_t>(k)], s.at, ask.body, h == 1);
+        }
+        out[14 * h + 11] = at.x;
+        out[14 * h + 12] = at.y;
+        out[14 * h + 13] = at.z;
+    }
 }
 int cr_lying(void* ground, double dt, double* out) {
     int n = 0;

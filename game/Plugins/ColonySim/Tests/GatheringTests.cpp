@@ -523,3 +523,48 @@ TEST_CASE("Gatherings: the picture has the poles, the plates and what everybody 
     f.sim.writeSnapshot(shot);
     CHECK(playing("PartyChat") >= 2);
 }
+
+TEST_CASE("Gatherings: at a dance without a chair someone plays the flute on their feet, one juggles, and a couple dances close every second tune") {
+    GatFixture f(8);
+    std::vector<Entity> chairs;
+    for (const Entity e : f.reg().view<Position>()) {
+        const Thing* t = f.reg().try_get<Thing>(e);
+        if (t != nullptr && f.sim.defs().get(t->def).defName() == "DiningChair") chairs.push_back(e);
+    }
+    for (const Entity e : chairs) f.sim.things().destroy(e);
+    f.reg().get<Social>(f.people[4]).bonds.push_back(Bond{BondKind::Lover, f.people[5], 0});
+    f.reg().get<Social>(f.people[5]).bonds.push_back(Bond{BondKind::Lover, f.people[4], 0});
+    f.likes(f.people[4], f.people[5], 60.0f);
+    for (const int i : {1, 2}) {
+        for (SkillRecord& skill : f.reg().get<Colonist>(f.people[static_cast<size_t>(i)]).skills) {
+            if (skill.def == "Artistic") skill.level = 5;
+        }
+    }
+    GAT_REQUIRE(f.order(GatheringCommand{GatheringAction::Now, 0, "Feast", "", kNoEntity, false}));
+    GAT_REQUIRE(f.runUntil(12 * kSecondsPerHour, [&] { return f.party().actNow() == GatherAct::Dance; }));
+    f.sim.stepMany(300);
+    Snapshot shot;
+    int flute = 0, juggles = 0, slow = 0, quick = 0, samples = 0, wrong = 0;
+    for (int i = 0; i < 24 && f.party().actNow() == GatherAct::Dance; ++i) {
+        f.sim.stepMany(120);
+        f.sim.writeSnapshot(shot);
+        ++samples;
+        for (const ThingView& v : shot.things) {
+            if (v.motion < 0) continue;
+            const MotionView& m = shot.motions[static_cast<size_t>(v.motion)];
+            const std::string name = f.sim.defs().get(m.def).defName();
+            flute += name == "PartyFlute";
+            juggles += name == "PartyJuggle";
+            const bool couple = v.id == f.people[4] || v.id == f.people[5];
+            slow += name == "SlowDance";
+            quick += name == "PartyDancePair" && couple;
+            wrong += name == "SlowDance" && !couple;
+        }
+    }
+    CAPTURE(samples);
+    CHECK(flute > 0);
+    CHECK(juggles > 0);
+    CHECK(slow > 1);
+    CHECK(quick > 1);
+    CHECK(wrong == 0);
+}

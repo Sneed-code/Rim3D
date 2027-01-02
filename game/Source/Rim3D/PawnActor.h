@@ -18,6 +18,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/HandHolds.h"
 #include "ColonySim/PairFit.h"
 #include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
@@ -437,6 +438,10 @@ public:
 	bool GetFitBody(colony::pairfit::Body& Out) const;
 	/** Between the lips as the head is drawn now (world, cm), and the way the face looks. False until the body is measured. */
 	bool GetLips(FVector& Out, FVector& OutAhead) const;
+	/** A hand where the clip on show has it, at this body's lengths, whatever brings the drawn one elsewhere. */
+	bool GetClipHand(bool bRight, colony::holds::Hand& Out) const;
+	/** What it carries has both its hands (UCarriedThingsSubsystem): a motion for two leaves them alone where it has no touch for them. */
+	void SetHandsCarry(bool bCarry) { bHandsCarry = bCarry; }
 	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
 	TArray<TPair<FName, float>> GetShapeSliders() const;
 	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
@@ -1138,6 +1143,7 @@ private:
 	float LipsRound = 0.0f;  // how far its lips are closed round what it smokes or drinks
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	bool bHandsCarry = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
 	struct FPoolHold
 	{

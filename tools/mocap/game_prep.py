@@ -78,10 +78,14 @@ CLIPS = {
     "PairHaggleB": {"parts": [("PairHagglePartner", 0.0, None, False)], "own": True, "pair": "PairHaggle"},
     "PairLoadCartB": {"parts": [("PairLoadCartPartner", 0.0, None, False)], "own": True, "pair": "PairLoadCart"},
     "PairPickpocketB": {"parts": [("PairPickpocketPartner", 0.0, None, False)], "own": True, "pair": "PairPickpocket"},
-    "PairPortersA": {"parts": [("PairPorters", 0.0, 3.4, False), ("PairPorters", 3.4, 0.0, True)], "own": True, "pair": "PairPorters",
-                     "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood."},
-    "PairPortersB": {"parts": [("PairPortersPartner", 0.0, 3.4, False), ("PairPortersPartner", 3.4, 0.0, True)], "own": True, "pair": "PairPorters",
-                     "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood."},
+    "PairPortersA": {"parts": [("PairPorters", 0.0, 2.27, False), ("PairPorters", 2.27, 2.22, True, 16), ("PairPorters", 2.22, 2.27, False, 16), ("PairPorters", 2.27, 0.0, True)], "own": True, "pair": "PairPorters",
+                     "comment": "Two take a heavy chest by its ends, lift it with bent knees and back, hold it so, and set it down again where it stood."},
+    "PairPortersB": {"parts": [("PairPortersPartner", 0.0, 2.27, False), ("PairPortersPartner", 2.27, 2.22, True, 16), ("PairPortersPartner", 2.22, 2.27, False, 16), ("PairPortersPartner", 2.27, 0.0, True)], "own": True, "pair": "PairPorters",
+                     "comment": "Two take a heavy chest by its ends, lift it with bent knees and back, hold it so, and set it down again where it stood."},
+    "PairSlowDanceA": {"parts": [("PairSlowDance", 3.9, 5.7, False), ("PairSlowDance", 0.0, 1.4, False), ("PairSlowDance", 1.4, 0.0, True), ("PairSlowDance", 5.7, 3.9, True)], "own": True, "pair": "PairSlowDance", "loop": True, "close": True,
+                       "comment": "A couple sways in each other's arms. Only where the tracking held: between, the one of them spins (Grok)."},
+    "PairSlowDanceB": {"parts": [("PairSlowDancePartner", 3.9, 5.7, False), ("PairSlowDancePartner", 0.0, 1.4, False), ("PairSlowDancePartner", 1.4, 0.0, True), ("PairSlowDancePartner", 5.7, 3.9, True)], "own": True, "pair": "PairSlowDance", "loop": True, "close": True,
+                       "comment": "A couple sways in each other's arms. Only where the tracking held: between, the one of them spins (Grok)."},
     "PairSealDealB": {"parts": [("PairSealDealPartner", 0.0, None, False)], "own": True, "pair": "PairSealDeal"},
     "PairServePotB": {"parts": [("PairServePotPartner", 0.0, None, False)], "own": True, "pair": "PairServePot"},
     "PairShareBenchA": {"parts": [("PairShareBench", 0.0, 8.7, False), ("PairShareBench", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
@@ -99,7 +103,7 @@ CLIPS = {
     "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
                          "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py)."},
 }
-PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None),
+PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None), "PairSlowDance": (0.0, 1.4),
          "PairBarkeeper": (0.0, None), "PairBegCoin": (3.0, 6.0), "PairBlessing": (1.0, 7.0), "PairGateGuard": (1.5, None), "PairGiveBread": (0.3, 2.5), "PairHaggle": (0.0, None), "PairLoadCart": (2.0, 3.4), "PairPickpocket": (3.0, 7.0), "PairPorters": (0.5, 3.0), "PairSealDeal": (0.5, None), "PairServePot": (0.0, None)}
 BLEND = 0.35
 

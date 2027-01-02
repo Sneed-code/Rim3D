@@ -333,3 +333,197 @@ TEST_CASE("carried: a scroll is as wide as the one who reads it holds it") {
     CHECK(scales[1] > scales[0] + 0.15);
     CHECK(scales[1] < 1.41);
 }
+
+namespace {
+
+// What is between a palm as the gripper wants it and the place on the thing it should hold.
+double carriedGripGap(const Kind& kind, const Placed& at, const Bearer& body, const Gripper& gripper, bool right) {
+    const Want& w = gripper.hand(right);
+    return w.turned ? carriedGap(palmOf(w.wrist, w.frame, body.size), gripAt(kind, at, body, right)) : 1.0e9;
+}
+
+// The same body, `size` as tall and wide.
+Bearer carriedSized(Bearer b, double size) {
+    for (V3* p : {&b.head, &b.shoulderR, &b.shoulderL, &b.hipR, &b.hipL}) *p = arm::mul(*p, size);
+    for (holds::Hand* h : {&b.right, &b.left}) {
+        for (V3* p : {&h->wrist, &h->index1, &h->index2, &h->index3, &h->middle1, &h->middle2, &h->pinky1, &h->thumb3}) *p = arm::mul(*p, size);
+        h->size = size;
+    }
+    b.size = size;
+    return b;
+}
+// Face to face with whoever stands at 0, `off` cm away.
+Bearer carriedOpposite(Bearer b, double off) {
+    const auto turn = [off](V3& p) { p = V3{off - p.x, -p.y, p.z}; };
+    for (V3* p : {&b.head, &b.shoulderR, &b.shoulderL, &b.hipR, &b.hipL}) turn(*p);
+    for (holds::Hand* h : {&b.right, &b.left}) {
+        for (V3* p : {&h->wrist, &h->index1, &h->index2, &h->index3, &h->middle1, &h->middle2, &h->pinky1, &h->thumb3}) turn(*p);
+    }
+    b.ahead = V3{-1.0, 0.0, 0.0};
+    return b;
+}
+
+}  // namespace
+
+TEST_CASE("carried: every big thing says where hands take hold of it") {
+    for (const Kind& kind : carriedKinds()) {
+        if (kind.shared) CHECK_MESSAGE(kind.grip.on, kind.name);
+        if (kind.grip.on && !kind.grip.mouth) CHECK_MESSAGE(std::max(kind.grip.x, kind.grip.y) > 5.0, kind.name);
+    }
+}
+
+TEST_CASE("carried: both hands of both carriers are at the handles, whatever their sizes, and ease on and off them") {
+    const auto kind = std::find_if(carriedKinds().begin(), carriedKinds().end(), [](const Kind& k) { return k.name == "Chest"; });
+    CARRIED_REQUIRE(kind != carriedKinds().end());
+    const std::vector<Span> spans{carriedSpan("Chest", By::Both, 0.6f, 2.4f, Source::Ground, End::Ground)};
+    const double off = 174.0;
+    for (const double tall : {0.82, 1.0, 1.15}) {
+        for (const double other : {0.82, 1.15}) {
+            CAPTURE(tall);
+            CAPTURE(other);
+            CarriedWatch a;
+            CarriedWatch b;
+            Gripper mine;
+            Gripper theirs;
+            Placed stood;
+            stood.at = V3{off * 0.5, 0.0, kind->lies};
+            stood.x = V3{1.0, 0.0, 0.0};
+            stood.x = kind->grip.y != 0.0 ? V3{0.0, 1.0, 0.0} : stood.x;
+            a.lying.emplace_back(*kind, stood, V3{}, true);
+            a.lying.back().rest();
+            double was[4] = {0.0, 0.0, 0.0, 0.0};
+            double worst = 0.0;
+            double jump = 0.0;
+            int held = 0;
+            for (int i = 0; i < 105; ++i) {
+                const float t = static_cast<float>(i) / 30.0f;
+                const double up = std::clamp(std::min(t - 0.6, 2.4 - t) * 2.0, 0.0, 1.0);
+                const Bearer one = carriedSized(carriedBody(0.0, -60.0 + 40.0 * up), tall);
+                const Bearer two = carriedOpposite(carriedSized(carriedBody(0.0, -60.0 + 40.0 * up), other), off);
+                Carrier::Ask helps = carriedAsk(nullptr, t, 3.5f, 1);
+                helps.body = two;
+                b.step(helps);
+                Carrier::Ask ask = carriedAsk(&spans, t, 3.5f, 1);
+                ask.body = one;
+                ask.partner = &b.carrier;
+                a.step(ask);
+                Gripper::Ask grip;
+                grip.spans = &spans;
+                grip.time = t;
+                grip.holder = &a.carrier;
+                grip.body = one;
+                grip.lying = &a.lying;
+                grip.dt = 1.0 / 30.0;
+                mine.step(carriedKinds(), grip);
+                grip.body = two;
+                grip.helps = true;
+                theirs.step(carriedKinds(), grip);
+                const double now[4] = {mine.hand(false).weight, mine.hand(true).weight, theirs.hand(false).weight, theirs.hand(true).weight};
+                for (int h = 0; h < 4; ++h) {
+                    jump = std::max(jump, std::fabs(now[h] - was[h]));
+                    was[h] = now[h];
+                }
+                Placed at;
+                if (!a.carrier.has("Chest", at)) continue;
+                ++held;
+                for (const bool right : {false, true}) {
+                    CHECK(mine.hand(right).weight > 0.9);
+                    CHECK(theirs.hand(right).weight > 0.9);
+                    worst = std::max({worst, carriedGripGap(*kind, at, one, mine, right), carriedGripGap(*kind, at, two, theirs, right)});
+                }
+                // Each at its own end, its left and right hand not crossed over.
+                CHECK(gripAt(*kind, at, one, true).x < at.at.x);
+                CHECK(gripAt(*kind, at, two, true).x > at.at.x);
+                CHECK(gripAt(*kind, at, one, true).y > gripAt(*kind, at, one, false).y);
+                CHECK(gripAt(*kind, at, two, true).y < gripAt(*kind, at, two, false).y);
+            }
+            CHECK(held > 45);
+            CHECK(worst < 2.0);  // cm
+            CHECK(jump < 0.2);
+            CHECK(mine.idle());  // and the clip has its hands back
+            CHECK(theirs.idle());
+        }
+    }
+}
+
+TEST_CASE("carried: one alone holds a crate by its two lower edges, and lets go in a moment when hit") {
+    const auto kind = std::find_if(carriedKinds().begin(), carriedKinds().end(), [](const Kind& k) { return k.name == "Crate"; });
+    CARRIED_REQUIRE(kind != carriedKinds().end());
+    const std::vector<Span> spans{carriedSpan("Crate", By::Both, 0.0f, 0.0f, Source::Goods, End::Stay)};
+    for (const double size : {0.82, 1.0, 1.15}) {
+        CAPTURE(size);
+        CarriedWatch w;
+        Gripper gripper;
+        const Bearer body = carriedSized(carriedBody(), size);
+        for (int i = 0; i < 60; ++i) {
+            Carrier::Ask ask = carriedAsk(&spans, static_cast<float>(i) / 30.0f, 9.0f, 1);
+            ask.body = body;
+            ask.leaves = i < 45 ? Leaves::Calm : Leaves::Loses;
+            if (i >= 45) ask.spans = nullptr;
+            w.step(ask);
+            Gripper::Ask grip;
+            grip.spans = ask.spans;
+            grip.time = ask.time;
+            grip.holder = &w.carrier;
+            grip.loses = i >= 45;
+            grip.body = body;
+            grip.lying = &w.lying;
+            grip.dt = 1.0 / 30.0;
+            gripper.step(carriedKinds(), grip);
+            Placed at;
+            if (i == 40) {
+                CARRIED_REQUIRE(w.carrier.has("Crate", at));
+                for (const bool right : {false, true}) {
+                    CHECK(gripper.hand(right).weight > 0.99);
+                    CHECK(carriedGripGap(*kind, at, body, gripper, right) < 2.0);
+                    CHECK(gripAt(*kind, at, body, right).z < at.at.z);                 // under it, not through it
+                    CHECK((gripAt(*kind, at, body, right).y > at.at.y) == right);      // each at its own side
+                }
+            }
+        }
+        CHECK(w.fell == 1);
+        CHECK(gripper.idle());
+    }
+}
+
+TEST_CASE("carried: a flute is blown at the lips, level, and both hands are at it") {
+    const auto kind = std::find_if(carriedKinds().begin(), carriedKinds().end(), [](const Kind& k) { return k.name == "Flute"; });
+    CARRIED_REQUIRE(kind != carriedKinds().end());
+    CHECK(kind->grip.mouth);
+    for (const double size : {0.82, 1.0, 1.15}) {
+        CAPTURE(size);
+        Bearer body = carriedSized(carriedBody(), size);
+        body.mouth = true;
+        body.lips = V3{11.0 * size, 0.0, 165.0 * size};
+        body.face = V3{1.0, 0.0, 0.0};
+        const Placed at = bear(kind->hold, body, true, kind->thick);
+        CHECK(carriedGap(at.at, body.lips) < 3.0);
+        CHECK(std::fabs(at.x.z) < 0.15);
+        CHECK(at.x.y > 0.9);  // out to its right
+        CarriedWatch w;
+        Gripper gripper;
+        const std::vector<Span> spans{carriedSpan("Flute", By::Both, 0.0f, 0.0f, Source::Belt, End::Belt)};
+        for (int i = 0; i < 40; ++i) {
+            Carrier::Ask ask = carriedAsk(&spans, static_cast<float>(i) / 30.0f, 9.0f, 1);
+            ask.body = body;
+            w.step(ask);
+            Gripper::Ask grip;
+            grip.spans = &spans;
+            grip.time = ask.time;
+            grip.holder = &w.carrier;
+            grip.body = body;
+            grip.dt = 1.0 / 30.0;
+            gripper.step(carriedKinds(), grip);
+        }
+        for (const bool right : {false, true}) {
+            const Want& want = gripper.hand(right);
+            const holds::Hand& hand = right ? body.right : body.left;
+            CHECK(want.weight > 0.99);
+            const V3 pads = arm::add(arm::mul(arm::add(hand.index3, hand.middle2), 0.5), arm::sub(want.wrist, hand.wrist));
+            const V3 from = arm::sub(pads, at.at);
+            const double along = arm::dot(from, at.x);
+            CHECK(along > 5.0);
+            CHECK(arm::length(arm::sub(from, arm::mul(at.x, along))) < 3.0);  // on the tube
+        }
+    }
+}

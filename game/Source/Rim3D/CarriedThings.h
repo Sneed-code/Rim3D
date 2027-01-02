@@ -63,6 +63,8 @@ public:
 	/** How many things lie about, and the furthest anything in a hand went against its holder's hips in one frame (cm; reset by reading). */
 	int32 GetLying() const { return Litter.Num(); }
 	double TakeFurthestJump();
+	/** The furthest a hand that should be at a handle or an edge was from it (cm; reset by reading), and how many hands were measured. */
+	double TakeFurthestGap(int32& OutHands);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -77,6 +79,12 @@ private:
 		uint32 Lifts = 0;           // the building it has in its hands (entt id), 0 none
 		FTransform LiftedFrom;      // where its middle was
 		bool bSeen = false;
+		colony::carried::Gripper Gripper;  // brings the hands to the handles or edges of what it carries, alone or with another
+		const std::vector<colony::carried::Span>* Spans = nullptr;  // of the clip on show, this frame
+		float Time = 0.0f;
+		bool bLoses = false;
+		bool bShares = false;       // it has the other end of what its partner carries
+		bool bAtGrips = false;      // the gripper has its hands
 	};
 	/** Something nobody holds: it falls and lies, or is on its way back to a belt. */
 	struct FLitter
@@ -102,6 +110,9 @@ private:
 	static void Put(UStaticMeshComponent& Drawn, const colony::carried::Placed& At, double Scale);
 	static void Remove(const TWeakObjectPtr<UStaticMeshComponent>& Drawn);
 	void Grip(ASimPawnActor& Actor, FCarrying& Has) const;
+	/** Both hands to what it carries, once every thing is where it belongs this frame. */
+	void StepHands(USimSubsystem& Bridge, ASimPawnActor& Actor, const colony::ThingView& Now, FCarrying& Has, double Seconds);
+	bool Gripped(const std::string& Thing) const;
 	/** The building a motion for two lifts, before them. */
 	const colony::ThingView* LiftedBuilding(const USimSubsystem& Bridge, const colony::WorkMotion& Motion, const FVector& Middle) const;
 	void HideLifted();
@@ -117,4 +128,6 @@ private:
 	TArray<FGoing> Going;
 	TSet<uint32> Lifted;
 	double FurthestJump = 0.0;
+	double FurthestGap = 0.0;
+	int32 GapHands = 0;
 };

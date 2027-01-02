@@ -3400,7 +3400,7 @@
       "name": "PairPortersB",
       "fbx": "game/Saved/Mocap/PairPortersB/PairPortersB.fbx",
       "loop": false,
-      "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPortersPartner 0.0-3.4 s, PairPortersPartner 3.4-0.0 s backwards.",
+      "comment": "Two take a heavy chest by its ends, lift it with bent knees and back, hold it so, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPortersPartner 0.0-2.27 s, PairPortersPartner 2.27-2.22 s backwards, PairPortersPartner 2.22-2.27 s, PairPortersPartner 2.27-0.0 s backwards.",
       "source": "project files Mocap/clean/PairPortersB/PairPortersB.fbx"
     },
     {
@@ -3435,7 +3435,7 @@
       "name": "PairPortersA",
       "fbx": "game/Saved/Mocap/PairPortersA/PairPortersA.fbx",
       "loop": false,
-      "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPorters 0.0-3.4 s, PairPorters 3.4-0.0 s backwards.",
+      "comment": "Two take a heavy chest by its ends, lift it with bent knees and back, hold it so, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPorters 0.0-2.27 s, PairPorters 2.27-2.22 s backwards, PairPorters 2.22-2.27 s, PairPorters 2.27-0.0 s backwards.",
       "source": "project files Mocap/clean/PairPortersA/PairPortersA.fbx"
     },
     {
@@ -3451,6 +3451,20 @@
       "loop": true,
       "comment": "Juggles three balls, the feet under the hips. Cut by tools/mocap/game_prep.py from Juggle 0.0-end s.",
       "source": "project files Mocap/clean/JuggleStand/JuggleStand.fbx"
+    },
+    {
+      "name": "PairSlowDanceA",
+      "fbx": "game/Saved/Mocap/PairSlowDanceA/PairSlowDanceA.fbx",
+      "loop": true,
+      "comment": "A couple sways in each other's arms. Only where the tracking held: between, the one of them spins (Grok). Cut by tools/mocap/game_prep.py from PairSlowDance 3.9-5.7 s, PairSlowDance 0.0-1.4 s, PairSlowDance 1.4-0.0 s backwards, PairSlowDance 5.7-3.9 s backwards.",
+      "source": "project files Mocap/clean/PairSlowDanceA/PairSlowDanceA.fbx"
+    },
+    {
+      "name": "PairSlowDanceB",
+      "fbx": "game/Saved/Mocap/PairSlowDanceB/PairSlowDanceB.fbx",
+      "loop": true,
+      "comment": "A couple sways in each other's arms. Only where the tracking held: between, the one of them spins (Grok). Cut by tools/mocap/game_prep.py from PairSlowDancePartner 3.9-5.7 s, PairSlowDancePartner 0.0-1.4 s, PairSlowDancePartner 1.4-0.0 s backwards, PairSlowDancePartner 5.7-3.9 s backwards.",
+      "source": "project files Mocap/clean/PairSlowDanceB/PairSlowDanceB.fbx"
     }
   ],
   "sets": [

@@ -338,7 +338,7 @@ def beg_mat():
 
 
 def chest():
-    """Shut, as it is carried: 0.94 m from handle to handle."""
+    """Shut, as it is carried: 1.0 m from handle to handle."""
     body = part("CP_Tr_Trunk_Waiting", "", "Lid")
     lo, hi = body.box()
     body.scale((0.86 / (hi.x - lo.x), 0.5 / (hi.y - lo.y), 0.5 / (hi.z - lo.z))).at()
@@ -349,10 +349,10 @@ def chest():
         body.me.materials[i] = mat(swap.get(m.name.split(".")[0], m.name))
     grips = []
     for s in (-1, 1):
-        ring = [Vector((s * (0.452 + 0.03 * math.sin(math.pi * k / 8)), 0.085 * math.cos(math.pi * k / 8), 0.3 - 0.055 * math.sin(math.pi * k / 8))) for k in range(9)]
+        ring = [Vector((s * (0.452 + 0.053 * math.sin(math.pi * k / 8)), 0.125 * math.cos(math.pi * k / 8), 0.3 - 0.035 * math.sin(math.pi * k / 8))) for k in range(9)]
         grips += [rod(a, b, 0.0085, "KD_Hide", sides=8, rings=2) for a, b in zip(ring, ring[1:])]
-        grips += [block((0.016, 0.05, 0.05), "KD_Brass", 0.004, 0.2).by(s * 0.437, k * 0.085, 0.3) for k in (-1, 1)]
-    return join([body, *grips])
+        grips += [block((0.016, 0.05, 0.05), "KD_Brass", 0.004, 0.2).by(s * 0.437, k * 0.125, 0.3) for k in (-1, 1)]
+    return join([body, *grips]).turn(Z, 90)  # an end to each of the two who carry it
 
 
 STAND = {
@@ -550,7 +550,7 @@ HOLD = {
     "WetCloth": lambda: part("CP_Dry_Rack_Fold", "Towel1").scale((1.0, 0.55, 0.9)).at(0, 0, 0.03, "top"),
     "WashCloth": lambda: part("CP_Food_Soup", "Rag").turn(X, 78).scale((1.5, 1.2, 1.2)).at(0, 0, 0.03, "top"),
     "JuggleBall": lambda: middle(part("CP_Home_Toys", "RagBall").fit(x=0.068, y=0.066, z=0.067)),
-    "Flute": lambda: part("CP_Trd_Musician", "Whistle").turn(Z, 0).fit(x=0.42, y=0.024, z=0.024).at(0.14, 0, 0.0, "middle"),
+    "Flute": lambda: part("CP_Trd_Musician", "Whistle").turn(Z, 0).fit(x=0.64, y=0.022, z=0.022).at(0.25, 0, 0.0, "middle"),  # its mouth hole is the origin
     "HandBell": lambda: middle(part("CP_Tab_Medicine", "Bell").scale(1.5)).turn(Y, -90).by(0.055),
     "Scroll": scroll,
     "Apple": lambda: middle(part("CP_Pa_Tray_Feast", "AppleRed").scale(0.82)),

@@ -25,7 +25,12 @@ constexpr double kCarriedOver = 0.65;   // a load from the hands onto the head o
 constexpr double kCarriedGap = 0.60;        // a big thing waits this long in the hands for the motion that carries it on
 constexpr double kCarriedNear = 160.0;      // cm: what lies this near is what is picked up
 constexpr double kCarriedFastest = 450.0;   // cm/s, as thrown out of a hand
-constexpr double kCarriedUnder = 10.0;      // what two carry is held under its sides: its middle is this far above their palms
+constexpr double kCarriedTop = 0.6;         // of half its height
+constexpr double kCarriedLow = 48.0;        // cm over the ground, of a body of 1.80 m: hands lower than this have a box by its sides
+constexpr double kCarriedHigh = 78.0;       // and from here on by its lower edge
+constexpr double kCarriedRaise = 6.0;       // what two carry goes this much higher than they were filmed with it: the arms stay bent (ours)
+constexpr double kCarriedReach = 0.35;      // seconds the hands take to a thing before they lift it
+constexpr double kCarriedRelease = 0.30;    // and back from it
 
 // The middle of the palm.
 V3 carriedPalm(const holds::Hand& h) { return mul(add(h.wrist, mul(add(h.index1, h.pinky1), 0.5)), 0.5); }
@@ -34,6 +39,14 @@ double carriedSmooth(double t) {
     const double s = std::clamp(t, 0.0, 1.0);
     return s * s * (3.0 - 2.0 * s);
 }
+// How far somebody is from having a box by its sides, bent down to the ground (0), to having both hands under it (1).
+double carriedUnder(const Bearer& b, double floor) {
+    const double high = ((carriedPalm(b.right).z + carriedPalm(b.left).z) * 0.5 - floor) / std::max(b.size, 0.1);
+    return carriedSmooth((high - kCarriedLow) / (kCarriedHigh - kCarriedLow));
+}
+
+// Where the hands have a box by its edge, cm over its middle: near the top of its sides while it is low, by its lower edge from there up.
+double carriedAt(const Kind& kind, double under) { return under * kind.grip.z + (1.0 - under) * kCarriedTop * kind.lies; }
 
 V3 carriedUnit(const V3& v, const V3& otherwise) {
     const double l = length(v);
@@ -101,6 +114,13 @@ std::vector<Kind> readKinds(const DefDatabase& defs) {
         k.tail = rules->number((at + "tailM").c_str(), 0.0) * 100.0;
         k.shared = rules->flag((at + "shared").c_str());
         k.wide = rules->number((at + "wideCm").c_str(), 0.0);
+        k.grip.on = rules->has((at + "grip").c_str());
+        k.grip.bar = rules->flag((at + "grip.bar").c_str());
+        k.grip.mouth = k.hold == Hold::Flute;
+        k.grip.x = rules->number((at + "grip.x").c_str(), 0.0) * 100.0;
+        k.grip.y = rules->number((at + "grip.y").c_str(), 0.0) * 100.0;
+        k.grip.z = rules->number((at + "grip.z").c_str(), 0.0) * 100.0;
+        k.grip.spread = rules->number((at + "grip.spread").c_str(), 0.0) * 100.0;
         out.push_back(std::move(k));
     }
     return out;
@@ -166,6 +186,14 @@ const Carrier::Item* Carrier::has(const std::string& thing) const {
     return nullptr;
 }
 
+bool Carrier::has(const std::string& thing, Placed& at) const {
+    const Item* i = has(thing);
+    if (i != nullptr) {
+        at = i->at;
+    }
+    return i != nullptr;
+}
+
 bool Carrier::holds(bool right) const {
     return std::any_of(items_.begin(), items_.end(), [right](const Item& i) {
         return !i.going && i.stays && (i.by == By::Both || (i.by == By::Right) == right);
@@ -174,6 +202,7 @@ bool Carrier::holds(bool right) const {
 
 Placed Carrier::held(const Item& item, const Ask& ask) const {
     Placed out = holds::bear(item.kind.hold, ask.body, item.by != By::Left, item.kind.thick);
+    const double under = item.kind.grip.bar ? 1.0 : carriedUnder(ask.body, ask.floor);
     if (item.kind.shared && ask.partner != nullptr && ask.partner->drawn_) {
         const V3 line = sub(ask.partner->palms_, palms_);
         const V3 across = cross(out.z, line);
@@ -181,8 +210,15 @@ Placed Carrier::held(const Item& item, const Ask& ask) const {
         if (far > 1.0) {
             const V3 x = mul(across, 1.0 / far);
             out.x = dot(x, item.at.x) < 0.0 ? mul(x, -1.0) : x;  // as it stood, never turned round
-            out.at = add(mul(add(palms_, ask.partner->palms_), 0.5), mul(out.z, kCarriedUnder));
+            out.at = add(mul(add(palms_, ask.partner->palms_), 0.5), mul(out.z, under * kCarriedRaise * ask.body.size - carriedAt(item.kind, under)));
         }
+    }
+    if (!item.kind.shared && item.kind.grip.on && item.kind.hold == Hold::Between) {
+        // The hands as filmed are under its edge, not at its middle: it rides that much higher, or no arm would be long enough.
+        out.at = add(out.at, mul(out.z, under * kCarriedRaise * ask.body.size - carriedAt(item.kind, under)));
+    }
+    if (item.kind.big && item.kind.hold == Hold::Between) {
+        out.at.z = std::max(out.at.z, ask.floor + item.kind.lies);  // never into the ground
     }
     return out;
 }
@@ -428,6 +464,119 @@ void Carrier::step(const std::vector<Kind>& kinds, const Ask& ask) {
         kept.push_back(std::move(i));
     }
     items_ = std::move(kept);
+}
+
+// ---- The hands to the thing ------------------------------------------------------------------------------------------
+
+V3 palmOf(const V3& wrist, const arm::HandFrame& frame, double size) { return add(wrist, add(mul(frame.fingers, 7.0 * size), mul(frame.palm, 2.0 * size))); }
+
+namespace {
+
+// The end of the thing this one has, as the way from its middle out to them: 1 or -1 along its x or y.
+double carriedEnd(const Kind& kind, const Placed& at, const Bearer& body, V3& axis) {
+    axis = kind.grip.y != 0.0 ? cross(at.z, at.x) : at.x;
+    return dot(sub(carriedFrame(body).at, at.at), axis) < 0.0 ? -1.0 : 1.0;
+}
+
+// Sideways for this body, flat, to its right.
+V3 carriedRight(const Bearer& body) {
+    return carriedFlat(sub(body.shoulderR, body.shoulderL), carriedUnit(body.up, V3{0.0, 0.0, 1.0}), V3{0.0, 1.0, 0.0});
+}
+
+}  // namespace
+
+V3 gripAt(const Kind& kind, const Placed& at, const Bearer& body, bool right, double floor) {
+    const Grip& g = kind.grip;
+    if (g.mouth) {
+        return add(at.at, mul(at.x, (g.x + (right ? g.spread : 0.0)) * std::clamp(body.size, 0.85, 1.1)));
+    }
+    V3 axis;
+    const V3 middle = add(at.at, mul(at.z, g.bar ? g.z : carriedAt(kind, carriedUnder(body, floor))));
+    const double end = carriedEnd(kind, at, body, axis);
+    const V3 side = carriedRight(body);
+    if (kind.shared) {
+        const V3 across = cross(at.z, axis);
+        return add(middle, add(mul(axis, end * (g.x + g.y)), mul(across, (dot(across, side) < 0.0 ? -0.5 : 0.5) * (right ? g.spread : -g.spread))));
+    }
+    return add(middle, mul(axis, (dot(axis, side) < 0.0 ? -1.0 : 1.0) * (right ? 1.0 : -1.0) * (g.x + g.y)));
+}
+
+void Gripper::step(const std::vector<Kind>& kinds, const Ask& ask) {
+    const double dt = std::max(0.0, ask.dt);
+    const Kind* kind = nullptr;
+    Placed at;
+    bool there = false;
+    for (size_t s = 0; ask.spans != nullptr && !ask.loses && !there && s < ask.spans->size(); ++s) {
+        const Span& span = (*ask.spans)[s];
+        const auto k = std::find_if(kinds.begin(), kinds.end(), [&span](const Kind& one) { return one.name == span.thing; });
+        if (k == kinds.end() || !k->grip.on || span.by != By::Both || (ask.helps && !k->shared) || (span.hold != Hold::None && span.hold != k->hold) ||
+            static_cast<double>(ask.time) < static_cast<double>(span.from) - kCarriedReach || (span.to > 0.0f && ask.time > span.to)) {
+            continue;
+        }
+        kind = &*k;
+        there = ask.holder != nullptr && ask.holder->has(span.thing, at);
+        double near = kCarriedNear;
+        for (size_t i = 0; !there && span.source == Source::Ground && ask.lying != nullptr && i < ask.lying->size(); ++i) {
+            const double far = length(sub((*ask.lying)[i].at().at, carriedFrame(ask.body).at));
+            if ((*ask.lying)[i].thing() == span.thing && far < near) {
+                near = far;
+                at = (*ask.lying)[i].at();
+            }
+        }
+        there = there || near < kCarriedNear;
+    }
+    const CarriedFrame f = carriedFrame(ask.body);
+    for (int side = 0; side < 2; ++side) {
+        Want& w = now_[side];
+        const bool right = side == 1;
+        const holds::Hand& hand = right ? ask.body.right : ask.body.left;
+        if (!there) {
+            // Away from where it was, along with the body.
+            come_[side] = std::max(0.0, come_[side] - dt / (ask.loses ? 0.5 * kCarriedRelease : kCarriedRelease));
+            w.weight = carriedSmooth(come_[side]);
+            w.wrist = add(f.at, carriedWorld(f, offset_[side]));
+            continue;
+        }
+        bar_ = kind->grip.bar;
+        come_[side] = std::min(1.0, come_[side] + dt / kCarriedReach);
+        w.weight = carriedSmooth(come_[side]);
+        const double size = ask.body.size;
+        V3 goal = gripAt(*kind, at, ask.body, right, ask.floor);
+        if (kind->grip.mouth) {
+            // The pads of its first fingers on top of it, the hand turned as it was filmed.
+            const V3 pads = mul(add(hand.index3, hand.middle2), 0.5);
+            w.turned = false;
+            w.wrist = add(hand.wrist, sub(add(goal, mul(at.z, kind->thick + 0.6 * size)), pads));
+        } else {
+            V3 axis;
+            const double end = carriedEnd(*kind, at, ask.body, axis);
+            const V3 side2 = carriedRight(ask.body);
+            // From the thing out past this hand.
+            const V3 out = kind->shared ? mul(axis, end) : mul(axis, (dot(axis, side2) < 0.0 ? -1.0 : 1.0) * (right ? 1.0 : -1.0));
+            arm::HandFrame frame;
+            if (kind->grip.bar) {
+                // Over the bar and round it from the side of the thing: the knuckles towards it, the load in the bent fingers.
+                frame.fingers = carriedUnit(add(mul(f.z, -0.85), mul(f.x, 0.53)), f.x);
+                const V3 back = kind->shared ? out : mul(f.x, -1.0);
+                frame.palm = carriedUnit(sub(back, mul(frame.fingers, dot(back, frame.fingers))), back);
+            } else {
+                // The fingers under its lower edge, the heel of the hand against its side; bent down to it, flat against the top of that side.
+                const double off = carriedUnder(ask.body, ask.floor);
+                const V3 in = mul(out, -1.0);
+                const V3 under = kind->shared ? in : carriedUnit(add(f.x, mul(in, 0.55)), f.x);
+                const V3 palmUnder = carriedUnit(add(f.z, mul(in, 0.35)), f.z);
+                const V3 flat = carriedUnit(add(mul(f.z, -0.5), f.x), f.x);
+                frame.palm = carriedTurn(in, palmUnder, off, f.x);
+                const V3 fingers = carriedTurn(flat, under, off, in);
+                frame.fingers = carriedUnit(sub(fingers, mul(frame.palm, dot(fingers, frame.palm))), f.x);
+            }
+            w.turned = true;
+            w.frame = frame;
+            const V3 palm = palmOf(V3{}, frame, size);
+            w.wrist = sub(goal, palm);
+        }
+        offset_[side] = carriedLocal(f, sub(w.wrist, f.at));
+    }
 }
 
 }  // namespace colony::carried

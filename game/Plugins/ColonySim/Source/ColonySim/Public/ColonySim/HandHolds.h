@@ -63,6 +63,9 @@ struct Bearer {
     V3 ahead{1.0, 0.0, 0.0};
     V3 up{0.0, 0.0, 1.0};
     double size = 1.0;
+    bool mouth = false;  // whether the next two are known
+    V3 lips;             // between the lips
+    V3 face;             // the way the face looks
 };
 // A thing held in one hand away from the face (Fist, Hang, Palm, Staff) or by both, on the head or across the shoulders.
 COLONY_API Placed bear(Hold hold, const Bearer& body, bool right, double thick);

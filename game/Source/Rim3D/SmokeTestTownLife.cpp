@@ -40,6 +40,8 @@ namespace
 		TSet<FName> Things;
 		TSet<int32> Motions;
 		double Jump = 0.0;
+		double Gap = 0.0;  // cm from a hand to what it should hold
+		int32 Hands = 0;
 		bool bHeld = false;
 		int32 Before = 0;
 		int32 Fell = 0;
@@ -114,6 +116,9 @@ void USmokeTestSubsystem::BuildTownLifePhases()
 			}
 		}
 		State->Jump = FMath::Max(State->Jump, Carried()->TakeFurthestJump());
+		int32 Hands = 0;
+		State->Gap = FMath::Max(State->Gap, Carried()->TakeFurthestGap(Hands));
+		State->Hands += Hands;
 	};
 
 	FPhase Start;
@@ -190,6 +195,12 @@ void USmokeTestSubsystem::BuildTownLifePhases()
 	{
 		PhaseNumbers.Add(TEXT("townThingsInHand"), State->Things.Num());
 		PhaseNumbers.Add(TEXT("townFurthestJumpCm"), State->Jump);
+		PhaseNumbers.Add(TEXT("townHandToGripCm"), State->Gap);
+		PhaseNumbers.Add(TEXT("townHandsAtGrips"), State->Hands);
+		if (State->Gap > 12.0)
+		{
+			Notes.Add(FString::Printf(TEXT("TOWN LIFE CHECK (advisory): a hand was %.0f cm from the handle or edge it should hold"), State->Gap));
+		}
 		FString Names;
 		for (const FName& Name : State->Things)
 		{

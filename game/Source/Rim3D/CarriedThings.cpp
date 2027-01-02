@@ -74,7 +74,24 @@ namespace
 		Out.ahead = Body.front;
 		Out.up = colony::arm::V3{0.0, 0.0, 1.0};
 		Out.size = Size;
+		FVector Lips, Face;
+		Out.mouth = Actor.GetLips(Lips, Face);
+		if (Out.mouth)
+		{
+			Out.lips = CarriedV(Lips);
+			Out.face = CarriedV(Face);
+		}
 		return true;
+	}
+	/** The hands as the clip has them: what hangs between two hands that are brought to it must not follow them. */
+	void CarriedClipHands(const ASimPawnActor& Actor, colony::holds::Bearer& Body)
+	{
+		colony::holds::Hand Right, Left;
+		if (Actor.GetClipHand(true, Right) && Actor.GetClipHand(false, Left))
+		{
+			Body.right = Right;
+			Body.left = Left;
+		}
 	}
 
 	/** At the right hip, or for a long thing across the back, its head over the right shoulder. */
@@ -374,11 +391,14 @@ void UCarriedThingsSubsystem::StepPawn(USimSubsystem& Bridge, UWorkToolSubsystem
 	const std::vector<colony::MotionView>& Motions = Bridge.GetCurrentSnapshot().motions;
 	const colony::MotionView* View = Now.motion >= 0 && static_cast<size_t>(Now.motion) < Motions.size() ? &Motions[static_cast<size_t>(Now.motion)] : nullptr;
 	colony::carried::Carrier::Ask Ask;
+	Has.Spans = nullptr;
+	Has.bShares = false;
 	if (!CarriedBearer(Actor, Ask.body))
 	{
 		return;
 	}
 	const bool bLoses = Loses(Actor, Now);
+	Has.bLoses = bLoses;
 	// The clip on show: a load over the walk, or the motion itself.
 	bool bOver = false;
 	for (const bool bLoad : {true, false})
@@ -392,10 +412,15 @@ void UCarriedThingsSubsystem::StepPawn(USimSubsystem& Bridge, UWorkToolSubsystem
 		}
 		const bool bPartner = Take == Motion->partner && View && View->side == static_cast<uint8>(colony::MotionSide::Partner);
 		const std::vector<colony::carried::Span>& Spans = bPartner ? Motion->partnerThings : Motion->things;
-		if (Spans.empty() && Has.Carrier.empty())
+		// (One whose partner has the thing holds the other end of it: the rule asks where those hands are.)
+		const bool bShares = bPartner && Spans.empty() && std::any_of(Motion->things.begin(), Motion->things.end(), [this](const colony::carried::Span& One) { return Gripped(One.thing); });
+		if (Spans.empty() && Has.Carrier.empty() && !bShares)
 		{
 			continue;
 		}
+		Has.bShares = bShares;
+		Has.Spans = bLoses ? nullptr : &Spans;
+		Has.Time = Track.now().time;
 		Ask.spans = &Spans;
 		Ask.time = Track.now().time;
 		Ask.length = Book.takes[static_cast<size_t>(Take)].seconds;
@@ -428,6 +453,12 @@ void UCarriedThingsSubsystem::StepPawn(USimSubsystem& Bridge, UWorkToolSubsystem
 	{
 		Grip(Actor, Has);
 		return;
+	}
+	const std::vector<colony::carried::Shown>& Held = Has.Carrier.shown();
+	if (Has.bShares || (Ask.spans && std::any_of(Ask.spans->begin(), Ask.spans->end(), [this](const colony::carried::Span& One) { return Gripped(One.thing); })) ||
+		std::any_of(Held.begin(), Held.end(), [this](const colony::carried::Shown& One) { return Gripped(One.thing); }))
+	{
+		CarriedClipHands(Actor, Ask.body);
 	}
 	using colony::carried::Leaves;
 	Ask.leaves = bLoses ? Leaves::Loses : (Actor.GetGroundSpeed() > CarriedRunSpeed ? Leaves::Runs : Leaves::Calm);
@@ -525,6 +556,91 @@ void UCarriedThingsSubsystem::StepPawn(USimSubsystem& Bridge, UWorkToolSubsystem
 	Grip(Actor, Has);
 }
 
+bool UCarriedThingsSubsystem::Gripped(const std::string& Thing) const
+{
+	return std::any_of(Kinds.begin(), Kinds.end(), [&Thing](const colony::carried::Kind& One) { return One.grip.on && One.name == Thing; });
+}
+
+double UCarriedThingsSubsystem::TakeFurthestGap(int32& OutHands)
+{
+	const double Far = FurthestGap;
+	OutHands = GapHands;
+	FurthestGap = 0.0;
+	GapHands = 0;
+	return Far;
+}
+
+void UCarriedThingsSubsystem::StepHands(USimSubsystem& Bridge, ASimPawnActor& Actor, const colony::ThingView& Now, FCarrying& Has, double Seconds)
+{
+	UMakeHumanAnimInstance* Anim = Actor.GetMakeHumanAnim();
+	colony::carried::Gripper::Ask Ask;
+	const bool bOwn = Has.Spans && std::any_of(Has.Spans->begin(), Has.Spans->end(), [this](const colony::carried::Span& One) { return Gripped(One.thing); });
+	if (!Anim || (!bOwn && !Has.bShares && Has.Gripper.idle() && !Has.bAtGrips) || !CarriedBearer(Actor, Ask.body))
+	{
+		return;
+	}
+	const colony::holds::Bearer Drawn = Ask.body;
+	CarriedClipHands(Actor, Ask.body);
+	Ask.spans = Has.Spans;
+	Ask.time = Has.Time;
+	Ask.holder = &Has.Carrier;
+	Ask.loses = Has.bLoses;
+	TSharedPtr<FCarrying> Theirs;
+	if (Has.bShares)
+	{
+		const std::vector<colony::MotionView>& Motions = Bridge.GetCurrentSnapshot().motions;
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		ASimPawnActor* Other = Now.motion >= 0 && static_cast<size_t>(Now.motion) < Motions.size() ? Pawns->FindPawn(Motions[static_cast<size_t>(Now.motion)].with) : nullptr;
+		Theirs = Other ? Carrying.FindRef(Other) : nullptr;
+		Ask.spans = Theirs.IsValid() ? Theirs->Spans : nullptr;
+		Ask.holder = Theirs.IsValid() ? &Theirs->Carrier : nullptr;
+		Ask.helps = true;
+	}
+	std::vector<colony::carried::Loose> Near;
+	for (const FLitter& One : Litter)
+	{
+		if (FVector::DistSquared(CarriedF(One.Thing.at().at), Actor.GetActorLocation()) < CarriedNearCm * CarriedNearCm)
+		{
+			Near.push_back(One.Thing);
+		}
+	}
+	Ask.lying = &Near;
+	Ask.floor = Bridge.SimToWorld(Now.x, Now.y, Now.level).Z;
+	Ask.dt = Seconds;
+	Has.Gripper.step(Kinds, Ask);
+	const bool bHas = !Has.Gripper.idle() && !Actor.IsRagdoll();
+	if (!bHas && !Has.bAtGrips)
+	{
+		return;
+	}
+	Has.bAtGrips = bHas;
+	Actor.SetHandsCarry(bHas);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const bool bRight = Side == 1;
+		const colony::carried::Want& Want = Has.Gripper.hand(bRight);
+		const float Weight = bHas ? static_cast<float>(Want.weight) : 0.0f;
+		const FVector Wrist = CarriedF(Want.wrist);
+		if (Want.turned)
+		{
+			Anim->SetPairHand(bRight, Weight, Wrist, CarriedF(Want.frame.fingers), CarriedF(Want.frame.palm));
+			if (Weight > 0.5f && Has.Gripper.bar())
+			{
+				Anim->SetPairGrip(bRight, true);
+			}
+		}
+		else
+		{
+			Anim->SetPairShift(bRight, Weight, Wrist - CarriedF((bRight ? Ask.body.right : Ask.body.left).wrist));
+		}
+		if (Weight > 0.99f)
+		{
+			FurthestGap = FMath::Max(FurthestGap, FVector::Dist(Wrist, CarriedF((bRight ? Drawn.right : Drawn.left).wrist)));
+			++GapHands;
+		}
+	}
+}
+
 void UCarriedThingsSubsystem::Tick(float DeltaTime)
 {
 	RIM_FRAME_PART("carried things");
@@ -576,13 +692,26 @@ void UCarriedThingsSubsystem::Tick(float DeltaTime)
 		{
 			StepPawn(*Bridge, *Tools, *One.Value, *One.Key, **Carrying.Find(One.Value), Seconds);
 		}
+		for (const TPair<const colony::ThingView*, ASimPawnActor*>& One : Ask)
+		{
+			StepHands(*Bridge, *One.Value, *One.Key, **Carrying.Find(One.Value), Seconds);
+		}
 	}
 	for (auto It = Carrying.CreateIterator(); It; ++It)
 	{
 		FCarrying& Has = *It->Value;
-		const bool bIdle = Has.Carrier.empty() && !Has.bGripped[0] && !Has.bGripped[1];
+		const bool bIdle = Has.Carrier.empty() && !Has.bGripped[0] && !Has.bGripped[1] && !Has.bShares && !Has.bAtGrips && Has.Gripper.idle();
 		if (!Has.bSeen || bIdle)
 		{
+			if (ASimPawnActor* Actor = Has.bAtGrips ? It->Key.Get() : nullptr)
+			{
+				Actor->SetHandsCarry(false);
+				if (UMakeHumanAnimInstance* Anim = Actor->GetMakeHumanAnim())
+				{
+					Anim->SetPairShift(true, 0.0f);
+					Anim->SetPairShift(false, 0.0f);
+				}
+			}
 			for (const TPair<int32, TWeakObjectPtr<UStaticMeshComponent>>& Gone : Has.Drawn)
 			{
 				Remove(Gone.Value);

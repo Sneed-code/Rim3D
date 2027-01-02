@@ -42,6 +42,18 @@ struct COLONY_API Span {
     Hold hold = Hold::None;  // else held like this (a basket lifted in both hands goes onto the head)
 };
 
+// Where both hands take hold of a thing (WorkTools motionTools `grip`), cm from its origin: at each end of it, `x` along or `y` across.
+// One who has it alone has a hand at either end; of two who share it each has both hands at the end before them, `spread` apart.
+struct Grip {
+    bool on = false;
+    bool bar = false;    // a handle the fist goes round; else its lower edge, the fingers under it
+    bool mouth = false;  // a flute: the left hand at `x`, the right one `spread` further out, as they were filmed turned
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+    double spread = 0.0;
+};
+
 // A thing as the rules know it (WorkTools motionTools).
 struct COLONY_API Kind {
     std::string name;
@@ -54,6 +66,7 @@ struct COLONY_API Kind {
     double tip = 0.0;     // cm from its origin to its far ends along x, ahead and behind: a long thing topples over its end
     double tail = 0.0;
     bool shared = false;  // two carry it: it hangs between the hands of both, across the line from one to the other
+    Grip grip;
     double wide = 0.0;    // cm between the two palms that hold a sheet by its handles: it is as wide as this body holds it
 };
 COLONY_API std::vector<Kind> readKinds(const DefDatabase& defs);
@@ -112,6 +125,7 @@ public:
     void step(const std::vector<Kind>& kinds, const Ask& ask);
     const std::vector<Shown>& shown() const { return shown_; }
     bool empty() const { return items_.empty(); }
+    bool has(const std::string& thing, Placed& at) const;
     // Whether this hand still has something to hold, with no clip closing it round it (the fingers stay shut).
     bool holds(bool right) const;
 
@@ -157,5 +171,45 @@ private:
     int rounds_ = 0;
     float lastTime_ = 0.0f;
 };
+
+// Where a hand has to be.
+struct Want {
+    double weight = 0.0;  // 0 where the clip has it .. 1 there
+    V3 wrist;
+    bool turned = false;  // false: turned as the clip has it
+    arm::HandFrame frame;
+};
+
+// Brings the hands to what they carry, whatever the clip was filmed with and whoever plays it: to the handles or the lower edge of
+// a box, for one or for two, from just before it is taken up until just after it is let go of. The thing leads, the hands follow.
+class COLONY_API Gripper {
+public:
+    struct Ask {
+        const std::vector<Span>* spans = nullptr;  // of whoever has the thing: this one, or the partner who shares it
+        float time = 0.0f;
+        const Carrier* holder = nullptr;
+        bool helps = false;      // it is the partner's
+        bool loses = false;
+        Bearer body;             // the hands as the clip has them
+        const std::vector<Loose>* lying = nullptr;
+        double floor = 0.0;
+        double dt = 0.0;
+    };
+    void step(const std::vector<Kind>& kinds, const Ask& ask);
+    const Want& hand(bool right) const { return now_[right ? 1 : 0]; }
+    bool idle() const { return now_[0].weight <= 0.0 && now_[1].weight <= 0.0; }
+    bool bar() const { return bar_; }
+
+private:
+    Want now_[2];
+    double come_[2] = {0.0, 0.0};
+    V3 offset_[2];   // the wrist from the middle of the hips, for the moment it lets go
+    bool bar_ = false;
+};
+// The middle of the palm of a hand whose wrist and turn these are: what the check measures from.
+COLONY_API V3 palmOf(const V3& wrist, const arm::HandFrame& frame, double size);
+// Where this hand's palm belongs on a thing that lies or hangs at `at`: a handle, or the box itself, near the top of its side while
+// its carrier is bent down to the ground at `floor`, by its lower edge once they stand.
+COLONY_API V3 gripAt(const Kind& kind, const Placed& at, const Bearer& body, bool right, double floor = 0.0);
 
 }  // namespace colony::carried

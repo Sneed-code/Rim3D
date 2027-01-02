@@ -70,6 +70,7 @@ struct RecreationActivity {
     bool chairs = false;          // sit in any free chair, beside others if there are any (SocialRelax)
     bool waterside = false;       // done at the water's edge, facing the water (Fishing)
     bool swims = false;           // done in the water, in a pool or off a bank (Pools.h)
+    bool couples = false;         // two who are together do it next to each other (and dance close)
     bool exerts = false;          // hard on the body: not with an open wound (Exercise)
     int reach = 1;                // how many cells from the building a place may be (TV: 3)
 };

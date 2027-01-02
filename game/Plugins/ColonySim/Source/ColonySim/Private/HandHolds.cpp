@@ -259,7 +259,16 @@ Placed bear(Hold hold, const Bearer& body, bool right, double thick) {
             break;
         }
         case Hold::Flute: {
-            // Across, from the mouth to the other hand: the left one is at the lips, the right one further out.
+            // Its mouth hole under the lips, the rest level out to the right side; the fingers come to it (Carried.h Gripper).
+            if (body.mouth) {
+                const V3 face = holdFlat(body.face, up, ahead);
+                const V3 right2 = holdSquare(sub(body.shoulderR, body.shoulderL), face, cross(up, face));
+                out.at = add(body.lips, add(mul(body.face, 0.6 * body.size + thick), mul(up, -0.9 * body.size)));
+                out.x = holdUnit(add(holdFlat(right2, up, right2), mul(up, -0.07)), right2);
+                out.z = holdSquare(up, out.x, up);
+                break;
+            }
+            // (No face to be seen: from the one hand to the other, the left one nearer the mouth.)
             const V3 tips = mul(add(body.left.index2, body.left.middle2), 0.5);
             const V3 far = mul(add(body.right.index2, body.right.middle2), 0.5);
             out.at = tips;

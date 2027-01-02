@@ -69,6 +69,19 @@ A faction's own days are **not** listed here. `GatheringSystem::factionHoliday` 
 `faction` may be left out if the defName is the faction's; `label` works for `name`; `day` is 0 to 59. Guests fed at our table on a day they
 keep at home give 4 more goodwill, and the book says so. Without such defs nothing changes.
 
+
+## Music, juggling and slow dances (sneed, 2027-01-02)
+
+Nothing is needed for these, the flute and the balls are only for show.
+
+- At a dance somebody plays: on a chair if there is one, else on their feet with a flute (`GatherRole::Musician` with a facing). With six or
+  more left over one juggles (`GatherRole::Juggler`); when people mingle, five or more, both. The most artistic do it (skill 2 and up), never
+  the speaker, the couple, or one whose partner is there to dance with.
+- Two who are together dance close at every second tune (`SlowDance`, 12 minutes of the game a tune); all others dance as before.
+- In free time: `PlayFlute` and `Juggle` in RecreationActivities (outdoors, by the same choice as any pastime), and a couple at the lightball
+  stand next to each other and dance close (`couples`).
+- Who is hit, called up or called away stops at once; what was in their hands falls or is put away (body-motion.md "What is in the hand").
+
 ## Adding one
 
 An entry in `Gatherings.json`: `when` `holiday` and a `day`, `acts` out of Eat, Vows, Names, Dance, Throw, Splash, Mingle, and

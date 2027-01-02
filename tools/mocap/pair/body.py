@@ -46,6 +46,7 @@ def _weights():
     for i in z: W[i]=W[ok[((c[ok]-c[i])**2).sum(1).argmin()]]
     return W/W.sum(1,keepdims=True)
 WB=_weights()
+MOUTH=[json.load(open(D+'rigs/default.mhskel'))['joints'][k] for k in('oris01____tail','oris05____tail')]  # the lower lip's middle, the upper one's
 to=lambda c:np.stack([c[...,0],-c[...,2],c[...,1]],-1)*.1
 def mhclo(p):
     V=[];S={};dele=[];mode=None;mat=None
@@ -91,4 +92,4 @@ def body(h=1.0,skin='young_lightskinned_male_diffuse.png',hair='short02',clothes
     p,_=fit('eyes','low-poly',c); p['W']=np.eye(len(BONES),dtype='f4')[[BONES.index('head')]*len(p['v'])]; p['tex']=D+'eyes/materials/brown_eye.png'; parts.append(p)
     p,_=fit('eyebrows','eyebrow001',c); p['W']=np.eye(len(BONES),dtype='f4')[[BONES.index('head')]*len(p['v'])]; parts.append(p)
     J={b:(to(np.mean([still[i] for i in RIG['joints'][RIG['bones'][b]['head']]],0)),to(np.mean([still[i] for i in RIG['joints'][RIG['bones'][b]['tail']]],0))) for b in BONES}
-    return dict(parts=parts,head=np.array([J[b][0] for b in BONES]),tail=np.array([J[b][1] for b in BONES]),h=h,girth=girth(builds) if builds else max(-1,min(1,2*mac['weight']-1)))
+    return dict(parts=parts,lips=to(np.mean([c[q].mean(0) for q in MOUTH],0)),head=np.array([J[b][0] for b in BONES]),tail=np.array([J[b][1] for b in BONES]),h=h,girth=girth(builds) if builds else max(-1,min(1,2*mac['weight']-1)))
