@@ -10,7 +10,7 @@ Each has its own note here.
 **Joined up:** git joined all four by itself but for one table row in docs/setup/record-only-checks.md. check_defs, uecheck and simcheck of the 28
 changed Unreal files are clean. `TradeSystem::placePerson` still calls `readKind`. Save: narrator 4, sites 6, fastTravel 3.
 
-`2zbqeb` 03ecb8433 smoking, drinking and drugs as seen.
+`2zbqeb` 03ecb8433 smoking, drinking and drugs as seen. `qqbk8o` ab9b37c8e no 2-second freeze at a tile change (smokes joinedwalk horizon load; notes over 50 ms "at most in one go" go back to its thread).
 
 **On the PC:** 2zbqeb/codex/_smoking into Rim3D_Codex\_smoking and 36 new clips from Mocap/clean (all in assets/pc_files.txt), art steps breath-art, smoking-models, smoking-art, the clip import, smoke `smoking` (new, records only); qivse2/punk-clothes.tar.gz; makehuman-garments, the getaway car (assets/aircraft.json), project files 0a33ef/city-district-add (part-91-0 to -6, 157 MB) on top of parts 41 and 42, then district-art once. Art step spell-art again (M_SpellMiasma's input Glow).
 
