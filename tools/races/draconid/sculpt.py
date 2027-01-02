@@ -55,18 +55,22 @@ def sculpt(G,sex):
     f=sex=='CreatorFemale'; Y=G['Y'].copy(); T=G['T']; A=G['A']; Wd=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A; near=G['near']; ins=G['ins']; vis=ss(.05,.14,G['vis'])*near*~ins; er=G['er']; eye=ss(1.25,1.75,er); k=.78 if f else 1.; X=.93 if f else 1.
     lo,up=G['seal']; lz=lambda r:np.interp(r,*(lambda o:(np.abs(Y[up,0])[o],Y[up,2][o]))(np.argsort(np.abs(Y[up,0]))))
     N=vnorm(Y,T); D=np.zeros_like(Y); e=G['E'](G['ec'][None])[0]
-    D+=ridge(Y,N,vis*ss(1.0,1.5,er),[(1.15*X,-7.2,-.9),(2.5*X,-4.4,.9),(e[0]-.8,-2.7,1.75),(e[0]+1.3,-1.4,2.3),(e[0]+2.9,1.3,2.9),(e[0]+3.4,5.5,3.6),(e[0]+3.0,9,5.0)],[.8,.95,1.05,1.1,1.1,1.3,1.5],np.array([.6,1.3,1.9,1.8,1.3,.9,.5])*k,(.25,-.62,.55))
-    D+=ridge(Y,N,vis,[(0,-9.5,-2.9),(0,-6,-.6),(0,-3,2.2),(0,1,4.7),(0,6,6.8)],[.5,.5,.55,.7,.9],np.array([.1,.3,.45,.55,.6])*k,(0,-.4,.9))
+    D+=ridge(Y,N,vis*ss(1.0,1.5,er),[(1.15*X,-7.2,-.9),(2.5*X,-4.4,.9),(e[0]-.8,-2.7,1.75),(e[0]+1.3,-1.4,2.3),(e[0]+2.9,1.3,2.9),(e[0]+3.4,5.5,3.6),(e[0]+3.0,9,5.0)],[.8,.95,1.05,1.1,1.1,1.3,1.5],np.array([.5,1.2,1.7,1.7,1.3,.9,.5])*k,(.25,-.62,.55))
+    D+=ridge(Y,N,vis,[(0,-9.5,-2.9),(0,-6,-.6),(0,-3,2.2),(0,1,4.7),(0,6,6.8)],[.5,.5,.55,.7,.9],np.array([.1,.35,.7,.95,1.0])*k,(0,-.4,.9))
+    D+=ridge(Y,N,vis,[(1.0*X,-5.2,.3),(1.9*X,-2.9,2.5),(2.9*X,.2,4.3),(3.9*X,4.,5.9),(4.5*X,8.,6.6)],[.4,.45,.5,.6,.7],np.array([.2,.6,.85,.9,.8])*k,(.1,-.4,.9))      # the ribs the crest's side rows stand on
     D+=ridge(Y,N,vis,[(e[0]-2.3,-2.6,-1.6),(e[0]-.2,-1.9,-2.6),(e[0]+2.,0.4,-2.5),(e[0]+3.3,3.2,-2.9)],[.55,.6,.7,.8],.5*k,(.6,-.3,-.2),flat=.6)      # the cheek bone under the eye
-    D+=ridge(Y,N,vis,[(e[0]+2.6,2.8,-6.4),(e[0]+3.6,5.2,-5.2),(e[0]+3.9,7.2,-2.6)],[1.5,1.7,1.6],(.5 if f else 1.1),(.9,.1,-.3),flat=.3)     # the jaw's muscle
+    D+=ridge(Y,N,vis,[(e[0]+2.6,2.8,-6.4),(e[0]+3.6,5.2,-5.2),(e[0]+3.9,7.2,-2.6)],[1.5,1.7,1.6],(.3 if f else .6),(.9,.1,-.3),flat=.3)     # the jaw's muscle
     nc=np.array([1.95*X,-10.6*(.97 if f else 1),-4.4*(.95 if f else 1)]); q=np.where(near&~ins&(Y[:,0]>0))[0]; nc=Y[q[np.linalg.norm(Y[q]-nc,axis=1).argmin()]].copy(); G['noseat']=nc
     D+=ridge(Y,N,vis,[nc+[-.5,-.6,.5],nc+[.1,.2,1.0],nc+[.7,1.3,.6]],[.75,.85,.8],np.array([.35,.75,.4])*k,(.35,-.35,.8),flat=.3)
     for s_ in(1,-1):
-        v=Y-G['E'](G['ec'][None])[0]*[s_,1,1]; D-=(N*(np.exp(-((np.linalg.norm(v*[1,.7,1.1],axis=1)-2.5)/.6)**2)*(v[:,2]<1.2)*.22*vis)[:,None])   # the eye lies in a hollow
+        v=Y-G['E'](G['ec'][None])[0]*[s_,1,1]; D-=(N*(np.exp(-((np.linalg.norm(v*[1,.7,1.1],axis=1)-2.5)/.6)**2)*(v[:,2]<1.2)*.04*vis)[:,None])   # the eye lies in a hollow
     for _ in range(3): D=.5*D+.5*(Wd@D)
     Y=Y+D*(.35+.65*eye)[:,None]
-    wr=near*~ins*ss(1.5,1.8,er)*ss(3.6,2.6,er)*.5      # lids run over into brow and cheek
-    for _ in range(14): Y=Y+wr[:,None]*(Wd@Y-Y)
+    wr=near*~ins*ss(1.3,1.6,er)*ss(4.2,2.6,er)*.6      # lids run over into brow and cheek
+    for _ in range(45): Y=Y+wr[:,None]*(Wd@Y-Y)
+    # a wedge from the front: cheeks draw in towards the chin, the crown stands up between the horns
+    z_=Y[:,2]; out=near*ss(-22,-16,G['V'][:,2]); tp=(.20 if f else .17)*ss(-2.2,-9.5,z_)*ss(9,2,Y[:,1])*ss(-9.5,-4,Y[:,1])*out; Y[:,0]*=1-tp
+    Y[:,2]+=(1.0 if f else 1.5)*np.clip(1-(Y[:,0]/6.5)**2,0,1)*ss(0,6,Y[:,1])*ss(17,11,Y[:,1])*ss(3,6.5,z_)*out
     # the back of the skull runs over into the neck
     z=Y[:,2]; w=near*~ins*ss(4.5,8.5,Y[:,1])*ss(-22,-16,G['V'][:,2])*.6
     for _ in range(70): Y=Y+w[:,None]*(Wd@Y-Y)

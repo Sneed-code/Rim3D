@@ -24,9 +24,12 @@ def nape(Bd,Pb,G,cc):
     m=ss(zn-6,zn+1,z)*ss(zn+15,zn+9,z)*ss(-3,1,y)*(w>.9); x=Pb.copy()
     for _ in range(140): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
     for sd in '_l','_r':      # and none where a stout forearm meets the wrist
-        J=Bd.B['hand'+sd]; u=unit(J-Bd.B['lowerarm'+sd]); d=np.linalg.norm(Bd.p-J,axis=1)*100; m=ss(13,7,d)*(Bd.ix('lowerarm','hand')>.5)
-        for _ in range(90): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
-        v=x-J; al=(v@u)*100; r=v-(v@u)[:,None]*u; k=.34*np.exp(-((al+1.)/5.)**2)*m; x=x+r*k[:,None]
+        J=Bd.B['hand'+sd]; u=unit(J-Bd.B['lowerarm'+sd]); d=np.linalg.norm(Bd.p-J,axis=1)*100; m=ss(19,9,d)*(Bd.ix('lowerarm','hand')>.5)
+        for _ in range(160): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
+        v=x-J; al=(v@u)*100; r=v-(v@u)[:,None]*u; k=(.62 if Bd.sex=='m' else .32)*np.exp(-((al+1.5)/6.5)**2)*m; x=x+r*k[:,None]
+        J=Bd.B['foot'+sd]; d=np.linalg.norm(Bd.p-J,axis=1)*100; m=ss(13,7,d)*ss(-3,0,(Bd.p[:,2]-J[2])*100)
+        for _ in range(70): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
+        J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .022))[:,None]
     return x
 def make(sex,col=None,levels=3,size=1.):
     t0=time.time(); Bd=Body(sex); K=pickle.load(open(f'w/W_{sex}.pkl','rb')); G,Pb=K['G'],K['P'].copy(); V=Bd.p*100; D=Bd.D; W=D['body_w']; B={b:p*100 for b,p in Bd.B.items()}; cc=G['V'][0]-V[0]      # head space = V + cc
@@ -37,7 +40,7 @@ def make(sex,col=None,levels=3,size=1.):
     L+=cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX)
     Mh=bone_mats(Bd); rig=lambda p,b:p/100@Mh[b][0].T+Mh[b][1]; hs=lambda p:p-cc      # head space to body
     NG=vnorm(G['Y'],G['T']); prt=[]
-    for p in parts.horns(sex,G['lift'])+parts.crest(sex,G,NG)+parts.ears(sex,G,NG): p['q']=rig(hs(p['p']),'head'); prt.append(p)
+    for p in parts.horns(sex,G['lift'])+parts.crest(sex,G,NG)+parts.ears(sex,G,NG)+parts.brows(sex,G,NG): p['q']=rig(hs(p['p']),'head'); prt.append(p)
     for p in eyes(G): p['q']=rig(hs(p['p']),'head'); prt.append(p)
     for p in teeth(G,sex): p['q']=rig(hs(p['p']),'head'); prt.append(p)
     for e,d,up,nm,sd,R,Lc in t1+t2:
@@ -62,14 +65,14 @@ def tailparts(sex,C,R,C_):
     sz=np.maximum(rad*.235,.35); cum=np.r_[0,np.cumsum(np.diff(Ls[:,0])/sz[1:,0]/1.25)][:,None]; row=np.floor(cum); best=np.full((ns,M),-1e9); h=np.zeros((ns,M)); num=np.zeros((ns,M)); e_=np.zeros((ns,M)); circ=26.
     for dr in(0,-1):
         r_=row+dr; off=np.mod(r_,2)*.5; u=(np.broadcast_to(th[None],(ns,M))/(2*np.pi)*circ+off); ci=np.floor(u); x=(u-ci-.5)*2; y=cum-r_; rr=np.hypot(x*.98,np.maximum(y-.55,0)*1.9); ins=(rr<1)&(y<1.5)&(y>-.01); hh=.25+.62*y-.25*x*x; take=ins&(best<-dr*0-dr if 0 else ~(best>-1e8)); take=ins&((dr==-1)|(best<-1e8)); best=np.where(take,1,best); h=np.where(take,hh,h); e_=np.where(take,1-rr,e_); num=np.where(take,np.mod(np.sin(r_*12.9898+np.mod(ci,circ)*78.233)*43758.5453,1),num)
-    hgt=sz*.20*h*ss(0,.14,e_); gap=1-ss(.02,.16,e_); belly=ss(-.36 if sex=='m' else -.22,-.52 if sex=='m' else -.55,up+.10*(noise(Pf,5,3).reshape(ns,M)-.5)); pit=np.maximum(rad*.62,1.); cu=np.r_[0,np.cumsum(np.diff(Ls[:,0])/pit[1:,0])][:,None]-.18*(1+up)**1; fr=cu-np.floor(cu); amp=1. if sex=='m' else .38; hb=rad*.045*amp*fr**.9*ss(1,.93,fr)+.03*(noise(Pf,.5,8).reshape(ns,M)-.5); gb=(ss(.90,.98,fr)*.9+ss(.06,0,fr)*.6)*(1. if sex=='m' else .45); hgt=hgt*(1-belly)+hb*belly; gap=gap*(1-belly)+gb*belly; fz=lambda q:np.broadcast_to(q,(ns,M)).reshape(-1)
+    hgt=sz*.20*h*ss(0,.14,e_); gap=1-ss(.02,.16,e_); belly=ss(.02 if sex=='m' else .12,-.10 if sex=='m' else -.22,up+.10*(noise(Pf,5,3).reshape(ns,M)-.5)); pit=np.maximum(rad*.62,1.); cu=np.r_[0,np.cumsum(np.diff(Ls[:,0])/pit[1:,0])][:,None]-.18*(1+up)**1; fr=cu-np.floor(cu); amp=1. if sex=='m' else .38; hb=rad*.045*amp*fr**.9*ss(1,.93,fr)+.03*(noise(Pf,.5,8).reshape(ns,M)-.5); gb=(ss(.90,.98,fr)*.9+ss(.06,0,fr)*.6)*(1. if sex=='m' else .45); hgt=hgt*(1-belly)+hb*belly; gap=gap*(1-belly)+gb*belly; fz=lambda q:np.broadcast_to(q,(ns,M)).reshape(-1)
     f=dict(h=fz(hgt),gap=fz(gap),pale=fz(belly),tone=(1+.34*(fz(num)-.5)*(1-fz(belly)))*(.9+.2*noise(Pf,6,9)),high=fz(ss(.5,1.1,h)*(1-belly)),num=fz(num),ins=np.zeros(ns*M),nos=np.zeros(ns*M),lid=np.zeros(ns*M),back=fz(ss(.2,.8,up)),n2=noise(Pf,11,40)); c,r=paint(f,C_); out.append(dict(kind='made',q=(Pf+Nf*f['h'][:,None])/100,t=tri_,c=c,r=r))
     # spikes down its back
     x=.055; Lt=Ls[-1,0]
     while x<.93:
-        i=int(np.searchsorted(s[keep],x)); b=C2[i]+U2[i]*R2[i]*1.02; hg=(.50*R2[i]+1.3)*(1. if sex=='m' else .86)*ss(-.02,.10,x); q=spine(b,U2[i]*1.-T2[i]*.0,T2[i],hg,.50*hg**.88,flat=.34,curl=.3); q['q']=q['p']/100; out.append(q)
+        i=int(np.searchsorted(s[keep],x)); b=C2[i]+U2[i]*R2[i]*1.02; hg=(.62*R2[i]+1.7)*(1. if sex=='m' else .86)*ss(-.02,.10,x); q=spine(b,U2[i]*1.-T2[i]*.0,T2[i],hg,.50*hg**.88,flat=.34,curl=.3); q['q']=q['p']/100; out.append(q)
         for sg in(1,-1):
-            if x<.72: v=unit(U2[i]*.72+S2[i]*sg*.70); q=spine(C2[i]+v*R2[i],v,T2[i],hg*.42,.34*hg**.8,flat=.5); q['q']=q['p']/100; out.append(q)
+            if x<.72: v=unit(U2[i]*.72+S2[i]*sg*.70); q=spine(C2[i]+v*R2[i],v,T2[i],hg*.26,.30*hg**.8,flat=.5); q['q']=q['p']/100; out.append(q)
         x+=max(hg*.92/Lt,.012)
     i=np.where(s>=tip-.012)[0]; Q_=C2[i]; m_=28; T3,U3,S3=frames(Q_,U2[-1]); u=np.linspace(0,1,len(i)); r=R2[i]*1.10*(1-u)**.75*(1+.14*np.exp(-(u/.08)**2))+.02; a=np.linspace(0,2*np.pi,m_,endpoint=False); q=Q_[:,None]+r[:,None,None]*(np.cos(a)[None,:,None]*U3[:,None]+np.sin(a)[None,:,None]*S3[:,None]); q=part(q.reshape(-1,3),grid(len(i),m_),'horn',np.repeat(u,m_),np.tile(a/6.283,len(i)),f=np.repeat(np.mod(u*7,1),m_)); q['q']=q['p']/100; out.append(q); return out
 def dress(p,C,sex):
@@ -79,6 +82,7 @@ def dress(p,C,sex):
     if k=='horn': f=p['f']; c=m(C['horn'],C['hornd'],np.clip(.15+.75*ss(.25,.0,f)+.55*ss(.75,1,al)+.35*(g2-.5)+.35*ss(.12,0,al),0,1))*(.82+.36*noise(np.c_[al*400,ac*60,ac*0],9,5))[:,None]; return q,p['t'],c,np.full(n,.42)
     if k=='claw': c=m(C['claw'],C['hornd'],np.clip(.45*ss(.35,0,al)+.25*(g-.3),0,1)); return q,p['t'],c*(.85+.3*g2)[:,None],np.full(n,.30)
     if k in('spike',): c=m(C['spike'],C['base']*1.15,np.clip(.65*ss(.7,0,al)+.3*(g2-.5),0,1)); c=m(c,C['dark'],.55*ss(.75,1.,al)); return q,p['t'],c*(.8+.4*g)[:,None],np.full(n,.40)
+    if k=='ridge': f=p['f']; gp=np.maximum(ss(.10,0,al),ss(.93,1,al)); c=m(C['base'],C['two'],np.clip(.6*f+.5*(g2-.5),0,1))*(.8+.35*f+.25*(g-.5))[:,None]*(1+.25*ss(.6,.1,np.abs(ac)))[:,None]; c=m(c,C['dark'],np.clip(gp*.75+.5*ss(.75,1,np.abs(ac)),0,1)); return q,p['t'],c,np.full(n,.36)
     if k=='rib': c=m(C['base']*.9,C['dark']*1.4,ss(.5,1,al)*.5); return q,p['t'],c*(.8+.4*g)[:,None],np.full(n,.42)
     if k in('web','fin'): v=np.abs(np.sin(al*9+ac*23+3*g2)); c=m(C['web'] if k=='web' else C['spike'],C['dark']*1.6,np.clip(.25*ss(.12,0,v)+.35*ss(.7,1,al)+.3*(g2-.4),0,1)); return q,p['t'],c*(.85+.3*g)[:,None],np.full(n,.45)
     if k=='tooth': return q,p['t'],m(lin((226,214,186)),lin((150,126,90)),ss(.4,0,al)),np.full(n,.28)
@@ -92,9 +96,9 @@ def teeth(G,sex):
     "small pointed teeth along the lips, the upper row's tips showing"
     from sculpt import LIP,curve; W=np.array([.90,.97,.95] if sex=='f' else [1.,1,1]); L=curve(np.array(LIP)*W,400)+G['lift']; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; t=unit(np.gradient(L,axis=0)); inn=unit(np.c_[-t[:,1],t[:,0],t[:,0]*0]); out=[]; rng=np.random.default_rng(3); x=.35
     while x<s[-1]*.90:
-        i=np.searchsorted(s,x); big=np.exp(-((x-2.4)/.5)**2)+.6*np.exp(-((x-6.)/.5)**2); h=(.52+.55*big+.12*rng.uniform(-1,1))*(1. if sex=='m' else .8); r=.17+.10*big
+        i=np.searchsorted(s,x); big=np.exp(-((x-2.4)/.5)**2)+.6*np.exp(-((x-6.)/.5)**2); h=(.62+.75*big+.12*rng.uniform(-1,1))*(1. if sex=='m' else .8); r=.24+.13*big
         for sg in(1,-1): b=(L[i]+inn[i]*.02+[0,0,.30])*[1,1,1]; dd=np.array([0,0,-1.])-inn[i]*.22; q=spine(b,dd,[0,.3,0],h+.3,r,flat=.9,curl=.2,rows=8,m=8,kind='tooth',sharp=.9); q['p']=q['p']*[sg,1,1]; out.append(q)
-        x+=.55+.35*big+rng.uniform(0,.12)
+        x+=.95+.45*big+rng.uniform(0,.35)
     return out
 def garment(Bd,sex,X,NX):
     "how far inside the underwear each point is, cm (over 0 = covered)"
