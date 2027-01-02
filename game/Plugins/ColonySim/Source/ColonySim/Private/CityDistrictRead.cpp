@@ -67,7 +67,17 @@ bool readLayoutTile(const std::string& text, Input& in) {
     }
     if (t.contains("venues") && t["venues"].is_array()) {
         for (const nlohmann::json& v : t["venues"]) {
-            in.venues.push_back({v.value("id", ""), v.value("type", ""), v.value("x", 0.0), v.value("y", 0.0), v.value("yaw", 0.0), v.value("preset", ""), v.value("wide", 0.0), v.value("deep", 0.0), v.value("street", 0.0)});
+            in.venues.push_back({v.value("id", ""), v.value("type", ""), v.value("x", 0.0), v.value("y", 0.0), v.value("yaw", 0.0), v.value("preset", ""), v.value("wide", 0.0), v.value("deep", 0.0), v.value("street", 0.0), {}, 0, 0.0, 0.0, 0.0, 0.0});
+            if (v.contains("over") && v["over"].is_object()) {
+                const nlohmann::json& o = v["over"];
+                Venue& made = in.venues.back();
+                made.over = o.value("rule", "");
+                made.overStoreys = o.value("storeys", 0);
+                made.overWide = o.value("wide", 0.0);
+                made.overDeep = o.value("deep", 0.0);
+                made.overY = o.value("y", 0.0);
+                made.overZ = o.value("z", 0.0);
+            }
         }
     }
     return true;
@@ -135,6 +145,12 @@ RoomPart readRoomPart(const nlohmann::json& q) {
     t.step = std::max(1.0, q.value("step", t.step));
     t.guests = readNames(q, "guests");
     t.staff = std::max(1, q.value("staff", t.staff));
+    for (const nlohmann::json& c : q.value("cast", nlohmann::json::array())) {
+        t.cast.push_back({c.value("who", ""), c.value("x", 0.0), c.value("y", 1.0), c.value("yaw", 0.0), c.value("seat", 0.0), c.value("act", ""), c.value("from", "")});
+    }
+    for (const nlohmann::json& c : q.value("place", nlohmann::json::array())) {
+        t.place.push_back({c.value("what", ""), c.value("x", 0.0), c.value("y", 1.0), c.value("yaw", 0.0), c.value("from", ""), c.value("uses", false)});
+    }
     return t;
 }
 
@@ -180,6 +196,9 @@ void readRooms(const nlohmann::json& j, Rules& rules) {
         t.part = q.value("part", "");
         t.watts = q.value("watts", t.watts);
         t.spread = q.value("spread", t.spread);
+        t.late = q.value("late", t.late);
+        t.lot = q.value("lot", "");
+        t.apart = q.value("apart", t.apart);
         t.innerDoor = q.value("innerDoor", t.innerDoor);
         t.from = q.value("from", t.from);
         t.to = q.value("to", t.to);
@@ -365,6 +384,37 @@ static void readFurniture(const nlohmann::json& j, Rules& rules) {
         }
     }
     rules.furniture = readThings(mine, "kerbs");
+    rules.keepers.clear();
+    const nlohmann::json keepers = j.value("keepers", nlohmann::json::object());
+    for (const auto& [name, q] : keepers.items()) {
+        StallKeeper k;
+        k.race = q.value("race", "");
+        const auto spot = [&q](const char* key, std::array<double, 3>& out) {
+            for (std::size_t i = 0; q.contains(key) && i < 3 && i < q[key].size(); ++i) {
+                out[i] = q[key][i].is_number() ? q[key][i].get<double>() : 0.0;
+            }
+        };
+        std::array<double, 3> at{};
+        spot("at", at);
+        k.at = {at[0], at[1]};
+        spot("lamp", k.lamp);
+        spot("steam", k.steam);
+        std::array<double, 3> hours{};
+        spot("hours", hours);
+        k.from = static_cast<int>(hours[0]);
+        k.to = static_cast<int>(hours[1]);
+        if (!k.race.empty()) {
+            rules.keepers[name] = k;
+        }
+    }
+    rules.traders = MarketTraders{};
+    const nlohmann::json traders = j.value("marketTraders", nlohmann::json::array());
+    for (const nlohmann::json& q : traders) {
+        if (readIsOurs(q, own)) {
+            rules.traders.share = q.value("share", 0.0);
+            rules.traders.what = readChoices(q, "what");
+        }
+    }
     rules.better.clear();
     const nlohmann::json better = j.value("better", nlohmann::json::array());
     for (const nlohmann::json& q : better) {

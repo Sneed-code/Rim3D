@@ -176,14 +176,14 @@
    "lane": {"open": "DX_ShopFront", "style": "old", "wide": 3, "back": 0.25, "high": 3.2, "doorX": 0, "halfDoor": 1.2, "of": ["DX_ShopOpen0", "DX_ShopOpen1", "DX_ShopOpen2", "DX_ShopOpen3", "DX_Shutter3"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
    "arcade": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeShop0", "CC_ArcadeShop1", "CC_ArcadeCafe"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office"]},
    "stacks": {"open": "ST_UnderOpen", "style": "old", "wide": 6, "back": 0.52, "high": 3.7, "doorX": -1.35, "halfDoor": 1.2, "of": ["ST_UnderShop", "ST_UnderCook", "ST_UnderMend", "ST_UnderFruit"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
-   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office", "villa"]},
-   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop"]},
+   "palace": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderGlass", "PA_UnderHall"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "office", "villa", "petition", "audience"]},
+   "works": {"open": "FU_FaceOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 1.25, "halfDoor": 1.25, "of": ["FU_FaceDoor"], "for": ["shop", "bar", "cookshop", "clinic", "tailor", "workshop", "morgue"]},
    "lobby": {"open": "CC_ArcadeOpen", "style": "fine", "wide": 6, "back": 3.32, "high": 4.0, "doorX": 0, "halfDoor": 1.1, "of": ["CC_ArcadeLobby", "CC_ArcadeWall"], "for": ["office"]},
-   "hall": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderDoor"], "for": ["office", "villa"]},
+   "hall": {"open": "PA_UnderOpen", "style": "fine", "wide": 6, "back": 2.92, "high": 4.1, "doorX": -1.5, "halfDoor": 1.1, "of": ["PA_UnderDoor"], "for": ["office", "villa", "petition", "audience"]},
    "door": {"open": "DX_EntryOpen", "style": "old", "wide": 3, "back": 0.25, "high": 3.0, "doorX": -0.2, "halfDoor": 0.66, "for": ["home"], "of": ["DX_Entry3"]},
    "stackhome": {"open": "ST_UnderHome", "style": "old", "wide": 6, "back": 0.52, "high": 3.3, "doorX": -1.4, "halfDoor": 0.6, "for": ["home", "office"], "of": ["ST_UnderDoor"]},
    "villa": {"open": "HG_VerandaOpen", "style": "fine", "wide": 6, "back": 2.52, "high": 3.8, "doorX": 1.5, "halfDoor": 0.7, "for": ["villa", "office"], "of": ["HG_FaceVeranda"]},
-   "brick": {"open": "FU_BrickOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 0, "halfDoor": 1.3, "for": ["workshop", "office", "cookshop"], "of": ["FU_FaceBrick0"]},
+   "brick": {"open": "FU_BrickOpen", "style": "old", "wide": 6, "back": 0.6, "high": 4.2, "doorX": 0, "halfDoor": 1.3, "for": ["workshop", "office", "cookshop", "morgue"], "of": ["FU_FaceBrick0"]},
    "cottage": {"open": "GB_HouseOpen", "style": "old", "whole": true, "wide": 6.5, "deep": 5.1, "back": -2.6, "high": 2.35, "doorX": -1.6, "halfDoor": 0.44, "porch": 1.6, "for": ["hut"], "of": ["GB_House"]},
    "barn": {"open": "GB_BarnOpen", "style": "old", "whole": true, "wide": 15.4, "deep": 9.6, "back": -4.8, "high": 4.2, "doorX": -2.0, "halfDoor": 1.7, "for": ["barn"], "of": ["GB_Barn"]},
    "stilt": {"open": "DC_StiltOpen", "style": "old", "whole": true, "wide": 6.3, "deep": 4.9, "back": -2.5, "high": 2.35, "doorX": -1.55, "halfDoor": 0.44, "porch": 1.6, "gang": "DC_Gang", "walks": ["DC_Walk0", "DC_Walk1"], "for": ["hut"], "of": ["DC_Stilt0", "DC_Stilt1", "DC_Stilt2"]}
@@ -199,16 +199,31 @@
    "hut": {"wide": 5, "deep": 4.5, "spread": true, "innerDoor": false, "backRow": ["RM_HomeKitchen", "RM_HomeBed"], "side": {"RM_HomeWardrobe": 2, "RM_HomeParlour": 1, "": 1}, "middle": ["RM_TableHome"], "step": 3.4, "sign": "RM_SignHome", "watts": 130, "hang": {"RM_HangRail": 2, "RM_HangArt2": 1, "RM_HangArt4": 1}},
    "office": {"wide": 5.2, "deep": 7.0, "spread": true, "from": 8, "to": 18, "backRow": ["RM_OfficeBoard"], "back": {"RM_OfficeFiles": 2, "RM_OfficeBoard": 1}, "side": {"RM_OfficeFiles": 3, "RM_GoodsBench": 1, "RM_OfficeBoard": 1, "": 1}, "middle": ["RM_OfficeDesk"], "step": 2.9, "guests": [], "sign": "RM_SignOffice", "floor": "RM_Floor_boards", "watts": 300, "hang": {"RM_HangOffice": 2, "RM_HangArt1": 1, "RM_HangArt4": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1}},
    "workshop": {"wide": 5.2, "deep": 6.6, "spread": true, "from": 7, "to": 19, "backRow": ["RM_WorkMachine"], "back": {"RM_WorkBench": 2, "RM_WorkRack": 1}, "side": {"RM_WorkBench": 2, "RM_WorkRack": 2, "": 1}, "middle": ["RM_WorkTable"], "step": 3.4, "guests": [], "sign": "RM_SignWork", "floor": "RM_Floor_shed", "walls": ["RM_Wall_shed"], "watts": 240, "hang": {"RM_HangTools": 1}},
-   "barn": {"wide": 12, "deep": 8, "spread": true, "from": 6, "to": 18, "innerDoor": false, "backRow": ["RM_WorkBench", "RM_WorkRack", "RM_WorkMachine"], "back": {"RM_WorkRack": 1, "RM_GoodsCrates": 2}, "middle": {"RM_WorkTable": 2, "": 1}, "step": 4.6, "guests": [], "watts": 220}
+   "barn": {"wide": 12, "deep": 8, "spread": true, "from": 6, "to": 18, "innerDoor": false, "backRow": ["RM_WorkBench", "RM_WorkRack", "RM_WorkMachine"], "back": {"RM_WorkRack": 1, "RM_GoodsCrates": 2}, "middle": {"RM_WorkTable": 2, "": 1}, "step": 4.6, "guests": [], "watts": 220},
+   "petition": {"wide": 11, "deep": 7.4, "late": true, "lot": "palace", "from": 8, "to": 18, "sideRow": ["RM_GoodsBench", "RM_GoodsBench"], "side": {"RM_GoodsBench": 1}, "backRow": ["RM_OfficeFiles", "RM_OfficeBoard", "RM_OfficeFiles", "RM_OfficeFiles"], "counter": ["RM_CounterShop", "RM_CounterShop", "RM_CounterShop", "RM_CounterShop"], "counterOut": 2.1, "guests": ["stand"],
+    "place": [{"what": "RM_GoodsBench", "x": -1.5, "y": 2.9, "yaw": 0}, {"what": "RM_GoodsBench", "x": 1.5, "y": 2.9, "yaw": 0}],
+    "cast": [{"who": "hobday", "x": -2.6, "y": -1.15, "act": "Tally"}, {"who": "~sit", "x": 0.37, "y": 2.55, "yaw": 90, "seat": 0.455, "act": "Sit", "from": "left"}, {"who": "~sit", "x": 0.37, "y": 1.6, "yaw": 90, "seat": 0.455, "act": "Sit", "from": "left"}, {"who": "~sit", "x": 0.37, "y": 2.1, "yaw": -90, "seat": 0.455, "act": "Sit", "from": "right"}, {"who": "~sit", "x": -2.1, "y": 2.63, "yaw": 0, "seat": 0.455, "act": "Sit"}, {"who": "~sit", "x": 1.0, "y": 2.63, "yaw": 0, "seat": 0.455, "act": "Sit"}],
+    "sign": "RM_SignOffice", "floor": "RM_Floor_parquet", "walls": ["RM_Wall_villa0", "RM_Wall_villa1", "RM_Wall_villa2"], "watts": 300, "hang": {"RM_HangArt0": 1, "RM_HangArt3": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}},
+   "audience": {"wide": 11, "deep": 9.0, "late": true, "lot": "palace", "from": 8, "to": 18, "innerDoor": true,
+    "place": [{"what": "RM_GoodsBench", "x": 0.1, "y": 1.9, "yaw": 90, "from": "left"}, {"what": "RM_GoodsBench", "x": 0.1, "y": 1.9, "yaw": -90, "from": "right"}],
+    "cast": [{"who": "malpas", "x": 1.9, "y": -0.7, "yaw": 0, "from": "way"}],
+    "behind": {"deep": 5.8, "backRow": ["RM_HomeConsole", "", "", "RM_HomeConsole"], "side": {"RM_HomeParlour": 2, "RM_OfficeFiles": 2, "RM_HomeConsole": 1}, "hang": {"RM_HangArt0": 1, "RM_HangArt3": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1},
+     "place": [{"what": "RM_OfficeDesk", "x": 0, "y": -2.5, "yaw": 0}, {"what": "VN_GB_Banner", "x": -1.5, "y": -0.12, "yaw": 0}, {"what": "VN_GB_Banner", "x": 1.5, "y": -0.12, "yaw": 0}],
+     "cast": [{"who": "count", "x": 0, "y": -1.68, "yaw": 0, "seat": 0.47, "act": "Type"}, {"who": "captive", "x": 1.1, "y": -3.9, "yaw": 160, "act": "Kneel"}]},
+    "sign": "RM_SignOffice", "floor": "RM_Floor_parquet", "walls": ["RM_Wall_villa0", "RM_Wall_villa1", "RM_Wall_villa2"], "part": "RM_Part_villa", "watts": 260, "hang": {"RM_HangArt0": 1, "RM_HangArt1": 1, "RM_HangArt3": 1}, "high": {"RM_HangHigh0": 1, "RM_HangHigh1": 1, "RM_HangHigh2": 1}},
+   "morgue": {"apart": 5.5, "wide": 5.2, "deep": 6.2, "late": true, "side": {"RM_GoodsClinic": 1, "": 2}, "middle": [], "guests": [], "sideRow": ["", "RM_GoodsClinic"],
+    "place": [{"what": "VN_GB_Lockers", "x": -1.55, "y": -0.1, "yaw": 0}, {"what": "VN_GB_Lockers", "x": 1.55, "y": -0.1, "yaw": 0}, {"what": "RM_TableLong", "x": -0.6, "y": -2.6, "yaw": 90}],
+    "cast": [{"who": "skeel", "x": 0.75, "y": -1.7, "yaw": 30, "act": "Tally"}],
+    "sign": "RM_SignClinic", "floor": "RM_Floor_shed", "walls": ["RM_Wall_shed"], "watts": 150}
   },
   "districts": {
    "harbourside": {"home": 18, "shop": 10, "cookshop": 5, "bar": 4, "workshop": 4, "tailor": 2, "clinic": 1},
    "crown_centre": {"office": 14, "shop": 7, "bar": 3, "tailor": 4, "cookshop": 3, "clinic": 1},
    "stacks": {"home": 14, "shop": 7, "cookshop": 5, "workshop": 4, "bar": 3, "clinic": 1, "tailor": 1},
-   "palatine": {"villa": 10, "office": 9, "tailor": 2, "bar": 2, "shop": 2, "clinic": 1},
+   "palatine": {"villa": 10, "office": 9, "tailor": 2, "bar": 2, "shop": 2, "clinic": 1, "petition": 1, "audience": 1},
    "highgarden": {"villa": 12, "shop": 3, "office": 2, "tailor": 1, "cookshop": 1, "bar": 1, "clinic": 1},
    "furnace": {"workshop": 12, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1},
-   "docks": {"workshop": 7, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1},
+   "docks": {"workshop": 7, "office": 5, "cookshop": 3, "bar": 2, "shop": 2, "clinic": 1, "morgue": 1},
    "drowned_coast": {"hut": 12},
    "greenbelt": {"hut": 12, "barn": 5}
   },
@@ -245,6 +260,25 @@
   {"what": [""], "every": [4, 12], "at": 5.4, "room": 0.4, "people": ["walk"], "on": "land"},
   {"what": [""], "every": [5, 14], "at": 14.6, "room": 0.4, "people": ["walk", "walk"], "on": "land"}
  ],
+ "keepers": {
+  "RS_Cat_Cloth": {"race": "CatStrain", "at": [0, 0.638], "lamp": [0.26, -0.575, 1.911], "hours": [8, 1]},
+  "RS_Cat_Ropes": {"race": "CatStrain", "at": [0, 0.638], "lamp": [0, -0.568, 1.926], "hours": [8, 1]},
+  "RS_Drow_Lamps": {"race": "Drow", "at": [0, 0.638], "lamp": [-0.605, -0.59, 1.823], "hours": [8, 1]},
+  "RS_Drow_Mushrooms": {"race": "Drow", "at": [0, 0.638], "lamp": [0.811, -0.6, 1.878], "hours": [8, 1], "steam": [0.637, -0.565, 1.14]},
+  "RS_Goods_Cat_1": {"race": "CatStrain"},
+  "RS_Goods_Cat_2": {"race": "CatStrain"},
+  "RS_Goods_Drow_1": {"race": "Drow"},
+  "RS_Goods_Drow_2": {"race": "Drow"},
+  "RS_Goods_Lizard": {"race": "LizardKin"},
+  "RS_Goods_Orc": {"race": "Orcoid"},
+  "RS_Lizard_Rice": {"race": "LizardKin", "at": [0, 0.685], "lamp": [1.35, -0.642, 1.9], "hours": [8, 1], "steam": [1.117, -0.486, 1.445]},
+  "RS_Lizard_Warmstones": {"race": "LizardKin", "at": [0, 0.685], "lamp": [-1.411, -0.55, 1.9], "hours": [8, 1]},
+  "RS_Orc_Breaker": {"race": "Orcoid", "at": [0, 0.685], "lamp": [-1.343, -0.791, 1.9], "hours": [8, 1]},
+  "RS_Orc_Smokehouse": {"race": "Orcoid", "at": [0, 0.685], "lamp": [1.36, -0.803, 1.9], "hours": [8, 1], "steam": [-0.92, -0.28, 2.896]}
+ },
+ "marketTraders": [
+  {"what": {"RS_Goods_Cat_1": 3, "RS_Goods_Cat_2": 3, "RS_Goods_Drow_1": 1.5, "RS_Goods_Drow_2": 1.5, "RS_Goods_Orc": 2, "RS_Goods_Lizard": 2}, "share": 0.14, "in": ["harbourside"]}
+ ],
  "better": [
   {"old": ["DX_StreetLamp"], "by": "RD_StreetLight_Single", "above": 2.0},
   {"old": ["DX_StreetLamp", "ST_Lamp"], "by": "RD_StreetLight_Old"},
@@ -279,7 +313,12 @@
   {"what": ["RD_Pallet_Stack"], "every": [40, 90], "from": "wall", "at": 0.7, "room": 0.8, "in": ["harbourside", "furnace", "docks"]},
   {"what": ["RD_Crates_Market"], "every": [30, 70], "from": "wall", "at": 0.6, "room": 0.8, "in": ["harbourside", "stacks", "docks"]},
   {"what": ["RD_Trash_Bags"], "every": [22, 50], "from": "wall", "at": 0.65, "room": 0.7, "in": ["harbourside", "stacks", "furnace", "docks"]},
-  {"what": ["RD_Litter_Scatter"], "every": [18, 60], "at": 1.0, "room": 0.3, "spin": true, "in": ["harbourside", "stacks", "furnace", "docks"]}
+  {"what": ["RD_Litter_Scatter"], "every": [18, 60], "at": 1.0, "room": 0.3, "spin": true, "in": ["harbourside", "stacks", "furnace", "docks"]},
+  {"what": {"RS_Orc_Breaker": 3, "RS_Orc_Smokehouse": 2}, "every": [35, 80], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["docks"]},
+  {"what": {"RS_Drow_Lamps": 1, "RS_Drow_Mushrooms": 1}, "every": [70, 150], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["lanterns"]},
+  {"what": {"RS_Cat_Ropes": 1, "RS_Cat_Cloth": 1}, "every": [90, 190], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["lanterns"]},
+  {"what": {"RS_Cat_Ropes": 1, "RS_Lizard_Warmstones": 1, "RS_Orc_Smokehouse": 1}, "every": [30, 70], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["stacks"]},
+  {"what": {"RS_Orc_Smokehouse": 2, "RS_Orc_Breaker": 1}, "every": [90, 180], "at": 1.45, "room": 1.7, "turn": 180, "lit": true, "in": ["furnace"]}
  ],
  "mainSigns": {"about": "Signs of the tower centre's kit on the main streets of the older districts whose scene has `mainSigns` (city-layers.md).", "streets": ["Boulevard"], "fade": 90, "side": 0.35, "signs": [{"what": ["NC_WallClutter_00", "NC_WallClutter_01", "NC_WallClutter_02", "NC_WallClutter_03", "NC_WallClutter_04", "NC_WallClutter_05", "NC_WallClutter_06", "NC_WallClutter_07"], "share": 0.12, "low": 3.3, "high": 3.6, "out": 0.02}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.28, "low": 4.0, "high": 5.6, "out": 0.05, "edge": true}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_07", "NC_SignBlade_04", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.12, "low": 8.2, "high": 11.5, "out": 0.05, "edge": true}, {"what": ["NC_SignBox_00", "NC_SignBox_01", "NC_SignBox_02", "NC_SignBox_03", "NC_SignBox_04", "NC_SignBox_05"], "share": 0.12, "low": 3.9, "high": 4.2, "out": 0.05}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 6.6, "high": 7.2, "out": 0.05, "light": "sign", "watts": 25}]},
  "characters": {
@@ -686,7 +725,8 @@
     {"what": ["DC_Nets"], "every": [16, 40], "at": 2.0, "room": 3, "turn": 180, "people": ["stand"]},
     {"what": ["ST_Stall0"], "every": [30, 60], "at": 1.6, "room": 1.6, "turn": 180, "light": "bulb", "lightZ": 1.9, "watts": 30, "lit": true, "people": ["vendor"]},
     {"what": {"SM_Mangrove_grown_0": 3, "SM_CoconutPalm_grown_1": 1}, "spin": true, "size": [0.8, 1.2], "every": [9, 22], "at": 6, "room": 2.4},
-    {"what": {"SM_MangroveArch_grown_0": 2, "SM_Mangrove_grown_1": 2}, "spin": true, "size": [0.8, 1.2], "every": [12, 26], "at": 13, "room": 3}
+    {"what": {"SM_MangroveArch_grown_0": 2, "SM_Mangrove_grown_1": 2}, "spin": true, "size": [0.8, 1.2], "every": [12, 26], "at": 13, "room": 3},
+    {"what": {"RS_Lizard_Rice": 1, "RS_Lizard_Warmstones": 1}, "every": [35, 80], "at": 1.75, "room": 1.7, "turn": 180, "lit": true}
    ],
    "shore": [
     {"what": {"DC_SeaWall0": 3, "DC_SeaWall1": 2}, "every": 6.0, "at": 1.5, "room": 2.98, "share": 0.78, "reach": 1.3},
@@ -819,6 +859,20 @@
    "rings": [
     {"high": 9, "deep": 2.6, "faces": {"NC_WallBase_Shop": 0.468, "NC_WallBase_Shop_B": 0.858, "NC_WallBase_Shop_C": 0.468, "NC_WallBase_Shop_D": 0.78, "NC_WallBase_Shop_E": 0.546, "NC_WallBase_Shop_F": 0.624, "NC_WallBase_Shop_G": 0.936, "NC_WallBase_Den": 1.2, "NC_WallBase_Den_B": 1, "NC_WallBase_Flats": 1, "NC_WallBase_Flats_B": 1.2, "NC_WallBase_Wash": 0.7, "NC_WallBase_Dock": 0.55, "NC_WallBase_Dock_B": 0.55, "NC_WallBase_Plant": 1.5, "NC_WallBase_Pier": 1}, "corner": "NC_EdgeBase", "cornerHigh": 9, "signs": [{"what": ["NC_StreetDuct_A", "NC_StreetDuct_B"], "share": 0.3, "low": 7.7, "high": 7.7, "out": 0.45}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.45, "low": 4.2, "high": 5.6, "out": 0.3, "light": "neon", "watts": 70}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_05", "NC_SignBlade_06", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.55, "low": 3.6, "high": 4.2, "out": 0.3, "edge": true}]}
    ]
+  },
+  "nc_over_regency": {
+   "oneFront": true,
+   "finishes": [8, 10, 9],
+   "rings": [
+    {"high": 6, "deep": 0.3, "faces": ["NC_EdgeOverhang"], "corner": "NC_EdgeOverhang_Corner", "cornerHigh": 6},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [2, 4], "inset": -3, "signs": [{"what": ["NC_Screen_Giant"], "share": 0.35, "low": 5, "high": 9, "out": 1.0, "once": true}, {"what": ["NC_Screen_Tall", "NC_Screen_Tall", "NC_Screen_Wide"], "share": 0.08, "low": 1, "high": 4, "out": 1.2, "each": 12}, {"what": ["NC_SignBlade_00", "NC_SignBlade_01", "NC_SignBlade_02", "NC_SignBlade_03", "NC_SignBlade_04", "NC_SignBlade_05", "NC_SignBlade_07", "NC_SignBlade_08", "NC_SignBlade_09", "NC_SignBlade_10", "NC_SignBlade_11", "NC_SignBlade_12", "NC_SignBlade_13", "NC_SignBlade_15", "NC_SignBlade_16", "NC_SignBlade_17", "NC_SignBlade_18", "NC_SignBlade_19"], "share": 0.2, "low": 0.5, "high": 6, "out": 0.65, "each": 12, "edge": true}, {"what": ["NC_SignNeon_00", "NC_SignNeon_01", "NC_SignNeon_02", "NC_SignNeon_03", "NC_SignNeon_04", "NC_SignNeon_05", "NC_SignNeon_06", "NC_SignNeon_07", "NC_SignNeon_08", "NC_SignNeon_09"], "share": 0.1, "low": 2, "high": 9, "out": 1.1, "each": 6}]},
+    {"high": 6, "deep": 0.9, "faces": ["NC_MegaBelt"], "corner": "NC_MegaBelt_Corner", "cornerHigh": 6, "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_04"], "share": 0.55, "low": 0.9, "high": 0.9, "out": 2.45, "once": true}]},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "fill": true},
+    {"high": 12, "deep": 0.9, "faces": {"NC_CorpFlush": 3, "NC_CorpMullion": 3, "NC_CorpBand": 2, "NC_CorpTwin": 2.5, "NC_CorpPleat": 2}, "corner": "NC_EdgeCorp", "cornerHigh": 12, "seams": {"NC_CorpCore": 3, "NC_CorpAtrium": 0.6}, "courses": [1, 1], "signs": [{"what": ["NC_SignGiant_00", "NC_SignGiant_03", "NC_SignGiant_04", "NC_SignGiant_05"], "share": 0.5, "low": 2, "high": 5, "out": 1.0, "once": true}]},
+    {"high": 6, "deep": 40, "inset": 2, "faces": ["NC_RoofCrownRing"], "corner": "NC_RoofCrownRing_Corner", "cornerHigh": 6}
+   ],
+   "roof": {"NC_RoofPlant_A": 2, "NC_RoofPlant_B": 2, "NC_RoofPlant_C": 2, "NC_RoofDishes": 1.5, "NC_RoofGantry": 1, "NC_RoofMast": 2},
+   "roofMost": 3
   },
   "nc_corp_slab": {
    "oneFront": true,

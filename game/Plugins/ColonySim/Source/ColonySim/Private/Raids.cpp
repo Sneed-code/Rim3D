@@ -22,6 +22,7 @@
 #include "ColonySim/Landing.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/MentalBreaks.h"
@@ -3347,8 +3348,8 @@ void RaidSystem::thinkAlarm() {
         return !up && (helping || alarmRole(pawn) == DefenseRole::Shelter) ? rules_.keepWorkingRadius : rules_.sightRange;
     };
     for (const Entity pawn : ours) {
-        if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
-            continue;
+        if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn) || partyWith(reg, pawn)) {
+            continue;  // the party is with the player, alarm or not
         }
         if (strayOnly && farFrom(pawn, calledFrom(pawn))) {
             if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {

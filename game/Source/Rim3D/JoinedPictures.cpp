@@ -1,5 +1,6 @@
 #include "JoinedPictures.h"
 
+#include "ProcDressSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Sim.h"
@@ -26,7 +27,33 @@ TStatId UJoinedPictureSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UJoinedPictureSubsystem, STATGROUP_Tickables);
 }
 
-void UJoinedPictureSubsystem::Leave(AActor* Actor, int32 BuiltGeneration)
+void UJoinedPictureSubsystem::Keep(AActor* Actor, int32 Tile, bool bAhead, int32 LandGeneration, JoinedPictures::EKind Kind)
+{
+	const bool bDress = Kind != JoinedPictures::EKind::Plain;
+	for (int32 I = Kept.Num() - 1; bDress && I >= 0; --I)
+	{
+		if (!Kept[I].bDress || Kept[I].Tile != Tile || Kept[I].LandGeneration != LandGeneration || !Kept[I].Actor.IsValid())
+		{
+			continue;
+		}
+		if (Kind == JoinedPictures::EKind::DressHalfDone)
+		{
+			Actor->Destroy();  // the one from before shows more
+			return;
+		}
+		Kept[I].Actor->Destroy();
+		Kept.RemoveAtSwap(I);
+	}
+	Actor->SetActorTickEnabled(false);
+	FKept& One = Kept.AddDefaulted_GetRef();
+	One.Actor = Actor;
+	One.Tile = Tile;
+	One.bAhead = bAhead;
+	One.bDress = bDress;
+	One.LandGeneration = LandGeneration;
+}
+
+void UJoinedPictureSubsystem::Leave(AActor* Actor, int32 BuiltGeneration, JoinedPictures::EKind Kind)
 {
 	if (!IsValid(Actor))
 	{
@@ -40,12 +67,7 @@ void UJoinedPictureSubsystem::Leave(AActor* Actor, int32 BuiltGeneration)
 			Actor->Destroy();
 			return;
 		}
-		Actor->SetActorTickEnabled(false);
-		FKept& Early = Kept.AddDefaulted_GetRef();
-		Early.Actor = Actor;
-		Early.Tile = GJoinedPictureAheadTile;
-		Early.bAhead = true;
-		Early.LandGeneration = Sim->GetLandGeneration();
+		Keep(Actor, GJoinedPictureAheadTile, true, Sim->GetLandGeneration(), Kind);
 		return;
 	}
 	const bool bLeft = Sim && Sim->GetSim() && Sim->IsJoined() && Sim->GetLastCrossing().FromGeneration == BuiltGeneration &&
@@ -55,11 +77,7 @@ void UJoinedPictureSubsystem::Leave(AActor* Actor, int32 BuiltGeneration)
 		Actor->Destroy();
 		return;
 	}
-	Actor->SetActorTickEnabled(false);
-	FKept& One = Kept.AddDefaulted_GetRef();
-	One.Actor = Actor;
-	One.Tile = Sim->GetLastCrossing().FromTile;
-	One.LandGeneration = Sim->GetLandGeneration();
+	Keep(Actor, Sim->GetLastCrossing().FromTile, false, Sim->GetLandGeneration(), Kind);
 }
 
 bool UJoinedPictureSubsystem::HasPicture(int32 Tile) const
@@ -96,11 +114,13 @@ void UJoinedPictureSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	const USimSubsystem* const Sim = GetWorld()->GetSubsystem<USimSubsystem>();
+	const UProcDressSubsystem* const Dress = GetWorld()->GetSubsystem<UProcDressSubsystem>();
+	const bool bDressComing = Dress && Dress->IsCatchingUp();
 	for (int32 I = Kept.Num() - 1; I >= 0; --I)
 	{
 		FKept& One = Kept[I];
 		const bool bStands = Sim && Sim->GetSim() && One.LandGeneration == Sim->GetLandGeneration() && Sim->IsJoinedTile(One.Tile);
-		One.Shown = bStands && One.Tile == Sim->GetViewedTile() ? One.Shown + DeltaTime : 0.0f;
+		One.Shown = bStands && One.Tile == Sim->GetViewedTile() && !(One.bDress && bDressComing) ? One.Shown + DeltaTime : 0.0f;
 		if (!bStands || One.Shown > JoinedPictureOverlapSeconds || !One.Actor.IsValid())
 		{
 			if (AActor* const Actor = One.Actor.Get())
@@ -112,12 +132,12 @@ void UJoinedPictureSubsystem::Tick(float DeltaTime)
 	}
 }
 
-void JoinedPictures::Leave(AActor* Actor, int32 BuiltGeneration)
+void JoinedPictures::Leave(AActor* Actor, int32 BuiltGeneration, EKind Kind)
 {
 	UWorld* const World = IsValid(Actor) ? Actor->GetWorld() : nullptr;
 	if (UJoinedPictureSubsystem* const Keeper = World && !World->bIsTearingDown ? World->GetSubsystem<UJoinedPictureSubsystem>() : nullptr)
 	{
-		Keeper->Leave(Actor, BuiltGeneration);
+		Keeper->Leave(Actor, BuiltGeneration, Kind);
 	}
 	else if (IsValid(Actor))
 	{

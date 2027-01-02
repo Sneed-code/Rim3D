@@ -258,6 +258,9 @@ int main(int argc, char** argv) {
     }
     for (const Person& p : o.people) {
         j["people"].push_back({r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), p.action, p.seed});
+        if (!p.race.empty()) {
+            j["people"].back().push_back(p.race);
+        }
     }
     for (const Light& l : o.lights) {
         j["lights"].push_back({r3(l.x), r3(l.y), r3(l.z), l.kelvin, l.watts, l.kind});

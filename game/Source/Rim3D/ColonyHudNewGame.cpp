@@ -1412,7 +1412,7 @@ void UColonyHudSubsystem::DrawLoadPage(USimSubsystem& Bridge, float Scale)
 	for (const FString& Slot : SaveSlots)
 	{
 		const FDateTime Time = IFileManager::Get().GetTimeStamp(*(USimSubsystem::GetSaveDirectory() / (Slot + TEXT(".save"))));
-		if (NgButton(FString::Printf(TEXT("%s##slot"), *Slot), false, ImVec2(ImGui::GetContentRegionAvail().x - DateW, ImGui::GetFrameHeight() * 1.5f)))
+		if (NgButton(FString::Printf(TEXT("%s##slot%s"), *USimSubsystem::GetSlotTitle(Slot), *Slot), false, ImVec2(ImGui::GetContentRegionAvail().x - DateW, ImGui::GetFrameHeight() * 1.5f)))
 		{
 			Picked = Slot;
 		}

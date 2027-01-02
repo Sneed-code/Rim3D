@@ -15,6 +15,8 @@
 
 namespace colony {
 
+struct GuestInfo;
+
 class CombatSystem;
 class Economy;
 class CustomsSystem;
@@ -147,6 +149,7 @@ struct Grudge {
     int64_t until = 0;       // they fight until then, 0: only strays yet
     int64_t nextWave = 0;    // the faction's `justice` comes then
     int waves = 0;           // that have come
+    bool company = false;    // it is only about armed company in the city (docs/design/story.md "Company"): hits cost nothing, each of theirs killed a little
 };
 
 struct TradeState {
@@ -257,6 +260,10 @@ public:
     void hurt(Entity victim, Entity attacker);
     // The faction's people on this map fight the colony from now on, for a while.
     void provoke(const std::string& faction);
+    // The guards of `faction` on this map shoot at the player's people for the next `seconds`, and nothing is held against anybody for
+    // it: only each of theirs who dies costs `perKill` reputation. Called again it goes on for as long from then.
+    void openFire(const std::string& faction, int seconds, float perKill);
+    void ceaseFire(const std::string& faction);  // ends what openFire began
     const Grudge* grudge(const std::string& faction) const;
     // It can't be made the colony's enemy (Factions `neverHostile`, `noReputation`): only its people on the map strike back.
     bool neverHostile(const std::string& faction) const;
@@ -337,6 +344,9 @@ public:
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
     // Whom of its people somebody else sends about just now (CityLife.h): they don't wander.
     void setKept(std::function<bool(Entity)> kept) { kept_ = std::move(kept); }
+    // What race somebody who lives in this city is (cityRace), from a drawn number; for its people, guards, fighters and those for sale
+    // whose faction or kind doesn't say. Never somebody the story names. Unset: their faction's own.
+    void setTownRace(std::function<std::string(uint64_t)> race) { townRace_ = std::move(race); }
     void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
@@ -348,8 +358,9 @@ public:
     // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
     void townControl(uint32_t id);
     // One more person for a settlement visit (a town's newcomer) at `cell`: a guard or a villager of the faction's kinds.
-    // `kind`: a PawnKinds def of its own instead (the village's chief).
-    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind = std::string());
+    // `kind`: a PawnKinds def of its own instead (the village's chief). `lineage`: of this race, where the kind doesn't say (a race's own stall).
+    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind = std::string(),
+                               const std::string& lineage = std::string());
     // Whether a settlement of this faction is to have its chief in it (Sim::shareStory).
     void setChiefWanted(std::function<bool(const std::string& faction)> wanted) { chiefWanted_ = std::move(wanted); }
     // A visit's trader stock and silver, set from outside (a town's offers).
@@ -440,6 +451,9 @@ public:
     bool startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id, std::vector<Entity>& made,
                     std::string& error, VisitorRole role = VisitorRole::Arena);
     // A new fighter of `kind` for one who died; kNoEntity with the reason when there can't be one.
+    // Somebody of the story, of the town's own people, at a place of their own: `who` says their name, whether it is a woman, and with
+    // its seed what they look like. kNoEntity, with a reason, if they can't be.
+    Entity placePerson(const std::string& kind, CellPos cell, const GuestInfo& who, int age, std::string& error);
     Entity arenaStandIn(uint32_t visit, const std::string& kind, CellPos cell, std::string& error, VisitorRole role = VisitorRole::Arena);
 
     // ---- People (docs/design/slave-market.md) ----
@@ -509,6 +523,8 @@ private:
     float startGoodwill(const std::string& faction) const;
     Entity sendOne(const std::string& faction, const std::string& kind, const std::string& lineage, bool strong, float hours, std::string& error);
     bool readKind(const std::string& kindName, KindInfo& out, std::string& error) const;
+    // The same for somebody who lives here, of `faction`: in the city with a race of their own (setTownRace).
+    bool readTownKind(const std::string& faction, const std::string& kindName, KindInfo& out, std::string& error) const;
     bool pickEntry(const CellPos& target, int edge, CellPos& entry) const;
     // Adds `count` pawn kinds from the faction's `list` (names, or {kind, weight}) to `out`, by weight.
     bool pickKinds(const Def& faction, const char* list, VisitorRole role, int count, std::vector<std::pair<std::string, VisitorRole>>& out,
@@ -518,7 +534,7 @@ private:
     // Makes the pawns of `bring` in `cells` and joins them to the visit; `defending` makes hostile fighters, not visitors.
     void spawnGroup(Visit& visit, const std::vector<std::pair<std::string, VisitorRole>>& bring, const std::vector<KindInfo>& infos,
                     const std::vector<CellPos>& cells, bool defending);
-    bool spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role, CellPos cell, uint64_t base, bool defending = false);
+    bool spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role, CellPos cell, uint64_t base, bool defending = false, const GuestInfo* who = nullptr, int age = 0);
     // A trader's silver and stock, rolled from its kind (a settlement's again every `settlementRestockDays`).
     void rollStock(Visit& visit);
     void leave(Visit& visit);
@@ -530,10 +546,11 @@ private:
     void answerHits();
     void stepGrudges();
     void calm(Visit& visit);
+    float companyPerKill_ = -1.0f;
     std::vector<Struck> struck_;  // hit this step; emptied by step()
     void wander(Visit& visit);
     // A settlement's people fight for it from now on: they are no longer visitors, and nobody trades there.
-    void defend(Visit& visit);
+    void defend(Visit& visit, bool guardsOnly = false);
     // A cell for a settlement's pawn within its range of the spot, by chance.
     bool settlementCell(const Visit& visit, CellPos& out) const;
     CellPos edgeGoal(Entity pawn) const;
@@ -570,6 +587,7 @@ private:
     uint64_t seed_;
     std::vector<CellPos> crowdPlaces_;
     std::function<bool(Entity)> kept_;
+    std::function<std::string(uint64_t)> townRace_;
     TradeRules rules_;
     SlaveMarketRules marketRules_;
     SlaveMarketSpots market_;

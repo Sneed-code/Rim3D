@@ -259,6 +259,8 @@ namespace
 		}));
 
 	// Slot names become file names: letters, digits, '-' and '_' only.
+	constexpr const TCHAR* SimBridgeCheckpoint = TEXT("checkpoint-");
+
 	FString SimBridgeCleanSlot(const FString& Slot)
 	{
 		FString Clean;
@@ -854,6 +856,8 @@ void USimSubsystem::ResetAfterSimChange()
 	{
 		Sim->setMadeAhead(MadeAhead);
 	}
+	Sim->setSaveKeeper([this](const colony::Sim&, const std::string& Text) { KeepCheckpoint(UTF8_TO_TCHAR(Text.c_str())); });
+	LastCheckpoint.Reset();
 	// Both snapshots start as the current state, so nothing blends from an empty map.
 	Sim->writeSnapshot(Current);
 	Previous = Current;
@@ -1328,7 +1332,8 @@ FString USimSubsystem::SaveGame(const FString& Slot)
 	const FString Path = Directory / (Clean + TEXT(".save"));
 	// Write beside the old file and swap, so a crash or full disk never leaves half a save.
 	const FString TempPath = Path + TEXT(".tmp");
-	if (!Clean.StartsWith(TEXT("autosave")))
+	const bool bCheckpoint = Clean.StartsWith(SimBridgeCheckpoint);
+	if (!bCheckpoint && !Clean.StartsWith(TEXT("autosave")))
 	{
 		UiSounds::Say(TEXT("Ui_Save"));
 	}
@@ -1344,7 +1349,7 @@ FString USimSubsystem::SaveGame(const FString& Slot)
 	}
 	UE_LOG(LogColonySim, Display, TEXT("Saved %s (%d KB, %.1f ms, day %lld)"), *Path, static_cast<int32>(Bytes.size() / 1024),
 		(FPlatformTime::Seconds() - Start) * 1000.0, static_cast<long long>(Sim->time().day() + 1));
-	SimBridgeScreenMessage(11, 3.0f, FColor::Green, FString::Printf(TEXT("Saved: %s"), *Clean));
+	SimBridgeScreenMessage(11, 3.0f, FColor::Green, bCheckpoint ? GetSlotTitle(Clean) : FString::Printf(TEXT("Saved: %s"), *Clean));
 	TitleStage::RememberCharacter(*Sim);  // the title screen shows this game's character
 	return Path;
 }
@@ -1407,8 +1412,9 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.bTitle = false;  // a loaded game is a game, not the title's backdrop
 	bTitleRunning = false;
 	ResetAfterSimChange();
+	LastCheckpoint = Clean.StartsWith(SimBridgeCheckpoint) ? Clean : FindNewestCheckpoint(IFileManager::Get().GetTimeStamp(*Path));
 	UE_LOG(LogColonySim, Display, TEXT("Loaded %s: day %lld, %d things"), *Path, static_cast<long long>(Sim->time().day() + 1), static_cast<int32>(Current.things.size()));
-	SimBridgeScreenMessage(11, 3.0f, FColor::Green, FString::Printf(TEXT("Loaded: %s"), *Clean));
+	SimBridgeScreenMessage(11, 3.0f, FColor::Green, FString::Printf(TEXT("Loaded: %s"), *GetSlotTitle(Clean)));
 	TitleStage::RememberCharacter(*Sim);
 	return true;
 }
@@ -1423,6 +1429,83 @@ void USimSubsystem::SetAutosaveRealSeconds(double Seconds)
 {
 	AutosaveRealSeconds = FMath::Max(Seconds, 0.0);
 	AutosaveRealClock = 0.0;
+}
+
+FString USimSubsystem::GetSlotTitle(const FString& Slot)
+{
+	if (!Slot.StartsWith(SimBridgeCheckpoint))
+	{
+		return Slot;
+	}
+	return TEXT("Checkpoint: ") + Slot.Mid(FCString::Strlen(SimBridgeCheckpoint) + 2).Replace(TEXT("-"), TEXT(" "));  // (after its number and a dash)
+}
+
+// The sim asks for it, between two steps, just before something that can't be taken back. The file's name says what that is, so
+// every list of saves does too. A few files in turn, the oldest goes.
+void USimSubsystem::KeepCheckpoint(const FString& Text)
+{
+	static const bool bSmoke = FString(FCommandLine::Get()).Contains(TEXT("-SmokeTest="));
+	if (!Sim || bSavingBlocked || bTitleRunning || DebugScenes::IsDebugScene() || (bSmoke && !bCheckpointsInSmokes) || Sim->timeStop().life > 0)
+	{
+		return;
+	}
+	FString Name;
+	for (const TCHAR Letter : Text.Left(70))
+	{
+		if (FChar::IsAlnum(Letter))
+		{
+			Name.AppendChar(Letter);
+		}
+		else if (Letter != TEXT('\'') && Letter != TEXT('"') && !Name.IsEmpty() && !Name.EndsWith(TEXT("-")))
+		{
+			Name.AppendChar(TEXT('-'));
+		}
+	}
+	Name.RemoveFromEnd(TEXT("-"));
+	int32 Number = 1;
+	FString Old;
+	FDateTime OldestTime = FDateTime::MaxValue();
+	for (int32 Index = 1; Index <= kCheckpointSlots; ++Index)
+	{
+		TArray<FString> Files;
+		IFileManager::Get().FindFiles(Files, *(GetSaveDirectory() / FString::Printf(TEXT("%s%d-*.save"), SimBridgeCheckpoint, Index)), true, false);
+		const FString Path = Files.IsEmpty() ? FString() : GetSaveDirectory() / Files[0];
+		const FDateTime Time = Path.IsEmpty() ? FDateTime::MinValue() : IFileManager::Get().GetTimeStamp(*Path);
+		if (Time < OldestTime)
+		{
+			OldestTime = Time;
+			Number = Index;
+			Old = Path;
+		}
+	}
+	const FString Path = SaveGame(FString::Printf(TEXT("%s%d-%s"), SimBridgeCheckpoint, Number, *Name));
+	if (Path.IsEmpty())
+	{
+		return;
+	}
+	LastCheckpoint = FPaths::GetBaseFilename(Path);
+	if (!Old.IsEmpty() && FPaths::GetBaseFilename(Old) != LastCheckpoint)
+	{
+		IFileManager::Get().Delete(*Old);
+	}
+}
+
+FString USimSubsystem::FindNewestCheckpoint(const FDateTime& NotAfter)
+{
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(GetSaveDirectory() / FString::Printf(TEXT("%s*.save"), SimBridgeCheckpoint)), true, false);
+	FString Newest;
+	FDateTime NewestTime = FDateTime::MinValue();
+	for (const FString& File : Files)
+	{
+		const FDateTime Time = IFileManager::Get().GetTimeStamp(*(GetSaveDirectory() / File));
+		if (Time <= NotAfter && Time > NewestTime)
+		{
+			NewestTime = Time;
+			Newest = FPaths::GetBaseFilename(File);
+		}
+	}
+	return Newest;
 }
 
 FString USimSubsystem::FindNewestSaveSlot()
@@ -1669,6 +1752,15 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		Air && Air->action == colony::AircraftAction::Travel)
 	{
 		Air->map = (ViewedTile >= 0 && ViewedSim() != Sim.get()) ? ViewedTile : -1;
+		return Sim->submit(std::move(Command));
+	}
+	// The party is the colony's (docs/design/party.md): the command names the map its people are on.
+	if (colony::PartyCommand* Party = std::get_if<colony::PartyCommand>(&Command))
+	{
+		if (Party->map == -1 && !Party->pawns.empty() && ViewedTile >= 0 && ViewedSim() != Sim.get())
+		{
+			Party->map = ViewedTile;
+		}
 		return Sim->submit(std::move(Command));
 	}
 	// Developer travel and its two switches (docs/design/dev-travel.md) are the colony's to run, whichever map is viewed.

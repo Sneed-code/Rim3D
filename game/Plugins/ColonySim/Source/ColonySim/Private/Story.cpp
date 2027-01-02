@@ -36,6 +36,13 @@ bool storyAtVillage(const std::string& goal) {
     return goal == "Reach" || goal == "Kill" || goal == "Head";
 }
 
+// A step in the big city (StoryCity.cpp).
+bool storyInCity(const std::string& goal) {
+    return goal == "Visit" || goal == "Talk" || goal == "Choose" || goal == "Leave" || goal == "Seize" || goal == "Carry" || goal == "Deliver";
+}
+
+constexpr const char* kStoryPick = "pick";
+
 // A place in a def's `sites` that could not be made is asked for again this often (game seconds).
 constexpr int64_t kStoryAskAgainSeconds = 3600;
 
@@ -97,6 +104,7 @@ bool QuestSystem::askSites(const Def& def, bool onlyFromStart) const {
         }
         ask.kind = text("kind");
         ask.label = text("label");
+        ask.bare = def.flag((base + "bare").c_str());
         ask.guards = text("guards");
         // A place that has been there from the start is manned when somebody first comes near it, for how strong the colony
         // is then; one asked for now is as strong as the chapter's effort says.
@@ -155,6 +163,23 @@ bool QuestSystem::storySite(const Quest& quest, StorySiteState& out, std::string
         out.entered = v->entered;
         label = v->name;
         return true;
+    }
+    if (const int step = currentStep(quest, *def); step >= 0) {
+        const size_t at = static_cast<size_t>(step);
+        if (const std::string goal = def->text(storyStepPath(at, "goal").c_str()); storyInCity(goal)) {
+            const StoryCityState city = cityState(*def, at);
+            if (!city.exists || goal == "Leave") {
+                return false;
+            }
+            out = StorySiteState{};
+            out.tile = city.tile;
+            out.placed = city.placed;
+            out.x = city.x;
+            out.y = city.y;
+            out.radius = 1.0f;
+            label = def->text(storyStepPath(at, "place").c_str());
+            return true;
+        }
     }
     // The newest unfinished step that names a place.
     std::string key;
@@ -257,6 +282,9 @@ int QuestSystem::stepHave(const Def& def, size_t step) const {
     if (goal == "Crops" || goal == "Bedrooms" || goal == "Storage" || goal == "People") {
         return homeCounter_ ? homeCounter_(goal) : 0;
     }
+    if (storyInCity(goal)) {
+        return goal != "Choose" && cityState(def, step).done ? 1 : 0;
+    }
     if (goal == "Ask") {
         return personaMet("topic:" + def.text(storyStepPath(step, "topic").c_str())) ? 1 : 0;
     }
@@ -293,6 +321,15 @@ int QuestSystem::currentStep(const Quest& quest, const Def& def) const {
     return open == quest.stepsDone.end() ? -1 : static_cast<int>(open - quest.stepsDone.begin());
 }
 
+int QuestSystem::stepNamed(const Quest& quest, const Def& def, const std::string& id) const {
+    for (size_t i = 0; !id.empty() && i < def.count("steps"); ++i) {
+        if (def.text(storyStepPath(i, "id").c_str()) == id) {
+            return static_cast<int>(i);
+        }
+    }
+    return id.empty() && quest.state == QuestState::Active ? currentStep(quest, def) : -1;
+}
+
 std::vector<StoryStepView> QuestSystem::storySteps(const Quest& quest) const {
     std::vector<StoryStepView> out;
     const Def* def = defs_.find("Quests", quest.kind);
@@ -301,6 +338,9 @@ std::vector<StoryStepView> QuestSystem::storySteps(const Quest& quest) const {
     }
     const bool inOrder = def->flag("inOrder");
     for (size_t i = 0; i < quest.stepsDone.size(); ++i) {
+        if (!stepOpen(quest, *def, i)) {
+            continue;
+        }
         StoryStepView view;
         view.label = def->text(storyStepPath(i, "label").c_str());
         view.done = quest.stepsDone[i] != 0;
@@ -325,6 +365,7 @@ void QuestSystem::stepStory(Quest& quest) {
     const bool inOrder = def->flag("inOrder");
     quest.stepsDone.resize(def->count("steps"), 0);  // a save from before the chapter's steps changed
     quest.stepsHave.resize(quest.stepsDone.size(), 0);
+    passSteps(quest, *def);
     for (size_t i = 0; i < quest.stepsDone.size(); ++i) {
         if (quest.stepsDone[i] == 0) {
             const std::string goal = def->text(storyStepPath(i, "goal").c_str());
@@ -336,6 +377,17 @@ void QuestSystem::stepStory(Quest& quest) {
                 quest.stepsHave[i] = now() >= quest.stepAt + static_cast<int64_t>((low + (high - low) * roll) * static_cast<float>(kSecondsPerHour)) ? 1 : 0;
             } else if (storyAtVillage(goal)) {
                 stepVillage(quest, *def, i);
+            } else if (goal == "Fight") {
+                // What its `fight` says comes at whoever is there; done when nothing of it is left.
+                const std::string path = storyStepPath(i, "");
+                if (!quest.launched) {
+                    quest.launched = fightSender_ && fightSender_(quest, *def, path);
+                } else if (fightOver_ && fightOver_(quest, *def, path)) {
+                    quest.stepsHave[i] = 1;
+                    quest.launched = false;
+                }
+            } else if (goal == "Return") {
+                quest.stepsHave[i] = !returner_ || returner_(quest, *def) ? 1 : 0;
             } else {
                 quest.stepsHave[i] = stepHave(*def, i);
             }
@@ -360,6 +412,17 @@ void QuestSystem::completeStep(Quest& quest, const Def& def, size_t step) {
     quest.stepsHave.resize(quest.stepsDone.size(), 0);
     quest.stepsHave[step] = stepNeed(def, step);
     quest.stepAt = now();
+    const std::string goal = def.text(storyStepPath(step, "goal").c_str());
+    if ((goal == "Talk" || goal == "Deliver") && cityReader_) {
+        (void)cityReader_("Heard", def.text(storyStepPath(step, "who").c_str()), std::string());  // the next talk with them is another one
+    }
+    if (def.text(storyStepPath(step, "goal").c_str()) == "Choose" && note(quest, kStoryPick + std::to_string(step)).empty()) {
+        // Passed over by a tool: the first answer. (chooseStory has written hers down already.)
+        const std::string first = storyStepPath(step, "options.0");
+        quest.errand.words.emplace_back(kStoryPick + std::to_string(step), def.text((first + ".id").c_str()));
+        giveLogs(def, (first + ".logs").c_str());
+    }
+    passSteps(quest, def);
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::StoryStepDone;
@@ -372,8 +435,165 @@ void QuestSystem::completeStep(Quest& quest, const Def& def, size_t step) {
     if (const std::string item = def.text(storyStepPath(step, "gives").c_str()); !item.empty()) {
         giveItem(item);
     }
-    giveLogs(def, storyStepPath(step, "logs").c_str());
+    const bool played = (goal == "Talk" || goal == "Deliver") && playTalk(def, storyStepPath(step, "scene"), step);
+    giveLogs(def, storyStepPath(step, "logs").c_str(), played);
     letter(def, def.text(storyStepPath(step, "doneText").c_str()), static_cast<int>(LetterKind::NeutralEvent), &quest);
+}
+
+// ---- In the big city (docs/design/story.md "In the city"; the sim's half is StoryCity.cpp) ----------------------------------
+
+std::string QuestSystem::note(const Quest& quest, const std::string& name) const {
+    for (const auto& [slot, text] : quest.errand.words) {
+        if (slot == name) {
+            return text;
+        }
+    }
+    return std::string();
+}
+
+void QuestSystem::setNote(const std::string& kind, const std::string& name, const std::string& value) {
+    for (Quest& quest : state_.quests) {
+        if (quest.kind == kind) {
+            std::erase_if(quest.errand.words, [&](const auto& w) { return w.first == name; });
+            if (!value.empty()) {
+                quest.errand.words.emplace_back(name, value);
+            }
+        }
+    }
+}
+
+// A step with `if` belongs to one way of doing it: the answer with that id, given to any question before it.
+bool QuestSystem::stepOpen(const Quest& quest, const Def& def, size_t step) const {
+    const std::string needs = def.text(storyStepPath(step, "if").c_str());
+    return needs.empty() || std::any_of(quest.errand.words.begin(), quest.errand.words.end(), [&](const auto& w) {
+               return w.first.rfind(kStoryPick, 0) == 0 && w.second == needs;
+           });
+}
+
+void QuestSystem::passSteps(Quest& quest, const Def& def) const {
+    if (!def.flag("inOrder")) {
+        return;
+    }
+    for (size_t i = 0; i < quest.stepsDone.size(); ++i) {
+        if (quest.stepsDone[i] != 0) {
+            continue;
+        }
+        if (stepOpen(quest, def, i)) {
+            return;
+        }
+        quest.stepsDone[i] = 1;
+        quest.stepsHave.resize(quest.stepsDone.size(), 0);
+        quest.stepsHave[i] = 1;
+    }
+}
+
+StoryCityState QuestSystem::cityState(const Def& def, size_t step) const {
+    if (!cityReader_) {
+        return StoryCityState{};
+    }
+    const std::string who = def.text(storyStepPath(step, "who").c_str());
+    std::string scene = def.text(storyStepPath(step, "district").c_str());
+    for (size_t i = 0; scene.empty() && !who.empty() && i < def.count("cast"); ++i) {
+        const std::string base = "cast." + std::to_string(i) + ".";
+        if (def.text((base + "key").c_str()) == who) {
+            scene = def.text((base + "district").c_str());
+        }
+    }
+    return cityReader_(def.text(storyStepPath(step, "goal").c_str()), who, scene);
+}
+
+std::string QuestSystem::wantsPerson(const std::string& who) const {
+    const Quest* quest = storyQuest();
+    const Def* def = quest != nullptr ? defs_.find("Quests", quest->kind) : nullptr;
+    const int step = def != nullptr ? currentStep(*quest, *def) : -1;
+    if (step < 0 || def->text(storyStepPath(static_cast<size_t>(step), "who").c_str()) != who) {
+        return std::string();
+    }
+    return def->text(storyStepPath(static_cast<size_t>(step), "goal").c_str());
+}
+
+// Somebody of the cast is in the city from the step `from` of the chapter until the one named `until` is done (the last one for none):
+// steps are named by their `id`.
+std::vector<size_t> QuestSystem::castNow(const Quest& quest, const Def& def) const {
+    std::vector<size_t> out;
+    const int step = currentStep(quest, def);
+    const auto named = [&](const std::string& id, int fallback) {
+        for (size_t i = 0; !id.empty() && i < def.count("steps"); ++i) {
+            if (def.text(storyStepPath(i, "id").c_str()) == id) {
+                return static_cast<int>(i);
+            }
+        }
+        return fallback;
+    };
+    for (size_t i = 0; step >= 0 && i < def.count("cast"); ++i) {
+        const std::string base = "cast." + std::to_string(i) + ".";
+        if (step >= named(def.text((base + "from").c_str()), 0) && step <= named(def.text((base + "until").c_str()), static_cast<int>(def.count("steps")))) {
+            out.push_back(i);
+        }
+    }
+    return out;
+}
+
+std::vector<StoryOption> QuestSystem::storyOptions(const Quest& quest, std::string& asks) const {
+    std::vector<StoryOption> out;
+    const Def* def = defs_.find("Quests", quest.kind);
+    const int step = storyIsChapter(def) && quest.state == QuestState::Active ? currentStep(quest, *def) : -1;
+    if (step < 0 || def->text(storyStepPath(static_cast<size_t>(step), "goal").c_str()) != "Choose") {
+        return out;
+    }
+    const size_t at = static_cast<size_t>(step);
+    asks = def->text(storyStepPath(at, "asks").c_str());
+    const StoryCityState city = cityState(*def, at);
+    const std::string list = storyStepPath(at, "options");
+    for (size_t i = 0; i < def->count(list.c_str()); ++i) {
+        const std::string base = list + "." + std::to_string(i) + ".";
+        StoryOption option;
+        option.id = def->text((base + "id").c_str());
+        option.label = def->text((base + "label").c_str());
+        option.does = def->text((base + "does").c_str());
+        const int silver = static_cast<int>(def->integer((base + "silver").c_str(), 0));
+        option.here = city.near;
+        if (!city.near) {
+            option.whyNot = def->text(storyStepPath(at, "far").c_str(), "You have to stand in front of them.");
+        } else if (silver > 0 && (!silverTaker_ || !silverTaker_(silver, false))) {
+            option.whyNot = "You don't have " + std::to_string(silver) + " silver.";
+        }
+        out.push_back(std::move(option));
+    }
+    return out;
+}
+
+bool QuestSystem::chooseStory(Quest& quest, const std::string& option, std::string& error) {
+    std::string asks;
+    const std::vector<StoryOption> options = storyOptions(quest, asks);
+    for (size_t i = 0; i < options.size(); ++i) {
+        if (options[i].id != option) {
+            continue;
+        }
+        if (!options[i].whyNot.empty()) {
+            error = options[i].whyNot;
+            return false;
+        }
+        const Def& def = *defs_.find("Quests", quest.kind);
+        const size_t step = static_cast<size_t>(currentStep(quest, def));
+        const std::string base = storyStepPath(step, "options") + "." + std::to_string(i) + ".";
+        if (const int silver = static_cast<int>(def.integer((base + "silver").c_str(), 0)); silver > 0 && !silverTaker_(silver, true)) {
+            error = "the silver is gone";
+            return false;
+        }
+        quest.errand.words.emplace_back(kStoryPick + std::to_string(step), option);
+        completeStep(quest, def, step);
+        giveLogs(def, (base + "logs").c_str(), playTalk(def, base + "scene", step));
+        return true;
+    }
+    error = options.empty() ? "that quest has no choice waiting" : "there is no such answer";
+    return false;
+}
+
+void QuestSystem::tell(const std::string& kind, const std::string& text, bool bad) {
+    if (const Def* def = defs_.find("Quests", kind)) {
+        letter(*def, text, static_cast<int>(bad ? LetterKind::ThreatBig : LetterKind::NeutralEvent), nullptr);
+    }
 }
 
 // ---- A village of the story ---------------------------------------------------------------------
@@ -475,6 +695,26 @@ std::string QuestSystem::sceneOf(const Quest& quest, std::string& label) const {
     return def->text(storyStepPath(static_cast<size_t>(step), "scene").c_str());
 }
 
+int QuestSystem::checkpointStep(const Quest& quest, std::string& text) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    if (!storyIsChapter(def) || quest.state != QuestState::Active) {
+        return -1;
+    }
+    for (size_t i = 0; i < quest.stepsDone.size(); ++i) {
+        if (quest.stepsDone[i] != 0) {
+            continue;
+        }
+        if (def->flag(storyStepPath(i, "checkpoint").c_str())) {
+            text = def->text(storyStepPath(i, "checkpointText").c_str(), def->label());
+            return static_cast<int>(i);
+        }
+        if (def->flag("inOrder")) {
+            break;
+        }
+    }
+    return -1;
+}
+
 bool QuestSystem::takeCall(uint32_t id, std::string& scene, std::string& error) {
     Quest* quest = findMutable(id);
     std::string label;
@@ -512,7 +752,7 @@ void QuestSystem::gatherLogs() {
     }
 }
 
-void QuestSystem::giveLog(const std::string& name) {
+void QuestSystem::giveLog(const std::string& name, bool played) {
     const Def* def = defs_.find("StoryLogs", name);
     if (def == nullptr || std::any_of(state_.logs.begin(), state_.logs.end(), [&](const FoundLog& log) { return log.name == name; })) {
         return;
@@ -521,16 +761,27 @@ void QuestSystem::giveLog(const std::string& name) {
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::StoryLogFound;
+        e.count = played ? 1 : 0;
         e.def = defs_.idOf("StoryLogs", name);
         e.message = def->label();
         events_->push_back(std::move(e));
     }
 }
 
-void QuestSystem::giveLogs(const Def& def, const char* list) {
+void QuestSystem::giveLogs(const Def& def, const char* list, bool played) {
     for (size_t i = 0; i < def.count(list); ++i) {
-        giveLog(def.textAt(list, i));
+        giveLog(def.textAt(list, i), played);
     }
+}
+
+bool QuestSystem::playTalk(const Def& def, const std::string& scenePath, size_t step) {
+    const std::string scene = def.text(scenePath.c_str());
+    std::string who = def.text(storyStepPath(step, "who").c_str());
+    const std::string with = storyStepPath(step, "with");  // more than one of them, in the order of the scene's `people`
+    for (size_t i = 0; i < def.count(with.c_str()); ++i) {
+        who = (i == 0 ? std::string() : who + ",") + def.textAt(with.c_str(), i);
+    }
+    return !scene.empty() && talker_ && talker_(scene, who);
 }
 
 bool QuestSystem::readLog(const std::string& name, std::string& error) {
@@ -684,6 +935,12 @@ void QuestSystem::beginNext() {
     for (const DefId next : defs_.idsOfKind("Quests")) {
         const Def& def = defs_.get(next);
         const std::string after = def.text("after");
+        if (def.flag("held")) {
+            continue;  // not finished: only tests and the developer menu begin it
+        }
+        if (def.flag("inCity") && (!cityReader_ || !cityReader_("Visit", std::string(), std::string()).exists)) {
+            continue;  // this world has no such city: the story waits
+        }
         if (!after.empty() && storyIsChapter(&def) && storyDone(after) &&
             std::none_of(state_.quests.begin(), state_.quests.end(), [&](const Quest& q) { return q.kind == def.defName(); })) {
             std::string error;

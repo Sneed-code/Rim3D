@@ -33,6 +33,10 @@ public:
 
 	/** For the smoke tests: the rules' own state, and the people it moves now. */
 	const colony::BodyLife& GetLife() const { return Life; }
+	/** A scene says where somebody looks (kNoEntity: straight ahead), until Undirect(). */
+	void Direct(colony::Entity Who, colony::Entity At) { Life.direct(Who, At); }
+	void FeelsNow(colony::Entity Who, colony::LookFeel Feel, float Amount) { Life.feelsNow(Who, Feel, Amount); }
+	void Undirect() { Life.undirect(); }
 	int32 GetAlive() const { return static_cast<int32>(Bodies.size()); }
 
 protected:

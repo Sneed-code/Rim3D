@@ -65,6 +65,12 @@ struct Venue {             // one big place on its own ground, by the rules of C
     double wide = 0.0;
     double deep = 0.0;
     double street = 0.0;       // open ground before its front
+    std::string over;          // type "Preset": what rises above its roof, a rule of districts.json `buildings`; empty for nothing
+    int overStoreys = 0;
+    double overWide = 0.0;     // its box, the middle `overY` metres behind the middle of the ground, its foot `overZ` high
+    double overDeep = 0.0;
+    double overY = 0.0;
+    double overZ = 0.0;
 };
 
 struct Ground {            // an oblong of open ground
@@ -246,6 +252,23 @@ struct Dressing {
     std::vector<std::string> people;
 };
 
+// A stall one race keeps (district-wide list "keepers" by piece name): wherever the piece stands, its own lamp burns and somebody of that race has
+// a place behind it. Loose goods have a race only.
+struct StallKeeper {
+    std::string race;              // a Lineages def
+    Vec2 at{0.0, 0.0};             // where the keeper stands, in the piece's own metres; customers are at its -y
+    std::array<double, 3> lamp{0.0, 0.0, 0.0};   // height 0: none
+    std::array<double, 3> steam{0.0, 0.0, 0.0};
+    int from = 0;                  // the hours it is kept; both 0: always
+    int to = 0;
+};
+
+// The goods of other races on a share of the counters of a market lane (CityDistrictDress.cpp).
+struct MarketTraders {
+    double share = 0.0;
+    std::vector<Choice> what;      // one of these chooses whose counter it is; all of that race's are laid out
+};
+
 // A better piece for old ones, wherever the rules put those (CityDistrictFurniture.cpp).
 struct Better {
     std::vector<std::string> old;
@@ -349,6 +372,25 @@ struct RoomFront {             // a closed ground floor bay that can be opened
     std::vector<std::string> walks;
 };
 
+struct RoomCast {              // somebody of the story has their place in a room (docs/design/story.md "People in a city")
+    std::string who;           // the key a quest's `cast` knows them by
+    double x = 0.0;            // from the room's middle, metres; or as `from` says
+    double y = 0.0;            // in from the front of this part of it; negative: out from its back wall
+    double yaw = 0.0;
+    double seat = 0.0;
+    std::string act;           // as RoomUse::act
+    std::string from;          // "left", "right": x in from that wall; "way": from the doorway in its back wall towards the middle
+};
+
+struct RoomPiece {             // a piece with a fixed place in a room, where RoomPart's rows would put it anywhere
+    std::string what;
+    double x = 0.0;            // both as RoomCast
+    double y = 0.0;
+    double yaw = 0.0;
+    std::string from;
+    bool uses = false;         // with who has something to do at it
+};
+
 struct RoomPart {              // what stands in a room, or in the one behind it
     std::vector<std::string> backRow;  // along the back wall in this order, the rest of the wall as `back` says
     std::vector<std::string> sideRow;  // the first along either side wall: a home wants its kitchen
@@ -362,6 +404,8 @@ struct RoomPart {              // what stands in a room, or in the one behind it
     double step = 3.0;
     std::vector<std::string> guests;   // what people come to do there
     int staff = 1;             // who stands behind the counter; without a counter only what stands there says who is there (Rules::roomUses)
+    std::vector<RoomCast> cast;        // `who` with a ~ before it: nobody of the story, only somebody who does that there
+    std::vector<RoomPiece> place;
 };
 
 struct RoomTrade : RoomPart {  // what is in one
@@ -373,6 +417,9 @@ struct RoomTrade : RoomPart {  // what is in one
     std::string part;          // likewise the wall between the two rooms
     double watts = 0.0;        // of each lamp; 0: as the house has them
     bool spread = false;       // all over the district, not the nearest to its square first
+    bool late = false;         // opened after all the others, so that they stay where they are without it
+    std::string lot;           // only in a house raised by this building rule ("palace"); empty: anywhere
+    double apart = 0.0;        // its door from the next one; 0: as the district's rooms have it
     bool innerDoor = true;     // a door in the back wall leads on into the house
     int from = 8;              // the hours somebody works there
     int to = 20;
@@ -436,6 +483,8 @@ struct Rules {
     Character character;
     std::vector<Dressing> underRail;    // what is set up under the world railway's viaduct, on both sides of its middle
     std::vector<Better> better;
+    std::map<std::string, StallKeeper> keepers;  // by piece
+    MarketTraders traders;
     std::vector<Dressing> furniture;    // along every kerb of this district, after everything else; empty: no signs and lights either
     std::map<std::string, BuildingRule> buildings;
     std::map<std::string, RoomFront> roomFronts;  // by the closed piece
@@ -505,6 +554,7 @@ struct Block {                 // a building raised by a rule on a plot of its o
     double d = 0.0;
     Story story;
     double high = 0.0;         // of what was built
+    std::string rule = {};     // the BuildingRule's name
 };
 
 struct Room {                  // a room one can walk into: its floor, on the ground
@@ -539,12 +589,13 @@ struct Cable {
 
 struct Person {
     float x, y, z, yaw;
-    std::string action;            // keeper and work (work in a room), home (lives in one), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
+    std::string action;            // keeper and work (work in a room), home (lives in one), cast:<key> (the story's), walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
     std::uint32_t seed = 0;
     float seat = 0.0f;             // the height of what one sits or lies on just there; 0: on one's feet
     std::string act = {};          // what one is seen doing (RoomUse::act)
     int from = 0;                  // the hours it is somebody's place; both 0: always
     int to = 0;
+    std::string race = {};         // the Lineages def whoever keeps this stall has; empty: anybody
 };
 
 struct Light {

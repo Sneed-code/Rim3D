@@ -704,6 +704,10 @@ Cover& Map::cover() {
     return *cover_;
 }
 
+const Cover& Map::cover() const {
+    return *cover_;
+}
+
 Map::UpperChunk& Map::upperChunkFor(CellPos c) {
     if (upper_.empty()) {
         upper_.resize(static_cast<size_t>(kAllLevels - 1) * static_cast<size_t>(chunksX_) * static_cast<size_t>(chunksY_));

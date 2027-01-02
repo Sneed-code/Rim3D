@@ -1109,7 +1109,8 @@
    "flammability": 1.0
   },
   "building": {
-   "fence": true
+   "fence": true,
+   "leanM": 1.08
   },
   "pathCost": 80,
   "mapFeature": true,
@@ -1205,7 +1206,8 @@
    "flammability": 0.0
   },
   "building": {
-   "fence": true
+   "fence": true,
+   "leanM": 1.08
   },
   "pathCost": 80,
   "mapFeature": true,

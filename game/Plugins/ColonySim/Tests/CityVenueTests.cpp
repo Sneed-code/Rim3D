@@ -85,7 +85,7 @@ TEST_CASE("every type of venue has its own name and ground, and a type nobody kn
     }
     CHECK(findVenue("Moon base") == nullptr);
     Input in;
-    in.venues.push_back({"x", "Moon base", 0, 0, 0, "", 0, 0, 0});
+    in.venues.push_back({"x", "Moon base", 0, 0, 0, "", 0, 0, 0, "", 0, 0, 0, 0, 0});
     CHECK(build(in, Rules{}, 1).pieces.empty());
 }
 
@@ -95,7 +95,7 @@ TEST_CASE("a stadium and a garrison can stand anywhere, turned any way, the same
             continue;  // a building of the game, not of pieces (CityRoomsTests.cpp)
         }
         Input in;
-        in.venues.push_back({"far", i.type, 500.0, -300.0, 73.0, "", 0.0, 0.0, 0.0});
+        in.venues.push_back({"far", i.type, 500.0, -300.0, 73.0, "", 0.0, 0.0, 0.0, "", 0, 0.0, 0.0, 0.0, 0.0});
         const Output a = build(in, Rules{}, 9);
         const Output b = build(in, Rules{}, 9);
         const Output c = build(in, Rules{}, 10);

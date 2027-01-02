@@ -2,9 +2,11 @@
 
 #include "ColonySim/Blueprints.h"
 #include "ColonySim/CityDistrict.h"
+#include "ColonySim/CityLandmarks.h"
 #include "ColonySim/CityVenues.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/World.h"
@@ -22,6 +24,7 @@ namespace colony {
 
 namespace {
 
+const std::string kCityHuman = "Baseline";  // the Lineages def of plain humans
 constexpr double kCityGroundDeg = 57.29577951308232;
 
 bool cityGroundRead(const std::string& path, std::string& text) {
@@ -537,6 +540,43 @@ CityRules CityRules::read(const DefDatabase& defs) {
     return r;
 }
 
+CityRules::Races cityRaces(const DefDatabase& defs, const std::string& scene) {
+    CityRules::Races r;
+    const Def* rules = defs.find("Rules", "CityRules");
+    if (rules == nullptr || !rules->has("races")) {
+        return r;
+    }
+    const auto own = [&](const std::string& path, double fallback) { return rules->number(path.c_str(), fallback); };
+    r.human = std::clamp(static_cast<float>(own("races.humanByDistrict." + scene, own("races.human", 1.0))), 0.0f, 1.0f);
+    for (const DefId id : defs.idsOfKind("Lineages")) {
+        const std::string& name = defs.get(id).defName();
+        const double weight = name == kCityHuman ? 0.0 : own("races.weights." + name, 1.0) * own("races.moreByDistrict." + scene + "." + name, 1.0);
+        if (weight > 0.0) {
+            r.others.push_back({name, static_cast<float>(weight)});
+        }
+    }
+    return r;
+}
+
+const std::string& cityRace(const CityRules::Races& races, uint64_t roll) {
+    Rng rng(roll, 23);
+    if (rng.unit() < races.human || races.others.empty()) {
+        return kCityHuman;
+    }
+    float left = 0.0f;
+    for (const CityRules::Races::Share& s : races.others) {
+        left += s.weight;
+    }
+    left *= rng.unit();
+    for (const CityRules::Races::Share& s : races.others) {
+        left -= s.weight;
+        if (left < 0.0f) {
+            return s.lineage;
+        }
+    }
+    return races.others.back().lineage;
+}
+
 int cityTile(const World& world, const DefDatabase& defs) {
     const CityRules rules = CityRules::read(defs);
     if (rules.scene.empty() || defs.dataRoot().empty()) {
@@ -650,6 +690,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         presets.push_back(v.preset);
     }
     district::keepPresets(in, presets);
+    std::vector<CityLandmark> landmarks = planCityLandmarks(defs, named, in, map.width() * 0.5 - how.focus.x, map.height() * 0.5 - how.focus.y);
     district::Links links;
     links.presets = presets;
     if (site != nullptr) {
@@ -932,7 +973,34 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         place.seatM = p.seat;
         place.from = p.from;
         place.to = p.to;
-        if ((works || lives) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+        const bool plays = p.action.rfind("cast:", 0) == 0;
+        if (!p.race.empty()) {  // behind a stall out on the street: seldom just on a cell of the map, so it is seen at its own spot
+            place.race = p.race;
+            const int level = std::fabs(p.z - static_cast<float>(district::kRaisedZ)) < 0.5f ? Map::kRaisedLevel : 0;
+            double closest = 1.3;
+            bool found = false;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const CellPos n{static_cast<int>(std::floor(place.x)) + dx, static_cast<int>(std::floor(place.y)) + dy, level};
+                    const double off = std::hypot(n.x + 0.5 - static_cast<double>(place.x), n.y + 0.5 - static_cast<double>(place.y));
+                    if (off < closest && map.inBounds(n) && map.walkable(n) && map.solids().cellState(n) != SolidCell::Full && regions.canReach(out.arrival, n)) {
+                        closest = off;
+                        place.cell = n;
+                        found = true;
+                    }
+                }
+            }
+            if (found && (p.z < 1.0f || level != 0)) {
+                out.stalls.push_back(std::move(place));
+            }
+            continue;
+        }
+        if ((works || lives || plays) && p.z < 1.0f && !cityGroundBehindCounter(map, out, place)) {
+            continue;
+        }
+        if (plays) {
+            place.action = p.action.substr(5);
+            out.cast.push_back(std::move(place));
             continue;
         }
         if (serves) {  // the garrison's own (docs/design/garrison.md)
@@ -994,6 +1062,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         error = "the city has no place for its people";
         return false;
     }
+    placeCityLandmarks(std::move(landmarks), in, map, out);
     return true;
 }
 

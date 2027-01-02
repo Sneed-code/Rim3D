@@ -6,8 +6,13 @@
   "enemyRadius": 60,
   "calmSeconds": 10,
   "minDistance": 20,
+  "reachMetres": 20,
   "noteSteps": 15,
-  "ours": ["tileMetres", "enemyRadius", "calmSeconds", "minDistance", "noteSteps"],
-  "notes": "sneed 2026-12-23 (docs/design/fast-travel.md). tileMetres: how wide a world tile is; caravans, pods and shuttles take their time from it, so 500 halves every trip. Fast travel is refused while an alert enemy is within enemyRadius metres of the character, or within calmSeconds real seconds of its last blow, shot or wound. minDistance: a point nearer than this on the same map is walked to. noteSteps: how often the sim looks whether the character stands somewhere new."
+  "returnWaitSeconds": 5,
+  "returnFadeSeconds": 1.5,
+  "returnDarkSeconds": 3.5,
+  "returnLightSeconds": 2.5,
+  "ours": ["tileMetres", "enemyRadius", "calmSeconds", "minDistance", "reachMetres", "noteSteps", "returnWaitSeconds", "returnFadeSeconds", "returnDarkSeconds", "returnLightSeconds"],
+  "notes": "sneed 2026-12-23 (docs/design/fast-travel.md). tileMetres: how wide a world tile is; caravans, pods and shuttles take their time from it, so 500 halves every trip. Fast travel is refused while an alert enemy is within enemyRadius metres of the character, or within calmSeconds real seconds of its last blow, shot or wound. minDistance: a point nearer than this on the same map is walked to. noteSteps: how often the sim looks whether the character has got somewhere new. reachMetres: this near to a landmark, a town's houses or the insect lair's hole it has got there. return...: the way home at a quest's end, in real seconds at 1x: until the picture starts to go, going, black, and coming back."
  }
 ]

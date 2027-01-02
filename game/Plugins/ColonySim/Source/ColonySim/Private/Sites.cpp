@@ -813,7 +813,9 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
         site.posts.push_back(place(c));
     }
     for (const SiteLootSpot& l : plan.loot) {
-        site.loot.push_back(SiteLoot{l.table, place(l.cell)});
+        if (!ask.bare) {
+            site.loot.push_back(SiteLoot{l.table, place(l.cell)});
+        }
     }
     for (size_t i = 0; i < ask.items.size(); ++i) {
         SiteItem item;
@@ -986,7 +988,8 @@ void SiteSystem::stock(Site& site) {
             }
         }
     }
-    for (size_t i = 0; i < site.loot.size(); ++i) {
+    const Def* kind = kindDef(*sim_.defs_, site.kind);
+    for (size_t i = 0; i < site.loot.size() && (kind == nullptr || !kind->flag("bare")); ++i) {
         Rng rng(splitMix64(site.seed ^ 0x6C6F6F74ULL ^ (static_cast<uint64_t>(i) << 32)));
         for (const LootItem& item : sim_.loot_->roll(site.loot[i].table, 0.0f, rng)) {
             put(item.def, item.count, site.loot[i].cell);
@@ -1000,7 +1003,7 @@ void SiteSystem::stock(Site& site) {
         }
     }
     sim_.lights_->markDirty();
-    if (const Def* kind = kindDef(*sim_.defs_, site.kind); kind != nullptr && !kind->text("found").empty()) {
+    if (kind != nullptr && !kind->text("found").empty()) {
         letter(kind->text("found"), site.entrance, static_cast<int>(LetterKind::NeutralEvent));
     }
 }
@@ -1183,6 +1186,21 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
     f.alert = Alert::Unaware;
     reg.emplace_or_replace<SitePost>(pawn);
     sim_.fighters_->replan(pawn);
+    return pawn;
+}
+
+Entity SiteSystem::postGuard(const std::string& faction, const std::string& kind, CellPos cell, uint64_t seed, bool atEase) {
+    Site nowhere;
+    nowhere.guards = faction;
+    SiteGuard guard;
+    guard.kind = kind;
+    guard.cell = cell;
+    const Entity pawn = makeGuard(nowhere, guard, seed);
+    entt::registry& reg = sim_.things_->registry();
+    if (pawn != kNoEntity && !atEase && reg.all_of<Fighter>(pawn)) {
+        reg.remove<SitePost>(pawn);
+        reg.get<Fighter>(pawn).alert = Alert::Alerted;
+    }
     return pawn;
 }
 
@@ -1469,11 +1487,15 @@ bool SiteSystem::usable(Entity pawn, Entity thing, std::string& label, std::stri
             }
             const Def* what = sim_.defs_->find("Things", use.thing);
             label = what != nullptr ? what->text("use.label", "use the " + what->label()) : std::string("use it");
-            if (use.used && (what == nullptr || !what->has("use.passage"))) {
+            std::string id = use.id;
+            if (use.used && !use.again && what != nullptr && what->has("use.again.id")) {  // something else it is good for afterwards
+                id = what->text("use.again.id");
+                label = what->text("use.again.label", label);
+            } else if (use.used && (what == nullptr || !what->has("use.passage"))) {
                 error = what != nullptr ? what->text("use.after", "there is nothing more it can do") : std::string();
                 return true;
             }
-            error = useGate_ ? useGate_(site.key, use.id) : std::string();
+            error = useGate_ ? useGate_(site.key, id) : std::string();
             const Colonist* who = sim_.things_->registry().try_get<Colonist>(pawn);
             if (error.empty() && (who == nullptr || !who->protagonist)) {
                 error = what != nullptr ? what->text("use.notYou", "this one is for you to do yourself") : std::string();
@@ -1500,6 +1522,9 @@ bool SiteSystem::use(Entity pawn, Entity thing, std::string& error) {
                 continue;
             }
             const bool first = !use.used;
+            const Def* named = sim_.defs_->find("Things", use.thing);
+            const bool second = !first && !use.again && named != nullptr && named->has("use.again.id");
+            use.again = use.again || second;
             use.used = true;
             use.usedAt = sim_.time_.seconds;
             if (const Def* what = sim_.defs_->find("Things", use.thing); what != nullptr && what->has("use.passage")) {
@@ -1526,7 +1551,7 @@ bool SiteSystem::use(Entity pawn, Entity thing, std::string& error) {
                     posture->facingY = static_cast<float>(-kSitesDy[d]);
                 }
             }
-            say("used", site, use.id, use.cell);
+            say("used", site, second ? named->text("use.again.id") : use.id, use.cell);
             sim_.events_.back().thing = thing;
             sim_.events_.back().target = pawn;
             return true;
@@ -1844,6 +1869,9 @@ void SiteSystem::hashState(StateHasher& h) const {
             text(u.id);
             h.add(entt::to_integral(u.entity));
             h.add(u.used);
+            if (u.again) {
+                h.add(u.again);
+            }
         }
         for (const SiteGate& g : s.gates) {
             text(g.id);
@@ -2059,6 +2087,9 @@ std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
                 out.uses.push_back(u.id);
                 if (u.used) {
                     out.used.push_back(u.id);
+                }
+                if (const Def* what = u.again ? defs_->find("Things", u.thing) : nullptr; what != nullptr) {
+                    out.used.push_back(what->text("use.again.id"));
                 }
             }
         }

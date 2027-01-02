@@ -261,6 +261,7 @@ FKTaperedCapsuleElem
 FKey
 FKeyEvent
 FLinearColor
+FLoadPackageAsyncDelegate
 FMD5Hash
 FMaterialParameterInfo
 FMaterialResource

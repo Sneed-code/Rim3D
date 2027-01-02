@@ -13,6 +13,7 @@ namespace colony {
 
 namespace {
 
+constexpr const char* kOfferIncident = "QuestOffer";
 constexpr float kFirstRaidLate = 6.0f;  // days past its time the first raid may still come: a quest may have held it
 
 float narratorCurve(const std::vector<NarratorRules::Point>& curve, float x) {
@@ -84,6 +85,7 @@ const char* incidentCategoryName(IncidentCategory category) {
         case IncidentCategory::FactionArrival: return "FactionArrival";
         case IncidentCategory::OrbitalVisitor: return "OrbitalVisitor";
         case IncidentCategory::Disease: return "Disease";
+        case IncidentCategory::Monster: return "Monster";
     }
     return "Misc";
 }
@@ -101,9 +103,12 @@ NarratorSystem::NarratorSystem(RaidSystem& raids, const DefDatabase& defs, const
         const auto pace = [&](const char* key, float& out) { out = std::max(0.0f, static_cast<float>(r->number((std::string("pace.") + key).c_str(), out))); };
         pace("hostileDays", rules_.hostileDays);
         pace("friendlyDays", rules_.friendlyDays);
+        pace("offerDays", rules_.offerDays);
         pace("overhang", rules_.overhang);
         pace("buildUpDays", rules_.buildUpDays);
         pace("breatherHours", rules_.breatherHours);
+        pace("fightHoldHours", rules_.fightHoldHours);
+        pace("fightLullHours", rules_.fightLullHours);
         pace("hostileHours", rules_.hostileHours);
         pace("friendlyHours", rules_.friendlyHours);
         pace("retryHours", rules_.retryHours);
@@ -129,6 +134,7 @@ NarratorSystem::NarratorSystem(RaidSystem& raids, const DefDatabase& defs, const
         inc.hasPoints = def.has("points");
         inc.pointsFactor = static_cast<float>(def.number("points.factor", 1.0));
         inc.pointsMax = static_cast<float>(def.number("points.max", 0.0));
+        inc.pointsLeast = static_cast<float>(def.number("haunt.minPoints", def.number("rift.minPoints", 0.0)));
         inc.populationScaled = def.flag("populationScaled");
         incidents_.push_back(std::move(inc));
     }
@@ -187,6 +193,24 @@ void NarratorSystem::setWorker(const std::string& incident, IncidentWorker worke
         }
     }
     workers_.emplace_back(incident, std::move(worker));
+}
+
+void NarratorSystem::setReady(const std::string& incident, IncidentReady ready) {
+    for (auto& [name, r] : ready_) {
+        if (name == incident) {
+            r = std::move(ready);
+            return;
+        }
+    }
+    ready_.emplace_back(incident, std::move(ready));
+}
+
+bool NarratorSystem::ready(const Incident& inc, float points) const {
+    if (inc.pointsLeast > 0.0f && std::clamp(points * inc.pointsFactor, minPoints_, maxPoints_) < inc.pointsLeast) {
+        return false;
+    }
+    const auto it = std::find_if(ready_.begin(), ready_.end(), [&](const auto& r) { return r.first == inc.name; });
+    return it == ready_.end() || !it->second || it->second();
 }
 
 bool NarratorSystem::hasWorker(const std::string& incident) const {
@@ -285,7 +309,7 @@ int64_t NarratorSystem::lastFired(const std::string& name) const {
 }
 
 NarratorSystem::Pace NarratorSystem::paceOf(const Incident& inc) const {
-    return inc.name == "QuestOffer" && questPace_ ? questPace_() : Pace{inc.earliestDay, inc.cooldownDays, baseWeight(inc)};
+    return inc.name == kOfferIncident && questPace_ ? questPace_() : Pace{inc.earliestDay, inc.cooldownDays, baseWeight(inc)};
 }
 
 bool NarratorSystem::canHappen(const Incident& inc) const {
@@ -318,7 +342,7 @@ float NarratorSystem::pointsFor(const Incident& inc, float points, bool roll) {
     if (roll && n != nullptr && n->randomPoints) {
         p *= rng_.range(n->randomPointsMin, n->randomPointsMax);
     }
-    p *= inc.pointsFactor;
+    p = std::max(p * inc.pointsFactor, roll && threatPoints() * inc.pointsFactor >= inc.pointsLeast ? inc.pointsLeast : 0.0f);
     if (inc.pointsMax > 0.0f) {
         p = std::min(p, inc.pointsMax);
     }
@@ -326,7 +350,7 @@ float NarratorSystem::pointsFor(const Incident& inc, float points, bool roll) {
 }
 
 bool NarratorSystem::happen(const Incident& inc, float points, bool forced, std::string& error) {
-    if (peace_ && (inc.category == IncidentCategory::ThreatBig || inc.category == IncidentCategory::ThreatSmall)) {
+    if (peace_ && (inc.category == IncidentCategory::ThreatBig || inc.category == IncidentCategory::ThreatSmall || inc.category == IncidentCategory::Monster)) {
         error = "nobody turns hostile (Developer options), so no " + inc.label;
         return false;
     }
@@ -379,12 +403,13 @@ bool NarratorSystem::happen(const Incident& inc, float points, bool forced, std:
 
 bool NarratorSystem::isHostile(const Incident& inc) {
     return inc.category == IncidentCategory::ThreatBig || inc.category == IncidentCategory::ThreatSmall || inc.category == IncidentCategory::Disease ||
+           inc.category == IncidentCategory::Monster ||
            inc.letter == LetterKind::ThreatBig || inc.letter == LetterKind::NegativeEvent;
 }
 
 float NarratorSystem::categoryRate(const Narrator& n, IncidentCategory category) const {
     float mtb = n.mtbDays[static_cast<size_t>(category)];
-    if (category == IncidentCategory::ThreatBig && day() < n.firstThreatDay) {
+    if ((category == IncidentCategory::ThreatBig || category == IncidentCategory::Monster) && day() < n.firstThreatDay) {
         return 0.0f;
     }
     float often = 1.0f;
@@ -399,8 +424,12 @@ bool NarratorSystem::fireSide(const Narrator& n, bool hostile) {
     // A category's rate is shared out among all of it that can happen, whichever side: what is left for this side is its due.
     std::vector<float> each(incidents_.size(), 0.0f);
     float total[kIncidentCategoryCount] = {};
+    const float points = hostile ? threatPoints() : 0.0f;
     for (size_t i = 0; i < incidents_.size(); ++i) {
-        each[i] = weight(incidents_[i].name);
+        each[i] = incidents_[i].name == kOfferIncident ? 0.0f : weight(incidents_[i].name);  // offers have a clock of their own
+        if (incidents_[i].category == IncidentCategory::Monster && each[i] > 0.0f && !ready(incidents_[i], points)) {
+            each[i] = 0.0f;
+        }
         total[static_cast<size_t>(incidents_[i].category)] += each[i];
     }
     std::vector<const Incident*> candidates;
@@ -413,6 +442,21 @@ bool NarratorSystem::fireSide(const Narrator& n, bool hostile) {
         if (w > 0.0f) {
             candidates.push_back(&inc);
             weights.push_back(w);
+        }
+    }
+    // The monsters' due comes off bad luck (weather, sickness, a mad animal), never off raids and the other big threats: those
+    // come as often as if there were no monsters, and the clock sees to it that there is no more trouble altogether.
+    float monsters = 0.0f;
+    float luck = 0.0f;
+    const auto isLuck = [](const Incident& inc) { return inc.category != IncidentCategory::Monster && inc.category != IncidentCategory::ThreatBig; };
+    for (size_t i = 0; i < candidates.size(); ++i) {
+        monsters += candidates[i]->category == IncidentCategory::Monster ? weights[i] : 0.0f;
+        luck += isLuck(*candidates[i]) ? weights[i] : 0.0f;
+    }
+    if (monsters > 0.0f && luck > 0.0f) {
+        const float left = std::max(0.0f, 1.0f - monsters / luck);
+        for (size_t i = 0; i < candidates.size(); ++i) {
+            weights[i] *= isLuck(*candidates[i]) ? left : 1.0f;
         }
     }
     // By weight; one that can't happen after all is dropped and another drawn.
@@ -445,7 +489,10 @@ bool NarratorSystem::fireSide(const Narrator& n, bool hostile) {
 }
 
 double NarratorSystem::drawWait(const Narrator& n, bool hostile) {
-    const float days = hostile ? rules_.hostileDays * n.hostilePace : rules_.friendlyDays * n.friendlyPace;
+    return drawDays(n, hostile ? rules_.hostileDays * n.hostilePace : rules_.friendlyDays * n.friendlyPace);
+}
+
+double NarratorSystem::drawDays(const Narrator& n, float days) {
     return static_cast<double>(days * rng_.range(1.0f - n.spread, 1.0f + n.spread)) * static_cast<double>(kSecondsPerDay);
 }
 
@@ -478,6 +525,7 @@ void NarratorSystem::checkIncidents() {
     if (firstDaysQuiet()) {
         return;  // only the traveller, so far
     }
+    checkOffer(*n);
     const auto passed = static_cast<double>(rules_.checkSeconds);
     if (hold_ && hold_()) {
         state_.held = std::min(static_cast<double>(rules_.buildUpDays) * static_cast<double>(kSecondsPerDay), state_.held + passed);
@@ -520,7 +568,46 @@ void NarratorSystem::checkIncidents() {
     }
 }
 
+// Word of work comes by itself about every day and a half, more than the colony can do (sneed 2027-01-01: "you'd turn a few down
+// even"). It takes nothing from the other friendly events, and being away or on a quest doesn't stop it.
+void NarratorSystem::checkOffer(const Narrator& n) {
+    const Incident* offer = incident(kOfferIncident);
+    if (offer == nullptr || !hasWorker(kOfferIncident)) {
+        return;
+    }
+    if (state_.offerLeft < 0.0) {
+        state_.offerLeft = drawDays(n, rules_.offerDays);
+    }
+    const double rate = static_cast<double>(std::max(0.0f, paceOf(*offer).baseChance * tuned(std::string("incident.") + kOfferIncident, 1.0f)));
+    state_.offerLeft = std::max(0.0, state_.offerLeft - static_cast<double>(rules_.checkSeconds) * rate);
+    if (rate <= 0.0 || state_.offerLeft > 0.0 || !canHappen(*offer) || (offerHold_ && offerHold_())) {
+        return;
+    }
+    std::string error;
+    state_.offerLeft = happen(*offer, 0.0f, false, error) ? drawDays(n, rules_.offerDays)
+                                                          : static_cast<double>(rules_.retryHours) * static_cast<double>(kSecondsPerHour) * rate;
+}
+
+// A fight that never ends (something stuck behind a wall, a mound beside a corridor) must not stop events for good.
+void NarratorSystem::watchFight() {
+    if (fight_ && fight_()) {
+        state_.fightFrom = state_.fightFrom > 0 ? state_.fightFrom : std::max<int64_t>(1, now());
+        state_.fightAt = now();
+    } else if (state_.fightFrom > 0 && static_cast<double>(now() - state_.fightAt) >= static_cast<double>(rules_.fightLullHours) * static_cast<double>(kSecondsPerHour)) {
+        state_.fightFrom = 0;
+        state_.fightAt = 0;
+    }
+}
+
+bool NarratorSystem::fightHolds() const {
+    return fight_ && (state_.fightFrom == 0 || static_cast<double>(now() - state_.fightFrom) < static_cast<double>(rules_.fightHoldHours) * static_cast<double>(kSecondsPerHour)) &&
+           fight_();
+}
+
 void NarratorSystem::step() {
+    if (now() % rules_.checkSeconds == 0) {
+        watchFight();
+    }
     if (!state_.narrator.empty() && now() % rules_.checkSeconds == 0) {
         checkIncidents();
     }
@@ -535,6 +622,10 @@ void NarratorSystem::postpone(int64_t seconds) {
     }
     state_.quietUntil += seconds;
     state_.restUntil += seconds;
+    if (state_.fightFrom > 0) {
+        state_.fightFrom += seconds;
+        state_.fightAt += seconds;
+    }
     for (IncidentFired& fired : state_.fired) {
         fired.at += seconds;
     }
@@ -556,6 +647,7 @@ bool NarratorSystem::setNarrator(const std::string& name, const std::string& dif
         state_.narrator = name;
         state_.hostileLeft = -1.0;  // the new narrator draws its own waits at its next check
         state_.friendlyLeft = -1.0;
+        state_.offerLeft = -1.0;
     }
     applyAdaptation();
     if (!name.empty()) {
@@ -799,10 +891,15 @@ void NarratorSystem::hashState(StateHasher& h) const {
     h.add(state_.checkedAt);
     h.add(state_.hostileLeft);
     h.add(state_.friendlyLeft);
+    h.add(state_.offerLeft);
     h.add(state_.held);
     h.add(state_.quietUntil);
     h.add(state_.restUntil);
     h.add(state_.waiting);
+    if (state_.fightFrom != 0) {
+        h.add(state_.fightFrom);
+        h.add(state_.fightAt);
+    }
     h.add(static_cast<uint64_t>(state_.fired.size()));
     for (const IncidentFired& f : state_.fired) {
         h.add(f.incident.data(), f.incident.size());

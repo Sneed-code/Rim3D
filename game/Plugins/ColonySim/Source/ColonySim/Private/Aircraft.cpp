@@ -830,6 +830,15 @@ void AircraftSystem::seat(uint32_t id, Entity rider, const AircraftInput& input)
     }
 }
 
+void AircraftSystem::shift(uint32_t id, float dx, float dy) {
+    for (Aircraft& a : aircraft_) {
+        if (a.id == id) {
+            a.x += dx;
+            a.y += dy;
+        }
+    }
+}
+
 bool AircraftSystem::takeAway(uint32_t id) {
     for (size_t i = 0; i < aircraft_.size(); ++i) {
         if (aircraft_[i].id == id) {

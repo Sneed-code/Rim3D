@@ -17,10 +17,37 @@
 namespace colony {
 
 // What was measured off one clip (tools/mocap/game_prep.py writes data/defs/Motions/MotionTakes.json).
-struct MotionTake {
+struct COLONY_API MotionTake {
     std::string name;      // /Game/Rim3D/Generated/Animations/<name>/A_<name>
     float seconds = 0.0f;
     bool loop = false;     // its last frame is its first: it may repeat without a seam
+    // When what it holds is at the mouth, seconds into the clip (tools/mocap/draws.py measures it): draws on a smoke, sips.
+    struct Draw {
+        float from = 0.0f;
+        float to = 0.0f;
+    };
+    std::vector<Draw> draws;
+    // When the one filmed breathes out again, where the film shows it (the head goes back for it); else the rule chooses.
+    std::vector<float> breaths;
+    // What it holds: in the hand from when to when (`held`; both 0: all through the motion itself, and through a start or an end that
+    // brings it to the mouth), lit from `litFrom` on. `drops`: let go of after that, it falls to the ground.
+    Draw held;
+    float litFrom = 0.0f;
+    bool drops = false;
+    // A second thing, in the other hand (WorkTools motionTools): a lighter, a mirror. There in `otherHeld` (both 0: all through),
+    // at the far end of the first one in `otherAt`.
+    std::string other;
+    Draw otherHeld;
+    Draw otherAt;
+    // One of a pair who holds something else than the motion's `tool`, and when it is at the far end of the partner's thing: a lighter
+    // at somebody else's smoke. Its other hand goes along, round the flame.
+    std::string tool;
+    Draw lights;
+    bool inHand(bool main, float time) const;
+    bool dropped(float time) const { return drops && time > held.to; }
+    bool otherInHand(float time) const;
+    float otherNear(float time) const;  // 0 by itself, 1 at the first one
+    float lightsNear(float time) const;  // 0 by itself, 1 at the partner's
 };
 
 enum class MotionAnchor : uint8_t {
@@ -33,7 +60,7 @@ enum class MotionAnchor : uint8_t {
 // Where a motion is played: pairs share one spot and one clock.
 enum class MotionSide : uint8_t { Solo, Lead, Partner };
 
-struct WorkMotion {
+struct COLONY_API WorkMotion {
     DefId def;
     std::string name;
     // Clips (indices into MotionBook::takes, -1 none). A motion with no `main` only leads into what Unreal plays already
@@ -97,7 +124,19 @@ struct WorkMotion {
     // once in that many game seconds (being sick), each pawn at its own moment.
     std::vector<DefId> hediffs;
     float fromSeverity = 0.0f;
-    int every = 0;
+    int every = 0;                  // (for a job's motion too: a cough between two draws)
+    std::vector<std::string> uses;  // how the drug in hand is taken (Things `drug.use`, docs/design/smoking.md): "Smoke", "Sip"
+    int wall = -1;                  // 1 only with a wall right behind it to lean on, 0 only without one
+    float backM = 0.0f;             // its middle this far from that wall, metres at 1.80 m
+    int rail = -1;                  // 1 only with something before it to lean on with both forearms (a building's `leanM`)
+    float railM = 0.0f;             // how high that was for the one filmed, metres at 1.80 m; `aheadM`: how far before the middle
+    float aheadM = 0.0f;
+    // How far the trunk comes up (degrees, below 0: down) for the forearms to lie on a rail this high, on a body of this size.
+    float railBend(float height, float size) const;
+    bool railFits(float height, float size) const;
+    std::string smokes;             // it breathes smoke after each draw: "joint", "pipe" or "bong" (Exhale.h); empty: none
+    bool bothHold = false;          // of a pair: each has one of these in hand
+    std::vector<float> passes;      // of a pair: when the thing in hand goes to the other one, seconds into the clip
     bool older = false;             // no clip of its own: Unreal's older motions play on, but the pawn keeps its seat
     std::vector<int> variants;      // other motions that do as well: one is taken by pawn
 };
@@ -119,6 +158,10 @@ struct MotionAsk {
     bool low = false;
     bool tight = false;
     bool talking = false;
+    bool wall = false;      // a wall right behind it
+    bool rail = false;      // a rail before it, as high as it can lean on
+    std::string use;        // how the drug it is at is taken; empty for anything else
+    int64_t step = 0;       // the sim's step, for a motion with `every`
     uint32_t who = 0;       // picks among variants
 };
 
@@ -135,6 +178,15 @@ struct COLONY_API MotionBook {
     const WorkMotion* solo(const MotionAsk& ask) const;
     // The motion for a state (WorkMotion::when), or null.
     const WorkMotion* during(const char* when) const;
+    // What two do together who stay at it for a while: `first` once (lighting one for the other), then one of the motions for
+    // `when`, always the same for the same `pick`. `sync`, seconds since they began, is made seconds into that motion. Null if none is filmed.
+    const WorkMotion* together(const char* first, const char* when, uint32_t pick, float& sync) const;
+    // Whether `who` is in its moment of a motion played only once in `every` game seconds (always, for one without).
+    bool momentOf(const WorkMotion& motion, uint32_t who, int64_t step) const;
+    // Which of a pair has the thing in hand at `sync` real seconds: it changes hands at each of `passes`, loop after loop.
+    bool leadHolds(const WorkMotion& motion, float sync) const;
+    // Of two who pass a thing once in each round: whether they have changed parts (who got it last begins the next round), and `sync` within this round.
+    bool turnAbout(const WorkMotion& motion, float& sync) const;
     // The one for two at a gathering's act, or null.
     const WorkMotion* pairAct(const std::string& act) const;
     // The two-person motion for a talk, or null. `at`: the seat, table or bed it is done on, if there is one; `onBed`: that is a

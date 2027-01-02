@@ -12,6 +12,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Colonist.h"
 
@@ -288,12 +289,12 @@ uint32_t TradeSystem::marketVisit() const {
 }
 
 bool TradeSystem::fillStalls(Visit& visit, std::string& error) {
-    KindInfo kind;
-    if (!readKind(marketRules_.slaveKind, kind, error)) {
-        return false;
-    }
     CellPos stall;
     while (freeStall(visit, stall)) {
+        KindInfo kind;
+        if (!readTownKind(visit.faction, marketRules_.slaveKind, kind, error)) {
+            return false;
+        }
         const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
         if (!spawnPawn(visit, kind, VisitorRole::Slave, stall, base)) {
             error = "the people for sale couldn't be made";
@@ -347,7 +348,7 @@ bool TradeSystem::startSlaveMarket(const std::string& faction, uint32_t& id, std
     visit.id = state_.nextVisit;
     for (size_t i = 0; i < bring.size(); ++i) {
         KindInfo info;
-        if (!readKind(bring[i].first, info, error)) {
+        if (!readTownKind(faction, bring[i].first, info, error)) {
             return false;
         }
         const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
@@ -400,7 +401,7 @@ bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kin
     for (size_t i = 0; i < kinds.size(); ++i) {
         KindInfo info;
         const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
-        if (!readKind(kinds[i], info, error)) {
+        if (!readTownKind(visit.faction, kinds[i], info, error)) {
             break;
         }
         if (!map_.walkable(cells[i]) || !spawnPawn(visit, info, role, cells[i], base)) {
@@ -426,10 +427,43 @@ bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kin
     return true;
 }
 
+Entity TradeSystem::placePerson(const std::string& kind, CellPos cell, const GuestInfo& who, int age, std::string& error) {
+    const auto town = std::find_if(state_.visits.begin(), state_.visits.end(), [](const Visit& v) { return v.kind == VisitKind::Settlement; });
+    KindInfo info;
+    if (town == state_.visits.end()) {
+        error = "there is no town for them to belong to";
+        return kNoEntity;
+    }
+    if (!readKind(kind, info, error)) {
+        return kNoEntity;
+    }
+    Visit visit;
+    visit.kind = VisitKind::Settlement;
+    visit.phase = VisitPhase::Staying;
+    visit.faction = town->faction;
+    visit.side = town->side;
+    visit.arrivedAt = now();
+    visit.leaveAt = now();
+    visit.nextWander = now();
+    visit.entry = cell;
+    visit.spot = cell;
+    visit.range = -1;
+    visit.id = state_.nextVisit;
+    if (!map_.walkable(cell) || !spawnPawn(visit, info, VisitorRole::Arena, cell, who.seed, false, &who, age)) {
+        error = "there is no room for them to stand";
+        return kNoEntity;
+    }
+    const Entity pawn = visit.members.back();
+    visit.started = 1;
+    ++state_.nextVisit;
+    state_.visits.push_back(std::move(visit));
+    return pawn;
+}
+
 Entity TradeSystem::arenaStandIn(uint32_t id, const std::string& kind, CellPos cell, std::string& error, VisitorRole role) {
     const auto found = std::find_if(state_.visits.begin(), state_.visits.end(), [&](const Visit& v) { return v.id == id; });
     KindInfo info;
-    if (found == state_.visits.end() || !readKind(kind, info, error)) {
+    if (found == state_.visits.end() || !readTownKind(found->faction, kind, info, error)) {
         return kNoEntity;
     }
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());

@@ -90,7 +90,7 @@
     "devevents": "passed on the PC in progress's trial, 12-28; its sim half ran in the cloud: mks6fz-progress.md",
     "railway": "passed on the PC in progress's trial, 12-28; its sim half ran in the cloud: mks6fz-progress.md",
     "wires": "passed on the PC in progress's trial, 12-28; its sim half ran in the cloud: mks6fz-progress.md",
-    "temple": "arrival, home and the tile: TempleTests in the cloud; the rest is camera only (docs/status/fkwbfi.md)",
+    "temple": "arrival, the way home and the tile: TempleTests in the cloud; the rest is camera only (docs/status/fkwbfi.md)",
     "flymode": "passed on the PC in progress's trial, 12-28; no scene, its limits are \"at least\"",
     "flight": "sim half ran in the cloud: mks6fz-bodies.md",
     "skyrocks": "sim half ran in the cloud: mks6fz-bodies.md",
@@ -105,8 +105,10 @@
     "spells": "sim half ran in the cloud: mks6fz-more.md, again on mks6fz-arcana.md",
     "mind": "sim half ran in the cloud: mks6fz-more.md, again on mks6fz-arcana.md",
     "joinedwalk": "sim half ran in the cloud: mks6fz-world.md, and on the start by the shore 12-26: a way over the eastern line, the friend is there, the train takes them across",
+    "gaze": "sim half ran in the cloud: buo47y.md",
     "belts": "sim half ran in the cloud: mks6fz-arcana.md",
     "cyclone": "sim half ran in the cloud: mks6fz-people.md",
-    "volcano": "sim half ran in the cloud: 3x4vzo.md"
+    "volcano": "sim half ran in the cloud: 3x4vzo.md",
+    "party": "sim half runs in the cloud: PlayerPartyTests.cpp, the last but two (docs/status/gd0lpy.md)"
   }
 }

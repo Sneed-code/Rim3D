@@ -35,6 +35,7 @@ struct RoomHouse {                      // a lot or a block as an oblong round i
     Frame f;
     double w, d;
     double rim;                         // of its sides, taken by the bays there
+    std::string type;                   // the building rule's name
 };
 
 struct RoomBay {
@@ -232,6 +233,24 @@ void roomFill(const Room& r, const RoomPart& part, const Rules& rules, const Roo
             p.to = own ? (u.who == "work" ? trade.to : 0) : u.to;
         }
     };
+
+    const auto across = [&](double x, const std::string& from) {
+        const double way = left + cw * (closedBack + 0.5);
+        return from == "left" ? left + x : from == "right" ? -left - x : from == "way" && closedBack >= 0 ? way + (way > 0.0 ? -x : x) : x;
+    };
+    for (const RoomPiece& p : part.place) {
+        const double y = p.y < 0.0 ? y1 + p.y : y0 + p.y;
+        if (p.uses) {
+            put(p.what, across(p.x, p.from), y, p.yaw, 1.0);
+        } else {
+            e.piece(p.what, across(p.x, p.from), y, 0.0, rng, p.yaw).lit = 2.0f;
+        }
+    }
+    for (const RoomCast& c : part.cast) {  // the story's people have their own places, whatever else there is
+        e.person(c.who.rfind("~", 0) == 0 ? c.who.substr(1) : "cast:" + c.who, across(c.x, c.from), c.y < 0.0 ? y1 + c.y : y0 + c.y, 0.02, c.yaw, rng);
+        out.people.back().seat = static_cast<float>(c.seat);
+        out.people.back().act = c.act;
+    }
 
     const bool behindAll = !part.back.empty() || !part.backRow.empty();
     const double line = !part.counter.empty() ? y1 - part.counterOut : y1 - (behindAll && (nx > 1 || closedBack < 0) ? kRoomShelf : 0.0);  // where the customers' half ends
@@ -505,12 +524,12 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
     std::sort(bays.begin(), bays.end(), [](const RoomBay& a, const RoomBay& b) { return a.away != b.away ? a.away < b.away : a.x != b.x ? a.x < b.x : a.y < b.y; });
     std::vector<RoomHouse> houses;
     for (const Block& b : out.blocks) {
-        houses.push_back({b.id, Frame(b.x, b.y, b.yaw), b.w, b.d, kArcadeDeep + 3.4});
+        houses.push_back({b.id, Frame(b.x, b.y, b.yaw), b.w, b.d, kArcadeDeep + 3.4, b.rule});
     }
     for (const Lot& l : out.lots) {
         if (l.kind != LotKind::Far && l.kind != LotKind::Estate) {  // a row's houses are among the blocks
             const Vec2 mid = Frame(l.x, l.y, l.yaw).at(l.w * 0.5, l.d * 0.5);
-            houses.push_back({l.id, Frame(mid.x, mid.y, l.yaw), static_cast<double>(l.w), static_cast<double>(l.d), kRoomSide});
+            houses.push_back({l.id, Frame(mid.x, mid.y, l.yaw), static_cast<double>(l.w), static_cast<double>(l.d), kRoomSide, l.building});
         }
     }
     const auto houseOf = [&](const Vec2& p) -> const RoomHouse* {
@@ -548,7 +567,8 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
     // ---- One room after the other, the most important first ------------------------------------------------------------------------
     std::set<std::pair<std::string, std::size_t>> opened;
     // Its door, and whether it stands clear of the rooms there are.
-    const auto clear = [&](const Room& room) {
+    const auto clear = [&](const Room& room, const RoomTrade& trade) {
+        const double apart = trade.apart > 0.0 ? trade.apart : rules.roomApart;
         const Box box = roomBox(room, kRoomWall);
         const Vec2 way = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front);
         const Vec2 step = Frame(room.x, room.y, room.yaw).at(room.doorX, -room.front - 2.5);
@@ -557,7 +577,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
         }
         return std::none_of(out.rooms.begin(), out.rooms.end(), [&](const Room& r) {
             const Vec2 other = Frame(r.x, r.y, r.yaw).at(r.doorX, -r.front);
-            return std::hypot(other.x - way.x, other.y - way.y) < rules.roomApart || roomBox(r, kRoomWall).overlaps(box, 0.1);
+            return std::hypot(other.x - way.x, other.y - way.y) < apart || roomBox(r, kRoomWall).overlaps(box, 0.1);
         });
     };
     const auto fit = [&](const RoomTrade& trade, std::size_t first, Room& room, std::vector<std::size_t>& taken) {
@@ -585,10 +605,10 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
             room.bare = true;
             Vec2 a;
             Vec2 b;
-            return own.wide >= trade.wide && own.deep >= trade.deep && clear(room) && (own.gang.empty() || roomGang(room, own, out, a, b));
+            return own.wide >= trade.wide && own.deep >= trade.deep && clear(room, trade) && (own.gang.empty() || roomGang(room, own, out, a, b));
         }
         const RoomHouse* const house = houseOf(f.at(0.0, from.front->back + 1.0));
-        if (house == nullptr || !toStreet(from)) {
+        if (house == nullptr || (trade.lot.empty() ? !toStreet(from) : house->type != trade.lot)) {  // a palace's forecourt is as good as a street
             return false;
         }
         const double turn = roomTurn(from.yaw - house->f.yaw);
@@ -652,7 +672,7 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
             const int behind = std::clamp(static_cast<int>(std::lround(trade.behindDeep * ny / room.d)), 1, ny);
             room.split = behind < ny ? room.d * (ny - behind) / ny : 0.0;
         }
-        return clear(room) && roomCoresFit(room, out);
+        return clear(room, trade) && roomCoresFit(room, out);
     };
     std::vector<std::size_t> anyhow(bays.size());  // in no order, for what is spread over the district
     for (std::size_t i = 0; i < anyhow.size(); ++i) {
@@ -667,10 +687,12 @@ void openRooms(const std::vector<Commons>& squares, const Rules& rules, Output& 
         rounds = std::max(rounds, q.count);
     }
     std::vector<std::pair<Room, const RoomTrade*>> made;
-    for (int round = 0; round < rounds; ++round) {
+    for (int turn = 0; turn < 2 * rounds; ++turn) {
+        const int round = turn % rounds;
+        const bool late = turn >= rounds;
         for (const RoomAsk& q : rules.roomAsks) {
             const auto trade = rules.roomTrades.find(q.trade);
-            if (round >= q.count || trade == rules.roomTrades.end()) {
+            if (round >= q.count || trade == rules.roomTrades.end() || trade->second.late != late) {
                 continue;
             }
             for (std::size_t k = 0; k < bays.size(); ++k) {

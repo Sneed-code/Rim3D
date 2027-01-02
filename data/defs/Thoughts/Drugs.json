@@ -12,5 +12,7 @@
   {"defName": "GoJuiceWithdrawalMood", "label": "go-juice withdrawal", "source": "RimWorld wiki", "situation": {"condition": "drug:GoJuiceWithdrawal"}, "stages": [{"label": "go-juice withdrawal", "moodOffset": -22}]},
   {"defName": "WakeUpWithdrawalMood", "label": "wake-up withdrawal", "source": "RimWorld wiki", "situation": {"condition": "drug:WakeUpWithdrawal"}, "stages": [{"label": "wake-up withdrawal", "moodOffset": -22}]},
   {"defName": "AmbrosiaMood", "label": "ambrosia high", "source": "RimWorld wiki", "situation": {"condition": "drug:AmbrosiaHigh"}, "stages": [{"label": "ambrosia", "moodOffset": 5}]},
-  {"defName": "AmbrosiaWithdrawalMood", "label": "ambrosia withdrawal", "source": "RimWorld wiki", "situation": {"condition": "drug:AmbrosiaWithdrawal"}, "stages": [{"label": "ambrosia withdrawal", "moodOffset": -10}]}
+  {"defName": "AmbrosiaWithdrawalMood", "label": "ambrosia withdrawal", "source": "RimWorld wiki", "situation": {"condition": "drug:AmbrosiaWithdrawal"}, "stages": [{"label": "ambrosia withdrawal", "moodOffset": -10}]},
+  {"defName": "SharedSmoke", "label": "shared a smoke", "source": "ours", "moodOffset": 3, "durationDays": 1, "trigger": "SharedSmoke", "stackLimit": 1, "ours": ["everything: a smoke in good company, on top of what the smoke itself does (docs/design/smoking.md)"]},
+  {"defName": "SharedDrink", "label": "had a drink together", "source": "ours", "moodOffset": 2, "durationDays": 1, "trigger": "SharedDrink", "stackLimit": 1, "ours": ["everything"]}
 ]

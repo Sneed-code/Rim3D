@@ -647,7 +647,7 @@ void dressUnderRailway(const Input& in, const Rules& rules, const Packer& packer
                         continue;
                     }
                     taken.push_back({p, t.room});
-                    dressPut(e, t, s, side * t.at, 0.03, side > 0.0 ? 180.0 : 0.0, rng);
+                    dressPut(e, t, s, side * t.at, 0.03, side > 0.0 ? 180.0 : 0.0, rng, rules);
                 }
                 walked += d.length;
             }

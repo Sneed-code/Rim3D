@@ -3,6 +3,8 @@
 // goes where it is sent and shoots from there. Without a gun it gets off and fights on foot (no melee from the saddle).
 #include "ColonySim/Fighters.h"
 
+#include "RideFit.h"
+
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defense.h"
@@ -15,6 +17,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 namespace colony {
 
@@ -22,6 +26,7 @@ namespace {
 
 constexpr int kRideFightSeenSteps = 45;    // seen this lately: it rides round it; longer ago, it goes and looks
 constexpr int kRideFightRepathSteps = 90;  // a target on the move: the way to it is asked for again no sooner than this
+constexpr int kRideFitEvery = 15;          // steps between two looks for a way that a machine fits through
 constexpr float kRideFightEdgeM = 3.0f;    // rings keep this far off the map's edge
 
 float rideFightDist(float ax, float ay, float bx, float by) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
@@ -85,6 +90,12 @@ bool FighterSystem::rideStep(Entity pawn, Fighter& f) {
         bool ends = false;
         if (riding_->openWay(pawn, mover, 2.0f, ends) < 1.2f && !ends) {
             const bool drafted = f.drafted;
+            if (const Rider& r = reg.get<Rider>(pawn); r.craft != 0 && r.stay && !drafted) {
+                stop(pawn, f);  // the machine is the weapon: it stands and shoots, and looks for another way
+                f.hasSpot = false;
+                rideShoot(pawn, f);
+                return true;
+            }
             getOff();
             return drafted;  // a drafted one finishes its order at its next plan
         }
@@ -220,6 +231,12 @@ void FighterSystem::rideRoute(Entity pawn, Fighter& f) {
         }
         mover.walkTo(pos.x, pos.y, std::move(route));
         f.walk = 2;
+        // Somebody who stays at the wheel takes the way the machine fits through.
+        if (const Rider& r = reg.get<Rider>(pawn); r.craft != 0 && r.stay) {
+            if (std::vector<CellPos> fitting = rideFitting(*riding_, map_, r, pos.x, pos.y, f.spot); !fitting.empty()) {
+                mover.walkTo(pos.x, pos.y, std::move(fitting));
+            }
+        }
     }
     if (f.walk == 2 && (mover.gaveUp || mover.arrived())) {
         if (mover.gaveUp) {
@@ -255,6 +272,9 @@ bool FighterSystem::rideTo(Entity pawn, Fighter& f, CellPos goal, float near) {
         }
     }
     const Rider& r = reg.get<Rider>(pawn);
+    if (!under && r.craft != 0 && r.stay && (now() + static_cast<int64_t>(entt::to_integral(pawn))) % kRideFitEvery != 0) {
+        return true;  // it stands before something it can't pass: it doesn't look for a way every step
+    }
     if (pos.level == 0 && riding_->straightClear(r, pos.x, pos.y, gx, gy)) {
         if (f.walk == 1) {
             pathfinder_.cancel(f.path);

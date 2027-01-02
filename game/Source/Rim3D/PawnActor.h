@@ -435,6 +435,8 @@ public:
 	bool GetDrawnHeadCentre(FVector& Out) const;
 	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
 	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** Between the lips as the head is drawn now (world, cm), and the way the face looks. False until the body is measured. */
+	bool GetLips(FVector& Out, FVector& OutAhead) const;
 	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
 	TArray<TPair<FName, float>> GetShapeSliders() const;
 	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
@@ -508,7 +510,7 @@ public:
 	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
 	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
+	float GetKissBend() const { return KissBend - RailBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -1016,6 +1018,7 @@ private:
 	float BlockHoldLeft = 0.0f;
 	float StanceHeight = 1.0f;
 	float KissBend = 0.0f;
+	float RailBend = 0.0f;  // degrees the trunk comes up to lean on a rail of this height
 	bool bKissingNow = false;
 	float DodgeAge = kDodgeSeconds;
 	float DodgeSide = 1.0f;
@@ -1118,6 +1121,7 @@ private:
 	// laid on the MakeHuman body's Face_ morphs over the face it had before (kept in FaceBase while either shows).
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
+	void UpdateRailLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
 	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
@@ -1128,6 +1132,10 @@ private:
 	void PutClipArms(colony::pairfit::Body& Mine) const;
 	/** An execution's last few centimetres: the killer's hands on this very body (docs/design/executions.md). True while it has them. */
 	bool UpdateExecutionHands(const colony::ThingView& Now, UMakeHumanAnimInstance& Anim);
+	/** What it smokes, drinks or takes meets its own lips, nose or arm, whatever the body (docs/design/smoking.md). */
+	void UpdateHandToFace(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	bool bHandToFace = false;
+	float LipsRound = 0.0f;  // how far its lips are closed round what it smokes or drinks
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
@@ -1175,13 +1183,23 @@ private:
 	bool bMetaHumanRig = false;       // SetMetaHumanRig
 	void ResetFaceShapes();           // the face's morphs back to 0 after a switch of face shapes
 	bool bLiveFaceTalk = false;
+	float LiveFaceAmount = 1.0f;
+	FName SceneGesture;
 	float LipSyncShare = 0.0f;
 	float LipSyncJaw = 0.0f;
 	float LipSyncClose = 0.0f;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
 	 *  instead of the sim's (none: the sim's), talking or not. */
-	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
+	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false, float Amount = 1.0f)
+	{
+		bLiveFaceEnabled = bEnabled;
+		LiveFaceEmotion = Emotion;
+		bLiveFaceTalk = bTalk;
+		LiveFaceAmount = Amount;
+	}
+	/** A scene has it make this gesture of the Social clips (docs/design/scenes.md "Talks"), over and over until NAME_None. */
+	void SetSceneGesture(FName Gesture) { SceneGesture = Gesture; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
 	/** A smoke test moves its eyes and lids by hand (null: its own again). */
 	void SetEyesForTest(const colony::BodyLifePose* Pose)
@@ -1198,6 +1216,9 @@ public:
 	void ShowFacePreview(const TArray<TPair<FName, float>>& Units) { FacePreview.ShowUnits(Units); }
 	/** Whether its body carries ARKit's 52 face shapes (Face_AK_<curve>, docs/design/faces-mocap.md "The face shapes"). */
 	bool HasArkitFace() const { return FPawnFaceMocapLibrary::HasDirectShapes(MakeHumanMesh.Get() ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr); }
+	/** What its face can't show of the feelings in PawnFeelCurves (docs/design/looks-between-people.md, "Every race"): a line for each face
+	 *  shape its body lacks, and for each feeling an animal's own head hardly has. Empty: it shows them all. */
+	TArray<FString> MissingFeelings() const;
 	void ShowFacePreviewCaptured(FName Emotion) { FacePreview.ShowCaptured(Emotion); }
 	/** The character screen's "MetaHuman expressions" tick box: MetaHuman's own emotion loops instead of the capture's
 	 *  while not talking (assets/face_mocap/mh_clips.json). */

@@ -125,6 +125,7 @@ REFERENCES = [
     ("NewcomerTales", "voice", "SoundCues"),
     ("Rules", "hosts[]", "Factions"),
     ("Rules", "races[].lineage", "Lineages"),
+    ("Rules", "races.weights{}", "Lineages"),
     ("Rules", "races[].kinds[]", "PawnKinds"),
     ("Rules", "races[].strong[]", "PawnKinds"),
     ("Quests", "rewards[].thing", "Things"),
@@ -164,6 +165,7 @@ REFERENCES = [
     ("Quests", "sites[].uses[].thing", "Things"),
     ("Things", "use.scene", "Scenes"),
     ("Scenes", "shots[].lines[].voice", "SoundCues"),
+    ("Scenes", "talk.lines[].voice", "SoundCues"),
     ("Scenes", "sounds[].cue", "SoundCues"),
     ("Scenes", "shots[].cues[].sound", "SoundCues"),
     ("Rules", "unlockedBy", "Quests"),
@@ -445,6 +447,32 @@ def check_research_unlocks(defs_by_kind):
     for kind, name, project in sorted(listed):
         if project in projects and project not in gate_of(defs_by_kind.get(kind, {}), name):
             problems.append(f"{projects[project][0]}: Research '{project}' unlocks {kind} '{name}' but its researchPrerequisite does not name it")
+    return problems
+
+
+def check_city_races(defs_by_kind):
+    """The city's people (CityRules `races`, docs/design/city-districts.md "Who lives here"): districts and races there are."""
+    problems = []
+    lineages = defs_by_kind.get("Lineages", {})
+    for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
+        races = entry.get("races")
+        if not isinstance(races, dict):
+            continue
+        scenes = {entry.get("scene"), *entry.get("districts", {})}
+        for field in ("humanByDistrict", "moreByDistrict"):
+            for scene in sorted(set(races.get(field, {})) - scenes):
+                problems.append(f"{file}: Rules '{name}' races.{field} names unknown district '{scene}'")
+        for scene, more in races.get("moreByDistrict", {}).items():
+            for race in sorted(set(more) - set(lineages)):
+                problems.append(f"{file}: Rules '{name}' races.moreByDistrict.{scene} names unknown Lineages def '{race}'")
+    city = Path(__file__).resolve().parents[1] / "data" / "city"  # whose stalls stand there, and that they are pieces of the city
+    if lineages and (city / "districts.json").exists():
+        pieces = json.loads((city / "district_pieces.json").read_text(encoding="utf-8"))["pieces"]
+        for piece, row in json.loads((city / "districts.json").read_text(encoding="utf-8")).get("keepers", {}).items():
+            if row.get("race") not in lineages:
+                problems.append(f"data/city/districts.json: keepers.{piece} is of unknown Lineages def '{row.get('race')}'")
+            if piece not in pieces:
+                problems.append(f"data/city/districts.json: keepers.{piece} is no piece of district_pieces.json")
     return problems
 
 
@@ -843,6 +871,81 @@ def inherited(kind_defs, name, field):
     return None
 
 
+TALK_SHOTS = {"over", "close", "medium", "two", "wide", "listener"}
+TALK_WHEN = {"last", "turn", "again", "peak", "question", "toyou"}
+TALK_TECHNIQUE = {"name", "look", "use", "listener", "moods", "answers", "when", "voice", "shot", "tight", "push", "rise", "roll", "shake", "lead", "lens",
+                  "lensMost", "fstop", "stretch", "seconds", "early", "hold", "gap", "most"}
+
+
+def check_talks(defs_by_kind):
+    """A talk (docs/design/scenes.md "Talks") names speakers, people, moods and shots that exist, and the player's character never speaks.
+
+    The same as talkProblems() in TalkScene.cpp, so that whoever writes a talk hears of it without building the game."""
+    problems = []
+    rules_path, rules = defs_by_kind.get("Rules", {}).get("TalkScenes", (None, {}))
+    moods = set(rules.get("moods", {}))
+    techniques = rules.get("techniques", [])
+    for technique in techniques:  # a word nobody knows would only mean that it is never used
+        wrong = set(technique) - TALK_TECHNIQUE
+        wrong |= (set(technique.get("moods", [])) | set(technique.get("answers", []))) - moods
+        wrong |= set(technique.get("when", [])) - TALK_WHEN
+        wrong |= {technique.get("shot", "over")} - (TALK_SHOTS - {"listener"})
+        if not technique.get("name") or technique["name"] in TALK_SHOTS:
+            wrong.add("its name")
+        if wrong:
+            problems.append(f"{rules_path}: camera technique '{technique.get('name')}' has what there isn't: {', '.join(sorted(wrong))}")
+    for path, scene in defs_by_kind.get("Scenes", {}).values():
+        talk = scene.get("talk")
+        if talk is None:
+            continue
+        people = talk.get("people", [])
+        shots = TALK_SHOTS | {t.get("name") for t in techniques} | {shot.get("name") for shot in scene.get("shots", [])}
+
+        def tell(what, path=path, name=scene.get("defName")):
+            problems.append(f"{path}: Scenes '{name}' {what}")
+
+        if not people:
+            tell("has a talk with no people")
+        if not talk.get("lines"):
+            tell("has a talk with no lines")
+        for person in people:
+            if person not in scene.get("speakers", {}):
+                tell(f"has '{person}' in talk.people, who is not in speakers")
+        for line in talk.get("lines", []):
+            text = line.get("text", "")
+            said = f'"{text[:24]}"'
+            if line.get("who") not in scene.get("speakers", {}):
+                tell(f"{said} is said by '{line.get('who')}', who is not in speakers")
+            if people and line.get("who") == people[0]:
+                tell(f"{said} is said by the player's character, who never speaks")
+            if "to" in line and line["to"] not in people:
+                tell(f"{said} is said to '{line['to']}', who is not in talk.people")
+            for key in ("mood", "answer"):
+                if key in line and line[key] not in moods:
+                    tell(f"{said}: {key} '{line[key]}' is not one of Rules/TalkScenes moods")
+            if "shot" in line and line["shot"] not in shots:
+                tell(f"{said}: shot '{line['shot']}' is not one of {', '.join(sorted(TALK_SHOTS))}, a camera technique or the scene's own")
+            if line.get("seconds", 0) > 0 and len(text) > line["seconds"] * 19:
+                tell(f"{said} is too long to read in {line['seconds']} s")
+    return problems
+
+
+def check_drafts(defs_by_kind):
+    """A chapter whose words are still drafts (`draft` on a log, "DRAFT:" in a line) stays `held`: nobody ever plays it."""
+    logs = {d["defName"] for _, d in defs_by_kind.get("StoryLogs", {}).values() if d.get("draft")}
+    persona = {}
+    for _, d in defs_by_kind.get("Personas", {}).values():
+        for q in d.get("guide", []):
+            persona.setdefault(q.get("quest"), []).extend(q.get("steps", []))
+    problems = []
+    for _, quest in defs_by_kind.get("Quests", {}).values():
+        used = {log for step in quest.get("steps", []) if isinstance(step, dict) for log in step.get("logs", [])} & logs
+        said = [t for t in persona.get(quest["defName"], []) + [str(quest.get("text", "")), str(quest.get("doneText", ""))] if "DRAFT:" in t]
+        if (used or said) and not quest.get("held"):
+            problems.append(f"Quests '{quest['defName']}' is not held, but {len(used)} of its logs and {len(said)} of its lines are still drafts")
+    return problems
+
+
 def check_build_menu(defs_by_kind, blueprints):
     """Pieces of pre-made buildings are only in Blueprints, never in the Build menu (docs/design/build-menu.md).
 
@@ -969,14 +1072,17 @@ def main() -> int:
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))
         problems.extend(check_first_person(defs_by_kind))
+        problems.extend(check_city_races(defs_by_kind))
         problems.extend(check_garment_cuts(defs_by_kind))
 
     if CHECK_REFERENCES and "Solids" in defs_by_kind:
         problems.extend(check_solid_shapes(defs_by_kind))
 
     if CHECK_REFERENCES and "Rules" in defs_by_kind:
+        problems.extend(check_drafts(defs_by_kind))
         problems.extend(check_build_menu(defs_by_kind, ROOT.parent / "blueprints"))
         problems.extend(check_ability_menu(defs_by_kind))
+        problems.extend(check_talks(defs_by_kind))
 
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)
@@ -986,7 +1092,7 @@ def main() -> int:
         problems.extend(reload_problems)
         used = used | reload_cues
         for _, scene in defs_by_kind.get("Scenes", {}).values():  # filmed scenes (docs/design/scenes.md)
-            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice"):
+            for path in ("sounds[].cue", "shots[].cues[].sound", "shots[].lines[].voice", "talk.lines[].voice"):
                 used = used | set(walk(scene, path.split(".")))
         for _, rule in defs_by_kind.get("Rules", {}).values():  # executions: each moment's sounds (docs/design/executions.md)
             for moment, cues in (rule.get("sounds") if isinstance(rule.get("sounds"), dict) else {}).items():

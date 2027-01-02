@@ -356,6 +356,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildAircraftPhases();
 	}
+	else if (TestName == TEXT("party"))
+	{
+		BuildPartyPhases();
+	}
 	else if (TestName == TEXT("binders"))
 	{
 		BuildBindersPhases();
@@ -448,6 +452,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildRailwayPhases();
 	}
+	else if (TestName == TEXT("gaze"))
+	{
+		BuildGazePhases();
+	}
 	else if (TestName == TEXT("belts"))
 	{
 		BuildBeltsPhases();
@@ -463,6 +471,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("oil"))
 	{
 		BuildOilPhases();
+	}
+	else if (TestName == TEXT("smoking"))
+	{
+		BuildSmokingPhases();
 	}
 	else if (TestName == TEXT("pool"))
 	{
@@ -1775,7 +1787,7 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		bScreenshotTaken = true;
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / (Phase.Name + TEXT(".png"));
 		// The sim tests show the on-screen sim timings and the overseer its ImGui panels, which count as UI.
-		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("boats") || TestName == TEXT("feasts") || TestName == TEXT("scenes") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
+		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("binders") || TestName == TEXT("party") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("screens") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("boats") || TestName == TEXT("feasts") || TestName == TEXT("scenes") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
 	}
 	if (PhaseTime >= Phase.WarmupSeconds + Phase.MeasureSeconds)
 	{

@@ -25,7 +25,7 @@ infestation rates: all from the wiki's Difficulty page. `RaidRules.threatScale` 
 
 ## Incidents (`Incidents/`)
 
-30 defs with `category` (ThreatBig, ThreatSmall, Misc, FactionArrival, OrbitalVisitor, Disease), `letter`
+30 defs with `category` (ThreatBig, ThreatSmall, Misc, FactionArrival, OrbitalVisitor, Disease, and ours: Monster), `letter`
 kind, `baseChance`, `earliestDay`, `cooldownDays` and, for threats, `points.factor`: raid, manhunter pack,
 chitinid infestation, remnant cluster, mad animal, six diseases, blight, short circuit, solar flare,
 toxic fallout, cold snap, heat wave, eclipse, aurora, wanderer, cargo pod, crashed pod, herd migration,

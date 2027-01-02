@@ -116,7 +116,7 @@ namespace
 		"float3 eye = low1 + (Eye / 100.0 + 0.5) * size;\n"
 		"float3 way = low1 + (Out / 100.0 + 0.5) * size - eye;\n"
 		"float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
-		"return LiveMiasma(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, High, GroundLow, GroundSpan, Throat, Seed, Grain, Age, Steps, normalize(Sun), SunLight, SkyLight) * Fade;\n");
+		"return LiveMiasma(LookCells, LookCellsSampler, MoreCells, MoreCellsSampler, eye, way / far1, stop, Low, Wide, High, GroundLow, GroundSpan, Throat, Seed, Grain, Age, Steps, normalize(Sun), SunLight, SkyLight, Glow) * Fade;\n");
 
 	// Where a shadowbolt breaks (LiveGloom).
 	const TCHAR* const SpellArtGloomCode = TEXT(
@@ -732,6 +732,7 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("High"), 2.156f);
 		SpellArtScalar(Material, Custom, TEXT("GroundLow"), 0.0f);
 		SpellArtScalar(Material, Custom, TEXT("GroundSpan"), 0.05f);
+		SpellArtVector(Material, Custom, TEXT("Glow"), FLinearColor(0.40f, 0.21f, 0.95f));
 		SpellArtScalar(Material, Custom, TEXT("Throat"), 2.0f);
 		SpellArtScalar(Material, Custom, TEXT("Seed"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Grain"), 0.050f);

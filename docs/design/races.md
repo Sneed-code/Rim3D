@@ -90,6 +90,9 @@ Files are changed together: `tools/tests/test_races.py` compares the tools' numb
 **Which pawn is which:** `"visual": {"race": "Orc"}` on the lineage. Cats: the gene's `visual.catParts`. A look can also say it itself
 (`race=2`, `cat=1` in the look text); the player picks it under Race on the character screen, and every slider still works on top.
 
+**Feelings on the face** come with the shared body, for every race now and later ([looks-between-people.md](looks-between-people.md), "Every race"). A race with a body of its own
+needs the same `Face_AK_` shapes; `test_feelings_faces.py` and smoke `gaze` say when one lacks them.
+
 **Different people:** faces, brows, lips and makeup go by the rules for people ([photoreal-people.md](photoreal-people.md) "The other races").
 
 **Old or new:** the tick box "New race looks" (Settings, Graphics; also under Race on the character screen and in the creator), console

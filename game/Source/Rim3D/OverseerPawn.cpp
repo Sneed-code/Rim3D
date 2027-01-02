@@ -14,6 +14,7 @@
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
+#include "PartyPanelSubsystem.h"
 #include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -586,6 +587,10 @@ void AOverseerPawn::OnClearPressed()
 	if (Hud && (Hud->IsGameMenuBusy() || Hud->IsMainMenuOpen()))
 	{
 		return;
+	}
+	if (const UPartyPanelSubsystem* Party = GetWorld()->GetSubsystem<UPartyPanelSubsystem>(); Party && Party->TakesEscape())
+	{
+		return;  // the party window closes itself
 	}
 	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && (Orders->EscJustHandled() || Orders->CloseDraftMenu() || Orders->EscapeMenus()))
 	{

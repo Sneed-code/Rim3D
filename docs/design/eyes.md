@@ -21,7 +21,7 @@ sneed, 2026-12-23: "do pupils / eyes move when they look at stuff? do regular pa
 - Both eyes turn in a little for something close.
 
 Numbers `data/defs/Rules/BodyLife.json` (`eyes`); rules `colony::BodyLife::moveEyes`, tests `LivelyTests.cpp`. It is cosmetic. What they look
-at is the head's choice ([body-life.md](body-life.md)).
+at is the head's choice ([body-life.md](body-life.md); at each other: [looks-between-people.md](looks-between-people.md)).
 
 ## How it is drawn
 

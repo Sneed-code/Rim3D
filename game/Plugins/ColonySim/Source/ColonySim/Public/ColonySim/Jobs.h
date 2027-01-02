@@ -28,6 +28,7 @@ namespace colony {
 
 struct Position;
 
+struct Dir8Step;
 class GlideSystem;
 struct Footprint;
 class GlideWay;
@@ -255,6 +256,7 @@ class DrugSystem;
 class Farming;
 class RepairSystem;
 class FieldCare;
+class PlayerParty;
 class BaseWear;
 class Filth;
 class Fire;
@@ -407,6 +409,20 @@ public:
     // A player order: go and take this drug (an Ingest job; docs/design/drugs.md). Refused for a pawn the player controls.
     bool orderTakeDrug(Entity pawn, Entity thing, std::string& error);
     void setDrugs(DrugSystem* drugs) { drugs_ = drugs; }
+    // Smoking and drinking together (docs/design/smoking.md). How the drug in this job's hand is taken (Things `drug.use`),
+    // while it is taken; empty for food and every other job.
+    const std::string& drugUse(const Job& job) const;
+    // The wall right behind somebody who stands on this cell, as the step to it; 0, 0 for none.
+    Dir8Step wallBehind(CellPos cell) const;
+    // The rail or fence right before it to lean on, the same way, and how high it is (the def's `building.leanM`).
+    Dir8Step railBefore(CellPos cell, float& height) const;
+    // Who smokes on the next cell, on their feet and with this one; none when there is nobody (each has one mate at most).
+    Entity smokesWith(Entity pawn) const;
+    // Game seconds since it began to take what it took, 0 before it has.
+    int64_t takingFor(Entity pawn) const;
+    void setRaining(std::function<bool()> raining) { raining_ = std::move(raining); }
+    // Called when a pawn has finished a smoke or a drink with others close by who have one too.
+    void setShared(std::function<void(Entity, Entity, const std::string&)> shared) { shared_ = std::move(shared); }
     // Hands-on work (HandsOnCommand, docs/design/handson.md). What the controlled pawn would do with
     // its hands on this blueprint, frame or item (`thing`), else on the rock or plant in `cell`.
     HandsOnPlan planHandsOn(Entity pawn, Entity thing, CellPos cell) const;
@@ -592,6 +608,7 @@ public:
     // Medics and firefighters on duty while the alarm is on (FieldCareJobs.cpp, docs/design/field-care.md). Without it
     // they work as usual.
     void setFieldCare(FieldCare* fieldCare) { fieldCare_ = fieldCare; }
+    void setParty(PlayerParty* party) { party_ = party; }
 
     // Call before a thing is destroyed: ends the jobs that carry it or are done by it.
     void forget(Entity thing);
@@ -993,6 +1010,12 @@ private:
     // A Medic or Firefighter on duty (FieldCareJobs.cpp) instead of the think list: its duty's work on safe targets,
     // else StandBy at its place behind the line; a job it had that isn't its duty ends.
     void dutyStep(Entity pawn, int dutyWork);
+    // One of the party that goes along with the player (FollowJobs.cpp) instead of the think list.
+    void partyStep(Entity pawn);
+    bool thinkPartyWork(Entity pawn, Job& out);
+    bool thinkWorkNear(Entity pawn, Job& out, int workType, bool whatever);
+    bool canDoWork(Entity pawn, int workType) const;
+    StepResult followWork(Entity pawn, Job& job);
     // Every few seconds a pawn on a job it may drop (idling, hauling, cleaning, mining...) looks for emergency work:
     // a patient to tend, a downed colonist to carry to a bed.
     void interruptForEmergency(Entity pawn);
@@ -1320,6 +1343,8 @@ private:
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
     std::function<bool(CellPos)> gale_;
+    std::function<bool()> raining_;
+    std::function<void(Entity, Entity, const std::string&)> shared_;
     std::function<bool(CellPos, bool)> galeShelter_;
     std::function<bool(const Position&)> dangerNear_;
     std::function<bool(Entity)> cutOff_;
@@ -1417,10 +1442,32 @@ private:
     std::vector<float> nutrition_;
     std::vector<uint16_t> maxIngest_;
     std::vector<float> ingestSeconds_;
+    std::vector<std::string> drugUse_;  // per def id: `drug.use`
+    struct LeisureRules {  // DrugRules (docs/design/smoking.md)
+        int spotRadius = 12;
+        float farAway = 1.0f;
+        float company = 9.0f;
+        float companyM = 2.9f;
+        float chair = 6.0f;
+        float drinkChair = 9.0f;
+        float wall = 3.0f;
+        float rail = 4.0f;
+        float openAir = 5.0f;
+        float rain = 12.0f;
+        float coldC = -5.0f;
+        float cold = 9.0f;
+        float whereOthersSleep = 12.0f;
+        float whim = 2.5f;
+    } leisure_;
+    void loadLeisure();
+    void sharedLeisure(Entity pawn, const std::string& use);
+    // Where it has its smoke, drink or cup of tea: out.cell, and out.chair if on a seat. False: right where it lies.
+    bool leisureSpot(Entity pawn, CellPos item, const std::string& use, Job& out) const;
     std::vector<uint8_t> isBed_;
     std::vector<uint8_t> isMedical_;  // per def id: a bed with `building.medical`
     std::vector<uint8_t> isTable_;
     std::vector<uint8_t> isChair_;
+    std::vector<float> leanM_;  // per def id: 0, or how high it is to lean on
     std::vector<uint8_t> isHopper_;   // per def id: `building.hopper`
     std::vector<uint8_t> pasteRaw_;   // per def id: raw food a dispenser takes (not hay, not human flesh)
     std::vector<float> pasteCost_;    // per def id: a dispenser's `building.nutritionPerMeal`, else 0
@@ -1489,6 +1536,13 @@ private:
     std::function<void(Entity, const WirePose&)> offPole_;
     SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
+    PlayerParty* party_ = nullptr;  // FollowJobs.cpp
+    struct NearOnly {  // only work within `r` metres of (x, y); 0: anywhere
+        float x = 0.0f;
+        float y = 0.0f;
+        float r = 0.0f;
+    };
+    NearOnly nearOnly_;
     SpoilageSystem* spoilage_ = nullptr;
     DrugSystem* drugs_ = nullptr;
     CraftingSystem* crafting_ = nullptr;

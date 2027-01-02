@@ -24,7 +24,7 @@ sneed 2026-12-23: **a hostile event about every two days, a friendly one daily, 
 `Rules/NarratorRules.json`. (Until then the narrators followed RimWorld's mean times and threat cycles.)
 
 Two clocks run, one for hostile events (raids, packs, mad animals, diseases, incidents with a negative letter) and one for friendly ones (the
-rest: traders, visitors, wanderers, quest offers, nature). The narrator looks at them every 24 game minutes. When one runs out, one event of that
+rest: traders, visitors, wanderers, nature). The narrator looks at them every 24 game minutes. When one runs out, one event of that
 side comes and a new wait is drawn: `hostileDays` 2 or `friendlyDays` 1, times the narrator's own `pace` (Orrin steady, +-25%; Maren
 hostile ones half as rare again, +-40%; Jinx no rhythm, +-90%). If nothing of that side can happen, it looks again 6 hours later.
 
@@ -32,13 +32,36 @@ hostile ones half as rare again, +-40%; Jinx no rhythm, +-90%). If nothing of th
 and Maren: what their `threatCycle` comes to), diseases by the **biome's** `diseaseMtbDays` and the difficulty's `diseaseFrequency`, and
 which disease by the biome's `diseases`. No big threat before `firstThreatDay` (Orrin 11, Maren 13); the first raid has its own days (difficulty.md).
 
+**Monsters have a pot of their own** (sneed 2027-01-01): category `Monster`, every Incidents def with a `haunt` or `rift`. While they shared the big threats'
+pot, 40 of them left only 2 raids in the first 60 days where there had been 7. Now:
+
+- Their rate is `mtbDays.Monster` of the narrator (Orrin and Jinx 18, Maren 27), from `firstThreatDay` on.
+- It comes off bad luck (weather, sickness, mad animals), never off big threats, so raids come as often as if there were no monsters.
+- One that couldn't come now (too few points, not its hours, no water: `ready`) is not in the draw at all.
+- The hostile clock is the same, so there is no more trouble altogether.
+
+Jinx's roll never takes a monster below its `minPoints` once the colony has reached them. A new monster only adds variety, not more attacks.
+
+### Quest offers have a clock of their own
+
+`QuestOffer` is never drawn with the other events: a third clock (`pace.offerDays` 1.5, varied like the others, `offerLeft`) brings one every day and a
+half, 40 in 60 days, and takes nothing from traders, visitors and luck. It runs while the main character is away or on a quest, since an offer is only
+word from outside, and waits while the colony is attacked. With 6 offers waiting it looks again 6 hours later. Sliders: `offers.chance` (how often),
+`offers.gapDays`, `offers.firstDay`, `offers.maxWaiting`.
+
 ### One thing at a time
 
 Both clocks stand still while (`Sim::eventsHeld`):
 
-- enemies are on the colony's map;
+- a raid is on the colony's map (`homeAttacked`);
+- anything else is after the colony (`homeFought`): a monster, a mad pack or a mad animal, roused insects, Remnant machines walking in or a woken
+  cluster that attacks. Not: a cluster asleep or at its post, calm insects in their mound, what lies in wait, whoever is on the way out;
 - the main character is away: on another map, in a caravan or flying;
 - a quest is under way at its place, or a quest's own raid is due within 6 hours.
+
+**A fight that is no raid holds events for 36 hours at most** (`fightHoldHours`), so something stuck behind a wall, or a mound beside a corridor,
+can't stop them for good. 4 hours without one (`fightLullHours`) and the next counts from its own start. Raids have no such limit: they end by
+themselves. A quest may still be started by hand during such a fight, not during a raid.
 
 An event counts as under way for at least 4 hours (friendly: 1): the clocks run on, but nothing else starts.
 

@@ -10,11 +10,13 @@
 #include "Materials/MaterialInterface.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Exhale.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkMotions.h"
 #include "ColonySim/WorkTools.h"
 
 #include "BlastFxSubsystem.h"
+#include "FaceHold.h"
 #include "FrameCost.h"
 #include "HoldDraw.h"
 #include "PawnActor.h"
@@ -375,7 +377,7 @@ UAnimSequence* UWorkToolSubsystem::LoadClip(const FString& Path)
 	return Clip;
 }
 
-UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& TipCm)
+UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& TipCm, const char* Look)
 {
 	TipCm = 0.0f;
 	const USimSubsystem* Bridge = BridgeSource.Get();
@@ -391,7 +393,7 @@ UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& 
 	{
 		return ToolkitMesh(static_cast<uint8>(colony::toolkitToolFromName(Kit)));
 	}
-	const FString Key = FString(TEXT("motion:")) + UTF8_TO_TCHAR(Name.c_str());
+	const FString Key = FString(TEXT("motion:")) + UTF8_TO_TCHAR((Name + "." + Look).c_str());
 	if (const TObjectPtr<UStaticMesh>* Found = Meshes.Find(Key))
 	{
 		return *Found;
@@ -401,7 +403,7 @@ UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& 
 		return nullptr;
 	}
 	MeshesTried.Add(Key);
-	const std::string Path = Tools->text((At + ".visual.mesh").c_str());
+	const std::string Path = Tools->text((At + "." + Look + ".mesh").c_str());
 	UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));
 	if (Mesh)
 	{
@@ -422,12 +424,16 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	const std::vector<colony::MotionView>& Motions = Bridge->GetCurrentSnapshot().motions;
 	const colony::MotionView* At = static_cast<size_t>(View.motion) < Motions.size() ? &Motions[static_cast<size_t>(View.motion)] : nullptr;
 	const colony::WorkMotion* Motion = At ? Pawns->GetMotionBook().find(At->def) : nullptr;
-	if (!Motion || Actor.GetMotionTrack().playing() != Motion->def || !Actor.GetMotionTrack().atMain() || !Pawns->GetMotionClip(Motion->main))
+	if (!Motion || Actor.GetMotionTrack().playing() != Motion->def || !Pawns->GetMotionClip(Motion->main))
 	{
 		return false;
 	}
 	float TipCm = 0.0f;
-	OutMesh = MotionToolMesh(Motion->tool, TipCm);
+	const colony::MotionBook& Book = Pawns->GetMotionBook();
+	const int32 Playing = Actor.GetMotionTrack().now().take;
+	const bool bTake = Playing >= 0 && static_cast<size_t>(Playing) < Book.takes.size();
+	const std::string Row = FaceHold::RowFor(Bridge->GetDefs().get(), bTake ? FaceHold::ToolOf(*Motion, Book.takes[static_cast<size_t>(Playing)]) : Motion->tool, static_cast<uint32>(entt::to_integral(View.id)));
+	OutMesh = MotionToolMesh(Row, TipCm);
 	FTransform Other;
 	if (!OutMesh || !HoldDraw::BladeFrame(Mesh, true, Fist) || !HoldDraw::BladeFrame(Mesh, false, Other))
 	{
@@ -435,6 +441,70 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	}
 	const colony::Def* Tools = Bridge->GetDefs() ? Bridge->GetDefs()->find("Rules", "WorkTools") : nullptr;
 	const std::string Name = "motionTools." + Motion->tool;
+	FaceHold::FThing Small;
+	if (FaceHold::Of(Bridge->GetDefs().get(), Row, Small))
+	{
+		// Smoked, drunk or taken: between the fingers or in the fist, and to the face when the clip brings it there.
+		const colony::MotionTrack::Frame& Frame = Actor.GetMotionTrack().now();
+		if (!bTake)
+		{
+			return false;
+		}
+		const colony::MotionTake& Take = Book.takes[static_cast<size_t>(Frame.take)];
+		const TWeakObjectPtr<ASimPawnActor> Mine(const_cast<ASimPawnActor*>(&Actor));
+		if (Take.dropped(Frame.time))
+		{
+			// Let go of: it falls as anything does, turns flat on the way and lies there to be trodden on.
+			const FTransform* From = LetGo.Find(Mine);
+			if (!From)
+			{
+				return false;
+			}
+			const double Falls = Frame.time - Take.held.to;
+			const double Floor = Mesh->GetComponentLocation().Z + 0.5;
+			const FVector Start = From->GetLocation();
+			const double Down = FMath::Min(490.0 * Falls * Falls, FMath::Max(0.0, Start.Z - Floor));
+			const double Share = Start.Z > Floor ? Down / (Start.Z - Floor) : 1.0;
+			const FQuat Flat = FRotationMatrix::MakeFromXZ(From->GetUnitAxis(EAxis::X).GetSafeNormal2D(UE_SMALL_NUMBER, Actor.GetActorForwardVector()), FVector::UpVector).ToQuat();
+			Fist = FTransform(FQuat::Slerp(From->GetRotation(), Flat, Share), Start + Actor.GetActorForwardVector() * (8.0 * Share) - FVector(0.0, 0.0, Down));
+			if (UStaticMesh* End = MotionToolMesh(Row, TipCm, "end"))
+			{
+				OutMesh = End;
+			}
+			return true;
+		}
+		LetGo.Remove(Mine);
+		if (!Take.inHand(Actor.GetMotionTrack().atMain(), Frame.time))
+		{
+			return false;  // not taken out yet, or put away
+		}
+		if (Frame.time < Take.litFrom)
+		{
+			if (UStaticMesh* Fresh = MotionToolMesh(Row, TipCm, "fresh"))
+			{
+				OutMesh = Fresh;
+			}
+		}
+		if (Small.bGone && !Take.draws.empty() && Frame.time > Take.draws.back().to)
+		{
+			return false;  // swallowed
+		}
+		FaceHold::FPlaced Placed;
+		if (!FaceHold::Place(Actor, Small, FaceHold::NearOf(Take, Frame.time), Placed))
+		{
+			return false;
+		}
+		Fist = Placed.Thing;
+		if (Take.drops)
+		{
+			LetGo.Add(Mine, Fist);
+		}
+		return true;
+	}
+	if (!Actor.GetMotionTrack().atMain())
+	{
+		return false;
+	}
 	const FVector Forward = Actor.GetActorForwardVector().GetSafeNormal2D();
 	const FVector Grip = Fist.GetLocation();
 	if (Tools && Tools->text((Name + ".hold").c_str()) == "across")
@@ -469,6 +539,50 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	const FVector Along = Forward * FMath::Cos(Pitch) + FVector(0.0, 0.0, FMath::Sin(Pitch));
 	Fist = FTransform(FRotationMatrix::MakeFromXZ(Along, FVector::UpVector).ToQuat(), Grip);
 	return true;
+}
+
+void UWorkToolSubsystem::ShowInHand(TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>>& Things, ASimPawnActor& Actor, USkeletalMeshComponent& Mesh,
+	const TCHAR* Bone, UStaticMesh* Shape, const FTransform& World)
+{
+	TWeakObjectPtr<UStaticMeshComponent>& Slot = Things.FindOrAdd(&Actor);
+	if (!Slot.IsValid())
+	{
+		UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Actor);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetCastShadow(true);
+		Component->RegisterComponent();
+		Component->AttachToComponent(&Mesh, FAttachmentTransformRules::KeepWorldTransform, FName(Bone));
+		Slot = Component;
+	}
+	if (Slot->GetStaticMesh() != Shape)
+	{
+		Slot->SetStaticMesh(Shape);
+	}
+	Slot->SetWorldTransform(World);
+	Slot->SetVisibility(true);
+}
+
+void UWorkToolSubsystem::HoldOther(ASimPawnActor& Actor, const colony::ThingView& View, USkeletalMeshComponent& Mesh)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const colony::MotionTrack::Frame& Frame = Actor.GetMotionTrack().now();
+	if (!Bridge || !Pawns || Frame.take < 0 || static_cast<size_t>(Frame.take) >= Pawns->GetMotionBook().takes.size())
+	{
+		return;
+	}
+	const colony::MotionTake& Take = Pawns->GetMotionBook().takes[static_cast<size_t>(Frame.take)];
+	FaceHold::FOther Other;
+	if (Take.other.empty() || !FaceHold::PlaceOther(Actor, Bridge->GetDefs().get(), Take, Frame.time, static_cast<uint32>(entt::to_integral(View.id)), FaceHold::FThing(), FaceHold::FPlaced(), Other))
+	{
+		return;
+	}
+	float TipCm = 0.0f;
+	if (UStaticMesh* Shape = MotionToolMesh(Other.Row, TipCm))
+	{
+		ShowInHand(Others, Actor, Mesh, TEXT("hand_l"), Shape, Other.Placed.Thing);
+		WithOther.Add(&Actor);
+	}
 }
 
 const colony::WorkMotion* UWorkToolSubsystem::MotionFor(const colony::ThingView& View, EWork Work, UAnimSequence*& Clip)
@@ -546,6 +660,7 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 	TSet<TWeakObjectPtr<ASimPawnActor>> Working;
 	TSet<TWeakObjectPtr<ASimPawnActor>> WithTool;
 	TSet<TWeakObjectPtr<ASimPawnActor>> Welding;
+	WithOther.Reset();
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	if (Bridge && Bridge->GetSim() && Pawns && GWorkTools.GetValueOnGameThread() != 0)
 	{
@@ -593,6 +708,10 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			FTransform Fist;
 			if (Work == EWork::Held)
 			{
+				if (Mesh)
+				{
+					HoldOther(*Actor, View, *Mesh);
+				}
 				if (!Mesh || !PlaceHeld(*Actor, View, ToolShape, Fist))
 				{
 					continue;
@@ -645,6 +764,24 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 				Welding.Add(Actor);
 				UpdateWelder(*Actor, Welders.FindOrAdd(Actor), Slot.Get(), Now);
 			}
+		}
+	}
+	for (auto It = Others.CreateIterator(); It; ++It)
+	{
+		if (!WithOther.Contains(It->Key))
+		{
+			if (It->Value.IsValid())
+			{
+				It->Value->DestroyComponent();
+			}
+			It.RemoveCurrent();
+		}
+	}
+	for (auto It = LetGo.CreateIterator(); It; ++It)
+	{
+		if (!WithTool.Contains(It->Key))
+		{
+			It.RemoveCurrent();
 		}
 	}
 	// Done (or gone, or bare-handed now): the tool goes.

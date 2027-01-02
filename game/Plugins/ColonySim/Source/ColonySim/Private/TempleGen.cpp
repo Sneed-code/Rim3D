@@ -50,7 +50,6 @@ struct TempleRoom {
     int tier = 0;
     std::vector<TempleDoorway> doors;
     TempleJson posts = TempleJson::array();
-    TempleJson loot = TempleJson::array();
 
     double midX() const { return (x0 + x1) * 0.5; }
     double midY() const { return (y0 + y1) * 0.5; }
@@ -130,7 +129,6 @@ private:
     }
     TempleJson spot(double x, double y) const { return TempleJson::array({templeRounded(mx(x)), templeRounded(y)}); }
     void post(TempleRoom& room, double x, double y) { room.posts.push_back(spot(x, y)); }
-    void loot(TempleRoom& room, const char* table, double x, double y) { room.loot.push_back({{"table", table}, {"at", spot(x, y)}}); }
     void clue(double x, double y) { clues_.push_back(spot(x, y)); }
 
     void use(const std::string& id, const std::string& thing, double x, double y, const char* face) {
@@ -933,16 +931,12 @@ TempleJson TempleDrawing::draw() {
             clue(a + 6.5, my - 4.5);
         } else if (r.style == 'M') {
             lesser(r);
-            loot(r, r.role == "stores" ? "TempleStores" : r.role == "shrine" ? "TempleGifts" : "TempleSmall", cx + 2.5, r.y0 + 1.5);
             if (r.depth >= 3 || chance(0.35)) {
                 post(r, cx - 4.0, my + 0.5);
             }
         } else if (r.style == 'C') {
             const bool holds = static_cast<int>(i) == static_cast<int>(tombs[sealTomb]);
             tomb(r, holds);
-            if (r.role == "sarcophagi" || holds) {
-                loot(r, "TempleGifts", cx - 0.5, my + 0.5);
-            }
             if (static_cast<int>(i) != static_cast<int>(tombs[start]) && chance(0.7)) {
                 post(r, cx - 0.5, my - 0.5);
             }
@@ -958,12 +952,9 @@ TempleJson TempleDrawing::draw() {
             post(r, cx - 14, my - 8);
             post(r, cx + 14, my - 8);
             post(r, cx, my);  // the last guardian
-            loot(r, "TempleHoard", cx - 24.5, r.y0 + 4.5);
-            loot(r, "TempleHoard", cx + 24.5, r.y0 + 4.5);
             clue(cx + 3.5, r.y1 - 3.5);
         } else if (i == white) {
             whiteRoom(r);
-            loot(r, "TempleWhite", cx + 7.5, my - 6.5);
             clue(cx - 4.5, my - 5.5);
         }
     }
@@ -984,7 +975,6 @@ TempleJson TempleDrawing::draw() {
         row["tier"] = r.tier;
         row["z"] = r.z;
         row["posts"] = r.posts;
-        row["loot"] = r.loot;
         list.push_back(std::move(row));
     }
     out["rooms"] = std::move(list);
@@ -1136,12 +1126,6 @@ bool templePlanSound(const std::string& text, std::string& why) {
         for (const TempleJson& p : r["posts"]) {
             if (!reached(p, 0)) {
                 why = "a post in the " + r["name"].get<std::string>() + " is out of reach";
-                return false;
-            }
-        }
-        for (const TempleJson& l : r["loot"]) {
-            if (!reached(l["at"], 0)) {
-                why = "loot in the " + r["name"].get<std::string>() + " is out of reach";
                 return false;
             }
         }

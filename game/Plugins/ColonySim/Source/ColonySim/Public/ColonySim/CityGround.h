@@ -50,8 +50,23 @@ struct CityRules {
     int people = 60;      // living pawns; they go from one crowd place to the next
     std::vector<std::string> workAt;    // pieces of a pre-made building somebody of the city works at, on the side one uses,
     std::vector<std::string> workBehind;  // and those one stands behind: counters
+    // What its people are (docs/design/city-districts.md "Who lives here").
+    struct Races {
+        struct Share {
+            std::string lineage;
+            float weight = 1.0f;
+        };
+        float human = 1.0f;         // the share of plain humans in this district
+        std::vector<Share> others;  // everybody else's race, by weight
+    };
     static CityRules read(const DefDatabase& defs);
 };
+
+// Who lives in the district round `scene`: every Lineages def that isn't the plain human is among the others unless the rules say no.
+// Without the rule everybody is human.
+COLONY_API CityRules::Races cityRaces(const DefDatabase& defs, const std::string& scene);
+// One of them, by a drawn number: a Lineages defName.
+COLONY_API const std::string& cityRace(const CityRules::Races& races, uint64_t roll);
 
 // The world tile of the city: the best-fitting town (on the coast, in the right biome, of the right faction, flat), the
 // first of equals; -1 when there is no city. The same world always gives the same tile.
@@ -81,6 +96,7 @@ struct CrowdPlace {
     int from = 0;        // the hours it is somebody's place; both the same: always
     int to = 0;
     int room = -1;       // in CityGround::rooms
+    std::string race;    // the Lineages def whoever has this place must be of (a race's own stall); empty: anybody
 };
 
 // A pre-made building of the game that stands in the city as a real one (Venue::preset): the Sim raises it (Sim::raiseCityPresets).
@@ -93,7 +109,21 @@ struct CityPreset {
     int sizeY = 0;
 };
 
+// A named place of the city one can fast travel to once one has been there (Rules/CityLandmarks.json, docs/design/fast-travel.md).
+struct CityLandmark {
+    std::string id;
+    std::string name;
+    CellPos cell;          // open ground before it, walked to from `arrival`, off the road where there is room
+    float x = 0.0f;        // its own ground, map metres: the middle, half its width and depth, and its turn in degrees
+    float y = 0.0f;
+    float halfWidth = 0.0f;
+    float halfDepth = 0.0f;
+    float yaw = 0.0f;
+    COLONY_API float distance(float px, float py) const;  // from a point to that ground; 0 on it
+};
+
 struct CityGround {
+    std::vector<CityLandmark> landmarks;
     RailLayout rail;       // the railway station's line above the streets; empty without one (docs/design/railway.md)
     district::Links links;  // the world's roads and railways through it; Unreal adds the same before it builds the scene
     std::string scene;
@@ -104,6 +134,8 @@ struct CityGround {
     std::shared_ptr<district::Breaking> breaking;  // how it breaks (docs/design/city-breaking.md); null when data/city/breaking.json is no good
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     std::vector<CrowdPlace> posts;   // where those who work in the open rooms stand (docs/design/city-rooms.md)
+    std::vector<CrowdPlace> cast;    // the story's people have their places here: `action` is the key of one (RoomCast::who)
+    std::vector<CrowdPlace> stalls;  // where the keepers of the other races' stalls stand, behind them (district::Rules::keepers)
     std::vector<CrowdPlace> homes;   // where those who live in the open homes eat, sit and sleep
     std::vector<CrowdPlace> garrison;  // the garrison's posts and quarters, by `action` (docs/design/garrison.md): post, patrol, mess, drill, rest, bunk
     std::vector<district::GuardedArea> guarded;  // in map metres

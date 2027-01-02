@@ -12,6 +12,8 @@ sneed, 2026-12-23. Everything here is data in `data/defs/Factions/Factions.json`
   people **on that map** fight back for a day after the last hit, and costs 20 (5 more for each hour it goes on). Reputation at -50 makes it a real war.
 - **The Concord** (`neverHostile`) can't be made an enemy for now. Strike its people and the guards there hit back hard, and up to three more squads come to
   that place, an hour apart (`justice`). At -50 it stops visiting and trading.
+- **Armed company in Thalassa** while the main quest's seventh chapter runs (sneed 2027-01-01, "at least atm"): a warning, then the guards shoot. Reputation stays as it is, but for **1 off for
+  each of theirs killed**. Numbers: `company` in `Quests/Story.json` ([story.md](story.md) "In the city").
 - **Survivor colonies** have no reputation (`noReputation`). They defend themselves when struck and forget it after a day.
 - **Always enemies** (`permanentEnemy`) stay at -100.
 
@@ -27,6 +29,7 @@ raid's budget one of them takes). `tactics` 0 just comes at you, 1 uses memory a
 | Fray Compact (`FrayCompact`) | industrial | 10 | guns, but untrained militia with poor ones; cheap, so many |
 | The Seven Shores (`SevenShores`, Thalassa's people) | modern | 0 | solid professionals |
 | The Concord (`Concord`) | spacer, the only one | 0 | the best there is |
+| The Regency (`Regency`), secret | spacer | -100 for good | only in the main story's seventh chapter; an offshoot of the broken old empire, no towns, no raids |
 | Survivors (`Survivors`) | mixed per colony | none | 4 to 16 people like the player's |
 | Savage clan (`ClanSavage`) | tribal | war | many, unskilled, no plan at all |
 | Fierce clan (`ClanFierce`) | tribal | war | few masters with excellent weapons; as dangerous as gunmen, and clever |

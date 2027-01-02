@@ -129,6 +129,29 @@ class ReferenceTests(unittest.TestCase):
             })
             self.assertEqual(run_checker(root).returncode, 0)
 
+    def test_talks(self):
+        def talk(line, technique):
+            return {
+                "Rules/TalkScenes.json": [{"defName": "TalkScenes", "moods": {"warm": {}}, "techniques": [technique]}],
+                "Scenes/S.json": [{"defName": "S", "speakers": {"you": {}, "them": {}}, "talk": {"people": ["you", "them"], "lines": [line]}}],
+            }
+        for line, wrong in (
+            ({"who": "them", "text": "Hello.", "mood": "warm", "to": "you", "shot": "over"}, None),
+            ({"who": "them", "text": "Hello.", "shot": "near"}, None),
+            ({"who": "you", "text": "Hello."}, "who never speaks"),
+            ({"who": "nobody", "text": "Hello."}, "not in speakers"),
+            ({"who": "them", "text": "Hello.", "answer": "grumpy"}, "moods"),
+            ({"who": "them", "text": "Hello.", "shot": "sideways"}, "shot 'sideways'"),
+        ):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as root:
+                write_defs(root, talk(line, {"name": "near", "moods": ["warm"], "when": ["last"]}))
+                out = run_checker(root).stdout
+                self.assertIn(wrong or "0 problem(s)", out)
+        for technique, wrong in (({"name": "near", "when": ["sometimes"]}, "sometimes"), ({"name": "near", "moods": ["grumpy"]}, "grumpy"), ({"name": "near", "zoom": 1}, "zoom"), ({"name": "over"}, "its name")):
+            with self.subTest(technique=technique), tempfile.TemporaryDirectory() as root:
+                write_defs(root, talk({"who": "them", "text": "Hello."}, technique))
+                self.assertIn(wrong, run_checker(root).stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

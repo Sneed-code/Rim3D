@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -34,15 +35,99 @@ enum class LookWhy : uint8_t {
     Talk,    // the one it talks with
     Suspect, // the spot where it thinks it heard or saw something
     Body,    // somebody dead or down
+    Watcher, // somebody who stands close by and watches it
     Passer,  // somebody (or some big beast) going by
+    Company, // a short look at somebody near, with nothing going on
     Glance,  // just looking round
     Count,
 };
 COLONY_API const char* lookWhyName(LookWhy why);
 
+// What the face says to whoever it looks at (docs/design/looks-between-people.md). Small, and gone a moment after the look.
+enum class LookFeel : uint8_t {
+    Warm,      // a friend, or a nod to one of their own
+    Love,      // its partner
+    Curious,   // a stranger: the brows lift a little
+    Uneasy,    // stared at for too long
+    Dislike,   // a rival
+    Afraid,    // an enemy it can't fight, a gun pointed at it, somebody on fire, a fright
+    Disgust,   // covered in blood, or rotting
+    Concern,   // one of their own, hurt or dead
+    Count,
+};
+inline constexpr int kLookFeels = static_cast<int>(LookFeel::Count);
+COLONY_API const char* lookFeelName(LookFeel feel);
+
+// Who looks at whom, how long, and what the face makes of it.
+struct LookSocialRules {
+    // Somebody going by
+    float notice = 0.78f;         // the chance that it looks at all; walking itself, noticeWalking
+    float noticeWalking = 0.6f;
+    float noticeBusy = 0.14f;     // at work or drafted, and then only within busyM
+    float busyM = 2.5f;
+    float passMin = 0.75f, passMax = 1.55f;    // seconds; busy people passBusy of it
+    float passBusy = 0.5f;
+    float standOut = 1.6f;        // times that for a partner, somebody bloody, a big beast
+    float headFullM = 3.0f;       // up to here the head turns along, past headNoneM only the eyes do (as far as they reach)
+    float headNoneM = 5.0f;
+    // How the head goes along with any look that isn't a fright: part of the way and in its own time, the eyes do the rest
+    float turnMin = 0.6f, turnMax = 0.82f;     // the share of the way, drawn anew for each look
+    float turnTalk = 0.86f;       // at least this much towards somebody it talks with
+    float turnMost = 42.0f;       // degrees either side
+    float turnBehind = 88.0f;     // further round than this they aren't followed
+    float turnSpring = 4.6f;      // how briskly, 1/s; each look up to turnVary off it
+    float turnVary = 0.2f;
+    float viewSpring = 6.5f;      // the player's own body, after the camera
+    float tilt = 0.42f;           // the share of the way up or down to whoever is taller, smaller, sitting or on a step
+    float tiltMost = 13.0f;
+    // Meeting its eye
+    float metMin = 0.35f, metMax = 0.8f;       // seconds until somebody it doesn't know well looks away
+    float averseMin = 0.6f, averseMax = 1.3f;  // and for how long
+    float backMin = 0.4f, backMax = 1.1f;      // somebody looks at it this long before it looks back
+    // Stood by and watched
+    float watchM = 3.6f;
+    float watchDegrees = 20.0f;   // how near to it the watcher has to look (and half a metre beside it)
+    float watchSpeed = 1.2f;      // m/s: faster than this they are going by
+    float watchNoticeMin = 0.5f, watchNoticeMax = 1.5f;  // seconds; busy people watchBusy times that
+    float watchBusy = 2.5f;
+    float watchLookMin = 3.0f, watchLookMax = 7.0f;      // looks back this long, shorter each time
+    float watchRestMin = 1.6f, watchRestMax = 4.5f;      // and elsewhere in between
+    float watchBusyLookMin = 0.8f, watchBusyLookMax = 1.8f;
+    float watchBusyRestMin = 6.0f, watchBusyRestMax = 14.0f;
+    float watchTireMin = 20.0f, watchTireMax = 40.0f;    // seconds of it and they don't care any more
+    float watchBored = 45.0f;     // for this long
+    float watchForget = 6.0f;     // seconds without it and it starts afresh
+    float uneasyFrom = 6.0f;      // seconds until a stranger's stare is felt; a friend's uneasyFriend, a rival's uneasyRival
+    float uneasyFriend = 15.0f;
+    float uneasyRival = 2.5f;
+    float uneasyOver = 7.0f;      // and it grows over this long
+    float uneasyNearM = 1.3f;     // closer than this it goes uneasyNear times as fast
+    float uneasyNear = 1.5f;
+    // With nothing going on
+    float companyM = 7.0f;
+    float company = 0.55f;        // the share of glances round that go to somebody; walking, companyWalking
+    float companyWalking = 0.25f;
+    float companyMin = 0.7f, companyMax = 1.7f;
+    // A nod
+    float nodFriend = 0.45f, nodOwn = 0.16f, nodStranger = 0.06f;
+    float nodM = 4.5f;
+    float nodDegrees = 11.0f;
+    float nodSeconds = 0.6f;
+    // The face
+    float feelIn = 0.18f, feelOut = 0.75f;     // seconds to come and to go
+    float feelAfterMin = 0.12f, feelAfterMax = 0.35f;  // seconds from the look to the face
+    float feelHold = 2.5f;        // it is strongest this long, then feelStays of it is left while the look lasts
+    float feelStays = 0.4f;
+    float feelGlance = 0.6f;      // a short look at company shows this much of it
+    float love = 0.8f, warm = 0.7f, warmOwn = 0.22f, curious = 0.35f, dislike = 0.6f, afraid = 0.85f, disgust = 0.7f, concern = 0.75f, uneasy = 0.75f;
+    float likes = 20.0f;          // opinion from which it is a friend, and (under minus it) a rival
+    float bloodFrom = 0.3f, bloodFull = 0.75f;  // how bloody somebody has to be (grime.md) to be stared at
+    float hardened = 0.25f;       // the share of disgust and fear left in the drafted, the bloody and the bloodthirsty
+};
+
 struct BodyLifeRules {
     // Looking
-    float headYawMax = 72.0f;     // degrees either side; the chest gives a little of it
+    float headYawMax = 55.0f;     // degrees either side; the chest gives a little of it
     float headUpMax = 32.0f;
     float headDownMax = 38.0f;
     float loseBehind = 115.0f;    // further round than this it doesn't try (a bang and the player's view are clamped instead)
@@ -87,6 +172,7 @@ struct BodyLifeRules {
     float loadDegrees = 7.0f;     // at a full load
     float leanSeconds = 0.45f;
     float aimShare = 0.35f;       // how much of breath and lean is left while it holds an aim
+    LookSocialRules people;       // docs/design/looks-between-people.md
     // Cold
     float shiverDegrees = 0.9f;
     float shiverAtC = 14.0f;      // degrees under its comfort at which it shivers most
@@ -200,6 +286,7 @@ struct BodyLifePose {
     float tailWag = 0.0f;
     float tailLow = 0.0f;
     float frill = 0.0f;       // 0 folded flat against the head, 1 spread right out
+    float feel[kLookFeels] = {};  // 0 to 1 each, by LookFeel: what its face says to whoever it looks at
     float braced = 0.0f;     // 0 to 1: somebody is on its back, which holds still as one piece: it leans from the hips only
                              // and the look is the neck's and the head's alone
 };
@@ -218,6 +305,18 @@ public:
     void hear(const Event& event, const Snapshot& snap);
     void bang(float x, float y, float z, float reachM, float strength, Entity by = kNoEntity);
 
+    // A scene tells somebody where to look (docs/design/scenes.md "Talks"): at that person, or straight ahead for kNoEntity, whatever else
+    // goes on round them and wherever the player's view points. `share`: how much of the way. Until undirect().
+    void direct(Entity who, Entity at, float share = 1.0f) { directed_[who] = Told{at, share}; }
+    // Everybody who was told where to look has its own looks and feelings again.
+    void undirect() {
+        for (const auto& [who, told] : directed_) {
+            (void)told;
+            told_.erase(who);
+        }
+        directed_.clear();
+    }
+
     // Moves every body on by `seconds` of the time it is drawn in (0 while paused: nothing moves). Bodies left out are
     // forgotten after a few seconds.
     void update(const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds);
@@ -230,6 +329,12 @@ public:
     float duckOf(Entity id) const;
     // Whether its eyes are held on the one it fights.
     bool eyesOnFoe(Entity id) const;
+    // A scene says how somebody feels (docs/design/looks-between-people.md): the face shows this, and nothing of its own, until it is
+    // told otherwise. LookFeel::Count: back to its own feelings.
+    void feelsNow(Entity who, LookFeel feel, float amount);
+    // Whom it looks at (kNoEntity: nobody, or a spot), and the strongest thing its face says just now (Count: nothing).
+    Entity lookingAt(Entity id) const;
+    LookFeel feelOf(Entity id) const;
     // How hard it pants, 0 to 1 (an animal's head only).
     float pantOf(Entity id) const;
     size_t size() const { return states_.size(); }
@@ -239,6 +344,10 @@ private:
         float x, y, z, reach, strength;
         Entity by;
         float age;
+    };
+    struct Told {
+        Entity at;
+        float share;
     };
     struct Seen {
         Entity who;
@@ -282,8 +391,36 @@ private:
         float fright = 0.0f, fear = 0.0f, verge = 0.0f;
         bool foe = false, eyeFoe = false;                       // the eyes are on the one it fights (now, and last frame)
         float eyeOn = 0.0f, squint = 0.0f, sinceHit = 100.0f;
+        // Between people.
+        float sinceThink = 0.0f;
+        Rng headRng{1};               // how far and how briskly the head goes, for the look going on
+        LookWhy turnWhy = LookWhy::Count;
+        Entity turnAt = kNoEntity;
+        float turnTo = 0.0f, turnShare = 0.7f, turnPace = 1.0f;
+        float headShare = 1.0f;       // how much of its part of a look the head does
+        std::vector<Seen> hidden;     // behind a wall when it last wanted to look
+        float met = 0.0f, metFor = 0.0f;            // seconds of meeting its eye, and how many it bears
+        Entity back = kNoEntity;      // who looks at it, for how long, and when it looks back
+        float backFor = 0.0f, backAt = 0.0f;
+        Entity watcher = kNoEntity;
+        float watched = 0.0f, watchGone = 0.0f, watchNotice = 0.0f, watchRest = 0.0f, watchTire = 0.0f;
+        float nodAt = -1.0f;
+        bool nodded = false;          // to this watcher already
+        Entity feelAt = kNoEntity;
+        float feelAge = 0.0f, feelAfter = 0.0f, feelShare = 1.0f;
+        float feelWant[kLookFeels] = {};
+        float expressive = 1.0f;      // some faces show more than others
     };
-    void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
+    void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
+    // Somebody standing by who watches it: how long already, and whether it looks back now.
+    bool beingWatched(State& s, const BodyLifeBody& me, const ThingView& view, const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, bool busy);
+    // Two whose eyes meet: those who like each other hold on a little longer, strangers look away.
+    void meetEyes(State& s, const BodyLifeBody& me, const ThingView& view, const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds);
+    void avert(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, Entity from, bool busy);
+    void greet(State& s, const BodyLifeBody& me, const ThingView& view, const Sim& sim, const BodyLifeBody& them, const ThingView& other);
+    bool looksAt(const BodyLifeBody& who, const ThingView& view, const BodyLifeBody& at) const;
+    void feelFor(State& s, const BodyLifeBody& me, const ThingView& view, const Sim& sim, const BodyLifeBody& them, const ThingView& other) const;
+    void moveFace(State& s, const BodyLifeBody& me, const ThingView& view, const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, bool out, float seconds);
     void moveTongue(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float over, float speed, float seconds);
     void moveEyes(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float speed, float seconds);
     void moveEars(State& s, const BodyLifeBody& me, const ThingView& view, float seconds);
@@ -291,7 +428,9 @@ private:
 
     BodyLifeRules rules_;
     std::unordered_map<Entity, State> states_;
+    std::unordered_map<Entity, std::pair<LookFeel, float>> told_;  // what a scene says they feel
     std::vector<Bang> bangs_;
+    std::unordered_map<Entity, Told> directed_;
 };
 
 }  // namespace colony

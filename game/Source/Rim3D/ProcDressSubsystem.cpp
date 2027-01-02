@@ -8,14 +8,18 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Crc.h"
 #include "Modules/ModuleManager.h"
+#include "UObject/UObjectGlobals.h"
 
 #include "FrameCost.h"
 #include "SimSubsystem.h"
@@ -41,6 +45,8 @@ namespace
 
 	TAutoConsoleVariable<float> GProcDressWindM(TEXT("ProcDress.WindM"), 60.0f, TEXT("Vines, trunk ferns and litter move in the wind this near, in metres (0: at any distance)."));
 
+	TAutoConsoleVariable<float> GProcDressStepMs(TEXT("ProcDress.StepMs"), 4.0f, TEXT("One connected world: about how many milliseconds of a frame the next tile's pieces may take while they are drawn."));
+
 	constexpr int32 ProcDressRegionChunks = 4;  // a region is 4 x 4 sim chunks
 	constexpr int32 ProcDressLookFloats = 4;    // a piece's per-instance custom data: moss, wet, weather, tint
 	constexpr int32 ProcDressRockFloats = 7;    // the same for M_RockPBR: moss, wet, the rock's colour, the pull to it, the water's height
@@ -61,26 +67,39 @@ namespace
 		return Mesh && Mesh->GetPathName().StartsWith(TEXT("/Game/Rim3D/Generated/Buildings/"));
 	}
 
-	/** Every static mesh in the project by asset name, our own first, for kinds whose listed path is not there. */
-	TMap<FString, FAssetData> ProcDressMeshIndex()
+	/** Where every static mesh in the project lies, by asset name, our own first, for kinds whose listed path is not there. */
+	TMap<FString, FString> ProcDressMeshIndex()
 	{
 		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 		TArray<FAssetData> Found;
 		Registry.GetAssetsByClass(UStaticMesh::StaticClass()->GetClassPathName(), Found);
-		TMap<FString, FAssetData> Index;
+		TMap<FString, FString> Index;
 		for (const FAssetData& Data : Found)
 		{
 			const FString AssetName = Data.AssetName.ToString();
 			if (!Index.Contains(AssetName) || Data.PackagePath.ToString().StartsWith(TEXT("/Game/Rim3D")))
 			{
-				Index.Add(AssetName, Data);
+				Index.Add(AssetName, Data.GetObjectPathString());
 			}
 		}
 		return Index;
 	}
 
-	UStaticMesh* ProcDressFindMesh(const std::string& Name, const std::string& Path, const TMap<FString, FAssetData>& Index)
+	/** Where a kind's mesh was found before, empty for nowhere: looking through the whole project once is enough. */
+	TMap<FString, FString>& ProcDressFound()
 	{
+		static TMap<FString, FString> Found;
+		return Found;
+	}
+
+	UStaticMesh* ProcDressFindMesh(const std::string& Name, const std::string& Path)
+	{
+		const FString N = UTF8_TO_TCHAR(Name.c_str());
+		if (const FString* const Known = ProcDressFound().Find(N))
+		{
+			return Known->IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, **Known, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		UStaticMesh* Mesh = nullptr;
 		FString Listed = UTF8_TO_TCHAR(Path.c_str());
 		if (!Listed.IsEmpty())
 		{
@@ -89,20 +108,22 @@ namespace
 			{
 				Listed += TEXT(".") + FPaths::GetBaseFilename(Listed);
 			}
-			if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Listed, nullptr, LOAD_NoWarn | LOAD_Quiet))
-			{
-				return Mesh;
-			}
+			Mesh = LoadObject<UStaticMesh>(nullptr, *Listed, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		}
-		const FString N = UTF8_TO_TCHAR(Name.c_str());
-		for (const FString& Key : {TEXT("SM_") + N, N})
+		if (!Mesh)
 		{
-			if (const FAssetData* Data = Index.Find(Key))
+			static const TMap<FString, FString> Index = ProcDressMeshIndex();
+			for (const FString& Key : {TEXT("SM_") + N, N})
 			{
-				return Cast<UStaticMesh>(Data->GetAsset());
+				if (const FString* const At = Index.Find(Key))
+				{
+					Mesh = LoadObject<UStaticMesh>(nullptr, **At, nullptr, LOAD_NoWarn | LOAD_Quiet);
+					break;
+				}
 			}
 		}
-		return nullptr;
+		ProcDressFound().Add(N, Mesh ? Mesh->GetPathName() : FString());
+		return Mesh;
 	}
 }
 
@@ -132,7 +153,8 @@ void UProcDressSubsystem::Reset()
 {
 	if (Holder)
 	{
-		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
+		// Stays to be seen from a joined tile.
+		JoinedPictures::Leave(Holder, BuiltGeneration, Stage == EProcStage::Done ? JoinedPictures::EKind::Dress : JoinedPictures::EKind::DressHalfDone);
 		Holder = nullptr;
 	}
 	Regions.Reset();
@@ -146,6 +168,17 @@ void UProcDressSubsystem::Reset()
 	Overhead.Reset();
 	PlantFirst = 0;
 	Stats = FProcDressStats();
+	Stage = EProcStage::Done;
+	Cursor = 0;
+	ModelUsed.Reset();
+	RegionOrder.Reset();
+	Work = FRegionWork();
+	ModelsComing = 0;
+	ModelsAbsent = 0;
+	++LoadSerial;
+	MissingKinds.Reset();
+	Sites = nullptr;
+	SitesSeed = 0;
 }
 
 void UProcDressSubsystem::Tick(float DeltaTime)
@@ -171,14 +204,29 @@ void UProcDressSubsystem::Tick(float DeltaTime)
 	{
 		// The terrain works out what every spot is like (the plant library's climate); wait for it.
 		const UTerrainSubsystem* Ground = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;
-		if (Ground && !Ground->IsBuilt())
+		uint64 Ignored = 0;
+		if (Ground && (!Ground->IsBuilt() || (!Ground->GetPlantLibrary().empty() && !Ground->FindPlantSites(Sim, Ignored))))
 		{
 			return;
 		}
-		RebuildAll();
+		// Seen over the line, or just walked onto: the player is on the move, so a little every frame. Else it is a new game.
+		const bool bOnTheMove = Source->IsLookingBeyond() ||
+			(Source->IsJoined() && Source->GetLastCrossing().FromGeneration >= 0 && Source->GetLastCrossing().FromGeneration + 1 == Source->GetSimGeneration());
+		if (!bOnTheMove)
+		{
+			RebuildAll();
+			return;
+		}
+		BeginBuild();
+	}
+	Sites = FindSites(SitesSeed);
+	ShowOverhead(false);
+	if (Stage != EProcStage::Done)
+	{
+		const double Least = FMath::Max(0.5, static_cast<double>(GProcDressStepMs.GetValueOnGameThread()));
+		WorkOn(Sim->procgen()->dress(), FMath::Clamp(static_cast<double>(DeltaTime) * 250.0, Least, Least * 3.0));
 		return;
 	}
-	ShowOverhead(false);
 	// A chunk the sim changed (a tree felled, a wall down, rock dug out) redraws its region, one a frame.
 	const colony::ProcDress& Dress = Sim->procgen()->dress();
 	for (int32 RY = 0; RY < RegionsY; ++RY)
@@ -195,69 +243,166 @@ void UProcDressSubsystem::Tick(float DeltaTime)
 	}
 }
 
-void UProcDressSubsystem::LoadMeshes(const colony::ProcDress& Dress)
+bool UProcDressSubsystem::IsCatchingUp() const
 {
-	const std::vector<std::string>& Names = Dress.kindNames();
-	const std::vector<std::string>& Paths = Dress.meshPaths();
-	Meshes.Reset();
-	Stats.Kinds = static_cast<int32>(Names.size());
-	Stats.KindsWithMesh = 0;
-	const TMap<FString, FAssetData> Index = ProcDressMeshIndex();
-	FString Missing;
-	for (size_t I = 0; I < Names.size(); ++I)
+	const USimSubsystem* const Source = Bridge.Get();
+	const colony::Sim* const Sim = Source ? Source->GetSim() : nullptr;
+	if (!Sim || !Sim->procgen() || GProcDressEnable.GetValueOnGameThread() == 0)
 	{
-		UStaticMesh* Mesh = ProcDressFindMesh(Names[I], Paths[I], Index);
-		Meshes.Add(Mesh);
-		if (Mesh)
-		{
-			Stats.KindsWithMesh += 1;
-		}
-		else
-		{
-			Missing += TEXT(" ") + FString(UTF8_TO_TCHAR(Names[I].c_str()));
-		}
+		return false;
 	}
-	if (!Missing.IsEmpty())
+	return !IsBuilt() || BuiltSim != Sim || BuiltGeneration != Source->GetSimGeneration();
+}
+
+const colony::PlantSites* UProcDressSubsystem::FindSites(uint64& OutSeed) const
+{
+	const UTerrainSubsystem* const Ground = Terrain.Get();
+	if (!Ground || Ground->GetPlantLibrary().empty() || !Bridge.IsValid() || Bridge->GetSim() != BuiltSim)
 	{
-		UE_LOG(LogProcDress, Log, TEXT("Generated land: kinds with no mesh yet, skipped:%s"), *Missing);
+		return nullptr;
+	}
+	if (const colony::PlantSites* const Own = Ground->FindPlantSites(BuiltSim, OutSeed))
+	{
+		return Own->empty() ? nullptr : Own;
+	}
+	return nullptr;
+}
+
+bool UProcDressSubsystem::StepBuild(const colony::ProcDress& Dress, bool bWait)
+{
+	switch (Stage)
+	{
+	case EProcStage::Meshes:
+	{
+		const std::vector<std::string>& Names = Dress.kindNames();
+		if (Cursor < static_cast<int32>(Names.size()))
+		{
+			const size_t I = static_cast<size_t>(Cursor++);
+			UStaticMesh* const Mesh = ProcDressFindMesh(Names[I], Dress.meshPaths()[I]);
+			Meshes.Add(Mesh);
+			if (Mesh)
+			{
+				Stats.KindsWithMesh += 1;
+			}
+			else
+			{
+				MissingKinds += TEXT(" ") + FString(UTF8_TO_TCHAR(Names[I].c_str()));
+			}
+			return true;
+		}
+		if (!MissingKinds.IsEmpty())
+		{
+			UE_LOG(LogProcDress, Log, TEXT("Generated land: kinds with no mesh yet, skipped:%s"), *MissingKinds);
+		}
+		PlantFirst = Meshes.Num();
+		Cursor = 0;
+		Stage = EProcStage::Scan;
+		return true;
+	}
+	case EProcStage::Scan:
+	{
+		const int32 Chunks = Dress.chunksX() * Dress.chunksY();
+		if (Sites && Cursor < Chunks)
+		{
+			const colony::PlantLibrary& Library = Terrain->GetPlantLibrary();
+			ModelUsed.SetNumZeroed(static_cast<int32>(Library.models().size()));
+			for (const colony::ProcPiece& Piece : Dress.chunk(Cursor % Dress.chunksX(), Cursor / Dress.chunksX()))
+			{
+				if (const colony::PlantPick Pick = colony::dressPick(Library, *Sites, Piece, SitesSeed); Pick.valid())
+				{
+					ModelUsed[Pick.model] = true;
+				}
+			}
+			++Cursor;
+			return true;
+		}
+		MeshOfModel.Init(-1, ModelUsed.Num());
+		Cursor = 0;
+		Stage = EProcStage::Load;
+		return true;
+	}
+	case EProcStage::Load:
+	{
+		while (Cursor < ModelUsed.Num())
+		{
+			const int32 Model = Cursor++;
+			if (ModelUsed[Model])
+			{
+				AskForPlantModel(Model, bWait);
+				return true;
+			}
+		}
+		if (ModelsComing > 0)
+		{
+			return false;
+		}
+#if WITH_EDITOR
+		for (int32 I = bWait ? Meshes.Num() : 0; I < Meshes.Num(); ++I)
+		{
+			if (Meshes[I] && Meshes[I]->IsCompiling())
+			{
+				return false;  // asking it for its size now would wait for it
+			}
+		}
+#endif
+		if (ModelUsed.Num() > 0)
+		{
+			UE_LOG(LogProcDress, Log, TEXT("Generated land: %d plant library models for vines, trunk plants, logs and litter, %d missing"), Stats.PlantModels, ModelsAbsent);
+		}
+		FinishMeshes();
+		OrderRegions();
+		Cursor = 0;
+		Stage = EProcStage::Regions;
+		return true;
+	}
+	case EProcStage::Regions:
+		if (Work.Region >= 0 && DrawNextKind(Work))
+		{
+			return true;
+		}
+		if (Cursor < RegionOrder.Num())
+		{
+			const int32 Next = RegionOrder[Cursor++];
+			GatherRegion(Dress, Next % RegionsX, Next / RegionsX, Work);
+			return true;
+		}
+		Work = FRegionWork();
+		Stage = EProcStage::Done;
+		UE_LOG(LogProcDress, Log, TEXT("Generated land: %lld pieces in %d regions, %d of %d meshes found, %lld skipped, %.1f ms in %d frames, %.1f ms at most in one go"),
+			Stats.Instances, Stats.Regions, Stats.KindsWithMesh, Stats.Kinds, Stats.Skipped, Stats.FullBuildMs, Stats.BuildFrames, Stats.SlowestStepMs);
+		return true;
+	default:
+		return false;
 	}
 }
 
-void UProcDressSubsystem::LoadPlantModels(const colony::ProcDress& Dress)
+void UProcDressSubsystem::WorkOn(const colony::ProcDress& Dress, double BudgetMs)
 {
-	PlantFirst = Meshes.Num();
-	MeshOfModel.Reset();
-	const UTerrainSubsystem* Ground = Terrain.Get();
-	if (!Ground || Ground->GetPlantLibrary().empty() || Ground->GetPlantSites().empty())
+	const bool bToTheEnd = BudgetMs <= 0.0;
+	const double Start = FPlatformTime::Seconds();
+	double Spent = 0.0;
+	Stats.BuildFrames += 1;
+	while (Stage != EProcStage::Done && (bToTheEnd || Spent < BudgetMs))
 	{
-		return;
-	}
-	const colony::PlantLibrary& Library = Ground->GetPlantLibrary();
-	TArray<bool> Used;
-	Used.Init(false, static_cast<int32>(Library.models().size()));
-	for (int32 CY = 0; CY < Dress.chunksY(); ++CY)
-	{
-		for (int32 CX = 0; CX < Dress.chunksX(); ++CX)
+		const bool bWorked = StepBuild(Dress, bToTheEnd);
+		const double Now = (FPlatformTime::Seconds() - Start) * 1000.0;
+		Stats.SlowestStepMs = FMath::Max(Stats.SlowestStepMs, Now - Spent);
+		Stats.FullBuildMs += Now - Spent;
+		Spent = Now;
+		if (!bWorked)
 		{
-			for (const colony::ProcPiece& Piece : Dress.chunk(CX, CY))
-			{
-				if (const colony::PlantPick Pick = colony::dressPick(Library, Ground->GetPlantSites(), Piece, Ground->GetPlantLibrarySeed()); Pick.valid())
-				{
-					Used[Pick.model] = true;
-				}
-			}
+			break;
 		}
 	}
-	MeshOfModel.Init(-1, Used.Num());
-	int32 Absent = 0;
-	for (int32 Model = 0; Model < Used.Num(); ++Model)
+}
+
+void UProcDressSubsystem::AskForPlantModel(int32 Model, bool bWait)
+{
+	const FString Name = UTF8_TO_TCHAR(Terrain->GetPlantLibrary().models()[static_cast<size_t>(Model)].mesh.c_str());
+	const FString Package = TEXT("/Game/Rim3D/Generated/Plants/") + Name;
+	const FString Path = Package + TEXT(".") + Name;
+	const auto Take = [this, Model](UStaticMesh* Mesh)
 	{
-		if (!Used[Model])
-		{
-			continue;
-		}
-		const FString Name = UTF8_TO_TCHAR(Library.models()[static_cast<size_t>(Model)].mesh.c_str());
-		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Plants/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (Mesh)
 		{
 			MeshOfModel[Model] = Meshes.Add(Mesh);
@@ -265,21 +410,69 @@ void UProcDressSubsystem::LoadPlantModels(const colony::ProcDress& Dress)
 		}
 		else
 		{
-			++Absent;
+			ModelsAbsent += 1;
 		}
+	};
+	UStaticMesh* const Here = FindObject<UStaticMesh>(nullptr, *Path);
+	if (Here || bWait)
+	{
+		Take(Here ? Here : LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet));
+		return;
 	}
-	UE_LOG(LogProcDress, Log, TEXT("Generated land: %d plant library models for vines, trunk plants, logs and litter, %d missing"), Stats.PlantModels, Absent);
+	if (!FPackageName::DoesPackageExist(Package))
+	{
+		Take(nullptr);
+		return;
+	}
+	ModelsComing += 1;
+	LoadPackageAsync(Package, FLoadPackageAsyncDelegate::CreateWeakLambda(this,
+		[this, Take, Path, Serial = LoadSerial](const auto&...)
+		{
+			if (Serial == LoadSerial)
+			{
+				ModelsComing -= 1;
+				Take(FindObject<UStaticMesh>(nullptr, *Path));
+			}
+		}));
+}
+
+void UProcDressSubsystem::FinishMeshes()
+{
+	const std::vector<std::string>& Names = BuiltSim->procgen()->dress().kindNames();
+	RockMade.Init(false, Meshes.Num());
+	Overhead.Init(false, Meshes.Num());
+	for (int32 Kind = 0; Kind < PlantFirst; ++Kind)
+	{
+		RockMade[Kind] = ProcDressOnRock(Meshes[Kind]);
+		const FString Name = UTF8_TO_TCHAR(Names[static_cast<size_t>(Kind)].c_str());
+		Overhead[Kind] = Name.StartsWith(TEXT("Cave_Ceiling")) || Name.StartsWith(TEXT("Cave_Stalactite")) || Name == TEXT("Cave_Straws");
+	}
+}
+
+void UProcDressSubsystem::OrderRegions()
+{
+	const APlayerController* const PC = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : BuiltOrigin;
+	const double RegionCm = ProcDressRegionChunks * static_cast<double>(colony::ProcDress::kChunk) * 100.0;
+	const FVector2D At((Eye.X - BuiltOrigin.X) / RegionCm - 0.5, (Eye.Y - BuiltOrigin.Y) / RegionCm - 0.5);
+	RegionOrder.Reset();
+	for (int32 K = 0; K < Regions.Num(); ++K)
+	{
+		RegionOrder.Add(K);
+	}
+	const auto Far = [this, At](int32 K) { return FVector2D::DistSquared(At, FVector2D(K % RegionsX, K / RegionsX)); };
+	RegionOrder.Sort([&Far](int32 A, int32 B) { return Far(A) != Far(B) ? Far(A) < Far(B) : A < B; });
 }
 
 int32 UProcDressSubsystem::PlantPiece(const colony::ProcPiece& Piece, FTransform& Out) const
 {
 	const UTerrainSubsystem* Ground = Terrain.Get();
-	if (!Ground || !Bridge.IsValid() || Bridge->GetSim() != BuiltSim || BuiltSim == nullptr || MeshOfModel.IsEmpty() || Piece.draw == 0)
+	if (!Ground || !Sites || !Bridge.IsValid() || Bridge->GetSim() != BuiltSim || BuiltSim == nullptr || MeshOfModel.IsEmpty() || Piece.draw == 0)
 	{
 		return -1;
 	}
 	const colony::PlantLibrary& Library = Ground->GetPlantLibrary();
-	const colony::PlantPick Pick = colony::dressPick(Library, Ground->GetPlantSites(), Piece, Ground->GetPlantLibrarySeed());
+	const colony::PlantPick Pick = colony::dressPick(Library, *Sites, Piece, SitesSeed);
 	if (!Pick.valid() || !MeshOfModel.IsValidIndex(Pick.model) || MeshOfModel[Pick.model] < 0)
 	{
 		return -1;
@@ -324,8 +517,15 @@ void UProcDressSubsystem::RebuildAll()
 	{
 		return;
 	}
+	BeginBuild();
+	Sites = FindSites(SitesSeed);
+	WorkOn(BuiltSim->procgen()->dress(), 0.0);
+}
+
+void UProcDressSubsystem::BeginBuild()
+{
 	Reset();
-	const double Start = FPlatformTime::Seconds();
+	const USimSubsystem* const Source = Bridge.Get();
 	const colony::Sim& Sim = *Source->GetSim();
 	BuiltSim = &Sim;
 	BuiltGeneration = Source->GetSimGeneration();
@@ -343,31 +543,14 @@ void UProcDressSubsystem::RebuildAll()
 #if WITH_EDITOR
 	Holder->SetActorLabel(TEXT("ProcDress"));
 #endif
-	LoadMeshes(Dress);
 	Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
-	LoadPlantModels(Dress);
-	RockMade.Init(false, Meshes.Num());
-	Overhead.Init(false, Meshes.Num());
-	for (int32 Kind = 0; Kind < Meshes.Num(); ++Kind)
-	{
-		RockMade[Kind] = Kind < PlantFirst && ProcDressOnRock(Meshes[Kind]);
-		const FString Name = Kind < PlantFirst ? FString(UTF8_TO_TCHAR(Dress.kindNames()[static_cast<size_t>(Kind)].c_str())) : FString();
-		Overhead[Kind] = Name.StartsWith(TEXT("Cave_Ceiling")) || Name.StartsWith(TEXT("Cave_Stalactite")) || Name == TEXT("Cave_Straws");
-	}
+	Meshes.Reset();
+	Stats.Kinds = static_cast<int32>(Dress.kindNames().size());
 	RegionsX = (Dress.chunksX() + ProcDressRegionChunks - 1) / ProcDressRegionChunks;
 	RegionsY = (Dress.chunksY() + ProcDressRegionChunks - 1) / ProcDressRegionChunks;
 	Regions.SetNum(RegionsX * RegionsY);
-	for (int32 RY = 0; RY < RegionsY; ++RY)
-	{
-		for (int32 RX = 0; RX < RegionsX; ++RX)
-		{
-			BuildRegion(Dress, RX, RY);
-		}
-	}
+	Stage = EProcStage::Meshes;
 	ShowOverhead(true);
-	Stats.FullBuildMs = (FPlatformTime::Seconds() - Start) * 1000.0;
-	UE_LOG(LogProcDress, Log, TEXT("Generated land: %lld pieces in %d regions, %d of %d meshes found, %lld skipped, %.1f ms"), Stats.Instances, Stats.Regions,
-		Stats.KindsWithMesh, Stats.Kinds, Stats.Skipped, Stats.FullBuildMs);
 }
 
 void UProcDressSubsystem::ShowOverhead(bool bForce)
@@ -411,6 +594,15 @@ bool UProcDressSubsystem::RegionChanged(const colony::ProcDress& Dress, int32 RX
 
 void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, int32 RY)
 {
+	FRegionWork Now;
+	GatherRegion(Dress, RX, RY, Now);
+	while (DrawNextKind(Now))
+	{
+	}
+}
+
+void UProcDressSubsystem::GatherRegion(const colony::ProcDress& Dress, int32 RX, int32 RY, FRegionWork& Out)
+{
 	FProcRegion& Region = Regions[RY * RegionsX + RX];
 	if (Region.Instances > 0)
 	{
@@ -425,8 +617,10 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 	const std::array<float, 4> RockLook = BuiltSim ? BuiltSim->terrainDress().rockLook() : std::array<float, 4>{0.3f, 0.3f, 0.3f, 0.0f};
 	const float WaterM = BuiltSim ? BuiltSim->map().waterTable() : 0.0f;
 	const float WaterZ = FMath::IsFinite(WaterM) ? static_cast<float>(BuiltOrigin.Z) + WaterM * 100.0f : -1.0e6f;
-	TArray<TArray<FTransform>> ByKind;
-	TArray<TArray<float>> LookByKind;  // ProcDressLookFloats a piece, or ProcDressRockFloats (per-instance custom data)
+	Out = FRegionWork();
+	Out.Region = RY * RegionsX + RX;
+	TArray<TArray<FTransform>>& ByKind = Out.ByKind;
+	TArray<TArray<float>>& LookByKind = Out.LookByKind;
 	ByKind.SetNum(Meshes.Num());
 	LookByKind.SetNum(Meshes.Num());
 	for (int32 CY = RY * ProcDressRegionChunks; CY < FMath::Min(Dress.chunksY(), (RY + 1) * ProcDressRegionChunks); ++CY)
@@ -461,6 +655,7 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 					FQuat(FVector::RightVector, FMath::DegreesToRadians(static_cast<double>(Piece.rollDeg))) *
 					FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Piece.leanDeg)));
 				const FVector At(Piece.x * 100.0, Piece.y * 100.0, Piece.z * 100.0);
+				Region.Instances += 1;
 				ByKind[Kind].Add(PlantKind >= 0 ? Plant : FTransform(Turn, At, Scale));
 				LookByKind[Kind].Add(static_cast<float>(Piece.moss) / 255.0f);
 				LookByKind[Kind].Add(static_cast<float>(Piece.wet) / 255.0f);
@@ -478,9 +673,22 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 		}
 	}
 
-	const float CullCm = GProcDressCullM.GetValueOnGameThread() * 100.0f;
-	for (int32 Kind = 0; Kind < ByKind.Num(); ++Kind)
+	Stats.Instances += Region.Instances;
+	if (Region.Instances > 0)
 	{
+		Stats.Regions += 1;
+	}
+}
+
+bool UProcDressSubsystem::DrawNextKind(FRegionWork& Next)
+{
+	FProcRegion& Region = Regions[Next.Region];
+	const TArray<TArray<FTransform>>& ByKind = Next.ByKind;
+	const TArray<TArray<float>>& LookByKind = Next.LookByKind;
+	const float CullCm = GProcDressCullM.GetValueOnGameThread() * 100.0f;
+	while (Next.Kind < Next.ByKind.Num())
+	{
+		const int32 Kind = Next.Kind++;
 		// Digging one more metre redraws the rock kinds only, not the forest of the same region.
 		uint32 Now = 0;
 		if (ByKind[Kind].Num() > 0)
@@ -495,7 +703,6 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 			}
 			Now = FMath::Max(1u, FCrc::MemCrc32(LookByKind[Kind].GetData(), LookByKind[Kind].Num() * sizeof(float), Now));
 		}
-		Region.Instances += ByKind[Kind].Num();
 		if (Region.Drawn[Kind] == Now)
 		{
 			continue;
@@ -545,10 +752,7 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 		}
 		Component->MarkRenderStateDirty();
 		Region.Components[Kind] = Component;
+		return true;
 	}
-	Stats.Instances += Region.Instances;
-	if (Region.Instances > 0)
-	{
-		Stats.Regions += 1;
-	}
+	return false;
 }

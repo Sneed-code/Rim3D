@@ -98,6 +98,21 @@
         {"name": "Fan", "role": "spin", "axis": [0, 1, 0], "rpm": 1800}
       ]
     },
+    "Vehicle_Getaway": {
+      "art": "Vehicle_Technical", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [5.1, 2.0, 2.7], "muzzlesCm": [[0, -121.7, 222.5]], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "parts": [
+        {"name": "SteeringWheel", "role": "steer", "axis": [0, 1, 0], "full": -6},
+        {"name": "SteerFL", "role": "steer", "axis": [0, 0, 1]},
+        {"name": "SteerFR", "role": "steer", "axis": [0, 0, 1]},
+        {"name": "WheelFL", "parent": "SteerFL", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "WheelFR", "parent": "SteerFR", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "WheelBL", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "WheelBR", "role": "wheel", "axis": [-1, 0, 0]},
+        {"name": "Turret", "role": "yaw", "axis": [0, 0, 1]},
+        {"name": "Gun", "parent": "Turret", "role": "pitch", "axis": [1, 0, 0]},
+        {"name": "Barrel", "parent": "Gun", "role": "fixed"}
+      ]
+    },
     "Vehicle_Technical": {
       "art": "Vehicle_Technical", "noseYaw": -90, "groundLiftCm": 0, "boxSizeM": [5.1, 2.0, 2.7], "muzzlesCm": [[0, -121.7, 222.5]], "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
       "parts": [

@@ -432,6 +432,7 @@ public:
     bool remove(uint32_t id);
     // Takes a machine away with its rider still aboard (off on a trip; the rider is the caller's to move).
     bool takeAway(uint32_t id);
+    void shift(uint32_t id, float dx, float dy);  // a ground machine pushed on, over a line between two maps
 
     // ---- Every step ----
     void step(int64_t now);

@@ -25,6 +25,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Movement.h"
@@ -119,6 +120,7 @@ enum class JobStepKind : uint8_t {
     OperateDeposit,
     OperateWork,
     OperateFinish,
+    FollowWork,     // walk along with the player and stand by him (FollowJobs.cpp)
     PartyWork,      // stand at the party spot until it ends, gaining joy (PartyJobs.cpp)
     WarmWait,       // stay put in a warm room until the cold has let go (NeedJobs.cpp)
     ManWork,        // stand beside the gun while it is manned (ArtilleryJobs.cpp)
@@ -220,6 +222,7 @@ constexpr JobStepKind kJobsGearSteps[] = {JobStepKind::GotoThing, JobStepKind::P
                                           JobStepKind::GearWork};
 static_assert(kGearPickUpStep == 1, "the RepairGear steps moved");
 constexpr JobStepKind kJobsMendWornSteps[] = {JobStepKind::WalkToSpot, JobStepKind::GearWork};
+constexpr JobStepKind kJobsFollowSteps[] = {JobStepKind::FollowWork};
 constexpr JobStepKind kJobsPartySteps[] = {JobStepKind::WalkToSpot, JobStepKind::PartyWork};
 constexpr JobStepKind kJobsHuntSteps[] = {JobStepKind::HuntWork};
 constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
@@ -330,6 +333,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::StringWire: return {kJobsStringWireSteps, static_cast<int>(std::size(kJobsStringWireSteps))};
         case JobType::FillPool: return {kJobsFillPoolSteps, static_cast<int>(std::size(kJobsFillPoolSteps))};
         case JobType::TownChore: return {kJobsTownChoreSteps, static_cast<int>(std::size(kJobsTownChoreSteps))};
+        case JobType::FollowPlayer: return {kJobsFollowSteps, static_cast<int>(std::size(kJobsFollowSteps))};
         case JobType::LayEgg: return {kJobsLayEggSteps, static_cast<int>(std::size(kJobsLayEggSteps))};
         case JobType::WireWork: return {kJobsWireWorkSteps, static_cast<int>(std::size(kJobsWireWorkSteps))};
         case JobType::Fish: return {kJobsFishSteps, static_cast<int>(std::size(kJobsFishSteps))};
@@ -520,6 +524,7 @@ const char* jobTypeName(JobType type) {
         case JobType::WardenInteract: return "WardenInteract";
         case JobType::Attend: return "Attend";
         case JobType::TownChore: return "TownChore";
+        case JobType::FollowPlayer: return "FollowPlayer";
         case JobType::LayEgg: return "LayEgg";
         case JobType::StandBy: return "StandBy";
         case JobType::Refuel: return "Refuel";
@@ -652,6 +657,7 @@ JobSystem::JobSystem(Map& map, Things& things, Pathfinder& pathfinder, Zones& zo
     }
 
     recreation_ = RecreationRules::read(defs_);
+    loadLeisure();
 
     const Def* rules = defs_.find("Rules", "JobRules");
     idleSeconds_ = static_cast<int64_t>(rules ? rules->number("idleSeconds", kJobsIdleSeconds) : kJobsIdleSeconds);
@@ -995,6 +1001,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::SeekShelter:
         case JobType::ExtinguishFire:  // colonists fight a fire together: nothing is reserved
         case JobType::StandBy:
+        case JobType::FollowPlayer:
         case JobType::FillPool:  // several carry to one pool (PoolJobs.cpp)
             return 0;
     }
@@ -1973,6 +1980,14 @@ void JobSystem::step() {
         worker.avoid.erase(std::remove_if(worker.avoid.begin(), worker.avoid.end(),
                                           [t](const AvoidTarget& a) { return a.until <= t; }),
                            worker.avoid.end());
+        // It goes along with the player (docs/design/party.md).
+        if (party_ != nullptr && partyWith(reg, pawn)) {
+            partyStep(pawn);
+            continue;
+        }
+        if (worker.job.type == JobType::FollowPlayer) {
+            endJob(pawn, JobEnd::Interrupted, "no longer with the player");
+        }
         // A Medic or Firefighter while the alarm is on (F10): its duty instead of the think list.
         if (fieldCare_ != nullptr) {
             if (const int duty = fieldCare_->dutyWorkType(pawn); duty >= 0) {
@@ -2235,6 +2250,9 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
                                    : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
                                                                  : c.target.cell;
         // Rock can't be walked into: the pawn works from a cell next to it.
+        if (nearOnly_.r > 0.0f && std::hypot(static_cast<float>(targetCell.x) + 0.5f - nearOnly_.x, static_cast<float>(targetCell.y) + 0.5f - nearOnly_.y) > nearOnly_.r) {
+            continue;  // the party works round the player
+        }
         // The player's own order may lie outside the work square, not outside the pawn's area.
         if (areas_ != nullptr && !(ordered ? areas_->allows(pawn, targetCell) : areas_->allowsWork(pawn, targetCell))) {
             continue;
@@ -3055,6 +3073,8 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return graveWork(pawn, job, why);
         case JobStepKind::FuneralStand:
             return funeralWork(pawn, job, why);
+        case JobStepKind::FollowWork:
+            return followWork(pawn, job);
         case JobStepKind::PartyWork:
             return partyWork(pawn, job, why);
     }

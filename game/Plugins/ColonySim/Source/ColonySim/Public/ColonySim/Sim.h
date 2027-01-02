@@ -60,6 +60,9 @@ class ApparelSystem;
 class Construction;
 struct CityGround;
 struct ShipDeck;
+class Def;
+struct Quest;
+struct Site;
 class DefDatabase;
 class ArtillerySystem;
 class DefenseSystem;
@@ -71,6 +74,7 @@ class Floors;
 class RoomStats;
 struct Colonist;
 struct PawnLooks;
+struct TalkStaging;
 struct PawnGenes;
 struct GeneEffects;
 class Designations;
@@ -121,7 +125,11 @@ struct HighwayLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
+class PlayerParty;
 class SquadSystem;
+struct PartyCommand;
+struct PartyMember;
+struct PartyPerson;
 class CommanderSystem;
 class FieldCare;
 class HauntSystem;
@@ -197,6 +205,9 @@ class CustomsSystem;
 class CallerSystem;
 class QuestSystem;
 struct StoryChiefState;
+struct StoryCityState;
+struct CityPose;
+struct CrowdPlace;
 struct StoryVillage;
 class ShipSystem;
 class StarshipSystem;
@@ -502,7 +513,8 @@ public:
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
-    bool underWay(std::string* why = nullptr) const;      // that, or the main character is away, or a quest is being done
+    bool homeFought() const;                              // monsters, a mad pack, insects or machines that no raid brought are after the colony
+    bool underWay(std::string* why = nullptr) const;      // either, or the main character is away, or a quest is being done
     bool gatheringHolds(std::string* why = nullptr) const;  // people sit at a feast or a wedding (Gatherings.h)
     bool homeBusy(std::string* why = nullptr) const;      // or an event has only just begun: whoever wants to send a raid waits
     bool eventsHeld(std::string* why = nullptr) const;    // under way, or a quest's raid is about to come: no chance events
@@ -523,10 +535,41 @@ public:
     void settleVillage(const StoryVillage& village);  // on this map's world and every other map's
     bool atVillage(int tile) const;                   // somebody of the colony is up and about on that tile's map
     StoryChiefState chiefOf(const StoryVillage& village);
+    // The story in the big city (StoryCity.cpp, docs/design/story.md "In the city").
+    int storyCityTile(const std::string& scene) const;
+    StoryCityState storyCity(const std::string& goal, const std::string& who, const std::string& scene);
+    bool storySilver(int count, bool really);
+    int storySilverBrought() const;
+    void stepStoryCity();
+    std::string cityFaction() const;  // whose people live on this map's town; empty for none
+    std::string companyWarning(int tile) const;  // before she goes to that tile with others; empty: nothing to say
+    void companyTold();  // she has been told, and goes all the same
+    bool storyPlace(const std::string& key, CrowdPlace& out) const;
+    Entity storyPerson(const std::string& key) const;
+    bool storyUsable(const QuestSystem& story, Entity pawn, Entity thing, std::string& label, std::string& error) const;
+    bool storyTalk(const std::string& scene, const std::string& who);  // a talk scene with one of them, where they are
+    bool storyUse(const QuestSystem& story, Entity pawn, Entity thing, std::string& error);
+    bool storyPose(Entity pawn, CityPose& out) const;
+    // The Count's mission in the chapter's second half (`mission` of its def, StoryMission.cpp, docs/design/story.md "The mission").
+    void stepStoryMission();
+    void stepMissionStep(const Quest& quest, const Def& def);  // what the step under way needs: guards, car, rescuers, pursuers
+    void stepMissionForce(const Quest& quest, const Def& def, bool over);  // where they all go
+    void stepMissionPrisoner(const Quest& quest, const Def& def);
+    void stepMissionBring(const Quest& quest, const Def& def);
+    void storyCastPlace(const Def& def, size_t cast);      // a place of this map's for somebody who stands in a pre-made building, or at the kerb
+    bool storyPresetCell(const std::string& preset, int x, int y, int level, CellPos& out);  // blueprint coordinates to a cell
+    bool storyKerb(const std::string& key, CellPos& out);  // where a car pulls up for the room of that person of the cast
+    bool storyBind(Entity by, Entity who);                 // ties, searches and strips them; their clothes go into `by`'s bag
+    uint32_t storyCarBeside(Entity carrier) const;         // the car that would take the prisoner on the back; 0 for none
+    bool storySeat(Entity carrier, std::string& error);    // who is on the back goes into the car beside; false: no car, or why not
+    bool storySpotAway(CellPos from, float least, float most, uint64_t seed, CellPos& out);  // a way off, with room for a car
+    Entity missionPrisoner(const Def& def, Sim*& where);   // wherever they are now
     bool chiefMissing(const std::string& faction) const;
     bool headToTake(const QuestSystem& story, Entity thing) const;
-    bool enemyNear(Entity pawn, float metres) const;
+    bool enemyNear(Entity pawn, float metres, bool sameFloor = false) const;
     bool startScene(uint32_t quest, std::string& error);
+    bool startTalkHere(const std::string& scene, Entity player, std::vector<Entity> with, Event& told, std::string& error, bool evenAlone = false);  // SimTalk.cpp
+    bool talkHolds(Entity pawn) const;             // it waits while the player walks up to talk with it
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
@@ -621,6 +664,12 @@ public:
 
     // The colonist the player controls directly (ControlPawnCommand), or kNoEntity.
     Entity controlledPawn() const;
+    // Begins a talk (a Scenes def with `talk`, docs/design/scenes.md "Talks") between the player's character and `with`, in the order
+    // of the def's people after the first: everybody is put where they can be seen, face to face, and EventType::StoryScene tells Unreal. Fails,
+    // and moves nobody, when the player's character or one of them is in no state for it, too far off, or enemies are close.
+    bool startTalk(const std::string& scene, const std::vector<Entity>& with, std::string& error);
+    // The talk that was begun last, for whoever films it. Not saved: nothing in the game depends on it.
+    const TalkStaging& talkStaging() const;
     // A protagonist made like the scenario's own (Scenario.cpp) at or near `cell`, for a scene that starts without one
     // (the Debug battle's player); kNoEntity if it can't be placed.
     Entity addProtagonist(CellPos cell, uint64_t seed);
@@ -809,6 +858,11 @@ public:
     RaidSystem& raids() { return *raids_; }
     const RaidSystem& raids() const { return *raids_; }
     // The RTS command layer: squads, control groups, formations and squad goals (docs/design/squads.md).
+    // Those who go along with the player's character (docs/design/party.md). This map's part of it; party() is the one list of
+    // everybody in it on every map, the hurt and the dead too, asked of the colony's sim.
+    PlayerParty& playerParty() { return *party_; }
+    const PlayerParty& playerParty() const { return *party_; }
+    std::vector<PartyPerson> party() const;
     SquadSystem& squads() { return *squads_; }
     const SquadSystem& squads() const { return *squads_; }
     CommanderSystem& commander() { return *commander_; }
@@ -1010,6 +1064,13 @@ public:
     const FastTravelState& fastTravel() const { return fastTravel_; }
     const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
     std::string fastTravelProblem(uint32_t point) const;
+    std::string fastTravelWarning(uint32_t point) const;  // what the player should know before going there; empty: nothing
+    // The way home at a quest's end, while it is under way: how dark the picture is (0 to 1), and who came. Null otherwise.
+    const HomeReturn* homeReturn() const { return fastTravel_.way.quest != 0 ? &fastTravel_.way : nullptr; }
+    // Checkpoints (docs/design/saves.md): called between two steps, just before something that can't be taken back. `text` is what
+    // the player reads ("before the bronze door"). Nothing in the game depends on it; replays and other maps have none.
+    using SaveKeeper = std::function<void(const Sim& sim, const std::string& text)>;
+    void setSaveKeeper(SaveKeeper keeper) { saveKeeper_ = std::move(keeper); }
     // The player's own mounts and what else they could take, on the colony's sim (docs/design/mount-calls.md).
     std::vector<CallView> mountCalls() const;
     const MountCallSystem& mountCallSystem() const { return *mountCalls_; }
@@ -1525,15 +1586,46 @@ private:
         Entity pawn = kNoEntity;
     };
     Traveller findTraveller();
+    bool partyComes() const;                                         // FastTravel.cpp: somebody of the party goes along
+    bool withCompany(const Traveller& she, float metres) const;      // StoryCity.cpp: somebody else of the colony's is near her
+    void stepCompany(const Quest& quest, const Def& def);
     bool freeTraveller(const Traveller& t, std::string& error);  // off its mount or machine; false: it can't be
     const TravelPoint* travelPoint(uint32_t id) const;
     void stepFastTravel();
+    // SimParty.cpp (docs/design/party.md), on the colony's sim.
+    void sharePartyLead();
+    void stepParty();
+    void partyGlide(Entity pawn, float x, float y);
+    void partyTravellers(const Sim& map, std::vector<Entity>& with) const;
+    static void partyFree(Sim& map, const std::vector<Entity>& with);
+    void bringParty(int fromTile, int toTile, Entity lead);
+    void gatherParty(Entity lead);
+    static void placeParty(Sim& map, const std::vector<Entity>& with, CellPos round);
+    static void partyArrived(Sim& map, const std::vector<std::pair<Entity, Entity>>& moved);
+    static void partyForget(PartyMember& m);
+    bool partyCommand(const PartyCommand& c, std::string& error);
+    bool partyHome(const std::vector<std::pair<int, Entity>>& who, std::string& error);
+    int partyLeadTile_ = -2;        // where he was a step ago: -1 the colony's map, -2 nowhere. Not saved
+    bool partyWalkedOver_ = false;  // he went over a line between two tiles on his own feet or wheels since then
     std::string travellerFight(const Traveller& t) const;
     CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
+    bool standsClear(CellPos c) const;  // a person can arrive there, with room to step away
     bool freeSpotNear(CellPos want, CellPos& spot);
+    std::vector<CellPos> freeSpotsRound(CellPos spot, int count) const;  // clear cells one can walk to from `spot`, nearest first
     void putAt(Entity pawn, CellPos cell);
     Entity enterMap(const Traveller& t, Sim& map, int toTile, CellPos spot, std::string& error);
     bool travelToPoint(uint32_t point, std::string& error);
+    void putAbout(Entity pawn, CellPos round, int gap, std::vector<CellPos>& taken);
+    bool fetchHome(const Quest& quest, const Def& def);  // begins it; true once nobody is left out there
+    void stepHomeReturn();
+    bool bringEverybody(HomeReturn& way, std::string& error);
+    // QuestStages.cpp: what a quest's step sends at you, and the checkpoints.
+    Sim* questMap(const Quest& quest, const Def& def, const std::string& path, Site** site);
+    bool sendFight(const Quest& quest, const Def& def, const std::string& path);
+    bool fightOver(const Quest& quest, const Def& def, const std::string& path);
+    void arriveAt(const Quest& quest);  // somebody is the first to get to its place
+    void watchSavePoints();
+    void keepSavePoint();
     bool raiseCityPresets(std::string& error);  // the city's pre-made buildings, as finished ones (CityPresets.cpp)
     void stepCityLines();  // on foot from one district of the city into the next (CityLines.cpp)
     void hashFastTravel(StateHasher& h) const;
@@ -1709,6 +1801,7 @@ private:
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
+    std::unique_ptr<PlayerParty> party_;       // after the fighters, riding, aircraft and carrying
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<HauntSystem> haunts_;
@@ -1850,6 +1943,7 @@ private:
     // Joined tiles nobody is near, by tile, and those still being packed (finishPacking moves them over).
     mutable std::vector<SleepingMap> sleeping_;
     mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
+    std::shared_ptr<TalkStaging> talkStaging_;  // null until the first; not state
     std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
     std::vector<int> held_;  // holdJoinedMap
     std::function<void(int, const Sim&)> madeAhead_;  // setMadeAhead
@@ -1865,6 +1959,16 @@ private:
     DevOptions dev_;
     FastTravelState fastTravel_;      // the colony's sim only
     FastTravelRules fastTravelRules_;
+    SaveKeeper saveKeeper_;
+    struct SavePoint {  // a checkpoint that is due; none of this is saved
+        std::string text;
+        uint32_t quest = 0;
+        int step = -1;     // the step it has to come before, -1: any time soon
+        int64_t at = 0;    // sim step
+    };
+    std::vector<SavePoint> savePointsDue_;
+    std::vector<std::pair<uint32_t, int>> savePointsKept_;  // quest, step: kept since somebody came near
+    bool savePointsSeen_ = false;
     DevEventState devEvents_;  // docs/design/dev-events.md
 };
 

@@ -6,8 +6,8 @@
     "costStuffCount": 1,
     "visual": { "link": { "thickness": 0.12 }, "parts": [{ "shape": "box", "size": [0, 0, 1.1], "stuff": true }] },
     "stats": { "maxHitPoints": 40, "workToBuild": 100.8, "flammability": 1.0 },
-    "building": { "fence": true, "dragShape": "Outline", "groundFit": "Conform" },
-    "ours": ["visual", "building.dragShape", "building.groundFit"],
+    "building": { "fence": true, "dragShape": "Outline", "groundFit": "Conform", "leanM": 1.1 },
+    "ours": ["visual", "building.leanM", "building.dragShape", "building.groundFit"],
     "note": "Wiki-checked 2026-11-19: 1 stuff, 40 HP, 70 ticks of work (x 1.44 = 100.8 game seconds), path cost 80, cover 25%, 100% flammable. Pen animals can't cross it; people can (docs/design/husbandry.md, Fences)."
   },
   {

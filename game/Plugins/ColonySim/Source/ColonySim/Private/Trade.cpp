@@ -371,6 +371,9 @@ void TradeSystem::answerHits() {
             continue;
         }
         const Grudge* known = grudge(faction);
+        if (known != nullptr && known->company && known->until > now()) {
+            continue;  // they began it, and nobody holds a shot back against anybody (StoryCity.cpp)
+        }
         if (known != nullptr) {
             provoke(faction);  // still at it: it goes on
             continue;
@@ -407,7 +410,8 @@ void TradeSystem::provoke(const std::string& faction) {
         it = state_.grudges.insert(it, std::move(fresh));
     }
     const int64_t last = it->lastHit;
-    const bool fresh = it->until <= now();
+    const bool fresh = it->until <= now() || it->company;
+    it->company = false;
     it->lastHit = now();
     it->until = now() + static_cast<int64_t>(rules_.provokeHours * static_cast<float>(kSecondsPerHour));
     const bool again = !fresh && now() - last >= kSecondsPerHour;
@@ -428,6 +432,44 @@ void TradeSystem::provoke(const std::string& faction) {
         const Def* def = defs_.find("Factions", faction);
         if (!def->flag("permanentEnemy") && !def->flag("noReputation")) {
             adjustGoodwill(faction, fresh ? rules_.provokeCost : rules_.provokeRenewCost, ignored, "you attacked their people");
+        }
+    }
+}
+
+void TradeSystem::openFire(const std::string& faction, int seconds, float perKill) {
+    if (peace_ || seconds <= 0 || defs_.find("Factions", faction) == nullptr) {
+        return;
+    }
+    auto it = std::lower_bound(state_.grudges.begin(), state_.grudges.end(), faction, [](const Grudge& g, const std::string& n) { return g.faction < n; });
+    if (it == state_.grudges.end() || it->faction != faction) {
+        Grudge fresh;
+        fresh.faction = faction;
+        it = state_.grudges.insert(it, std::move(fresh));
+    }
+    if (it->until > now() && !it->company) {
+        return;  // they fight already, over something worse
+    }
+    const bool begins = it->until <= now();
+    it->company = true;
+    it->lastHit = now();
+    it->until = now() + seconds;
+    it->nextWave = 0;
+    companyPerKill_ = perKill;
+    if (!begins) {
+        return;
+    }
+    for (Visit& visit : state_.visits) {
+        if (visit.faction == faction && visit.kind == VisitKind::Settlement && visit.phase != VisitPhase::Defending) {
+            defend(visit, true);
+        }
+    }
+    emit(EventType::RaidDeed, 0, kNoEntity, 0.0f, "provoked: " + faction);
+}
+
+void TradeSystem::ceaseFire(const std::string& faction) {
+    for (Grudge& g : state_.grudges) {
+        if (g.faction == faction && g.company) {
+            g.until = std::min(g.until, now());
         }
     }
 }
@@ -797,6 +839,16 @@ bool TradeSystem::readKind(const std::string& kindName, KindInfo& out, std::stri
     return true;
 }
 
+bool TradeSystem::readTownKind(const std::string& faction, const std::string& kindName, KindInfo& out, std::string& error) const {
+    if (!readKind(kindName, out, error)) {
+        return false;
+    }
+    if (townRace_ && out.race == "Human" && out.lineage.empty() && troopLineage(defs_, faction, out.def).empty()) {
+        out.lineage = townRace_((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+    }
+    return true;
+}
+
 bool TradeSystem::nearestFree(float x, float y, CellPos from, int radius, CellPos& out) const {
     const CellPos c0{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
     Regions& regions = map_.regions();
@@ -847,7 +899,7 @@ bool TradeSystem::pickEntry(const CellPos& target, int edge, CellPos& entry) con
     return false;
 }
 
-bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role, CellPos cell, uint64_t base, bool defending) {
+bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role, CellPos cell, uint64_t base, bool defending, const GuestInfo* who, int age) {
     entt::registry& reg = things_.registry();
     const Entity pawn = things_.spawn(kind.race, cell);
     if (pawn == kNoEntity || !reg.all_of<Mover, Posture>(pawn)) {
@@ -859,8 +911,17 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     ColonistGenOptions options;
     options.traitPoints = traitPoints_;
     const std::string lineage = kind.lineage.empty() ? troopLineage(defs_, visit.faction, kind.def) : kind.lineage;
-    options.women = womenOnlyLineage(defs_, lineage);
+    options.women = womenOnlyLineage(defs_, lineage) || (who != nullptr && who->female);
+    options.age = age;
     bool made = generateColonist(defs_, base, false, person, ignored, options);
+    for (int tries = 0; tries < 40 && made && who != nullptr && person.female != who->female; ++tries) {
+        made = generateColonist(defs_, ++base, false, person, ignored, options);
+    }
+    if (who != nullptr) {
+        person.firstName = who->first;
+        person.nickName = who->nick;
+        person.lastName = who->last;
+    }
     const auto peaceful = [&] { return std::find(person.disabledWorkTags.begin(), person.disabledWorkTags.end(), "Violent") != person.disabledWorkTags.end(); };
     for (int tries = 0; tries < 20 && made && kind.trainedBy != nullptr && peaceful(); ++tries) {
         made = generateColonist(defs_, ++base, false, person, ignored, options);
@@ -1471,7 +1532,7 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
         KindInfo info;
-        if (!readKind(m.first, info, error)) {
+        if (!readTownKind(faction, m.first, info, error)) {
             return false;
         }
         infos.push_back(std::move(info));
@@ -1524,7 +1585,7 @@ void TradeSystem::townControl(uint32_t id) {
     }
 }
 
-Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind) {
+Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error, const std::string& kind, const std::string& lineage) {
     Visit* visit = nullptr;
     for (Visit& v : state_.visits) {
         if (v.id == id) {
@@ -1548,8 +1609,11 @@ Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, s
     if (!kind.empty()) {
         bring.front().first = kind;
     }
-    if (!readKind(bring.front().first, info, error)) {
+    if (!readTownKind(visit->faction, bring.front().first, info, error)) {
         return kNoEntity;
+    }
+    if (!lineage.empty() && info.race == "Human") {
+        info.lineage = lineage;
     }
     const size_t before = visit->members.size();
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
@@ -1590,12 +1654,15 @@ bool TradeSystem::settlementCell(const Visit& visit, CellPos& out) const {
     return false;
 }
 
-void TradeSystem::defend(Visit& visit) {
+void TradeSystem::defend(Visit& visit, bool guardsOnly) {
     entt::registry& reg = things_.registry();
     visit.phase = VisitPhase::Defending;
     for (const Entity m : visit.members) {
         if (const Visitor* v = reg.try_get<Visitor>(m); v != nullptr && (v->role == VisitorRole::Slave || v->role == VisitorRole::Arena)) {
             continue;  // the people for sale (and the pit's fighters) have no part in it: nobody shoots them
+        }
+        if (const Visitor* v = guardsOnly ? reg.try_get<Visitor>(m) : nullptr; v != nullptr && v->role != VisitorRole::Guard) {
+            continue;
         }
         reg.remove<Visitor>(m);
         Fighter* f = reg.try_get<Fighter>(m);
@@ -2369,6 +2436,10 @@ void TradeSystem::step(const std::vector<Event>& events) {
             if (!faction.empty()) {
                 adjustGoodwill(faction, rules_.releaseGoodwill, ignored, "a prisoner released");
             }
+        } else if (const Grudge* company = e.type == EventType::PawnDied && eventReg.valid(e.thing) && !state_.grudges.empty() ? grudge(factionOf(e.thing)) : nullptr;
+                   company != nullptr && company->company) {
+            std::string ignored;
+            adjustGoodwill(company->faction, companyPerKill_, ignored, "one of theirs killed");
         } else if (e.type == EventType::PawnDied && eventReg.valid(e.thing) && eventReg.all_of<Visitor>(e.thing) &&
                    eventReg.get<Visitor>(e.thing).role != VisitorRole::Arena &&  // a death in the pit is nobody's fault
                    convoy(eventReg.get<Visitor>(e.thing).visit) == nullptr) {     // and on the road there is somebody to blame (Convoys.h)
@@ -2440,7 +2511,8 @@ void TradeSystem::step(const std::vector<Event>& events) {
             }
             if (!over && visit.phase == VisitPhase::Staying) {
                 if (hostile(visit.faction)) {
-                    defend(visit);
+                    const Grudge* why = grudge(visit.faction);
+                    defend(visit, why != nullptr && why->company);
                 } else {
                     if (t >= visit.nextWander && visit.range > 0) {
                         wander(visit);
@@ -2580,6 +2652,7 @@ void TradeSystem::hashState(StateHasher& h) const {
         h.add(g.until);
         h.add(g.nextWave);
         h.add(g.waves);
+        h.add(g.company);
     }
     h.add(state_.nextVisit);
     h.add(state_.lastDrift);

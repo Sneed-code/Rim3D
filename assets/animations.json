@@ -1933,6 +1933,249 @@
       "loop": false,
       "comment": "Video mocap (grok_165_scream_cower, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ScreamCower/ScreamCower.fbx"
+    },
+    {
+      "name": "SmokeStandB",
+      "fbx": "game/Saved/Mocap/SmokeStandB/SmokeStandB.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_28, 19.9 s): smokes with the right hand, a sip from the left in between.",
+      "source": "project files Mocap/clean/SmokeStandB/SmokeStandB.fbx"
+    },
+    {
+      "name": "SmokeEasy",
+      "fbx": "game/Saved/Mocap/SmokeEasy/SmokeEasy.fbx",
+      "loop": true,
+      "comment": "A draw on a smoke, standing; then the arm held out at ease for a while. Cut by tools/mocap/game_prep.py from SmokeDraw 0.5-4.2 s, SmokeDraw 4.2-3.5 s backwards.",
+      "source": "project files Mocap/clean/SmokeEasy/SmokeEasy.fbx"
+    },
+    {
+      "name": "SmokeStand",
+      "fbx": "game/Saved/Mocap/SmokeStand/SmokeStand.fbx",
+      "loop": true,
+      "comment": "Grok 212_smoke_plain: a draw on a smoke, standing, the arms at the sides at both ends.",
+      "source": "project files Mocap/clean/SmokeStand/SmokeStand.fbx"
+    },
+    {
+      "name": "LightUp",
+      "fbx": "game/Saved/Mocap/LightUp/LightUp.fbx",
+      "comment": "Lights the joint behind a cupped hand, first long draw, breathes out",
+      "source": "project files Mocap/clean/LightUp/LightUp.fbx"
+    },
+    {
+      "name": "SmokeArms",
+      "fbx": "game/Saved/Mocap/SmokeArms/SmokeArms.fbx",
+      "loop": true,
+      "comment": "Arms folded between draws, smokes with the free hand",
+      "source": "project files Mocap/clean/SmokeArms/SmokeArms.fbx"
+    },
+    {
+      "name": "SmokeLean",
+      "fbx": "game/Saved/Mocap/SmokeLean/SmokeLean.fbx",
+      "loop": true,
+      "comment": "Leans back against a wall, one long breath out",
+      "source": "project files Mocap/clean/SmokeLean/SmokeLean.fbx"
+    },
+    {
+      "name": "SmokeBench",
+      "fbx": "game/Saved/Mocap/SmokeBench/SmokeBench.fbx",
+      "loop": true,
+      "comment": "Sits and smokes, elbows on the knees",
+      "source": "project files Mocap/clean/SmokeBench/SmokeBench.fbx"
+    },
+    {
+      "name": "SmokeGround",
+      "fbx": "game/Saved/Mocap/SmokeGround/SmokeGround.fbx",
+      "loop": true,
+      "comment": "Sits on the ground and smokes",
+      "source": "project files Mocap/clean/SmokeGround/SmokeGround.fbx"
+    },
+    {
+      "name": "SmokeSquat",
+      "fbx": "game/Saved/Mocap/SmokeSquat/SmokeSquat.fbx",
+      "loop": true,
+      "comment": "Squats on the heels and smokes",
+      "source": "project files Mocap/clean/SmokeSquat/SmokeSquat.fbx"
+    },
+    {
+      "name": "SmokeStub",
+      "fbx": "game/Saved/Mocap/SmokeStub/SmokeStub.fbx",
+      "comment": "Drops the end of a smoke and treads it out",
+      "source": "project files Mocap/clean/SmokeStub/SmokeStub.fbx"
+    },
+    {
+      "name": "SmokeCough",
+      "fbx": "game/Saved/Mocap/SmokeCough/SmokeCough.fbx",
+      "comment": "Smokes, and it goes down the wrong way: a cough",
+      "source": "project files Mocap/clean/SmokeCough/SmokeCough.fbx"
+    },
+    {
+      "name": "SmokePipe",
+      "fbx": "game/Saved/Mocap/SmokePipe/SmokePipe.fbx",
+      "loop": true,
+      "comment": "Smokes a pipe standing, points with its stem",
+      "source": "project files Mocap/clean/SmokePipe/SmokePipe.fbx"
+    },
+    {
+      "name": "PairPassJoint",
+      "fbx": "game/Saved/Mocap/PairPassJoint/PairPassJoint.fbx",
+      "comment": "Draws on a joint and hands it to somebody in front",
+      "source": "project files Mocap/clean/PairPassJoint/PairPassJoint.fbx"
+    },
+    {
+      "name": "WaterPipe",
+      "fbx": "game/Saved/Mocap/WaterPipe/WaterPipe.fbx",
+      "loop": true,
+      "comment": "Sits cross-legged at a water pipe",
+      "source": "project files Mocap/clean/WaterPipe/WaterPipe.fbx"
+    },
+    {
+      "name": "PairPassJointB",
+      "fbx": "game/Saved/Mocap/PairPassJointB/PairPassJointB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairPassJoint, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairPassJointPartner.",
+      "source": "project files Mocap/clean/PairPassJointB/PairPassJointB.fbx"
+    },
+    {
+      "name": "InjectArm",
+      "fbx": "game/Saved/Mocap/InjectArm/InjectArm.fbx",
+      "comment": "An injector into the left forearm, then stretches the arm (Grok)",
+      "source": "project files Mocap/clean/InjectArm/InjectArm.fbx"
+    },
+    {
+      "name": "TakePill",
+      "fbx": "game/Saved/Mocap/TakePill/TakePill.fbx",
+      "comment": "Looks at the pill in the palm, throws it in and swallows (Grok)",
+      "source": "project files Mocap/clean/TakePill/TakePill.fbx"
+    },
+    {
+      "name": "SnortOver",
+      "fbx": "game/Saved/Mocap/SnortOver/SnortOver.fbx",
+      "comment": "Bends over with a tube at the nose, the other hand below, head up, wipes the nose (Grok, mirrored: the tube is in the right hand)",
+      "source": "project files Mocap/clean/SnortOver/SnortOver.fbx"
+    },
+    {
+      "name": "TeaSip",
+      "fbx": "game/Saved/Mocap/TeaSip/TeaSip.fbx",
+      "comment": "Drinks tea from a bowl in both hands (Grok)",
+      "source": "project files Mocap/clean/TeaSip/TeaSip.fbx"
+    },
+    {
+      "name": "DreamySway",
+      "fbx": "game/Saved/Mocap/DreamySway/DreamySway.fbx",
+      "loop": true,
+      "comment": "High on smokeleaf: sways, looks at the own hand (Grok)",
+      "source": "project files Mocap/clean/DreamySway/DreamySway.fbx"
+    },
+    {
+      "name": "WiredIdle",
+      "fbx": "game/Saved/Mocap/WiredIdle/WiredIdle.fbx",
+      "loop": true,
+      "comment": "Wired: fidgets, steps about, looks round (Grok)",
+      "source": "project files Mocap/clean/WiredIdle/WiredIdle.fbx"
+    },
+    {
+      "name": "NodOff",
+      "fbx": "game/Saved/Mocap/NodOff/NodOff.fbx",
+      "comment": "Smoked too much: the head sinks, jerks up; sitting (Grok)",
+      "source": "project files Mocap/clean/NodOff/NodOff.fbx",
+      "loop": true
+    },
+    {
+      "name": "Shakes",
+      "fbx": "game/Saved/Mocap/Shakes/Shakes.fbx",
+      "comment": "Going without: hugs itself, scratches (Grok)",
+      "source": "project files Mocap/clean/Shakes/Shakes.fbx",
+      "loop": true
+    },
+    {
+      "name": "DrinkSeated",
+      "fbx": "game/Saved/Mocap/DrinkSeated/DrinkSeated.fbx",
+      "loop": true,
+      "comment": "Drinks sitting, two sips (Grok)",
+      "source": "project files Mocap/clean/DrinkSeated/DrinkSeated.fbx"
+    },
+    {
+      "name": "AmpedIdle",
+      "fbx": "game/Saved/Mocap/AmpedIdle/AmpedIdle.fbx",
+      "loop": true,
+      "comment": "On go-juice: shakes the arms loose, shadow boxes (Grok)",
+      "source": "project files Mocap/clean/AmpedIdle/AmpedIdle.fbx"
+    },
+    {
+      "name": "HoldHead",
+      "fbx": "game/Saved/Mocap/HoldHead/HoldHead.fbx",
+      "loop": true,
+      "comment": "A hangover: both hands at the temples (Grok)",
+      "source": "project files Mocap/clean/HoldHead/HoldHead.fbx"
+    },
+    {
+      "name": "PairGiveLightB",
+      "fbx": "game/Saved/Mocap/PairGiveLightB/PairGiveLightB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairGiveLight, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairGiveLightPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairGiveLightB/PairGiveLightB.fbx"
+    },
+    {
+      "name": "PairGiveLight",
+      "fbx": "game/Saved/Mocap/PairGiveLight/PairGiveLight.fbx",
+      "comment": "Gives somebody a light, the other hand round the flame; a pair (Grok)",
+      "source": "project files Mocap/clean/PairGiveLight/PairGiveLight.fbx"
+    },
+    {
+      "name": "PairTalkSmoke",
+      "fbx": "game/Saved/Mocap/PairTalkSmoke/PairTalkSmoke.fbx",
+      "loop": true,
+      "comment": "Two who smoke together (Grok)",
+      "source": "project files Mocap/clean/PairTalkSmoke/PairTalkSmoke.fbx"
+    },
+    {
+      "name": "PairTalkSmokeB",
+      "fbx": "game/Saved/Mocap/PairTalkSmokeB/PairTalkSmokeB.fbx",
+      "loop": true,
+      "comment": "Two who smoke together (Grok)",
+      "source": "project files Mocap/clean/PairTalkSmokeB/PairTalkSmokeB.fbx"
+    },
+    {
+      "name": "PairShareBenchA",
+      "fbx": "game/Saved/Mocap/PairShareBenchA/PairShareBenchA.fbx",
+      "loop": true,
+      "comment": "Two on a bench: one draws, hands it over, the other draws; then backwards, so it comes back (Grok)",
+      "source": "project files Mocap/clean/PairShareBenchA/PairShareBenchA.fbx"
+    },
+    {
+      "name": "PairShareBenchB",
+      "fbx": "game/Saved/Mocap/PairShareBenchB/PairShareBenchB.fbx",
+      "loop": true,
+      "comment": "Two on a bench: one draws, hands it over, the other draws; then backwards, so it comes back (Grok)",
+      "source": "project files Mocap/clean/PairShareBenchB/PairShareBenchB.fbx"
+    },
+    {
+      "name": "SmokeLounge",
+      "fbx": "game/Saved/Mocap/SmokeLounge/SmokeLounge.fbx",
+      "loop": true,
+      "comment": "Smokes sunk in a low armchair (Grok)",
+      "source": "project files Mocap/clean/SmokeLounge/SmokeLounge.fbx"
+    },
+    {
+      "name": "SmokeChair",
+      "fbx": "game/Saved/Mocap/SmokeChair/SmokeChair.fbx",
+      "loop": true,
+      "comment": "Smokes on a chair, legs crossed (Grok)",
+      "source": "project files Mocap/clean/SmokeChair/SmokeChair.fbx"
+    },
+    {
+      "name": "SmokeRailing",
+      "fbx": "game/Saved/Mocap/SmokeRailing/SmokeRailing.fbx",
+      "loop": true,
+      "comment": "Smokes with both forearms on a railing (Grok)",
+      "source": "project files Mocap/clean/SmokeRailing/SmokeRailing.fbx"
+    },
+    {
+      "name": "SmokeNervous",
+      "fbx": "game/Saved/Mocap/SmokeNervous/SmokeNervous.fbx",
+      "loop": true,
+      "comment": "Smokes in haste, rubs the neck (Grok)",
+      "source": "project files Mocap/clean/SmokeNervous/SmokeNervous.fbx"
     }
   ],
   "sets": [

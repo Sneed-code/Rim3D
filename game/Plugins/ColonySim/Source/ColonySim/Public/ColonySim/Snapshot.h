@@ -216,6 +216,7 @@ struct ThingView {
     // stays where it fell. A full health report is `Sim::healthReport`.
     bool downed = false;
     bool dead = false;
+    bool storyWaits = false;   // somebody of the story the main character is to speak to, or answer, now: F at them does it
     bool questBody = false;    // a dead body the story wants something of: F at it takes that (docs/design/story.md)
     bool downedAwake = false;  // downed but conscious (not knocked out): Unreal lets it moan and beg
     // Dead bodies (docs/design/spoilage.md "Corpses"): rot-days so far, the rot stage, and the flies and
@@ -443,6 +444,8 @@ struct ThingView {
     bool sheltering = false;
     bool fleeing = false;
     uint32_t squad = 0;
+    uint8_t party = 0;         // the player's party (docs/design/party.md): 0 not in it, 1 in it but about its own business, 2 with the player, 3 told to wait
+    uint16_t partyGroups = 0;  // its quick groups, bit 0 for group 1
     uint32_t commandSquad = 0;  // the player's (or a scene's) command squad it is in, 0 for none (docs/design/squads.md)
     // Prisoners (docs/design/prisoners.md): held in a prison bed, what wardens do with it (a PrisonerMode number) and its
     // resistance; a bed marked for prisoners.
@@ -491,6 +494,7 @@ struct ThingView {
     float executionSeconds = 0.0f;  // ...and how far it has got
     bool executionDone = false;
     bool carryBedNear = false;
+    bool carrySeatNear = false;  // a prisoner of the story on the back, and a car beside that takes them
     // Humanlike pawns: their looks, Snapshot::looks[looks]; -1 for other things.
     int32_t looks = -1;
     // Pawns with a body (docs/design/wounds.md): their wounds and lost parts that show on the skin, `woundCount` from
@@ -886,7 +890,7 @@ struct MotionView {
     float y = 0.0f;
     float faceX = 0.0f;       // unit; 0, 0 keeps the way it stands
     float faceY = 0.0f;
-    float seatM = 0.0f;       // the seat's or mattress's height over the floor; fishing: the water's over the feet (below 0)
+    float seatM = 0.0f;       // the seat's or mattress's height over the floor; fishing: the water's over the feet (below 0); leaning: the rail's
     float sync = -1.0f;       // the sim's own clock for it, real seconds at 1x since it began (a pair's, a body being lifted); -1 none
 };
 
@@ -1211,6 +1215,9 @@ struct QuestView {
     int effort = 0;           // 1 to 5, or 0 for one that asks nothing (docs/design/difficulty.md)
     std::string effortName;   // "hard"
     std::string effortWho;    // who to bring
+    int partyLeast = 0;       // and how many that is, you counted (0: it doesn't say)
+    int partyMost = 0;
+    std::string advice;       // a sentence more about it, or empty
     int xp = 0;               // what the main character gets for it
     std::vector<std::pair<std::string, int>> rewards;
     // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
@@ -1233,6 +1240,8 @@ struct QuestView {
     int siteTile = -1;
     std::string siteName;
     bool siteHome = false;
+    bool asksHere = false;    // the main character stands before whoever asks: the answers in `options` can be given now
+    bool sitePlaced = false;  // a story's place: siteX and siteY are known, on the map of siteTile
     float siteX = 0.0f;
     float siteY = 0.0f;
     float siteRadius = 0.0f;
@@ -1813,6 +1822,7 @@ struct RiftView {
     float open = 0.0f;                // 0 shut to 1 as wide as it gets
     float age = 0.0f;                 // real seconds at 1x
     float shutting = -1.0f;           // since it began to shut; under 0: it hasn't
+    float light[3] = {0.42f, 0.22f, 1.0f};  // the colour that comes up out of it
 };
 
 // Somebody who just blinked: the way feet would have taken, first point where they left.
@@ -2177,6 +2187,7 @@ struct Snapshot {
     std::vector<SquadView> squads;
     // The RTS command layer (docs/design/squads.md): on or off, its squads by id, and control groups 1 to 9 (index 0
     // unused), each the pawns bound to that number key.
+    bool partyCalled = false;  // the party comes to the player at home too
     bool rtsOn = false;
     std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
     std::vector<ArmyView> armies;

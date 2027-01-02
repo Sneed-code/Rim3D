@@ -1,0 +1,292 @@
+{
+ "NewcomerTales/NewcomerTales.json": {
+  "Newcomer_Human_1/scene": [
+   "{name} drags a cracked silver suitcase up the path, still wearing the paper slippers from a cold pod.",
+   "{name} squelches up the track in wet paper pod-slippers, wrestling a split silver suitcase over the stones."
+  ],
+  "Newcomer_Human_1/said": [
+   "I saw your pod break off from mine before my chute ripped. Mine came down in a bog, and I lost my shoes pulling the luggage out. I used to sell marine insurance, which nobody here wants. I have four clean shirts left. Let me stay and I will stop complaining.",
+   "My canopy tore right after your pod split away from mine. I went straight into a bog and left both shoes down in the peat trying to save my luggage. Marine insurance was my line, which is about as much use here as a chocolate anchor. Still got four clean shirts, though. Take me in and I'll pack in the whinging."
+  ],
+  "Newcomer_Human_1/accepted": [
+   "{name} drags {his} broken suitcase past you and asks if there is somewhere to hang a damp blazer. {He} does not let go of the handle.",
+   "{name} hauls {his} battered case past you and immediately wants to know if there's a rail for a damp blazer. {He} keeps a white-knuckled grip on the handle the whole time."
+  ],
+  "Newcomer_Human_1/declined": [
+   "{name} zips {his} jacket to the chin and starts back towards the bog, pulling the suitcase on one wheel.",
+   "{name} pulls {his} collar zip right up to the chin and bumps the suitcase back towards the mire on its one surviving wheel."
+  ],
+  "Newcomer_Human_2/scene": [
+   "{name} walks up carrying a cast-iron frying pan with a brass artillery fuse jammed into the handle.",
+   "{name} arrives gripping a heavy iron skillet with a brass shell fuse wedged straight through the handle."
+  ],
+  "Newcomer_Human_2/said": [
+   "An old Remnant mortar woke up on Tuesday and flattened every house in my hamlet. Forty-two people, plus the pig. The machine plays a little horn tune before it fires, so I hid behind the well. I kept the pan because it is seasoned. I don't snore, and I will sleep anywhere.",
+   "On Tuesday an old Remnant mortar switched itself back on and levelled my whole hamlet. Forty-two neighbours, plus the pig. Luckily the bastard plays a little horn tune before it drops a round, which gave me time to dive behind the well. I kept the pan because it's properly seasoned. I'll kip anywhere and I never snore."
+  ],
+  "Newcomer_Human_2/accepted": [
+   "{name} wipes soot off the pan with {his} sleeve and checks the underside for cracks. {He} tucks it under {his} arm and follows you in.",
+   "{name} scrubs a streak of soot off the iron with {his} cuff and squints at the base for hairline splits. {He} clamps the pan beneath {his} elbow and follows you inside."
+  ],
+  "Newcomer_Human_2/declined": [
+   "{name} rests the frying pan on {his} shoulder like a shovel and walks off into the scrub.",
+   "{name} hoists the skillet onto {his} shoulder like a trenching spade and marches back out into the scrub."
+  ],
+  "Newcomer_Human_3/scene": [
+   "{name} arrives with a severed bakelite handset tied to {his} belt by four metres of coiled black cord.",
+   "{name} arrives with four metres of coiled black flex knotted to {his} belt, a severed bakelite handset knocking at the end."
+  ],
+  "Newcomer_Human_3/said": [
+   "Twelve years in the Party Line, waiting my turn at the booth. Last week the phone rang for me, and whatever breathed down the wire told me to bite off my own thumbs. I hung up. They don't have a word for that. Have you got a room where nothing rings?",
+   "I queued twelve years in the Party Line for my turn in the booth. Last week the bell finally went for me, and whatever was breathing on the other end told me to chew my own thumbs off. So I put the receiver down. They haven't even got a word for hanging up. Have you got a bunk where nothing rings?"
+  ],
+  "Newcomer_Human_3/accepted": [
+   "{name} unknots the black cord from {his} waist and drops the handset in the dirt. {He} looks at it for a while before stepping inside.",
+   "{name} works the knotted black flex loose from {his} waist and lets the handset thud into the dirt. {He} stands watching it for a long beat before stepping past you."
+  ],
+  "Newcomer_Human_3/declined": [
+   "{name} holds the dead receiver back to {his} ear and hurries into the trees.",
+   "{name} presses the dead receiver tight against {his} ear again and bolts back into the treeline."
+  ],
+  "Newcomer_Human_4/scene": [
+   "{name} approaches with spotless cuffs, chewing thoughtfully on a sliver of dried rind.",
+   "{name} strolls up in remarkably spotless cuffs, chewing slowly on a thin curl of dried rind."
+  ],
+  "Newcomer_Human_4/said": [
+   "Our barge broke its back on the outer reef. Four of us reached the sandbar, and only I had the sense to pack salt. People get theatrical about what happens on a bare rock with no gulls. I left the boots behind. I am tidy, and I never ask for seconds.",
+   "Our barge snapped clean in half on the outer reef. Four of us made the sandbar, and I was the only one with the foresight to bring salt. Honestly, people get dreadfully dramatic about what happens on a bare rock with no gulls. I left the boots there, if that helps. I keep a neat bunk and I never ask for seconds."
+  ],
+  "Newcomer_Human_4/accepted": [
+   "{name} gives a polite little bow and wipes {his} palms on {his} trousers. {He} asks what you do with kitchen scraps.",
+   "{name} offers a neat little nod and brushes {his} palms down the sides of {his} trousers. {He} politely asks how you dispose of kitchen scraps."
+  ],
+  "Newcomer_Human_4/declined": [
+   "{name} sighs like a disappointed accountant and heads back towards the coast, checking {his} teeth with a fingernail.",
+   "{name} lets out the dry sigh of a cheated bookkeeper and turns back towards the coast, picking at {his} back teeth with a thumbnail."
+  ],
+  "Newcomer_Human_5/scene": [
+   "{name} limps in clutching a padlocked tin box to {his} ribs, with dried mud crusted all the way up {his} knees.",
+   "{name} hobbles in with mud dried hard up to {his} kneecaps, clamping a padlocked tin cashbox tight against {his} ribs."
+  ],
+  "Newcomer_Human_5/said": [
+   "I kept the payroll for a Red Ledger platoon until the captain billed us three silver a week for river water. So I nicked the strongbox. There is bugger all inside except brass chits and two IOUs. They have stopped looking, I think. Let me sit in your back corner.",
+   "I ran payroll for a Red Ledger platoon until our captain started docking us three silver a week to drink out of the river. So I legged it with the strongbox. Turns out there's sod all in it except brass chits and two IOUs. Pretty sure they've given up the chase. Just stick me in a back corner."
+  ],
+  "Newcomer_Human_5/accepted": [
+   "{name} slips past you at a trot, already hunting for a spade to bury {his} tin box.",
+   "{name} scuttles past you on {his} good leg, eyes already darting around for a spade to bury {his} tin box."
+  ],
+  "Newcomer_Human_5/declined": [
+   "{name} swears under {his} breath and limps back into the undergrowth, hugging {his} tin box.",
+   "{name} mutters a ripe curse under {his} breath and limps back into the ferns, hugging the box to {his} chest."
+  ],
+  "Newcomer_Human_6/scene": [
+   "{name} turns up pushing a wicker pram loaded entirely with neatly stacked bundles of yellow Concord forms.",
+   "{name} arrives wheeling a wicker pram packed to the brim with squared-off stacks of yellow Concord forms."
+  ],
+  "Newcomer_Human_6/said": [
+   "Twenty-six years at the Thalassa Harbour Registry, and they gave my seat by the window to the deputy's nephew. One leg was shorter, and I had folded a pamphlet under it myself. I packed my forms and walked inland. I go to bed early, and I have no interest in drama.",
+   "Twenty-six years I gave the Thalassa Harbour Registry, and they handed my desk by the window to the deputy's nephew. The chair had a short leg, and I had wedged a folded pamphlet under it myself. So I loaded my forms and marched inland. I turn in early and I have no time for office politics."
+  ],
+  "Newcomer_Human_6/accepted": [
+   "{name} parks {his} wicker pram with both wheels straight and asks where you keep the blank paper. {He} looks genuinely pleased.",
+   "{name} lines the wheels of {his} wicker pram up dead straight and asks where the blank paper is kept. {He} looks quietly thrilled."
+  ],
+  "Newcomer_Human_6/declined": [
+   "{name} turns the pram round in a tight circle and marches stiffly back down the track.",
+   "{name} pivots the pram in a crisp, tight arc and marches stiffly back down the path."
+  ],
+  "Newcomer_Drow_1/scene": [
+   "{name} arrives wrapped up against the light, with welded dark goggles strapped over {his} red eyes.",
+   "{name} approaches bundled from chin to brow against the light, heavy welded dark goggles strapped tight over {his} red eyes."
+  ],
+  "Newcomer_Drow_1/said": [
+   "The foreman threw me out of the Third Shift for punching my cousin's timecard while they were sick behind an ore cart. Three generations without a missed punch, ruined over bad stew. I can't go back down the shaft without a brass tally. Give me the late shift and a dark corner.",
+   "The gaffer kicked me off the Third Shift for stamping my cousin's card while they were throwing up behind an ore cart. Three generations without a single missed punch, wrecked by a bad pot of stew. Without a brass tally they won't even let me near the shaft. Stick me on the late shift and find me a dark corner."
+  ],
+  "Newcomer_Drow_1/accepted": [
+   "{name} pulls a cracked pocket watch from {his} coat and checks the dial. {He} writes the exact minute on {his} wrist in chalk.",
+   "{name} fishes a cracked pocket watch out of {his} coat and peers close at the face. {He} chalks the exact minute onto {his} own wrist."
+  ],
+  "Newcomer_Drow_1/declined": [
+   "{name} pulls {his} collar up round {his} goggles and trudges back into the thick brush.",
+   "{name} tugs {his} collar high over the rim of {his} goggles and trudges back into the thick scrub."
+  ],
+  "Newcomer_Drow_2/scene": [
+   "{name} walks up carrying a tin lunchbox and a brass pit-lamp, squinting furiously.",
+   "{name} stalks up squinting hard at the world, carrying a battered tin lunchbox and a brass pit-lamp."
+  ],
+  "Newcomer_Drow_2/said": [
+   "Our relief crew is three hundred and thirty-eight years late. The elders say we stay at the face until the bell rings, which is bollocks, because the tin ran out fifty years ago. I came topside to find management. You look like you run things. Put me on the roster.",
+   "Our relief shift is three hundred and thirty-eight years overdue. The elders swear we hold the rock face till the bell rings, which is complete bollocks seeing as the tin seam gave out fifty years back. I climbed topside to have words with management. You look like the boss. Put me on the rota."
+  ],
+  "Newcomer_Drow_2/accepted": [
+   "{name} fishes a pencil stub out of {his} tin lunchbox and demands to know where the clocking machine is kept.",
+   "{name} digs a chewed pencil stub out of {his} tin lunchbox and immediately demands to know where you keep the clocking machine."
+  ],
+  "Newcomer_Drow_2/declined": [
+   "{name} says something about unscheduled overtime and stumps off down the hill, swinging {his} unlit lamp.",
+   "{name} mutters darkly about unscheduled overtime and stumps off down the slope, swinging {his} cold brass lamp."
+  ],
+  "Newcomer_Drow_3/scene": [
+   "{name} steps out of the brush holding a patched silk parasol, {his} white hair stiff with old rock dust.",
+   "{name} steps out from the bushes under a mended silk parasol, {his} white hair caked stiff with old mine dust."
+  ],
+  "Newcomer_Drow_3/said": [
+   "A trader dropped a bruised orange down our air vent last year. I ate it peel and all, and I couldn't face another fungus loaf afterwards. I climbed four hundred rusted rungs to find where fruit lives. Give me real food and I will take your worst jobs.",
+   "Last year some trader dropped a bruised orange straight down our ventilation shaft. I ate the whole thing, pith and peel, and after that I couldn't choke down another slab of fungus loaf. I hauled myself up four hundred rusted ladder rungs just to see where fruit grows. Feed me real food and you can dump every foul job on me."
+  ],
+  "Newcomer_Drow_3/accepted": [
+   "{name} folds {his} parasol with a crisp snap and sniffs the air like a hound. {He} looks faintly dizzy, though happy about it.",
+   "{name} shuts {his} parasol with a neat click and draws in a long breath like a terrier on a scent. {He} sways a little, grinning all the while."
+  ],
+  "Newcomer_Drow_3/declined": [
+   "{name} snaps {his} parasol back open and walks away slowly, checking every bush for something edible.",
+   "{name} pops {his} parasol back open and drifts away down the track, peering into every shrub for something to chew."
+  ],
+  "Newcomer_Orcoid_1/scene": [
+   "{name} lumbers forward with a length of tarred mooring rope coiled twice round {his} thick shoulders.",
+   "{name} lumbers up the path with two heavy loops of tarred mooring hawser slung across {his} broad shoulders."
+  ],
+  "Newcomer_Orcoid_1/said": [
+   "The Ninth Dock has been on strike ninety years over unpaid overtime. Nobody has seen a freighter since my grandad's day, so I told the steward we were striking against thin air. They took my card and dumped my hook. Give me honest work and a proper tea break.",
+   "The Ninth Dock's been out on strike ninety years over unpaid overtime. Not a single freighter has tied up since my grandad's time, so I told the branch steward we were picketing thin air. They tore up my union card and chucked my hook in the basin. Give me honest graft and a proper tea break."
+  ],
+  "Newcomer_Orcoid_1/accepted": [
+   "{name} spits into {his} huge palms and asks who the shop steward is around here. {He} looks disappointed when you do not name one.",
+   "{name} spits squarely into both of {his} enormous palms and asks who the shop steward is here. {He} looks genuinely let down when you just shake your head."
+  ],
+  "Newcomer_Orcoid_1/declined": [
+   "{name} hitches the tarred rope higher on {his} huge shoulder and plods back down the road.",
+   "{name} heaves the tarred hawser higher onto {his} shoulder and plods heavily back down the track."
+  ],
+  "Newcomer_Orcoid_2/scene": [
+   "{name} arrives with a steel baling hook tucked through {his} belt and looks at everything you own as if it might break.",
+   "{name} arrives with a steel cargo hook thrust through {his} belt, eyeing everything around you as though it might snap if touched."
+  ],
+  "Newcomer_Orcoid_2/said": [
+   "A Concord magistrate hired our gang to lift a marble bust of his mother off a barge. Two hundred kilos, wet sling. It went through the jetty and took his shin with it. My foreman said I should move inland for twenty years. I do what I am told, if you say it slow.",
+   "A Concord magistrate paid our gang to crane a marble bust of his mum off a barge. Two hundred kilos on a wet sling. She went straight through the jetty planks and took the poor bloke's shin on the way down. The gaffer reckoned I ought to try the inland air for twenty years. I'll do whatever you need, just run it past me slow."
+  ],
+  "Newcomer_Orcoid_2/accepted": [
+   "{name} nods so hard you worry for {his} neck. {He} asks twice where to put {his} boots so {he} will not forget.",
+   "{name} gives a nod heavy enough to test {his} collarbones. {He} checks twice where {his} boots belong so {he} won't muddle it up later."
+  ],
+  "Newcomer_Orcoid_2/declined": [
+   "{name} stares at {his} boots for a long moment before turning round and tramping towards the hills.",
+   "{name} studies the toes of {his} boots for a long beat, then turns round and tramps steadily towards the hills."
+  ],
+  "Newcomer_Orcoid_3/scene": [
+   "{name} walks up slowly, holding a water-damaged cargo clipboard in both giant hands.",
+   "{name} ambles up at a slow, steady pace, cradling a warped, waterlogged cargo clipboard in both massive hands."
+  ],
+  "Newcomer_Orcoid_3/said": [
+   "I was the last left on Berth Four after fever took my crew. I stayed three winters greasing the winches, then the wharf rotted into the mud. I still have the tally book. I learn slow and I eat a lot, so tell me straight if that is a problem.",
+   "Fever cleaned out my crew on Berth Four and left only me standing. I stayed three winters keeping the winches greased until the wharf finally rotted down into the silt. Kept the tally sheets, though. I'm slow on the uptake and I put away a big plate, so tell me straight if that won't do."
+  ],
+  "Newcomer_Orcoid_3/accepted": [
+   "{name} carefully puts a tick on the last dry page of {his} clipboard and steps in. {He} smells strongly of winch grease and salt water.",
+   "{name} painstakingly marks a tick on the last dry corner of {his} clipboard and steps past you. {He} reeks strongly of old brine and winch grease."
+  ],
+  "Newcomer_Orcoid_3/declined": [
+   "{name} draws a line across {his} page and lumbers off with the clipboard tucked under {his} arm.",
+   "{name} scores a thick pencil line across {his} page and lumbers off with the damp clipboard pinned beneath {his} arm."
+  ],
+  "Newcomer_Emberkin_1/scene": [
+   "{name} walks in smelling of coal dust, with one small horn chipped cleanly across the tip.",
+   "{name} strolls up trailing a smell of coal slack, one small horn snapped off clean at the point."
+  ],
+  "Newcomer_Emberkin_1/said": [
+   "Three hundred years the Stokehold has kept the First Fire going, and apparently it's a sin to toast cheddar on a shovel over it. They said I profaned the sacred coals. The fire did not complain, and I was starving. I bolted before the stokers heated the tongs. Got any bread?",
+   "Three hundred years the Stokehold's kept the First Fire lit, and apparently toasting a wedge of cheddar on a shovel counts as heresy. Said I'd defiled the sacred embers. The fire didn't mind one bit, and my belly was screaming. I legged it before the stokers could get the tongs red-hot. Got any bread on you?"
+  ],
+  "Newcomer_Emberkin_1/accepted": [
+   "{name} lets out a puff of grey soot from {his} nose and rubs {his} red hands together. {He} immediately starts looking for a shovel.",
+   "{name} snorts a neat little curl of grey soot out of {his} nostrils and rubs {his} red palms together. {He} starts scanning the ground straight away for a shovel."
+  ],
+  "Newcomer_Emberkin_1/declined": [
+   "{name} flicks a cinder off {his} collar and strolls back down the trail whistling.",
+   "{name} snaps a stray cinder off {his} collar and wanders back down the track whistling a cheerful tune."
+  ],
+  "Newcomer_Emberkin_2/scene": [
+   "{name} arrives cradling a perforated biscuit tin against {his} chest, thin grey smoke curling from the holes.",
+   "{name} walks up nursing a punched-through biscuit tin tight against {his} ribs, thin threads of pale smoke seeping from the lid."
+  ],
+  "Newcomer_Emberkin_2/said": [
+   "The main grate in the Stokehold started cracking last month, and the elders ignored me. When the bricks fail, the First Fire dies. So I scooped a live coal into a tin and walked. I need dry twigs and somebody who will not pour water on my luggage.",
+   "The main grate back in the Stokehold cracked last month, and the elders wouldn't hear a word about it. Once that brickwork collapses, the First Fire goes black. So I ladled a live coal into a tin and walked out. All I want is dry kindling and someone with the sense not to chuck water on my luggage."
+  ],
+  "Newcomer_Emberkin_2/accepted": [
+   "{name} breathes gently into the holes of the tin until the metal glows dull orange. {He} looks for the driest patch of dirt.",
+   "{name} blows softly across the punched holes until the tin warms to a dull orange glow. {He} begins scouting for the driest patch of earth."
+  ],
+  "Newcomer_Emberkin_2/declined": [
+   "{name} pulls the smoking tin close to {his} ribs and walks away without another word.",
+   "{name} hugs the smoking tin tighter against {his} chest and leaves without giving you another glance."
+  ],
+  "Newcomer_Emberkin_3/scene": [
+   "{name} ambles up with somebody else's scorched wool coat over {his} arm, three sizes too large.",
+   "{name} saunters in with a singed wool greatcoat folded across {his} forearm, easily three sizes too big."
+  ],
+  "Newcomer_Emberkin_3/said": [
+   "I left the furnace gang to chase a barge hand I met in a Fray Compact tavern. They left me this coat when they skipped town over a dice debt. I spent six months hunting for them and ended up here instead. I am sick of walking, and I sleep fine without a blanket.",
+   "I walked off the furnace gang to follow a barge hand I met in a Fray Compact boozer. All they left me was this coat when they did a runner over a dice debt. Six months I've spent tramping after them and landed here instead. My feet have had enough, and I sleep fine with no blanket."
+  ],
+  "Newcomer_Emberkin_3/accepted": [
+   "{name} hangs the big coat on the first nail {he} finds and asks if anyone here plays cards for buttons.",
+   "{name} hooks the oversized coat onto the nearest nail {he} spots and asks if anyone fancies playing cards for buttons."
+  ],
+  "Newcomer_Emberkin_3/declined": [
+   "{name} pulls the scorched coat round {his} shoulders and sets off again, kicking loose stones as {he} goes.",
+   "{name} drapes the singed greatcoat across {his} shoulders and heads back out, booting loose pebbles down the slope as {he} goes."
+  ],
+  "Newcomer_CatStrain_1/scene": [
+   "{name} drops lightly out of a low branch, {his} tail twitching beside a heavy pillowcase slung over {his} back.",
+   "{name} lands softly from an overhanging bough, {his} tail flicking against a bulging pillowcase slung across {his} back."
+  ],
+  "Newcomer_CatStrain_1/said": [
+   "Before you ask, yes, it is nicked, and nobody needs fourteen silver soup spoons. The Ropewalk threw me off the lines because I lifted a compass off a Red Ledger sergeant who paid our crew. Bad for business, apparently. Let me lie low here and I will leave your pockets alone.",
+   "Before you ask, yes, I pinched the lot, and honestly who needs fourteen silver soup spoons anyway? The Ropewalk threw me off the rigging after I lifted a compass off a Red Ledger sergeant who hired our crew. Bad for repeat trade, apparently. Let me lie low here and I'll keep my claws out of your pockets."
+  ],
+  "Newcomer_CatStrain_1/accepted": [
+   "{name} hoists the clinking pillowcase higher and steps inside with {his} ears swivelling towards every noise.",
+   "{name} hitches the chinking pillowcase higher and slips past you, {his} ears rotating sharply towards every small sound."
+  ],
+  "Newcomer_CatStrain_1/declined": [
+   "{name} hoists the clinking pillowcase over {his} shoulder and scrambles back up into the branches.",
+   "{name} swings the clinking sack back onto {his} shoulder and scrambles smoothly up into the canopy."
+  ],
+  "Newcomer_CatStrain_2/scene": [
+   "{name} walks up carefully on flat ground, one ear notched and {his} tail wrapped tightly around {his} own waist.",
+   "{name} picks {his} way carefully across the level earth, one ear notched and {his} tail wound tight round {his} waist."
+  ],
+  "Newcomer_CatStrain_2/said": [
+   "A rotten line snapped on me sixty metres above Thalassa docks. I hit an awning and landed in a barrel of herring, and now my knees go weak on a footstool. You can't live in the Ropewalk if you won't climb. Keep me on flat ground and I will earn my keep.",
+   "A frayed line parted under me sixty metres above Thalassa docks. I bounced off a canvas awning straight into a barrel of herring, and ever since my legs turn to jelly on a step-stool. There's no place for a rigger in the Ropewalk who won't climb. Keep me on flat dirt and I'll earn every crust."
+  ],
+  "Newcomer_CatStrain_2/accepted": [
+   "{name} lets out a shaky breath and presses both feet flat against the earth. {He} refuses to look up at the trees.",
+   "{name} lets out a ragged breath and presses both soles firm into the packed earth. {He} refuses to glance anywhere near the treetops."
+  ],
+  "Newcomer_CatStrain_2/declined": [
+   "{name} flattens {his} notched ear and walks slowly back down the track, watching {his} own feet.",
+   "{name} pins {his} notched ear flat and creeps slowly back down the path, eyes fixed on {his} own toes."
+  ],
+  "Newcomer_CatStrain_3/scene": [
+   "{name} saunters in picking dried mud out from under {his} claws with a twig.",
+   "{name} strolls up scraping dried grit from beneath {his} claws with a splintered twig."
+  ],
+  "Newcomer_CatStrain_3/said": [
+   "I am here on honest salvage business, and if three foxes in green coats ask about a missing mule, you never saw me. Technically the mule left by itself after I untied the knot. I keep to myself, and I only borrow things nobody is using right now.",
+   "I'm passing through on honest salvage work, and if three foxes in green coats come asking after a strayed mule, you never laid eyes on me. Strictly speaking the mule wandered off of its own accord once I slipped the knot. I don't make a fuss, and I only borrow gear nobody's holding at the moment."
+  ],
+  "Newcomer_CatStrain_3/accepted": [
+   "{name} flicks the twig away and casually pockets a shiny pebble off the ground as {he} enters.",
+   "{name} snaps the twig aside and deftly palms a bright pebble off the dirt as {he} strolls past."
+  ],
+  "Newcomer_CatStrain_3/declined": [
+   "{name} shrugs with injured dignity and saunters off, glancing back once for anything left unattended.",
+   "{name} lifts a shoulder in wounded pride and wanders off, sneaking one last look back for loose kit."
+  ]
+ }
+}

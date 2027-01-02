@@ -30,6 +30,14 @@ def main():
              if abs(i[0] - b["x"]) < w / 2 + 1 and abs(i[1] - b["y"]) < d / 2 + 1]
         if z and max(z) > TALL:
             towers.append([round(b["x"] - fx, 1), round(b["y"] - fy, 1), w, d, round(max(z) + 3, 1)])
+    plan = json.load(open(os.path.join(DATA, "scenes", scene + ".json")))
+    for v in plan.get("venues", []):              # a pre-made building with a tower above it stands on no block
+        over = v.get("over")
+        if over:
+            z = [i[2] for n, rows in o["pieces"].items() if n.startswith("NC_") and "Sign" not in n and "Screen" not in n for i in rows
+                 if abs(i[0] - v["x"]) < over["wide"] / 2 + 1 and abs(i[1] - v["y"]) < over["deep"] / 2 + 6]
+            if z and max(z) > TALL:
+                towers.append([round(v["x"] - fx, 1), round(v["y"] - fy, 1), over["wide"], over["deep"], round(max(z) + 3, 1)])
     pieces = {}
     for n, rows in sorted(o["pieces"].items()):
         if n.startswith(SHOWN):

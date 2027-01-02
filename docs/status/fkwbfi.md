@@ -35,3 +35,20 @@ passage no longer sticks into the room). `temple_raw.zip` was replaced: unzip it
 Checks: 0 doubled faces, 0 too plain on the ten pieces; 50 of 50 longer ctest runs; `uecheck`, `simcheck`, `check_defs`, tools tests.
 
 Unit suite after the second pass and the merge: 3777 of 3777. Still no online (Windows) run: two others were going.
+
+## The ending, checkpoints, who should come (2027-01-01)
+
+On `mks6fz-next` (27caec79a). sneed's words of that evening; what was built is in `great-temple.md` "How it ends", `fast-travel.md` "The way home", `saves.md`
+"Checkpoints", `quests.md` "Who should come", `story.md` (goals `Fight`, `Return`; `checkpoint`, `party`, `advice`, `bare`; `use.again`).
+- New: `QuestStages.cpp`, `HomeReturnSubsystem`, rift `HiveBreach` with a light of its own, quest item `MouldTelemetry`. No loot in the temple. The cold
+  deck is one tile away.
+- **PC:** art step `spell-art` must run again (the vapour's material has a new input `Glow`; without it the insects' holes are violet). Smokes: `temple`
+  (its last phase is new), `spells` (rift), `saves`, `protagonist`, `quests`.
+- Look at: the fade over the HUD, the amber holes on the white floor, the two lines under YOU DIED, a hitch when a checkpoint is saved in a big colony.
+- No new PC files. Never compiled in Unreal.
+- Tests in the cloud (2027-01-01, on that commit): all 4,195 unit tests, 50 of 50 other ctest runs, 558 tool tests (`test_voices` not run: no scipy here), `uecheck`, `simcheck`,
+  `check_lessons`, `check_defs`, the look shaders compile. Not run: the online check (Windows). It merges with `mks6fz-next` bbaf45282 without a clash; not built together.
+- **Joined with the party (gd0lpy 0b4912a83) and through it `mks6fz-next` bbaf45282.** Both had made save section `fastTravel` version 2 with different contents, and Git
+  merged that without a word: landmarks are 2, the way home is 3. The way home keeps its own list (everybody there, also who was told to wait or never joined) and uses the
+  party's `partyFree` and `partyArrived`. Cloud, on the joined code: all 4,226 unit tests (`LooseJointTests.cpp:494`, a time limit, failed once while four suites ran together and passed
+  in the second run), 50 of 50 other ctest runs, `uecheck`, `check_lessons`, `check_defs`, `simcheck` on five files. No Windows run, never compiled in Unreal.

@@ -75,6 +75,9 @@ public:
     // commands, so a look between steps (a test, Unreal) can't change what the step decides.
     void invalidate();
 
+    // The player's party is in a fight: its downed are brought to cover, alarm or none.
+    void setPartyFights(bool fights) { partyFights_ = fights; }
+
     // Runs after the raid system and before the fighters: on-duty colonists who are about to walk into sight drop
     // the job, those an enemy comes close to fight, and fighters near a downed friend in the open drag it to cover.
     void step();
@@ -110,6 +113,7 @@ private:
     int64_t hostilesAt_ = -1;        // the game second it was made in
     uint64_t drags_ = 0;
     uint64_t givenUp_ = 0;
+    bool partyFights_ = false;
 };
 
 }  // namespace colony

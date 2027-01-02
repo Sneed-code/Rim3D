@@ -25,6 +25,7 @@ namespace {
 
 constexpr int kCityLifeEvery = 15;        // steps between two looks
 constexpr int kCityLifeStandInEvery = 300;
+constexpr int kCityLifeHireHour = 6;      // somebody new takes over a stall whose keeper is gone
 constexpr int64_t kCityLifeLegMost = 4500;  // a patrol that takes longer has lost its way: the next corner
 constexpr int64_t kCityLifeFineAgain = 3600;
 constexpr float kCityLifeRad = 3.14159265f / 180.0f;
@@ -55,12 +56,14 @@ CityLifeRules CityLifeRules::read(const DefDatabase& defs) {
     const Def* rules = defs.find("Rules", "CityLifeRules");
     if (rules == nullptr) {
         r.workers = 0;
+        r.keepers = 0;
         return r;
     }
     r.present = true;
     const auto whole = [&](const char* key, int& out, int least) { out = std::max(least, static_cast<int>(rules->integer(key, out))); };
     const auto num = [&](const char* key, float& out) { out = static_cast<float>(rules->number(key, static_cast<double>(out))); };
     whole("workers", r.workers, 0);
+    whole("keepers", r.keepers, 0);
     num("nearM", r.nearM);
     num("farM", r.farM);
     num("hideM", r.hideM);
@@ -101,9 +104,13 @@ void CityLife::setCity(const CityGround& city) {
         int room = work_[i].room;
         if (room < 0 || room >= static_cast<int>(city.rooms.size())) {  // a pre-made building's: a room of its own
             room = static_cast<int>(rooms_.size());
-            rooms_.push_back(Room{work_[i].x, work_[i].y, {}, {}, 0});
+            rooms_.push_back(Room{work_[i].x, work_[i].y, {}, {}, 0, {}});
         }
         rooms_[static_cast<size_t>(room)].work.push_back(static_cast<int>(i));
+    }
+    for (const CrowdPlace& p : city.stalls) {  // last: a save counts the places it knows from the front
+        rooms_.push_back(Room{p.x, p.y, {static_cast<int>(work_.size())}, {}, 0, p.race});
+        work_.push_back(p);
     }
     for (size_t i = 0; i < home_.size(); ++i) {
         if (home_[i].room >= 0 && home_[i].room < static_cast<int>(city.rooms.size())) {
@@ -262,8 +269,9 @@ bool CityLife::pose(Entity pawn, CityPose& out) const {
         out.act = "Keep";  // between two customers
     }
     const Position& at = reg.get<Position>(pawn);
-    out.x = place->seatM > 0.0f ? place->x : at.x;
-    out.y = place->seatM > 0.0f ? place->y : at.y;
+    const bool exact = place->seatM > 0.0f || !place->race.empty();
+    out.x = exact ? place->x : at.x;
+    out.y = exact ? place->y : at.y;
     out.seatM = place->seatM;
     const float yaw = (place->yaw - 90.0f) * kCityLifeRad;  // the rules' people look along their own -Y
     out.faceX = std::cos(yaw);
@@ -281,8 +289,12 @@ bool CityLife::settle(CityPerson& p, int hour, const std::vector<CellPos>& from,
     int nth = 0;
     float nearWork = most;
     float nearHome = most;
+    const std::string race = raceOf(p);
     for (size_t i = 0; i < rooms_.size(); ++i) {
         const Room& r = rooms_[i];
+        if (r.race != race) {
+            continue;
+        }
         const float d = cityLifeNearest(CellPos{static_cast<int>(r.x), static_cast<int>(r.y), 0}, from);
         if (d < least) {
             continue;
@@ -327,6 +339,46 @@ bool CityLife::settle(CityPerson& p, int hour, const std::vector<CellPos>& from,
     return work >= 0 || home >= 0;
 }
 
+const std::string& CityLife::raceOf(const CityPerson& p) const {
+    static const std::string none;
+    return p.work >= 0 && p.work < static_cast<int>(work_.size()) ? work_[static_cast<size_t>(p.work)].race : none;
+}
+
+// The stalls of the other races have keepers of their own, made for them: one of the crowd would seldom be of the right race. `now`: the city
+// opens, all of them at once; after that one at a time where nobody looks, for those who died (and in a save from before there were any).
+void CityLife::keepers(const Visit& visit, bool now) {
+    const auto keeps = [&](size_t w) { return std::any_of(state_.people.begin(), state_.people.end(), [&](const CityPerson& p) { return p.work == static_cast<int>(w); }); };
+    int have = 0;
+    std::vector<std::pair<float, size_t>> open;
+    for (const CityPerson& p : state_.people) {
+        have += raceOf(p).empty() ? 0 : 1;
+    }
+    const std::vector<CellPos> seen = playersPeople();
+    for (size_t w = 0; w < work_.size(); ++w) {
+        if (!work_[w].race.empty() && !keeps(w) && (now || cityLifeNearest(work_[w].cell, seen) >= rules_.hideM)) {
+            open.push_back({cityLifeAway(work_[w].cell, visit.spot), w});
+        }
+    }
+    std::stable_sort(open.begin(), open.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [away, w] : open) {
+        if (have >= rules_.keepers) {
+            return;
+        }
+        std::string error;
+        CityPerson p;
+        p.pawn = trade_.addSettlementMember(visit.id, false, work_[w].cell, error, std::string(), work_[w].race);
+        p.work = static_cast<int>(w);
+        if (p.pawn == kNoEntity) {
+            return;
+        }
+        state_.people.push_back(p);
+        ++have;
+        if (!now) {
+            return;
+        }
+    }
+}
+
 void CityLife::openCity(const Visit& visit) {
     const entt::registry& reg = things_.registry();
     state_.visit = visit.id;
@@ -347,6 +399,7 @@ void CityLife::openCity(const Visit& visit) {
             stand(p.pawn, *place);
         }
     }
+    keepers(visit, true);
 }
 
 void CityLife::people(const Visit& visit, int hour) {
@@ -361,6 +414,9 @@ void CityLife::people(const Visit& visit, int hour) {
     }
     if (time_.steps % kCityLifeStandInEvery != 0) {
         return;
+    }
+    if (hour == kCityLifeHireHour) {
+        keepers(visit, false);
     }
     // A city has more rooms than people: whoever is far from the player and out of sight takes a place in a room nearer by.
     const std::vector<CellPos> from = playersPeople();

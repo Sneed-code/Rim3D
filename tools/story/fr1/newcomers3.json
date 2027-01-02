@@ -1,0 +1,292 @@
+{
+ "NewcomerTales/NewcomerTales.json": {
+  "Newcomer_Delver_1/scene": [
+   "{name} shuffles up hunched beneath a battered tin washbasin balanced on {his} skull, looking at nothing above knee height.",
+   "{name} crabs up to the gate with an old galvanised washbasin clapped over {his} ears like a lid, eyes glued to {his} own bootlaces."
+  ],
+  "Newcomer_Delver_1/said": [
+   "A spring broke our fourth gallery and drowned the seam clean through. Forty years under honest granite, and now I am stuck out here with nothing overhead to hold the air down. I stare at my boots so I don't heave. Have you got a cellar? Even a cupboard works.",
+   "Forty years I had good solid granite over my skull, and then a spring bust straight through the fourth gallery and drowned the seam. Nobody should have to stand out here with nothing holding the air down. Look up once and my stomach turns right over. Have you got a cellar, or a broom cupboard I can curl up in?"
+  ],
+  "Newcomer_Delver_1/accepted": [
+   "{name} scuttles inside without lifting {his} chin, tapping the dirt with {his} heel for a hollow crawlspace.",
+   "{name} sidles straight in without lifting {his} eyes, thumping the ground with {his} heel in hopes of hearing something hollow beneath it."
+  ],
+  "Newcomer_Delver_1/declined": [
+   "{name} pulls the washbasin lower over {his} brow and edges back towards the nearest rocky overhang.",
+   "{name} yanks the tin basin further down over {his} eyebrows and crabs sideways towards the nearest ledge of rock."
+  ],
+  "Newcomer_Delver_2/scene": [
+   "{name} stumps up squinting furiously through slotted wooden goggles, chalky rock flour caked into every fold of {him}.",
+   "{name} stomps up squinting hard through narrow slits cut in a pair of wooden goggles, pale stone dust packed into every crease of {him}."
+  ],
+  "Newcomer_Delver_2/said": [
+   "I was cutting a quiet side-drift to escape my neighbour's accordion. I misread the compass by eleven degrees and broke straight out through a tree root into open air. By the time I stopped gagging, the hole had slumped in. Put a roof over my head before the sky splits my skull.",
+   "My neighbour bought an accordion, so I started driving a quiet side-drift just to hear myself think. I got my compass eleven degrees wrong and knocked my pick straight through a tree root into the open. While I was busy retching, the tunnel caved in behind me. Put four walls and a proper ceiling over me before the sky breaks my head clean in half."
+  ],
+  "Newcomer_Delver_2/accepted": [
+   "{name} keeps {his} slotted goggles strapped tight and makes straight for the lowest shelter {he} can spot.",
+   "{name} doesn't touch the strap on {his} goggles, heading directly for the lowest bit of cover {he} can crawl under."
+  ],
+  "Newcomer_Delver_2/declined": [
+   "{name} curses the open sky under {his} breath and stumps off glaring at the ground.",
+   "{name} mutters something foul about the sky under {his} breath and stomps back off with {his} eyes pinned to the mud."
+  ],
+  "Newcomer_Harpy_1/scene": [
+   "{name} perches awkwardly on {his} talons at the gate, grease shiny on {his} chin and three wing feathers snapped short.",
+   "{name} shifts uneasily on {his} talons outside the gate, mutton fat drying on {his} chin and three primary feathers snapped off to stumps."
+  ],
+  "Newcomer_Harpy_1/said": [
+   "Flock law say never eat fire-meat. Fire-meat make egg soft, make wing rot. Lies. Stole hot pig-leg off trader stick two winters back. Best thing ever bit. Flock smell roast on my breath, snap my feathers, kick me off cliff. You ground-people burn all meat. Good. I stay, eat hot scraps, yes?",
+   "Flock rules say fire-meat ruin eggs, rot wings right off bone. Big lie. Two winters back, I grab hot pork-leg off trader stick. Never taste thing that good. Sisters catch smell on my chin. Snap three feathers, push me off ledge. You mud-walkers burn every scrap you kill. Fine by me. I stay, eat warm leavings, yes?"
+  ],
+  "Newcomer_Harpy_1/accepted": [
+   "{name} hops inside, sniffing loudly for roast grease, and settles {his} claws around a low post.",
+   "{name} bounces inside, nose working hard for dripping fat, and hooks {his} claws comfortably around a knee-high post."
+  ],
+  "Newcomer_Harpy_1/declined": [
+   "{name} spits at your boots and scrambles clumsily up into the trees with {his} broken feathers.",
+   "{name} hawks neatly onto your toe-cap and scrabbles up into the nearest branches, lopsided from {his} clipped wing."
+  ],
+  "Newcomer_Harpy_2/scene": [
+   "{name} stalks up clicking {his} talons on the stones, one chewed leather boot dangling from {his} belt cord.",
+   "{name} paces up with {his} talons ticking sharp against the gravel, a single gnawed leather boot swinging from {his} waist cord."
+  ],
+  "Newcomer_Harpy_2/said": [
+   "Carried fat man up floating rock six eggs back. Good nest-man. Warm, mend basket nice. Last winter he chew vine-rope, drop into river. Leave only boot. Flock laugh whole winter. I done with carrying. Down here no cliff, nobody fall. I stay, mend own basket. Keep boot.",
+   "Six eggs back I haul plump man up high rock. Good nest-man, nice warm ribs and tidy fingers for basket-weave. Last winter he chew right through vine-tether, drop straight in river. Only this boot left behind. Whole flock screech laughing till thaw. Done hauling heavy fools. Down here ground stay flat, nobody drop off edge. I stay, weave own basket. Boot stays mine."
+  ],
+  "Newcomer_Harpy_2/accepted": [
+   "{name} walks in slowly and sets the chewed boot down by the door, toe pointing out, the way people do.",
+   "{name} pads inside without hurrying and lines the chewed boot up beside the doorway, toe facing out, just like a proper houseguest."
+  ],
+  "Newcomer_Harpy_2/declined": [
+   "{name} ties the boot back on {his} belt and beats heavily away towards the treeline.",
+   "{name} knots the boot firmly back to {his} belt and hauls {his} wings into a heavy climb towards the trees."
+  ],
+  "Newcomer_Harpy_3/scene": [
+   "{name} lands hard with soot across {his} wings and a flattened lead slug strung on {his} neck cord.",
+   "{name} drops down hard on {his} heels, charcoal soot smeared across both wings and a squashed lead bullet knotted at {his} throat."
+  ],
+  "Newcomer_Harpy_3/said": [
+   "Flock nest on big iron-box, high rock. Twelve winters it sleep, keep eggs warm. Then iron-box wake up, spit fast metal. Kill eleven sisters, smash every nest. I live because down stealing salt-fish. Lone bird die sleeping. You have watchers. I roost here, carry heavy loads.",
+   "My flock build on big iron-box up on peak. Twelve winters it hum quiet, keep eggs toasty. Then box wake up, spit fast metal pellets. Eleven sisters dead, nests chewed to splinters. I live only because I drop down low to nick salt-fish. Single bird get throat cut in sleep. You keep watch-eyes out. Let me roost here, I haul heavy packs."
+  ],
+  "Newcomer_Harpy_3/accepted": [
+   "{name} tucks {his} charred feathers tight and picks a sturdy corner where nothing sits behind {his} back.",
+   "{name} folds {his} singed wings tight to {his} sides and claims a solid corner with nothing open behind {his} shoulders."
+  ],
+  "Newcomer_Harpy_3/declined": [
+   "{name} touches the flattened slug at {his} throat and launches off without looking back.",
+   "{name} taps the squashed bullet against {his} collarbone and kicks straight into the air without another glance."
+  ],
+  "Newcomer_Harpy_4/scene": [
+   "{name} sidles to the gate with seven tin spoons braided into {his} hair and {his} talons scrubbed oddly clean.",
+   "{name} edges up to the gate with seven tin spoons plaited into {his} hair and {his} talons scrubbed surprisingly pink."
+  ],
+  "Newcomer_Harpy_4/said": [
+   "Old hens on cliff own everything. Find shiny metal? Old hen take it. Find fat crab? Old hen eat claws, throw me shell. Sick of wet twigs. Down here nobody bite my neck over tin-things. Ground-folk have boxes with lids. I do dirt-chores, keep own hoard. Box with lid, yes?",
+   "Old cliff-hens snatch everything good. Spot bright wire? Old hen grab it. Pull fat crab off tide-rock? She crack claws, fling me empty shell. Done sleeping on soggy sticks. Down here nobody nip my neck over scraps of tin. You ground-people own wooden boxes with proper lids. I do dirty ground-work, keep my own shinies. Box with lid, yes?"
+  ],
+  "Newcomer_Harpy_4/accepted": [
+   "{name} struts inside rattling {his} hair-spoons and starts looking behind everything for dropped bits of metal.",
+   "{name} marches through with {his} braided spoons clinking cheerfully, already peering into the dirt for dropped screws."
+  ],
+  "Newcomer_Harpy_4/declined": [
+   "{name} puffs {his} neck feathers wide and flaps loudly away after calling you cheap in harpy tongue.",
+   "{name} flares {his} throat feathers wide and beats off into the air, screeching harpy curses about tight-fisted groundlings."
+  ],
+  "Newcomer_Pair_1/scene": [
+   "{name} and {other} trudge up to the gate carrying a blackened forty-litre soup pot slung on a pole between them.",
+   "{name} and {other} slog up to the gate with a soot-crusted forty-litre soup cauldron swinging from a shoulder pole between them."
+  ],
+  "Newcomer_Pair_1/said": [
+   "The Gorewired hit Millbend on Tuesday while we were down by the creek burying the salt. Everybody else had stayed for lunch. We waited until they left and went back for the pot, because good cast iron costs a fortune. We don't complain, and we'll sleep on bare dirt.",
+   "The Gorewired rolled through Millbend on Tuesday while the two of us were down at the creek burying the salt sacks. Everybody else had stayed back for dinner. Once the shouting died down we crept back for the cauldron, because you try pricing decent cast iron these days. We won't whinge, and bare dirt is plenty soft for us."
+  ],
+  "Newcomer_Pair_1/accepted": [
+   "{name} and {other} set the pot down inside and immediately begin arguing over whose turn it is to scrub the bottom.",
+   "{name} and {other} heave the cauldron down inside the gate and start bickering straight away over who scrubbed the charred base last time."
+  ],
+  "Newcomer_Pair_1/declined": [
+   "{name} hoists the front of the pole, and {other} follows without looking back once.",
+   "{name} heaves the front of the pole back up, and {other} takes the rear without a single glance back."
+  ],
+  "Newcomer_Pair_2/scene": [
+   "{name} and {other} trot up shoulder to shoulder, each with a cracked leather satchel stamped with the horn of the Overland Post.",
+   "{name} and {other} lope up hip to hip, cracked leather mailbags flapping against their ribs with the brass horn of the Overland Post stamped on the flaps."
+  ],
+  "Newcomer_Pair_2/said": [
+   "Our depot closed when the Concord stopped paying road tax, so we ran the last sack until every addressee was dead. We still carry one parcel for a clerk in Thalassa who was hanged twelve years back. Take us both or neither. Running alone rots your brain.",
+   "Concord quit paying road tax, so our depot folded. We kept running the final sack until there wasn't a living recipient left on the route. Still lugging one wrapped parcel for a Thalassa clerk they hanged twelve years ago, because binning undelivered post turns my stomach. It's both of us or neither. Running solo sends you straight round the bend."
+  ],
+  "Newcomer_Pair_2/accepted": [
+   "{name} and {other} bump muzzles in relief and lay the dead clerk's parcel neatly by the gate before stepping inside.",
+   "{name} and {other} knock muzzles together in relief, setting the dead clerk's parcel squarely beside the gatepost before trotting through."
+  ],
+  "Newcomer_Pair_2/declined": [
+   "{name} clicks {his} tongue, and {other} falls into step beside {him} as they jog away.",
+   "{name} snaps {his} teeth once in signal, and {other} drops straight into stride beside {him} as they lope off."
+  ],
+  "Newcomer_Pair_3/scene": [
+   "{name} and {other} lumber up wearing frayed union armbands and dragging a coiled mooring rope as thick as a leg.",
+   "{name} and {other} plod up in threadbare union armbands, hauling a coil of hemp hawser thick as a fence post between them."
+  ],
+  "Newcomer_Pair_3/said": [
+   "The Ninth Dock committee fined us six weeks' pay for dropping a pallet of eels on the foreman's foot. The bastard stood in the yellow zone, clear breach of rule fourteen. So we walked out. We eat a lot and we work straight shifts, provided tea is paid.",
+   "The Ninth Dock board docked us six weeks' wages because a sling of eels came down on the foreman's boot. Thick sod was stood dead centre in the yellow zone, plain breach of rule fourteen, so we downed tools and walked. We put away a fair bit of grub, and we'll pull straight shifts so long as tea breaks stay on the clock."
+  ],
+  "Newcomer_Pair_3/accepted": [
+   "{name} and {other} shake hands on the deal and march inside arguing over lunch hours.",
+   "{name} and {other} clap palms to seal the bargain and stomp inside already wrangling over dinner breaks."
+  ],
+  "Newcomer_Pair_3/declined": [
+   "{name} says something about scab bosses while {other} shoulders the heavy rope and trudges off.",
+   "{name} mutters loud enough to carry about scab bosses while {other} hoists the hawser onto one shoulder and plods off."
+  ],
+  "Newcomer_Pair_4/scene": [
+   "{name} and {other} arrive with matching brass timecards pinned neatly to their collars.",
+   "{name} and {other} walk up with identical stamped brass timecards pinned square to their lapels."
+  ],
+  "Newcomer_Pair_4/said": [
+   "Our shift boss died at lunch four years ago, and nobody had the key to reset the punch clock. In the end we smashed the glass and stamped ourselves out. The Third Shift calls that time theft. Put us on nights and keep honest hours, and we'll never give you trouble.",
+   "Our shift boss dropped dead over a tin of pilchards four years ago, and nobody had the key to wind the time clock back. In the end we broke the face and stamped ourselves off. The Third Shift wrote us up for time theft. Give us the night rota and run an honest bell, and you won't hear a peep out of us."
+  ],
+  "Newcomer_Pair_4/accepted": [
+   "{name} taps {his} brass card twice against {other}'s collar as if clocking in, and both step inside.",
+   "{name} clinks {his} brass card twice against {other}'s collar like a punch bell, and the pair of them file inside."
+  ],
+  "Newcomer_Pair_4/declined": [
+   "{name} pulls {his} collar up and walks off, while {other} records the missed shift on a scrap of paper.",
+   "{name} turns {his} collar up round {his} ears and walks away, while {other} pencils the refused shift onto a folded stub of paper."
+  ],
+  "Newcomer_Pair_5/scene": [
+   "{name} and {other} saunter up with matching grappling hooks at their belts and identical fresh bruises over one ear.",
+   "{name} and {other} stroll up with twin iron grapnels hooked to their belts and matching purple knots swelling above one ear."
+  ],
+  "Newcomer_Pair_5/said": [
+   "Look, the Ropewalk said we lifted a crate of surgical gin from the wrong cousin, which is rubbish, because nobody wrote a name on it. They cut our lines anyway. Let us stay and we'll leave your pockets alone, mostly. Robbing housemates gets tedious.",
+   "The Ropewalk reckons we nicked a case of surgical gin off the wrong cousin, which is pure bollocks because there wasn't a name chalked on a single plank. Cut our lines anyway. Let us bunk down here and we'll keep our paws out of your pockets, mostly. Pinching off people you share a pot with gets dull fast."
+  ],
+  "Newcomer_Pair_5/accepted": [
+   "{name} grins and slips inside, while {other} pauses just long enough to pocket a loose nail from the dirt.",
+   "{name} flashes a sharp grin and glides past you, while {other} stoops just long enough to palm a bent iron nail out of the dust."
+  ],
+  "Newcomer_Pair_5/declined": [
+   "{name} flicks {his} tail in disgust, and {other} spits on the dirt before both slink away.",
+   "{name} snaps {his} tail sharply to one side, and {other} spits squarely in the dust before the pair of them melt away."
+  ],
+  "Newcomer_Hunted_Human_1/scene": [
+   "{name} jogs up armed to the teeth, in immaculate calfskin boots that are clearly a size too big.",
+   "{name} trots up bristling with iron, wearing spotless polished calfskin boots that clop half a size too big at the heels."
+  ],
+  "Newcomer_Hunted_Human_1/said": [
+   "I'll be straight with you. I won these boots at dice, and {foe} took it badly. A full mob of them is less than two hours behind me, heavily armed. Hide me and they'll hit you hard, because I am keeping the boots.",
+   "No point dressing it up. I took these boots clean at dice, and {foe} turned sour about it. A whole mob of them is under two hours back, loaded for a proper scrape. Take me in and they'll hit you with everything they've got, because I'm buggered if I'm handing the leather back."
+  ],
+  "Newcomer_Hunted_Human_1/accepted": [
+   "{name} checks {his} weapon and tells you to hand out whatever you own before the trouble arrives.",
+   "{name} racks {his} weapon and tells you to start handing out spare guns before the company shows up."
+  ],
+  "Newcomer_Hunted_Human_1/declined": [
+   "{name} adjusts {his} slipping heel and breaks into a trot, taking the pursuit along with {him}.",
+   "{name} tugs up the loose leather at {his} heel and jogs straight on, pulling the chase behind {him}."
+  ],
+  "Newcomer_Hunted_Human_2/scene": [
+   "{name} arrives panting, dressed for a war, with a pair of steel shears swinging on {his} belt.",
+   "{name} arrives blowing hard, kitted out for a siege with a pair of heavy steel sheep-shears clacking at {his} hip."
+  ],
+  "Newcomer_Hunted_Human_2/said": [
+   "I shaved a bald stripe down a vain boss's head while they were passed out drunk. Turns out {foe} have no sense of humour. A huge crowd of them is right behind me looking for blood. Let me in and they will hit your camp soon.",
+   "Their boss drank too much and passed out snoring, so I ran a clean bare strip right down the middle of that prized scalp. Turns out {foe} can't take a joke. Half a regiment of them is stomping up behind me looking for my hide. Open the gate and they'll be hammering on it any minute."
+  ],
+  "Newcomer_Hunted_Human_2/accepted": [
+   "{name} picks a spot with a good view and suggests you get everybody armed while there is still time.",
+   "{name} stakes out a clear line of fire and says you'd best get iron into everybody's hands while you still have a minute."
+  ],
+  "Newcomer_Hunted_Human_2/declined": [
+   "{name} swears under {his} breath and sprints off, drawing the angry pursuit away down the valley.",
+   "{name} lets out a tight curse under {his} breath and sprints off down the valley, dragging the whole pack of trouble away from your gate."
+  ],
+  "Newcomer_Hunted_Drow/scene": [
+   "{name} stalks up armed for a fight, with a leather ledger stuffed full of torn ration slips under one arm.",
+   "{name} marches up ready for a scrap, clutching a fat leather accounts book bristling with torn ration chits under one elbow."
+  ],
+  "Newcomer_Hunted_Drow/said": [
+   "I caught their storekeeper watering down the medicine crates and pinned the proof to their supply tent. Now {foe} have sent a whole raiding column after me for this ledger. They are very close. Take me in and they will be shooting at you shortly.",
+   "Their quartermaster was thinning the medicine bottles with ditch water, so I nailed the tally sheets straight to the storehouse canvas. Now {foe} have an entire raiding column at my heels trying to burn this ledger. They're practically on my back. Let me in and you'll be trading lead with them inside the hour."
+  ],
+  "Newcomer_Hunted_Drow/accepted": [
+   "{name} tucks the ledger inside {his} coat and advises you to load every gun you own right now.",
+   "{name} buttons the ledger flat inside {his} jacket and tells you to get every spare barrel loaded before they round the bend."
+  ],
+  "Newcomer_Hunted_Drow/declined": [
+   "{name} nods without resentment and moves on, leading the column of killers past your borders.",
+   "{name} gives you one short, fair nod and keeps walking, taking the armed column right past your line."
+  ],
+  "Newcomer_Hunted_Orcoid/scene": [
+   "{name} lumbers up, armed and bruised, with a splintered chair leg stuck through {his} belt.",
+   "{name} tramps up battered and well armed, a snapped mahogany chair leg jammed through {his} belt."
+  ],
+  "Newcomer_Hunted_Orcoid/said": [
+   "I sat in their leader's fancy folding chair and snapped all four legs off. Then I laughed, which was the bad bit. Now {foe} have a big gang marching up right behind me, armed to kill. Let me stay and we will have to fight them soon.",
+   "I dropped my backside onto their boss's posh camp chair and broke all four legs clean through. Wouldn't have been so bad, only I couldn't stop laughing about it. Now {foe} have got a nasty mob stomping up behind me with murder on their minds. Let me stay and we'll be scrapping with them shortly."
+  ],
+  "Newcomer_Hunted_Orcoid/accepted": [
+   "{name} cracks {his} knuckles and tells you to round up everybody who can swing iron.",
+   "{name} pops {his} knuckles loud as dry sticks and says you'd better gather everybody who can lift a bar."
+  ],
+  "Newcomer_Hunted_Orcoid/declined": [
+   "{name} grunts and turns back into the brush, taking {his} pursuing mob with {him}.",
+   "{name} lets out a flat grunt and shoulders back into the scrub, drawing {his} crowd of hunters along with {him}."
+  ],
+  "Newcomer_Hunted_Emberkin/scene": [
+   "{name} strides up heavily armed, smelling strongly of burnt cheddar and lamp oil.",
+   "{name} marches up loaded for trouble, reeking sharply of scorched cheddar and paraffin."
+  ],
+  "Newcomer_Hunted_Emberkin/said": [
+   "Look, I only wanted melted cheese, and nobody had labelled the blasting caps under the stove. Their whole storeroom went up. Now {foe} are right behind me in big numbers, heavily armed. Give me shelter and they will attack you very soon.",
+   "All I fancied was a bit of toasted cheese, and how was I supposed to know some idiot had stashed unlabelled blasting caps under the range? Took the whole pantry roof off. Now {foe} are right on my tail in heavy numbers, carrying plenty of guns. Take me in and they'll be piling through here directly."
+  ],
+  "Newcomer_Hunted_Emberkin/accepted": [
+   "{name} wipes the soot off {his} weapon and urges you to get your people into fighting positions straight away.",
+   "{name} scrubs a streak of soot off {his} barrel and says you'd best get your people behind cover right now."
+  ],
+  "Newcomer_Hunted_Emberkin/declined": [
+   "{name} gives a grim wave and jogs on, pulling the angry pursuit straight past you.",
+   "{name} lifts two fingers in a bleak salute and trots past, dragging the fury straight on down the track."
+  ],
+  "Newcomer_Hunted_CatStrain/scene": [
+   "{name} arrives with a weapon at the ready and a wind-up brass songbird poking out of {his} pouch.",
+   "{name} slips up with a weapon half-raised and the tail of a clockwork brass finch sticking out of {his} belt pouch."
+  ],
+  "Newcomer_Hunted_CatStrain/said": [
+   "I lifted this little wind-up bird because I liked the tune. I didn't know it belonged to their leader's dead sister. Now {foe} have sent a big armed mob right behind me. Hide me and you will have to fight them off very soon.",
+   "I pinched this little clockwork bird because it whistles a cracking tune. Nobody told me it had belonged to their boss's late sister. Now {foe} have half their camp marching behind me with loaded rifles. Put me up and you'll be fighting them off before the kettle boils."
+  ],
+  "Newcomer_Hunted_CatStrain/accepted": [
+   "{name} winds the bird once, for luck, and warns you to get your fighters ready before the shooting starts.",
+   "{name} gives the brass key one crisp turn for luck and tells you to get your shooters lined up before the noise starts."
+  ],
+  "Newcomer_Hunted_CatStrain/declined": [
+   "{name} tucks the brass bird away and darts into the trees, drawing {his} hunters after {him}.",
+   "{name} shoves the finch deeper into {his} pouch and bolts into the timber, leading {his} hunters off behind {him}."
+  ],
+  "Newcomer_Hunted_PantherKin/scene": [
+   "{name} marches up in {his} keeper's best, carrying a second rifle on a string with a paper tag on it that says EVIDENCE.",
+   "{name} strides up buttoned tight into {his} keeper's coat, a confiscated second rifle dangling from twine with a neat paper luggage label reading EVIDENCE."
+  ],
+  "Newcomer_Hunted_PantherKin/said": [
+   "Three trespassers shot a stag inside the park stones without a licence, so I fined them and seized a rifle. Apparently {foe} ignore bylaws. A large armed party is close behind me. Grant me shelter and they will attack soon.",
+   "Three poachers dropped a stag inside the boundary stones without a permit, so I issued the statutory penalty and impounded a firearm. {foe}, it appears, have no regard for park bylaws. A substantial armed party is pressing close behind me. Afford me sanctuary and they will assault your perimeter shortly."
+  ],
+  "Newcomer_Hunted_PantherKin/accepted": [
+   "{name} initials the paper tag and crisply advises you to arrange your defences at once.",
+   "{name} inks neat initials onto the paper tag and politely suggests you see to your defences without delay."
+  ],
+  "Newcomer_Hunted_PantherKin/declined": [
+   "{name} bows stiffly and stalks away, taking the pursuing warband down the far trail.",
+   "{name} offers one rigid bow and marches briskly off, drawing the armed party away down the far track."
+  ]
+ }
+}

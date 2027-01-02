@@ -72,6 +72,7 @@ struct SiteAsk {
     std::vector<GuestInfo> captives;  // people held in the deepest room, set free by walking up to them once it is clear
     std::string captiveSide;   // whose people they are (Factions); empty for nobody's
     std::string leader;        // what the first of its guards is called, when they are people
+    bool bare = false;         // nothing to take lies about in it
     // On the home map: how far from the map's middle. Where nothing fits between them, the farthest place that does.
     float minDistanceM = 130.0f;
     float maxDistanceM = 230.0f;
@@ -138,6 +139,7 @@ struct SiteUse {
     Rot4 rot = Rot4::North;
     Entity entity = kNoEntity;
     bool used = false;
+    bool again = false;  // and used the second time, for what its def's `use.again` says
     int64_t usedAt = 0;  // game second; a def with `use.becomes` is swapped for that a little later
 };
 
@@ -303,6 +305,11 @@ private:
     void wake(Site& site);
     void sleep(Site& site);
     Entity makeGuard(const Site& site, const SiteGuard& guard, uint64_t seed);
+public:
+    // Somebody of that side who belongs to no site, armed and dressed as its guards are: at ease at that cell until they see or hear
+    // something, or after the player's people from the first (`atEase` false). kNoEntity when there is no room.
+    Entity postGuard(const std::string& faction, const std::string& kind, CellPos cell, uint64_t seed, bool atEase);
+private:
     void wakeCaptives(Site& site);
     void watchCaptives(Site& site, bool near);
     void watchItems(Site& site);

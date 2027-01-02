@@ -55,8 +55,9 @@ enum class IncidentCategory : uint8_t {
     FactionArrival,
     OrbitalVisitor,
     Disease,
+    Monster,  // the things of docs/design/haunts.md: a pot of their own, so they never crowd out raids
 };
-inline constexpr int kIncidentCategoryCount = 6;
+inline constexpr int kIncidentCategoryCount = 7;
 
 // One incident about to happen, handed to its worker.
 struct IncidentFiring {
@@ -75,6 +76,8 @@ struct IncidentFiring {
 // Carries an incident out. False, with `error`, if it can't happen now (no hostile faction, no way
 // in); the narrator then tries another of the category. It must not fail half-done.
 using IncidentWorker = std::function<bool(IncidentFiring&)>;
+// Whether an incident could come this moment (its hours, its water). One that couldn't is left out of the draw altogether.
+using IncidentReady = std::function<bool()>;
 
 // The last time an incident happened, for its cooldown.
 struct IncidentFired {
@@ -91,10 +94,13 @@ struct NarratorState {
     int64_t checkedAt = -1;           // game second the clocks last ran
     double hostileLeft = -1.0;        // seconds until the next event of each side, at the ordinary tick; -1: not drawn yet
     double friendlyLeft = -1.0;
+    double offerLeft = -1.0;          // the same for the next quest offer, which has a clock of its own
     double held = 0.0;                // seconds of events held off and not caught up yet
     int64_t quietUntil = 0;           // the last event still counts as under way until then
     int64_t restUntil = 0;            // nothing hostile before then: the breather after what held the events
     bool waiting = false;             // something held the events at the last check
+    int64_t fightFrom = 0;            // since when creatures or machines have been fought at home, short lulls and all; 0: they aren't
+    int64_t fightAt = 0;              // the last check that saw it
     std::vector<IncidentFired> fired; // by incident name
     uint32_t incidents = 0;           // incidents that happened so far
     float wealth = 0.0f;              // the colony's wealth and threat points at the last check
@@ -115,9 +121,12 @@ struct NarratorRules {
     // When things happen (`pace`), sneed's own numbers; the player's settings multiply them (QuestTuning.h, "events.").
     float hostileDays = 2.0f;
     float friendlyDays = 1.0f;
+    float offerDays = 1.5f;       // and a quest offer, beside those two
     float overhang = 0.5f;        // held-off events tick at most this much faster
     float buildUpDays = 2.0f;     // days held for that much
     float breatherHours = 8.0f;   // nothing hostile this soon after what held them
+    float fightHoldHours = 36.0f;  // a fight that is no raid (monsters, packs, insects, machines) holds events this long at most
+    float fightLullHours = 4.0f;   // this long without one, and the next counts from its own start
     float hostileHours = 4.0f;    // an event counts as under way at least this long
     float friendlyHours = 1.0f;
     float retryHours = 6.0f;      // nothing could happen: look again then
@@ -145,6 +154,9 @@ public:
 
     // Something is under way that no event may come on top of (Sim::eventsHeld).
     void setHold(std::function<bool()> hold) { hold_ = std::move(hold); }
+    // Something that is no raid is being fought at home (Sim::homeFought). `fightHolds`: and it has not gone on for too long.
+    void setFight(std::function<bool()> fight) { fight_ = std::move(fight); }
+    bool fightHolds() const;
     // The player's settings: "events.hostileRate", "events.friendlyRate", "events.overhang", "events.breatherHours" and
     // "incident.<defName>", each with what it is when untouched.
     void setTuning(std::function<float(const std::string&, float)> tuning) { tuning_ = std::move(tuning); }
@@ -153,12 +165,15 @@ public:
 
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
     void setWorker(const std::string& incident, IncidentWorker worker);
+    void setReady(const std::string& incident, IncidentReady ready);
     // When and how often quest offers come, as the player tuned it (QuestTuning.h).
     struct Pace {
         float earliestDay = 0.0f;
         float cooldownDays = 0.0f;
         float baseChance = 1.0f;
     };
+    // An offer that falls due waits while this is true (an attack on the colony). Nothing else holds offers: they are only word from outside.
+    void setOfferHold(std::function<bool()> hold) { offerHold_ = std::move(hold); }
     void setQuestPace(std::function<Pace()> pace) { questPace_ = std::move(pace); }
     bool hasWorker(const std::string& incident) const;
 
@@ -219,6 +234,7 @@ private:
         bool hasPoints = false;
         float pointsFactor = 1.0f;
         float pointsMax = 0.0f;  // 0: no cap of its own
+        float pointsLeast = 0.0f;  // a monster's `minPoints`: a smaller colony isn't worth its while
         bool populationScaled = false;
     };
     struct Narrator {
@@ -226,7 +242,7 @@ private:
         std::string name;
         float firstThreatDay = 0.0f;   // no big threat sooner
         // RimWorld's mean days between; a big threat's of a narrator with a cycle is the cycle's. Only how they compare counts.
-        float mtbDays[kIncidentCategoryCount] = {0, 0, 0, 0, 0, 0};  // 0: never
+        float mtbDays[kIncidentCategoryCount] = {0, 0, 0, 0, 0, 0, 0};  // 0: never
         float hostilePace = 1.0f;      // times the days between
         float friendlyPace = 1.0f;
         float spread = 0.25f;          // each wait is this much longer or shorter, by chance
@@ -243,6 +259,8 @@ private:
     float baseWeight(const Incident& incident) const;
     const Incident* incident(const std::string& name) const;
     bool canHappen(const Incident& incident) const;
+    // `points`: the colony's threat points now. False for a monster whose hour it isn't or that finds the colony too small.
+    bool ready(const Incident& incident, float points) const;
     int64_t lastFired(const std::string& name) const;
     static bool isHostile(const Incident& incident);
     // How often a category comes for this narrator, colony and difficulty: once in so many days, as a rate.
@@ -250,12 +268,15 @@ private:
     // Picks a hostile or a friendly incident by weight and makes it happen; false if none could.
     bool fireSide(const Narrator& narrator, bool hostile);
     double drawWait(const Narrator& narrator, bool hostile);
+    double drawDays(const Narrator& n, float days);
     int64_t dueAt(double left, const char* rate) const;
     float tuned(const std::string& key, float usual) const { return tuning_ ? tuning_(key, usual) : usual; }
     bool happen(const Incident& incident, float points, bool forced, std::string& error);
     float pointsFor(const Incident& incident, float points, bool roll);
     void applyAdaptation();
     void checkIncidents();
+    void watchFight();
+    void checkOffer(const Narrator& n);
     bool raidWorker(IncidentFiring& firing);
     bool livesHere(const Def& faction) const;
     bool checkFirstRaid();
@@ -275,6 +296,7 @@ private:
     Pace paceOf(const Incident& inc) const;
     std::vector<Narrator> narrators_;  // in def order
     std::vector<std::pair<std::string, IncidentWorker>> workers_;
+    std::vector<std::pair<std::string, IncidentReady>> ready_;
     float minPoints_ = 35.0f;
     float maxPoints_ = 10000.0f;
     Rng rng_;
@@ -284,6 +306,8 @@ private:
     std::function<bool(const std::string&)> hostile_;
     std::function<float(const std::string&)> raidDays_;
     std::function<bool()> hold_;
+    std::function<bool()> fight_;
+    std::function<bool()> offerHold_;
     std::function<float(const std::string&, float)> tuning_;
 };
 

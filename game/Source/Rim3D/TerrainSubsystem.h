@@ -201,6 +201,8 @@ public:
 	const colony::PlantLibrary& GetPlantLibrary() const { return PlantLib; }
 	const colony::PlantSites& GetPlantSites() const { return PlantLibSites; }
 	uint64 GetPlantLibrarySeed() const { return PlantLibSeed; }
+	/** The same of this map, also of a joined tile drawn ahead or left behind; null while it isn't drawn here. Good until the next tick. */
+	const colony::PlantSites* FindPlantSites(const colony::Sim* Of, uint64& OutSeed) const;
 	bool GetPlantLook(colony::CellPos Cell, colony::DefId Def, uint32 GrowthPpm, FTerrainPlantLook& Out) const;
 
 protected:

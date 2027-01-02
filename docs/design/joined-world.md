@@ -101,9 +101,12 @@ Written, checked only by `uecheck.py`. Off unless `-SimJoined`, or `World.Joined
 - **A place shows before you are there.** `JoinedAhead.h`: a second one of each subsystem that draws buildings, upper floors, roofs, glass houses,
   roads, the city, stops and set dressing works with the next tile's sim, one kind after the other over about two seconds, and hands what it
   drew to `JoinedPictures`. That picture goes half a second after the tile is walked on and drawn for real. `World.DrawAhead 0` turns it off.
+- **Vines, logs and rubble come a little every frame** (`UProcDressSubsystem`, 4 ms, up to 12 ms in slow frames: `ProcDress.StepMs`), nearest first,
+  for the tile ahead and for the one just walked onto. All at once they took 1.8 s, twice at each line (world's trial, 2027-01-02). Their picture from before
+  stays until the new ones all stand. Plant models that aren't in memory yet load in the background meanwhile.
 - Weather and ambient sound go on.
 - **What still gets made again at the line:** the next map's buildings, water, roads, loose things and about
-  45 small systems. That is the hitch to measure: smoke `joinedwalk` runs over the line and back, notes the longest frame beside the usual one,
+  45 small systems. That is the hitch to measure: smoke `joinedwalk` runs over the line and back, notes the longest frame beside the usual one and the three longest of each whole phase,
   and the log names what took it. Move the worst ones to "made ahead" next, not all of them.
 
 **PC session (short):** `joinedwalk`, then `othermap`, `horizon`, `world`, `devtravel`, `saves`. Look at the two pictures of `joinedwalk`.

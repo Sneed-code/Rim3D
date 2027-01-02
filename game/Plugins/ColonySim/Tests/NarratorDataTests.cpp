@@ -68,6 +68,10 @@ TEST_CASE("narrator data: incidents have a category, chance and earliest day") {
         CHECK_MESSAGE((d->number("baseChance") > 0) != newcomer, name);
         CHECK_MESSAGE(d->number("earliestDay", -1) >= 0, name);
     }
+    for (const DefId id : db.idsOfKind("Incidents")) {  // monsters never share a pot with raids (narrator.md)
+        const Def& d = db.get(id);
+        CHECK_MESSAGE((d.has("haunt") || d.has("rift")) == (d.text("category") == "Monster"), d.defName());
+    }
     // Trouble waits until the colony has had time to settle.
     CHECK(db.find("Incidents", "Infestation")->number("earliestDay") > raid->number("earliestDay"));
     CHECK(db.find("Incidents", "OrbitalTraderArrival")->number("stayHours") == doctest::Approx(16));

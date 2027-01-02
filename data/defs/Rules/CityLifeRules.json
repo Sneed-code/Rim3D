@@ -3,6 +3,7 @@
   "defName": "CityLifeRules",
   "source": "ours (docs/design/city-rooms.md, garrison.md); RimWorld has no city",
   "workers": 44,
+  "keepers": 8,
   "nearM": 110,
   "farM": 170,
   "hideM": 35,
@@ -21,7 +22,7 @@
   "trespassSeconds": 600,
   "trespassGoodwill": -4,
   "recruitHours": 24,
-  "ours": ["workers", "nearM", "farM", "hideM", "guards", "watches", "patrolWait", "alarmM", "streetM", "leashM", "quietSeconds", "trespassSeconds", "trespassGoodwill", "recruitHours"],
-  "notes": "workers: the city's people who work or live in the open rooms, on top of CityRules people. A city has more rooms than people, so somebody farther than farM from the player's people takes a place in a room within nearM of them, never nearer than hideM. guards: three watches of eight hours; the posts of dressGarrison come first, whoever is left goes on patrol. Seconds are game seconds, 30 to a real one."
+  "ours": ["workers", "keepers", "nearM", "farM", "hideM", "guards", "watches", "patrolWait", "alarmM", "streetM", "leashM", "quietSeconds", "trespassSeconds", "trespassGoodwill", "recruitHours"],
+  "notes": "workers: the city's people who work or live in the open rooms, on top of CityRules people. keepers: on top of those, one for each of the nearest stalls that belong to another race (data/city/districts.json keepers), of that race. A city has more rooms than people, so somebody farther than farM from the player's people takes a place in a room within nearM of them, never nearer than hideM. guards: three watches of eight hours; the posts of dressGarrison come first, whoever is left goes on patrol. Seconds are game seconds, 30 to a real one."
  }
 ]

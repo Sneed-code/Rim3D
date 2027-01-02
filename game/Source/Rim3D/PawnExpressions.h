@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+#include "ColonySim/BodyLife.h"
+
 // Made faces (sneed, docs/design/focus.md "Faces", docs/design/faces-mocap.md "The face shapes"): the pain and angry fight
 // faces, the dead and sleeping faces, and the creator's made expressions, written as Apple ARKit's face curves (0..1, the
 // curves the facial capture is recorded in). On a body with the ARKit face shapes (`Face_AK_<curve>`, sneed 2026-12-01)
@@ -123,6 +125,40 @@ inline TArrayView<const FPawnArkitWeight> PawnArkitExpression(const char* Name)
 		}
 	}
 	return {};
+}
+
+/** What a face says to whoever it looks at (colony::LookFeel, docs/design/looks-between-people.md), laid over the captured face.
+ *  Kept small: the rules give each 0 to about 0.9 of these. */
+inline const FPawnArkitWeight PawnFeelWarm[] = {  // A friend: the corners up, the cheeks and the lower lids with them (a smile that reaches the eyes).
+	{TEXT("mouthSmileLeft"), 0.55f}, {TEXT("mouthSmileRight"), 0.55f}, {TEXT("cheekSquintLeft"), 0.40f}, {TEXT("cheekSquintRight"), 0.40f}, {TEXT("eyeSquintLeft"), 0.25f}, {TEXT("eyeSquintRight"), 0.25f}, {TEXT("mouthDimpleLeft"), 0.12f}, {TEXT("mouthDimpleRight"), 0.12f}, {TEXT("browInnerUp"), 0.12f}};
+inline const FPawnArkitWeight PawnFeelLove[] = {  // Its partner: softer and wider, the lids a little heavy.
+	{TEXT("mouthSmileLeft"), 0.60f}, {TEXT("mouthSmileRight"), 0.60f}, {TEXT("cheekSquintLeft"), 0.45f}, {TEXT("cheekSquintRight"), 0.45f}, {TEXT("eyeSquintLeft"), 0.35f}, {TEXT("eyeSquintRight"), 0.35f}, {TEXT("eyeBlinkLeft"), 0.08f}, {TEXT("eyeBlinkRight"), 0.08f}, {TEXT("mouthDimpleLeft"), 0.15f}, {TEXT("mouthDimpleRight"), 0.15f}, {TEXT("browInnerUp"), 0.25f}};
+inline const FPawnArkitWeight PawnFeelCurious[] = {  // A stranger: the brows lift, the lips close.
+	{TEXT("browInnerUp"), 0.40f}, {TEXT("browOuterUpLeft"), 0.35f}, {TEXT("browOuterUpRight"), 0.35f}, {TEXT("eyeWideLeft"), 0.15f}, {TEXT("eyeWideRight"), 0.15f}, {TEXT("mouthPressLeft"), 0.10f}, {TEXT("mouthPressRight"), 0.10f}};
+inline const FPawnArkitWeight PawnFeelUneasy[] = {  // Stared at: the inner ends of the brows up and drawn together, the lips pressed and pulled to one side.
+	{TEXT("browInnerUp"), 0.45f}, {TEXT("browDownLeft"), 0.25f}, {TEXT("browDownRight"), 0.25f}, {TEXT("eyeSquintLeft"), 0.15f}, {TEXT("eyeSquintRight"), 0.15f}, {TEXT("mouthPressLeft"), 0.40f}, {TEXT("mouthPressRight"), 0.40f}, {TEXT("mouthStretchLeft"), 0.20f}, {TEXT("mouthStretchRight"), 0.20f}, {TEXT("mouthFrownLeft"), 0.20f}, {TEXT("mouthFrownRight"), 0.20f}, {TEXT("mouthRollLower"), 0.20f}, {TEXT("mouthLeft"), 0.10f}};
+inline const FPawnArkitWeight PawnFeelDislike[] = {  // A rival: hard eyes, the lip tight on one side.
+	{TEXT("browDownLeft"), 0.35f}, {TEXT("browDownRight"), 0.35f}, {TEXT("eyeSquintLeft"), 0.35f}, {TEXT("eyeSquintRight"), 0.35f}, {TEXT("mouthDimpleRight"), 0.45f}, {TEXT("noseSneerRight"), 0.25f}, {TEXT("mouthPressLeft"), 0.25f}, {TEXT("mouthPressRight"), 0.25f}, {TEXT("mouthFrownLeft"), 0.15f}, {TEXT("mouthFrownRight"), 0.15f}};
+inline const FPawnArkitWeight PawnFeelAfraid[] = {  // Brows up and together, the eyes wide, the lips drawn back.
+	{TEXT("browInnerUp"), 0.80f}, {TEXT("browOuterUpLeft"), 0.35f}, {TEXT("browOuterUpRight"), 0.35f}, {TEXT("browDownLeft"), 0.20f}, {TEXT("browDownRight"), 0.20f}, {TEXT("eyeWideLeft"), 0.70f}, {TEXT("eyeWideRight"), 0.70f}, {TEXT("mouthStretchLeft"), 0.45f}, {TEXT("mouthStretchRight"), 0.45f}, {TEXT("mouthLowerDownLeft"), 0.15f}, {TEXT("mouthLowerDownRight"), 0.15f}, {TEXT("jawOpen"), 0.12f}};
+inline const FPawnArkitWeight PawnFeelDisgust[] = {  // The nose wrinkles, the upper lip goes up, the corners down.
+	{TEXT("noseSneerLeft"), 0.70f}, {TEXT("noseSneerRight"), 0.70f}, {TEXT("mouthUpperUpLeft"), 0.50f}, {TEXT("mouthUpperUpRight"), 0.50f}, {TEXT("mouthFrownLeft"), 0.40f}, {TEXT("mouthFrownRight"), 0.40f}, {TEXT("browDownLeft"), 0.45f}, {TEXT("browDownRight"), 0.45f}, {TEXT("cheekSquintLeft"), 0.40f}, {TEXT("cheekSquintRight"), 0.40f}, {TEXT("eyeSquintLeft"), 0.35f}, {TEXT("eyeSquintRight"), 0.35f}, {TEXT("mouthShrugUpper"), 0.25f}, {TEXT("mouthShrugLower"), 0.20f}};
+inline const FPawnArkitWeight PawnFeelConcern[] = {  // One of their own is hurt: the inner brows high, the mouth soft and down.
+	{TEXT("browInnerUp"), 0.70f}, {TEXT("browDownLeft"), 0.15f}, {TEXT("browDownRight"), 0.15f}, {TEXT("eyeWideLeft"), 0.10f}, {TEXT("eyeWideRight"), 0.10f}, {TEXT("mouthFrownLeft"), 0.35f}, {TEXT("mouthFrownRight"), 0.35f}, {TEXT("mouthPressLeft"), 0.15f}, {TEXT("mouthPressRight"), 0.15f}, {TEXT("mouthShrugLower"), 0.15f}, {TEXT("jawOpen"), 0.03f}};
+inline TArrayView<const FPawnArkitWeight> PawnFeelCurves(colony::LookFeel Feel)
+{
+	switch (Feel)
+	{
+	case colony::LookFeel::Warm: return PawnFeelWarm;
+	case colony::LookFeel::Love: return PawnFeelLove;
+	case colony::LookFeel::Curious: return PawnFeelCurious;
+	case colony::LookFeel::Uneasy: return PawnFeelUneasy;
+	case colony::LookFeel::Dislike: return PawnFeelDislike;
+	case colony::LookFeel::Afraid: return PawnFeelAfraid;
+	case colony::LookFeel::Disgust: return PawnFeelDisgust;
+	case colony::LookFeel::Concern: return PawnFeelConcern;
+	default: return {};
+	}
 }
 
 /** How long the pain face holds after a hit (game seconds), and how fast the faces come and go. */

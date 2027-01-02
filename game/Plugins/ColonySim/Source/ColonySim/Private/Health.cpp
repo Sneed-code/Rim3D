@@ -221,7 +221,7 @@ public:
     // Environment hediffs (hypothermia...), by DefId value: empty `stages` for any other def.
     struct EnvironmentDef {
         bool valid = false;
-        float lethal = 1.0f;
+        float lethal = 1.0f;  // 0: it never kills
         DeathCause cause = DeathCause::Environment;
         std::vector<Stage> stages;  // by minSeverity
         std::vector<uint8_t> lifeThreatening;
@@ -1544,7 +1544,7 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, boo
     }
     for (const EnvironmentHediff& env : health.environment) {
         const HealthModel::EnvironmentDef* def = model_->environmentOf(env.def);
-        if (cause == DeathCause::None && def != nullptr && env.severity >= def->lethal) {
+        if (cause == DeathCause::None && def != nullptr && def->lethal > 0.0f && env.severity >= def->lethal) {
             cause = def->cause;
         }
     }

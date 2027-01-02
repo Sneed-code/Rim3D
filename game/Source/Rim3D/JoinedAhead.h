@@ -30,11 +30,14 @@ class FJoinedAheadTurn
 public:
 	/** `Draw` is the kind's own tick, `LetGo` its teardown. `Order`: whose turn it is after a tile came in sight. */
 	void Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFunctionRef<void()> Draw, TFunctionRef<void()> LetGo);
+	/** The same for a kind that says itself when it has drawn everything: `Busy` is asked after each go, while the sim is the next tile's. */
+	void Run(USimSubsystem& Sim, float DeltaTime, int32 Order, TFunctionRef<void()> Draw, TFunctionRef<void()> LetGo, TFunctionRef<bool()> Busy);
 
 private:
 	void Finish(TFunctionRef<void()> LetGo);
 
 	bool bDrawing = false;
+	bool bBusy = false;
 	int32 Tile = -1;
 	float Age = 0.0f;
 	/** The tiles in sight: how long, and whose map a picture was made of. */

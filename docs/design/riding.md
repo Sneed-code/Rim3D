@@ -160,3 +160,5 @@ measured: that needs the PC.
 - The mane doesn't move by itself: it follows the neck, so by the withers it stands off a little while the horse grazes.
 - The T-rex's file has only an idle, a walk, a run and a bite; its other movements are made on its own bones (animal-fights.md).
 - Nobody raids on a T-rex.
+
+**A way a car fits through** (`RideFit.cpp`, 2027-01-01): whoever stays at the wheel (`Rider::stay`) doesn't take the way people walk, which leads through doors and alleys, but one with a metre and a half free on both sides, or as near as there is one. It stands and shoots where it can't go on instead of getting out.

@@ -7,6 +7,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defense.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
@@ -50,6 +51,9 @@ void Sim::guardPawns() {
     health_->setSafe([this](Entity pawn) {
         if (dev_.safe && devMainPawn(things_->registry(), pawn)) {
             return true;
+        }
+        if (things_->registry().all_of<StoryPerson>(pawn)) {
+            return true;  // the story still needs them
         }
         const Aircraft* const flown = aircraft_->ridden(pawn);  // whoever sits on the starship's bridge has its hull round them
         return flown != nullptr && starship_ && flown->def == starship_->craftDef();

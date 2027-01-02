@@ -1,0 +1,478 @@
+{
+ "Incidents/Incidents.json": {
+  "FirstRaid/one": [
+   "Somebody half naked is coming at the colony with a weapon in hand and nothing to lose.",
+   "One half-dressed loner is marching on the colony with a weapon and no plan for tomorrow."
+  ],
+  "FirstRaid/more": [
+   "Two half-naked drifters are coming at the colony with weapons in hand and nothing to lose.",
+   "A pair of half-dressed drifters have turned up at the perimeter, armed and spoiling for a fight."
+  ],
+  "PorchLight/text": [
+   "There is a light moving in the trees, about as high as a porch lamp. Nobody from the colony is carrying it. Keep everybody together, or indoors: it goes for whoever is alone.",
+   "The watch spotted a lantern bobbing through the treeline at shoulder height, with nobody underneath it. Pull everyone inside or pair them up, because it only takes stragglers."
+  ],
+  "Undertow/text": [
+   "Something large has come up out of the water, and it sounds like a lot of people trying to breathe. Keep away from the bank. It is slow, and it does not let go.",
+   "Something bulky has dragged itself onto the mudflats, wheezing like a crowd with wet lungs. Stay well clear of the bank. It moves slowly, though once it grabs hold it never lets go."
+  ],
+  "Clatter/text": [
+   "It sounds like somebody clearing a table in a hurry, out past the edge of the light, and it is coming closer. Watch the walls and the roofs as well as the ground. A hammer does more good than a knife.",
+   "Out beyond the lamps, something is coming in sounding like a whole shelf of tin plates hitting the floor. Check the rooftops and walls along with the dirt, and hand out hammers instead of knives."
+  ],
+  "WidowFig/text": [
+   "The woodcutters have counted the trees twice and there is one more than there was. They would like to know who left a kitchen chair out there.",
+   "The logging crew swears there is a brand new tree in the clearing that wasn't standing there yesterday. They also want to know who dragged a kitchen chair out under its branches."
+  ],
+  "OnlookerYoung/text": [
+   "Something is out past the light, about chest high, and it is blinking. Then it blinks in a different place. There are several of them, they float, and a shed is already on fire. When an eye glows at you, run across it and not away from it.",
+   "Watch reports several chest-high floaters out beyond the lamps, blinking in one spot and then another. A shed is already burning. When an eye glows at you, run across its line instead of away from it."
+  ],
+  "Onlooker/text": [
+   "Whoever is on watch says it is about the size of a van's front end and has ten eyes, and that it has been looking at them for some minutes. The small eyes do the harm. Get a wall between you and them, and when one glows, run across it and not away from it.",
+   "The lookout swears a floating lump the size of a lorry cab has been staring at the gate with ten eyes for the last five minutes. Watch the little eyes, those do the damage. Keep solid walls in the way, and when an eye glows, run across its line instead of away from it."
+  ],
+  "OnlookerOld/text": [
+   "The birds stopped about an hour ago. It is coming over the trees with moss on it, about as big as a truck, and all of its eyes are open. Walls, shields and as many people as you have. When an eye glows, run across it and not away from it.",
+   "Every bird in the canopy quit calling an hour back, and now a moss-covered hulk the size of a heavy truck is drifting over the treeline with every eye wide open. Put walls and shields in front of it, and turn out everyone you have. When an eye glows, run across its line instead of away from it."
+  ],
+  "Tor/text": [
+   "There is a flat patch of yellow grass on the hill where the rocks were. The rocks are coming this way, upright, and taking their time about the fences. Hammers and shells. Bullets only tidy it up.",
+   "The boulders on the ridge have left a bald patch of yellow grass behind and are strolling downhill on two legs, flattening fences as they go. Break out hammers and shells, because rifle fire only chips the moss off."
+  ],
+  "Firebox/text": [
+   "There is a chimney moving behind the trees, and nobody here owns a chimney like that. It is iron all over and it doesn't mind bullets much. It minds electricity.",
+   "Someone's cast-iron stove pipe is stomping around behind the treeline, and it certainly didn't walk off our roof. Bullets bounce right off the iron plating, so hit it with electricity."
+  ],
+  "Hogshead/text": [
+   "Something large and wooden is rolling its shoulders out past the fields, and there is a smell of beer. It is a barrel with arms. It burns.",
+   "The breeze off the fields reeks of sour ale, and the sentry says a giant oak cask with arms is limbering up past the boundary posts. Good news is it's dry timber, so light it up."
+  ],
+  "Slip/text": [
+   "The river bank has got up. It is wet clay, about eight feet of it, and it reaches further than it looks. Clubs sink into it. Cut it, and keep back.",
+   "Eight feet of wet riverbank has stood up and started slogging towards camp, with a longer reach than any mud heap deserves. Clubs just stick in the clay, so bring blades and keep your distance."
+  ],
+  "Gutterfiend/text": [
+   "Somebody has put a statue out in the grass overnight, a horned one with wings. Everybody says it wasn't them.",
+   "A winged stone statue with horns turned up in the tall grass before dawn, and nobody in camp is owning up to hauling it there."
+  ],
+  "OldGrowth/text": [
+   "The birds have left the big oak, all of them at once, and the big oak is not where it was at breakfast. It is a tree and trees burn. Do not stand under it.",
+   "Every nesting bird just bolted out of the big oak at once, mostly because the oak has wandered fifty yards east since breakfast. Stay out from under the branches and bring fire, because timber still burns."
+  ],
+  "Slagheart/text": [
+   "There is a fire out there and it is walking. Rather, it isn't walking, it is just getting closer. It only burns what it touches, so don't be that. Cold hurts it.",
+   "A lump of live embers is creeping in across the scrub without bothering to use legs. It only chars whatever it touches, so keep people clear and throw cold at it."
+  ],
+  "Calving/text": [
+   "Whoever is on watch can see their own breath, which has not happened here before. There is a piece of a glacier coming. Fire, and hammers, and stay out of its reach.",
+   "Whoever is on watch is blowing frost in the jungle for the first time anyone can remember, because a chunk of glacier has decided to pay a visit. Fetch fire and heavy hammers, and stay well out of swinging range."
+  ],
+  "Fulgurite/text": [
+   "There was one flash and no thunder, and now there is something thin and bright running along the ridge a great deal faster than a person can. It is glass. Hit it once, hard.",
+   "One dry bolt lit up the ridge without a rumble of thunder, and now a skinny glare of glass is sprinting down the crest faster than any runner we have. Don't trade taps with it. Hit it once, hard."
+  ],
+  "VoidRift/text": [
+   "The ground has come open out there, and what is coming up out of it is too heavy to be smoke. It lies about knee deep and it does not blow away. There are hands on the edge. Shoot them while they climb and they fall back in; nobody wants to be standing in that stuff when they get out.",
+   "The dirt has split open beyond the fence, spilling thick black vapour that sits knee-deep and refuses to drift off in the wind. Hands are already grabbing the rim. Shoot whatever tries to haul itself out so it drops back down, and keep every boot clear of that stuff."
+  ],
+  "SpiderHuntsmanYoung/text": [
+   "The grass is moving against the wind. There are several of them, each about as big as a dog, and they aren't bothering to be quiet. Get a wall behind you, or a door.",
+   "Tall grass is parting against the breeze, with several dog-sized spiders rustling straight through it like they own the place. Put a stout door or a wall between you and them."
+  ],
+  "SpiderHuntsman/text": [
+   "It crossed the field in about the time it took to say so. It's a spider, it's as wide as a truck, and it doesn't use a web. Nobody should be out there alone.",
+   "A truck-wide spider just bolted across the open paddock before the lookout could finish swearing. It doesn't bother with webs, so haul every lone worker back inside right now."
+  ],
+  "SpiderWidow/text": [
+   "There is something round and very shiny coming out of the trees, on legs that don't look strong enough. There's a red mark on it. Don't let it get hold of anybody: armour won't help with what's in the bite.",
+   "Something glossy and fat with a bright red blotch on its back is picking its way out of the scrub on legs far too thin for it. Keep it off your people, because thick armour won't stop what comes out of those fangs."
+  ],
+  "SpiderPale/text": [
+   "The lookout put the lamp on it and could see its insides. It didn't turn its head. It turned its head when the lookout breathed out.",
+   "Watch shone a torch straight through the thing's pale belly and saw its guts ticking away. It ignored the beam completely, then snapped its head round the second the lookout let out a breath."
+  ],
+  "MimicChest/text": [
+   "There is a chest out there. Oak, iron bands, good lock. Nobody remembers it, but nobody goes that way much. It'd be a shame to leave it in the rain.",
+   "Someone spotted a tidy oak chest sitting in the mud, iron-strapped with a solid padlock. Nobody owns up to leaving it out there, though it seems a waste letting good hardware rust in the rain."
+  ],
+  "MimicCrate/text": [
+   "The stores have been counted and they're one crate over. It's sitting outside by itself. It has the right stencil on it.",
+   "Quartermaster tallied the yard twice and came up one crate heavy. The extra box is sitting outside by itself, stamped with our exact store stencil."
+  ],
+  "SlimeCubeSmall/text": [
+   "Something is leaving square wet patches on the ground, and it's still doing it. There are a few of them. They're see-through, so look for what's inside.",
+   "Neat wet squares are creeping across the yard like somebody mopped in geometric shapes. There are a few of them, completely clear, so watch for floating twigs and grit to tell where they are."
+  ],
+  "SlimeCube/text": [
+   "There's a skeleton coming this way at about knee height, lying down, and it isn't walking. Look again. There's something round it. Clubs won't do much. Bring an edge, or a fire.",
+   "A flat skeleton is gliding towards the fence at knee height without a muscle on it, suspended inside a wobbling block of clear jelly. Leave the clubs behind and fetch blades or fire."
+  ],
+  "SlimeOozeSmall/text": [
+   "It hasn't rained. There are puddles by the path, and there are more of them than there were, and one has just gone over a fence.",
+   "The sky is bone dry, yet the footpath is suddenly thick with dark puddles, and the sentry just watched one haul itself right over a rail fence."
+  ],
+  "SlimeOoze/text": [
+   "It has come up out of the water, about as deep as a bath and as wide as a bed, and it's going over the ground without leaving anything on it. Keep away from the bank.",
+   "A slick lump as wide as a cot and deep as a horse trough has hauled itself out of the river, leaving bare scrubbed dirt behind it. Keep everyone off the bank."
+  ],
+  "SlimeTar/text": [
+   "There's a smell of hot road, and it isn't hot and there isn't a road. It's black, it has arms, and it's coming. It burns very well, if somebody would like to be brave.",
+   "The air reeks of fresh hot tarmac, which is odd given we have neither tarmac nor a road. Something pitch-black with arms is dragging itself towards camp. It catches fire nicely, if anyone feels bold."
+  ],
+  "Mindleech/text": [
+   "There's a visitor standing at the edge of the trees in a long robe. They've been there for a while. They haven't said anything out loud, but three people have told me they were asked to come outside.",
+   "A robed stranger has been loitering by the treeline for ten minutes without opening their mouth. Even so, three colonists have already dropped their tools saying someone politely invited them out for a chat."
+  ],
+  "MindElder/text": [
+   "Everybody woke up at the same moment and nobody knows why. There's someone out there in gold and a very old coat, and they know all of our names. Stay together. It would rather you didn't.",
+   "The whole camp jolted awake at the exact same second for no clear reason. Out past the gate stands a figure in tarnished gold and a ragged coat, calling people by name without ever being introduced. Stick together, because it clearly wants you split up."
+  ],
+  "MindHusk/text": [
+   "It was one of the polite ones once. It's running, on all the wrong parts of its feet, and the robe is coming off it in strings. It won't stop to talk.",
+   "One of the robed types has gone badly feral and is tearing towards us on the sides of its ankles, trailing strips of rotten cloth. Don't expect a polite word out of this one."
+  ],
+  "TrollYoung/text": [
+   "There's laughing in the trees, very deep, and then something shushes it and there's more laughing. Two or three of them. They've found out where you live.",
+   "Deep belly laughs are rolling out of the brush, followed by loud shushing and another round of sniggering. Sounds like two or three young trolls have just worked out where the pantry is."
+  ],
+  "Troll/text": [
+   "The ground is doing something in time with something. It's a troll, it's by itself, and it walked round the wall to the bit without a wall. Light a fire. They really don't get over fire.",
+   "The mugs on the table are rattling in steady time with heavy footsteps. A lone troll has strolled right round the barricade to find the open side. Get torches and fire ready, because burns are the one thing they never shrug off."
+  ],
+  "TrollWar/text": [
+   "Something is coming that clanks. It's a troll in iron, which means that at some point a person looked at a troll and thought it needed help. Bring the heavy guns. Aim for where there isn't any iron.",
+   "You can hear the iron plates clanging from two ridges off. Somebody actually hammered a suit of armour onto a full-grown troll, as if nature hadn't done enough already. Haul out the heavy guns and shoot the gaps in the metal."
+  ],
+  "TrollRiver/text": [
+   "There's a bell, a small one, off a boat, and it's walking. A river troll is on its way with a net on its shoulder and a boot round its neck. The boot is quite old. Don't stand near it. It likes to pick people up.",
+   "A brass boat bell is clinking its way up from the shallows, hanging off a river troll with a heavy dragnet over one shoulder and a mouldy boot tied round its throat. Give it plenty of room, because it loves scooping people off their feet."
+  ],
+  "Skeleton/text": [
+   "There are some bones lying about that weren't lying about yesterday. They've got swords. I'd walk round them, or I'd go now with a hammer.",
+   "A fresh pile of bleached bones has turned up outside the perimeter, and every set is clutching rusty steel. Either steer wide or head out now with a good heavy hammer."
+  ],
+  "DeadGuard/text": [
+   "A patrol is coming up the road in step. They've got iron hats and very good posture, and there isn't a face between them.",
+   "A squad in dented iron helmets is marching up the track in neat lockstep, backs straight as yardsticks and nothing under the brims but dry skulls."
+  ],
+  "DeadKnight/text": [
+   "Someone in full armour has walked out of the trees and drawn a sword as long as you are. They've saluted. I think it's meant kindly.",
+   "A figure clad head to toe in plate has stepped out of the brush, pulled a greatsword as tall as a doorpost, and offered a crisp salute. Hard to say whether that counts as manners."
+  ],
+  "Wraith/text": [
+   "There's a coat standing at the edge of the light, and it's turned round, and there's nobody in it. It isn't touching the ground. It doesn't care about armour and it doesn't like fire.",
+   "An empty overcoat is hovering three inches off the dirt just past the lamps, and its collar just turned to face the gate. Armour won't slow it down a bit, so throw fire at it."
+  ],
+  "Lich/text": [
+   "Someone is coming in a very old robe with a staff and a gold thing round his neck, and he's talking, and wherever he stops talking something gets up. Kill him first. The rest are only standing because he says so.",
+   "Some dried-up boss in moth-eaten robes is hobbling towards us with a staff and a lump of gold on his chest, muttering under his breath while dead things climb out of the dirt behind him. Drop him first, because the rest only stay upright on his say-so."
+  ]
+ },
+ "Letters/Letters.json": {
+  "Break_Berserk/thing": [
+   "{name} has snapped and gone berserk, attacking whoever is nearest. Keep the others clear, or knock {name} down and rescue them.",
+   "{name} has gone berserk and is going for the nearest person in reach. Get people out of the way, or floor {name} and rescue them once they're down."
+  ],
+  "Break_FireSpree/thing": [
+   "{name} has snapped and is setting things alight.",
+   "{name} has had enough and is wandering round lighting fires."
+  ],
+  "Break_GiveUp/thing": [
+   "{name} has had enough of this place and is walking out for good.",
+   "{name} is fed up with camp and heading off into the wilds for good."
+  ],
+  "Break_Tantrum/thing": [
+   "{name} is in a rage and is smashing things.",
+   "{name} is seeing red and wrecking whatever lies to hand."
+  ],
+  "Break_InsultingSpree/thing": [
+   "{name} has snapped and is going round insulting people.",
+   "{name} has snapped and is working through camp telling everyone what they really think."
+  ],
+  "Break_FoodBinge/thing": [
+   "{name} has snapped and is eating everything in sight.",
+   "{name} has cracked and is raiding the larder non-stop."
+  ],
+  "Break_HideInRoom/thing": [
+   "{name} can't face anyone and has gone to hide.",
+   "{name} has shut themselves away and refuses to see anybody."
+  ],
+  "Break_TakeTheCall/thing": [
+   "{name} got up in the night, said \"I'll come to you, it's no trouble,\" and is walking off to the Party Line. Stop {name} now and have a doctor seal the ear, or that's the last we'll see of them.",
+   "{name} climbed out of bed, told an empty room \"On my way, don't you fret,\" and started marching towards the Party Line. Grab {name} right now and get a doctor to seal that ear, or they won't be coming back."
+  ],
+  "Break_Other/thing": [
+   "{name} has had a breakdown and won't take orders for a while.",
+   "{name} has hit their limit and is ignoring orders until they steady up."
+  ],
+  "LeftColony/thing": [
+   "{name} has left the colony and won't be back.",
+   "{name} has walked out on us for good."
+  ],
+  "ArrestBrokeFree/text": [
+   "A visitor broke free of the arrest. Their people won't like it.",
+   "A visitor slipped the arrest attempt. Their faction is going to hear about this."
+  ],
+  "KidnapLifted/target": [
+   "A raider has picked up {name} and is making for the edge of the map. Bring the raider down before it gets away.",
+   "A raider has hoisted {name} up and is running for the edge of the map. Drop the carrier before they get away."
+  ],
+  "KidnapGone/target": [
+   "{name} has been kidnapped. The raiders got off the map with them.",
+   "The raiders made it off the map with {name}. They're gone."
+  ],
+  "KidnapNest/thing": [
+   "The harpies have {name} up at their nest, alive. Somebody will have to go up there and take him back.",
+   "Harpies have hauled {name} up to their roost, still breathing. Someone will need to climb up there and fetch them back."
+  ],
+  "NestFreed/thing": [
+   "{name} is out of the harpies' nest and one of us again.",
+   "{name} is clear of the harpy roost and safely back with the colony."
+  ],
+  "NestRoused/text": [
+   "Somebody came too near a nest. The harpies are up and mean to defend it.",
+   "Someone wandered too close to a roost, and the harpies are swarming out to protect it."
+  ],
+  "Theft/text": [
+   "Raiders are making off with your goods ({def}). Kill the thief and it is dropped.",
+   "Raiders are legging it with your gear ({def}). Put the thief down to make them drop it."
+  ],
+  "Sappers/text": [
+   "Raiders are digging through a wall to get in.",
+   "Raiders are hacking straight through a wall instead of using the gate."
+  ],
+  "SiegeAssault/text": [
+   "The besiegers have given up waiting and are coming for the colony.",
+   "The siege crew has run out of patience and is rushing the camp."
+  ],
+  "SlaveRebellion/text": [
+   "Slaves have risen up ({count}) and are running for the edge of the map.",
+   "{count} slaves have broken loose and are making a run for the edge of the map."
+  ],
+  "PrisonBreak/text": [
+   "Prisoners are out of their cells and running ({count}).",
+   "Cell doors are open and {count} prisoners are on the run."
+  ],
+  "Addicted/thing": [
+   "{name} is now addicted to {def}, and will suffer without it.",
+   "{name} is hooked on {def} now and is going to hurt whenever supplies run dry."
+  ],
+  "AddictionOver/thing": [
+   "{name} is no longer addicted to {def}.",
+   "{name} has kicked {def} for good."
+  ],
+  "DrugBinge/thing": [
+   "{name} is on a {def} binge and won't stop for orders.",
+   "{name} is burning through the {def} stash and deaf to orders."
+  ],
+  "Overdose/thing": [
+   "{name} has taken a major overdose of {def} and may collapse. Get them to a bed.",
+   "{name} has taken far too much {def} and could drop any minute. Get them into a bed."
+  ],
+  "ChemicalDamage/thing": [
+   "Heavy use has permanently damaged {name} ({message}).",
+   "Too much chemical wear has left permanent damage on {name} ({message})."
+  ],
+  "Sick/thing": [
+   "{name} has {def}. Put them to bed and have a doctor tend it.",
+   "{name} has come down with {def}. Get them into a bed and fetch a doctor."
+  ],
+  "Insp_Creativity/thing": [
+   "{name} feels inspired: the next thing they make will be two levels better.",
+   "{name} is on a creative streak: the next item they make will come out two levels better."
+  ],
+  "Insp_Surgery/thing": [
+   "{name} feels inspired: the next patient they treat uses up no medicine.",
+   "{name} has steady hands today: the next patient they patch up won't cost any medicine."
+  ],
+  "Insp_Trade/thing": [
+   "{name} feels inspired: have them do the trading, prices are better for {days} days.",
+   "{name} is sharp at a bargain: let them handle trading for better prices over the next {days} days."
+  ],
+  "Insp_Recruitment/thing": [
+   "{name} feels inspired: their next try at recruiting a prisoner has twice the chance.",
+   "{name} is feeling persuasive: their next recruitment pitch to a prisoner carries double the odds."
+  ],
+  "Insp_Other/thing": [
+   "{name} feels inspired and will be at their best for {days} days.",
+   "{name} has hit a good stride and will work at peak form for {days} days."
+  ],
+  "Lovers/thing": [
+   "{name} and {other} have become lovers.",
+   "{name} and {other} have got together as lovers."
+  ],
+  "Wedding/thing": [
+   "{name} and {other} are married.",
+   "{name} and {other} have tied the knot."
+  ],
+  "Concubines/thing": [
+   "{name} asked and {other} said yes: they are together now, as concubine and partner. Either can end it at any time.",
+   "{name} made the offer and {other} agreed: they are paired up now as concubine and partner, and either one can call it off whenever they like."
+  ],
+  "ConcubinesEnd/thing": [
+   "{name} and {other} are no longer concubine and partner. No hard feelings.",
+   "{name} and {other} have ended their concubine arrangement, with no bad blood between them."
+  ],
+  "ConcubineNo/thing": [
+   "{name} asked {other} to be together, and {other} said no. No hard feelings.",
+   "{name} put the question to {other} and got a polite no. Nobody took it badly."
+  ],
+  "RoleTaken/thing": [
+   "{name} has taken the concubine role. Her new work is in the Work tab, and she can give it up whenever she likes.",
+   "{name} has stepped into the concubine role. The new duties are in the Work tab, and {name} can drop the job whenever they please."
+  ],
+  "RoleDeclined/thing": [
+   "{name} thought about the concubine role and turned it down. Nothing is held against anyone.",
+   "{name} mulled over the concubine role and passed on it. No offence taken on either side."
+  ],
+  "RoleGivenUp/thing": [
+   "{name} has given up the concubine role and goes back to her other work.",
+   "{name} has stepped down from the concubine role and is back on normal duties."
+  ],
+  "BreakUp/thing": [
+   "{name} has broken up with {other}.",
+   "{name} has called it off with {other}."
+  ],
+  "Recruited/thing": [
+   "{name} has agreed to join the colony.",
+   "{name} has decided to throw in with us."
+  ],
+  "RoofFell/text": [
+   "A roof has fallen in.",
+   "A section of roof just caved in."
+  ],
+  "VolcanoBlows/text": [
+   "There it goes. The mountain has blown its top: lava down the side, burning rocks in the air, and the ash is on its way here.",
+   "There goes the peak. Lava is already sliding down the flanks while burning boulders rain overhead, and a thick ash plume is heading straight for camp."
+  ],
+  "VolcanoDone/text": [
+   "The mountain has stopped throwing things. The lava already on the ground keeps going until it is cold, and it stays hot for days, so mind where people walk.",
+   "The peak has finally finished spitting rock. What lava is already loose will keep creeping until it crusts over, and it holds its heat for days, so watch everyone's footing."
+  ],
+  "RoofBlown/text": [
+   "The wind has torn a roof off.",
+   "A gust has ripped a roof clean off."
+  ],
+  "MountainFell/text": [
+   "The rock overhead has caved in.",
+   "Overhead rock has given way and collapsed."
+  ],
+  "FloorFell/text": [
+   "An upper floor has fallen in.",
+   "An upstairs floor has given way."
+  ],
+  "ShortCircuit/text": [
+   "A short circuit has emptied the batteries.",
+   "A wiring fault just blew out and drained the batteries."
+  ],
+  "AnimalBorn/text": [
+   "Newborn in the herd: {label} ({events}).",
+   "Fresh addition to the herd: {label} ({events})."
+  ],
+  "EggsHatched/text": [
+   "Hatched: {label} ({events}).",
+   "Freshly hatched: {label} ({events})."
+  ],
+  "AnimalStarved/text": [
+   "A tame animal ({label}) has starved to death. The animals need more food.",
+   "One of the herd ({label}) has starved to death. The stock needs more feed."
+  ],
+  "TalentPoint/thing": [
+   "{name} has earned a talent point.",
+   "{name} has a new talent point ready to spend."
+  ],
+  "ResearchDone/text": [
+   "Research finished: {def}. Pick the next project.",
+   "Research wrapped up on {def}. Queue the next project."
+  ],
+  "DeepDeposit/text": [
+   "The scanner has found {def} deep underground. Put a deep drill over it.",
+   "The scanner picked up a deep seam of {def}. Set a deep drill over the spot."
+  ],
+  "OreLump/text": [
+   "The scanner has found {def}. It can be mined.",
+   "The scanner flagged a deposit of {def} ready for mining."
+  ],
+  "CaravanArrived/text": [
+   "Your caravan has arrived{where}.",
+   "Your caravan has pulled in{where}."
+  ],
+  "CaravanLost/text": [
+   "Your caravan is lost, with all it carried.",
+   "Your caravan is gone, along with every crate it hauled."
+  ],
+  "CaravanDeath/thing": [
+   "{name} has died while away with the caravan.",
+   "{name} didn't survive the trip out with the caravan."
+  ],
+  "CaravanNotComing/text": [
+   "The trade caravan you asked for can't come.",
+   "The trading party you sent for won't be making it."
+  ],
+  "PodsLost/text": [
+   "The transport pods came down with nobody to meet them. Everything in them is lost.",
+   "Nobody was waiting when the transport pods hit dirt, so the whole cargo is a write-off."
+  ],
+  "ShuttleLost/text": [
+   "A flying machine was lost on its trip. Whoever got out is where it came down.",
+   "One of your flying machines went down en route. Any survivors are still sitting by the wreck."
+  ],
+  "Nest_Stirred/text": [
+   "The noise has been heard in a brood mound: {count} chitinid(s) have come out to look. Work more quietly, or be ready for them.",
+   "All that racket woke a brood mound, and {count} chitinid(s) have crawled out to check. Keep the noise down, or grab a weapon."
+  ],
+  "Nest_Angry/text": [
+   "The whole nest is up: {count} chitinids are after your people, and they will follow further than usual.",
+   "You've stirred up the entire nest. {count} chitinids are hunting your crew and won't give up the chase easily."
+  ],
+  "Nest_Digging/text": [
+   "The drill has woken something far below. Chitinids are digging their way up to it: clear the drill, or arm whoever stays.",
+   "The drill bit rattled something nasty underground, and chitinids are tunnelling straight towards the sound. Pull workers off the rig, or hand out rifles to whoever stays."
+  ],
+  "Nest_Arrived/text": [
+   "{count} chitinid(s) have broken out of the ground beside the drill.",
+   "{count} chitinid(s) just burst through the dirt right next to the drill."
+  ],
+  "Nest_Destroyed/text": [
+   "A brood mound has been taken apart. Mounds left here: {count}.",
+   "One brood mound cleared out. Mounds still standing here: {count}."
+  ],
+  "Nest_Failed/text": [
+   "Nobody sent against the brood mound is left on their feet there. The nest still stands.",
+   "Everyone you sent at the brood mound is down, and the nest is still intact."
+  ],
+  "ColonistStranded/thing": [
+   "{name} is up on a floating rock with no way down and will wait there. Send a flying machine up, or allow one for work, and {name} will come home with it.",
+   "{name} is stranded up on a floating rock and waiting for a lift. Send a flying machine up, or allow one for work, and {name} will ride it home."
+  ],
+  "Wildlife_Gone/text": [
+   "No living {label} has crossed this land in days, and no fresh track either. It has been hunted empty. Should any come back, they will have to walk in from the country around it.",
+   "Not a single {label} track has turned up round here in days. The local stock is wiped out, so the land won't see another until fresh herds wander in from neighbouring country."
+  ],
+  "Wildlife_NearlyGone/text": [
+   "The {label} is down to the last {count} in this country. Leave those alone and they can recover over the seasons. Keep shooting and they are finished here.",
+   "Only {count} {label} are left anywhere in this country. Leave them be and they will breed back over a few seasons, or keep shooting and finish them off here."
+  ],
+  "Wildlife_Few/text": [
+   "Hunters walk half the day for one {label}, where they used to stand at the edge of camp. About {count} are left in the country round here. Fewer guns, or another animal in the pot, would give them time.",
+   "Tracking down a single {label} takes half a morning now, when they used to graze right outside the fence. Roughly {count} remain in these parts, so ease off the rifles or put something else in the stewpot for a while."
+  ],
+  "Wildlife_Back/text": [
+   "There is fresh dung on the old trails. The {label} has bred back to about {count} head in this country, enough to hunt again with some care.",
+   "Fresh droppings are back along the game trails. Local {label} numbers have climbed back to roughly {count} head, enough to resume hunting if you don't get greedy."
+  ],
+  "Wildlife_Coming/text": [
+   "With the season turning, {label} herds are pushing in from the neighbouring country. Expect more of them on your land for a while.",
+   "The season has shifted and {label} herds are drifting in from neighbouring ground. You'll be seeing plenty more of them round camp for a spell."
+  ],
+  "Wildlife_Going/text": [
+   "The {label} herds are walking out with the season, off to better feeding. The land will stand emptier until it turns again.",
+   "{label} herds are moving on with the turn of the season in search of better grazing. Expect thinner pickings out there until the weather swings back."
+  ],
+  "Wildlife_Crops/text": [
+   "One hungry {label} has found your field and is eating its way down a row. A fence keeps them out, and people about the place put them off.",
+   "A hungry {label} has wandered into the plots and is chewing straight down a crop row. A decent fence keeps them out, and busy hands nearby usually scare them off."
+  ]
+ }
+}

@@ -23,6 +23,17 @@ stands along a wall has its back at y = 0, is 3 m wide and at most 0.5 m deep; c
 - **Light**: rooms have lamps that burn by day too (light kind "indoor", `lit` 2). Signs outside burn at night.
 - **Cost**: 12 to 44 rooms a district, instanced like everything else. Tables, goods and what hangs are drawn to 35/50/70/100 m by quality, walls and counters farther; real lights go to the nearest lamps only.
 
+## Rooms of the story
+
+Trades that belong to the main quest ([story.md](story.md) "In the city"): `petition` (the hall with the benches and the registrar's counter) and `audience` (the Count's anteroom, her study `behind`)
+in the Palatine, `morgue` at the docks. What they add to a trade:
+
+- `cast`: places kept for named people (`who`): `from` the left or right wall or the way in, where, seated or standing, which way they look. `CityGround::cast` has them, apart from the posts and
+  homes `CityLife` gives out. A `who` that begins with "~" is an ordinary person of the town (somebody who waits).
+- `place`: single pieces set by hand in the room's own measures, with their `uses`.
+- `late`: takes its bay after all other trades, so that the rooms there were before stay where they are.
+- `lot`: the kinds of house it may be in.
+
 ## Homes, villas, huts, offices, workshops, barns
 
 The same rule. What they add:
@@ -44,6 +55,8 @@ A pre-made building of the game (`data/blueprints/<name>.json`) can stand in the
 x, y is the middle of building and forecourt together, yaw a multiple of 90, the front looks along the venue's -Y (the blueprint's +Y). The rules keep the ground free, pave and light the
 forecourt; `Sim::raiseCityPresets` builds the parts storey by storey when the map is made, after that they are saved like anything built. **Without its blueprint file the city builds as if it
 had never been named**, so scenes may name one that is still being made: the hospital (Crown Centre) and the aircraft hangar (the docks) wait for thread "Build a big hospital and aircraft hangar".
+
+- `over` at such a venue: what rises above its roof, drawn only (`rule` of `districts.json` `buildings`, `storeys`, its box and how high it begins). Regency House in the Lanterns has it.
 
 ## Not done
 

@@ -8,8 +8,12 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/PlayerParty.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Rifts.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
@@ -102,6 +106,21 @@ int templeStanding(const Sim& map, const Site& site) {
     int n = 0;
     for (const SiteGuard& g : site.guardList) {
         n += g.pawn != kNoEntity && map.things().registry().valid(g.pawn) ? 1 : 0;
+    }
+    return n;
+}
+
+// Somebody of the colony's, there beside the main character.
+Entity templeFriend(Sim& map, CellPos at) {
+    const Entity e = map.things().spawn("Human", at);
+    (void)map.things().registry().get_or_emplace<Colonist>(e);
+    return e;
+}
+
+int templeOfSide(Sim& map, const char* side) {
+    int n = 0;
+    for (const auto [e, thing, health] : map.things().registry().view<const Thing, const Health>().each()) {
+        n += thing.category == ThingCategory::Pawn && !health.dead && map.fighters().factionOf(e) == map.raids().factionId(side) ? 1 : 0;
     }
     return n;
 }
@@ -302,9 +321,14 @@ TEST_CASE("great temple: seals, gates, guards who wait behind them, the guardian
     CHECK(templeHero(colony) != kNoEntity);
 }
 
-TEST_CASE("great temple: the story's sixth chapter, from the old temple outside to a hand in the cradle") {
+TEST_CASE("great temple: the story's sixth chapter, from the old temple outside to everybody home again") {
     Sim colony(templeColony(7), templeDefs());
     TEMPLE_NEED(colony.world() != nullptr);
+    std::vector<std::string> kept;
+    colony.setSaveKeeper([&](const Sim& sim, const std::string& text) {
+        kept.push_back(text);
+        CHECK(saveSim(sim).size() > 1000);
+    });
     templeRun(colony, 2);
     std::string error;
     const bool begun = colony.quests().beginStory("Story_OpenEye", error);
@@ -350,6 +374,8 @@ TEST_CASE("great temple: the story's sixth chapter, from the old temple outside 
     templePut(*shrine, templeHero(*shrine), CellPos{door->cell.x, door->cell.y, 0});
     templeRun(colony, 70);  // somebody is there: the first step
     CHECK(stepsDone() == 1);
+    CHECK(kept.size() == 1);
+    CHECK(kept.back() == "before the bronze door");
     CHECK(templeTouch(colony, *shrine, "great_door"));
 
     // Through it: inside, on the temple's own map, whose rooms carry the quest's names.
@@ -383,13 +409,213 @@ TEST_CASE("great temple: the story's sixth chapter, from the old temple outside 
     templePut(*map, templeHero(*map), white);
     templeRun(colony, 70);
     CHECK(stepsDone() >= 5);
+    CHECK(templeUse(*map, "cradle")->again == false);
+    CHECK(kept.size() == 2);
+    CHECK(kept.back() == "before the mould");
+    // The data can't be had before the mould has lit up.
     CHECK(templeTouch(colony, *map, "cradle"));
-    templeRun(colony, 70);
-    CHECK(colony.quests().storyDone("Story_OpenEye"));
+    CHECK(stepsDone() == 6);
+    CHECK_FALSE(colony.quests().storyDone("Story_OpenEye"));
 
-    // And out again, to the door outside.
-    CHECK(templeTouch(colony, *map, "way_back"));
-    shrine = colony.otherMap(outside->tile);
-    const bool there = shrine != nullptr && templeHero(*shrine) != kNoEntity;
-    CHECK(there);
+    // The ground opens near her, and insectoids climb out until it is over.
+    templeRun(colony, 20);
+    CHECK(map->rifts().all().size() == 3);
+    for (const Rift& r : map->rifts().all()) {
+        CHECK(r.def == "HiveBreach");
+    }
+    int most = 0;
+    for (int i2 = 0; i2 < 40 && !map->rifts().all().empty(); ++i2) {
+        templeRun(colony, 60);
+        most = std::max(most, templeOfSide(*map, "Chitinid"));
+    }
+    MESSAGE("insectoids at once: " << most);
+    CHECK(most >= 6);
+    CHECK(most <= 30);
+    CHECK(stepsDone() == 6);  // they still stand
+    {
+        SiteUse* mould = templeUse(*map, "cradle");
+        std::string why;
+        CHECK_FALSE(map->sites().use(templeHero(*map), mould->entity, why));
+        CHECK_FALSE(why.empty());
+    }
+    std::vector<Entity> brood;
+    for (const auto [e, thing, health] : map->things().registry().view<const Thing, const Health>().each()) {
+        (void)health;
+        if (thing.category == ThingCategory::Pawn && map->fighters().factionOf(e) == map->raids().factionId("Chitinid")) {
+            brood.push_back(e);
+        }
+    }
+    for (const Entity e : brood) {
+        map->things().destroy(e);
+    }
+    templeRun(colony, 70);
+    CHECK(stepsDone() == 7);
+
+    // Three came along: one can't walk any more and one is dead.
+    const CellPos by = cellOf(map->things().registry().get<Position>(templeHero(*map)));
+    const Entity well = templeFriend(*map, CellPos{by.x + 1, by.y, 0});
+    const Entity hurt = templeFriend(*map, CellPos{by.x + 2, by.y, 0});
+    const Entity dead = templeFriend(*map, CellPos{by.x - 2, by.y, 0});
+    templeRun(colony, 2);
+    CHECK(well != kNoEntity);
+    PartyMember& follower = map->things().registry().emplace<PartyMember>(well);  // one of the party, told to wait: comes home all the same
+    follower.in = true;
+    follower.order = PartyOrder::Wait;
+    follower.to = by;
+    Rng dice(5);
+    const DefId gun = templeDefs()->idOf("DamageTypes", "Bullet");
+    for (int shot = 0; shot < 200 && !map->things().registry().get<Health>(dead).dead; ++shot) {
+        map->health().applyDamage(dead, gun, 20.0f, 0, dice);
+        colony.step();
+    }
+    CHECK(map->things().registry().get<Health>(dead).dead);
+    map->things().registry().get<Health>(hurt).bloodLoss = 0.7f;
+    templeRun(colony, 2);
+    CHECK(map->health().incapacitated(hurt));
+    const auto people = [&](const Sim& where, int& lying, int& gone) {
+        int n = 0;
+        lying = gone = 0;
+        for (const auto [e, colonist, health, pos] : where.things().registry().view<const Colonist, const Health, const Position>().each()) {
+            (void)colonist;
+            (void)pos;
+            ++n;
+            gone += health.dead ? 1 : 0;
+            lying += !health.dead && where.health().incapacitated(e) ? 1 : 0;
+        }
+        return n;
+    };
+    int lyingBefore = 0;
+    int deadBefore = 0;
+    const int before = people(colony, lyingBefore, deadBefore);
+
+    // Her hand in it once more: the data, and with that the way home begins.
+    CHECK(templeTouch(colony, *map, "cradle"));
+    CHECK(colony.quests().hasItem("MouldTelemetry"));
+    templeRun(colony, 70);
+    CHECK(stepsDone() == 8);
+    CHECK_FALSE(colony.quests().storyDone("Story_OpenEye"));
+    TEMPLE_NEED(colony.homeReturn() != nullptr);
+    CHECK(templeHero(*map) != kNoEntity);
+
+    // Saved and loaded while the picture goes black: it goes on the same.
+    const FastTravelRules& rules = colony.fastTravelRules();
+    while (colony.homeReturn() != nullptr && colony.homeReturn()->step < rules.returnWait + 10) {
+        colony.step();
+    }
+    CHECK(rules.darkAt(0) == 0.0f);
+    CHECK(rules.darkAt(rules.returnWait + rules.returnFade) == 1.0f);
+    {
+        const SaveLoadResult loaded = loadSim(saveSim(colony), templeDefs());
+        INFO(loaded.error);
+        TEMPLE_NEED(loaded.sim != nullptr);
+        TEMPLE_NEED(loaded.sim->homeReturn() != nullptr);
+        for (int i3 = 0; i3 < 150; ++i3) {
+            loaded.sim->step();
+            colony.step();
+        }
+        CHECK(loaded.sim->stateHash() == colony.stateHash());
+        CHECK(templeHero(*loaded.sim) != kNoEntity);
+    }
+    TEMPLE_NEED(colony.homeReturn() != nullptr);  // still dark, and they are home
+    CHECK(colony.homeReturn()->walked == 2);
+    CHECK(colony.homeReturn()->carried == 1);
+    CHECK(colony.homeReturn()->dead == 1);
+    int lying = 0;
+    int gone = 0;
+    CHECK(people(colony, lying, gone) == before + 4);
+    CHECK(lying == lyingBefore + 1);
+    CHECK(gone == deadBefore + 1);
+    CHECK(colony.controlledPawn() == templeHero(colony));
+    int members = 0;
+    for (const auto [e, member] : colony.things().registry().view<const PartyMember>().each()) {
+        const Position& at = colony.things().registry().get<Position>(e);
+        members += member.in && std::hypot(static_cast<float>(member.post.x) - at.x, static_cast<float>(member.post.y) - at.y) < 12.0f ? 1 : 0;  // it waits at home now
+    }
+    CHECK(members == 1);
+    // Nobody on top of anybody.
+    std::vector<Position> spots;
+    for (const auto [e, colonist, pos] : colony.things().registry().view<const Colonist, const Position>().each()) {
+        (void)e;
+        (void)colonist;
+        for (const Position& p : spots) {
+            CHECK(std::hypot(p.x - pos.x, p.y - pos.y) > 0.5f);
+        }
+        spots.push_back(pos);
+    }
+    templeRun(colony, 400);
+    CHECK(colony.homeReturn() == nullptr);
+    CHECK(colony.quests().storyDone("Story_OpenEye"));
+}
+
+TEST_CASE("great temple: nothing in it can be carried home") {
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
+        CHECK(templePlanText(seed).find("\"loot\"") == std::string::npos);
+    }
+    for (const char* const kind : {"TempleHall", "TempleWings", "TempleTombs", "TempleEye", "TempleWhite"}) {
+        const Def* def = templeDefs()->find("PlaceKinds", kind);
+        TEMPLE_NEED(def != nullptr);
+        CHECK(def->flag("bare"));
+    }
+}
+
+TEST_CASE("quests: a checkpoint before you say yes to a fight, and the numbers that say who should come") {
+    Sim colony(templeColony(7), templeDefs());
+    templeRun(colony, 2);
+    std::vector<std::string> kept;
+    std::vector<uint8_t> save;
+    colony.setSaveKeeper([&](const Sim& sim, const std::string& text) {
+        kept.push_back(text);
+        save = saveSim(sim);
+    });
+    std::string error;
+    int fights = 0;
+    for (const char* const kind : {"SupplyCache", "ConcordDeserters"}) {
+        const Def* def = templeDefs()->find("Quests", kind);
+        uint32_t id = 0;
+        if (def == nullptr || !colony.quests().offerNow(kind, id, error)) {
+            MESSAGE(std::string(kind) << " not offered: " << error);
+            continue;
+        }
+        const auto find = [&](Sim& sim) { return std::find_if(sim.quests().state().quests.begin(), sim.quests().state().quests.end(), [&](const Quest& q) { return q.id == id; }); };
+        const bool hard = find(colony)->points > 0.0f || find(colony)->effort >= 2;
+        const size_t before = kept.size();
+        QuestCommand yes;
+        yes.action = "accept";
+        yes.quest = id;
+        colony.submit(yes);
+        colony.step();
+        CHECK(find(colony)->state != QuestState::Offered);
+        CHECK(kept.size() == before + (hard ? 1 : 0));
+        if (!hard) {
+            continue;
+        }
+        ++fights;
+        CHECK(kept.back().starts_with("before you said yes to"));
+        // Loaded, the question is open again.
+        const SaveLoadResult loaded = loadSim(save, templeDefs());
+        INFO(loaded.error);
+        TEMPLE_NEED(loaded.sim != nullptr);
+        loaded.sim->step();
+        CHECK(find(*loaded.sim)->state == QuestState::Offered);
+    }
+    CHECK(fights >= 1);
+
+    for (const DefId id : templeDefs()->idsOfKind("Quests")) {
+        const Def& def = templeDefs()->get(id);
+        Quest quest;
+        quest.kind = def.defName();
+        quest.effort = static_cast<int>(def.integer("effort", 0));
+        const QuestSystem::Advice advice = colony.quests().adviceOf(quest);
+        INFO(def.defName());
+        CHECK(advice.least <= advice.most);
+        if (quest.effort > 0) {
+            CHECK_FALSE(advice.who.empty());
+            CHECK(advice.least >= 1);
+        }
+        if (quest.kind == "Story_OpenEye") {
+            CHECK(advice.least == 5);
+            CHECK(advice.most == 8);
+            CHECK_FALSE(advice.text.empty());
+        }
+    }
 }
