@@ -4,7 +4,8 @@ import sys, os, json, numpy as np, cv2, pickle
 from fit import *
 from fit import _g
 sys.path.insert(0, L.R + 'tools/races')
-import hide as HD, figure as FG, parts as PT, wrinkles as WR
+sys.path.insert(0, L.R + 'tools/makehuman')
+import mh_eyes as ME, hide as HD, figure as FG, parts as PT, wrinkles as WR
 from hide import step, noise, cells, blur
 from scipy.interpolate import PchipInterpolator, CubicSpline
 lin = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c) / 12.92, ((np.asarray(c, float) + .055) / 1.055) ** 2.4)
@@ -228,7 +229,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     cav = np.clip((h - blur(s, h, .0022)) / .00022, -1, 1); C = C * (1 + .13 * np.minimum(cav, 0) + .05 * np.maximum(cav, 0))[:, None]
     lum = 1 + .06 * noise(s.p, .0013, 19, 2); C = C * lum[:, None]
     # brow: the skin under the hairs is shaded too
-    for sg in (1, -1): A_, B_ = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]; t_ = np.linspace(0, 1, 60); up_, lo_ = PchipInterpolator(np.linspace(0, 1, 5), A_)(t_), PchipInterpolator(np.linspace(0, 1, 4), B_)(t_); md = (up_ + lo_) / 2; hw_ = np.linalg.norm(up_ - lo_, axis=1) / 2; d_, i_ = cKDTree(md).query(f.p[:, [0, 2]]); C = mix(C, np.array(k['brow']) + sk * .25, .42 * step(1.25, .55, d_ / np.maximum(hw_[i_], .0012)) * face)
+    for sg in (1, -1): A_, B_ = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]; t_ = np.linspace(0, 1, 60); up_, lo_ = PchipInterpolator(np.linspace(0, 1, 5), A_)(t_), PchipInterpolator(np.linspace(0, 1, 4), B_)(t_); md = (up_ + lo_) / 2; hw_ = np.linalg.norm(up_ - lo_, axis=1) / 2; d_, i_ = cKDTree(md).query(f.p[:, [0, 2]]); C = mix(C, np.array(k['brow']) + sk * .30, .30 * step(1.25, .55, d_ / np.maximum(hw_[i_], .0012)) * face)
     s.bare = C.astype('f4')
     if 'scalp' in k or 1:    # hair roots
         c_, HL = hairline(np.load(f'{T}bare_{n}.npy'), Pic(n), HAIRLINE[n], n); d_ = unit(f.p - c_); az_ = np.degrees(np.arctan2(abs(d_[:, 0]), -d_[:, 1])); el_ = np.degrees(np.arcsin(np.clip(d_[:, 2], -1, 1))); sc = step(*((-2, 9) if men else (-6, 6)), el_ - np.interp(az_, *HL) + 3 * noise(s.p, .006, 61, 3)) * (s.ears < .3) * (s.on_head > .5); C = mix(C, np.array(k['hair']) ** .45, (.85 if n != 9 else 0) * sc * (.75 + .35 * cl3)); az = 0 * az_; hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); sc = 0
@@ -267,7 +268,13 @@ def lidring(P, n, count=9):
 
 def eyeplace(P, ring, sd):
     "the ball's middle and radius: it lies against the middle of the lids"
-    q = P[EYE[sd]]; c = (q.max(0) + q.min(0)) / 2; m = (ring[sd][0][4] + ring[sd][1][4]) / 2; c[2] = m[2] + .0009; c[0] = .5 * c[0] + .5 * (ring[sd][0][0][0] + ring[sd][0][-1][0]) / 2; return c, np.ptp(q[:, 0]) / 2, np.concatenate(ring[sd])
+    c, R = ME.ball(P, 1 if sd == 0 else -1); return c, R, np.concatenate(ring[sd])
+
+
+def seat(P):
+    b = L.base('f'); P = P.copy()
+    for s in (1, -1): P[ME.BALL[s]] = b[ME.BALL[s]] + P[ME.RIM[s]].mean(0) - b[ME.RIM[s]].mean(0)
+    return ME.seated(L.H, P)
 
 
 def draped(P, ring, gap=.0007):
@@ -388,7 +395,7 @@ def brows(P, n, seed=5):
     lm = np.load(f'{T}marks_{n}.npy'); pc = Pic(n); rng = np.random.default_rng(seed); O, R = [], []; men = n in MAN
     for sg, up, lo in ((1, [336, 296, 334, 293, 300], [285, 295, 282, 283, 276]), (-1, [107, 66, 105, 63, 70], [55, 65, 52, 53, 46])):
         A, B = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]
-        t5 = np.linspace(0, 1, 5); t4 = np.linspace(0, 1, 4); fa, fb = PchipInterpolator(t5, A), PchipInterpolator(t4, B); cnt = 1050 if men else 760; t = rng.beta(1.05, 1.25, cnt * 2); v = rng.random(cnt * 2); keep = rng.random(cnt * 2) < np.clip(t / .10, .25, 1) * (1 - .25 * abs(v - .5) * 2); t, v = t[keep][:cnt], v[keep][:cnt]
+        t5 = np.linspace(0, 1, 5); t4 = np.linspace(0, 1, 4); fa, fb = PchipInterpolator(t5, A), PchipInterpolator(t4, B); cnt = 820 if men else 600; t = rng.beta(1.05, 1.25, cnt * 2); v = rng.random(cnt * 2); keep = rng.random(cnt * 2) < np.clip(t / .10, .25, 1) * (1 - .25 * abs(v - .5) * 2); t, v = t[keep][:cnt], v[keep][:cnt]
         v = .04 + .92 * v; xz = fa(t) * v[:, None] + fb(t) * (1 - v[:, None]); al = unit(np.c_[(fa(np.minimum(t + .03, 1)) + fb(np.minimum(t + .03, 1)) - fa(np.maximum(t - .03, 0)) - fb(np.maximum(t - .03, 0)))]); pr = np.c_[-al[:, 1], al[:, 0]] * sg
         lean = np.where(v < .55, 1.15 - 1.1 * PT.step(.0, .45, t), .55 - 1.05 * PT.step(.0, .5, t)) + rng.normal(0, .14, len(t)); d2 = unit(al + pr * lean[:, None]); ln = (.0088 if men else .0074) * rng.uniform(.65, 1.15, len(t)) * (1 - .35 * t) * np.clip(.55 + t * 3, 0, 1); K = 9; a = np.linspace(0, 1, K); bend = -.30 * pr
         pts = xz[:, None] + (d2[:, None] * a[None, :, None] + bend[:, None] * (a ** 2)[None, :, None] * (v > .5)[:, None, None]) * ln[:, None, None]; p3, nn = onskin(P, pts.reshape(-1, 2)); lift = (.00035 + .0010 * np.sin(a * np.pi * .85))[None].repeat(len(t), 0).ravel(); O.append((p3 + nn * lift[:, None]).reshape(len(t), K, 3)); R.append(np.linspace(1, .25, K)[None] * rng.uniform(4.2e-5, 7.0e-5, (len(t), 1)))
@@ -423,7 +430,8 @@ def build(n, tex=True, size=4096, much=1.):
     import time; t0 = time.time(); P = ears(np.load(f'{T}face_{n}.npy'), n); hs = [Horn(n, j) for j in range(len(HORNS[n]))]; P = carved(P, n)
     for hn in hs: n > 7 and hn.seat(P); P = raised(P, hn)
     P = wider(P)
-    for _ in range(2): P = opened(P, n)
+    for _ in range(2): P = opened(seat(P), n)
+    P = ME.folded(L.H, seat(P), **ME.LIDS['m' if n in MAN else 'f'])      # the shared rule for every race's eyes (tools/makehuman/mh_eyes.py): iris in the middle of the lids, lids round the ball, a fold over them
     P = shut(shut(uneven(lipped(P, n), n))); ring = lidring(P, n); P = draped(P, ring); np.save(f'{T}bare_{n}.npy', P); st = FG.Stand(n); P = st.body(P); s = HD.sheet(size); HD.texel(s) if 0 else None
     if not hasattr(s, 'texel'): im = np.full((s.size, s.size, 3), np.nan, 'f4'); im[s.have] = s.p; s.texel = float(np.nanmedian(np.linalg.norm(im[2000:2400, 1:] - im[2000:2400, :-1], axis=2)))
     d = f'/tmp/tf_{n}'; f = skin(s, P, n, hs, d, st, much) if tex else Tex(s, P); print('skin', round(time.time() - t0)); ring = lidring(P, n); prt = eyes(P, n, ring); fk = LOOK[n].get('fiend', {}); lm = landmarks(P, n)
