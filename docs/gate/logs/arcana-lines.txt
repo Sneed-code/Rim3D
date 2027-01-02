@@ -1,4 +1,6 @@
-commit 2ecb5a9be02c2d0a10e45425ccb362b13500edfc
+commit 235774a051f968dc630f8899b1458b7d945ea27a
+Looked again 2027-01-02: the lines this pack adds to or takes from the game's code against fights are the same 11183 as on 12-31, 0 new. What fights itself brought since into the functions this pack also changes was read: CombatSystem::explode (one blast at a corpse takes the next part until something has come off; the shield belt's part is for the living only and a broken belt gives 0 pieces), ASimPawnActor::UpdateFromSim (one field for a place that is estimated), BuildSpellsPhases (the cold phases wait for bodies and ice; the four new spells come after them).
+Before that: commit 2ecb5a9be02c2d0a10e45425ccb362b13500edfc
 Lines this pack adds to or takes from the game's code against fights on 12-31 that it didn't have when all was read on 12-26 (9f2bbf3ea), full list:
 8343 11183 new 38
 ## AnimalActor.cpp

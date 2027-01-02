@@ -23,5 +23,15 @@
   "digest": "2c891898c5",
   "answer": "The new chapter of the quests test was played in the cloud on this pack's code, in both kinds of world: the call leads to chapter 4, the scene TheChip starts and its item is there after 10 steps. Not covered: what is drawn.",
   "proof": "log:docs/gate/logs/atlas-scenes.txt"
+ },
+ "compiled": {
+  "digest": "31a4f9f338",
+  "answer": "The whole game built in the trial's copy on the PC on c6b2c648c, 0 errors; 4b0a7f5c6 only brings main's merge commit, the code is the same.",
+  "proof": "log:docs/gate/logs/atlas-compiled.txt"
+ },
+ "files-there": {
+  "digest": "70196c79fd",
+  "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing, after the 844 city files were laid in.",
+  "proof": "log:docs/gate/logs/atlas-files.txt"
  }
 }
