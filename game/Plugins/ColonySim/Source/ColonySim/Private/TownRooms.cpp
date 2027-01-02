@@ -239,7 +239,17 @@ private:
                 if (at(cx, cy) != Cell::Free) return false;
             }
         }
+        // Served over: one stands behind it and one before it, so nothing else comes there.
+        const Def* def = defs_.find("Things", name);
+        std::vector<std::pair<int, int>> ways;
+        for (int i = 0; def != nullptr && def->flag("building.counter") && i < (rot % 2 == 0 ? r.sizeX : r.sizeY); ++i) {
+            for (const bool far : {false, true}) {
+                ways.push_back(rot % 2 == 0 ? std::pair(r.minX + i, far ? r.minY + r.sizeY : r.minY - 1) : std::pair(far ? r.minX + r.sizeX : r.minX - 1, r.minY + i));
+            }
+        }
+        if (std::any_of(ways.begin(), ways.end(), [&](const std::pair<int, int>& c) { return at(c.first, c.second) == Cell::Taken; })) return false;
         const std::vector<Cell> before = cells_;
+        for (const auto& [wx, wy] : ways) set(wx, wy, Cell::Way);
         for (int cy = r.minY; cy < r.minY + r.sizeY; ++cy) {
             for (int cx = r.minX; cx < r.minX + r.sizeX; ++cx) set(cx, cy, Cell::Taken);
         }

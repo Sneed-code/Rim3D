@@ -848,7 +848,8 @@ bool TownLife::think(Entity pawn, Job& out, bool first) {
         if ((c.when & when) == 0 || (c.roles != 0 && (c.roles >> static_cast<uint32_t>(r->role) & 1u) == 0) || (c.wary && !wary) ||
             (c.most > 0 && busy[i] >= c.most) || (c.needs >= 0 && under[static_cast<size_t>(c.needs)] == 0) || !hoursFit(*t, c) ||
             (!c.styles.empty() && !townLifeHas(c.styles, t->style)) ||
-            ((c.place == ChorePlace::Thing || (c.place == ChorePlace::Seat && !c.home)) && places.things[i].empty())) {
+            ((c.place == ChorePlace::Thing || (c.place == ChorePlace::Seat && !c.home)) && places.things[i].empty()) ||
+            (c.place == ChorePlace::With && std::none_of(c.with.begin(), c.with.end(), [&under](int k) { return under[static_cast<size_t>(k)] > 0; }))) {
             continue;
         }
         weights[i] = c.weight;

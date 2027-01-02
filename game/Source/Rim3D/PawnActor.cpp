@@ -6471,6 +6471,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
 	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && !Now.levitation.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming || Now.terror.on) && (Now.stunnedFor <= 0 || Now.terror.cowers) &&
 		(!Now.lovin || Now.posture == colony::PawnPosture::Lie) && !Now.felling;
+	UpdateLoadCue(Bridge, Now, GameDelta, bMotionFree && !Now.swimming && !Now.drafted && Now.riding == 0);
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
 		return;
@@ -6718,6 +6719,65 @@ UAnimSequence* ASimPawnActor::PickBedPose(const USimSubsystem& Bridge, const col
 	return PawnMixamoClip(TEXT("Sleep"), SleepPoses[(Mix >> 13) % UE_ARRAY_COUNT(SleepPoses)]);
 }
 
+void ASimPawnActor::UpdateLoadCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay)
+{
+	USimPawnAnimInstance* Anim = GetAnim();
+	USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	if (!Anim || !Pawns)
+	{
+		LoadTrack.reset();
+		return;
+	}
+	const colony::MotionBook& Book = Pawns->GetMotionBook();
+	const colony::MotionView* View = PawnMotionView(Bridge, Now);
+	const colony::WorkMotion* Wanted = View && bMayPlay ? Book.find(View->def) : nullptr;
+	Wanted = Wanted && Wanted->upper ? Wanted : nullptr;
+	if (!Wanted && LoadTrack.now().part == colony::MotionTrack::Part::None && !LoadMontage.IsValid())
+	{
+		return;
+	}
+	const colony::MotionTrack::Frame Frame = LoadTrack.step(Book, Wanted, colony::MotionSide::Solo, GameDelta, !bMayPlay || Now.fighting, -1.0f, static_cast<uint32>(entt::to_integral(Now.id)) + 1u);
+	UAnimSequence* Clip = Frame.part != colony::MotionTrack::Part::None && Frame.take >= 0 ? Pawns->GetMotionClip(Frame.take) : nullptr;
+	if (!Clip || Clip->GetPlayLength() <= 0.05f)
+	{
+		if (LoadMontage.IsValid())
+		{
+			Anim->Montage_Stop(FMath::Max(Frame.fade, 0.2f), LoadMontage.Get());
+			LoadMontage.Reset();
+		}
+		LoadShown = 0;
+		return;
+	}
+	if (Frame.serial != LoadShown || !LoadMontage.IsValid() || !Anim->Montage_IsPlaying(LoadMontage.Get()))
+	{
+		// Beside what the legs do, and beside a hit's clip: the slot is the upper body's, and nothing else is stopped for it.
+		UAnimMontage* Made = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Clip, USimPawnAnimInstance::UpperBodySlot, FMath::Max(Frame.fade, 0.05f), 0.35f, 1.0f, 100000);
+		if (!Made || Anim->Montage_Play(Made, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, false) <= 0.0f)
+		{
+			return;
+		}
+		if (LoadMontage.IsValid())
+		{
+			Anim->Montage_Stop(FMath::Max(Frame.fade, 0.05f), LoadMontage.Get());
+		}
+		LoadMontage = Made;
+		LoadShown = Frame.serial;
+	}
+	Anim->Montage_SetPlayRate(LoadMontage.Get(), 0.0f);
+	Anim->Montage_SetPosition(LoadMontage.Get(), FMath::Clamp(Frame.time, 0.0f, Clip->GetPlayLength() * 0.999f));
+}
+
+bool ASimPawnActor::IsHitReacting() const
+{
+	const USimPawnAnimInstance* Anim = GetAnim();
+	return Anim && HitMontage.IsValid() && Anim->Montage_IsPlaying(HitMontage.Get());
+}
+
+UMakeHumanAnimInstance* ASimPawnActor::GetMakeHumanAnim() const
+{
+	return MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+}
+
 bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
@@ -6730,9 +6790,9 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 	const colony::MotionBook& Book = Pawns->GetMotionBook();
 	const colony::MotionView* View = PawnMotionView(Bridge, Now);
 	const colony::WorkMotion* Wanted = View && bMayPlay ? Book.find(View->def) : nullptr;
-	if (Wanted && Wanted->work)
+	if (Wanted && (Wanted->work || Wanted->upper))
 	{
-		Wanted = nullptr;  // UWorkToolSubsystem's, with the tool in the fist
+		Wanted = nullptr;  // UWorkToolSubsystem's, with the tool in the fist; or a load (UpdateLoadCue)
 	}
 	// Up and off, called to arms, hurt or thrown: out of the clip by a blend, no getting up played.
 	// Not out of a swimming stroke, which moves along and which a drafted body swims too (docs/design/pools.md).
@@ -6743,7 +6803,7 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 		WorkLoopClip.IsValid();
 	const uint32 Before = MotionTrack.now().serial;
 	const colony::MotionTrack::Frame Frame = MotionTrack.step(Book, Wanted, View ? static_cast<colony::MotionSide>(View->side) : colony::MotionSide::Solo,
-		GameDelta, bMustLeave, View && Wanted ? View->sync : -1.0f);
+		GameDelta, bMustLeave, View && Wanted ? View->sync : -1.0f, Now.job == colony::JobType::TownChore ? static_cast<uint32>(entt::to_integral(Now.id)) + 1u : 0u);
 	if (Frame.part == colony::MotionTrack::Part::None)
 	{
 		MoveLoopBlendOut = MotionShown != 0 ? Frame.fade : 0.25f;

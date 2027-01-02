@@ -779,6 +779,8 @@ public:
 	/** The same slot, for a hand that a clip already has nearly where it belongs: moved by `Shift` (world, cm), turned as animated
 	 *  (docs/design/executions.md). Alpha 0 lets it go. */
 	void SetPairShift(bool bRight, float Alpha, const FVector& Shift = FVector::ZeroVector);
+	/** The fingers of that hand closed round what it holds while a clip moves it, whatever goal of a pair or a face it has besides. */
+	void SetPairGrip(bool bRight, bool bClosed);
 	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
 	void SetHeadTip(float InNod, float InAside)
 	{

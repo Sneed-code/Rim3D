@@ -76,6 +76,12 @@ bool FaceHold::Of(const colony::DefDatabase* Defs, const std::string& Tool, FThi
 	return true;
 }
 
+bool FaceHold::HandOf(const ASimPawnActor& Actor, bool bRight, colony::holds::Hand& Out)
+{
+	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	return Mesh && FaceHoldHand(*Mesh, Actor.GetBodyScale(), bRight, Out);
+}
+
 bool FaceHold::Place(const ASimPawnActor& Actor, const FThing& Thing, float Near, FPlaced& Out, bool bRight)
 {
 	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);

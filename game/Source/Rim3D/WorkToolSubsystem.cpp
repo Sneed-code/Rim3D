@@ -16,6 +16,7 @@
 #include "ColonySim/WorkTools.h"
 
 #include "BlastFxSubsystem.h"
+#include "CarriedThings.h"
 #include "FaceHold.h"
 #include "FrameCost.h"
 #include "HoldDraw.h"
@@ -460,6 +461,7 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 			{
 				return false;
 			}
+			TakenOut.FindOrAdd(Mine).Away = EAway::Lies;
 			const double Falls = Frame.time - Take.held.to;
 			const double Floor = Mesh->GetComponentLocation().Z + 0.5;
 			const FVector Start = From->GetLocation();
@@ -474,6 +476,10 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 			return true;
 		}
 		LetGo.Remove(Mine);
+		if (FTakenOut* Taken = TakenOut.Find(Mine))
+		{
+			Taken->Away = Small.bGone && !Take.draws.empty() && Frame.time > Take.draws.back().to ? EAway::Eaten : EAway::Back;
+		}
 		if (!Take.inHand(Actor.GetMotionTrack().atMain(), Frame.time))
 		{
 			return false;  // not taken out yet, or put away
@@ -541,6 +547,21 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	return true;
 }
 
+void UWorkToolSubsystem::PutAway(const TWeakObjectPtr<ASimPawnActor>& Actor, const TWeakObjectPtr<UStaticMeshComponent>& Held, const FTakenOut* Taken)
+{
+	if (!Held.IsValid())
+	{
+		return;
+	}
+	UCarriedThingsSubsystem* Carried = UCarriedThingsSubsystem::Get(GetWorld());
+	const EAway Away = Taken ? Taken->Away : EAway::Back;
+	if (Carried && Actor.IsValid() && Held->IsVisible() && Away != EAway::Eaten)
+	{
+		Carried->LetGo(*Actor, Held->GetStaticMesh(), Held->GetComponentTransform(), Taken && Taken->bLong, Away == EAway::Lies);
+	}
+	Held->DestroyComponent();
+}
+
 void UWorkToolSubsystem::ShowInHand(TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>>& Things, ASimPawnActor& Actor, USkeletalMeshComponent& Mesh,
 	const TCHAR* Bone, UStaticMesh* Shape, const FTransform& World)
 {
@@ -558,7 +579,9 @@ void UWorkToolSubsystem::ShowInHand(TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObj
 	{
 		Slot->SetStaticMesh(Shape);
 	}
-	Slot->SetWorldTransform(World);
+	FTakenOut& Taken = OthersOut.FindOrAdd(&Actor);
+	Slot->SetWorldTransform(UCarriedThingsSubsystem::TakeOut(Actor, World, Taken.Since, false));
+	Taken.Since += StepSeconds;
 	Slot->SetVisibility(true);
 }
 
@@ -662,6 +685,7 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 	TSet<TWeakObjectPtr<ASimPawnActor>> Welding;
 	WithOther.Reset();
 	const double Now = GetWorld()->GetRealTimeSeconds();
+	StepSeconds = Bridge ? static_cast<double>(DeltaTime) * FMath::Max(0, Bridge->GetSpeed()) : 0.0;
 	if (Bridge && Bridge->GetSim() && Pawns && GWorkTools.GetValueOnGameThread() != 0)
 	{
 		for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
@@ -757,6 +781,10 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 					GWorkAxeRoll.GetValueOnGameThread() + (bFlip ? 180.0f : 0.0f));
 			FTransform World = FTransform(Turn) * FTransform(Fist.GetRotation(), Fist.GetLocation());
 			World.SetScale3D(FVector::OneVector);
+			FTakenOut& Taken = TakenOut.FindOrAdd(Actor);
+			Taken.bLong = ToolShape->GetBoundingBox().GetExtent().GetMax() > 35.0;
+			World = UCarriedThingsSubsystem::TakeOut(*Actor, World, Taken.Since, Taken.bLong);
+			Taken.Since += StepSeconds;
 			Slot->SetWorldTransform(World);
 			Slot->SetVisibility(true);
 			if (View.welding)
@@ -770,10 +798,8 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 	{
 		if (!WithOther.Contains(It->Key))
 		{
-			if (It->Value.IsValid())
-			{
-				It->Value->DestroyComponent();
-			}
+			PutAway(It->Key, It->Value, nullptr);
+			OthersOut.Remove(It->Key);
 			It.RemoveCurrent();
 		}
 	}
@@ -791,10 +817,8 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 		{
 			continue;
 		}
-		if (It->Value.IsValid())
-		{
-			It->Value->DestroyComponent();
-		}
+		PutAway(It->Key, It->Value, TakenOut.Find(It->Key));
+		TakenOut.Remove(It->Key);
 		It.RemoveCurrent();
 	}
 	// Welding over (or gone): the mask comes off, the headgear shows again, the torch light goes out.
