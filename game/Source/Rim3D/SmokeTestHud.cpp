@@ -410,7 +410,9 @@ void USmokeTestSubsystem::BuildHudPhases()
 
 	// 3a2. Every road kind in hand with the menu open, so that its strip is drawn: the track has no pavement, and looking its
 	// default one up crashed the game (sneed's playtest 2026-12-25).
-	for (const TCHAR* RoadKind : {TEXT("Track"), TEXT("Street"), TEXT("Road"), TEXT("Avenue"), TEXT("Footpath")})
+	// A new kind in data/defs/Roads belongs in this list (tools/check_lessons.py, road-strip, says so before the PC does).
+	static const TCHAR* const HudRoadKinds[] = {TEXT("Track"), TEXT("Street"), TEXT("Road"), TEXT("Avenue"), TEXT("Highway"), TEXT("Footpath")};
+	for (const TCHAR* RoadKind : HudRoadKinds)
 	{
 		FPhase Strip;
 		Strip.Name = FString::Printf(TEXT("hud_build_road_%s"), *FString(RoadKind).ToLower());
@@ -434,9 +436,13 @@ void USmokeTestSubsystem::BuildHudPhases()
 			}
 			FBox2D Found;
 			const colony::Sim* Sim = GetWorld()->GetSubsystem<USimSubsystem>()->GetSim();
-			if (!Orders()->GetButtonRect(TEXT("Zebra crossing"), Found) || (Sim && Sim->roads().kinds().size() != 5))
+			if (!Orders()->GetButtonRect(TEXT("Zebra crossing"), Found))
 			{
-				Fail(FString::Printf(TEXT("hud_build_road_%s: the roads are not all in Structure, or there is a new kind this test should try"), RoadKind));
+				Fail(FString::Printf(TEXT("hud_build_road_%s: the road tools are not in Structure"), RoadKind));
+			}
+			if (Sim && Sim->roads().kinds().size() != UE_ARRAY_COUNT(HudRoadKinds))
+			{
+				Fail(FString::Printf(TEXT("hud_build_road_%s: the game has %d road kinds, this test tries %d"), RoadKind, static_cast<int32>(Sim->roads().kinds().size()), static_cast<int32>(UE_ARRAY_COUNT(HudRoadKinds))));
 			}
 			Orders()->CancelTool();
 			Hud()->CloseTabs();
