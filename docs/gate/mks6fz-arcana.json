@@ -5,8 +5,8 @@
   "proof": "commit:9f2bbf3ea"
  },
  "both-sides": {
-  "digest": "b32793f832",
-  "answer": "The 26 functions were read on 12-26; compared line by line on 12-31, only 38 lines are new since: a pulse that flies and strikes between two frames is still drawn, the insect lair's lighting survives focus and spell sight, a creature that loses its gaze plays its clip, an aimed spell asks for its own key. None of them touches the same thing as a line of the fights pack.",
+  "digest": "c7f88fa7ef",
+  "answer": "The 26 functions were read on 12-26; compared line by line on 12-31, only 38 lines are new since: a pulse that flies and strikes between two frames is still drawn, the insect lair's lighting survives focus and spell sight, a creature that loses its gaze plays its clip, an aimed spell asks for its own key. None of them touches the same thing as a line of the fights pack. 2027-01-02: this pack's own lines are unchanged; what the packs below brought since into three of these functions was read beside them (explode, UpdateFromSim, BuildSpellsPhases), nothing meets.",
   "proof": "log:docs/gate/logs/arcana-lines.txt"
  },
  "lost-lines": {
@@ -20,13 +20,13 @@
   "proof": "commit:2ecb5a9be"
  },
  "art-run": {
-  "digest": "ab442a9ef0",
+  "digest": "237d6fd245",
   "answer": "Looked at 12-31: the pictures belt-art opens lie in the pack's archive under the names it asks for and stop the step if one is missing; the sound step takes the newer set's file for a cue both have; mind-art and spell-art only add materials whose one picture is made before them. wet-look only waits for belt-art now.",
   "proof": "log:docs/gate/logs/arcana-art.txt"
  },
  "scene": {
   "digest": "c76a834293",
-  "answer": "All played in the cloud 12-31. Belts: blocked 4, broke, came back, the dome stands. Spells: knell pulses and knocks 3 of 3, the frostbolt bursts cold, the maw opens, the blink goes 11 to 12 m, on three maps. Mind: steel strikes and is seen in the air, the person flies and is dragged 7.9 m; focus runs out by itself after 23 steps, 3.8 s of the player's time (mind and focus on the people pack's library). Not covered: what is drawn, and the world's pace on screen.",
+  "answer": "All four played in the cloud on 2027-01-02 with this pack's own library and data. Belts: blocked 4, broke, came back, the dome stands. Spells: knell pulses and knocks 3 of 3, the frostbolt bursts cold, the maw opens, the blink goes 11 to 12 m, on three maps. Mind: steel strikes and is seen in the air, the person flies and is dragged 7.9 m; focus runs out by itself after 23 steps, 3.8 s of the player's time. Not covered: what is drawn, and the world's pace on screen.",
   "proof": "log:docs/gate/logs/arcana-scenes.txt"
  }
 }
