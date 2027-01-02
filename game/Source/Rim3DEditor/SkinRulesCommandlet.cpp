@@ -52,6 +52,7 @@ OutSpec = S;
 // No doll: real skin never reflects more than about half the light, and the palest is still a warm pink. Light skin is
 // held under that, softly; darker skin is not touched. At every distance, or people would change as you walk up.
 #define SKIN_LUM(x) dot((x), float3(0.3, 0.59, 0.11))
+#define SKIN_MAP(x) lerp((x), float3(pow(SKIN_LUM(x), 0.6), SKIN_LUM(x), pow(SKIN_LUM(x), 1.25)), 0.7)
 #define SKIN_WARM(x) lerp(float3(1.0, 1.0, 1.0), float3(1.07, 0.97, 0.90), saturate((SKIN_LUM(x) - 0.32) * 4.0))
 #define SKIN_CAP(x) min(1.0, (0.34 + (max(SKIN_LUM(x), 0.34) - 0.34) * 0.45) / max(SKIN_LUM(x), 0.34))
 #define SKIN_LIGHT(x) ((x) * SKIN_WARM(x) * SKIN_CAP(x))
@@ -98,13 +99,15 @@ float lips = 0.0, sheen = 0.0;
     }
     // And under the inner corner, where the scan's own lid line landed on the cheek as a brown smudge. The cheek below sets the tone.
     float2 inner = (float2(UV.x, face.y * 0.1500 + 0.5166) - float2(0.8495, 0.5385)) / float2(0.0082, 0.0125);
-    float mend = saturate(1.25 - dot(inner, inner) * 1.25);
+    float mend = smoothstep(0.0, 1.0, saturate(1.25 - dot(inner, inner) * 1.25));
     [branch] if (mend > 0.0)
     {
+      // The cheek's picture in the person's own tone, as the tint makes it: the raw picture alone is a pale patch on dark skin.
       float2 cheek = float2(0.8690, UV.y < 0.5166 ? 0.4862 : 0.5470);
-      float3 clear = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, cheek, 6).rgb;
-      float3 here = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 3).rgb;
-      Base = lerp(Base, clear * 0.94 * clamp(Base / max(here, 0.001), 0.7, 1.35), mend);
+      float3 clear = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, cheek, 6).rgb / max(LipAvg.rgb, 0.0001);
+      float3 here = Texture2DSampleGrad(LipTex, View.MaterialTextureBilinearClampedSampler, UV, DX, DY).rgb;
+      float3 round1 = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, UV, 3).rgb;
+      Base = lerp(Base, SKIN_MAP(clear) * Skin * 0.96 * clamp(SKIN_LUM(here) / max(SKIN_LUM(round1), 0.001), 0.92, 1.08), mend);
     }
     float4 paint = Texture2DSampleGrad(MakeupMap, View.MaterialTextureBilinearClampedSampler, face, DX / 0.1500, DY / 0.1500);
     // Powder lets the skin through; pencil and lipstick cover it.
