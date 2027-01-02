@@ -32,11 +32,25 @@ def nape(Bd,Pb,G,cc):
         for _ in range(70): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
         J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .022))[:,None]
     return x
+def keepform(Bd,Pb):
+    "where the shared body is finely made, a build must not fold it: along the middle of the hips the points move and grow as one piece with what lies round them"
+    V=Bd.p*100; O=Pb*100-V; z=Bd.B['thigh_l'][2]*100; pw=Bd.W[:,MAIN.index('pelvis')]; near=(np.abs(V[:,0])<14)&(V[:,2]<z+9)&(V[:,2]>z-26)&(V[:,1]<12); m=near&(np.abs(V[:,0])<6.5)&(V[:,2]<z+1)&(pw>.3)
+    for _ in range(3): m=m|(near&(Bd.Wd@m.astype(float)>.5))      # whole, without holes
+    w=m.astype(float)
+    for _ in range(14): w=np.maximum(m,w*.5+.5*(Bd.Wd@w)) if _<5 else w*.5+.5*(Bd.Wd@w)
+    w=np.maximum(ss(0,.9,w),m*1.); ring=near&~m&(np.linalg.norm(V-V[m].mean(0),axis=1)<15); A=np.c_[V[ring],np.ones(ring.sum())]; X,*_=np.linalg.lstsq(np.vstack([A,A*[-1,1,1,1]]),np.vstack([O[ring],O[ring]*[-1,1,1]]),rcond=None); u_,s_,v_=np.linalg.svd(X[:3].T+np.eye(3)); M_=u_*np.clip(s_,.8,1.35)@v_; c_=V[m].mean(0); X=np.vstack([(M_-np.eye(3)).T,(X[3]+c_@X[:3]-c_@(M_-np.eye(3)).T)[None]])
+    F=np.c_[V,np.ones(len(V))]@X; 
+    sc=X[:3].T+np.eye(3); print('hips grow by',np.linalg.svd(sc)[1].round(2)); Q=V+O*(1-w)[:,None]+F*w[:,None]; T=Bd.T; ar=lambda p:np.linalg.norm(np.cross(p[T[:,1]]-p[T[:,0]],p[T[:,2]]-p[T[:,0]]),axis=1); tr=Bd.ix('spine')>.6
+    for _ in range(6):      # and no fine face on the trunk is pulled to many times its size: the move is evened out round it
+        bad=(ar(Q)>3*ar(V))&tr[T].all(1)
+        if not bad.any(): break
+        h=np.zeros(len(V)); h[T[bad]]=1; h=np.clip(Bd.smooth(h,6)*4,0,1)[:,None]; d=Q-V; Q=V+d*(1-h)+Bd.smooth(d,25)*h
+    return Q/100
 def shape(sex,bust=0.):
     "the whole body before it is posed: cm, with feet, hands, head and neck; G is the head's record, K the sizes its bones are drawn at"
     Bd=Body(sex); K=pickle.load(open(f'w/W_{sex}.pkl','rb')); G,Pb=K['G'],K['P'].copy(); V=Bd.p*100; D=Bd.D; W=D['body_w']; B={b:p*100 for b,p in Bd.B.items()}; cc=G['V'][0]-V[0]      # head space = V + cc
     if bust: Pb=Pb+bust*Bd.key('BreastsLarge')
-    fy,t1=paws4.feet(V,Bd.A,B,W,Bd.g,sex); hy,t2=paws4.hands(V,W,Bd.g,B,sex); off0=Pb*100-V; hk_=(KT(fy),KT(hy)); Pb=Pb+(fy-V+hy-V)/100; Pb=nape(Bd,Pb,G,cc); P=Pb*100; N=vnorm(P,Bd.T); tips=[(e+off0[hk_[nm[:3]!='toe'].query(e,k=6)[1]].mean(0),d,up,nm,sd,R,Lc) for e,d,up,nm,sd,R,Lc in t1+t2]; return Bd,K,G,Pb,P,N,cc,tips,fy-V,hy-V
+    fy,t1=paws4.feet(V,Bd.A,B,W,Bd.g,sex); hy,t2=paws4.hands(V,W,Bd.g,B,sex); off0=Pb*100-V; hk_=(KT(fy),KT(hy)); Pb=Pb+(fy-V+hy-V)/100; Pb=nape(Bd,Pb,G,cc); Pb=keepform(Bd,Pb); P=Pb*100; N=vnorm(P,Bd.T); tips=[(e+off0[hk_[nm[:3]!='toe'].query(e,k=6)[1]].mean(0),d,up,nm,sd,R,Lc) for e,d,up,nm,sd,R,Lc in t1+t2]; return Bd,K,G,Pb,P,N,cc,tips,fy-V,hy-V
 def claws_of(tips):
     out=[]
     for e,d,up,nm,sd,R,Lc in tips: p_,f_,al=paws4.claw(e,d,up,R,Lc,1.35 if nm[:3]=='toe' else .85); out.append(part(p_,np.r_[f_[:,[0,1,2]],f_[:,[0,2,3]]],'claw',al,np.tile(np.linspace(0,1,12,endpoint=False),len(al)//12),bone=('ball_' if nm[:3]=='toe' else nm+'_03_')+sd))
@@ -50,7 +64,10 @@ def make(sex,col=None,levels=3,bust=None,clip=None):
     t0=time.time(); Bd,K,G,Pb,P,N,cc,tips,_,_=shape(sex,(.55 if sex=='f' else 0.) if bust is None else bust); D=Bd.D; V=Bd.p*100; B={b:p*100 for b,p in Bd.B.items()}; H=Hide(sex,G,P,N,Bd.T,D); C=COL[col or('red' if sex=='m' else 'blue')]
     T=curl(Bd,turns(Bd,STAND[sex])) if clip is None else __import__('clips').turns_of(Bd,*clip); q,Am=Bd.pose(Pb,T,K['S'],long=LONG[sex]); z0=q[:,2].min()
     X,NX,tr,ti,bb=rend.refine(P,N,Bd.T,levels=levels); print('points',len(X),round(time.time()-t0)); f=H.field(X,NX,ti,bb); ck,ro=paint(f,C); w=cover(Bd,sex,X,NX,f); Xd=X+NX*(f['h']*(1-w)-.25*w)[:,None]; Wx=(Bd.W[Bd.T[ti]]*bb[...,None]).sum(1); Q=poseW(Bd,Xd/100,Wx); L=[(Q,tr[~(w[tr]>.99).all(1)],ck,ro)]; print('skin',round(time.time()-t0))
-    L+=cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX)
+    if clip is None:      # standing: the wraps
+        pq=q[ARMS(Bd)<.3]; hz=Bd.M['thigh_l'][2][2]; L[0]=(poseW(Bd,(X+NX*f['h'][:,None])/100,Wx),tr,ck,ro); L.append(wrapcloth(pq,hz,.045 if sex=='m' else .055,.30 if sex=='m' else .25))
+        if sex=='f': cz=q[Bd.grp('breast')>.5]; cz=cz[cz[:,1]<cz[:,1].min()+.03,2].mean(); L.append(wrapcloth(pq,hz,.075,.085,nz=50,chest=cz))
+    else: L+=cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX)
     Mh=bone_mats(Bd); rig=lambda p,b:p/100@Mh[b][0].T+Mh[b][1]; hs=lambda p:p-cc      # head space to body
     NG=vnorm(G['Y'],G['T']); prt=[]
     for p in parts.horns(sex,G['lift'])+parts.crest(sex,G,NG)+parts.ears(sex,G,NG)+parts.brows(sex,G,NG): p['q']=rig(hs(p['p']),'head'); prt.append(p)
@@ -58,7 +75,7 @@ def make(sex,col=None,levels=3,bust=None,clip=None):
     for p in teeth(G,sex,lift=G['lift']): p['q']=rig(hs(p['p']),'head'); prt.append(p)
     for p in claws_of(tips): p['q']=rig(p['p'],p['bone']); prt.append(p)
     for p in back_spikes(Bd,V,P,N,B,sex): i=p['on']; p['q']=p['p']/100@Am[i].T+(q[i]-Am[i]@Pb[i]); prt.append(p)
-    if clip is not None: cl,rr=hang(sex,Mh['pelvis'],B['tail_01']/100*[0,1,1],z0); prt+=tailparts(sex,cl*100,rr,C)
+    if clip is not None: cl,rr=hang(sex,Mh['pelvis'],B['tail_01']/100*[0,1,1],z0,q[np.isin(Bd.W.argmax(1),[MAIN.index(b+s) for b in('calf','foot','ball') for s in('_l','_r')])]); prt+=tailparts(sex,cl*100,rr,C)
     else:
      S=View(sex,'side',q[(q[:,2]<z0+.06),1].max(),z0); tp=np.array(parts.TAIL[sex]['px'],float); yz=np.c_[np.zeros(len(tp)),(tp[:,0]-S.c)/S.S+S.y0,(S.fl-tp[:,1])/S.S+z0]; root=(B['tail_01']/100*[0,1,1]); root=root@Mh['pelvis'][0].T+Mh['pelvis'][1]; yz+=(root+[0,.05,-.01]-yz[0])*np.linspace(1,0,len(tp))[:,None]**1.5
      yz[:,2]=np.maximum(yz[:,2],z0+np.array(parts.TAIL[sex]['r'])/100*1.0+.004); cl=line(np.vstack([yz[0]+[0,-.13,-.02],yz]),420); rr=np.interp(np.linspace(0,1,420),np.r_[0,(np.arange(len(tp))+1)/len(tp)],np.r_[parts.TAIL[sex]['r'][0]*.5,parts.TAIL[sex]['r']]); prt+=tailparts(sex,cl*100,rr,C)
@@ -66,14 +83,22 @@ def make(sex,col=None,levels=3,bust=None,clip=None):
     n=0; PP=[];TT=[];CC=[];RR=[]
     for a,b,c,r in L: PP.append(a);TT.append(b+n);CC.append(c);RR.append(r);n+=len(a)
     print('all',round(time.time()-t0),n); return dict(P=np.vstack(PP),T=np.vstack(TT),col=np.vstack(CC),rough=np.concatenate(RR),z0=z0,q=q,Bd=Bd,G=G,head=rig(hs(G['lift']+np.array([0,1.,-1.]))[None],'head')[0])
-def hang(sex,M,root,floor):
+def hang(sex,M,root,floor,legs=None):
     "a heavy tail in any pose: it leaves the hips their own way, sinks under its weight and lies along the floor"
     px=np.array(parts.TAIL[sex]['px'],float)/SH[sex]['S']; ln=np.linalg.norm(np.diff(px,axis=0),axis=1).sum(); nt=len(parts.TAIL[sex]['r']); R=np.interp(np.linspace(0,1,120),(np.arange(nt)+1)/nt,parts.TAIL[sex]['r'])/100; p=root@M[0].T+M[1]; d=unit(M[0]@np.array([0,.80,-.45])); P=[p-d*.12,p]; ds=ln/119
     for i in range(1,120):
         lo=floor+R[i]*1.04+.004; gap=p[2]-lo; w=.055*np.clip(gap/.15,-1.5,1.)+.0; t=unit(np.array([d[0],d[1],0.])+1e-9); tgt=np.array([0,0,-1.]) if gap>.15 else unit(t+np.array([0,0,-gap*4.])); d=unit(d+(tgt-d)*(.05 if gap>.15 else .22)); 
         if i>95: d=unit(d+np.array([0,0,.09]))      # the tip lifts
         p=p+d*ds; p[2]=max(p[2],lo); P.append(p)
-    return line(np.array(P)[[0,1]+list(range(6,121,6))],420),np.interp(np.linspace(0,1,420),np.r_[0,(np.arange(nt)+1)/nt],np.r_[parts.TAIL[sex]['r'][0]*.5,parts.TAIL[sex]['r']])
+    P=np.array(P)
+    if legs is not None:      # it lies round the legs, never through them: pushed out along the floor, the push spread along the tail
+        from scipy.spatial import cKDTree
+        t_=cKDTree(legs); Rr=np.r_[R,R[-1]][:len(P)]; ramp=ss(8,34,np.arange(len(P),dtype=float))[:,None]; side=None
+        for _ in range(60):
+            d_,j=t_.query(P); g=np.clip(Rr*1.03+.012-d_,0,None)*(np.arange(len(P))>8); 
+            if g.max()<.004: break
+            v=(P-legs[j])*[1,1,0.]; v=unit(v+1e-9); w_=int(g.argmax()); side=np.sign(v[w_,0]) or 1. if side is None else side; v=unit(v*[1,1,0]+np.array([side*.5,0,0])); push=v[w_]*g[w_]*np.exp(-((np.arange(len(P))-w_)/16.)**2)[:,None]; after=np.arange(len(P))>w_; push[after]=v[w_]*g[w_]*np.exp(-((np.arange(len(P))[after]-w_)/60.)**2)[:,None]; P=P+push*ramp
+    return line(P[[0,1]+list(range(6,121,6))],420),np.interp(np.linspace(0,1,420),np.r_[0,(np.arange(nt)+1)/nt],np.r_[parts.TAIL[sex]['r'][0]*.5,parts.TAIL[sex]['r']])
 def tailparts(sex,C,R,C_,k=3,M=240):
     p,T,U,S=parts.tail(sex,C,R); n=len(C); m=72; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; out=[]; tip=.945
     C2=line(C[::6],int(n*k)); s=np.linspace(0,1,int(n*k)); R2=np.interp(s,np.linspace(0,1,n),R); keep=s<=tip; p2,T2,U2,S2=parts.tail(sex,C2[keep],R2[keep],m:=260) if 0 else parts.tail(sex,C2[keep],R2[keep]); mm=72
@@ -112,17 +137,29 @@ def eyes(G):
     return out
 def garment(Bd,sex,X,NX):
     "how far inside the underwear each point is, cm (over 0 = covered)"
-    z0=Bd.B['thigh_l'][2]*100; ax=np.abs(X[:,0]); z=X[:,2]-z0; fr=NX[:,1]<.15; hipx=17. if sex=='m' else 16.; t=np.clip(ax/hipx,0,1.4); top=np.where(fr,3.0+(5.5 if sex=='f' else 4.)*t**1.7,(6.5 if sex=='m' else 5.0)+3.*t); low=np.where(fr,-18.+(21.5 if sex=='f' else 20.)*ss(.05,.95,t)**.8,-15.5+15.*ss(.25,1.05,t)); return np.minimum(top-z,z-low)
+    z0=Bd.B['thigh_l'][2]*100; ax=np.abs(X[:,0]); z=X[:,2]-z0; fr=NX[:,1]<.15; hipx=17. if sex=='m' else 16.; t=np.clip(ax/hipx,0,1.4); top=np.where(fr,4.0+(5.5 if sex=='f' else 4.)*t**1.7,(6.5 if sex=='m' else 5.0)+3.*t); low=np.where(fr,-18.+21.5*ss(.16,1.,t)**.9 if sex=='f' else -23.+6.*ss(.5,1.1,t),-15.5+15.*ss(.25,1.05,t) if sex=='f' else -21.+4.*ss(.5,1.1,t)); return np.minimum(top-z,z-low)
 def garment_top(Bd,X,NX):
     br=Bd.grp('breast'); c=(Bd.p[br>.5]*100); z=X[:,2]-c[:,2].mean(); ax=np.abs(X[:,0]); fr=NX[:,1]<.1; band=np.minimum(z+7.2,(3.4+2.2*ss(3,9,ax)-1.2*np.exp(-(ax/2.5)**2)-1.5*ss(12,16,ax))*ss(.75,.2,NX[:,1])-3.2*ss(.2,.75,NX[:,1])-z); sx=9.3; strap=np.minimum(.85-np.abs(ax-sx),z-1); return np.maximum(band,np.where(z<30,strap,-9))
 def cover(Bd,sex,X,NX,f):
     wb=(Bd.ix('pelvis','thigh','spine')[Bd.T[0]] is None); e=garment(Bd,sex,X,NX); arm=np.abs(X[:,0])>24; e=np.where(arm,-9,e); w=ss(-.1,.35,e)
     if sex=='f': e2=np.where(np.abs(X[:,0])>19,-9,garment_top(Bd,X,NX)); e2=np.where(X[:,2]>Bd.B['neck_01'][2]*100+9,-9,e2); w=np.maximum(w,ss(-.1,.35,e2))
     return w
+from scipy.spatial import ConvexHull
+from scipy.ndimage import gaussian_filter1d as g1,maximum_filter1d as mx1
+def ARMS(Bd): return Bd.W[:,[i for i,b in enumerate(MAIN) if b.startswith(('upperarm','lowerarm','hand','thumb','index','middle','ring','pinky'))]].sum(1)
+def wrapcloth(p,hip,top,bot,na=360,nz=90,chest=None):
+    "a wrap: hangs round everything at its height as one closed plain ring; p = posed points without arms, hip = height of the hip joints"
+    z1=hip if chest is None else chest; zs=np.linspace(z1+top,z1-bot,nz); th=np.linspace(0,2*np.pi,na,endpoint=False); d=np.c_[np.cos(th),np.sin(th)]; yc=np.ptp(p[np.abs(p[:,2]-z1)<.02,1])/2+p[np.abs(p[:,2]-z1)<.02,1].min(); R_=[]
+    for z in zs:
+        s=p[np.abs(p[:,2]-z)<.008][:,:2]-[0,yc]; h=ConvexHull(s).equations; x=d@h[:,:2].T; R_.append(np.where(x>1e-6,-h[:,2]/np.maximum(x,1e-6),9).min(1))
+    R_=np.array(R_); R_=np.maximum.accumulate(R_,0) if chest is None else R_; R_=g1(mx1(R_,5,axis=0),3,axis=0); R_=np.maximum(R_,np.array(R_)); s=np.linspace(0,1,nz)[:,None]; fold=(np.sin(th*17+1.3*np.sin(th*3))*.6+np.sin(th*29+2.)*.4)[None]
+    R_=R_+.007+(.004*s+(.0045*ss(.12,1,s))*(fold+1) if chest is None else .0012*(fold+1)*np.sin(np.pi*s)); band=ss(.15,.11,s)*.005; R_=R_+band*np.ones_like(R_); P3=np.stack([R_*d[None,:,0],R_*d[None,:,1]+yc,np.repeat(zs[:,None],na,1)+.006*s*np.sin(th*5+.7)[None]],-1)
+    inner=P3[::-1]-np.r_[d.T,np.zeros((1,na))].T[None]*.0035; Z=np.concatenate([P3,inner]); n=len(Z); V_=Z.reshape(-1,3); i,j=np.meshgrid(np.arange(n-1),np.arange(na),indexing='ij'); i,j=i.ravel(),j.ravel(); k=(j+1)%na; F_=np.r_[np.c_[i*na+j,(i+1)*na+j,(i+1)*na+k],np.c_[i*na+j,(i+1)*na+k,i*na+k]]; u=np.tile(th*100*.28*100/100,n); z_=V_[:,2]*100
+    w_=noise(np.c_[V_*100*[1,1,6]],1.2,21)*.5+noise(np.c_[V_*100*[6,6,1]],1.2,22)*.5; s_=np.repeat(np.r_[s[:,0],s[::-1,0]],na); edge=np.maximum(ss(.965,.975,s_),((s_>.118)&(s_<.135))*1.); c=np.array(lin((74,50,34)))*(.55+.8*w_)[:,None]; c=c*(1-edge[:,None])+np.array(lin((150,118,62)))*(.6+.7*w_)[:,None]*edge[:,None]; return V_,F_,c,np.full(len(V_),.8)
 def cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX=None):
     "underwear: stretched cloth over the body, hemmed"
     from wrap import wrap; L=[]; B=Bd.B; z0=B['thigh_l'][2]*100; tree=KT(X); up=(Bd.ix('upperarm','lowerarm')[Bd.T[ti]]*bb).sum(1); k=up<.5
-    J=[(lambda p,n:garment(Bd,sex,p,n),(-30,-28,z0-24),(30,30,z0+15),5.,2.2)]
+    J=[(lambda p,n:garment(Bd,sex,p,n),(-30,-28,z0-(24 if sex=='f' else 34)),(30,30,z0+15),5.,2.2)]
     if sex=='f': zb=(Bd.p[Bd.grp('breast')>.5]*100)[:,2].mean(); J.append((lambda p,n:garment_top(Bd,p,n),(-19,-26,zb-12),(19,24,zb+32),3.5,.9))
     for rule,lo,hi,cl,sg in J:
         m=k&(X>np.array(lo)-9).all(1)&(X<np.array(hi)+9).all(1); XX,NN=X[m],NX[m]
@@ -131,7 +168,7 @@ def cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX=None):
             zc=z0-7.; z_=(np.abs(P[:,0])<(9 if sex=='m' else 5))&(P[:,2]<zc+(7 if sex=='m' else 1))&(P[:,2]>zc-22)&(Bd.ix('pelvis','thigh','spine')>.5)&(P[:,1]<9); k_=Bd.smooth(z_.astype(float),4); y=P.copy()
             for _ in range(1500): y=y+(.9*k_)[:,None]*(Bd.Wd@y-y)
             XX,NN,_,_,_=rend.refine(y,vnorm(y,Bd.T),Bd.T,levels=2); m=(np.abs(XX[:,0])<36)&(XX>np.array(lo)-9).all(1)&(XX<np.array(hi)+9).all(1); XX,NN=np.repeat(XX[m],3,0),np.repeat(NN[m],3,0)
-            if sex=='m': h=(np.abs(y[:,0])<4)&(np.abs(y[:,2]-zc)<3)&(y[:,1]<3); ell=([0,np.median(y[h,1])+2.2,zc-1.],[6.4,6.0,8.])
+            if sex=='m': h=(np.abs(y[:,0])<4)&(np.abs(y[:,2]-zc)<3)&(y[:,1]<3); ell=([0,np.median(y[h,1])+2.2,zc-4.5],[6.6,6.0,12.5])
             else: h=(np.abs(P[:,0])<4)&(np.abs(P[:,2]-zc-3)<2)&(N[:,1]<-.4); ell=([0,np.median(P[h,1])+2.9,zc-1.],[7.5,3.2,8.5])
         Y,T,E=wrap(XX,NN,lo,hi,rule,cl,sg,ell=ell); n=vnorm(Y,T); d,j=tree.query(Y,k=6,workers=-1); w=1/(d+.5)**2; w/=w.sum(1,keepdims=True); W=(Wx[j]*w[...,None]).sum(1)
         hem=np.exp(-((E-.5)/.28)**2); stitch=np.exp(-((E-.95)/.08)**2); wr=noise(Y*[1,1,2.2],3.,12)-.5; th=-.35*ss(.25,0,E)+.10*hem-.05*stitch+.10*wr; q=poseW(Bd,(Y+n*th[:,None])/100,W); c=np.array(lin((30,30,33)))*(.75+.5*noise(Y,.10,14))[:,None]*(1-.35*stitch)[:,None]; L.append((q,T,c,np.full(len(Y),.62)))
