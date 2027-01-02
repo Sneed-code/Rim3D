@@ -132,7 +132,7 @@ void lifeTwoBegin(const std::string& style) {
             const MotionView& n = shot.motions[static_cast<size_t>(other->motion)];
             const float d = std::hypot(m.x - n.x, m.y - n.y);
             apartWrong += n.def == m.def && std::fabs(n.sync - m.sync) < 1.0e-4f && d > 0.2f && d < 3.0f ? 0 : 1;
-            apartWrong += std::hypot(m.x - v.x, m.y - v.y) < 1.2f ? 0 : 1;  // a step at most from where the town has them
+            apartWrong += std::hypot(m.x - v.x, m.y - v.y) < 0.8f ? 0 : 1;  // a step at most from where the town has them
         }
     }
     std::string seen;
@@ -169,10 +169,12 @@ TEST_CASE("town life: the rules are read, and every people's day has its hour") 
     CHECK(rules.present);
     CHECK(rules.chores.size() > 60);
     std::set<std::string> ids;
+    std::set<int> follows;  // these only ever come after another
+    for (const TownChore& c : rules.chores) follows.insert(c.then);
     for (const TownChore& c : rules.chores) {
         INFO(c.id);
         CHECK(ids.insert(c.id).second);
-        CHECK(c.weight > 0.0f);
+        CHECK((c.weight > 0.0f || follows.count(static_cast<int>(&c - rules.chores.data())) == 1));
         if (c.place == ChorePlace::Thing) CHECK(!c.things.empty());
         if (c.place == ChorePlace::Beside) CHECK(c.needs >= 0);
     }

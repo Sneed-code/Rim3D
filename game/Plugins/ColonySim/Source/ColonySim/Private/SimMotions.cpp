@@ -280,8 +280,10 @@ void Sim::addMotions(Snapshot& out) const {
         if (!place.ok) {
             continue;
         }
-        // The one who was there stays put (over a counter each leans to it): the other steps up.
-        const float keep = chore->across ? 0.0f : 1.0f;
+        // The one who was there stays put (over a counter each leans to it): the other steps up, kMotionPairStep at most. Where a crowd has
+        // pushed the two further off than that, both step.
+        const float off = std::hypot(chore->leads ? place.leadX - comes->x : place.partnerX - comes->x, chore->leads ? place.leadY - comes->y : place.partnerY - comes->y);
+        const float keep = chore->across || off < 0.01f ? 0.0f : std::clamp(kMotionPairStep / off - 1.0f, 0.0f, 1.0f);
         const float shiftX = keep * (stays->x - (chore->leads ? place.partnerX : place.leadX));
         const float shiftY = keep * (stays->y - (chore->leads ? place.partnerY : place.leadY));
         const int64_t since = townLife_->since(worker.job);
