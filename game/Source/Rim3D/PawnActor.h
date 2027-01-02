@@ -510,7 +510,7 @@ public:
 	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
 	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
+	float GetKissBend() const { return KissBend - RailBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -1017,6 +1017,7 @@ private:
 	float BlockHoldLeft = 0.0f;
 	float StanceHeight = 1.0f;
 	float KissBend = 0.0f;
+	float RailBend = 0.0f;  // degrees the trunk comes up to lean on a rail of this height
 	bool bKissingNow = false;
 	float DodgeAge = kDodgeSeconds;
 	float DodgeSide = 1.0f;
@@ -1119,6 +1120,7 @@ private:
 	// laid on the MakeHuman body's Face_ morphs over the face it had before (kept in FaceBase while either shows).
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
+	void UpdateRailLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
 	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */

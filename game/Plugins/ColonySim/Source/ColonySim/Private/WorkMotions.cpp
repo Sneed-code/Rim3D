@@ -111,6 +111,16 @@ bool MotionTake::otherInHand(float time) const {
 
 float MotionTake::otherNear(float time) const { return otherInHand(time) ? motionNear(otherAt, time) : 0.0f; }
 
+float WorkMotion::railBend(float height, float size) const {
+    // The forearms go round the hips with the trunk.
+    return std::asin(std::clamp((height - railM * size) / std::max(0.1f, aheadM * size), -1.0f, 1.0f)) * 180.0f / kMotionPi;
+}
+
+bool WorkMotion::railFits(float height, float size) const {
+    const float bend = railBend(height, size);
+    return rail == 1 && height > 0.0f && bend > -12.0f && bend < 32.0f;  // ours: from nearly upright to a little lower than filmed
+}
+
 float MotionTake::lightsNear(float time) const { return motionNear(lights, time); }
 
 MotionBook MotionBook::read(const DefDatabase& defs) {
@@ -205,6 +215,9 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         }
         m.wall = motionTri(def, "wall");
         m.backM = static_cast<float>(def.number("backM", 0.0));
+        m.rail = motionTri(def, "rail");
+        m.railM = static_cast<float>(def.number("railM", 0.0));
+        m.aheadM = static_cast<float>(def.number("aheadM", 0.0));
         m.smokes = def.text("smokes");
         m.bothHold = def.flag("bothHold");
         for (size_t i = 0; i < def.count("passes"); ++i) {
@@ -292,7 +305,7 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         }
         if (!motionHas(m.at, ask.at) || !motionHas(m.talks, ask.talk) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
-            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking) || !motionIs(m.wall, ask.wall)) {
+            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking) || !motionIs(m.wall, ask.wall) || !motionIs(m.rail, ask.rail)) {
             continue;
         }
         if (!m.uses.empty() && std::find(m.uses.begin(), m.uses.end(), ask.use) == m.uses.end()) {

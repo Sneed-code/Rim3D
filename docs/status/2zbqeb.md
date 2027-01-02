@@ -5,8 +5,8 @@ How it works: `docs/design/smoking.md`.
 
 - **Sim:** each drug is taken its own way for its real time; people carry it to a seat, a wall or company; who shares it remembers it. New
   `Exhale`, `HandHolds`, both drawing only. No new save section.
-- **Motions:** rows for 21 ways to smoke, drink, sniff, inject and be high. **Clips come in as they are tracked; a take with `seconds` 0 is
-  not filmed yet and is left out by itself.** Clips in so far stand in `MotionTakes.json`.
+- **Motions:** 30 ways to smoke, drink, sniff, inject and be high; **every clip is in** (2027-01-02), with pairs: a light given, passing one on
+  their feet or on a bench, talking over one. People lean on fences and veranda rails (`building.leanM`).
 - **Unreal:** `SmokingSubsystem`, `FaceHold`, hand brought to the face, lips that close and blow, faces for the highs. Passes uecheck and simcheck,
   **never compiled in Unreal**.
 - **PC:** put project files `2zbqeb/codex/_smoking` (19 models, 87 pictures, 39 MB) in `Rim3D_Codex\_smoking`, listed in `assets/pc_files.txt`; art steps

@@ -2148,6 +2148,34 @@
       "loop": true,
       "comment": "Two on a bench: one draws, hands it over, the other draws; then backwards, so it comes back (Grok)",
       "source": "project files Mocap/clean/PairShareBenchB/PairShareBenchB.fbx"
+    },
+    {
+      "name": "SmokeLounge",
+      "fbx": "game/Saved/Mocap/SmokeLounge/SmokeLounge.fbx",
+      "loop": true,
+      "comment": "Smokes sunk in a low armchair (Grok)",
+      "source": "project files Mocap/clean/SmokeLounge/SmokeLounge.fbx"
+    },
+    {
+      "name": "SmokeChair",
+      "fbx": "game/Saved/Mocap/SmokeChair/SmokeChair.fbx",
+      "loop": true,
+      "comment": "Smokes on a chair, legs crossed (Grok)",
+      "source": "project files Mocap/clean/SmokeChair/SmokeChair.fbx"
+    },
+    {
+      "name": "SmokeRailing",
+      "fbx": "game/Saved/Mocap/SmokeRailing/SmokeRailing.fbx",
+      "loop": true,
+      "comment": "Smokes with both forearms on a railing (Grok)",
+      "source": "project files Mocap/clean/SmokeRailing/SmokeRailing.fbx"
+    },
+    {
+      "name": "SmokeNervous",
+      "fbx": "game/Saved/Mocap/SmokeNervous/SmokeNervous.fbx",
+      "loop": true,
+      "comment": "Smokes in haste, rubs the neck (Grok)",
+      "source": "project files Mocap/clean/SmokeNervous/SmokeNervous.fbx"
     }
   ],
   "sets": [

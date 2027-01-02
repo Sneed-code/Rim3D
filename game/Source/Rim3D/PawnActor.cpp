@@ -899,6 +899,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
+	UpdateRailLean(Bridge, Now, DeltaTime * Speed);
 	UpdateHandToFace(Bridge, Now);
 	HoldPoolEdge(DeltaTime * Speed);
 	HoldGlider(Bridge, Now, Location, DeltaTime);
@@ -8773,6 +8774,23 @@ void ASimPawnActor::HoldPoolEdge(float GameDelta)
 		const colony::poolmove::Foot& Foot = Holds.foot[Side];
 		const FVector Sole = PoolHold.Origin + (Way(Foot.ankle) - Up * Foot.soleM) * 100.0;
 		Anim->SetFootGoal(Side == 1, static_cast<float>(Foot.weight) * PoolHold.Weight, Sole, Way(Holds.knee));
+	}
+}
+
+void ASimPawnActor::UpdateRailLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta)
+{
+	// Filmed at one rail; every rail and body has its own height. The trunk comes up or down for it, the head stays as it was.
+	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const colony::WorkMotion* Motion = Pawns && !bRagdoll && MotionTrack.atMain() ? Pawns->GetMotionBook().find(MotionTrack.playing()) : nullptr;
+	const colony::MotionView* View = Motion && Motion->rail == 1 ? PawnMotionView(Bridge, Now) : nullptr;
+	if (!View && RailBend == 0.0f)
+	{
+		return;
+	}
+	RailBend = FMath::FInterpConstantTo(RailBend, View ? Motion->railBend(View->seatM, GetBodyScale()) : 0.0f, Delta, 50.0f);
+	if (UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr)
+	{
+		Anim->SetHeadTip(0.7f * RailBend, 0.0f);
 	}
 }
 

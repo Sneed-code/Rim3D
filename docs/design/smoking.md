@@ -26,6 +26,9 @@ Two who smoke within 1.6 m of each other, both on their feet or both on one couc
 one between them or talk with one each; on a seat (`sharing a smoke on a seat`) it goes over and comes back. That clip is the filmed one and then the
 same backwards, so nobody has to change places; `passes` lists every hand-over.
 
+A rail or fence is leaned on with both forearms (`rail`): a building says how high it is with `building.leanM`, a motion what it was filmed at (`railM`,
+`aheadM`). The trunk comes up or down for the difference (`WorkMotion::railBend`), the head stays level; who is too short for it stands or sits elsewhere.
+
 A motion with `hediffs` comes now and then while standing about. With `seated` it comes only on a seat, in free time, with empty hands and nobody
 to talk to: nodding off after too much smokeleaf.
 

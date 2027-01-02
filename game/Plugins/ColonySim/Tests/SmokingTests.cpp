@@ -249,6 +249,49 @@ TEST_CASE("Smoking: two on one couch pass it there and back, two on chairs of th
     }
 }
 
+TEST_CASE("Smoking: a fence is leaned on at the height it has, by those it is not too high for") {
+    SmokingFixture f;
+    for (int x = 8; x < 13; ++x) {
+        f.sim.things().spawn("Fence", CellPos{x, 11, 0});
+    }
+    const Entity pawn = f.bored(CellPos{10, 10, 0});
+    const auto smokes = [&] {
+        Job job;
+        job.type = JobType::Ingest;
+        job.step = static_cast<uint8_t>(jobStepCount(job.type) - 1);
+        job.cell = CellPos{10, 10, 0};
+        job.thing = f.sim.things().spawn("SmokeleafJoint", job.cell);
+        job.until = f.sim.time().seconds + 900;
+        f.reg().get<Worker>(pawn).job = job;
+        return f.motion(pawn);
+    };
+    float high = 0.0f;
+    const Dir8Step way = f.sim.jobs().railBefore(CellPos{10, 10, 0}, high);
+    CHECK(way.dx == 0);
+    CHECK(way.dy == 1);
+    CHECK(high == doctest::Approx(1.1f));
+    const Dir8Step none = f.sim.jobs().railBefore(CellPos{20, 20, 0}, high);
+    CHECK((none.dx == 0 && none.dy == 0 && high <= 0.0f));
+    f.reg().get<PawnLooks>(pawn).height = 1.0f;
+    CHECK(smokes() == "SmokeAtRail");
+    Snapshot snap;
+    f.sim.writeSnapshot(snap);
+    const MotionView& at = snap.motions[static_cast<size_t>(snap.find(pawn)->motion)];
+    CHECK(at.faceY == doctest::Approx(1.0f));
+    CHECK(at.y > 10.8f);   // up to it
+    CHECK(at.y < 11.1f);
+    CHECK(at.seatM == doctest::Approx(1.1f));
+    f.reg().get<PawnLooks>(pawn).height = 0.8f;
+    CHECK(smokes() != "SmokeAtRail");
+    const WorkMotion* rail = nullptr;
+    for (const WorkMotion& m : smokingBook().motions) {
+        rail = m.rail == 1 ? &m : rail;
+    }
+    SMOKING_REQUIRE(rail != nullptr);
+    CHECK(rail->railBend(rail->railM, 1.0f) == doctest::Approx(0.0f));
+    CHECK(rail->railBend(1.1f, 0.94f) > rail->railBend(1.1f, 1.05f));
+}
+
 TEST_CASE("Smoking: who has smoked too much nods off on a seat, never on its feet") {
     for (const bool sits : {true, false}) {
         SmokingFixture f;

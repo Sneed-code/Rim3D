@@ -58,8 +58,10 @@ bool drugJobsAtEase(const Job& job, const std::vector<std::string>& uses, const 
 
 void JobSystem::loadLeisure() {
     drugUse_.assign(defs_.size(), std::string());
+    leanM_.assign(defs_.size(), 0.0f);
     for (const DefId id : defs_.idsOfKind("Things")) {
         drugUse_[id.value] = defs_.get(id).text("drug.use");
+        leanM_[id.value] = static_cast<float>(defs_.get(id).number("building.leanM", 0.0));
     }
     const Def* def = defs_.find("Rules", "DrugRules");
     if (def == nullptr) {
@@ -73,6 +75,7 @@ void JobSystem::loadLeisure() {
     leisure_.chair = num("chair", leisure_.chair);
     leisure_.drinkChair = num("drinkChair", leisure_.drinkChair);
     leisure_.wall = num("wall", leisure_.wall);
+    leisure_.rail = num("rail", leisure_.rail);
     leisure_.openAir = num("openAir", leisure_.openAir);
     leisure_.rain = num("rain", leisure_.rain);
     leisure_.coldC = num("coldC", leisure_.coldC);
@@ -100,6 +103,31 @@ Dir8Step JobSystem::wallBehind(CellPos cell) const {
         if (building != kNoEntity && defs_.get(things_.registry().get<Thing>(building).def).flag("building.holdsRoof") && map_.inBounds(front) &&
             map_.walkable(front)) {
             return st;
+        }
+    }
+    return Dir8Step{0, 0};
+}
+
+Dir8Step JobSystem::railBefore(CellPos cell, float& height) const {
+    height = 0.0f;
+    for (const Dir8 dir : {Dir8::N, Dir8::E, Dir8::S, Dir8::W}) {
+        const Dir8Step st = dir8Step(dir);
+        const CellPos rail{cell.x + st.dx, cell.y + st.dy, cell.level};
+        const Entity building = map_.inBounds(rail) ? map_.buildingAt(rail) : kNoEntity;
+        if (building == kNoEntity || !things_.spawned(building) || things_.registry().all_of<Toppled>(building)) {
+            continue;
+        }
+        if (const float high = leanM_[things_.registry().get<Thing>(building).def.value]; high > 0.0f) {
+            // Along it, not at its end: it goes on to one side at least.
+            const auto goesOn = [&](int side) {
+                const CellPos next{rail.x + st.dy * side, rail.y + st.dx * side, rail.level};
+                const Entity more = map_.inBounds(next) ? map_.buildingAt(next) : kNoEntity;
+                return more != kNoEntity && leanM_[things_.registry().get<Thing>(more).def.value] > 0.0f;
+            };
+            if (goesOn(1) || goesOn(-1)) {
+                height = high;
+                return st;
+            }
         }
     }
     return Dir8Step{0, 0};
@@ -177,6 +205,8 @@ bool JobSystem::leisureSpot(Entity pawn, CellPos item, const std::string& use, J
                 }
                 chair = building;
                 score -= smoke ? leisure_.chair : leisure_.drinkChair;
+            } else if (float high = 0.0f; smoke && (railBefore(c, high).dx != 0 || railBefore(c, high).dy != 0)) {
+                score -= leisure_.rail;
             } else if (const Dir8Step back = smoke ? wallBehind(c) : Dir8Step{0, 0}; back.dx != 0 || back.dy != 0) {
                 score -= leisure_.wall;
             }

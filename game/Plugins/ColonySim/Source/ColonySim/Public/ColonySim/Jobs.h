@@ -413,6 +413,8 @@ public:
     const std::string& drugUse(const Job& job) const;
     // The wall right behind somebody who stands on this cell, as the step to it; 0, 0 for none.
     Dir8Step wallBehind(CellPos cell) const;
+    // The rail or fence right before it to lean on, the same way, and how high it is (the def's `building.leanM`).
+    Dir8Step railBefore(CellPos cell, float& height) const;
     // Who smokes on the next cell, on their feet and with this one; none when there is nobody (each has one mate at most).
     Entity smokesWith(Entity pawn) const;
     // Game seconds since it began to take what it took, 0 before it has.
@@ -1441,6 +1443,7 @@ private:
         float chair = 6.0f;
         float drinkChair = 9.0f;
         float wall = 3.0f;
+        float rail = 4.0f;
         float openAir = 5.0f;
         float rain = 12.0f;
         float coldC = -5.0f;
@@ -1456,6 +1459,7 @@ private:
     std::vector<uint8_t> isMedical_;  // per def id: a bed with `building.medical`
     std::vector<uint8_t> isTable_;
     std::vector<uint8_t> isChair_;
+    std::vector<float> leanM_;  // per def id: 0, or how high it is to lean on
     std::vector<uint8_t> isHopper_;   // per def id: `building.hopper`
     std::vector<uint8_t> pasteRaw_;   // per def id: raw food a dispenser takes (not hay, not human flesh)
     std::vector<float> pasteCost_;    // per def id: a dispenser's `building.nutritionPerMeal`, else 0

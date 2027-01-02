@@ -886,7 +886,7 @@ struct MotionView {
     float y = 0.0f;
     float faceX = 0.0f;       // unit; 0, 0 keeps the way it stands
     float faceY = 0.0f;
-    float seatM = 0.0f;       // the seat's or mattress's height over the floor; fishing: the water's over the feet (below 0)
+    float seatM = 0.0f;       // the seat's or mattress's height over the floor; fishing: the water's over the feet (below 0); leaning: the rail's
     float sync = -1.0f;       // the sim's own clock for it, real seconds at 1x since it began (a pair's, a body being lifted); -1 none
 };
 

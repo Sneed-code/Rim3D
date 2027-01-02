@@ -784,7 +784,15 @@ void Sim::addMotions(Snapshot& out) const {
                 m.seatM = map_.waterSurface(water) - feet;
             }
             motionFace(m, tx - v->x, ty - v->y);
-            if (const Dir8Step back = !ask.use.empty() ? jobs_->wallBehind(here) : Dir8Step{0, 0}; back.dx != 0 || back.dy != 0) {
+            float railHigh = 0.0f;
+            const Dir8Step rail = ask.use == "Smoke" ? jobs_->railBefore(here, railHigh) : Dir8Step{0, 0};
+            const float size = bodyHeightM(entity) / motionBook_.bodyHeightM;
+            if (std::any_of(motionBook_.motions.begin(), motionBook_.motions.end(), [&](const WorkMotion& w) { return w.main >= 0 && w.railFits(railHigh, size); })) {
+                ask.rail = true;
+                m.faceX = static_cast<float>(rail.dx);
+                m.faceY = static_cast<float>(rail.dy);
+                m.seatM = railHigh;
+            } else if (const Dir8Step back = !ask.use.empty() ? jobs_->wallBehind(here) : Dir8Step{0, 0}; back.dx != 0 || back.dy != 0) {
                 ask.wall = true;  // its back to it, smoking or not
                 m.faceX = static_cast<float>(-back.dx);
                 m.faceY = static_cast<float>(-back.dy);
@@ -830,6 +838,12 @@ void Sim::addMotions(Snapshot& out) const {
                 }
                 m.x += m.faceX * go;
                 m.y += m.faceY * go;
+            }
+            if (motion->rail == 1 && m.placed) {
+                // Up to it: a fence stands in the middle of its cell.
+                const float off = 1.5f - motion->aheadM * bodyHeightM(entity) / motionBook_.bodyHeightM;
+                m.x = m.faceX != 0.0f ? static_cast<float>(here.x) + (m.faceX > 0.0f ? off : 1.0f - off) : m.x;
+                m.y = m.faceY != 0.0f ? static_cast<float>(here.y) + (m.faceY > 0.0f ? off : 1.0f - off) : m.y;
             }
             if (motion->wall == 1 && m.placed) {
                 // The back against it: the wall's face is the cell's edge.

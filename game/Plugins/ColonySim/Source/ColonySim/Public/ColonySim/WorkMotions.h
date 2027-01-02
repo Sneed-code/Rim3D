@@ -60,7 +60,7 @@ enum class MotionAnchor : uint8_t {
 // Where a motion is played: pairs share one spot and one clock.
 enum class MotionSide : uint8_t { Solo, Lead, Partner };
 
-struct WorkMotion {
+struct COLONY_API WorkMotion {
     DefId def;
     std::string name;
     // Clips (indices into MotionBook::takes, -1 none). A motion with no `main` only leads into what Unreal plays already
@@ -128,6 +128,12 @@ struct WorkMotion {
     std::vector<std::string> uses;  // how the drug in hand is taken (Things `drug.use`, docs/design/smoking.md): "Smoke", "Sip"
     int wall = -1;                  // 1 only with a wall right behind it to lean on, 0 only without one
     float backM = 0.0f;             // its middle this far from that wall, metres at 1.80 m
+    int rail = -1;                  // 1 only with something before it to lean on with both forearms (a building's `leanM`)
+    float railM = 0.0f;             // how high that was for the one filmed, metres at 1.80 m; `aheadM`: how far before the middle
+    float aheadM = 0.0f;
+    // How far the trunk comes up (degrees, below 0: down) for the forearms to lie on a rail this high, on a body of this size.
+    float railBend(float height, float size) const;
+    bool railFits(float height, float size) const;
     std::string smokes;             // it breathes smoke after each draw: "joint", "pipe" or "bong" (Exhale.h); empty: none
     bool bothHold = false;          // of a pair: each has one of these in hand
     std::vector<float> passes;      // of a pair: when the thing in hand goes to the other one, seconds into the clip
@@ -153,6 +159,7 @@ struct MotionAsk {
     bool tight = false;
     bool talking = false;
     bool wall = false;      // a wall right behind it
+    bool rail = false;      // a rail before it, as high as it can lean on
     std::string use;        // how the drug it is at is taken; empty for anything else
     int64_t step = 0;       // the sim's step, for a motion with `every`
     uint32_t who = 0;       // picks among variants
