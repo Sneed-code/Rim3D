@@ -10,7 +10,7 @@ doing, 11 of them for two). `docs/design/town-ai.md` "A town you can watch", `do
 - Unreal side: `UCarriedThingsSubsystem` (new), `PawnActor` (loads over the walk), `WorkToolSubsystem` (tools, smokes and bottles come out and go away by
   the same rule), `FaceHold`, `BuildingSubsystem` (a lifted chest). **Never compiled in Unreal, never run in the game.** simcheck and uecheck are clean.
 - PC files: project files `fnxux8/townlife-codex.tar`, unpacked in `{codex}` (folder `_townlife`, 106 MB, listed in `assets/pc_files.txt`; a tar because the project folder adds 5,771 bytes to every loose jpg, which then fails the size check: `2zbqeb/codex/_smoking` has that too), and the clips of
-  `Mocap/clean/` to `game\Saved\Mocap\<Name>\` as for i36rct, **also the newly cut ones** (`Pair*B`, `PairPortersA`, `PickUpBasket`, `PickUpLoad`, `PutDownLoad`).
+  `Mocap/clean/` to `game\Saved\Mocap\<Name>\` as for i36rct, **also the newly cut ones** (`Pair*B`, `PairPortersA`, `PickUpBasket`, `PickUpLoad`, `PutDownLoad`, `PlayFluteStand`, `JuggleStand`).
 - Art steps: `town-life-models`, `town-life-art` (new), then the animation import, `solid-shapes` and `breakables` again for the 15 `TP_` pieces.
 - Smokes: `townlife` (new, records only), `smoking`, `carry`, `motion`, `work` if there is one that plays work tools.
 - To look at in the game: wet washing and the spear against very fat bodies, the chest lifted by two of very different height.
