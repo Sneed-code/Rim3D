@@ -166,6 +166,11 @@ void CaptiveSystem::find() {
             }
         }
     }
+    // Adults only, whoever holds them and however. No pawn is younger (Colonist.h); this is the second lock on the same door.
+    std::erase_if(held_, [&reg](const HeldPawn& h) {
+        const Colonist* who = reg.try_get<Colonist>(h.pawn);
+        return who != nullptr && who->age < kAdultAge;
+    });
     std::sort(held_.begin(), held_.end(), [](const HeldPawn& a, const HeldPawn& b) { return a.pawn < b.pawn; });
     held_.erase(std::unique(held_.begin(), held_.end(), [](const HeldPawn& a, const HeldPawn& b) { return a.pawn == b.pawn; }), held_.end());
 }

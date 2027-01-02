@@ -21,3 +21,7 @@ Rough film: project files `l2iv9g/captives_rough.mp4`, by `tools/captives/film.p
 Checks, 2 January 2027, in the cloud: all unit tests, all 50 other ctest runs, `check_defs`, tools tests, `uecheck` clean; `simcheck` clean on the changed files.
 
 fnxux8 29d9ccdd6 (hands that hold, flute, slow dance) merged in, 2 January 2027. On the merged code only the 18 test files it touches were run (243 cases, all pass), with `check_defs`, `uecheck`, `simcheck` on 5 files and the tools tests; the full ctest run was before this merge.
+
+**Adults only.** No pawn is ever younger than 18: `kAdultAge` in `Colonist.h`, held to by the maker (`Colonist.cpp`) and the loader (`Save.cpp`). On top of that `CaptiveSystem::find` leaves out anybody younger, for every way to be held (prisoner, for sale and so in a slave line, taken, carried tied). Test: `CaptivesTests.cpp`, "nobody under adult age is ever chained, roped, carried tied or put on a line, whoever holds them"; "people for sale are grown, have nothing on, ..." checks the ages a slave market brings.
+
+**Files.** All 15 clips and all 24 model and picture files stand in `assets/pc_files.txt` with their sizes. After this change the captive, prisoner, slave, slave market, trade and save tests were run again (all pass), not the full suite.

@@ -18,6 +18,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Raids.h"
 
 #include <doctest.h>
 
@@ -394,5 +395,31 @@ TEST_CASE("captives: a game saved with a chained line under way goes on the same
         sim->stepMany(500);
         game.sim->stepMany(500);
         CHECK(game.sim->stateHash() == sim->stateHash());
+    }
+}
+
+TEST_CASE("captives: nobody under adult age is ever chained, roped, carried tied or put on a line, whoever holds them") {
+    Sim sim(SimSettings{7, 64, 0, 0, true}, captiveDefs());
+    entt::registry& reg = sim.things().registry();
+    // One grown and one not of each way to be held. No maker or save gives a pawn such an age: here it is set by hand.
+    for (const int age : {kAdultAge, kAdultAge - 1}) {
+        const bool grown = age >= kAdultAge;
+        const int y = grown ? 20 : 30;
+        std::vector<Entity> people;
+        for (int i = 0; i < 4; ++i) {
+            const Entity pawn = sim.things().spawn("Human", CellPos{10 + 3 * i, y, 0});
+            reg.get_or_emplace<Colonist>(pawn).age = age;
+            people.push_back(pawn);
+        }
+        reg.emplace<Prisoner>(people[0]);
+        reg.emplace<Visitor>(people[1]).role = VisitorRole::Slave;
+        reg.emplace<QuestGuest>(people[2]);
+        reg.emplace<Visitor>(people[2]);
+        reg.emplace<Kidnapped>(people[3]);
+        sim.step();
+        for (const Entity pawn : people) {
+            CAPTURE(age);
+            CHECK((sim.captives().held(pawn) != nullptr) == grown);
+        }
     }
 }

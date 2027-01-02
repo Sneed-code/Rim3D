@@ -3,7 +3,7 @@
 What holds people, how they move in it and when (sneed 2027-01-02). RimWorld draws none of this, so every number here is ours.
 
 Restraints are for **anybody who is held**: prisoners, arrested colonists, caught raiders, captives in enemy bases and people for sale. They
-say nothing about clothes: they fit over whatever somebody wears, or nothing, and never change it. Adults only, as every pawn is. Nothing
+say nothing about clothes: they fit over whatever somebody wears, or nothing, and never change it. Adults only, as every pawn is, and `CaptiveSystem::find` leaves out anybody younger than `kAdultAge` besides. Nothing
 here touches romance, and a colony's own slaves wear no irons: they go about their work.
 
 ## Who is held, and in what
