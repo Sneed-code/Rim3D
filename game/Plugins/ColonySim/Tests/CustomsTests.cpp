@@ -177,7 +177,7 @@ TEST_CASE("Customs: a gift is worth what they make of it, more on their holiday,
     CUST_REQUIRE(sim->trade().gift(id, {TradeLine{"Flake", 100}}, error));
     CHECK(sim->trade().goodwill("ValeWardens") < before);
     CHECK(custLetters(sim->events(), sim->defs(), "CustomsGift", &say) == 1);
-    CHECK(say.find("poured it out") != std::string::npos);
+    CHECK(say.find("tipped the whole bottle") != std::string::npos);
 }
 
 TEST_CASE("Customs: caravans bring their own goods and dress their own way") {

@@ -42,6 +42,7 @@ BATCHES = {
     "events": ("events", [("Incidents/Incidents.json", r"/(text|one|more)$"), ("Letters/Letters.json", r"/(text|thing|target)$")]),
     "life": ("life", [("Gatherings/Gatherings.json", r"/(says(/\d+)?|notice(/\d+)?|about)$"), ("Backstories/Backstories.json", r"/description$")]),
 }
+LETTERS = {}  # a scene's line: the most letters that can be read in its time (kFilmLettersPerSecond in Film.cpp)
 CLOCK = {}  # a scene's line by file and path: the most words that can be said in its time (about three a second)
 
 
@@ -53,6 +54,7 @@ def clock(name):
             for i, shot in enumerate(scene.get("shots", [])):
                 for j, line in enumerate(shot.get("lines", [])):
                     room = (shot["lines"][j + 1]["at"] if j + 1 < len(shot["lines"]) else shot["seconds"]) - line["at"]
+                    LETTERS[line["text"]] = int(line.get("for", room) * 19)
                     out[line["text"]] = max(len(line["text"].split()), int(room * 2.9))
         CLOCK[name] = out
     return CLOCK[name]
@@ -131,6 +133,8 @@ def take(batch, answer):
             wrong.append(f"{n} {path}: {len(old)} characters became {len(text)}")
         if name.startswith("Scenes/") and len(text.split()) > clock(name)[old]:
             wrong.append(f"{n} {path}: {len(text.split())} words, room for {clock(name)[old]}")
+        if name.startswith("Scenes/") and len(text) > LETTERS[old]:
+            wrong.append(f"{n} {path}: {len(text)} letters, room for {LETTERS[old]}")
         if piece is not None and not text.startswith(old.split(": ")[0] + ": "):
             wrong.append(f"{n} {path}: nobody says it")
         pieces.setdefault((name, path), []).append((old, text))
