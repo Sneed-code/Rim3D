@@ -1,4 +1,6 @@
-commit 60b4693d04a54c1b092cfe54d0b282c4d3edd89d
+commit 235774a051f968dc630f8899b1458b7d945ea27a
+Compared 2027-01-02: the entries of the art steps and install_sounds.py differ from fights by exactly the same lines as on 12-31 (wet-look itself changed below, in the pack more, and has run on the PC since).
+Before that: commit 60b4693d04a54c1b092cfe54d0b282c4d3edd89d
 belt-art: the three T_ShieldBeltWeb_ pictures it opens are in pw44lf/shield-belts.tar.gz under exactly those names:
 ShieldBeltWeb/T_ShieldBeltWeb_BaseColor.png
 ShieldBeltWeb/T_ShieldBeltWeb_ORM.png

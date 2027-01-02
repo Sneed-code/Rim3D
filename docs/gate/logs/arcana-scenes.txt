@@ -1,5 +1,5 @@
-commit 5e455115d7664e3d94789c638a051d9e43c1c77e
-Sim halves of belts, spells and mind, 12-31. belts and spells ran against this pack's own library; mind and focus against the people pack's (54d170aa0), whose Talents.cpp and Talents data are the same as here.
+commit 235774a051f968dc630f8899b1458b7d945ea27a
+Sim halves of belts, spells, mind and focus, run again 2027-01-02 against this pack's own library and data, all four; the same numbers as on 12-31.
 
 --- belts.cpp
 people 6

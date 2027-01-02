@@ -193,6 +193,17 @@ class CheckLessons(unittest.TestCase):
         self.write("game/Source/Rim3D/SmokeTestRiding.cpp", head + "}\n")
         self.assertIn(("SmokeTestRiding.cpp", 5, "paused-order"), self.codes())
 
+    def test_road_kinds(self):
+        """`hud` wanted exactly five road kinds; atlas brought a sixth, the highway (PC, 2027-01-02)."""
+        self.write("data/defs/Roads/Roads.json", '[{"defName": "Track", "type": "kind"}, {"defName": "Highway", "type": "kind"}, {"defName": "Asphalt", "type": "surface"}]')
+        head = "void USmokeTestSubsystem::BuildHudPhases()\n{\n\tMaxPhaseStep = 0.1f;\n"
+        self.write("game/Source/Rim3D/SmokeTestHud.cpp", head + "\tif (Sim->roads().kinds().size() != 5) { return; }\n}\n")
+        self.assertIn(("SmokeTestHud.cpp", 4, "def-count"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestHud.cpp", head + '\tstatic const TCHAR* const HudRoadKinds[] = {TEXT("Track")};\n}\n')
+        self.assertIn(("SmokeTestHud.cpp", 4, "road-strip"), self.codes())
+        self.write("game/Source/Rim3D/SmokeTestHud.cpp", head + '\tstatic const TCHAR* const HudRoadKinds[] = {TEXT("Track"), TEXT("Highway")};\n}\n')
+        self.assertFalse({"def-count", "road-strip"} & {c for _p, _l, c in self.codes()})
+
     def test_menu_at_start(self):
         early = "\tPhase.Setup = [=, this]()\n\t{\n\t\tif (!B->StartSim(Options)) { return; }\n\t\tOrders()->SelectBuilding(TEXT(\"Wall\"));\n\t};\n"
         head = "void USmokeTestSubsystem::BuildRidingPhases()\n{\n\tMaxPhaseStep = 0.1f;\n"
