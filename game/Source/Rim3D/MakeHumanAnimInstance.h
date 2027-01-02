@@ -919,7 +919,15 @@ public:
 		FootGoalWeight[bRight ? 1 : 0] = InWeight;
 		FootGoalSole[bRight ? 1 : 0] = InSole;
 		FootGoalKnee = InKnee;
+		bFootGoalAnkle[bRight ? 1 : 0] = false;
 	}
+	/** The same for the ankle joint itself, however the body lies or hangs; the knee keeps its own way. */
+	void SetAnkleGoal(bool bRight, float InWeight, const FVector& InAnkle)
+	{
+		SetFootGoal(bRight, InWeight, InAnkle);
+		bFootGoalAnkle[bRight ? 1 : 0] = true;
+	}
+	bool bFootGoalAnkle[2] = {false, false};
 	float FootGoalWeight[2] = {0.0f, 0.0f};  // 0 left, 1 right
 	FVector FootGoalSole[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	FVector FootGoalKnee = FVector::ZeroVector;

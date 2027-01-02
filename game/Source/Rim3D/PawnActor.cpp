@@ -68,6 +68,7 @@
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "LooseSubsystem.h"
+#include "RestraintSubsystem.h"
 #include "SimSubsystem.h"
 #include "StrandHair.h"
 
@@ -903,6 +904,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateHandToFace(Bridge, Now);
 	HoldPoolEdge(DeltaTime * Speed);
 	HoldGlider(Bridge, Now, Location, DeltaTime);
+	UpdateBound(Bridge, Now, DeltaTime * Speed);
 	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
@@ -8868,6 +8870,82 @@ void ASimPawnActor::HoldPoolEdge(float GameDelta)
 		const colony::poolmove::Foot& Foot = Holds.foot[Side];
 		const FVector Sole = PoolHold.Origin + (Way(Foot.ankle) - Up * Foot.soleM) * 100.0;
 		Anim->SetFootGoal(Side == 1, static_cast<float>(Foot.weight) * PoolHold.Weight, Sole, Way(Holds.knee));
+	}
+}
+
+bool ASimPawnActor::PutClipLegs(colony::pairfit::Body& Mine, colony::bound::Feet& Feet) const
+{
+	const USkeletalMeshComponent* Mesh = GetDecalMesh();
+	if (!Mesh || !Body || Body->GetBoneIndex(TEXT("foot_l")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("foot_l")) == INDEX_NONE)
+	{
+		return false;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FName Thigh = Side == 1 ? TEXT("thigh_r") : TEXT("thigh_l");
+		const FName Calf = Side == 1 ? TEXT("calf_r") : TEXT("calf_l");
+		const FName Foot = Side == 1 ? TEXT("foot_r") : TEXT("foot_l");
+		const FVector Hip = Body->GetBoneLocation(Thigh);
+		const FVector Knee = Body->GetBoneLocation(Calf);
+		const FVector Ankle = Body->GetBoneLocation(Foot);
+		const double Upper = FVector::Dist(Mesh->GetBoneLocation(Thigh), Mesh->GetBoneLocation(Calf));
+		const double Lower = FVector::Dist(Mesh->GetBoneLocation(Calf), Mesh->GetBoneLocation(Foot));
+		const FVector NewKnee = PawnFitF(Mine.hip[Side]) + (Knee - Hip).GetSafeNormal() * Upper;
+		Mine.knee[Side] = PawnFitV(NewKnee);
+		Feet.ankle[Side] = PawnFitV(NewKnee + (Ankle - Knee).GetSafeNormal() * Lower);
+		Feet.toe[Side] = Feet.ankle[Side];
+	}
+	return true;
+}
+
+void ASimPawnActor::UpdateBound(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
+{
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	const colony::bound::Holds Want = URestraintSubsystem::HoldsOf(Now);
+	const bool bLimbs = Want.wrists != colony::bound::Wrists::Free || Want.ankles || Want.hogtied;
+	if (!Anim || (!bLimbs && BoundWeight <= 0.0f))
+	{
+		return;
+	}
+	// From one hold to another by way of none: out of the old one first, so that nothing jumps.
+	const bool bSame = bLimbs && Want == BoundHolds;
+	if (bLimbs && !bSame && BoundWeight <= 0.0f)
+	{
+		BoundHolds = Want;
+	}
+	const bool bOn = bLimbs && Want == BoundHolds && !bRagdoll;
+	if (bOn && Want.wrists == colony::bound::Wrists::Spread && GetWorld())
+	{
+		bBoundRings = URestraintSubsystem::GetRings(*GetWorld(), Bridge, Now, BoundRings);
+	}
+	BoundWeight = bRagdoll ? 0.0f : FMath::Clamp(BoundWeight + (bOn ? GameDelta : -GameDelta) * 2.8f, 0.0f, 1.0f);
+	colony::pairfit::Body Mine;
+	colony::bound::Feet Feet;
+	colony::bound::Pose Pose;
+	if (BoundWeight > 0.0f && GetFitBody(Mine))
+	{
+		PutClipArms(Mine);
+		if (PutClipLegs(Mine, Feet))
+		{
+			const double Eased = FMath::SmoothStep(0.0, 1.0, static_cast<double>(BoundWeight));
+			Pose = colony::bound::solve(Mine, Feet, BoundHolds, bBoundRings ? &BoundRings : nullptr, colony::arm::V3{0.0, 0.0, 1.0}, Eased);
+		}
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const colony::bound::Goal& Hand = Pose.wrist[Side];
+		if (Hand.weight > 0.0)
+		{
+			Anim->SetPairHand(Side == 1, static_cast<float>(Hand.weight), PawnFitF(Hand.at), PawnFitF(Pose.hand[Side].fingers), PawnFitF(Pose.hand[Side].palm), PawnFitF(Pose.elbow[Side]));
+		}
+		else if (BoundHolds.wrists != colony::bound::Wrists::Free || BoundHolds.hogtied)
+		{
+			Anim->SetPairHand(Side == 1, 0.0f);
+		}
+		// Only as much as the chain pulls: a foot within its reach is the clip's own, and it comes taut without a jerk.
+		const colony::bound::Goal& Foot = Pose.ankle[Side];
+		const double Pulled = Foot.weight > 0.0 ? FMath::Min(1.0, FVector::Dist(PawnFitF(Foot.at), PawnFitF(Feet.ankle[Side])) / 1.5) : 0.0;
+		Anim->SetAnkleGoal(Side == 1, static_cast<float>(Foot.weight * Pulled), PawnFitF(Foot.at));
 	}
 }
 

@@ -130,6 +130,7 @@ private:
 	void BuildProtagonistPhases();  // SmokeTestProtagonist.cpp
 	void BuildSmokingPhases();      // SmokeTestSmoking.cpp (docs/design/smoking.md)
 	void BuildTownLifePhases();     // SmokeTestTownLife.cpp (docs/design/town-ai.md)
+	void BuildCaptivesPhases();     // SmokeTestCaptives.cpp (docs/design/captives.md)
 	void BuildGunFlashPhases();     // SmokeTestGunFlash.cpp (docs/design/gun-flash.md)
 	void BuildFirstPersonPhases();  // SmokeTestFirstPerson.cpp (docs/design/first-person.md)
 	void BuildLooksPhases();        // SmokeTestLooks.cpp

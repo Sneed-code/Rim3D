@@ -29,6 +29,7 @@ ECollisionEnabled
 EComponentMobility
 EComputeNTBsFlags
 EConsoleVariableFlags
+EConstraintFrame
 ECustomMaterialOutputType
 EDNADataLayer
 EDynamicGlobalIlluminationMethod

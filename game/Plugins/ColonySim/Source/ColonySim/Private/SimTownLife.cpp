@@ -1,6 +1,7 @@
 // A town that is lived in (docs/design/town-ai.md "A town you can watch"): what its people put back after a fight or a
 // fire, how an enemy's town finds out that the colony is there, and how a town goes on as numbers alone while nobody of
 // the colony is on its map. What its people are seen doing is TownLife.cpp; the hours and the work are SimTowns.cpp.
+#include "ColonySim/Captives.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Assault.h"
 #include "ColonySim/Caravans.h"

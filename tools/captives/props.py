@@ -136,7 +136,7 @@ def frame_(m):
     """A standing frame of hewn timbers: two posts, a beam over and under, feet and braces, pegged and strapped with iron."""
     px = .80
     for g in (-1, 1):
-        m.bar((g * px, .12, .0), (g * px, .12, 2.24), .125, .125, "KD_Timber", up=(0, -1, 0), bevel=.011, wobble=.018); m.bar((g * px, -.40, .055), (g * px, .48, .055), .13, .11, "KD_Timber", up=(0, 0, 1), bevel=.012, wobble=.018)
+        m.bar((g * px, .12, .02), (g * px, .12, 2.24), .125, .125, "KD_Timber", up=(0, -1, 0), bevel=.011, wobble=.018); m.bar((g * px, -.40, .055), (g * px, .48, .055), .13, .11, "KD_Timber", up=(0, 0, 1), bevel=.012, wobble=.018)
         m.bar((g * px, .435, .102), (g * px, .163, .86), .07, .08, "KD_Timber", up=(1, 0, 0), bevel=.008, wobble=.02); m.bar((g * (px - .05), .12, 1.72), (g * (px - .40), .12, 2.08), .07, .07, "KD_Timber", up=(0, -1, 0), bevel=.008, wobble=.02)
         for z in (.22, 2.0):
             m.bar((g * px - .068, .12, z), (g * px + .068, .12, z), .045, .139, "KD_Iron", up=(0, -1, 0), bevel=.002)

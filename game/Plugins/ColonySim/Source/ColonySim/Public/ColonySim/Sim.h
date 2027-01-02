@@ -146,6 +146,7 @@ class TownBrain;
 class TownChildren;
 class CaptiveSystem;
 struct HeldPawn;
+struct MotionView;
 class TownLife;
 class EggLaying;
 struct Town;

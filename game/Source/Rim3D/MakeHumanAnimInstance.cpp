@@ -3659,6 +3659,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			if (Feet.Weight[Side] > 0.0f)
 			{
 				Feet.Sole[Side] = FeetBody->GetComponentTransform().InverseTransformPosition(MakeHuman->FootGoalSole[Side]);
+				Feet.Sole[Side].Z -= MakeHuman->bFootGoalAnkle[Side] ? static_cast<double>(Feet.AnkleCm) : 0.0;
 				Feet.Knee = FeetBody->GetComponentTransform().InverseTransformVectorNoScale(MakeHuman->FootGoalKnee).GetSafeNormal();
 			}
 		}

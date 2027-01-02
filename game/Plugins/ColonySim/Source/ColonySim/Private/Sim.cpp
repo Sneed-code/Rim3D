@@ -9513,7 +9513,7 @@ float Sim::pawnMoveFactor(Entity pawn) const {
             gait = gaitRules_.aiEverydayFactor;
         }
     }
-    const float chained = captives_->paceLimit(pawn);
+    const float chained = captives_ != nullptr ? captives_->paceLimit(pawn) : -1.0f;
     if (chained == 0.0f) {
         return 0.0f;  // held where it is, or drawn along by the one it is chained to
     }

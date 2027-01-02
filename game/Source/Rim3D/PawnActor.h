@@ -12,6 +12,7 @@
 #include "PawnSubsystem.h"
 #include "PawnFaceMocap.h"
 
+#include "ColonySim/Bound.h"
 #include "ColonySim/BodyLife.h"
 #include "ColonySim/EggPose.h"
 #include "ColonySim/Entity.h"
@@ -1153,6 +1154,14 @@ private:
 	FPoolHold PoolHold;
 	FVector PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm);
 	void HoldPoolEdge(float GameDelta);
+	/** Hands and feet no further apart than what holds them (docs/design/captives.md, ColonySim/Bound.h), eased in and out. */
+	void UpdateBound(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	/** The legs as the clip has them, like PutClipArms: hips, knees and ankles of the hidden mannequin at this body's lengths. */
+	bool PutClipLegs(colony::pairfit::Body& Mine, colony::bound::Feet& Feet) const;
+	colony::bound::Holds BoundHolds;      // the last ones, kept while they are eased out
+	colony::bound::Rings BoundRings;
+	bool bBoundRings = false;
+	float BoundWeight = 0.0f;
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
