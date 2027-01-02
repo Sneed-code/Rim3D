@@ -43,12 +43,13 @@ for k in sys.argv[3:]:
     if k.startswith('full'): snap(k,Vector((0,.35,H.z*.52)),5.2,float(k[4:] or 35),50,(760,900))
     if k.startswith('back'): pass
     if k.startswith('face'): snap(k,H+Vector((0,-.04,.10)),1.35,float(k[4:] or 40),60,(900,900))
+    if k=='pit': snap(k,(a.matrix_world@a.pose.bones['upperarm_r'].head)+Vector((.04,-.05,-.08)),1.1,-10,70,(900,900))
     if k=='hem': snap(k,Vector((0,0,(a.matrix_world@a.pose.bones['thigh_l'].head).z+.05)),2.4,20,60,(700,560))
     if k=='eye':
         e=ob['Eyes']; p=[e.matrix_world@v.co for v in e.data.vertices]; p=[q for q in p if q.x>0]; snap(k,sum(p,Vector())/len(p),.45,62,85,(700,500),3)
     if k=='mood':
         for o in ob.values():
             if o.type=='MESH' and o.data.shape_keys:
-                for n,v in(('Face_JawOpen',.7),('Face_NoseSneerLeft',1),('Face_NoseSneerRight',1),('Look_MuzzleLength',.0)): 
+                for n,v in(('Face_jawOpen',.7),('Face_noseSneerLeft',1),('Face_noseSneerRight',1),('Look_MuzzleLength',.0)): 
                     if n in o.data.shape_keys.key_blocks: o.data.shape_keys.key_blocks[n].value=v
         snap(k,H+Vector((0,-.04,.08)),1.35,40,60,(900,900))

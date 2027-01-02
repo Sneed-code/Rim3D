@@ -92,6 +92,8 @@ def sculpt(G,sex):
     N=vnorm(Y,T); nst=np.zeros(len(Y))
     for s_ in(1,-1):
         e_=(Y-(G['noseat']+[.05,-.1,.15])*[s_,1,1])*[1,.75,1.2]; d=np.linalg.norm(e_,axis=1); g=near*~ins; p=np.exp(-(d/.62)**4)*g; nst=np.maximum(nst,p); Y=Y-N*(p*.95)[:,None]+N*(np.exp(-((d-.95)/.28)**2)*.2*g)[:,None]
+    yl=np.interp(Y[:,1],[-11.5,-10.5,-6.6,-2,2.],[-8.2,-8.25,-7.5,-6.2,-4.3]); dz=Y[:,2]-yl; w_=near*ss(1.5,-7.5,Y[:,1])*ss(-22,-16,G['V'][:,2]); up_=ss(.5,1.6,dz); dn_=ss(.6,1.8,-dz)      # a finer muzzle: lower towards the nose, a shallower chin; the line of the lips stays
+    Y=Y.copy(); Y[:,2]-=w_*(up_*(dz-.5)*(.20 if f else .17)+dn_*(dz+.6)*.22); Y[:,0]*=1-w_*ss(1.2,3.5,dz)*.10
     G=dict(G); G['nostril']=nst; G['Y']=(Y+Y[G['m']]*[-1,1,1])/2; return G
 SHEET={'CreatorMale':(.286,(287,66),(601,63)),'CreatorFemale':(.32,(291,570),(603,570))}
 REF=np.asarray(Image.open('/mnt/user-data/uploads/8b45dbbc-image.png')) if 0 else None

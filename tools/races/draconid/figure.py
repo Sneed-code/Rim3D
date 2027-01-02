@@ -30,7 +30,7 @@ def nape(Bd,Pb,G,cc):
         v=x-J; al=(v@u)*100; r=v-(v@u)[:,None]*u; k=(.62 if Bd.sex=='m' else .32)*np.exp(-((al+1.5)/6.5)**2)*m; x=x+r*k[:,None]
         J=Bd.B['foot'+sd]; d=np.linalg.norm(Bd.p-J,axis=1)*100; m=ss(13,7,d)*ss(-3,0,(Bd.p[:,2]-J[2])*100)
         for _ in range(70): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
-        J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .022))[:,None]
+        J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .032))[:,None]
     return x
 def keepform(Bd,Pb):
     "where the shared body is finely made, a build must not fold it: along the middle of the hips the points move and grow as one piece with what lies round them"

@@ -9,17 +9,20 @@ them, they wait for the fantasy game the way the goblins do. Rules in Git: `tool
 - Head, hands, feet and arms are drawn larger by bone sizes (`size`, `arm` in the record): man's head 1.37, hands 1.5, feet 1.45; woman's 1.16, 1.42, 1.4.
 - The head starts from a **scanned living lizard**: "Model 59B - Sling tailed Agama - Mesh only" by DigitalLife3D, CC BY 4.0. **The credit must stand in the game's credits.**
 - Four clawed toes flat on the ground, clawed hands, horns, crest with webs, ear fins, brow and forehead ridges, a row of back spikes, a heavy spiked tail on 8 bones of its own.
-- Scales in real rows that follow each limb (`lattice.py`). Man: plated belly. Woman: smooth pale front. Six colourings: red, blue, green, bronze, ash, white.
+- Scales in real rows that follow each limb (`lattice.py`), each a raised shingle with its own shade and gloss (`hide.py`: height, colour and gloss come from the same scale);
+  cross plates on toes, instep and fingers; folds of skin round the claws. Man: thick overlapping belly plates. Woman: smooth pale front.
+- Muscles are long swellings on each limb and the trunk (`muscle.py`); brows, crown ribs and cheekbones are part of the head's own skin (`browform.py`), not loose pieces.
+  Six colourings: red, blue, green, bronze, ash, white.
 - Size: the files are at the shared body's size (man 1.90 m, woman 1.64 m). **For 3.2 m in Karth scale both by 1.68**: man 3.2 m, woman 2.76 m. Horns come on top.
 
 ## The record: `kin_draconid_CreatorMale|Female.npz`
 Same layout as the kins' (`tools/kin/lizard.py`), metres on the pawn's own points, `<name>_i` which points, `<name>_d` how far.
 `KinHead`, `KinBody`, `KinHands`, `KinFeet`; `Face_<unit>` corrections on top of everybody's expressions; `eyes`, `teeth`, `tongue`; `parts_*` every hard part with its bone;
-`tail*`; `slide_*` the six sliders of the hard parts (HornLength, HornThick, Crest, EarFins, Brows, BackSpikes). The 14 face sliders come by themselves from
+`tail*`; `slide_*` the five sliders of the hard parts (HornLength, HornThick, Crest, EarFins, BackSpikes); `BodySlide_Brows` the sixth, which moves skin. The 14 face sliders come by themselves from
 `mh_kin_faces.py`: call it with the name `draconid`. Race number **13**.
-Sheets, 4096: `T_KinDraconid_<body>[_Tail]_Masks.png` (each scale's number, gaps, belly, inside of nose and lids), `_Normal.png`, `_Rough.jpg`, one colour sheet per colouring.
+Sheets, 4096: `T_KinDraconid_<body>[_Tail]_Masks.png` (each scale's number, gaps, belly, inside of nose and lids), `_Normal.png`, `_Rough.jpg`, `_Height.png` (body only, 2048, 16 bit: cm = value*2-.5, for real relief up close), one colour sheet per colouring.
 `Draconid_Man.glb`, `Draconid_Woman.glb`: for looking at, in any 3D program: the whole body with the smooth outline, bones, face shapes, sliders, and a cloth wrap as a piece of
-its own. The one difference from the record: the woman's skin under the chest wrap sits up to 6 mm deeper. Face shapes there cover the head's own points only, no game code.
+its own. Differences from the record: the skin is lifted by the height of its scales and plates, and the woman's skin under the chest wrap sits up to 6 mm deeper. Face shapes there cover the head's own points only, no game code.
 
 ## Rules that hold on every run
 - `check.py`: the head moves nothing of the body, the shared body is unchanged, no skin face at hips or chest is folded or crushed.
@@ -31,7 +34,8 @@ its own. The one difference from the record: the woman's skin under the chest wr
 ## Make them again (cloud, one at a time: both together run out of memory)
 ```
 . env.sh                                  work folder, libraries; the inputs are in project files 0lih5q/work
-bash all.sh                               heads, necks, bodies
+cd liz; python3 ../headsave.py CreatorMale   the head, only after sculpt.py changed (then CreatorFemale; then neck.py m, neck.py f in the work folder)
+bash all.sh                               bodies and pictures beside the sheet; bash cl.sh m = eight close-ups, bash z.sh m "face hand" = chosen spots
 python3 record.py m out 4096              record and sheets, 2 min a body (then f)
 python3 rig.py m out                      the viewing file, 20 s
 python3 check.py out <work folder>        the rules
@@ -45,5 +49,5 @@ python3 clipcheck.py m                    tail, horns, crest, hands against the 
 4. Food and drink must go to the **front of the muzzle** (`corner`, `ny`, `nz` in the record), not to a human mouth.
 
 ## Not checked
-Never seen in an engine. The game's own rule that keeps hands, arms and head apart has not run on them: before it, a hand goes 2 to 4 cm into the muzzle when eating, and a raised arm
-up to 7 cm into the man's crest in the dance. Armour, helmets over horns, boots on four toes, chair backs against the tail. The smooth outline's point count with this body in it.
+Never seen in an engine. The game's own rule that keeps hands, arms and head apart has not run on them: before it, a hand goes 2 to 5 cm into the muzzle when eating, and a raised arm
+up to 8 cm into the man's crest in the dance. Armour, helmets over horns, boots on four toes, chair backs against the tail. The smooth outline's point count with this body in it.

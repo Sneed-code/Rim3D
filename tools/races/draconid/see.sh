@@ -1,6 +1,6 @@
 cd /home/user/drac; . ./env.sh
 for s in ${2:-m f}; do python3 rig.py $s out > w/g$s 2>&1; grep "Error" w/g$s; done
-for s in ${3:-Man Woman}; do timeout 150 python3 seeglb.py out/Draconid_$s.glb w/glb_$s.jpg $1 > w/sg$s 2>&1; grep -i "uncov\|NOT\|error" w/sg$s; grep "spot\|front" w/sg$s | sort -u | awk 'NR%40==1' | head -8; done
+for s in ${3:-Man Woman}; do timeout 150 python3 seeglb.py out/Draconid_$s.glb w/glb_$s.jpg $1 pit mood full25 > w/sg$s 2>&1; grep -i "uncov\|NOT\|error" w/sg$s; grep "spot\|front" w/sg$s | sort -u | awk 'NR%40==1' | head -8; done
 python3 -c "
 from PIL import Image,sys
 " 2>/dev/null; python3 -c "

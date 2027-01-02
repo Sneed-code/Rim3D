@@ -21,7 +21,7 @@ def muscles(Bd,Pb,sex):
         s,_,_,_,r=limb(p,e,B('hand'+sd),sg); w=g('lowerarm','hand')*(V[:,0]*sg>0); t=np.interp(s,[-.1,.1,.35,.75,1.,1.12,1.3],[0,.34,.58,.54,.38,.20,0] if sex=='m' else [0,.50,.86,.82,.52,.24,0]); p=p+r*(t*np.clip(w*1.3,0,1))[:,None]
         for b_,c_,x_,y_ in(('upperarm','lowerarm',[.55,.8,1.,1.1],[0,.10,.20,0]),('lowerarm','hand',[-.1,0,.12,.35],[0,.20,.14,0])): s,_,_,_,r=limb(p,B(b_+sd),B(c_+sd),sg); p=p+r*(np.interp(s,x_,y_,0,0)*(1 if sex=='m' else .8)*np.clip(g('upperarm','lowerarm')*(V[:,0]*sg>0),0,1))[:,None]      # no thin elbow
         s,_,_,_,r=limb(p,B('calf'+sd),B('foot'+sd),sg); w=g('calf','foot')*(V[:,0]*sg>0); t=np.interp(s,[0,.28,.5,.75,.92,1.02,1.15],[0,-.16,-.10,-.08,0,0,0])*(1 if sex=='m' else .75); p=p+r*(t*np.clip(w*1.3,0,1))[:,None]      # stouter ankles
-        if sex=='f': s,_,_,_,r=limb(p,B('upperarm'+sd),B('lowerarm'+sd),sg); p=p+r*(np.interp(s,[0,.15,.45,.8,1.],[0,.08,.15,.12,0],0,0)*np.clip(g('upperarm')*(V[:,0]*sg>0),0,1))[:,None]
+        if sex=='f': s,_,_,_,r=limb(p,B('upperarm'+sd),B('lowerarm'+sd),sg); p=p+r*(np.interp(s,[0,.15,.45,.8,1.],[0,.20,.32,.26,0],0,0)*np.clip(g('upperarm')*(V[:,0]*sg>0),0,1))[:,None]
     b_=ss(.42,.66,f)*ss(1.02,.86,f)*trunk*(1-np.clip(br*2,0,1)); p[:,0]*=1+b_*(.13 if sex=='m' else .03)      # a broader chest
     N=vnorm(p,Bd.T); h=np.zeros(n)
     for bone,M in LIMB.items():
@@ -33,7 +33,7 @@ def muscles(Bd,Pb,sex):
     # trunk: breast muscles with a fold under them, ribs' finger muscles, belly rows, broad back, shoulder blades, two cords along the spine
     x=np.abs(V[:,0]); z=f; fr=ss(.1,-.35,N[:,1]); bk=ss(-.1,.35,N[:,1]); el=lambda x0,z0,rx,rz,hh,tilt=0.: hh*np.sqrt(np.clip(1-(((x-x0)+tilt*(z-z0)*50)/rx)**2-((z-z0)/rz)**2,0,1))
     F=np.zeros(n); 
-    if sex=='m': F=np.maximum(F,el(10.3,.750,11.,.125,4.8))
+    if sex=='m': F=np.maximum(F,el(10.3,.750,11.,.125,6.0))
     for i,zz in enumerate((.56,.43,.30)): F=np.maximum(F,el(4.3,zz,4.6,.066,1.5))
     for i,zz in enumerate((.60,.53,.46)): F=np.maximum(F,el(14.2-i*.6,zz,3.4,.042,1.8,.35))
     F=np.maximum(F,el(12.2,.28,4.2,.17,1.)); K=np.zeros(n)
@@ -43,6 +43,9 @@ def muscles(Bd,Pb,sex):
         m=np.exp(-(np.linalg.norm(V-B('lowerarm'+sd),axis=1)/12.)**4)
         for _ in range(70): p=p+(.5*m)[:,None]*(Bd.Wd@p-p)
         for b_,c_,x_,y_ in(('upperarm','lowerarm',[.55,.8,1.,1.1],[0,.10,.16,0]),('lowerarm','hand',[-.1,0,.2,.45,.7],[0,.16,.24,.18,0])): s,_,_,_,r=limb(p,B(b_+sd),B(c_+sd),1 if sd=='_l' else -1); p=p+r*(np.interp(s,x_,y_,0,0)*(1 if sex=='m' else .9)*np.clip(g('upperarm','lowerarm')*(V[:,0]*(1 if sd=='_l' else -1)>0),0,1))[:,None]
+    for sd,sg in(('_l',1),('_r',-1)):      # the fold in front of and under the arm stays calm
+        c=B('upperarm'+sd)+np.array([-.5*sg,-4.,-6.]); m=np.exp(-(((V-c)/[6.5,7.5,8.])**2).sum(1)**1.5)*(1-np.clip(br*2,0,1))
+        for _ in range(60): p=p+(.5*m)[:,None]*(Bd.Wd@p-p)
     if sex=='m':      # no collar where the neck stands on the shoulders
         n_=B('neck_01'); m=np.exp(-((V[:,2]-n_[2]-1)/6.)**4)*np.clip(g('spine','clavicle','neck'),0,1)*ss(4,8,np.abs(V[:,0]))
         for _ in range(60): p=p+(.5*m)[:,None]*(Bd.Wd@p-p)

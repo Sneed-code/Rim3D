@@ -69,25 +69,31 @@ def behind(v,cl):
 dk=list(D['body_keys']); sh_={}; B0=R['body'].astype(float); fin=Pb
 for k in R['faces']:
     d=D['body_d'][dk.index('Face_AK_'+str(k))].astype(float).copy(); d[R[f'Face_{k}_i']]+=R[f'Face_{k}_d']; sh_['Face_'+str(k)]=d
+brd=np.zeros_like(Pb); brd[R['BodySlide_Brows_i']]=R['BodySlide_Brows_d']
 look={s:(lambda p,s=s:fc.move(s,p)) for s in KF.SLIDERS}; hw=np.clip(Bd.W[:,MAIN.index('head')]+Bd.W[:,MAIN.index('neck_01')],0,1)
 for s in look: d=np.zeros_like(fin); i=R['KinHead_i']; d[i]=fc.move(s,fin[i]); sh_['Look_'+s]=d
 ls=np.r_[0,np.cumsum(D['body_ls'])]; FB=[D['body_lv'][a:b] for a,b in zip(ls[:-1],ls[1:])]
 q0=q.copy(); X,NX,tr,ti,bb=rend.refine(P,N,Bd.T,levels=2); Wx=(Bd.W[Bd.T[ti]]*bb[...,None]).sum(1); cl=cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX)
 wc=cover(Bd,sex,P,N,None); wc=wc*(P[:,2]>Bd.B['spine_02'][2]*100); nb=Bd.smooth((wc>.01).astype(float),4); tk=np.maximum(wc,np.clip(nb*3.,0,1)*(Bd.W[:,MAIN.index('head')]<.01)); q=q-np.einsum('vij,vj->vi',Am,N)*(.006*tk)[:,None]      # the skin under the top sits a few millimetres deeper in this viewing file
 # the smooth outline: every face in four, no old point moves; what is under cloth stays out
-Nq=vnorm(q,Bd.T); XS,_,trs,tis,bbs=rend.refine(q*100,Nq,Bd.T,levels=1); XS=XS/100; lin_=lambda a:(a[Bd.T[tis]]*bbs[...,None]).sum(1); assert len(trs)==4*len(Bd.T); src=np.arange(len(trs))//4; rp=lin_(Bd.p)
+Nq=vnorm(q,Bd.T); XS,_,trs,tis,bbs=rend.refine(q*100,Nq,Bd.T,levels=1); XS=XS/100; XB=XS.copy(); lin_=lambda a:(a[Bd.T[tis]]*bbs[...,None]).sum(1); assert len(trs)==4*len(Bd.T); src=np.arange(len(trs))//4; rp=lin_(Bd.p)
 def bary(p,t):
     a,b,c=(Bd.p[t[:,i]] for i in range(3)); u,v,w=b-a,c-a,p-a; uu,vv,uv_,wu,wv=(u*u).sum(1),(v*v).sum(1),(u*v).sum(1),(w*u).sum(1),(w*v).sum(1); D_=np.maximum(uu*vv-uv_**2,1e-20); y=(vv*wu-uv_*wv)/D_; z=(uu*wv-uv_*wu)/D_; return np.c_[1-y-z,y,z]
 s0=np.r_[0,np.cumsum(D['body_ls'])][:-1]; lt=np.array([(s_,s_+i,s_+i+1) for s_,n_ in zip(s0,D['body_ls']) for i in range(1,n_-1)]); assert (D['body_lv'][lt]==Bd.T).all()
 uvT=D['body_uv'].astype(float)[lt]; bc=np.stack([bary(rp[trs[:,i]],Bd.T[src]) for i in range(3)],1); print('corner fit',np.abs(bc.min()),bc.max()); uvS=np.einsum('tij,tjk->tik',bc,uvT[src]); w2=lin_(wc[:,None])[:,0]; keep=np.ones(len(trs),bool)      # the whole body, nothing left out
-body=obj('Body',XS,trs[keep],uvS[keep].reshape(-1,2),M_['body'],groups(lin_(Bd.W),MAIN),{k:lin_(np.einsum('vij,vj->vi',Am,d)) for k,d in sh_.items()})
+HH=__import__('hide').Hide(sex,G,P,N,Bd.T,D); XP=lin_(P); NP=unit(lin_(N)); E_=np.r_[trs[:,[0,1]],trs[:,[1,2]],trs[:,[2,0]]]; hs_=np.zeros(len(XS)); 
+for a_ in range(3):      # the big plates and scales stand out in the mesh itself: height as an even mean round each point
+    for s_,b_ in((.25,None),(0.,None)): J_=(trs[:,a_],trs[:,(a_+1)%3],trs[:,(a_+2)%3]); Qm=XP[J_[0]]*(1-2*s_)+(XP[J_[1]]+XP[J_[2]])*s_; bq=bbs[J_[0]]; fq=HH.field(Qm,NP[J_[0]],tis[J_[0]],bq)['h']; hs_+=np.bincount(J_[0],fq,len(XS)); 
+cnt_=np.bincount(trs.ravel(),minlength=len(XS))*2; hs_/=np.maximum(cnt_,1); hs_*=1-np.clip(lin_(Bd.W[:,[MAIN.index('head')]])[:,0]*1.0,0,1)*.0; NS=unit(vnorm(XS,trs)); XS=XS+NS*(hs_/100)[:,None]
+body=obj('Body',XS,trs[keep],uvS[keep].reshape(-1,2),M_['body'],groups(lin_(Bd.W),MAIN),{**{k:lin_(np.einsum('vij,vj->vi',Am,d)) for k,d in sh_.items()},'Size_Brows':lin_(np.einsum('vij,vj->vi',Am,brd))})
+body.data.normals_split_custom_set_from_vertices(NS.tolist())
 hk=lambda p,extra={}:{**{'Look_'+s:fc.move(s,p)@HM.T for s in look},**extra}
 e=R['eyes'].astype(float)+R['eyes_d']; el=np.r_[0,np.cumsum(D['eyes_ls'])]; col=None
 ep=eyes(G); ev=[];ef=[];ec=[];n=0
 for p in ep: ev.append((p['p']-cc)/100); ef.append(p['t']+n); ec.append(p['c']); n+=len(p['p'])
 ev=np.vstack(ev); obj('Eyes',rig(ev,'head'),np.vstack(ef),None,plain('DraconidEye',.08),allof('head',n),hk(ev),np.vstack(ec))
-te=R['teeth'].astype(float); obj('Teeth',rig(te,'head'),R['teeth_t'],None,plain('DraconidTeeth',.28),allof('head',len(te)),hk(te,{'Face_JawOpen':R['teeth_open']@HM.T}),R['teeth_c'])
-to=R['tongue'].astype(float); obj('Tongue',rig(to,'head'),R['tongue_f'],None,plain('DraconidTongue',.3),allof('head',len(to)),hk(to,{'Face_JawOpen':R['tongue_open']@HM.T}),R['tongue_c'])
+te=R['teeth'].astype(float); obj('Teeth',rig(te,'head'),R['teeth_t'],None,plain('DraconidTeeth',.28),allof('head',len(te)),hk(te,{'Face_jawOpen':R['teeth_open']@HM.T}),R['teeth_c'])
+to=R['tongue'].astype(float); obj('Tongue',rig(to,'head'),R['tongue_f'],None,plain('DraconidTongue',.3),allof('head',len(to)),hk(to,{'Face_jawOpen':R['tongue_open']@HM.T}),R['tongue_c'])
 pp,bn,pt=R['parts_p'].astype(float),R['parts_bone'],R['parts_t']; out=np.zeros_like(pp); W={}; pk={}
 for b in np.unique(bn):
     i=np.where(bn==b)[0]; m='pelvis' if b=='tail' else b; out[i]=rig(pp[i],m)
@@ -107,7 +113,7 @@ t=rig(R['tail'].astype(float),'pelvis'); obj('Tail',t,R['tail_f'],R['tail_uv'][R
 kt=cKDTree(q)
 # the wrap: hangs from the waist round everything, a closed plain ring at each height; it only widens downwards, in soft folds
 arm_=lin_(ARMS(Bd)[:,None])[:,0]; WC=lambda *k,**j:wrapcloth(XS[arm_<.3],Bd.M['thigh_l'][2][2],*k,**j)
-W0=WC(.045 if sex=='m' else .055,.30 if sex=='m' else .25); cl=[W0]
+W0=WC(.045 if sex=='m' else .055,.23 if sex=='m' else .19); cl=[W0]
 if sex=='f': cz=q0[Bd.grp('breast')>.5]; cz=cz[cz[:,1]<cz[:,1].min()+.03,2].mean(); cl.append(WC(.075,.085,nz=50,chest=cz))
 for i,(a,f,c,r) in enumerate(cl): _,j=kt.query(a,k=4); obj(f'Underwear_{i+1}',a,f,None,plain(f'Cloth_{i}',.85),groups(Bd.W[j].mean(1),MAIN),{},c)
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/Draconid_{"Woman" if sex=="f" else "Man"}.glb',export_image_format='JPEG',export_jpeg_quality=90,export_morph_normal=False,export_vertex_color='MATERIAL',export_all_vertex_colors=False) ; print('points',sum(len(o.data.vertices) for o in bpy.data.objects if o.type=='MESH'),os.path.getsize(f'{OUT}/Draconid_{"Woman" if sex=="f" else "Man"}.glb')//1e5/10,'MB')

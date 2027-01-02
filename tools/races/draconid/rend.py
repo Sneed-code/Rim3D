@@ -14,7 +14,7 @@ def render(P,T,col,rough,at,yaw,pitch,width,wh,ao=24,sun=8,L0=(-.55,-.75,.85),bg
     sh/=sun; A=np.zeros(len(x)); sky=np.zeros(len(x))
     for _ in range(ao): v=rng.normal(size=(len(x),3)); v/=np.linalg.norm(v,axis=1)[:,None]; v=n+v*.99; v/=np.linalg.norm(v,axis=1)[:,None]; f=S.run(xo,v.astype('f4'))<0; A+=f; sky+=f*(.55+.45*v[:,2])
     A/=ao; sky/=ao; nl=np.clip(n@L,0,1); hv=L+d; hv/=np.linalg.norm(hv); a2=np.clip(ro,.05,1)**4; nh=np.clip(n@hv,0,1); ggx=a2/(np.pi*(nh*nh*(a2-1)+1)**2); nv=np.clip(n@d,.02,1); fr=.04+.96*(1-nv)**5
-    rf=2*(n@d)[:,None]*n-d; rs_=(.5+.5*rf[:,2])*fr*(1-ro)*.9*A; rim=np.clip(n@(-r*L0[0]*1.2+np.array([0,0,.35])-d*.1),0,1)*.35*A; out=c*(2.3*nl*sh+.85*sky+rim)[:,None]+(.04*ggx*nl*sh*.55+rs_*.55)[:,None]*np.array([1,.98,.95]); im[ix]=out
+    rf=2*(n@d)[:,None]*n-d; rs_=(.5+.5*rf[:,2])*fr*(1-ro)*.9*A; rim=np.clip(n@(-r*L0[0]*1.2+np.array([0,0,.35])-d*.1),0,1)*.35*A; out=c*(2.3*nl*sh+.85*sky+rim)[:,None]+(.04*ggx*nl*sh*.9+rs_*.9)[:,None]*np.array([1,.98,.95]); im[ix]=out
     im=im.reshape(Hh,W,3); im=im.reshape(wh[1],ss,wh[0],ss,3).mean((1,3)); im=im*1.0; im=np.where(im<.6,im,.6+.4*(1-np.exp(-(im-.6)/.4))); return (np.clip(im,0,1)**(1/2.2)*255).astype('u1')
 def refine(P,N,T,W=None,levels=3,lim=None):
     "every triangle cut in four, points laid on the curved surface between; gives points, normals, triangles, and where each came from (triangle, share)"

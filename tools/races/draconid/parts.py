@@ -56,7 +56,7 @@ def brows(sex,G,N):
     m=np.array([tp(0,y) for y in(-8.6,-6.,-3.4,-.6,3.,7.,11.)]); out.append(ridge(sk,m,np.array([.3,.42,.5,.55,.6,.65,.6])*k,np.array([.15,.4,.6,.7,.65,.55,.4])*k,lap=1.9*k)); return out
 def crest(sex,G,N):
     "three rows of spikes over the crown, tallest at the back, with skin between them; then a row down the nape"
-    w=sex=='f'; L=G['lift']; Y=G['Y']; T=G['T'][G['near'][G['T']].all(1)]; sk=Skin(Y,N,G['near']&~G['ins']); k=.80 if w else 1.38; X=.9 if w else 1.; out=[]; rows=[]
+    w=sex=='f'; L=G['lift']; Y=G['Y']; T=G['T'][G['near'][G['T']].all(1)]; sk=Skin(Y,N,G['near']&~G['ins']); k=1.12 if w else 1.45; X=.9 if w else 1.; out=[]; rows=[]
     mid=[(0,-4.2,1.5),(0,-1.2,3.0),(0,2.6,4.8),(0,6.8,6.6),(0,11.,6.4)]; side=[(2.3*X,-3.0,.9),(3.3*X,-.2,1.9),(4.3*X,3.4,3.6),(5.1*X,7.2,5.6),(5.5*X,11.,5.0)]
     for R in(mid,side,[(-a,b,c) for a,b,c in side]):
         q=[]
