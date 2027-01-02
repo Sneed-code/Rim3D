@@ -2092,7 +2092,7 @@
       "name": "SmokeLounge",
       "fbx": "game/Saved/Mocap/SmokeLounge/SmokeLounge.fbx",
       "loop": true,
-      "comment": "Video mocap (grok_218_lounge2, 7.4 s, 0.1-7.5 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "comment": "Video mocap (grok_218_lounge2, 8.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeLounge/SmokeLounge.fbx"
     },
     {
@@ -2713,6 +2713,13 @@
           1.193
         ]
       }
+    },
+    {
+      "name": "SmokeChair",
+      "fbx": "game/Saved/Mocap/SmokeChair/SmokeChair.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_219_chair_legs_crossed, 8.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeChair/SmokeChair.fbx"
     }
   ],
   "sets": [
