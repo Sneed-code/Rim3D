@@ -1,4 +1,5 @@
 commit 8838c94422b345f03581aca13064a4709620a453
+Compared 2027-01-02 with commit beb8c8739265ae8cf47c817083a2578169302535: Of what the packs below brought since, compared on 2027-01-02: the launched rocket's blow on a corpse, ice in the spells smoke, hud's list of road kinds; more, world and atlas passed with them on the PC. None touches a line this log speaks of.
 Sim halves against this pack's own library, 12-31.
 
 --- volcano.cpp, the test's own orders and limits

@@ -1,4 +1,5 @@
 commit 6eb21cce382d5d139b75cb3bb4e07d9b1701c89a
+Compared 2027-01-02 with commit a7975219cfedad33cf64bb47f8a72a81a0d3daba: no file of these steps changed since; from below only hair-export got a commandlet before it, wet-look a clean-up before it and lair-hide-art as a step to wait for, all run on the PC with more.
 race-art also reads the skin sheets from before the lifelike ones, all in Git:
 T_RaceAshBefore.png
 T_RaceDelverBefore.png
