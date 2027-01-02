@@ -16,6 +16,7 @@
 #include "ColonySim/ArmPose.h"
 #include "ColonySim/CarryPose.h"
 #include "ColonySim/ShoulderHang.h"
+#include "ColonySim/SoftSwing.h"
 
 #include <vector>
 
@@ -66,7 +67,7 @@ namespace
 		float Squash;
 		bool bRidesBone = false;
 	};
-	// Breasts about 2 Hz and well damped (their own slider); buttocks softer and bouncier (about 1.7 Hz, a quarter of
+	// Breasts: what they do is in the sim's SoftSwing.h (BreastSpringFor; these three numbers are not used); buttocks softer and bouncier (about 1.7 Hz, a quarter of
 	// critical damping) so walking shows it; male genitals loose (they hang and swing the most); the belly a slow heavy
 	// wobble; thighs and upper arms quicker and small, so the limbs' flesh shivers on a landing or a hit, not swings.
 	// Rooms and kicks were first a third of these: measured up to 6 cm, but nothing showed on screen (2026-11-16 clips).
@@ -87,6 +88,44 @@ namespace
 		{TEXT("arm_soft_l"), 320.0f, 10.0f, 0.8f, true, 0.0f, true},
 		{TEXT("arm_soft_r"), 320.0f, 10.0f, 0.8f, true, 0.0f, true},
 	};
+}
+
+namespace
+{
+	colony::arm::V3 MhV(const FVector& V)
+	{
+		return {V.X, V.Y, V.Z};
+	}
+
+	/** A part that hangs from the chest (FBody::bHangs): the body's directions in its bone's frame, from the resting skeleton. */
+	void MhHangFromChest(const FReferenceSkeleton& Ref, const TCHAR* Bone, FMakeHumanJiggleNode::FBody& Body)
+	{
+		const int32 Own = Ref.FindBoneIndex(FName(Bone));
+		const int32 Left = Ref.FindBoneIndex(TEXT("upperarm_l"));
+		const int32 Right = Ref.FindBoneIndex(TEXT("upperarm_r"));
+		const int32 Low = Ref.FindBoneIndex(TEXT("spine_01"));
+		const int32 Neck = Ref.FindBoneIndex(TEXT("neck_01"));
+		if (Own == INDEX_NONE || Left == INDEX_NONE || Right == INDEX_NONE || Low == INDEX_NONE || Neck == INDEX_NONE)
+		{
+			return;
+		}
+		const auto At = [&Ref](int32 Index) { return FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Index).GetLocation(); };
+		const FVector Across = At(Right) - At(Left);
+		const FVector ToRight = Across.GetSafeNormal();
+		const FVector Ahead = FVector::CrossProduct(ToRight, At(Neck) - At(Low)).GetSafeNormal();
+		const FQuat Turn = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Own).GetRotation();
+		Body.bHangs = !Ahead.IsNearlyZero();
+		Body.HangShoulders = static_cast<float>(Across.Size());
+		Body.HangAhead = Turn.UnrotateVector(Ahead);
+		Body.HangUp = Turn.UnrotateVector(FVector::CrossProduct(Ahead, ToRight));
+		Body.HangSide = Turn.UnrotateVector(FString(Bone).EndsWith(TEXT("_l")) ? -ToRight : ToRight);
+	}
+
+	FVector MhHangMiddle(const FMakeHumanJiggleNode::FBody& Body, float Mass)
+	{
+		const colony::arm::V3 M = colony::soft::breastMiddle(Body.HangShoulders, Mass);
+		return Body.HangSide * M.x + Body.HangAhead * M.y + Body.HangUp * M.z;
+	}
 }
 
 void FMakeHumanJiggleNode::UpdateInternal(const FAnimationUpdateContext& Context)
@@ -125,6 +164,7 @@ void FMakeHumanJiggleNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePose
 		for (FBody& Body : Bodies)
 		{
 			Body.bStarted = false;  // starts again at rest when turned back on (or back within reach of the camera)
+			Body.Hang.started = false;
 		}
 		Kicks.Reset();
 		return;
@@ -141,6 +181,35 @@ void FMakeHumanJiggleNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePose
 		}
 		const FCompactPoseBoneIndex Index = Body.Bone.GetCompactPoseIndex(Bones);
 		FTransform Pose = Output.Pose.GetComponentSpaceTransform(Index);
+		if (Body.bHangs)
+		{
+			const FQuat Turn = Pose.GetRotation();
+			const FVector Middle = Turn.RotateVector(Body.HangMiddle);
+			const FVector Place = Component.TransformPosition(Pose.GetLocation() + Middle);
+			const FVector Ahead = Component.TransformVectorNoScale(Turn.RotateVector(Body.HangAhead)).GetSafeNormal();
+			const FVector Up = Component.TransformVectorNoScale(Turn.RotateVector(Body.HangUp)).GetSafeNormal();
+			for (const FMakeHumanKick& Kick : Kicks)
+			{
+				const float Away = static_cast<float>(FVector::Dist(Kick.At, Place));
+				if (Away < Kick.Radius)
+				{
+					const float Close = 1.0f - Away / FMath::Max(Kick.Radius, 1.0f);
+					const FVector Push = Kick.bRadial ? (Place - Kick.At).GetSafeNormal() * Kick.Speed * Close * Close : Kick.Velocity * Close;
+					Body.Hang.velocity = colony::arm::add(Body.Hang.velocity, MhV(Push));
+				}
+			}
+			const colony::soft::Spring Spring{Body.Stiffness, Body.Damping, Body.MaxOffset};
+			const colony::arm::V3 Moved = colony::soft::swing(Body.Hang, Spring, MhV(Place), MhV(Ahead), MhV(Up), DeltaTime);
+			const FVector Shown = FVector(Moved.x, Moved.y, Moved.z) * Fade;
+			Body.bStarted = true;
+			LargestOffset = FMath::Max(LargestOffset, static_cast<float>(Shown.Size()));
+			// Half of it by turning about the breastbone, half by shifting: the far end moves most, the root hardly.
+			const FVector Half = Component.InverseTransformVector(Shown) * 0.5;
+			Pose.SetRotation((FQuat::FindBetweenVectors(Middle, Middle + Half) * Turn).GetNormalized());
+			Pose.SetLocation(Pose.GetLocation() + Half);
+			Out.Add(FBoneTransform(Index, Pose));
+			continue;
+		}
 		const FVector Goal = Component.TransformPosition(Pose.GetLocation());
 		if (!Body.bStarted || FVector::DistSquared(Goal, Body.Position) > 50.0 * 50.0)
 		{
@@ -1403,11 +1472,6 @@ void FMakeHumanSeverNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseC
 
 namespace
 {
-	colony::arm::V3 MhV(const FVector& V)
-	{
-		return colony::arm::V3{V.X, V.Y, V.Z};
-	}
-
 	FVector MhF(const colony::arm::V3& V)
 	{
 		return FVector(V.x, V.y, V.z);
@@ -2051,10 +2115,12 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		const FVector Ahead = Forward.GetSafeNormal();
 		if (BreastL.IsValidToEvaluate(Container) && BreastR.IsValidToEvaluate(Container) && !Ahead.IsNearlyZero())
 		{
-			// As the gun torso's breast balls (below): sized by the shoulder width and the breasts' size, a little ahead.
-			Bones.breastRadius = 0.2 * Width * FMath::Pow(FMath::Clamp(static_cast<double>(BreastMass), 0.2, 3.0), 1.0 / 3.0);
-			Bones.breastL = add(At(BreastL), MhV(Ahead * (0.5 * Bones.breastRadius)));
-			Bones.breastR = add(At(BreastR), MhV(Ahead * (0.5 * Bones.breastRadius)));
+			// As the gun torso's breast balls (below): sized by the shoulder width and the breasts' size.
+			const colony::soft::Ball BallL = colony::soft::breastBall(Bones.shoulderL, Bones.shoulderR, MhV(Ahead), BreastMass, false);
+			const colony::soft::Ball BallR = colony::soft::breastBall(Bones.shoulderL, Bones.shoulderR, MhV(Ahead), BreastMass, true);
+			Bones.breastRadius = BallL.radius;
+			Bones.breastL = add(At(BreastL), BallL.middle);
+			Bones.breastR = add(At(BreastR), BallR.middle);
 		}
 		Capsule Tubes[kBodyMaxCapsules];
 		const int32 Count = bodyCapsules(Bones, Tubes, kBodyMaxCapsules);
@@ -2160,16 +2226,17 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			}
 		}
 		// And the breasts (sneed 2026-12-02: "the AK makes the arm go through the body"): the capsule is the ribcage only,
-		// so the forearm of a gun carried before the chest sank into a large bust. A ball on each breast bone, a little
-		// ahead of it, sized by the shoulder width and the breasts' size (volume, so the radius grows as its cube root).
-		const double BreastBall = 0.2 * FVector::Dist(ShoulderL, ShoulderR) * FMath::Pow(FMath::Clamp(static_cast<double>(BreastMass), 0.2, 3.0), 1.0 / 3.0);
+		// so the forearm of a gun carried before the chest sank into a large bust. A ball on each breast bone, sized by the
+		// shoulder width and the breasts' size (volume, so the radius grows as its cube root).
 		const FVector Ahead = Forward.GetSafeNormal();
 		for (const FBoneReference* Breast : {&BreastL, &BreastR})
 		{
-			if (!bGunFitted && BreastBall > 1.0 && !Ahead.IsNearlyZero() && Breast->IsValidToEvaluate(Container))
+			if (!bGunFitted && FVector::Dist(ShoulderL, ShoulderR) > 5.0 && !Ahead.IsNearlyZero() && Breast->IsValidToEvaluate(Container))
 			{
-				const FVector At = Output.Pose.GetComponentSpaceTransform(Breast->GetCompactPoseIndex(Container)).GetLocation() + Ahead * (0.5 * BreastBall);
-				const Capsule Ball{MhV(At), MhV(At), BreastBall};
+				const FVector At = Output.Pose.GetComponentSpaceTransform(Breast->GetCompactPoseIndex(Container)).GetLocation();
+				const colony::soft::Ball Size = colony::soft::breastBall(MhV(ShoulderL), MhV(ShoulderR), MhV(Ahead), BreastMass, Breast == &BreastR);
+				const V3 Middle = add(MhV(At), Size.middle);
+				const Capsule Ball{Middle, Middle, Size.radius};
 				if (WeaponGroups.Num() > 0)
 				{
 					WeaponGroups.Add(ObstacleGroup{Ball, WeaponShape.Num(), 1});
@@ -3297,6 +3364,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 				const UMakeHumanAnimInstance* Mh = Cast<UMakeHumanAnimInstance>(Instance);
 				if (Mh && FString(Part.Bone).StartsWith(TEXT("breast")))
 				{
+					MhHangFromChest(Ref, Part.Bone, Body);
+					Body.HangMiddle = MhHangMiddle(Body, Mh->GetBreastMass());
 					UMakeHumanAnimInstance::BreastSpringFor(Mh->GetBreastLooseness(), Mh->GetBreastMass(), Body.Stiffness, Body.Damping, Body.MaxOffset);
 					Body.BaseStiffness = Body.Stiffness;
 					Body.BaseMaxOffset = Body.MaxOffset;
@@ -3965,9 +4034,7 @@ void UMakeHumanAnimInstance::SetBreastJiggle(float Amount)
 
 void UMakeHumanAnimInstance::SetBreastSize(float Size, float Weight)
 {
-	// Volume roughly doubles from the default to MakeHuman's largest cup and halves to its smallest; weight adds fat.
-	const float S = FMath::Clamp(Size, -1.0f, 1.0f) + 0.3f * FMath::Clamp(Weight, -1.0f, 1.0f);
-	BreastMass = FMath::Clamp(FMath::Pow(2.0f, 1.2f * S), 0.35f, 2.6f);
+	BreastMass = static_cast<float>(colony::soft::breastMass(Size, Weight));
 	ApplyBreastSpring();
 }
 
@@ -3985,15 +4052,10 @@ FVector2f UMakeHumanAnimInstance::GetBreastSpring() const
 
 void UMakeHumanAnimInstance::BreastSpringFor(float Looseness, float Mass, float& OutStiffness, float& OutDamping, float& OutRoom)
 {
-	// Looseness: about 2 Hz and well damped at 0; about 1.3 Hz, a third of critical damping, and more room at 1.
-	// Mass: the same tissue's spring with more weight on it, so the frequency falls as 1/sqrt(mass) (stiffness / mass), the
-	// sway it can reach grows with the breast's size (room times mass^0.6) and heavier breasts settle a little slower
-	// (damping per mass falls as 1/sqrt(mass), the same share of critical damping). Small breasts: quick, tight, small.
-	const float A = FMath::Clamp(Looseness, 0.0f, 1.0f);
-	const float M = FMath::Clamp(Mass, 0.2f, 3.0f);
-	OutStiffness = FMath::Lerp(150.0f, 65.0f, A) / M;
-	OutDamping = FMath::Lerp(5.5f, 3.2f, A) / FMath::Sqrt(M);
-	OutRoom = FMath::Min(FMath::Lerp(4.0f, 7.5f, A) * FMath::Pow(M, 0.6f), 11.0f);
+	const colony::soft::Spring Spring = colony::soft::breastSpring(Looseness, Mass);
+	OutStiffness = static_cast<float>(Spring.stiffness);
+	OutDamping = static_cast<float>(Spring.damping);
+	OutRoom = static_cast<float>(Spring.room);
 }
 
 void UMakeHumanAnimInstance::ApplyBreastSpring()
@@ -4002,6 +4064,7 @@ void UMakeHumanAnimInstance::ApplyBreastSpring()
 	{
 		if (Body.Bone.BoneName.ToString().StartsWith(TEXT("breast")))
 		{
+			Body.HangMiddle = MhHangMiddle(Body, BreastMass);
 			BreastSpringFor(BreastLooseness, BreastMass, Body.Stiffness, Body.Damping, Body.MaxOffset);
 			Body.BaseStiffness = Body.Stiffness;
 			Body.BaseMaxOffset = Body.MaxOffset;

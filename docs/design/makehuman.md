@@ -275,9 +275,8 @@ slide". One system for the game, the colony creator and the Debug creator (`Smok
 
 "Larger breasts need to jiggle more proportionate to size": `UMakeHumanAnimInstance::SetBreastSize` takes the breast
 slider and the body's weight as the breasts' mass (about 0.35 to 2.6 times the default's, doubling per +0.83 on the
-slider). The same tissue with more mass on it: the spring's stiffness divides by the mass (lower, slower bounce), the
-damping by its square root (the same share of critical damping, so heavy breasts settle a little slower) and the farthest
-it sways grows with mass^0.6 (up to 11 cm). Small breasts move quick and tight, men's barely. On top of the creator's
+slider). The same tissue with more mass on it: slower, later to settle and further. Since 2027-01-02 the movement is
+`ColonySim/SoftSwing.h` (soft-body.md "Breasts"). On top of the creator's
 Breast jiggle (looseness) slider.
 
 ## Skin realism (sneed 2026-11-26)
