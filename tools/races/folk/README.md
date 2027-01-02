@@ -9,6 +9,7 @@ Two peoples of four women and four men each, made by rule on the shared human bo
 | `beard.py`, `hair.json` | beards, plaits, bushy brows, fine hairs at the hairline; the combed-back styles that leave long ears free |
 | `show.py`, `dress.py` | pictures without Unreal, always clothed: the shared skin and eyes, the game's garments in scanned cloth |
 | `brows.cpp` | the game's own brow drawing as a small program for the pictures |
+| `skinlines.py` | fold lines, freckles, red cheeks, scars, rougher skin over the shared skin sheets, per person (`life`) |
 | `strandcheck.py` | how deep beards, plaits and hairline hairs go into skin or cloth |
 | `clay.py` | bare heads in clay, seconds |
 | `export.py` | `assets/folk/`: shape files, `people.json`, beards as strands |

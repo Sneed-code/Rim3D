@@ -47,22 +47,36 @@ def stiff(c0, t, c, big=.03):
 class Dressed:
     def __init__(o, F, race, sex, i, work):
         o.F, o.race, o.sex, o.i = F, race, sex, i; R = people.RACES[race]; o.who = R[sex][i]; o.look = people.LOOKS[o.who["name"]]; z = o.z = np.load(os.path.join(work, {"f": "CreatorFemale.npz", "m": "CreatorMale.npz"}[sex])); m = json.loads(bytes(z["meta"]).decode()); o.bones = m["bones"]
-        b0 = F.base[sex]; o.lo = b0[:S, 2].min(); up = np.array([0, 0, -o.lo]); o.b0 = b0 + up; o.w = {**R["builds"][sex], **o.who.get("builds", {})}; o.p = F.person(race, sex, i) + up; o.p[:, 2] -= 0
+        b0 = F.base[sex]; o.lo = b0[:S, 2].min(); up = np.array([0, 0, -o.lo]); o.b0 = b0 + up; o.w = {**R["builds"][sex], **o.who.get("builds", {})}; o.p = F.person(race, sex, i) + F.uneven(o.who["seed"], o.who.get("uneven", 1.0)) + up; o.p[:, 2] -= 0
         q = np.array([f for f in F.h.faces if max(f) < S]); o.quads = q; o.tri = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]; o.tri = o.tri[(o.tri[:, 0] != o.tri[:, 1]) & (o.tri[:, 1] != o.tri[:, 2]) & (o.tri[:, 0] != o.tri[:, 2])]
         o.skinw = z["body/bones"], z["body/weights"]; o.at = cKDTree(z["body/base"]).query(o.b0[:S])[1]; o.pose = z["pose/stand"]; o.arm = np.array([x.startswith(("upperarm", "lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb", "arm_soft")) for x in o.bones]); o.hip = .5 * (b0[F.h.joint_verts["thigh_l"]].mean(0)[2] + b0[F.h.joint_verts["thigh_r"]].mean(0)[2]) - o.lo; o.k = 1 + R["legLength"]; o.leg = np.array([x.startswith(("thigh", "calf", "foot", "ball")) for x in o.bones]); o.hipx = abs(b0[F.h.joint_verts["thigh_l"]].mean(0)[0]); o.close = 4.0 if race == "elf" else {"m": 1.6, "f": 2.4}[sex]
     def arms(o, q, b, w):
         "the race's arm length, as the game's own arm setting does it: drawn in along the straight of the arm, the hand whole"
-        k = 1 + people.RACES[o.race].get("armLength", 0)
-        if k == 1: return q
+        k = 1 + people.RACES[o.race].get("armLength", 0); hang = np.radians(getattr(o, "hang", 0))
         q = q.copy(); aw = (w * o.arm[b]).sum(1) / w.sum(1)
         for s, c in ((1, "l"), (-1, "r")):
-            at = lambda n: (o.pose[o.bones.index(n)] @ np.r_[o.p[o.F.h.joint_verts[n]].mean(0), 1])[:3]; a, h = at("upperarm_" + c), at("hand_" + c); ax = (h - a) / np.linalg.norm(h - a); t = np.clip((q - a) @ ax, 0, np.linalg.norm(h - a)); q -= ((q[:, 0] * s > 0) * aw * t * (1 - k))[:, None] * ax
+            at = lambda n: (o.pose[o.bones.index(n)] @ np.r_[o.p[o.F.h.joint_verts[n]].mean(0), 1])[:3]; a, h = at("upperarm_" + c), at("hand_" + c); ax = (h - a) / np.linalg.norm(h - a); t = np.clip((q - a) @ ax, 0, np.linalg.norm(h - a)); side = (q[:, 0] * s > 0) * aw; q -= (side * t * (1 - k))[:, None] * ax; v = q - a; an = -hang * s * side; q = np.stack([a[0] + v[:, 0] * np.cos(an) - v[:, 2] * np.sin(an), q[:, 1], a[2] + v[:, 0] * np.sin(an) + v[:, 2] * np.cos(an)], 1)
+            if getattr(o, "turn", 0):        # the forearm turned out about the elbow, so a broad body's hands hang beside the thighs and not across them
+                e = at("lowerarm_" + c); e = a + (e - a) * k; v = e - a; h0 = -hang * s; e = a + [v[0] * np.cos(h0) - v[2] * np.sin(h0), v[1], v[0] * np.sin(h0) + v[2] * np.cos(h0)]
+                an = np.radians(o.turn) * s * (q[:, 0] * s > 0) * (w * o.fore[b]).sum(1) / w.sum(1); v = q - e; q = np.stack([e[0] + v[:, 0] * np.cos(an) - v[:, 1] * np.sin(an), e[1] + v[:, 0] * np.sin(an) + v[:, 1] * np.cos(an), q[:, 2]], 1)
         return q
     def stand(o, p, b, w):
         "the game's own standing pose, and the race's leg length as its skeleton will have it"
         M = o.pose[b]; h = np.c_[p, np.ones(len(p))]; q = np.einsum("nkij,nj,nk->ni", M, h, w / w.sum(1, keepdims=True))[:, :3]; q = o.arms(q, b, w); lg = (w * o.leg[b]).sum(1); side = np.sign(p[:, 0]); an = np.radians(o.close) * lg * side; r = q - [0, 0, o.hip]; q = np.stack([side * o.hipx + (q[:, 0] - side * o.hipx) * np.cos(an) + r[:, 2] * np.sin(an), q[:, 1], o.hip + r[:, 2] * np.cos(an) - (q[:, 0] - side * o.hipx) * np.sin(an)], 1); a = (w * o.arm[b]).sum(1); z = q[:, 2]; foot, top = .10, o.hip * .97; less = (1 - o.k) * (top - foot); leg = np.where(z < foot, z, np.where(z < top, foot + (z - foot) * o.k, z - less)); q[:, 2] = a * (z - less) + (1 - a) * leg; return q
+    def let_down(o, b, w, clear=.010):
+        "the arms let down to the sides as far as the race's `hang` (degrees), but never nearer to trunk and legs than cloth needs"
+        o.hang = people.RACES[o.race].get("hang", {}).get(o.sex, 0)
+        if not o.hang: return
+        P = o.F.parts(); arm, rest = np.nonzero(P["fore"][:S] + P["hand"][:S] > .9)[0], np.nonzero(P["trunk"][:S] + P["thigh"][:S] > .97)[0]
+        o.fore = np.array([x.startswith(("lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb")) for x in o.bones]); o.turn = 0
+        while o.hang > -14:
+            q = o.stand(o.p[:S], b, w); n = normals(q, o.tri); d, j = cKDTree(q[rest]).query(q[arm]); near = d < .09; out = ((q[arm] - q[rest][j]) * n[rest][j]).sum(1)
+            o.room = float(out[near].min()) if near.any() else .09
+            if o.room >= clear: return
+            if o.turn < 14: o.turn += 2
+            else: o.hang -= 1
     def body(o):
-        b, w = o.skinw[0][o.at], o.skinw[1][o.at]; o.sw = b, w; q = o.p.copy(); q[:S] = o.stand(o.p[:S], b, w); head = o.p[:, 2] > o.p[o.F.h.joint_verts["neck_01"]].mean(0)[2]; d = (1 - o.k) * (o.hip * .97 - .10); rest = np.arange(len(q)) >= S; q[rest] = o.p[rest] - [0, 0, d]; o.q = q; o.n = normals(q[:S], o.tri); return q
+        b, w = o.skinw[0][o.at], o.skinw[1][o.at]; o.sw = b, w; o.let_down(b, w); q = o.p.copy(); q[:S] = o.stand(o.p[:S], b, w); head = o.p[:, 2] > o.p[o.F.h.joint_verts["neck_01"]].mean(0)[2]; d = (1 - o.k) * (o.hip * .97 - .10); rest = np.arange(len(q)) >= S; q[rest] = o.p[rest] - [0, 0, d]; o.q = q; o.n = normals(q[:S], o.tri); return q
     def wear(o, name):
         "a garment of the game's on this body: its own build shapes, the race's shape from the skin under it, then clear of the skin by rule"
         z = o.z; c0 = z[f"g/{name}/base"].astype(float); t = patched(c0, z[f"g/{name}/tris"]); c = c0.copy(); rest = o.p[:S] - o.b0[:S]
@@ -167,7 +181,8 @@ def make(data, work, race, sex, i, eye=True):
     A = rings(D.tri, S); inner = cover.astype(float)
     for _ in range(3): inner = np.where(A @ inner > .999, inner, 0)
     hem = np.concatenate(hides); hid = (inner > .5) & (cKDTree(hem).query(q[:S])[0] > .085); f = [a for a in h.faces if max(a) < S]; fu = [h.uv[b] for a, b in zip(h.faces, h.uv_faces) if max(a) < S]; show = [not hid[a].all() for a in f]; bf = np.array([a for a, s in zip(f, show) if s]); bu = np.array([b for b, s in zip(fu, show) if s]).reshape(-1, 2)
-    p = q; nearE = np.minimum(*(np.linalg.norm(p[bf.ravel()] - ME.ball(p, s)[0], axis=1) for s in (1, -1))); hole = np.hypot((bu[:, 0] - .8715) / .0040, (np.abs(1 - bu[:, 1] - .5166) - .0165) / .0050); thick = np.interp(nearE, [.019, .030], [.12, 1.]) * np.interp(hole, [1., 2.6], [.15, 1.]); ear = F.earskin(); thick = thick * (1 - .6 * ear[bf.ravel()]); out.update(body_p=p[:S], body_f=bf, body_uv=bu, body_thick=thick, body_hole=np.interp(hole, [.7, 1.5], [.35, 1.]))
+    p = q; nearE = np.minimum(*(np.linalg.norm(p[bf.ravel()] - ME.ball(p, s)[0], axis=1) for s in (1, -1))); hole = np.hypot((bu[:, 0] - .8715) / .0040, (np.abs(1 - bu[:, 1] - .5166) - .0165) / .0050); thick = np.interp(nearE, [.019, .030], [.12, 1.]) * np.interp(hole, [1., 2.6], [.15, 1.]); ear = F.earskin(); far = np.clip(cKDTree(p[:S][ear[:S] > .9]).query(p[:S])[0] / .032, 0, 1); ear = 1 - far * far * (3 - 2 * far); thick = thick * (1 - .6 * ear[bf.ravel()]);        # a slow change: a quick one shows as a seam before the ear
+    out.update(body_p=p[:S], body_f=bf, body_uv=bu, body_thick=thick, body_hole=np.interp(hole, [.7, 1.5], [.35, 1.]))
     # eyes: the shell drawn from its own table (eye_turn.py), laid on this face's own ball
     mid = {s: ME.ball(p, s)[0] for s in (1, -1)}; rad = ME.ball(p, 1)[1]; out["mid"] = (mid[1] + mid[-1]) / 2; R_ = np.r_[0, np.linspace(.0015, .0562, 26)]; an = np.linspace(0, 2 * np.pi, 48, endpoint=False)
     for s in (1, -1):
@@ -201,9 +216,9 @@ def make(data, work, race, sex, i, eye=True):
             up = np.clip((z[:, 2] - ez) / (et - ez), 0, 1.8); far = .010 + .024 * np.maximum(up - .35, 0) ** 1.3; d = ey - .001 - z[:, 1]; return np.clip(1 - d / far, 0, 1) ** .7 * (d > -.045) * (abs(z[:, 0]) > .045) * np.clip((z[:, 2] - ez) / .012, 0, 1) * (z[:, 2] < et + .045) * .9
         def edge(i, w): r = sheet(sh, i, w, (.60, .5166, .40, .40)); z = np.einsum("ik,ikj->ij", w, q[qt[i]]); side = np.clip((abs(z[:, 0]) - .050) / .012, 0, 1); a = np.clip(np.maximum(4 * r * (1 - r), r * side), 0, 1) * (z[:, 2] > brow - .012 * side) * (z[:, 1] < mid[1][1] + .115); return np.maximum(a, temple(z))
         H, r = BD.baby(q[:S], qt, D.n, edge, OUT, D.who["seed"], 9000); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.1
-    if bs[0] == "Bushy":
+    if bs[0] == "Bushy" or race == "dwarf":
         import beard as BD
-        bare = ~cover & (arm < .3); OUT = BD.Out(q[:S][bare], D.n[bare]); fb = out["brow_f"]; ub = np.asarray(out["brow_uv"]).reshape(len(fb), -1, 2); H, r = BD.brows(out["brow_p"], fb, np.concatenate([ub[:, [0, 1, 2]], ub[:, [0, 2, 3]]], 1).reshape(-1, 3, 2) if ub.shape[1] == 4 else ub, b[..., 1] / 255., OUT, D.who["seed"]); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = .8
+        bare = ~cover & (arm < .3); OUT = BD.Out(q[:S][bare], D.n[bare]); fb = out["brow_f"]; ub = np.asarray(out["brow_uv"]).reshape(len(fb), -1, 2); H, r = BD.brows(out["brow_p"], fb, np.concatenate([ub[:, [0, 1, 2]], ub[:, [0, 2, 3]]], 1).reshape(-1, 3, 2) if ub.shape[1] == 4 else ub, b[..., 1] / 255., OUT, D.who["seed"], **({} if bs[0] == "Bushy" else dict(long=.0065, count=700))); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = .8
     # hair: the game's style grown on this head by the game's own scripts; where cloth lies over the skin the hair rests on the cloth
     st = L["style"]; grow = os.path.join(home, "hair_" + st); d, j = cKDTree(allp).query(q[:S]); off = np.where(cover & (arm < .9), np.clip(((allp[j] - q[:S]) * D.n).sum(1), 0, .05) + .004, 0); g = q[:S] + D.n * off[:, None]; hd, nk = (q[h.joint_verts[b]].mean(0) for b in ("head", "neck_01")); key = json.dumps([np.round(g[::50], 4).tolist(), st, json.load(open(os.path.join(HERE, "hair.json")))["styles"].get(st)])
     if not os.path.exists(os.path.join(grow, "key")) or open(os.path.join(grow, "key")).read() != key:
@@ -217,15 +232,16 @@ def make(data, work, race, sex, i, eye=True):
         open(os.path.join(grow, "key"), "w").write(key)
     full = f"{grow}/out/{st}.abc" if os.path.exists(f"{grow}/out/{st}.abc") else f"{grow}/grown/{st}.abc"; out["head"] = hd
     # skin sheets: the shared human skin under this person's own tone
-    skin = {**SP.LOOK[sex], "skin": L["skin"], "lip": L["lip"], "live": 1., "age": .25 + .9 * D.who.get("age", people.RACES[race]["age"][sex]), "flush": .75 if race == "dwarf" else .4, "hair": tuple(np.clip(np.array(L["hair"]) ** (1 / 2.2), 0, 1) * .8)}; skin["stubble"] = .75 if L["beard"] else 0; key = json.dumps([skin, 4], default=float); parts = {**{k: v[0] for k, v in SP.PARTS.items()}, "whole": (0., 0., 1., 1.)}
+    skin = {**SP.LOOK[sex], "skin": L["skin"], "lip": L["lip"], "live": 1., "age": .25 + .9 * D.who.get("age", people.RACES[race]["age"][sex]), "flush": .75 if race == "dwarf" else .4, "hair": tuple(np.clip(np.array(L["hair"]) ** (1 / 2.2), 0, 1) * .8)}; skin["stubble"] = .75 if L["beard"] else 0; life = L.get("life"); key = json.dumps([skin, 4, life, open(os.path.join(HERE, "skinlines.py")).read() if life else 0], default=float); parts = {**{k: v[0] for k, v in SP.PARTS.items()}, "whole": (0., 0., 1., 1.)}
     if not os.path.exists(home + "/skinkey") or open(home + "/skinkey").read() != key:
         SP.PARTS["whole"] = ((0., 0., 1., 1.), 3072, 3072)
         for part in SP.PARTS: SP.go(home, sex, skin, part=part)
         for part in ("skin", "whole"):        # the roots of the hair on the scalp, as the game paints them (scalp_sheet.py)
             (u0, v0, uw, vh), W_, H_ = SP.PARTS[part]; f_ = f"{home}/{part}_{sex}_colour.png"; im = cv2.imread(f_, -1).astype("f4") / 65535; H_, W_ = im.shape[:2]; U_, V_ = np.meshgrid(u0 + (np.arange(W_) + .5) / W_ * uw, v0 + (np.arange(H_) + .5) / H_ * vh); U_, V_ = U_.astype("f4"), np.where(V_ < .5166, 1.0332 - V_, V_).astype("f4"); sc_ = SP.rgba(SP.RULES + "scalp.png"); ok_ = (U_ > .602) & (V_ < .915) & (U_ < .998); a = np.clip(.60 * SP.crop(sc_[..., 0], (.60, .5166, .40, .40), U=U_, V=V_) + .5 * SP.crop(sc_[..., 1], (.60, .5166, .40, .40), U=U_, V=V_), 0, .88) * ok_; hc = np.clip(np.array(L["hair"]) * .55, 0, 1) ** (1 / 2.2); im = im + (hc[::-1] - im[..., :3]) * a[..., None]; cv2.imwrite(f_, (np.clip(im, 0, 1) * 65535).astype("u2"))
+        if life: import skinlines; skinlines.draw(home, sex, life, D.who["seed"])
         open(home + "/skinkey", "w").write(key)
     np.savez(home + "/scene.npz", **out); tone = [float(x) for x in L["hair"]]; fs = subprocess.run(["true"])
-    job = dict(scene=home + "/scene.npz", sex=sex, work=home, wear=os.path.join(HERE, "dress.py"), cloth=cloth, sheets=SHEETS, strands=strands, strand_tone=stone, parts=parts, micro=1.0, shine=1.2, lash=FP.LASH[sex], hair=[min(x * 1.0 + .003, .40) for x in tone], tone=tone, beard_tone=[x * .92 for x in tone], skip=["none"], height=people.RACES[race]["height"][sex], style=full, under=f"{grow}/grown/{st}Under.abc", iris=L["iris"], seed=D.who["seed"]); json.dump(job, open(home + "/job.json", "w")); print(tag, D.who["name"], "made", flush=True)
+    job = dict(scene=home + "/scene.npz", sex=sex, work=home, wear=os.path.join(HERE, "dress.py"), cloth=cloth, sheets=SHEETS, strands=strands, strand_tone=stone, parts=parts, micro=1.0 + .7 * (life or {}).get("rough", 0), shine=1.2 - .25 * (life or {}).get("rough", 0), lash=FP.LASH[sex], hair=[min(x * 1.0 + .003, .40) for x in tone], tone=tone, beard_tone=[x * .92 for x in tone], skip=["none"], height=people.RACES[race]["height"][sex], style=full, under=f"{grow}/grown/{st}Under.abc", iris=L["iris"], seed=D.who["seed"]); json.dump(job, open(home + "/job.json", "w")); print(tag, D.who["name"], "made", flush=True)
 
 
 def eyes(job, cam, pixel, tag=""):

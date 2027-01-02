@@ -118,14 +118,14 @@ class Folk:
         trunk = lambda q: np.stack([q[:, 0] * (W(lim(q[:, 2])) - 1), (q[:, 1] - yc) * (D(lim(q[:, 2])) - 1), 0 * q[:, 2]], 1); P = o.parts(); out = P["trunk"][:, None] * trunk(p)
         # the neck: thickest where it runs into the shoulders; the shoulders stand high beside it (lift) and the big muscle from neck to shoulder is filled up (traps)
         nk = (J["neck_01"] + J["head"]) / 2; soft = lambda t: (lambda t: t * t * (3 - 2 * t))(np.clip(t, 0, 1)); k = np.interp(p[:, 2], [J["neck_01"][2], J["head"][2]], np.broadcast_to(r["neck"], 2)) - 1; out += (P["neck"] * k)[:, None] * (p - nk) * [1, 1, 0]
-        limb = P["arm"] + P["fore"] + P["hand"]; out[:, 2] += r.get("lift", 0) * np.maximum(limb, P["trunk"] * soft((p[:, 2] - zs[2]) / (sh - zs[2])) * soft(abs(p[:, 0]) / .09))
-        bump = np.exp(-((abs(p[:, 0]) - .085) / .050) ** 2 - ((p[:, 2] - sh - .045) / .055) ** 2 - ((p[:, 1] - J["neck_01"][1] - .025) / .060) ** 2); out += (r.get("traps", 0) * bump * (P["trunk"] + P["neck"] + P["arm"]))[:, None] * np.array([.0, .25, 1.])
+        limb = P["arm"] + P["fore"] + P["hand"]; ax_ = abs(p[:, 0]); ease = soft((p[:, 2] - zs[2]) / (sh - zs[2])); out[:, 2] += r.get("lift", 0) * P["trunk"] * ease * soft(ax_ / .05) * (1 - soft((ax_ - .08) / .09)) - r.get("drop", 0) * np.maximum(limb, P["trunk"] * ease * soft((ax_ - .11) / .08))        # from the neck down to the shoulder cap in one slope
+        bump = np.exp(-((abs(p[:, 0]) - .085) / .062) ** 2 - ((p[:, 2] - sh - .045) / .060) ** 2 - ((p[:, 1] - J["neck_01"][1] - .025) / .060) ** 2); out += (r.get("traps", 0) * bump * (P["trunk"] + P["neck"] + P["arm"]))[:, None] * np.array([.0, .25, 1.])
         for s, c in ((1, "l"), (-1, "r")):
             half = np.clip(.5 + p[:, 0] * s / .09, 0, 1); half = half * half * (3 - 2 * half)        # no seam down the middle
             for root, chain in (("upperarm_", (("arm", "upperarm_", "lowerarm_"), ("fore", "lowerarm_", "hand_"), ("hand", "hand_", "middle_01_"))), ("thigh_", (("thigh", "thigh_", "calf_"), ("shin", "calf_", "foot_"), ("foot", "foot_", "ball_")))):
                 shift = trunk(J[root + c][None])[0]
                 for part, a, b in chain:
-                    a, b = J[a + c], J[b + c]; ax = (b - a) / np.linalg.norm(b - a); off = p - a; t = off @ ax / np.linalg.norm(b - a); off = off - np.outer(off @ ax, ax); k = (np.interp(t, [0, .5, 1], r[part]) - 1)[:, None] if np.ndim(r[part]) else r[part] - 1
+                    a, b = J[a + c], J[b + c]; ax = (b - a) / np.linalg.norm(b - a); off = p - a; t = off @ ax / np.linalg.norm(b - a); off = off - np.outer(off @ ax, ax); k = (Curve(np.linspace(0, 1, len(r[part])), r[part])(np.clip(t, 0, 1)) - 1)[:, None] if np.ndim(r[part]) else r[part] - 1
                     if part == "hand": m = (p - a) * k
                     elif part == "foot": m = (p - a) * [k, k * .6, 0]
                     else:
@@ -136,6 +136,12 @@ class Folk:
             v = [i for i in v if i >= S]
             if v: out[v] = out[v].mean(0)
         return out
+
+    def uneven(o, seed, much=1.0):
+        "no face is the same left and right: the game's own ways (mh_uneven.py), rolled from the person's number; the game puts them on itself, so they are never in the files"
+        import mh_uneven
+        if not hasattr(o, "_u"): o._u = {w: target(os.path.join(REPO, "assets", "mh_uneven", w.lower() + ".target.gz"), o.n) for w in mh_uneven.WAYS}
+        return sum(o._u[w] * v for w, v in mh_uneven.roll(seed, much).items())
 
     def person(o, race, sex, i, build=True):
         "everything worn, MakeHuman's stance; the builds (fat, muscle, frame) as the game's body sliders would"
