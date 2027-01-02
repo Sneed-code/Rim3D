@@ -3437,6 +3437,20 @@
       "loop": false,
       "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood. Cut by tools/mocap/game_prep.py from PairPorters 0.0-3.4 s, PairPorters 3.4-0.0 s backwards.",
       "source": "project files Mocap/clean/PairPortersA/PairPortersA.fbx"
+    },
+    {
+      "name": "PlayFluteStand",
+      "fbx": "game/Saved/Mocap/PlayFluteStand/PlayFluteStand.fbx",
+      "loop": true,
+      "comment": "Plays a flute to the right, the feet under the hips. Cut by tools/mocap/game_prep.py from PlayFlute 0.0-end s.",
+      "source": "project files Mocap/clean/PlayFluteStand/PlayFluteStand.fbx"
+    },
+    {
+      "name": "JuggleStand",
+      "fbx": "game/Saved/Mocap/JuggleStand/JuggleStand.fbx",
+      "loop": true,
+      "comment": "Juggles three balls, the feet under the hips. Cut by tools/mocap/game_prep.py from Juggle 0.0-end s.",
+      "source": "project files Mocap/clean/JuggleStand/JuggleStand.fbx"
     }
   ],
   "sets": [

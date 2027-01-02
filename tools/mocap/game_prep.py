@@ -21,7 +21,7 @@ FPS = 30
 # closer: (metres forward, in from, to, out from, to seconds): the tracking kept the two of a hug apart, so each steps in more.
 # head: turned so the head points to +Y at the "start" or the "end"; turn: degrees more. origin: where the hips are at (0, 0).
 # along: metres towards +Y (the head of a bed: the toes stay clear of its foot board). close: a loop made of parts, its end
-# blended into its beginning.
+# blended into its beginning. narrow: degrees each leg comes in, where somebody was filmed standing too wide (the feet stay flat).
 CLIPS = {
     "BedLieDown": {"parts": [("LieDownInBed", 0.0, 6.2, False)], "head": "end", "origin": "end", "scoot": (-0.25, 1.1, 2.1),
                    "comment": "Into bed: stands at the bed's side (on its right), sits, swings its legs up, lies down."},
@@ -55,6 +55,10 @@ CLIPS = {
                     "comment": "One sideways stroke with the right hand, over and over."},
     "SmokeEasy": {"parts": [("SmokeDraw", 0.5, 4.2, False), ("SmokeDraw", 4.2, 3.5, True, 5)], "origin": "start", "loop": True, "close": True,
                     "comment": "A draw on a smoke, standing; then the arm held out at ease for a while."},
+    "PlayFluteStand": {"parts": [("PlayFlute", 0.0, None, False)], "origin": "start", "loop": True, "narrow": 6.5,
+                       "comment": "Plays a flute to the right, the feet under the hips."},
+    "JuggleStand": {"parts": [("Juggle", 0.0, None, False)], "origin": "start", "loop": True, "narrow": 4.0,
+                    "comment": "Juggles three balls, the feet under the hips."},
     "PickUpLoad": {"parts": [("PickUpBasket", 0.4, 1.3, False, 1.6)], "origin": "end",
                    "comment": "Bends to a basket or box on the ground and comes up with it in both hands."},
     "PutDownLoad": {"parts": [("PickUpBasket", 1.3, 0.4, True, 1.6)], "origin": "start",
@@ -265,12 +269,37 @@ def main_blender(src, out, names):
         rest = hipbone.bone.matrix_local.inverted()
         scale = Matrix.Diagonal((*arm.matrix_world.to_scale(), 1.0))
         last = {}
+        bones = {b.name.split(":")[-1]: b for b in arm.pose.bones}
+
+        def narrowed(degrees):
+            """Each leg comes in by so much, the feet keep their turn, and the hips rise by what that makes the legs longer."""
+            view = bpy.context.view_layer
+            view.update()
+            low = min((arm.matrix_world @ bones[s + "Foot"].head).z for s in ("Left", "Right"))
+            for side, way in (("Left", 1), ("Right", -1)):
+                leg, foot = bones[side + "UpLeg"], bones[side + "Foot"]
+                flat = (arm.matrix_world @ foot.matrix).to_quaternion()
+                world = arm.matrix_world @ leg.matrix
+                at = Matrix.Translation(world.to_translation())
+                leg.matrix = inv @ at @ Matrix.Rotation(math.radians(way * degrees), 4, "Y") @ at.inverted() @ world
+                view.update()
+                foot.matrix = inv @ Matrix.Translation(arm.matrix_world @ foot.head) @ flat.to_matrix().to_4x4() @ scale
+                view.update()
+            rise = low - min((arm.matrix_world @ bones[s + "Foot"].head).z for s in ("Left", "Right"))
+            hipbone.matrix = inv @ Matrix.Translation((0, 0, rise)) @ arm.matrix_world @ hipbone.matrix
+            view.update()
+
         for b in arm.pose.bones:
             b.rotation_mode = "QUATERNION"
         for i, ((p, r), rot, _) in enumerate(frames):
             basis = rest @ inv @ Matrix.Translation(p) @ r.to_matrix().to_4x4() @ scale
             hipbone.location = basis.to_translation()
             quats = {hipbone.name: basis.to_quaternion(), **rot}
+            if spec.get("narrow"):
+                for b in arm.pose.bones:
+                    b.rotation_quaternion = quats[b.name]
+                narrowed(spec["narrow"])
+                quats = {b.name: b.matrix_basis.to_quaternion() for b in arm.pose.bones}
             hipbone.keyframe_insert("location", frame=1 + i)
             for b in arm.pose.bones:
                 q = quats[b.name]

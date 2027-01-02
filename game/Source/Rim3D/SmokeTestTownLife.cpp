@@ -29,7 +29,7 @@ namespace
 {
 	const FVector TownLifeSmokeOrigin(3300000.0, -2100000.0, 0.0);
 	constexpr int32 TownLifeSmokeMap = 320;
-	constexpr int64 TownLifeSmokeHours = 3;      // gone by before anybody looks: at six most are still in bed
+	constexpr int64 TownLifeSmokeHours = 10;     // the map begins at midnight: by ten in the morning all are about
 	constexpr double TownLifeSmokeJumpCm = 60.0;  // in one frame, against the hips: a juggled ball goes 50 at 8 fps
 
 	struct FTownLifeSmokeState
@@ -141,7 +141,7 @@ void USmokeTestSubsystem::BuildTownLifePhases()
 		B->SetSpeed(1);
 		if (USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>())
 		{
-			Sky->SetHourOverride(11.0f);
+			Sky->SetHourOverride(10.0f);
 		}
 		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim());
 		const colony::TownPlan Plan = colony::planTown(Sim->defs(), "ClanGentle", 1, 5);

@@ -13,7 +13,7 @@ K=ctypes.CDLL(SO); vp=ctypes.c_void_p; cs=ctypes.c_char_p
 K.cr_new.restype=K.cr_ground.restype=vp; K.cr_name.restype=cs; K.cr_lies.restype=d_
 K.cr_lay.argtypes=[vp,cs,DP]; K.cr_clear.argtypes=[vp]; K.cr_span.argtypes=[vp,cs,i_,d_,d_,i_,i_,cs,DP,i_,i_]
 K.cr_step.argtypes=[vp,vp,vp,DP,d_,i_,d_,d_,i_,i_,d_,DP]; K.cr_lying.argtypes=[vp,d_,DP]
-NK=K.cr_read((REPO+'/data').encode()); FPS=15
+NK=K.cr_read((REPO+'/data').encode()); FPS=int(os.environ.get("FILM_FPS","12"))
 TOOLS=json.load(open(REPO+'/data/defs/Rules/WorkTools.json'))[0]['motionTools']
 MIR=np.array([1,-1,1.])*100
 def bearer(bo,D,X):
@@ -117,7 +117,7 @@ SC={
 }
 if __name__=='__main__':
     W=sys.argv[sys.argv.index('--')+1:]; still=int(W[1]) if W[0]=='still' else 0; W=W[2:] if still else W; out=W[0]; os.makedirs(out,exist_ok=True)
-    R.start(960,540,10); R.room(3.2); R.cam((0,-5.2,1.5),(0,0,.95),46)
+    w_,s_=(960,10) if still else (768,5); R.start(w_,w_*9//16,s_); R.sc.cycles.max_bounces=2; R.room(3.2); R.cam((0,-5.2,1.5),(0,0,.95),46)
     for name in W[1:]:
         frames,things,_=SC[name](); figs={}; P=Props()
         for i,(bodies,held,grounds) in enumerate(frames):
