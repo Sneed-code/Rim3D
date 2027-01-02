@@ -213,8 +213,44 @@ def mocapHold(arm, first, n, plan, hold):
     return moves
 
 
+# Half thickness (m) of the body round each joint, on the 1.5 m tracking figure: how high the joint lies when it rests on the floor.
+FLOOR_REST = {"Head": 0.09, "HeadTop_End": 0.03, "Spine": 0.09, "Spine1": 0.10, "Spine2": 0.10, "Hips": 0.09, "LeftArm": 0.06, "RightArm": 0.06,
+              "LeftForeArm": 0.04, "RightForeArm": 0.04, "LeftHand": 0.02, "RightHand": 0.02, "LeftUpLeg": 0.08, "RightUpLeg": 0.08,
+              "LeftLeg": 0.05, "RightLeg": 0.05, "LeftFoot": 0.04, "RightFoot": 0.04}
+
+
+def mocapFloorLift(arm, first, last, worlds, reverse):
+    """How far to lift the body on each frame so no part lies under the floor ("floor": true in assets/mocap_clips.json).
+    The solver keeps joints on the floor, not skin, so a body that falls or lies down would sink half into it."""
+    scene = bpy.context.scene
+    root = mocapRoot(arm)
+    bones = [(pb, r) for pb in arm.pose.bones if (r := FLOOR_REST.get(pb.name.split(":")[-1]))]
+    n = last - first + 1
+    lift = []
+    for i in range(n):
+        scene.frame_set(last - i if reverse else first + i)
+        to = worlds[i] @ mocapRootWorld(arm, root, root.location.copy(), root.rotation_quaternion.copy()).inverted() @ arm.matrix_world
+        lift.append(max(0.0, max(r - (to @ pb.head).z for pb, r in bones)))
+    # The highest need within a tenth of a second either way, then smoothed, so the lift never jumps.
+    top = [max(lift[max(0, i - 3):i + 4]) for i in range(n)]
+    return [sum(top[max(0, i - 3):i + 4]) / len(top[max(0, i - 3):i + 4]) for i in range(n)]
+
+
 def mocapProcess(arm, first, last, plan, piece):
     names, locs, rots = mocapSample(arm, first, last)
+    for t0, t1, *parts in piece.get("mend", []):
+        # A short tracking mistake (a knee that buckles for a few frames), in the video's seconds: the named bones go
+        # smoothly from their pose at t0 to their pose at t1. [3.8, 4.05, "LeftLeg", "LeftUpLeg"]
+        a, b = (min(last - first, max(0, int(round(t * FPS)) + 1 - first)) for t in (t0, t1))
+        for name in names:
+            if name.split(":")[-1] in parts:
+                for i in range(a + 1, b):
+                    w = (i - a) / (b - a)
+                    rots[name][i] = rots[name][a].slerp(rots[name][b], w * w * (3.0 - 2.0 * w))
+    if piece.get("reverse"):  # played backwards: climbing down off a ledge becomes climbing up it
+        for b in names:
+            locs[b].reverse()
+            rots[b].reverse()
     root = mocapRoot(arm)
     n = last - first + 1
     # Centre and turn: the root's world transform goes through the plan.
@@ -231,8 +267,14 @@ def mocapProcess(arm, first, last, plan, piece):
         # The whole body moved over the floor: a body on a table is tracked as if it lay on the floor further off.
         worlds = [Matrix.Translation(Vector((*piece["move"], 0.0))) @ w for w in worlds]
     if "hold" in piece:
-        for i, move in enumerate(mocapHold(arm, first, n, plan, piece["hold"])):
+        moves = mocapHold(arm, first, n, plan, piece["hold"])
+        if piece.get("reverse"):  # the hold's seconds are the video's own
+            moves.reverse()
+        for i, move in enumerate(moves):
             worlds[i] = Matrix.Translation(move) @ worlds[i]
+    if piece.get("floor"):
+        for i, up in enumerate(mocapFloorLift(arm, first, last, worlds, piece.get("reverse", False))):
+            worlds[i] = Matrix.Translation(Vector((0.0, 0.0, up))) @ worlds[i]
     if piece.get("loop") and piece.get("inPlace", True) and n > 2:
         # In place: the hips end where they began (a straight-line drift taken out over the clip).
         drift = worlds[-1].to_translation() - worlds[0].to_translation()
@@ -303,7 +345,7 @@ def main():
                 own = {**piece, **piece.get("partner", {})} if t == "_p2" else piece
                 names, locs, rots, pop = mocapProcess(arm, first, last, plan, own)
                 # One take only: a person cut out of a two-person video, used as a clip of its own.
-                suffix = "" if len(takes) == 1 else {"_p1": "", "_p2": "Partner"}.get(t, t)
+                suffix = "" if len(takes) == 1 else dict(zip(takes, piece.get("suffixes", ["", "Partner"]))).get(t, t)
                 name = piece["name"] + suffix
                 out = os.path.join(out_dir, name, name + ".fbx")
                 mocapWrite(arm, names, locs, rots, out)

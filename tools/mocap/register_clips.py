@@ -21,7 +21,8 @@ for clip in spec['clips']:
         if not entry or piece.get('drop'):
             continue
         for name, info in entry['takes'].items():
-            partner = name.endswith('Partner')
+            names = list(entry['takes'])  # a pair: initiator first, then partner (names from "suffixes" in the cut list)
+            partner = len(names) == 2 and name == names[1]
             text = f"Video mocap ({clip['video']}, {info['seconds']} s"
             if 'cutSeconds' in entry:
                 text += f", {entry['cutSeconds'][0]}-{entry['cutSeconds'][1]} s of the video"
@@ -30,13 +31,13 @@ for clip in spec['clips']:
                 text = (text.replace('Video mocap', 'CMU motion capture library').replace(' of the video', ' of the take')
                         .replace('FlowHMR on cloud CPU', 'tools/mocap/cmu_take.py'))
             if partner:
-                text += f" Partner half of {piece['name']}: play both from the same spot and facing."
+                text += f" Partner half of {names[0]}: play both from the same spot and facing."
             elif 'partnerOffset' in entry:
-                text += f" Pair initiator; {name}Partner starts {entry['partnerOffset']} m away."
+                text += f" Pair initiator; {names[1]} starts {entry['partnerOffset']} m away."
             row = {'name': name, 'fbx': f'game/Saved/Mocap/{name}/{name}.fbx', 'loop': bool(piece.get('loop')),
                    'comment': text, 'source': f'project files Mocap/clean/{name}/{name}.fbx'}
             if 'partnerOffset' in entry:
-                row['pair'] = {'initiator': piece['name'], 'partner': piece['name'] + 'Partner',
+                row['pair'] = {'initiator': names[0], 'partner': names[1],
                                'offset': entry['partnerOffset']}
             if name in by_name:
                 anims['clips'][by_name[name]] = row

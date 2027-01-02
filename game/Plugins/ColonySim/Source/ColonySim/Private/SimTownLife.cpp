@@ -32,6 +32,7 @@
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/WorkMotions.h"
 #include "TownWallGoods.h"
 
 #include <algorithm>
@@ -135,6 +136,21 @@ void Sim::wireTownLife(uint64_t seed) {
     townLife_->setTowns([this]() -> const TownBrain* { return towns_.get(); });
     townLife_->setWary([this](const std::string& faction) {
         return trade_ != nullptr && !trade_->hostile(faction) && trade_->goodwill(faction) < townLife_->rules().waryBelow;
+    });
+    townLife_->setLengths([this](const std::string& act, bool two) -> int64_t {
+        const WorkMotion* motion = two ? motionBook_.pairAct(act) : nullptr;
+        if (!two) {
+            MotionAsk ask;
+            ask.job = JobType::TownChore;
+            ask.working = true;
+            ask.act = act;
+            motion = motionBook_.solo(ask);
+        }
+        if (motion == nullptr || motion->main < 0) {
+            return 0;
+        }
+        const float end = motion->to > 0.0f ? motion->to : motionBook_.takes[static_cast<size_t>(motion->main)].seconds;
+        return static_cast<int64_t>(std::ceil((end - motion->from) / motion->rate * static_cast<float>(kStepsPerRealSecondAt1x)));
     });
     jobs_->setTownLife(townLife_.get());
     things_->setTownsLoss([this](Entity thing) { townLoses(thing); });
@@ -382,14 +398,26 @@ void Sim::townsHurt(size_t firstEvent) {
         return;
     }
     for (const Town& t : towns_->towns()) {
-        if (!t.onMap || t.ruined || !t.hostile || t.alarm == TownAlarm::Alarm || t.asleepSince >= 0) {
+        if (!t.onMap || t.ruined || t.alarm == TownAlarm::Alarm || t.asleepSince >= 0) {
             continue;
         }
         const entt::registry& reg = things_->registry();
         const CellRect heard = simLifeArea(t, 2 * townLife_->rules().sightMetres);
+        const CellRect startles = simLifeArea(t, townLife_->rules().startledMetres);
         bool alarm = false;
-        for (size_t i = firstEvent; i < events_.size() && !alarm; ++i) {
+        bool startled = false;
+        for (size_t i = firstEvent; i < events_.size() && !(alarm && startled); ++i) {
             const Event& e = events_[i];
+            if (e.type == EventType::Explosion) {
+                startled = startled || townOver(startles, e.cell);
+            } else if (e.type == EventType::ShotFired || e.type == EventType::MeleeHit || e.type == EventType::SocialFight) {
+                // Whoever's shot or blow it was.
+                const Position* pos = reg.valid(e.thing) ? reg.try_get<Position>(e.thing) : nullptr;
+                startled = startled || (pos != nullptr && townOver(startles, cellOf(*pos)));
+            }
+            if (!t.hostile) {
+                continue;
+            }
             if (!reg.valid(e.thing)) {
                 continue;
             }
@@ -401,6 +429,9 @@ void Sim::townsHurt(size_t firstEvent) {
                 const Position* pos = reg.try_get<Position>(e.thing);
                 alarm = side != nullptr && side->id == kPlayerFaction && pos != nullptr && townOver(heard, cellOf(*pos));
             }
+        }
+        if (startled) {
+            towns_->startle(t.id, time_.seconds + townLife_->rules().startledSeconds);
         }
         if (alarm) {
             towns_->reportHostiles(t.id, 1);

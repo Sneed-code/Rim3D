@@ -10,6 +10,7 @@
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/Social.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -653,7 +654,7 @@ TEST_CASE("Recreation: gazing at the stars is for the night, watching clouds for
     CHECK(sky->kind == recFind(night, "WatchClouds")->kind);
     REC_REQUIRE(recRunUntil(night, 600, [&] { return recJob(night, pawn).type == JobType::Recreate; }));
     const std::string chosen = recActivity(night, pawn);
-    CHECK((chosen == "Skygaze" || chosen == "WalkNearby" || chosen == "Exercise"));
+    CHECK((chosen == "Skygaze" || chosen == "WalkNearby" || chosen == "Exercise" || chosen == "PlayFlute" || chosen == "Juggle"));
     CHECK(chosen != "WatchClouds");
 
     Sim day = recSim();
@@ -770,4 +771,70 @@ TEST_CASE("Recreation: television is watched from the sofa in front of it, two s
         seats.push_back(recJob(sim, p).cell);
     }
     CHECK(recDistance(seats[0], seats[1]) == 1);
+}
+
+TEST_CASE("Recreation: anybody may play the flute or juggle for fun, with nothing needed, and stops at once when called away") {
+    for (const char* name : {"PlayFlute", "Juggle"}) {
+        CAPTURE(name);
+        Sim sim = recSim();
+        sim.stepMany(10 * 3600);
+        const Entity pawn = recPawn(sim, CellPos{20, 20, 0}, ScheduleKind::Joy);
+        sim.things().registry().emplace_or_replace<PawnLooks>(pawn);
+        recJoy(sim, pawn).level = 0.2f;
+        REC_REQUIRE(recTakes(sim, pawn, name));
+        const DefId motion = sim.defs().idOf("Motions", std::string(name) == "Juggle" ? "JuggleForFun" : "FluteForFun");
+        Snapshot shot;
+        const auto plays = [&] {
+            sim.writeSnapshot(shot);
+            return std::any_of(shot.things.begin(), shot.things.end(), [&](const ThingView& v) { return v.id == pawn && v.motion >= 0 && shot.motions[static_cast<size_t>(v.motion)].def == motion; });
+        };
+        REC_REQUIRE(recRunUntil(sim, 900, plays));
+        const float before = recJoy(sim, pawn).level;
+        sim.stepMany(600);
+        CHECK(recJoy(sim, pawn).level > before);
+        sim.submit(DraftCommand{pawn, true});
+        sim.stepMany(2);
+        CHECK(!plays());
+    }
+}
+
+TEST_CASE("Recreation: a couple at the lightball dances close, two who are not together don't") {
+    for (const bool couple : {true, false}) {
+        CAPTURE(couple);
+        Sim sim = recSim();
+        sim.stepMany(10 * 3600);
+        const Entity ball = sim.things().spawn("Lightball", CellPos{20, 20, 0});
+        REC_REQUIRE(ball != kNoEntity);
+        testFueled(sim, sim.things().spawn("WoodFiredGenerator", CellPos{20, 26, 0}));
+        for (int y = 21; y < 26; ++y) sim.things().spawn("PowerConduit", CellPos{20, y, 0});
+        sim.stepMany(5);
+        REC_REQUIRE(sim.power().running(ball));
+        const Entity a = recPawn(sim, CellPos{18, 20, 0}, ScheduleKind::Joy);
+        const Entity b = recPawn(sim, CellPos{22, 20, 0}, ScheduleKind::Joy);
+        entt::registry& reg = sim.things().registry();
+        for (const Entity p : {a, b}) {
+            reg.emplace_or_replace<PawnLooks>(p);
+            reg.get_or_emplace<Social>(p).nextTalk = sim.time().seconds + 1000 * kSecondsPerDay;
+        }
+        if (couple) {
+            reg.get<Social>(a).bonds.push_back(Bond{BondKind::Lover, b, 0});
+            reg.get<Social>(b).bonds.push_back(Bond{BondKind::Lover, a, 0});
+        }
+        const DefId slow = sim.defs().idOf("Motions", "SlowDance");
+        Snapshot shot;
+        int close = 0;
+        for (int i = 0; i < 400; ++i) {
+            for (const Entity p : {a, b}) {
+                recJoy(sim, p).level = 0.2f;
+                recJoy(sim, p).tolerance.clear();
+                for (const char* kind : {"Meditative", "Cerebral", "Gluttonous", "Dexterity", "Chemical", "Swimming", "Television", "Telescope", "Reading"}) {
+                    recJoy(sim, p).addTolerance(kind, 1.0f, 1.0f);
+                }
+            }
+            sim.stepMany(60);
+            sim.writeSnapshot(shot);
+            close += static_cast<int>(std::count_if(shot.motions.begin(), shot.motions.end(), [&](const MotionView& m) { return m.def == slow; }));
+        }
+        CHECK((close > 0) == couple);
+    }
 }

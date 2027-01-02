@@ -63,6 +63,7 @@ namespace colony { class Map; }
  * scenes (2026-12-24: the story scenes' player, whatever scene there is: it starts, waits under the menu, is skipped, ends).
  * insectlair (2026-12-24: the great lair drawn whole, looked into from above, dug and broken, and the ground back).
  * rest (2026-12-24: a harpy, a lizard-kin and a panther-kin on a chair, an armchair and a stool, then in bed).
+ * townlife (2027-01-02: a small town at its chores: things in hands, nothing jumps, a blow makes one drop them; records only).
  * smoking (2027-01-01: a joint, a beer and flake taken: the thing meets the lips, breath comes out and hangs; records only).
  * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
@@ -128,6 +129,7 @@ private:
 	void BuildSavesPhases();
 	void BuildProtagonistPhases();  // SmokeTestProtagonist.cpp
 	void BuildSmokingPhases();      // SmokeTestSmoking.cpp (docs/design/smoking.md)
+	void BuildTownLifePhases();     // SmokeTestTownLife.cpp (docs/design/town-ai.md)
 	void BuildGunFlashPhases();     // SmokeTestGunFlash.cpp (docs/design/gun-flash.md)
 	void BuildFirstPersonPhases();  // SmokeTestFirstPerson.cpp (docs/design/first-person.md)
 	void BuildLooksPhases();        // SmokeTestLooks.cpp

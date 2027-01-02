@@ -119,7 +119,7 @@ Fighters know whose side a gun is on (`Rigged::side`): they shoot at the other s
 sneed, 2026-12-24: "it just has to have the real-feel while im there and they act rationally". A full town has 60 people, its
 smaller sizes 42, 26 and 14 (`people` in TownStyles, one number a size). Everybody has a job in the job system, the guards, the
 trader and the leader too. Real work (sowing, cooking, benches, hauling, building) comes from the colony's own work givers;
-the hours it leaves are filled with **chores** from `data/defs/Rules/TownLife.json`: 77 things somebody can be seen doing, each
+the hours it leaves are filled with **chores** from `data/defs/Rules/TownLife.json`: 143 things somebody can be seen doing, each
 a line with who, where (at one of these things, on a seat, before their own door, in a field, at a beast, at a guard post, with
 another person), in which buildings, the motion, how long, which hours, how often and how many at once. A new thing to see is a
 new line; its motion is a `Motions` def with `jobs: ["TownChore"]` and `acts`, all from recorded clips.
@@ -128,6 +128,17 @@ new line; its motion is a `Motions` def with `jobs: ["TownChore"]` and `acts`, a
   there always is; with something broken the builders look for that first (`buildersFirst`).
 - Two who talk use the colony's pair talk: the other keeps at their chore until it is over.
 - A town that dislikes the colony (goodwill below `wary.below`) without being at war sends a guard along with a visitor.
+- Two at something together (`place: With`, `with`, `across`, `rounds`, sneed 2027-01-02): somebody of the town who is at one of the named
+  chores is joined in it. Both first stand in their places face to face for `kTownTogetherSeconds`, then the motion for two begins for
+  both at once. One of them gone or hit: both break off. Most of these chores carry five times the weight, for they need two to meet.
+- A shot, a blast or a blow within `startledMetres` of the town (`Town::startledUntil`) ends every chore at once; until it has passed people
+  only do what has `when: startled` (they hide, look out). Motion and things in the hand break off by the rule in `body-motion.md`.
+- What is served over (`building.counter`: soup stand, bar, chest) keeps the cells on both its long sides free, in the streets (`TownGen.cpp`,
+  `Kept`) and in rooms (`TownRooms.cpp`), so that one can stand behind it and one before it.
+- `then`: the chore that follows at once by the same person (lift the basket, carry it, set it down); `load`: what is carried on the way.
+- Nobody is in step with a neighbour: start and pace of a motion go by who it is (`MotionTrack::step`, `who`).
+- The things: `tools/townlife/props.py` makes them from our own finished pieces, `pack.py` writes the folder `_townlife` and
+  `assets/town_life_art.json`, `tools/townlife/film.py` shows motions on men and women with the game's own rules. Smoke: `townlife`.
 - `hoursLater`: a people that lives by night (the Third Shift, 8 hours): its whole timetable, shifts and chores move.
 - With nobody of the colony within `farMetres` a chore lasts four times as long, so fewer people think.
 - Nothing of it is saved but the job: every pick is a pure function of the town, the person and the second.

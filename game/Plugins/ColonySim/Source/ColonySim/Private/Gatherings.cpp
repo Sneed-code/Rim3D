@@ -1353,6 +1353,26 @@ void GatheringSystem::seatEverybody(Gathering& g) {
         }
     };
 
+    // Somebody of ours who stands at the edge of the floor, turned to it, to play the flute or juggle for the others (the props are only for show).
+    const auto perform = [&](GatherRole role) {
+        const auto isLeft = [&](Entity e) { return std::find(left.begin(), left.end(), e) != left.end(); };
+        // (Nobody is taken from the one they are together with.)
+        const Entity p = best("Artistic", [&](Entity e) { return e != g.speaker && e != g.a && e != g.b && isLeft(e) && !isLeft(sim_.social_->partner(e)); });
+        if (p == kNoEntity || skill(p, "Artistic") < 2) {
+            return;
+        }
+        for (const CellPos c : openRound(g.floor, 2, 6)) {
+            const bool room = openFloor(c) && std::none_of(places.begin(), places.end(), [&](const GatherPlace& o) {
+                return std::abs(o.cell.x - c.x) < 2 && std::abs(o.cell.y - c.y) < 2;
+            });
+            GatherPlace* made = room ? put(p, c, role) : nullptr;
+            if (made != nullptr) {
+                gatherFace(*made, mx, my);
+                return;
+            }
+        }
+    };
+
     if (act == GatherAct::Vows && has(g.a) && has(g.b)) {
         // The two face each other, whoever marries them stands at the side, the rest look on.
         const CellPos c{g.floor.x, g.floor.y, g.floor.level};
@@ -1432,6 +1452,12 @@ void GatheringSystem::seatEverybody(Gathering& g) {
                 }
             }
         }
+        if (std::none_of(places.begin(), places.end(), [](const GatherPlace& p) { return p.role == GatherRole::Musician; })) {
+            perform(GatherRole::Musician);  // no chair: on its feet, with a flute
+        }
+        if (left.size() >= 6) {
+            perform(GatherRole::Juggler);
+        }
         pairUp(1, 12);
         // Every second one of the rest dances alone, the others stand round and cheer.
         size_t alone = left.size() / 2;
@@ -1452,6 +1478,12 @@ void GatheringSystem::seatEverybody(Gathering& g) {
         pairUp(2, 20);
         standRound(g.floor, 2, 7, GatherRole::Guest);
     } else {
+        if (left.size() >= 5) {
+            perform(GatherRole::Musician);
+        }
+        if (left.size() >= 5) {
+            perform(GatherRole::Juggler);
+        }
         pairUp(1, 20);
         standRound(g.floor, 1, 7, GatherRole::Guest);
     }

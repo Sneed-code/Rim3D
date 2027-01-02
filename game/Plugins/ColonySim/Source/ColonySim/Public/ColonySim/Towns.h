@@ -344,6 +344,7 @@ struct Town {
     std::string name, faction, templateId;
     bool live = false;  // the player is on its map: real pawns do the work (T7)
     TownAlarm alarm = TownAlarm::Calm;
+    int64_t startledUntil = -1;  // a shot was heard: nobody is out at a chore before this game second (TownLife.h)
     double quietHours = 0.0;
     bool hostile = false;  // the town fights the colony
     bool ruined = false;
@@ -404,6 +405,7 @@ public:
     // T0 ownership: real things (Entity bits) the town owns. The colony's lists skip them.
     void claim(uint32_t townId, uint64_t thing);
     void release(uint64_t thing);
+    void startle(uint32_t townId, int64_t until);
     uint32_t ownerOf(uint64_t thing) const;  // 0: nobody's (the colony may use it)
     const std::map<uint64_t, uint32_t>& owned() const { return owned_; }
     bool colonyMayUse(uint64_t thing) const { return ownerOf(thing) == 0; }

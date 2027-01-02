@@ -38,6 +38,7 @@ namespace colony {
 
 namespace {
 
+constexpr int64_t kMotionTune = 720;       // seconds of the game a tune lasts at a dance (ours): every second one is slow
 constexpr float kMotionPairStep = 0.75f;    // a pair's two take at most this many metres to each other (ours)
 constexpr float kMotionNearest = 0.28f;     // a body never goes nearer than this to the side of what it works at (ours)
 constexpr float kMotionPetStep = 1.0f;     // the one who pets an animal steps at most this far up to it (ours)
@@ -49,13 +50,15 @@ constexpr int64_t kMotionClockSteps = 720 * 185;  // a couch pair's clock starts
 constexpr Dir8Step kMotionWays[] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
 constexpr float kMotionStill = 1.0e-4f;     // metres per step
 
-// Its body is its own: on its feet or in bed, standing still, and no fight, climb, swim or hurt under way.
-bool motionAble(const ThingView& v) {
+// Its body is its own: on its feet or in bed, and no fight, climb, swim or hurt under way.
+bool motionUpright(const ThingView& v) {
     return !v.dead && !v.downed && !v.knockedDown && v.fightTarget == kNoEntity && !v.fighting && !v.cover.on && !v.hang.on &&
            !v.wallClimb && v.climb <= 0.0f && v.traverse.kind == TraverseKind::None && v.rollPhase == 0 && v.riding == 0 && !v.swimming &&
-           v.carriedBy == kNoEntity && !v.motionClip.valid() && (!v.lovin || v.posture == PawnPosture::Lie) && v.stunnedFor <= 0 &&
-           std::fabs(v.vx) < kMotionStill && std::fabs(v.vy) < kMotionStill;
+           v.carriedBy == kNoEntity && !v.motionClip.valid() && (!v.lovin || v.posture == PawnPosture::Lie) && v.stunnedFor <= 0;
 }
+
+// That, and it stands still.
+bool motionAble(const ThingView& v) { return motionUpright(v) && std::fabs(v.vx) < kMotionStill && std::fabs(v.vy) < kMotionStill; }
 
 // Fit to play an everyday motion: that, not called up and with nobody on its back.
 bool motionFree(const ThingView& v) { return motionAble(v) && !v.drafted && v.carryingPawn == kNoEntity; }
@@ -80,7 +83,8 @@ void motionFace(MotionView& out, float dx, float dy) {
 // What a Motions def calls what this one does at a gathering.
 const char* motionAct(const GatherPlace& place, GatherAct act) {
     switch (place.role) {
-        case GatherRole::Musician: return "Musician";
+        case GatherRole::Musician: return place.faceX != 0.0f || place.faceY != 0.0f ? "Flute" : "Musician";  // on its feet, or on a chair
+        case GatherRole::Juggler: return "Juggle";
         case GatherRole::Speaker: return "Speaker";
         case GatherRole::Watcher: return act == GatherAct::Dance || act == GatherAct::Throw ? "Cheer" : "Watch";
         case GatherRole::Guest:
@@ -156,6 +160,11 @@ void Sim::addMotions(Snapshot& out) const {
             }
             const GatherPlace* q = p.with != kNoEntity ? gatherings_->placeOf(p.with) : nullptr;
             const WorkMotion* pair = q != nullptr && q->with == p.who ? motionBook_.pairAct(gatherActName(act)) : nullptr;
+            // Two who are together hold each other at every second tune.
+            if (pair != nullptr && act == GatherAct::Dance && v->partner == p.with && (time_.seconds / kMotionTune) % 2 == 0) {
+                const WorkMotion* slow = motionBook_.pairAct("SlowDance");
+                pair = slow != nullptr ? slow : pair;
+            }
             ThingView* o = nullptr;
             if (pair != nullptr && settled(*q, o)) {
                 ThingView& lead = p.lead ? *v : *o;
@@ -257,10 +266,69 @@ void Sim::addMotions(Snapshot& out) const {
         add(*v, m);
     }
 
+    // A town's people at something for two (TownLife.h ChorePlace::With): first they stand to each other, then both begin as one.
+    for (const auto [entity, worker] : reg.view<const Worker>().each()) {
+        const TownChore* chore = worker.job.type == JobType::TownChore ? townLife_->chore(worker.job) : nullptr;
+        if (chore == nullptr || chore->place != ChorePlace::With || !jobs_->atItsPlace(entity) || !reg.valid(worker.job.site)) {
+            continue;
+        }
+        ThingView* comes = viewOf(entity);
+        ThingView* stays = viewOf(worker.job.site);
+        const WorkMotion* two = motionBook_.pairAct(chore->act);
+        if (two == nullptr || comes == nullptr || stays == nullptr || comes->motion >= 0 || stays->motion >= 0 || looksOf(comes->id) == nullptr ||
+            looksOf(stays->id) == nullptr || !motionFree(*comes) || !motionFree(*stays)) {
+            continue;
+        }
+        ThingView& lead = chore->leads ? *comes : *stays;
+        ThingView& partner = chore->leads ? *stays : *comes;
+        const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f;
+        const PairPlace place = placePair(*two, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep,
+                                          motionGirth(looksOf(lead.id), looksOf(partner.id)));
+        if (!place.ok) {
+            continue;
+        }
+        // The one who was there stays put (over a counter each leans to it): the other steps up, kMotionPairStep at most. Where a crowd has
+        // pushed the two further off than that, both step.
+        const float off = std::hypot(chore->leads ? place.leadX - comes->x : place.partnerX - comes->x, chore->leads ? place.leadY - comes->y : place.partnerY - comes->y);
+        const float keep = chore->across || off < 0.01f ? 0.0f : std::clamp(kMotionPairStep / off - 1.0f, 0.0f, 1.0f);
+        const float shiftX = keep * (stays->x - (chore->leads ? place.partnerX : place.leadX));
+        const float shiftY = keep * (stays->y - (chore->leads ? place.partnerY : place.leadY));
+        const int64_t since = townLife_->since(worker.job);
+        MotionView a;
+        a.def = two->def;
+        a.with = partner.id;
+        a.side = static_cast<uint8_t>(MotionSide::Lead);
+        a.placed = true;
+        a.x = place.leadX + shiftX;
+        a.y = place.leadY + shiftY;
+        a.faceX = place.leadFaceX;
+        a.faceY = place.leadFaceY;
+        a.sync = static_cast<float>(std::max<int64_t>(0, since)) / static_cast<float>(kStepsPerRealSecondAt1x);
+        MotionView b = a;
+        b.with = lead.id;
+        b.side = static_cast<uint8_t>(MotionSide::Partner);
+        b.x = place.partnerX + shiftX;
+        b.y = place.partnerY + shiftY;
+        b.faceX = place.partnerFaceX;
+        b.faceY = place.partnerFaceY;
+        add(lead, a);
+        add(partner, b);
+    }
+
     for (const auto [entity, worker] : reg.view<const Worker>().each()) {
         ThingView* v = viewOf(entity);
         if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr) {
             continue;
+        }
+        // What is carried to where a town's chore is done shows over the walk there (WorkMotion::upper).
+        if (const TownChore* chore = worker.job.type == JobType::TownChore ? townLife_->chore(worker.job) : nullptr;
+            chore != nullptr && !chore->load.empty() && worker.job.step == 0 && motionUpright(*v) && !v->drafted && v->carryingPawn == kNoEntity) {
+            if (const WorkMotion* load = motionBook_.during(chore->load.c_str())) {
+                MotionView m;
+                m.def = load->def;
+                add(*v, m);
+                continue;
+            }
         }
         if (swimIsMove(static_cast<SwimStroke>(v->swimStroke)) && !v->dead && !v->downed && !v->knockedDown && v->riding == 0 && !v->motionClip.valid()) {
             // Over the pool's edge or on its ladder: the clip stands at the edge, and the sim says how far it is.
@@ -581,6 +649,47 @@ void Sim::addMotions(Snapshot& out) const {
             }
         }
 
+        // Two who are together dance close, next to each other on the same side of what gives the light.
+        if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity && motionBook_.pairAct("SlowDance") != nullptr &&
+            defs_->get(job.activity).flag("couples")) {
+            const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
+            ThingView* o = otherWorker != nullptr && looksOf(v->partner) != nullptr ? viewOf(v->partner) : nullptr;
+            if (o != nullptr && o->motion < 0 && motionFree(*o) && otherWorker->job.type == JobType::Recreate && otherWorker->job.activity == job.activity &&
+                otherWorker->job.thing == job.thing && jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id) && o->level == v->level &&
+                std::abs(job.cell.x - otherWorker->job.cell.x) + std::abs(job.cell.y - otherWorker->job.cell.y) == 1) {
+                const Colonist* mine = reg.try_get<Colonist>(entity);
+                const Colonist* theirs = reg.try_get<Colonist>(o->id);
+                const bool follows = mine != nullptr && theirs != nullptr && mine->female != theirs->female ? mine->female : o->id < v->id;
+                ThingView& lead = follows ? *o : *v;
+                ThingView& partner = follows ? *v : *o;
+                const WorkMotion* slow = motionBook_.pairAct("SlowDance");
+                const PairPlace place = placePair(*slow, lead.x, lead.y, partner.x, partner.y, (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f / motionBook_.bodyHeightM,
+                                                  kMotionPairStep, motionGirth(looksOf(lead.id), looksOf(partner.id)));
+                if (place.ok) {
+                    MotionView a;
+                    a.def = slow->def;
+                    a.with = partner.id;
+                    a.side = static_cast<uint8_t>(MotionSide::Lead);
+                    a.placed = true;
+                    a.x = place.leadX;
+                    a.y = place.leadY;
+                    a.faceX = place.leadFaceX;
+                    a.faceY = place.leadFaceY;
+                    a.sync = static_cast<float>(time_.steps % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
+                    MotionView b = a;
+                    b.with = lead.id;
+                    b.side = static_cast<uint8_t>(MotionSide::Partner);
+                    b.x = place.partnerX;
+                    b.y = place.partnerY;
+                    b.faceX = place.partnerFaceX;
+                    b.faceY = place.partnerFaceY;
+                    add(lead, a);
+                    add(partner, b);
+                    continue;
+                }
+            }
+        }
+
         // Two who are together sit close.
         if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity) {
             const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
@@ -786,7 +895,7 @@ void Sim::addMotions(Snapshot& out) const {
             }
             motionFace(m, tx - v->x, ty - v->y);
             float railHigh = 0.0f;
-            const Dir8Step rail = ask.use == "Smoke" ? jobs_->railBefore(here, railHigh) : Dir8Step{0, 0};
+            const Dir8Step rail = ask.use == "Smoke" || ask.act == "LeanRail" ? jobs_->railBefore(here, railHigh) : Dir8Step{0, 0};
             const float size = bodyHeightM(entity) / motionBook_.bodyHeightM;
             if (std::any_of(motionBook_.motions.begin(), motionBook_.motions.end(), [&](const WorkMotion& w) { return w.main >= 0 && w.railFits(railHigh, size); })) {
                 ask.rail = true;

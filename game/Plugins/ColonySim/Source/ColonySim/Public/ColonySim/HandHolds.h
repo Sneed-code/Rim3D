@@ -15,7 +15,7 @@ namespace colony::holds {
 
 using arm::V3;
 
-enum class Hold : uint8_t { None, Pinch, Pipe, Bottle, Cup, Needle, Straw, Pill, Hose, Upright, Tray };
+enum class Hold : uint8_t { None, Pinch, Pipe, Bottle, Cup, Needle, Straw, Pill, Hose, Upright, Tray, Fist, Hang, Palm, Staff, Between, Sheet, Head, Shoulders, Flute };
 COLONY_API Hold holdFrom(const std::string& name);
 
 // Where the thing goes.
@@ -50,6 +50,25 @@ struct Placed {
 
 // `thick`: half as wide as the thing is where the hand goes round it, cm. `near`: 0 away from the face, 1 at it.
 COLONY_API Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double near);
+
+// The rest of a body that carries something: what is not held by one hand goes by this.
+struct Bearer {
+    Hand right;
+    Hand left;
+    V3 head;       // the top of the skull
+    V3 shoulderR;  // on top of each shoulder
+    V3 shoulderL;
+    V3 hipR;       // where the belt is, at each side
+    V3 hipL;
+    V3 ahead{1.0, 0.0, 0.0};
+    V3 up{0.0, 0.0, 1.0};
+    double size = 1.0;
+    bool mouth = false;  // whether the next two are known
+    V3 lips;             // between the lips
+    V3 face;             // the way the face looks
+};
+// A thing held in one hand away from the face (Fist, Hang, Palm, Staff) or by both, on the head or across the shoulders.
+COLONY_API Placed bear(Hold hold, const Bearer& body, bool right, double thick);
 
 // The goals, worked out from the lips and the other arm.
 COLONY_API Face under(const Face& lips, double size);                                              // the nostril over those lips

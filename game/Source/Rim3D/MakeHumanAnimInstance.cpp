@@ -3233,6 +3233,22 @@ void UMakeHumanAnimInstance::SetPairShift(bool bRight, float Alpha, const FVecto
 	Goal.Target = FTransform(Mesh->GetComponentTransform().InverseTransformVector(Shift));
 }
 
+void UMakeHumanAnimInstance::SetPairGrip(bool bRight, bool bClosed)
+{
+	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
+	const bool bGripAlone = Goal.Space == EMakeHumanGoalSpace::Shifted && Goal.bCurl && Goal.Target.GetLocation().IsNearlyZero();
+	if (Goal.Alpha <= 0.0f || bGripAlone)
+	{
+		// The clip's own hand where it is, only the fingers closed, and let go of as gently.
+		const float Was = bGripAlone ? Goal.Alpha : 0.0f;
+		const float Now = FMath::Clamp(Was + (bClosed ? 0.12f : -0.12f), 0.0f, 1.0f);
+		SetPairShift(bRight, Now);
+		Goal.bCurl = Now > 0.0f;
+		return;
+	}
+	Goal.bCurl = bClosed;
+}
+
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
 {
 	FMakeHumanHandGoal Goal;

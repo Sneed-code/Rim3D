@@ -38,9 +38,12 @@ CUTS = {
     "TP_HayRick": (0.9, 2.0), "TP_Coop": (0.75,), "TP_Hive": (0.5,), "TP_Cart": (0.65,), "TP_HitchRail": (0.9,), "TP_Anvil": (0.5,), "TP_Grindstone": (0.4,), "TP_Lumber": (),
     "TP_SawHorse": (0.6,), "TP_Vats": (0.6,), "TP_Kiln": (0.8, 1.8), "TP_Oven": (0.8, 1.5), "TP_PotterWheel": (0.72,), "TP_WashTub": (0.3,), "TP_Barrels": (0.6,), "TP_Sacks": (0.45,),
     "TP_Millstone": (0.65, 1.1), "TP_Butt": (0.6,), "TP_DrillPost": (0.1, 1.2), "TP_Grave_A": (0.25,), "TP_Grave_B": (0.25,), "TP_Grave_C": (0.45,), "TP_SolarRack": (0.5,),
+    # what town life needs (tools/townlife/props.py)
+    "TP_WashLine": (), "TP_WashLineShirts": (), "TP_LampPost": (0.4, 2.1), "TP_Loom": (0.35, 1.2), "TP_HandMill": (0.62, 0.7), "TP_ShearBench": (0.42,), "TP_DoughTable": (0.6,), "TP_ScaleTable": (0.75, 0.89),
+    "TP_SoupStand": (), "TP_BarCounter": (0.98,), "TP_BegMat": (), "TP_Brazier": (0.1, 0.45), "TP_Steps": (0.17, 0.33), "TP_Bench": (0.47,), "TP_Chest": (),
 }
 # One can walk through these: over their first slices only what lies between each pair of x counts, a solid for each.
-SIDES = {"TW_LineDoor": (2, ((-9.0, -1.0), (0.95, 9.0)))}
+SIDES = {"TW_LineDoor": (2, ((-9.0, -1.0), (0.95, 9.0))), "TP_WashLine": (0, ((-9.0, -1.2), (1.2, 9.0))), "TP_WashLineShirts": (0, ((-9.0, -1.2), (1.2, 9.0)))}
 
 
 def load(kit, name):

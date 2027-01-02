@@ -179,6 +179,14 @@ void townGenPurposes(const DefDatabase& defs, TownGenJson& j) {
         j["program"].push_back(std::move(item));
     }
     j["purposes"] = std::move(out);
+    // What its people do in the open needs (TownPurposes `life`), whatever people they are.
+    if (const TownGenJson& life = townGenAt(townGenAt(root, "life"), level.c_str()); life.is_array()) {
+        if (!j["things"].is_array()) j["things"] = TownGenJson::array();
+        for (TownGenJson t : life) {
+            townGenWords(t, words);
+            j["things"].push_back(std::move(t));
+        }
+    }
 }
 
 // A style with everything its level brings.
@@ -190,7 +198,7 @@ TownGenJson townGenWhole(const DefDatabase& defs, const std::string& name) {
 
 constexpr int kTownGateWidth = 5;  // cells open in the wall
 
-enum class TownGenCell : uint8_t { Free, House, Lane, Square, Field, Rampart, Thing, Yard, Outside };
+enum class TownGenCell : uint8_t { Free, House, Lane, Square, Field, Rampart, Thing, Yard, Outside, Kept };  // Kept: free, and to stay so
 
 struct TownGenBox {
     int x = 0, y = 0, w = 0, h = 0;
@@ -1003,9 +1011,35 @@ private:
         }
     }
 
+    // Served over (`building.counter`): one stands behind it and one before it, so nothing else comes there.
+    bool counter(const std::string& name) const {
+        const TownGenJson& all = townGenAt(style_, "counters");
+        return all.is_array() && std::find(all.begin(), all.end(), TownGenJson(name)) != all.end();
+    }
+    bool keepsFree(const std::string& name, int x, int y) const {
+        const auto [w, h] = sizeOf(name);
+        for (int i = 0; counter(name) && i < w; ++i) {
+            for (const int cy : {y - 1, y + h}) {
+                const TownGenCell c = at(x + i, cy);
+                if (!inside(x + i, cy) || c == TownGenCell::Thing || (c == TownGenCell::House && at(x, y) != TownGenCell::House) || c == TownGenCell::Field || c == TownGenCell::Rampart ||
+                    c == TownGenCell::Outside) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    void keepFree(const std::string& name, int x, int y) {
+        const auto [w, h] = sizeOf(name);
+        if (!counter(name)) return;
+        fill(TownGenBox{x, y - 1, w, 1}, TownGenCell::Kept);
+        fill(TownGenBox{x, y + h, w, 1}, TownGenCell::Kept);
+    }
+
     void stand(const std::string& name, int x, int y, int rot, const std::string& stuff) {
         const auto [w, h] = sizeOf(name);
         fill(TownGenBox{x, y, w, h}, TownGenCell::Thing);
+        keepFree(name, x, y);
         TownGenJson e = {{"thing", name}, {"at", {x, y}}, {"rot", rot}};
         if (!stuff.empty()) e["stuff"] = stuff;
         things_.push_back(std::move(e));
@@ -1044,7 +1078,7 @@ private:
                                 }
                             }
                         }
-                        if (!free) continue;
+                        if (!free || !keepsFree(name, x, y)) continue;
                         const int dx = std::abs(2 * x + w - 2 * b.x - b.w), dy = std::abs(2 * y + h - 2 * b.y - b.h);
                         int cost = static_cast<int>(rng_.below(6));
                         if (where == "Middle") {
@@ -1240,7 +1274,9 @@ private:
                 if (!inside(x, y)) return false;
             }
         }
+        if (!keepsFree(name, s.x, s.y)) return false;
         fill(TownGenBox{s.x, s.y, w, h}, TownGenCell::Thing);
+        keepFree(name, s.x, s.y);
         TownGenJson e = {{"thing", name}, {"at", {s.x, s.y}}};
         // Small things turn any way; along the avenue and at the gate everything faces the visitor.
         const bool turn = w == 1 && h == 1 && where != "Avenue" && where != "SquareEdge" && where != "Gate" && where != "WallCorner";
@@ -1420,12 +1456,14 @@ TownPlan planTown(const DefDatabase& defs, const std::string& style, int tier, u
     }
     // Footprints of what stands about, so that nothing is planned on top of anything else.
     TownGenJson sizes = TownGenJson::object();
+    TownGenJson counters = TownGenJson::array();
     const std::function<void(const TownGenJson&)> measure = [&](const TownGenJson& e) {
         if (e.is_string()) {
             const std::string name = e.get<std::string>();
             if (const Def* def = defs.find("Things", name)) {
                 sizes[name] = {std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0))), std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0)))};
             }
+            if (const Def* def = defs.find("Things", name); def != nullptr && def->flag("building.counter")) counters.push_back(name);
             if (defs.find("Things", name + "Corner") != nullptr) sizes[name + "Corner"] = {1, 1};  // a fence of our own
         } else if (e.is_structured()) {
             for (const TownGenJson& o : e) measure(o);
@@ -1435,6 +1473,7 @@ TownPlan planTown(const DefDatabase& defs, const std::string& style, int tier, u
     measure(townGenAt(j, "purposes"));
     measure(townGenAt(j, "island"));
     j["sizes"] = std::move(sizes);
+    j["counters"] = std::move(counters);
     const TownGenJson& tiers = townGenAt(j, "tiers");
     const size_t own = static_cast<size_t>(std::max(0, tier));
     const bool counted = tiers.is_array() && own < tiers.size() && townGenInt(tiers[own], "houses", 0) > 0;

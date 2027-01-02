@@ -181,6 +181,8 @@ public:
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */
 	void SetHiddenThings(const TArray<colony::Entity>& Things);
+	/** Those somebody has lifted up and carries (UCarriedThingsSubsystem), by entt id: not drawn where they stand until they stand again. */
+	void SetLiftedThings(const TSet<uint32>& Ids);
 
 	/** A finished wall with hits showing in it (docs/design/wall-holes.md): what UWallHoleSubsystem needs to draw it. */
 	struct FHoleWall
@@ -267,6 +269,12 @@ protected:
 
 private:
 	TSet<uint32> HiddenThings;  // entt ids
+	TSet<uint32> LiftedThings;  // entt ids (SetLiftedThings)
+	bool IsHiddenThing(colony::Entity Id) const
+	{
+		const uint32 Key = static_cast<uint32>(entt::to_integral(Id));
+		return HiddenThings.Contains(Key) || LiftedThings.Contains(Key);
+	}
 	TSet<uint32> CutThings;     // entt ids (SetCutThings)
 	uint32 CutSerial = 0;
 	uint32 DrawnCutSerial = 0;

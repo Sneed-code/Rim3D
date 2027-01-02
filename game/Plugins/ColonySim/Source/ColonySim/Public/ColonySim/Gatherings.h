@@ -48,7 +48,8 @@ enum class GatherRole : uint8_t {
     Watcher,   // stands round and looks on
     Speaker,   // reads the names, marries the couple
     Couple,    // the two who marry
-    Musician,  // plays on a chair
+    Musician,  // plays on a chair, or the flute on its feet
+    Juggler,   // three balls in the air, for the others to look at
 };
 
 enum class GatherOutcome : uint8_t { None, Sour, Flat, Good, Great };

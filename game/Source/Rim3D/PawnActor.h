@@ -18,6 +18,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/HandHolds.h"
 #include "ColonySim/PairFit.h"
 #include "ColonySim/PoolMoves.h"
 #include "ColonySim/Pools.h"
@@ -437,6 +438,10 @@ public:
 	bool GetFitBody(colony::pairfit::Body& Out) const;
 	/** Between the lips as the head is drawn now (world, cm), and the way the face looks. False until the body is measured. */
 	bool GetLips(FVector& Out, FVector& OutAhead) const;
+	/** A hand where the clip on show has it, at this body's lengths, whatever brings the drawn one elsewhere. */
+	bool GetClipHand(bool bRight, colony::holds::Hand& Out) const;
+	/** What it carries has both its hands (UCarriedThingsSubsystem): a motion for two leaves them alone where it has no touch for them. */
+	void SetHandsCarry(bool bCarry) { bHandsCarry = bCarry; }
 	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
 	TArray<TPair<FName, float>> GetShapeSliders() const;
 	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
@@ -1139,6 +1144,7 @@ private:
 	float LipsRound = 0.0f;  // how far its lips are closed round what it smokes or drinks
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	bool bHandsCarry = false;
 	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
 	struct FPoolHold
 	{
@@ -1327,6 +1333,11 @@ private:
 	/** The sleeping pose (or, sick and awake, the cough) of a pawn in bed. */
 	UAnimSequence* PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	colony::MotionTrack MotionTrack;
+	/** A load carried on the way somewhere: its clip on the upper body, the walk under it goes on. */
+	void UpdateLoadCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay);
+	colony::MotionTrack LoadTrack;
+	TWeakObjectPtr<class UAnimMontage> LoadMontage;
+	uint32 LoadShown = 0;
 	float MotionSeatCm = 0.0f;     // the seat or mattress it is on, kept while it gets up
 	uint32 MotionShown = 0;        // the track's serial the slot shows
 	float MoveLoopBlendOut = 0.25f;
@@ -1355,6 +1366,11 @@ public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
 	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+	/** What it carries on its way (WorkMotion::upper), over the walk: the arms and the back of that clip. */
+	const colony::MotionTrack& GetLoadTrack() const { return LoadTrack; }
+	/** Whether a hit's clip is on the body now. */
+	bool IsHitReacting() const;
+	UMakeHumanAnimInstance* GetMakeHumanAnim() const;
 	/** The everyday motion it is in (docs/design/mocap-clips.md), for smoke tests. */
 	const colony::MotionTrack& GetMotionTrack() const { return MotionTrack; }
 private:

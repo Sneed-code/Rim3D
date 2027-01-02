@@ -5162,7 +5162,7 @@ void saveGatherings(Ar& ar, GatheringState& s) {
             ar.value("role", p.role);
             ar.value("with", p.with);
             ar.value("lead", p.lead);
-            ar.require(p.role <= GatherRole::Musician, "the save file has a bad place at a gathering");
+            ar.require(p.role <= GatherRole::Juggler, "the save file has a bad place at a gathering");
         });
         ar.text("mishap", g.mishap);
         ar.list("lines", g.lines, [&](std::string& l) { ar.text(nullptr, l); });

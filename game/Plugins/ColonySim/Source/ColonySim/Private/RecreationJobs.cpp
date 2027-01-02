@@ -15,6 +15,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Social.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 
@@ -381,6 +382,38 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
         const CellRect rect = footprint.rect();
         if (activity.openSky && !isOutdoorsCell(CellPos{rect.minX, rect.minY, rect.level})) {
             continue;
+        }
+        // The one it is together with is at it already: next to them, even a step further out.
+        const Worker* mate = nullptr;
+        if (const Social* social = activity.couples ? reg.try_get<Social>(pawn) : nullptr) {
+            for (const Bond& bond : social->bonds) {
+                const bool together = bond.kind == BondKind::Spouse || bond.kind == BondKind::Lover || bond.kind == BondKind::Concubine;
+                const Worker* other = together && reg.valid(bond.other) ? reg.try_get<Worker>(bond.other) : nullptr;
+                if (other != nullptr && other->job.type == JobType::Recreate && other->job.activity == activity.def && other->job.thing == building && mate == nullptr) {
+                    mate = other;
+                }
+            }
+        }
+        if (mate != nullptr) {
+            float nearest = 0.0f;
+            CellPos beside;
+            const CellPos m = mate->job.cell;
+            for (const CellPos& c : {CellPos{m.x + 1, m.y, m.level}, CellPos{m.x - 1, m.y, m.level}, CellPos{m.x, m.y + 1, m.level}, CellPos{m.x, m.y - 1, m.level}}) {
+                const float toX = static_cast<float>(rect.minX) + static_cast<float>(rect.sizeX) * 0.5f - (static_cast<float>(c.x) + 0.5f);
+                const float toY = static_cast<float>(rect.minY) + static_cast<float>(rect.sizeY) * 0.5f - (static_cast<float>(c.y) + 0.5f);
+                const float off = toX * toX + toY * toY;
+                const bool inside = c.x >= rect.minX && c.x < rect.minX + rect.sizeX && c.y >= rect.minY && c.y < rect.minY + rect.sizeY;
+                if (!inside && (nearest <= 0.0f || off < nearest) && free(building, c)) {
+                    nearest = off;
+                    beside = c;
+                }
+            }
+            if (nearest > 0.0f) {
+                out.thing = building;
+                out.chair = kNoEntity;
+                out.cell = beside;
+                return true;
+            }
         }
         const int reach = activity.reach;
         for (int y = rect.minY - reach; y <= rect.minY + rect.sizeY - 1 + reach; ++y) {
