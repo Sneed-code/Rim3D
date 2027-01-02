@@ -19,3 +19,5 @@ neck, prisoners hang in wall shackles and frames. `docs/design/captives.md`.
 Rough film: project files `l2iv9g/captives_rough.mp4`, by `tools/captives/film.py` with the game's own rule.
 
 Checks, 2 January 2027, in the cloud: all unit tests, all 50 other ctest runs, `check_defs`, tools tests, `uecheck` clean; `simcheck` clean on the changed files.
+
+fnxux8 29d9ccdd6 (hands that hold, flute, slow dance) merged in, 2 January 2027. On the merged code only the 18 test files it touches were run (243 cases, all pass), with `check_defs`, `uecheck`, `simcheck` on 5 files and the tools tests; the full ctest run was before this merge.

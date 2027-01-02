@@ -39,6 +39,7 @@ namespace colony {
 
 namespace {
 
+constexpr int64_t kMotionTune = 720;       // seconds of the game a tune lasts at a dance (ours): every second one is slow
 constexpr float kMotionPairStep = 0.75f;    // a pair's two take at most this many metres to each other (ours)
 constexpr float kMotionNearest = 0.28f;     // a body never goes nearer than this to the side of what it works at (ours)
 constexpr float kMotionPetStep = 1.0f;     // the one who pets an animal steps at most this far up to it (ours)
@@ -83,7 +84,8 @@ void motionFace(MotionView& out, float dx, float dy) {
 // What a Motions def calls what this one does at a gathering.
 const char* motionAct(const GatherPlace& place, GatherAct act) {
     switch (place.role) {
-        case GatherRole::Musician: return "Musician";
+        case GatherRole::Musician: return place.faceX != 0.0f || place.faceY != 0.0f ? "Flute" : "Musician";  // on its feet, or on a chair
+        case GatherRole::Juggler: return "Juggle";
         case GatherRole::Speaker: return "Speaker";
         case GatherRole::Watcher: return act == GatherAct::Dance || act == GatherAct::Throw ? "Cheer" : "Watch";
         case GatherRole::Guest:
@@ -190,6 +192,11 @@ void Sim::addMotions(Snapshot& out) const {
             }
             const GatherPlace* q = p.with != kNoEntity ? gatherings_->placeOf(p.with) : nullptr;
             const WorkMotion* pair = q != nullptr && q->with == p.who ? motionBook_.pairAct(gatherActName(act)) : nullptr;
+            // Two who are together hold each other at every second tune.
+            if (pair != nullptr && act == GatherAct::Dance && v->partner == p.with && (time_.seconds / kMotionTune) % 2 == 0) {
+                const WorkMotion* slow = motionBook_.pairAct("SlowDance");
+                pair = slow != nullptr ? slow : pair;
+            }
             ThingView* o = nullptr;
             if (pair != nullptr && settled(*q, o)) {
                 ThingView& lead = p.lead ? *v : *o;
@@ -682,6 +689,47 @@ void Sim::addMotions(Snapshot& out) const {
                     a.faceX = place.leadFaceX;
                     a.faceY = place.leadFaceY;
                     a.sync = sync;
+                    MotionView b = a;
+                    b.with = lead.id;
+                    b.side = static_cast<uint8_t>(MotionSide::Partner);
+                    b.x = place.partnerX;
+                    b.y = place.partnerY;
+                    b.faceX = place.partnerFaceX;
+                    b.faceY = place.partnerFaceY;
+                    add(lead, a);
+                    add(partner, b);
+                    continue;
+                }
+            }
+        }
+
+        // Two who are together dance close, next to each other on the same side of what gives the light.
+        if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity && motionBook_.pairAct("SlowDance") != nullptr &&
+            defs_->get(job.activity).flag("couples")) {
+            const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
+            ThingView* o = otherWorker != nullptr && looksOf(v->partner) != nullptr ? viewOf(v->partner) : nullptr;
+            if (o != nullptr && o->motion < 0 && motionFree(*o) && otherWorker->job.type == JobType::Recreate && otherWorker->job.activity == job.activity &&
+                otherWorker->job.thing == job.thing && jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id) && o->level == v->level &&
+                std::abs(job.cell.x - otherWorker->job.cell.x) + std::abs(job.cell.y - otherWorker->job.cell.y) == 1) {
+                const Colonist* mine = reg.try_get<Colonist>(entity);
+                const Colonist* theirs = reg.try_get<Colonist>(o->id);
+                const bool follows = mine != nullptr && theirs != nullptr && mine->female != theirs->female ? mine->female : o->id < v->id;
+                ThingView& lead = follows ? *o : *v;
+                ThingView& partner = follows ? *v : *o;
+                const WorkMotion* slow = motionBook_.pairAct("SlowDance");
+                const PairPlace place = placePair(*slow, lead.x, lead.y, partner.x, partner.y, (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f / motionBook_.bodyHeightM,
+                                                  kMotionPairStep, motionGirth(looksOf(lead.id), looksOf(partner.id)));
+                if (place.ok) {
+                    MotionView a;
+                    a.def = slow->def;
+                    a.with = partner.id;
+                    a.side = static_cast<uint8_t>(MotionSide::Lead);
+                    a.placed = true;
+                    a.x = place.leadX;
+                    a.y = place.leadY;
+                    a.faceX = place.leadFaceX;
+                    a.faceY = place.leadFaceY;
+                    a.sync = static_cast<float>(time_.steps % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
                     MotionView b = a;
                     b.with = lead.id;
                     b.side = static_cast<uint8_t>(MotionSide::Partner);

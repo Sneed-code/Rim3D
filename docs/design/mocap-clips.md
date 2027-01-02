@@ -111,7 +111,7 @@ holds the tool.
 - Nothing in the game to play them for: Shower, FireExtinguisher, CommsConsole, Surrender, PairArrest, PairComfort, Sculpt,
   PairSitBedEdge, PairSitOnBed.
 - The game has a better one: PairKiss, PairBrawl (real punches), PairHelpUp (getting up by itself), HuntKneelShoot (the gun
-  hold owns the hands). PairSlowDance has a tracking error (the partner spins).
+  hold owns the hands). PairSlowDance has a tracking error (the partner spins): `PairSlowDanceA/B` (game_prep) keep only the good seconds, there and back, and are what the game plays (SlowDance).
 - Horses, vehicles, cockpit and mech clips belong to 7n9xzd and ttf5kw.
 
 ## Where the clips play (first plan; the defs above are what is true)
@@ -136,7 +136,7 @@ holds the tool.
 | TendPatient / Operate | PairTend / PairSurgery |
 | Rescue / CapturePrisoner | PairRescueCarry / PairArrest, PairHelpUp |
 | Recreation: meditate, campfire, horseshoes, chess, billiards, music, TV, workout | Pray, CampfireSit, Horseshoes, Chess, Billiards, Guitar, WatchTv, PushUps/Squats |
-| Talk (Chitchat, DeepTalk, KindWords) / Insult, Slight / lovers | PairChitchat / PairArgument / PairHug, PairKiss, PairCuddle, PairHoldHandsWalk, PairSlowDance |
+| Talk (Chitchat, DeepTalk, KindWords) / Insult, Slight / lovers | PairChitchat / PairArgument / PairHug, PairKiss, PairCuddle, PairHoldHandsWalk, PairSlowDanceA/B |
 | Mental breaks: Tantrum / sad ones / social fight | Tantrum / SadSlump+SadHuddle / PairBrawl |
 | Drunk or high; leg injury; nausea; fear | DrunkStagger; LimpWalk, SelfBandage; Vomit; Surrender, Cower |
 | Vehicles | Mount/Ride/DismountBike, Quad, Enter/Drive/ExitBuggy, Enter/Fly/ExitCockpit, MechClimbInOut |

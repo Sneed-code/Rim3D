@@ -8645,6 +8645,44 @@ void ASimPawnActor::PutClipArms(colony::pairfit::Body& Mine) const
 	}
 }
 
+bool ASimPawnActor::GetClipHand(bool bRight, colony::holds::Hand& Out) const
+{
+	colony::pairfit::Body Mine;
+	if (!Body || !GetFitBody(Mine) || !FaceHold::HandOf(*this, bRight, Out))
+	{
+		return false;
+	}
+	const TCHAR* S = bRight ? TEXT("r") : TEXT("l");
+	const auto Joint = [this, S](const TCHAR* Of) { return FName(*FString::Printf(TEXT("%s_%s"), Of, S)); };
+	for (const TCHAR* Of : {TEXT("hand"), TEXT("index_01"), TEXT("index_02"), TEXT("index_03"), TEXT("middle_01"), TEXT("middle_02"), TEXT("pinky_01"), TEXT("thumb_03")})
+	{
+		if (Body->GetBoneIndex(Joint(Of)) == INDEX_NONE)
+		{
+			return true;  // no such mannequin: as it is drawn
+		}
+	}
+	PutClipArms(Mine);
+	const FVector Palm0 = Body->GetBoneLocation(Joint(TEXT("hand")));
+	const double Was = FVector::Dist(Palm0, Body->GetBoneLocation(Joint(TEXT("middle_01"))));
+	if (Was < 0.1)
+	{
+		return true;
+	}
+	using namespace colony::arm;
+	const int32 Side = bRight ? 1 : 0;
+	const double Grown = length(sub(Mine.knuckle[Side], Mine.wrist[Side])) / Was;
+	const auto At = [&](const TCHAR* Of) { return add(Mine.wrist[Side], mul(PawnFitV(Body->GetBoneLocation(Joint(Of)) - Palm0), Grown)); };
+	Out.wrist = Mine.wrist[Side];
+	Out.index1 = At(TEXT("index_01"));
+	Out.index2 = At(TEXT("index_02"));
+	Out.index3 = At(TEXT("index_03"));
+	Out.middle1 = At(TEXT("middle_01"));
+	Out.middle2 = At(TEXT("middle_02"));
+	Out.pinky1 = At(TEXT("pinky_01"));
+	Out.thumb3 = At(TEXT("thumb_03"));
+	return true;
+}
+
 bool ASimPawnActor::UpdateExecutionHands(const colony::ThingView& Now, UMakeHumanAnimInstance& Anim)
 {
 	const UExecutionSubsystem* Executions = Now.executing != colony::kNoEntity && !bRagdoll && IsInMotionClip() ? UExecutionSubsystem::Get(GetWorld()) : nullptr;
@@ -8719,6 +8757,10 @@ void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::Thi
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const colony::pairfit::HandGoal& Hand = Fit.hand[Side];
+		if (bHandsCarry && Hand.weight <= 0.0)
+		{
+			continue;
+		}
 		Anim->SetPairHand(Side == 1, static_cast<float>(Hand.weight), PawnFitF(Hand.wrist), PawnFitF(Hand.frame.fingers), PawnFitF(Hand.frame.palm), PawnFitF(PairFollow.pole(Side)));
 	}
 	Anim->SetHeadTip(static_cast<float>(Fit.nod), static_cast<float>(Fit.aside));

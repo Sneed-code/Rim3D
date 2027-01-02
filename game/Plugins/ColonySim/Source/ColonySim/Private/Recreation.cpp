@@ -168,6 +168,7 @@ RecreationRules RecreationRules::read(const DefDatabase& defs) {
         a.chairs = def.flag("chairs");
         a.waterside = def.flag("waterside");
         a.swims = def.flag("swims");
+        a.couples = def.flag("couples");
         a.exerts = def.flag("exerts");
         a.reach = std::max(1, static_cast<int>(def.integer("reach", 1)));
         if (a.building.empty() && a.buildingFlag.empty() && !a.outdoors && !a.chairs) {

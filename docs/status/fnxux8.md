@@ -13,6 +13,10 @@ doing, 11 of them for two). `docs/design/town-ai.md` "A town you can watch", `do
   `Mocap/clean/` to `game\Saved\Mocap\<Name>\` as for i36rct, **also the newly cut ones** (`Pair*B`, `PairPortersA`, `PickUpBasket`, `PickUpLoad`, `PutDownLoad`, `PlayFluteStand`, `JuggleStand`).
 - Art steps: `town-life-models`, `town-life-art` (new), then the animation import, `solid-shapes` and `breakables` again for the 15 `TP_` pieces.
 - Smokes: `townlife` (new, records only), `smoking`, `carry`, `motion`, `work` if there is one that plays work tools.
+- Second round (sneed's answer to the film): flute at the lips, hands really at the handles or edges of what one or two carry (`grip`,
+  `carried::Gripper`, `UCarriedThingsSubsystem::StepHands`), flute and juggling as recreation and at parties, slow dance for couples.
+  Chest and flute models remade (chest turned 90 degrees, handles further out), `PairPortersA/B` cut anew, `PairSlowDanceA/B` new: take the tar
+  and these clips again even if the PC has them. 67 clips of this branch and i36rct now stand in `assets/pc_files.txt`.
 - To look at in the game: wet washing and the spear against very fat bodies, the chest lifted by two of very different height.
 
 Film of a few on men and women: project files `fnxux8/town_life_rough.mp4`, made by `tools/townlife/film.py` with the game's own rules (bodies are MakeHuman's).
