@@ -45,7 +45,12 @@ for w in wanted:
 spec = json.loads((REPO / 'assets/mocap_clips.json').read_text(encoding='utf-8'))
 report = json.loads((mocap / 'clean/clean_report.json').read_text(encoding='utf-8'))
 finished = {p.name for p in (mocap / 'clean').iterdir() if p.is_dir()}
-videos = {p.stem: f'{k}/{p.name}' for k in ('omni', 'muse', 'grok') for p in (mocap / k).glob('*.mp4')}
+# The films themselves may have moved to the PC: every name ever seen stays in videos.txt.
+listed = mocap / 'videos.txt'
+names_seen = set(listed.read_text(encoding='utf-8').split()) if listed.exists() else set()
+names_seen |= {f'{k}/{p.name}' for k in ('omni', 'muse', 'grok') for p in (mocap / k).glob('*.mp4')}
+listed.write_text('\n'.join(sorted(names_seen)) + '\n', encoding='utf-8')
+videos = {n.split('/')[1][:-4]: n for n in sorted(names_seen)}
 groups = {'omni': 'Filmed with Omni (one person, work and daily life)', 'muse': 'Filmed with Meta Muse (mostly two people)',
           'grok': 'Filmed with Grok (mounts, spells, storms, fright, monsters, smoking and drugs, town life)', 'cmu': 'Free recordings of real people (CMU library, no video)'}
 rows, seen, waiting = {g: [] for g in groups}, set(), []
@@ -75,7 +80,7 @@ yes = sum(r[4] == 'yes' for g in rows.values() for r in g) + sum(n in used for n
 out = ['# Every motion clip: what it shows and where it is', '',
        'Made by `tools/mocap/clip_index.py`; run it again after adding clips, never edit by hand.', '',
        '- **Finished motion**: `Mocap/clean/<Name>/<Name>.fbx` in the project files; on the PC `C:\\Dev\\Rim3D\\game\\Saved\\Mocap\\<Name>\\` (the game loads it there: never move it).',
-       '- **Video**: `Mocap/omni`, `Mocap/muse` or `Mocap/grok` in the project files; Grok ones also in `D:\\Archive\\Projects\\Rimworld-Rim3D\\Grok-clips\\mocap-videos`.',
+       '- **Video**: `Mocap/omni`, `Mocap/muse` or `Mocap/grok` in the project files, or once moved the same folders in `D:\\Archive\\Projects\\Rimworld-Rim3D`.',
        '- **Reference videos** (weather, fire, animals, monsters; to look at, not motions): `grok-reference/`, and `...\\Grok-clips\\reference-videos`.',
        '- **In the game** = the newest branch plays it (waiting packs included). "Not yet" = finished, but nothing plays it.', '',
        f'{total + len(other)} finished motions, {yes} of them in the game or a waiting pack.', '']
