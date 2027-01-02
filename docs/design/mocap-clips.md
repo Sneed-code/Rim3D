@@ -315,3 +315,24 @@ Ready only when also in `assets/animations.json`.
 | PairServePot (+ Partner) | ladles from a pot 80 cm into the other's bowl | muse_t_D_serving_food |
 | PairBegCoin (+ Partner) | a beggar sits on the ground, the other stops and gives a coin | muse_t_E_begging |
 | PairPorters (+ Partner) | two lift a chest 1.2 m, carry it, set it down | muse_t_F_two_porters |
+
+## People in cuffs, irons and ropes (2 Jan 2027, cut by rule from clips above)
+`tools/captives/clips.py` makes them; who plays them when: `docs/design/captives.md`.
+
+| Clip | What it shows |
+|---|---|
+| CaptiveStand (loop) | stands in cuffs, hands before the belly, head low |
+| CaptiveRestless (loop) | stands in cuffs, looks about, shifts from foot to foot |
+| CaptiveWalk (loop) | shuffles in leg irons, wrists cuffed before the belly |
+| CaptiveWalkBehind (loop) | shuffles in leg irons, wrists behind the back |
+| CaptiveStumble | catches a foot in the chain, goes down on one knee and gets up again |
+| CaptiveKneelDown | from standing down on the knees, hands tied behind the back |
+| CaptiveKneel (loop) | kneels, hands tied behind the back |
+| CaptiveKneelUp | from the knees up on the feet, hands tied behind the back |
+| CaptiveSit (loop) | sits on the ground in cuffs, knees up, head down |
+| CaptiveSitBehind (loop) | sits cross-legged, hands tied behind the back |
+| CaptiveHogtied (loop) | lies face down, wrists and ankles tied together behind the back, breathing |
+| CaptiveHogtiedStruggle (loop) | hogtied: rocks, pulls at the rope, gives up |
+| CaptiveHang (loop) | hangs by the wrists, arms and legs spread, chained to a wall or frame; head down, shifts the weight |
+| CaptiveHangPull (loop) | hangs in the chains, pulls at them and lifts the head |
+| CaptiveFreed | let go: rubs one wrist, then the other |

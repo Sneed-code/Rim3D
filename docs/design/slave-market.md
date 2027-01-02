@@ -46,6 +46,8 @@ Social and a town's 2% on top. Numbers in `data/defs/Rules/SlaveMarketRules.json
 - Trades and gifts struck while another map is on screen now carry that map's tile (`USimSubsystem::Submit`). Before, the panel sent them to the
   home colony, where they failed.
 
+How they stand, sit and walk in chains: `captives.md`.
+
 ## The place
 
 `CityDistrictSlaveMarket.cpp`, pieces in `tools/citygen/district/slave_market.py`. The rule: the free 34 by 29 m plot on a street (not a lane) nearest to

@@ -3451,6 +3451,111 @@
       "loop": true,
       "comment": "Juggles three balls, the feet under the hips. Cut by tools/mocap/game_prep.py from Juggle 0.0-end s.",
       "source": "project files Mocap/clean/JuggleStand/JuggleStand.fbx"
+    },
+    {
+      "name": "CaptiveStand",
+      "fbx": "game/Saved/Mocap/CaptiveStand/CaptiveStand.fbx",
+      "loop": true,
+      "comment": "Stands in cuffs, hands before the belly, head low. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveStand/CaptiveStand.fbx"
+    },
+    {
+      "name": "CaptiveRestless",
+      "fbx": "game/Saved/Mocap/CaptiveRestless/CaptiveRestless.fbx",
+      "loop": true,
+      "comment": "Stands in cuffs, looks about, shifts from foot to foot. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveRestless/CaptiveRestless.fbx"
+    },
+    {
+      "name": "CaptiveWalk",
+      "fbx": "game/Saved/Mocap/CaptiveWalk/CaptiveWalk.fbx",
+      "loop": true,
+      "comment": "Shuffles in leg irons, wrists cuffed before the belly. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveWalk/CaptiveWalk.fbx"
+    },
+    {
+      "name": "CaptiveWalkBehind",
+      "fbx": "game/Saved/Mocap/CaptiveWalkBehind/CaptiveWalkBehind.fbx",
+      "loop": true,
+      "comment": "Shuffles in leg irons, wrists behind the back. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveWalkBehind/CaptiveWalkBehind.fbx"
+    },
+    {
+      "name": "CaptiveStumble",
+      "fbx": "game/Saved/Mocap/CaptiveStumble/CaptiveStumble.fbx",
+      "loop": false,
+      "comment": "Catches a foot in the chain, goes down on one knee and gets up again. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveStumble/CaptiveStumble.fbx"
+    },
+    {
+      "name": "CaptiveKneelDown",
+      "fbx": "game/Saved/Mocap/CaptiveKneelDown/CaptiveKneelDown.fbx",
+      "loop": false,
+      "comment": "From standing down on the knees, hands tied behind the back. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveKneelDown/CaptiveKneelDown.fbx"
+    },
+    {
+      "name": "CaptiveKneel",
+      "fbx": "game/Saved/Mocap/CaptiveKneel/CaptiveKneel.fbx",
+      "loop": true,
+      "comment": "Kneels, hands tied behind the back. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveKneel/CaptiveKneel.fbx"
+    },
+    {
+      "name": "CaptiveKneelUp",
+      "fbx": "game/Saved/Mocap/CaptiveKneelUp/CaptiveKneelUp.fbx",
+      "loop": false,
+      "comment": "From the knees up on the feet, hands tied behind the back. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveKneelUp/CaptiveKneelUp.fbx"
+    },
+    {
+      "name": "CaptiveSit",
+      "fbx": "game/Saved/Mocap/CaptiveSit/CaptiveSit.fbx",
+      "loop": true,
+      "comment": "Sits on the ground in cuffs, knees up, head down. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveSit/CaptiveSit.fbx"
+    },
+    {
+      "name": "CaptiveSitBehind",
+      "fbx": "game/Saved/Mocap/CaptiveSitBehind/CaptiveSitBehind.fbx",
+      "loop": true,
+      "comment": "Sits cross-legged, hands tied behind the back. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveSitBehind/CaptiveSitBehind.fbx"
+    },
+    {
+      "name": "CaptiveHogtied",
+      "fbx": "game/Saved/Mocap/CaptiveHogtied/CaptiveHogtied.fbx",
+      "loop": true,
+      "comment": "Lies face down, wrists and ankles tied together behind the back, breathing. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveHogtied/CaptiveHogtied.fbx"
+    },
+    {
+      "name": "CaptiveHogtiedStruggle",
+      "fbx": "game/Saved/Mocap/CaptiveHogtiedStruggle/CaptiveHogtiedStruggle.fbx",
+      "loop": true,
+      "comment": "Hogtied: rocks, pulls at the rope, gives up. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveHogtiedStruggle/CaptiveHogtiedStruggle.fbx"
+    },
+    {
+      "name": "CaptiveHang",
+      "fbx": "game/Saved/Mocap/CaptiveHang/CaptiveHang.fbx",
+      "loop": true,
+      "comment": "Hangs by the wrists, arms and legs spread, chained to a wall or frame; head down, shifts the weight. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveHang/CaptiveHang.fbx"
+    },
+    {
+      "name": "CaptiveHangPull",
+      "fbx": "game/Saved/Mocap/CaptiveHangPull/CaptiveHangPull.fbx",
+      "loop": true,
+      "comment": "Hangs in the chains, pulls at them and lifts the head. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveHangPull/CaptiveHangPull.fbx"
+    },
+    {
+      "name": "CaptiveFreed",
+      "fbx": "game/Saved/Mocap/CaptiveFreed/CaptiveFreed.fbx",
+      "loop": false,
+      "comment": "Let go: rubs one wrist, then the other. Made by tools/captives/clips.py.",
+      "source": "project files Mocap/clean/CaptiveFreed/CaptiveFreed.fbx"
     }
   ],
   "sets": [

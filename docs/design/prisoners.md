@@ -66,6 +66,9 @@ is under `feedBelow` (0.3). `JobType::FeedPrisoner`: pick the food up, walk to t
 `PawnAction::FeedPawn`); its food rises by the nutrition, `PawnAte` (`message` "fed", so no table thought). Doctors tend
 prisoners (`medicalColonist`) and carry a downed prisoner to its prison bed (`needsRescue`).
 
+Cuffs, leg irons and shackles on the wall of the cell: `captives.md`. With nothing else to do a prisoner hangs in free shackles of its room for
+a few hours at a time. Needs, talks and tending go on as above.
+
 ## Talks
 
 `ChatWithPrisoners` (Warden): a prisoner is due when its mode wants a talk, `chatIntervalSeconds` have passed since the last
