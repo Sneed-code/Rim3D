@@ -53,10 +53,19 @@ CLIPS = {
                     "comment": "One overhand stroke with a step, right hand, over and over."},
     "CaneStrokes": {"parts": [("CaneStroke", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
                     "comment": "One sideways stroke with the right hand, over and over."},
+    "SmokeEasy": {"parts": [("SmokeDraw", 0.5, 4.2, False), ("SmokeDraw", 4.2, 3.5, True, 5)], "origin": "start", "loop": True, "close": True,
+                    "comment": "A draw on a smoke, standing; then the arm held out at ease for a while."},
     "PairCuddleB": {"parts": [("PairCuddlePartner", 0.0, None, False)], "own": True, "pair": "PairCuddle", "loop": True},
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
     "PairProposalB": {"parts": [("PairProposalPartner", 0.0, None, False)], "own": True, "pair": "PairProposal"},
+    "PairPassJointB": {"parts": [("PairPassJointPartner", 0.0, None, False)], "own": True, "pair": "PairPassJoint"},
+    "PairGiveLightB": {"parts": [("PairGiveLightPartner", 0.0, None, False)], "own": True, "pair": "PairGiveLight"},
+    "PairTalkSmokeB": {"parts": [("PairTalkSmokePartner", 0.0, None, False)], "own": True, "pair": "PairTalkSmoke", "loop": True},
+    "PairShareBenchA": {"parts": [("PairShareBench", 0.0, 8.7, False), ("PairShareBench", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
+                        "comment": "Two on a bench: one draws, hands it over, the other draws; then the same backwards, so it comes back (Grok)."},
+    "PairShareBenchB": {"parts": [("PairShareBenchPartner", 0.0, 8.7, False), ("PairShareBenchPartner", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
+                        "comment": "Two on a bench: one draws, hands it over, the other draws; then the same backwards, so it comes back (Grok)."},
     "PairHugA": {"parts": [("PairHug", 0.3, 1.5, False), ("PairHug", 2.7, 4.4, False), ("PairHug", 4.4, 3.2, True), ("PairHug", 1.5, 0.6, True)],
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
     "PairHugB": {"parts": [("PairHugPartner", 0.3, 1.5, False), ("PairHugPartner", 2.7, 4.4, False), ("PairHugPartner", 4.4, 3.2, True), ("PairHugPartner", 1.5, 0.6, True)],
@@ -68,7 +77,7 @@ CLIPS = {
     "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
                          "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py)."},
 }
-PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
+PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
 BLEND = 0.35
 
 
@@ -301,7 +310,9 @@ def register(out):
         length = report["clips"].get(name, {}).get("seconds") or seconds.get(name) or takes.get(name, {}).get("seconds")
         if not length:
             raise SystemExit(f"{name}: its length is not known (MOCAP_SECONDS)")
-        lines.append(json.dumps({"defName": name, "seconds": round(length, 3), "loop": bool(rows[name].get("loop"))}))
+        row = {"defName": name, "seconds": round(length, 3), "loop": bool(rows[name].get("loop"))}
+        row.update({k: v for k, v in takes.get(name, {}).items() if k not in row})  # draws, breaths, what is in the hands: docs/design/smoking.md
+        lines.append(json.dumps(row))
     takes_path.parent.mkdir(parents=True, exist_ok=True)
     takes_path.write_text("[\n  " + ",\n  ".join(lines) + "\n]\n", encoding="utf-8")
     print(len(report["clips"]), "prepared clips registered,", len(lines), "takes")

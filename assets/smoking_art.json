@@ -1,0 +1,520 @@
+{
+ "note": "Small things people smoke, drink and take, written by tools/smoking/pack.py",
+ "prep": {
+  "Tool_Joint": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Joint_Fresh": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Joint_Half": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Pipe": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Pipe_Clay": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Pipe_Cob": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Pipe_Carved": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Hose": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_HoseLink": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_BeerBottle": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_BeerBottle_B": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Mug": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_TeaCup": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Injector": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Pill": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Straw": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Lighter": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_Lighter_B": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  },
+  "Tool_PowderMirror": {
+   "kind": "item",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "SK_Textures",
+   "lamps": false,
+   "tinted": true
+  }
+ },
+ "buildings": [
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Joint",
+    "fbx": "assets/raw/codex/Tool_Joint/Tool_Joint_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Joint_Fresh",
+    "fbx": "assets/raw/codex/Tool_Joint_Fresh/Tool_Joint_Fresh_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Joint_Half",
+    "fbx": "assets/raw/codex/Tool_Joint_Half/Tool_Joint_Half_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Pipe",
+    "fbx": "assets/raw/codex/Tool_Pipe/Tool_Pipe_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Pipe_Clay",
+    "fbx": "assets/raw/codex/Tool_Pipe_Clay/Tool_Pipe_Clay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Pipe_Cob",
+    "fbx": "assets/raw/codex/Tool_Pipe_Cob/Tool_Pipe_Cob_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Pipe_Carved",
+    "fbx": "assets/raw/codex/Tool_Pipe_Carved/Tool_Pipe_Carved_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Hose",
+    "fbx": "assets/raw/codex/Tool_Hose/Tool_Hose_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_HoseLink",
+    "fbx": "assets/raw/codex/Tool_HoseLink/Tool_HoseLink_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_BeerBottle",
+    "fbx": "assets/raw/codex/Tool_BeerBottle/Tool_BeerBottle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_BeerBottle_B",
+    "fbx": "assets/raw/codex/Tool_BeerBottle_B/Tool_BeerBottle_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Mug",
+    "fbx": "assets/raw/codex/Tool_Mug/Tool_Mug_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_TeaCup",
+    "fbx": "assets/raw/codex/Tool_TeaCup/Tool_TeaCup_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Injector",
+    "fbx": "assets/raw/codex/Tool_Injector/Tool_Injector_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Pill",
+    "fbx": "assets/raw/codex/Tool_Pill/Tool_Pill_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Straw",
+    "fbx": "assets/raw/codex/Tool_Straw/Tool_Straw_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Lighter",
+    "fbx": "assets/raw/codex/Tool_Lighter/Tool_Lighter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_Lighter_B",
+    "fbx": "assets/raw/codex/Tool_Lighter_B/Tool_Lighter_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Codex Astra 6.3 (our own model); textures: Poly Haven and ambientCG scans (CC0)",
+   "art": {
+    "name": "Tool_PowderMirror",
+    "fbx": "assets/raw/codex/Tool_PowderMirror/Tool_PowderMirror_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SK_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Smoking/Materials",
+    "normalOpenGL": true,
+    "nanite": false,
+    "kit": true,
+    "lods": [
+     0.4,
+     0.12
+    ],
+    "vertexTint": "KD_"
+   }
+  }
+ ]
+}

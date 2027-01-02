@@ -24,6 +24,8 @@
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 #include "BodyTubes.h"
+#include "FaceHold.h"
+#include "SmokingSubsystem.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "MetaHumanEyes.h"
@@ -75,6 +77,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Executions.h"
+#include "ColonySim/Exhale.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
@@ -896,6 +899,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
+	UpdateRailLean(Bridge, Now, DeltaTime * Speed);
+	UpdateHandToFace(Bridge, Now);
 	HoldPoolEdge(DeltaTime * Speed);
 	HoldGlider(Bridge, Now, Location, DeltaTime);
 	UpdateUnclip(Bridge, Now);
@@ -3826,6 +3831,26 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			}
 			Channel(Curves, TEXT("mouthClose")) *= 1.0f - Open;
 		}
+	}
+	// What a drug does to a face (Motions `face`), the lips closing round a smoke or a bottle, and rounded to let the smoke out
+	// (docs/design/smoking.md).
+	if (!bPreview && !Now.dead && !Now.asleep)
+	{
+		const USimSubsystem* FaceSource = MotionTrack.playing().valid() && Fight <= 0.0f && LipSyncShare <= 0.0f ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+		const std::string HighFace = FaceSource && FaceSource->GetDefs() && MotionTrack.atMain() ? FaceSource->GetDefs()->get(MotionTrack.playing()).text("face") : std::string();
+		if (!HighFace.empty())
+		{
+			Library.AddNamedCurves(PawnArkitExpression(HighFace.c_str()), 0.7f, Curves);
+		}
+		const USmokingSubsystem* Smoking = GetWorld()->GetSubsystem<USmokingSubsystem>();
+		const float Blows = Smoking ? Smoking->GetBreathing(Now.id) : 0.0f;
+		const TPair<const TCHAR*, float> Lips[] = {{TEXT("mouthPucker"), FMath::Max(0.62f * LipsRound, 0.35f * Blows)}, {TEXT("mouthFunnel"), FMath::Max(0.22f * LipsRound, 0.6f * Blows)},
+			{TEXT("jawOpen"), 0.28f * Blows}, {TEXT("cheekPuff"), 0.12f * Blows}, {TEXT("eyeSquintLeft"), 0.25f * LipsRound}, {TEXT("eyeSquintRight"), 0.25f * LipsRound}};
+		for (const TPair<const TCHAR*, float>& Part : Lips)
+		{
+			Channel(Curves, Part.Key) = FMath::Max(Channel(Curves, Part.Key), Part.Value);
+		}
+		Channel(Curves, TEXT("mouthClose")) *= 1.0f - Blows;
 	}
 	// Where the eyes look, and the lids with them.
 	FPawnEyes Eyes = FPawnEyes::Take(Library, Curves);
@@ -8637,6 +8662,90 @@ void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::Thi
 	Anim->SetHeadTip(static_cast<float>(Fit.nod), static_cast<float>(Fit.aside));
 }
 
+bool ASimPawnActor::GetLips(FVector& Out, FVector& OutAhead) const
+{
+	const USkeletalMesh* Asset = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	static const FName LipsHead(TEXT("head"));
+	const BodyTubes::FBody* Mine = Asset && MakeHumanMesh->GetBoneIndex(LipsHead) != INDEX_NONE ? BodyTubes::Of(*Asset, GetShapeSliders()) : nullptr;
+	if (!Mine || Mine->LipsAhead.IsNearlyZero())
+	{
+		return false;
+	}
+	const FTransform Skull = MakeHumanMesh->GetSocketTransform(LipsHead, RTS_World);
+	Out = Skull.TransformPosition(Mine->Lips);
+	OutAhead = Skull.TransformVectorNoScale(Mine->LipsAhead);
+	return true;
+}
+
+void ASimPawnActor::UpdateHandToFace(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	// The clip was filmed on somebody else: its hand stops where that mouth was. Moved by what is missing, and only while the
+	// thing is at the face (the takes' `draws`), so the rest of the movement stays as it was filmed.
+	constexpr float ToFaceMostCm = 25.0f;
+	constexpr float ToTheirsMostCm = 40.0f;  // a short one's flame up to a tall one's smoke
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh && (Now.motionTool || bHandToFace) ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	const colony::MotionTrack::Frame& Frame = MotionTrack.now();
+	USimPawnSubsystem* Pawns = Now.motionTool && !bRagdoll && Frame.take >= 0 && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const colony::MotionBook* Book = Pawns ? &Pawns->GetMotionBook() : nullptr;
+	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
+	FaceHold::FThing Held;
+	FaceHold::FPlaced Placed;
+	colony::pairfit::Body Drawn;
+	float Near = 0.0f;
+	const colony::MotionTake* Take = Motion && static_cast<size_t>(Frame.take) < Book->takes.size() ? &Book->takes[static_cast<size_t>(Frame.take)] : nullptr;
+	const uint32 Who = static_cast<uint32>(entt::to_integral(Now.id));
+	if (Take && Take->inHand(MotionTrack.atMain(), Frame.time) && FaceHold::Of(Bridge.GetDefs().get(), FaceHold::RowFor(Bridge.GetDefs().get(), FaceHold::ToolOf(*Motion, *Take), Who), Held))
+	{
+		Near = FaceHold::NearOf(*Take, Frame.time);
+	}
+	const bool bDoes = Take && Held.Hold != colony::holds::Hold::None && (Near > 0.0f || Take->otherNear(Frame.time) > 0.0f) && GetFitBody(Drawn) && FaceHold::Place(*this, Held, 1.0f, Placed);
+	if (!bDoes)
+	{
+		if (bHandToFace && !bPairFitOn)
+		{
+			Anim->SetPairShift(true, 0.0f);
+			Anim->SetPairShift(false, 0.0f);
+		}
+		bHandToFace = false;
+		LipsRound = 0.0f;
+		return;
+	}
+	bHandToFace = true;
+	const bool bLights = Take->lights.to > 0.0f;
+	LipsRound = Held.Goal == colony::holds::Goal::Lips && !bLights ? Near : 0.0f;
+	// Where it would be with the hand as the clip has it.
+	colony::pairfit::Body Clip = Drawn;
+	PutClipArms(Clip);
+	const FVector Meets = Placed.Meets + PawnFitF(Clip.wrist[1]) - PawnFitF(Drawn.wrist[1]);
+	if (bLights)
+	{
+		// A light for somebody else: the flame under the end of their smoke, the other hand still round it.
+		const colony::MotionView* View = PawnMotionView(Bridge, Now);
+		const ASimPawnActor* Partner = View ? Pawns->FindPawn(View->with) : nullptr;
+		FVector End = FVector::ZeroVector;
+		const bool bThere = Partner && FaceHold::EndOf(*Partner, Bridge.GetDefs().get(), *Book, static_cast<uint32>(entt::to_integral(View->with)), End);
+		End.Z -= bThere && Held.bFlame ? 1.2 * GetBodyScale() : 0.0;
+		const FVector Along = bThere ? (End - Meets).GetClampedToMaxSize(ToTheirsMostCm) : FVector::ZeroVector;
+		Anim->SetPairShift(true, bThere ? Near : 0.0f, Along);
+		Anim->SetPairShift(false, bThere ? Near : 0.0f, Along);
+		return;
+	}
+	Anim->SetPairShift(true, Near, (Placed.Goal - Meets).GetClampedToMaxSize(ToFaceMostCm));
+	// The lighter to its end, the mirror under the tube, a second hand round the cup: the other hand, the same way.
+	FaceHold::FOther Other;
+	FaceHold::FPlaced Here;
+	const bool bOther = FaceHold::Place(*this, Held, Near, Here) && FaceHold::PlaceOther(*this, Bridge.GetDefs().get(), *Take, Frame.time, Who, Held, Here, Other) && Other.Near > 0.0f;
+	const FVector OtherMeets = Other.Placed.Meets + PawnFitF(Clip.wrist[0]) - PawnFitF(Drawn.wrist[0]);
+	if (bOther || !bPairFitOn)
+	{
+		Anim->SetPairShift(false, bOther ? Other.Near : 0.0f, bOther ? (Other.Placed.Goal - OtherMeets).GetClampedToMaxSize(ToFaceMostCm) : FVector::ZeroVector);
+	}
+}
+
 FVector ASimPawnActor::PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm)
 {
 	// The clip was laid against the pool: its origin stands a clip's own 1.2 m under the edge stones' top. Scaled with the body
@@ -8699,6 +8808,23 @@ void ASimPawnActor::HoldPoolEdge(float GameDelta)
 		const colony::poolmove::Foot& Foot = Holds.foot[Side];
 		const FVector Sole = PoolHold.Origin + (Way(Foot.ankle) - Up * Foot.soleM) * 100.0;
 		Anim->SetFootGoal(Side == 1, static_cast<float>(Foot.weight) * PoolHold.Weight, Sole, Way(Holds.knee));
+	}
+}
+
+void ASimPawnActor::UpdateRailLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta)
+{
+	// Filmed at one rail; every rail and body has its own height. The trunk comes up or down for it, the head stays as it was.
+	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const colony::WorkMotion* Motion = Pawns && !bRagdoll && MotionTrack.atMain() ? Pawns->GetMotionBook().find(MotionTrack.playing()) : nullptr;
+	const colony::MotionView* View = Motion && Motion->rail == 1 ? PawnMotionView(Bridge, Now) : nullptr;
+	if (!View && RailBend == 0.0f)
+	{
+		return;
+	}
+	RailBend = FMath::FInterpConstantTo(RailBend, View ? Motion->railBend(View->seatM, GetBodyScale()) : 0.0f, Delta, 50.0f);
+	if (UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr)
+	{
+		Anim->SetHeadTip(0.7f * RailBend, 0.0f);
 	}
 }
 

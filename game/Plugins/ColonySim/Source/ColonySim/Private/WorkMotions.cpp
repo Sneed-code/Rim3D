@@ -2,6 +2,7 @@
 // (docs/design/mocap-clips.md "In the game").
 #include "ColonySim/WorkMotions.h"
 
+#include "ColonySim/Clock.h"
 #include "ColonySim/Water.h"
 
 #include <algorithm>
@@ -14,6 +15,7 @@ namespace {
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
 constexpr float kMotionPi = 3.14159265358979f;
+constexpr float kMotionTurnFade = 0.7f;  // seconds in which two who changed parts go over into the other one's movement (ours)
 
 int motionTri(const Def& def, const char* path) {
     return def.has(path) ? (def.flag(path) ? 1 : 0) : -1;
@@ -87,7 +89,39 @@ JobType motionJob(const std::string& name) {
     return JobType::None;
 }
 
+// A hand that goes to another thing, stays there over the span and comes back.
+float motionNear(const MotionTake::Draw& span, float time) {
+    constexpr float kThere = 0.45f;  // the hand takes as long to get there as to the mouth
+    if (span.to <= 0.0f) {
+        return 0.0f;
+    }
+    const float t = std::clamp(1.0f - std::max(span.from - time, time - span.to) / kThere, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 }  // namespace
+
+bool MotionTake::inHand(bool main, float time) const {
+    return held.to > 0.0f ? time >= held.from && time <= held.to : main || !draws.empty();
+}
+
+bool MotionTake::otherInHand(float time) const {
+    return !other.empty() && (otherHeld.to <= 0.0f || (time >= otherHeld.from && time <= otherHeld.to));
+}
+
+float MotionTake::otherNear(float time) const { return otherInHand(time) ? motionNear(otherAt, time) : 0.0f; }
+
+float WorkMotion::railBend(float height, float size) const {
+    // The forearms go round the hips with the trunk.
+    return std::asin(std::clamp((height - railM * size) / std::max(0.1f, aheadM * size), -1.0f, 1.0f)) * 180.0f / kMotionPi;
+}
+
+bool WorkMotion::railFits(float height, float size) const {
+    const float bend = railBend(height, size);
+    return rail == 1 && height > 0.0f && bend > -12.0f && bend < 32.0f;  // ours: from nearly upright to a little lower than filmed
+}
+
+float MotionTake::lightsNear(float time) const { return motionNear(lights, time); }
 
 MotionBook MotionBook::read(const DefDatabase& defs) {
     MotionBook book;
@@ -98,6 +132,23 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         take.name = def.defName();
         take.seconds = static_cast<float>(def.number("seconds", 0.0));
         take.loop = def.flag("loop");
+        for (size_t i = 0; i + 1 < def.count("draws"); i += 2) {
+            take.draws.push_back(MotionTake::Draw{static_cast<float>(def.numberAt("draws", i, 0.0)), static_cast<float>(def.numberAt("draws", i + 1, 0.0))});
+        }
+        for (size_t i = 0; i < def.count("breaths"); ++i) {
+            take.breaths.push_back(static_cast<float>(def.numberAt("breaths", i, 0.0)));
+        }
+        const auto span = [&def](const char* key) {
+            return def.count(key) < 2 ? MotionTake::Draw{} : MotionTake::Draw{static_cast<float>(def.numberAt(key, 0, 0.0)), static_cast<float>(def.numberAt(key, 1, 0.0))};
+        };
+        take.held = span("held");
+        take.litFrom = static_cast<float>(def.number("litFrom", 0.0));
+        take.drops = def.flag("drops");
+        take.other = def.text("other");
+        take.otherHeld = span("otherHeld");
+        take.otherAt = span("otherAt");
+        take.tool = def.text("tool");
+        take.lights = span("lights");
         if (take.seconds > 0.0f) {
             book.takes.push_back(std::move(take));
         }
@@ -159,6 +210,19 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.fromSeverity = static_cast<float>(def.number("fromSeverity", 0.0));
         m.every = static_cast<int>(def.integer("every", 0));
         m.when = def.text("when");
+        for (size_t i = 0; i < def.count("uses"); ++i) {
+            m.uses.push_back(def.textAt("uses", i));
+        }
+        m.wall = motionTri(def, "wall");
+        m.backM = static_cast<float>(def.number("backM", 0.0));
+        m.rail = motionTri(def, "rail");
+        m.railM = static_cast<float>(def.number("railM", 0.0));
+        m.aheadM = static_cast<float>(def.number("aheadM", 0.0));
+        m.smokes = def.text("smokes");
+        m.bothHold = def.flag("bothHold");
+        for (size_t i = 0; i < def.count("passes"); ++i) {
+            m.passes.push_back(static_cast<float>(def.numberAt("passes", i, 0.0)));
+        }
         // A list that names nothing this game has must not turn into "any".
         if ((m.at.empty() && def.count("at") > 0) || (m.activities.empty() && def.count("activities") > 0) ||
             (m.talks.empty() && def.count("talks") > 0) || (m.breaks.empty() && def.count("breaks") > 0) ||
@@ -241,7 +305,13 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         }
         if (!motionHas(m.at, ask.at) || !motionHas(m.talks, ask.talk) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
-            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking)) {
+            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking) || !motionIs(m.wall, ask.wall) || !motionIs(m.rail, ask.rail)) {
+            continue;
+        }
+        if (!m.uses.empty() && std::find(m.uses.begin(), m.uses.end(), ask.use) == m.uses.end()) {
+            continue;
+        }
+        if (!momentOf(m, ask.who, ask.step)) {
             continue;
         }
         if (!m.variants.empty()) {
@@ -253,6 +323,29 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
     return nullptr;
 }
 
+bool MotionBook::momentOf(const WorkMotion& motion, uint32_t who, int64_t step) const {
+    if (motion.every <= 0 || motion.main < 0) {
+        return true;
+    }
+    const int64_t at = (step + static_cast<int64_t>((who * 2654435761u) >> 12)) % motion.every;
+    const float seconds = takes[static_cast<size_t>(motion.main)].seconds / motion.rate;
+    return at < static_cast<int64_t>(seconds * static_cast<float>(kStepsPerRealSecondAt1x));
+}
+
+bool MotionBook::leadHolds(const WorkMotion& motion, float sync) const {
+    if (motion.passes.empty() || motion.main < 0) {
+        return true;
+    }
+    const float length = std::max(0.1f, takes[static_cast<size_t>(motion.main)].seconds);
+    const float t = std::max(0.0f, sync) * motion.rate;
+    const int loops = static_cast<int>(t / length);
+    size_t gone = static_cast<size_t>(loops) * motion.passes.size();
+    for (const float pass : motion.passes) {
+        gone += t - static_cast<float>(loops) * length >= pass ? 1 : 0;
+    }
+    return gone % 2 == 0;
+}
+
 const WorkMotion* MotionBook::during(const char* when) const {
     for (const WorkMotion& m : motions) {
         if (m.main >= 0 && m.when == when) {
@@ -260,6 +353,36 @@ const WorkMotion* MotionBook::during(const char* when) const {
         }
     }
     return nullptr;
+}
+
+const WorkMotion* MotionBook::together(const char* first, const char* when, uint32_t pick, float& sync) const {
+    std::vector<const WorkMotion*> fits;
+    for (const WorkMotion& m : motions) {
+        if (m.main >= 0 && m.when == when) {
+            fits.push_back(&m);
+        }
+    }
+    if (fits.empty()) {
+        return nullptr;
+    }
+    if (const WorkMotion* opening = during(first)) {
+        const float seconds = takes[static_cast<size_t>(opening->main)].seconds / opening->rate;
+        if (sync < seconds) {
+            return opening;
+        }
+        sync -= seconds;
+    }
+    return fits[((pick * 2654435761u) >> 8) % fits.size()];
+}
+
+bool MotionBook::turnAbout(const WorkMotion& motion, float& sync) const {
+    if (motion.passes.empty() || motion.main < 0) {
+        return false;
+    }
+    const float length = std::max(0.1f, takes[static_cast<size_t>(motion.main)].seconds / motion.rate);
+    const int rounds = static_cast<int>(std::max(0.0f, sync) / length);
+    sync -= static_cast<float>(rounds) * length;
+    return rounds % 2 == 1 && motion.passes.size() % 2 == 1;  // passed there and back again: as it was
 }
 
 const WorkMotion* MotionBook::pair(DefId talk, DefId at, bool onBed, int side, int turn) const {
@@ -436,6 +559,10 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         return frame_;
     }
     if (synced) {
+        if (frame_.part == Part::Main && frame_.take != mainTake) {
+            start(Part::Main, mainTake, syncAt, kMotionTurnFade);  // the two have changed parts (MotionBook::turnAbout)
+            return frame_;
+        }
         frame_.time = syncAt;
         return frame_;
     }

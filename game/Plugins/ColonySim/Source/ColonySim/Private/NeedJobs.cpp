@@ -675,6 +675,7 @@ JobSystem::StepResult JobSystem::eat(Entity pawn, Job& job, std::string&) {
         for (int i = 0; i < doses; ++i) {
             drugs_->takeDose(pawn, def, now());
         }
+        sharedLeisure(pawn, drugUse_[def.value]);
         return StepResult::Next;
     }
     const int count = reg.get<StackCount>(food).count;

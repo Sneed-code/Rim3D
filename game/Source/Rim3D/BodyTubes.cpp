@@ -97,8 +97,75 @@ namespace
 		return Bone;
 	}
 
-	std::vector<Skin> BodyTubesSkin(const USkeletalMesh& Mesh, const TArray<TPair<FName, float>>& Shape, bool bPerson)
+	/** The skin over the gap between the front teeth; bodies face +y and stand upright as made. False for one without teeth. */
+	bool BodyTubesLips(const FSkeletalMeshLODRenderData& Lod, const TArray<FSkeletalMaterial>& Slots, const TArray<FVector3f>& Shaped, float Size, FVector& Out)
 	{
+		const auto SlotHas = [&Slots](const FSkelMeshRenderSection& Section, const TCHAR* Word)
+		{
+			return Slots.IsValidIndex(Section.MaterialIndex) && Slots[Section.MaterialIndex].MaterialSlotName.ToString().Contains(Word);
+		};
+		float Front = -UE_BIG_NUMBER;
+		for (const int32 Pass : {0, 1})
+		{
+			float Low = UE_BIG_NUMBER;
+			float High = -UE_BIG_NUMBER;
+			for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
+			{
+				if (!SlotHas(Section, TEXT("teeth")))
+				{
+					continue;
+				}
+				for (uint32 I = Section.BaseVertexIndex; I < Section.BaseVertexIndex + Section.NumVertices && I < static_cast<uint32>(Shaped.Num()); ++I)
+				{
+					const FVector3f& P = Shaped[I];
+					if (FMath::Abs(P.X) > 1.2f * Size)
+					{
+						continue;
+					}
+					if (Pass == 0)
+					{
+						Front = FMath::Max(Front, P.Y);
+					}
+					else if (P.Y > Front - 0.9f * Size)
+					{
+						Low = FMath::Min(Low, P.Z);
+						High = FMath::Max(High, P.Z);
+					}
+				}
+			}
+			if (Front < -1.0e6f)
+			{
+				return false;
+			}
+			if (Pass == 1)
+			{
+				// Upper and lower front teeth together: the lips meet about their middle.
+				const float Gap = (Low + High) * 0.5f;
+				float Skin = Front;
+				for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
+				{
+					if (Slots.IsValidIndex(Section.MaterialIndex) && BodyTubesIsSoft(Slots[Section.MaterialIndex].MaterialSlotName.ToString().ToLower(), true))
+					{
+						continue;
+					}
+					for (uint32 I = Section.BaseVertexIndex; I < Section.BaseVertexIndex + Section.NumVertices && I < static_cast<uint32>(Shaped.Num()); ++I)
+					{
+						const FVector3f& P = Shaped[I];
+						if (FMath::Abs(P.X) < 0.7f * Size && FMath::Abs(P.Z - Gap) < 0.7f * Size && P.Y < Front + 4.0f * Size)
+						{
+							Skin = FMath::Max(Skin, P.Y);
+						}
+					}
+				}
+				Out = FVector(0.0, Skin - 0.2f * Size, Gap);
+			}
+		}
+		return true;
+	}
+
+	std::vector<Skin> BodyTubesSkin(const USkeletalMesh& Mesh, const TArray<TPair<FName, float>>& Shape, bool bPerson, float Size, FVector& OutLips, bool& bOutLips)
+	{
+		bOutLips = false;
 		std::vector<Skin> Out;
 		const FSkeletalMeshRenderData* Data = Mesh.GetResourceForRendering();
 		if (!Data || Data->LODRenderData.Num() == 0 || FPlatformProperties::RequiresCookedData())
@@ -145,6 +212,7 @@ namespace
 		const uint32 Step = FMath::Max(1u, Count / BodyTubesMostPoints);
 		const uint32 Influences = Weights.GetMaxBoneInfluences();
 		const TArray<FSkeletalMaterial>& Slots = Mesh.GetMaterials();
+		bOutLips = bPerson && BodyTubesLips(Lod, Slots, Shaped, Size, OutLips);
 		for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
 		{
 			if (Slots.IsValidIndex(Section.MaterialIndex) && BodyTubesIsSoft(Slots[Section.MaterialIndex].MaterialSlotName.ToString().ToLower(), bPerson))
@@ -289,7 +357,18 @@ const BodyTubes::FBody* BodyTubes::Of(const USkeletalMesh& Mesh, const TArray<TP
 		Made->Parent.push_back(Up);
 		Made->RefLocal.push_back(FrameOf(Local));
 	}
-	const std::vector<Skin> Points = BodyTubesSkin(Mesh, Shape, Made->bPerson);
+	const int32 Head = Ref.FindBoneIndex(TEXT("head"));
+	const FVector HeadAt = Whole.IsValidIndex(Head) ? Whole[Head].GetLocation() : FVector::ZeroVector;
+	// The human one: on a body whose head joint is 1.52 m up, the lips are 11.2 cm ahead of it and 2 cm lower.
+	const float HeadSize = FMath::Max(0.1f, static_cast<float>(HeadAt.Z) / 152.0f);
+	FVector Lips = FVector::ZeroVector;
+	bool bLips = false;
+	const std::vector<Skin> Points = BodyTubesSkin(Mesh, Shape, Made->bPerson, HeadSize, Lips, bLips);
+	if (Whole.IsValidIndex(Head))
+	{
+		Made->Lips = Whole[Head].InverseTransformPosition(bLips ? Lips : HeadAt + FVector(0.0, 11.2, -2.0) * HeadSize);
+		Made->LipsAhead = Whole[Head].InverseTransformVectorNoScale(FVector(0.0, 1.0, 0.0)).GetSafeNormal();
+	}
 	const std::vector<BoneTube> Tubes = Points.empty() ? BodyTubesFromPhysics(Mesh) : colony::unclip::measure(Made->Parent, Rest, Points, 12, 5.0);
 	Made->Rig.build(Made->Parent, Rest, Tubes, Limbs);
 	for (size_t I = 0; I < Tubes.size(); ++I)
