@@ -7822,7 +7822,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.onFire = reg.all_of<Burning>(entity);
         if (const Fighter* fighter = reg.try_get<Fighter>(entity)) {
             view.drafted = fighter->drafted;
-            view.fighting = true;
+            // Somebody in irons is no fighter, though a caravan moves its people about as such.
+            view.fighting = fighter->target != kNoEntity || captives_ == nullptr || captives_->held(entity) == nullptr;
             view.fightTarget = fighter->target;
             view.fightSpot = fighter->hasSpot ? fighter->spot : cellOf(pos);
             view.fallingBack = fighter->fallingBack;

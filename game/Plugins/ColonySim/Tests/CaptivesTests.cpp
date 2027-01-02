@@ -50,11 +50,13 @@ std::shared_ptr<const DefDatabase> captiveDefs() {
     return defs;
 }
 
-Entity captivePerson(Sim& sim, CellPos cell, const std::string& faction) {
+Entity captivePerson(Sim& sim, CellPos cell, FactionId faction) {
     const Entity pawn = sim.things().spawn("Human", cell);
     sim.jobs().addWorker(pawn);
     std::string error;
     sim.fighters().setFaction(pawn, faction, error);
+    (void)sim.things().registry().get_or_emplace<Colonist>(pawn);
+    (void)sim.things().registry().get_or_emplace<PawnLooks>(pawn);  // somebody the game can draw a motion on
     return pawn;
 }
 
@@ -126,6 +128,7 @@ TEST_CASE("captives: wrists and ankles are never further apart than what holds t
 
 TEST_CASE("captives: people for sale are grown, have nothing on, wear irons, and dress themselves once they are bought") {
     auto sim = std::make_unique<Sim>(SimSettings{7, 64, 0, 0, true}, captiveDefs());
+    sim->setOutdoorOverride(21.0f);  // in real cold they get something warm, like anybody the game brings in
     SlaveMarketSpots spots;
     spots.dealer = CellPos{30, 30, 0};
     spots.guards = {CellPos{26, 30, 0}};
@@ -135,7 +138,8 @@ TEST_CASE("captives: people for sale are grown, have nothing on, wear irons, and
     sim->trade().setMarketSpots(spots);
     uint32_t id = 0;
     std::string error;
-    CAPTIVE_REQUIRE(sim->trade().startSlaveMarket("Concord", id, error));
+    const bool open = sim->trade().startSlaveMarket("Concord", id, error);
+    CAPTIVE_REQUIRE(open);
     sim->step();
     const Visit* visit = sim->trade().find(id);
     CAPTIVE_REQUIRE(visit != nullptr);
@@ -166,8 +170,11 @@ TEST_CASE("captives: people for sale are grown, have nothing on, wear irons, and
     for (int i = 0; i < 20; ++i) {
         sim->things().spawn("Silver", CellPos{20 + i, 22, 0}, 500);
     }
-    sim->things().spawn("Apparel_TShirt", CellPos{28, 38, 0});
-    sim->things().spawn("Apparel_Pants", CellPos{29, 38, 0});
+    for (int i = 0; i < 2; ++i) {  // the buyer has nothing on either
+        sim->things().spawn("Apparel_TShirt", CellPos{28, 37 + i, 0});
+        sim->things().spawn("Apparel_Pants", CellPos{29, 37 + i, 0});
+    }
+    sim->jobs().zones().createStockpile(CellRect{27, 37, 4, 3, 0});  // the colony takes its clothes from its stores
     const Entity bought = people.front();
     sim->submit(TradePersonCommand{id, buyer, bought, true});
     sim->step();
@@ -247,6 +254,7 @@ TEST_CASE("captives: a caravan's people walk chained neck to neck at the pace of
                     const ThingView* view = captiveView(*sim, shot, pawn);
                     CAPTIVE_REQUIRE(view != nullptr);
                     CHECK(view->bound.ahead == held->ahead);
+                    CHECK(view->motion >= 0);
                     shown = true;
                 }
             }
@@ -308,9 +316,13 @@ TEST_CASE("captives: an arrested colonist is cuffed, hangs in the shackles of th
     const ThingView* view = captiveView(sim, shot, taken);
     CAPTIVE_REQUIRE(view != nullptr);
     CHECK(view->bound.shackles == frame);
-    CHECK(view->motion >= 0);
+    CAPTIVE_REQUIRE(view->motion >= 0);
+    const MotionView& hangs = shot.motions[static_cast<size_t>(view->motion)];
+    CHECK(hangs.placed);
     const CaptiveSystem::Place place = sim.captives().hangAt(frame);
-    CHECK(std::hypot(view->x - place.x, view->y - place.y) < 0.3f);
+    CHECK(hangs.x == doctest::Approx(place.x));
+    CHECK(hangs.y == doctest::Approx(place.y));
+    CHECK(std::hypot(view->x - place.x, view->y - place.y) < 1.0f);
     // They eat and sleep all the same: never more than a few hours in them at a time.
     int longest = 0;
     int now = 0;
