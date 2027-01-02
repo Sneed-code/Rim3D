@@ -148,13 +148,20 @@ def apply(batches):
             file = ROOT / "data/defs" / name
             raw = file.read_bytes().decode("utf-8")
             quote = lambda t: json.dumps(t, ensure_ascii=False)
+            now = []
+            walk(json.loads(raw), [], now)
+            by_old = {}  # the same old words can stand in several places, each with its own new ones
             for path, (old, new) in lines.items():
-                if old == new or quote(new) in raw and quote(old) not in raw:
+                if old != new:
+                    by_old.setdefault(old, {})[path] = new
+            for old, news in by_old.items():
+                places = [path for path, text in now if text == old]
+                pieces = raw.split(quote(old))
+                if len(pieces) != len(places) + 1 or not set(news) <= set(places):
+                    if any((path, new) not in now for path, new in news.items()):
+                        print(f"{name} {', '.join(news)}: no longer has the old words, left alone")
                     continue
-                if quote(old) not in raw:
-                    print(f"{name} {path}: no longer has the old words, left alone")
-                    continue
-                raw = raw.replace(quote(old), quote(new))
+                raw = pieces[0] + "".join(quote(news.get(path, old)) + piece for path, piece in zip(places, pieces[1:]))
             json.loads(raw)
             file.write_bytes(raw.encode("utf-8"))
 
