@@ -1,4 +1,5 @@
 commit 54d170aa08c49eb309b8e53c4cd7543ee2bc8c06
+Compared 2027-01-02 with commit a7975219cfedad33cf64bb47f8a72a81a0d3daba: Of what the packs below brought since, compared on 2027-01-02: the launched rocket's blow on a corpse, ice in the spells smoke, hud's list of road kinds; more, world and atlas passed with them on the PC. None touches a line this log speaks of.
 Sim halves against this pack's own library, 12-31.
 
 --- cyclone.cpp, the test's own houses and storm
