@@ -22,6 +22,28 @@ def rings(t, n):
     e = np.r_[t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]; A = sp.coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(n, n)).tocsr(); A.data[:] = 1; return sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
 
 
+def patched(c0, t):
+    "a single missing face in a garment (the fisherman's jumper has one on the breastbone) is closed"
+    u, i, j = np.unique(c0.round(5), axis=0, return_index=True, return_inverse=True); w = j.ravel()[t]; e = np.r_[w[:, [0, 1]], w[:, [1, 2]], w[:, [2, 0]]]; at = np.r_[t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]; have = set(map(tuple, e.tolist())); nxt = {b: (a, q) for (a, b), q in zip(e.tolist(), at[:, 1]) if (b, a) not in have}; new = []
+    while nxt:
+        s = next(iter(nxt)); loop, k = [], s
+        while k in nxt: k, q = nxt.pop(k); loop.append(q)
+        if 3 <= len(loop) <= 6 and k == s: new += [(loop[0], loop[j], loop[j + 1]) for j in range(1, len(loop) - 1)]
+    return np.r_[t, np.array(new, t.dtype)] if new else t
+
+
+def stiff(c0, t, c, big=.03):
+    "buttons and buckles ride on the cloth in one piece: they turn and move but never bend"
+    import scipy.sparse as sp
+    from scipy.sparse.csgraph import connected_components
+    _, j = np.unique(c0.round(5), axis=0, return_inverse=True); w = j.ravel()[t]; n = w.max() + 1; lab = connected_components(sp.coo_matrix((np.ones(len(w) * 2), (np.r_[w[:, 0], w[:, 1]], np.r_[w[:, 1], w[:, 2]])), shape=(n, n)), False)[1][j.ravel()]; c = c.copy()
+    for k in np.unique(lab):
+        m = np.nonzero(lab == k)[0]; a = c0[m]
+        if np.ptp(a, 0).max() > big: continue
+        ca, cb = a.mean(0), c[m].mean(0); near_ = np.nonzero((np.linalg.norm(c0 - ca, axis=1) < .05) & (lab != k))[0]; A, B_ = (c0[near_], c[near_]) if len(near_) > 6 else (a, c[m]); U, _, V = np.linalg.svd((A - A.mean(0)).T @ (B_ - B_.mean(0))); R = (U @ np.diag([1, 1, np.sign(np.linalg.det(U @ V))]) @ V); c[m] = (a - ca) @ R + cb
+    return c
+
+
 class Dressed:
     def __init__(o, F, race, sex, i, work):
         o.F, o.race, o.sex, o.i = F, race, sex, i; R = people.RACES[race]; o.who = R[sex][i]; o.look = people.LOOKS[o.who["name"]]; z = o.z = np.load(os.path.join(work, {"f": "CreatorFemale.npz", "m": "CreatorMale.npz"}[sex])); m = json.loads(bytes(z["meta"]).decode()); o.bones = m["bones"]
@@ -35,7 +57,7 @@ class Dressed:
         b, w = o.skinw[0][o.at], o.skinw[1][o.at]; o.sw = b, w; q = o.p.copy(); q[:S] = o.stand(o.p[:S], b, w); head = o.p[:, 2] > o.p[o.F.h.joint_verts["neck_01"]].mean(0)[2]; d = (1 - o.k) * (o.hip * .97 - .10); rest = np.arange(len(q)) >= S; q[rest] = o.p[rest] - [0, 0, d]; o.q = q; o.n = normals(q[:S], o.tri); return q
     def wear(o, name):
         "a garment of the game's on this body: its own build shapes, the race's shape from the skin under it, then clear of the skin by rule"
-        z = o.z; c0 = z[f"g/{name}/base"].astype(float); t = z[f"g/{name}/tris"]; c = c0.copy(); rest = o.p[:S] - o.b0[:S]
+        z = o.z; c0 = z[f"g/{name}/base"].astype(float); t = patched(c0, z[f"g/{name}/tris"]); c = c0.copy(); rest = o.p[:S] - o.b0[:S]
         for k, v in o.w.items(): c += z[f"g/{name}/key/{k.replace(chr(95), str())}"] * v; rest = rest - o.F.builds(o.sex, {k: v})[:S]
         c += near(o.b0[:S], rest, c0, 10); b, w = z[f"g/{name}/bones"], z[f"g/{name}/weights"].astype(float)
         for k in ("Bend_ArmDown_l", "Bend_ArmDown_r"):
@@ -65,7 +87,7 @@ class Dressed:
             u = u + push
             if s < 4: u = .85 * u + .15 * (A @ u)
         o.cov = getattr(o, "cov", np.zeros(S, bool)) | o.round
-        c = u[same]; return c, t, o.weave(c0, t, (w * o.arm[b]).sum(1) / w.sum(1), name), same
+        c = stiff(c0, t, u[same]); return c, t, o.weave(c0, t, (w * o.arm[b]).sum(1) / w.sum(1), name), same
     def weave(o, c0, t, arm, name):
         "texture places in metres on the plain garment: round the trunk, along each leg and each sleeve"
         out = np.zeros((len(t), 3, 2)); q = c0[t]; mid = q.mean(1); A = arm[t].mean(1); J = {b: o.b0[o.F.h.joint_verts[b]].mean(0) for b in ("upperarm_l", "hand_l", "thigh_l", "foot_l")}; legs = name.startswith(("Pants", "Trousers", "Jeans"))
@@ -166,8 +188,11 @@ def make(data, work, race, sex, i, eye=True):
     if L["style"] != "Afro":
         import beard as BD
         sh = SP.rgba(SP.RULES + "scalp.png")[..., 0]; bare = ~cover & (arm < .3); OUT = BD.Out(q[:S][bare], D.n[bare]); brow = mid[1][2] + .030
-        def edge(i, w): r = sheet(sh, i, w, (.60, .5166, .40, .40)); z = np.einsum("ik,ikj->ij", w, q[qt[i]]); side = np.clip((abs(z[:, 0]) - .050) / .012, 0, 1); return np.clip(np.maximum(4 * r * (1 - r), r * side), 0, 1) * (z[:, 2] > brow - .012 * side) * (z[:, 1] < mid[1][1] + .115)
-        H, r = BD.baby(q[:S], qt, D.n, edge, OUT, D.who["seed"], 5200); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.1
+        el = q[:S][(F.earskin()[:S] > .6) & (q[:S, 0] > 0)]; el = el[el[:, 0] < np.quantile(el[:, 0], .35)]; ey, ez, et = np.quantile(el[:, 1], .05), np.quantile(el[:, 2], .35), el[:, 2].max()
+        def temple(z):        # a grown head has hair before the ears: a tapering lock down to the ear's middle, and the temple above it
+            up = np.clip((z[:, 2] - ez) / (et - ez), 0, 1.8); far = .010 + .024 * np.maximum(up - .35, 0) ** 1.3; d = ey - .001 - z[:, 1]; return np.clip(1 - d / far, 0, 1) ** .7 * (d > -.045) * (abs(z[:, 0]) > .045) * np.clip((z[:, 2] - ez) / .012, 0, 1) * (z[:, 2] < et + .045) * .9
+        def edge(i, w): r = sheet(sh, i, w, (.60, .5166, .40, .40)); z = np.einsum("ik,ikj->ij", w, q[qt[i]]); side = np.clip((abs(z[:, 0]) - .050) / .012, 0, 1); a = np.clip(np.maximum(4 * r * (1 - r), r * side), 0, 1) * (z[:, 2] > brow - .012 * side) * (z[:, 1] < mid[1][1] + .115); return np.maximum(a, temple(z))
+        H, r = BD.baby(q[:S], qt, D.n, edge, OUT, D.who["seed"], 9000); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.1
     if bs[0] == "Bushy":
         import beard as BD
         bare = ~cover & (arm < .3); OUT = BD.Out(q[:S][bare], D.n[bare]); fb = out["brow_f"]; ub = np.asarray(out["brow_uv"]).reshape(len(fb), -1, 2); H, r = BD.brows(out["brow_p"], fb, np.concatenate([ub[:, [0, 1, 2]], ub[:, [0, 2, 3]]], 1).reshape(-1, 3, 2) if ub.shape[1] == 4 else ub, b[..., 1] / 255., OUT, D.who["seed"]); out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = .8
@@ -207,7 +232,7 @@ def render(J, out, ex):
     path = f"/tmp/show_{os.getpid()}.json"; J["out"] = f"/tmp/show_{os.getpid()}.png"; json.dump(J, open(path, "w")); r = subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", os.path.join(REPO, "tools/makehuman/face_preview.py"), "--", path], capture_output=True, text=True)
     for g in J.get("group", [J]): os.remove(g["scene"])
     if "RENDERED" not in r.stdout: sys.exit(r.stdout[-3000:] + r.stderr[-3000:])
-    finish(cv2.imread(J["out"], -1)[..., 2::-1].astype(float) / 65535, out, ex)
+    im = cv2.imread(J["out"], -1)[..., 2::-1].astype(float) / 65535; k = J.get("fine", 1); im = im if k == 1 else cv2.resize(im, None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA); finish(im, out, ex)
 
 
 def finish(im, out, ex):
@@ -221,7 +246,7 @@ if __name__ == "__main__":
     if what == "make": [make(data, work, r, c[0], int(c[1])) for r, c in who]
     elif what == "face":
         j = J[0]; z = np.load(j["scene"]); yaw, pit = np.radians(g("yaw", 20.)), np.radians(g("pitch", 2.)); at = z["mid"] + [0, .01, g("dz", -.03)]; to = np.array([np.sin(yaw) * np.cos(pit), -np.cos(yaw) * np.cos(pit), np.sin(pit)]); cam = at + to * 1.25; eyes(j, cam, .012); j["height"] = 1.0
-        j.update(cam=cam.tolist(), look=at.tolist(), centre=z["mid"].tolist(), px=g("px", 1000), py=g("py", 1200), wide=g("wide", .34) * max(1, g("px", 1000) / g("py", 1200)), samples=g("s", 48), light="window", key=-42.0); render(j, sys.argv[4], g("ex", 1.15))
+        j.update(cam=cam.tolist(), look=at.tolist(), centre=z["mid"].tolist(), px=g("px", 1000) * g("fine", 2), py=g("py", 1200) * g("fine", 2), wide=g("wide", .34) * max(1, g("px", 1000) / g("py", 1200)), samples=g("s", 48), light="window", key=-42.0, fine=g("fine", 2)); render(j, sys.argv[4], g("ex", 1.15))
     else:        # every figure drawn by itself and laid side by side: little memory, and only who changed is drawn again
         from concurrent.futures import ThreadPoolExecutor
         gap, n, px, py = g("gap", .84), len(J), g("px", 1800), g("py", 1000); wide = g("wide", n * gap + .30); cam = np.array([0, -g("far", 9.), 1.45]); base = dict(cam=cam.tolist(), look=[0, 0, g("mid", .97)], centre=[0, 0, 1.4], px=px, py=py, wide=wide, samples=g("s", 40), light="none", skip=[], key=0, stage=os.path.join(HERE, "dress.py"), sheets=SHEETS, ground=dict(stuff="ConcreteSmooth", tile=.4, suns=[((-.55, -.75, .75), 2.6, .10, (1, .95, .88)), ((.8, -.4, .5), .5, .9, (.8, .9, 1)), ((.3, .9, .6), .9, .3, (.9, .95, 1))])); jobs = [(dict(base, group=[]), "ground")]
