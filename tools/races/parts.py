@@ -307,6 +307,8 @@ def tiefling_parts(skin, sex):
     for n, o in enumerate(faces):
         for i, (root, x, y, z, nx, ny, nz, wx, wy, wz, h, r, lean, foot) in enumerate(o["spurs"]):
             rows, around = 8, 9
+            if h < 4:       # the pictures' smallest bumps read as crumbs on the skin at the game's size: as big as still reads as bone
+                h, r = max(h * 1.5, 2.8), max(r * 1.4, 2.3)
             u, a = np.linspace(0, 1, rows), np.linspace(0, 2 * np.pi, around, endpoint=False)
             up, way = unit(np.array([nx, ny, nz])), np.array([wx, wy, wz])
             way = unit(way - up * (way @ up)) if abs(way @ up) < 0.98 else unit(np.cross(up, [0, 1, 0]))
@@ -315,7 +317,7 @@ def tiefling_parts(skin, sex):
             size = r * 0.001 * ((1 - u) ** 0.85 * (1 - 0.35 * np.sin(np.pi * u) ** 1.5) + foot * np.clip(1 - u / 0.28, 0, 1) ** 2)
             size = size[:, None] * (1 + 0.10 * np.sin(3 * a + i) * (1 - u)[:, None])
             q = (path[:, None] + (np.cos(a) * size)[..., None] * way + (np.sin(a) * size)[..., None] * b).reshape(-1, 3)
-            hidden = q.mean(0) - up * 0.004 + (q - q.mean(0)) * 0.05
+            hidden = np.array([x, y, z]) * 0.001 - up * 0.004 + (q - q.mean(0)) * 0.05
             f = grid(rows, around)
             if volume(q, f) < 0:
                 f = [k[::-1] for k in f]

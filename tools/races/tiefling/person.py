@@ -186,7 +186,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     rel = cv2.imread(L.R + 'assets/people_skin/relief.png', cv2.IMREAD_UNCHANGED)[..., 0].astype('f4') / 255; X = ((u - .70) / .26 * 2048 - .5).astype('f4'); Y = (abs(v - .5166) / .26 * 2048 - .5).astype('f4'); on = (X > 2) & (X < 2045) & (Y >= -1) & (Y < 1200) & (s.p[:, 2] > .60) & (s.on_head > .5)
     re = np.full(N, .5, 'f4'); X1 = np.where(on, X, 0); re_ = np.zeros(N, 'f4')
     for a in range(0, N, 32000 * 32): b = min(N, a + 32000 * 32); m = b - a; w = 1024; pad = (-m) % w; xx = np.r_[X1[a:b], np.zeros(pad, 'f4')].reshape(-1, w); yy = np.r_[np.clip(Y[a:b], 0, 2046), np.zeros(pad, 'f4')].reshape(-1, w); re_[a:b] = cv2.remap(rel, xx, yy, cv2.INTER_CUBIC).ravel()[:m]
-    re = np.where(on, re_, .5); eyeball = np.exp(-(((q[:, 0].__abs__() - 3.1) / 1.0) ** 2 + ((q[:, 2] + .1) / .45) ** 2) ** 2) ; re = .5 + (re - .5) * (1 - eyeball)
+    re = np.where(on, .5 + (re_ - .5) * k.get('pores', 1), .5); eyeball = np.exp(-(((q[:, 0].__abs__() - 3.1) / 1.0) ** 2 + ((q[:, 2] + .1) / .45) ** 2) ** 2) ; re = .5 + (re - .5) * (1 - eyeball)
     near = lambda pts, w: np.exp(-(s.near(pts) / w) ** 2)
     h_, ez = measures(P, n); xy = np.c_[abs(f.p[:, 0]) * 1300, (ez - f.p[:, 2]) * 1300]; face = np.clip((-f.n[:, 1] - .05) / .3, 0, 1) * (s.on_head > .3) * (s.ears < .5) * (f.p[:, 1] < P[IDS['e_root'], 1] - .015)
     lip = blur(s, s.lips, .0013)
@@ -200,7 +200,7 @@ def skin(s, P, n, horns, d, st, much=1.):
     # --- colour
     sk = c(*k['skin']); C = np.tile(sk, (N, 1)); mix = lambda C, t, a: C + (np.asarray(t, 'f4') - C) * np.clip(a, 0, 1)[:, None]
     red = sk * c(1.10, .80, .82); deep = sk * c(.72, .60, .66); pale = np.minimum(sk * 1.13 + .03, 1); cool = sk * c(.86, .97, 1.08)
-    cl = .5 + (.32 + .43 * s.on_head) * noise(s.p, .028, 15, 4, .6); cl2 = .5 + .5 * noise(s.p, .007, 16, 4, .6); cl3 = .5 + .5 * noise(s.p, .0022, 17, 2)
+    cl = .5 + (.32 + .43 * s.on_head) * k.get('blotch', 1) * noise(s.p, .028, 15, 4, .6); cl2 = .5 + .5 * noise(s.p, .007, 16, 4, .6); cl3 = .5 + .5 * noise(s.p, .0022, 17, 2)
     C = mix(C, pale, .34 * step(.45, .95, cl) + .10 * step(.6, 1, cl2)); C = mix(C, deep, .34 * step(.5, .98, 1 - cl) + .10 * step(.62, 1, 1 - cl2) + .06 * step(.7, 1, cl3))
     nose = mm([(0, -2.4, -3.0), (.9, -1.5, -3.4)], 1.0); chk = mm([(3.6, .6, -2.9), (5.0, 2.2, -2.7)], 1.7)
     C = mix(C, red, .24 * nose + .20 * chk * (.6 + .6 * cl2) + .22 * s.ears + .25 * mm([(0, -1, -9.6), (1.4, -.4, -9.6)], 1.3)); C = mix(C, pale, .28 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) + .20 * mm([(0, -2.0, -1.2), (0, -1.6, .2)], .5))
@@ -211,7 +211,7 @@ def skin(s, P, n, horns, d, st, much=1.):
         fr2, own2 = cells(s, .0028, 35); fr3, own3 = cells(s, .0050, 37); pick = lambda o_, a: step(a, a + .25, np.sin(o_ * 127.1) * .5 + .5); where = np.clip(1.1 * mm([(3.6, .6, -2.4), (2.0, -.6, -2.0), (0, -1.8, -1.6), (5.2, 2., -2.6)], 1.9) + .35 * face * step(-9, 0, q[:, 2]) + .15, 0, 1); C = mix(C, sk * c(.66, .50, .44), k['freck'] * .62 * where * np.clip(.75 * step(.30, .12, fr2) * pick(own2, .45) + .6 * step(.26, .10, fr3) * pick(own3, .6), 0, 1))
     # moles, a few
     rng = np.random.default_rng(40 + n); 
-    for _ in range(5): a = np.array([rng.uniform(-6, 6), 0, rng.uniform(-9, 5)]); j = ((q[:, 0] - a[0]) ** 2 + (q[:, 2] - a[2]) ** 2) ** .5; rr = rng.uniform(.05, .09); C = mix(C, sk * c(.42, .34, .36), .7 * np.exp(-(j / rr) ** 4) * face)
+    for _ in range(5): a = np.array([rng.uniform(-6, 6), 0, rng.uniform(-9, 5)]); j = ((q[:, 0] - a[0]) ** 2 + (q[:, 2] - a[2]) ** 2) ** .5; rr = rng.uniform(.05, .09); C = mix(C, sk * c(.42, .34, .36), .7 * np.exp(-(j / rr) ** 4) * face * k.get('moles', 1))
     # stubble: dark roots under the skin and a cold shade
     if k['beard']:
         bd = np.clip(mm([(0, -1., -5.1), (1.8, -.4, -5.4), (3.2, .9, -6.6), (3.4, 1.2, -8.6), (5.2, 4., -8.6), (6.2, 6.5, -6.2), (6.4, 7.2, -4.2)], 1.05) + mm([(0, -.6, -8.4), (0, -.7, -10.4), (2.4, .4, -10.2), (3., 2.2, -11.5)], 1.7) * .6, 0, 1) * (1 - lip) * (s.ears < .5) * step(-12.5, -9.5, q[:, 2]) * (.75 + .25 * noise(s.p, .012, 77, 2)); bd = blur(s, bd, .004); dot, _ = cells(s, .00095, 71); C = mix(C, np.array(k['hair']) ** .8 + sk * .10, .72 * bd * (k['beard'] >= 1)); C = mix(C, sk * c(.62, .70, .78), .24 * k['beard'] * bd * (.7 + .5 * cl2)); C = mix(C, c(.10, .07, .07), .50 * k['beard'] * bd * step(.30, .10, dot) * step(.2, .5, cl3))
@@ -229,10 +229,10 @@ def skin(s, P, n, horns, d, st, much=1.):
     cav = np.clip((h - blur(s, h, .0022)) / .00022, -1, 1); C = C * (1 + .13 * np.minimum(cav, 0) + .05 * np.maximum(cav, 0))[:, None]
     lum = 1 + .06 * noise(s.p, .0013, 19, 2); C = C * lum[:, None]
     # brow: the skin under the hairs is shaded too
-    for sg in (1, -1): A_, B_ = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]; t_ = np.linspace(0, 1, 60); up_, lo_ = PchipInterpolator(np.linspace(0, 1, 5), A_)(t_), PchipInterpolator(np.linspace(0, 1, 4), B_)(t_); md = (up_ + lo_) / 2; hw_ = np.linalg.norm(up_ - lo_, axis=1) / 2; d_, i_ = cKDTree(md).query(f.p[:, [0, 2]]); C = mix(C, np.array(k['brow']) + sk * .30, .30 * step(1.25, .55, d_ / np.maximum(hw_[i_], .0012)) * face)
+    for sg in (1, -1): A_, B_ = [np.array([[sg * abs(pc_x(n, a)), pc_z(n, b)] for a, b in e]) for e in BROW[n]]; t_ = np.linspace(0, 1, 60); up_, lo_ = PchipInterpolator(np.linspace(0, 1, 5), A_)(t_), PchipInterpolator(np.linspace(0, 1, 4), B_)(t_); md = (up_ + lo_) / 2; hw_ = np.linalg.norm(up_ - lo_, axis=1) / 2; d_, i_ = cKDTree(md).query(f.p[:, [0, 2]]); C = mix(C, np.array(k['brow']) + sk * .30, .30 * k.get('roots', 1) * step(1.25, .55, d_ / np.maximum(hw_[i_], .0012)) * face)
     s.bare = C.astype('f4')
     if 'scalp' in k or 1:    # hair roots
-        c_, HL = hairline(np.load(f'{T}bare_{n}.npy'), Pic(n), HAIRLINE[n], n); d_ = unit(f.p - c_); az_ = np.degrees(np.arctan2(abs(d_[:, 0]), -d_[:, 1])); el_ = np.degrees(np.arcsin(np.clip(d_[:, 2], -1, 1))); sc = step(*((-2, 9) if men else (-6, 6)), el_ - np.interp(az_, *HL) + 3 * noise(s.p, .006, 61, 3)) * (s.ears < .3) * (s.on_head > .5); C = mix(C, np.array(k['hair']) ** .45, (.85 if n != 9 else 0) * sc * (.75 + .35 * cl3)); az = 0 * az_; hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); sc = 0
+        c_, HL = hairline(np.load(f'{T}bare_{n}.npy'), Pic(n), HAIRLINE[n], n); d_ = unit(f.p - c_); az_ = np.degrees(np.arctan2(abs(d_[:, 0]), -d_[:, 1])); el_ = np.degrees(np.arcsin(np.clip(d_[:, 2], -1, 1))); sc = step(*((-2, 9) if men else (-6, 6)), el_ - np.interp(az_, *HL) + 3 * noise(s.p, .006, 61, 3)) * (s.ears < .3) * (s.on_head > .5); C = mix(C, np.array(k['hair']) ** .45, (.85 if n != 9 else 0) * k.get('roots', 1) * sc * (.75 + .35 * cl3)); az = 0 * az_; hl = 6.8 - 1.0 * np.exp(-((np.abs(q[:, 0]) - 0) / 1.6) ** 2) * (n not in MAN); sc = step(-.4, 1.0, q[:, 2] - np.interp(np.abs(q[:, 0]) + np.clip(q[:, 1], 0, 20) * .55, [0, 3, 6, 8, 9.5, 11, 14], [hl.max(), 7.2, 6.6, 4.6, .5, 1., -4]) + .5 * noise(s.p, .006, 61, 2)) * (s.ears < .3) * (s.on_head > .5) * (q[:, 2] > -9); sc = 0
     rough = np.clip(.50 - .10 * nose - .06 * chk - .05 * mm([(0, -.8, 3.4), (2.6, -.2, 3.6)], 2.0) - .13 * lip + .05 * cl2 + .10 * under * 0 - .05 * cav, .25, .8)
     C, h, rough, cl = FG.dressed(st, s, f, C, h, rough, k['skin'])
     os.makedirs(d, exist_ok=True); HD.save(s, lin(np.clip(C, 0, 1)).astype('f4'), d + '/colour.png'); HD.save(s, rough, d + '/rough.png'); cv2.imwrite(d + '/normal.png', (HD.normalmap(s, f, h)[..., ::-1] * 255 + .5).astype('u1')); return f

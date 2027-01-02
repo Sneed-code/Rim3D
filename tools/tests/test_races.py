@@ -79,8 +79,11 @@ class Races(unittest.TestCase):
         for name, (file, _, _, fur) in self.kinds.items():
             if not name:
                 continue
-            hide = "RaceHasHide(int32 Race) { return Race == Race%s; }" % name in read("game", "Source", "Rim3D", "RaceArt.h")
+            art = read("game", "Source", "Rim3D", "RaceArt.h")
+            hide = name in re.findall(r"Race == Race(\w+)", art.split("RaceHasHide(int32 Race)", 1)[1].split("}", 1)[0])
             own = ["T_Race%s%s" % (name, x) for x in ("F", "M", "FRelief", "MRelief")] if hide else ["T_Race" + name]
+            if "RaceHasFiends(int32 Race) { return Race == Race%s; }" % name in art:
+                own += ["T_Race%sFiend%s" % (name, x) for x in ("F", "M", "FRelief", "MRelief")]
             for sheet in own + ["T_Race%sBefore" % name] + (["T_Race%sFur" % name, "T_Race%sCoat" % name] if fur else []):
                 self.assertGreater(os.path.getsize(os.path.join(ROOT, "assets", "mh_races", sheet + ".png")), 100000)
             made = [m for m in steps["race-parts"]["makes"] if "_%s_" % file in m]
@@ -102,9 +105,26 @@ class Races(unittest.TestCase):
             self.assertFalse((d["kind"] == 1).any())
 
     def test_lids_shut_on_every_painted_face(self):
-        for base in self.bases.values():
-            faces = [m for m in base["morphs"] if m.startswith("RaceOrcFace")]
-            self.assertEqual([m.replace("Face", "Blink") for m in faces], [m for m in base["morphs"] if m.startswith("RaceOrcBlink")])
+        for race in ("Orc", "Imp"):
+            for base in self.bases.values():
+                faces = [m for m in base["morphs"] if m.startswith("Race%sFace" % race)]
+                self.assertEqual([m.replace("Face", "Blink") for m in faces], [m for m in base["morphs"] if m.startswith("Race%sBlink" % race)])
+
+    def test_horns_know_every_impids_face(self):
+        """An impid's horns, spurs and fangs have a shape for each face of their sex, and one that breaks a horn there (but no horn
+        that is a stump already), and no shape moves the claws (tools/races/parts.py)."""
+        import numpy as np
+        rules = json.loads(read("data", "defs", "Rules", "RaceFaces.json"))[0]["Imp"]
+        for sex, side in (("m", "men"), ("f", "women")):
+            faces = len(rules[side]["names"])
+            with np.load(os.path.join(ROOT, "assets", "mh_races", "parts_imp_%s.npz" % sex)) as d:
+                made = {k[5:] for k in d.files if k.startswith("move_")}
+                self.assertEqual({m for m in made if m.startswith("Face")}, {"Face%d" % i for i in range(faces)})
+                chips = {m for m in made if m.startswith("Chip")}
+                self.assertEqual(made - chips, {"Face%d" % i for i in range(faces)})
+                self.assertGreaterEqual(len(chips), 2 * faces - 2)
+                for name in made:
+                    self.assertEqual(np.abs(d["move_" + name][d["kind"] == 2]).max(), 0, name)
 
     def test_lineages_name_races_that_exist(self):
         lineages = json.loads(read("data", "defs", "Lineages", "Lineages.json"))

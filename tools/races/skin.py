@@ -200,7 +200,7 @@ NECK = [[(0, 4.5, -13.2 - 1.7 * k), (4.0, 5.5, -13.0 - 1.7 * k), (6.0, 8.5, -12.
 
 
 # How even a race's face is: 1 a person's clear skin in another colour, 0 a hide with its patches, plates and deep folds.
-EVEN = dict(imp=0.7, drow=1.0, delver=0.9, ash=0.9, war=1.0, frost=1.0)
+EVEN = dict(drow=1.0, delver=0.9, ash=0.9, war=1.0, frost=1.0)
 
 
 def folds(s, sets, wide):
@@ -225,32 +225,6 @@ def patchy(s, m, cell, seed, hard=0.10):
 
 
 # ---------------------------------------------------------------- the races: (R, G, B, A) by texel
-def imp(s):
-    scale, own = s.cells(0.0040, 11)
-    fine, _ = s.cells(0.0021, 12)
-    # soot from the hands up the arms and from the feet up the legs, its edge in tongues like something burnt
-    lick = 0.20 * noise(s.p * np.array([1, 1, 0.45]), 0.030, 14, 4, 0.6)
-    hands = step(0.62, 1.02, s.arm + lick) * (s.arm > 0)
-    feet = step(0.58, 0.96, s.leg + lick) * (s.leg > 0)
-    tips = s.ears * step(6.5, 13.0, np.abs(s.q[:, 0]) * 0.3 + s.q[:, 1] * 0.35 + s.q[:, 2] + 4 + 6 * lick)
-    ridge = bump(s.near([(1.5, -0.4, 2.8), (2.4, 0.3, 4.5), (3.1, 1.4, 6.0), (3.6, 2.7, 7.6)]), 1.0)
-    socket = bump(s.near([(1.4, 0.4, 0.2), (3.1, 0.2, 0.75), (4.9, 1.5, 0.7), (5.9, 2.7, 1.5)]), 0.75) + 0.8 * bump(s.near([(1.8, 0.2, -0.7), (3.2, 0.0, -0.9), (4.6, 1.3, -0.4)]), 0.5)
-    spine = bump(s.p[:, 0], 0.035) * step(0.2, 0.7, -s.front) * (1 - s.on_head) * (s.leg == 0)
-    shoulder = step(s.joint["upperarm_l"][2] - 0.02, s.joint["upperarm_l"][2] + 0.10, s.p[:, 2]) * (1 - s.on_head) * step(0.10, 0.2, s.x)
-    dark = np.clip(np.maximum(hands, feet) * 0.95 + 0.9 * tips + 0.75 * patchy(s, ridge * 0.9, 0.006, 21) + 0.62 * np.clip(socket, 0, 1) + 0.6 * patchy(s, spine * 0.9, 0.012, 22) + 0.45 * patchy(s, shoulder * 0.62, 0.010, 23), 0, 1)
-    freckle = patchy(s, 0.17 + 0.16 * step(0.3, 0.6, s.arm) + 0.10 * shoulder, 0.0048, 24, 0.05) * (1 - s.lips)
-    dark = np.maximum(dark, 0.40 * freckle)
-    throat = step(0.1, 0.8, s.front) * (1 - s.on_head) * (1 - s.on_arm) * step(0.9, 0.3, s.leg) + 0.6 * step(-6.5, -11.0, s.q[:, 2]) * s.on_head * step(8, 3, s.q[:, 1])
-    pale = np.clip(throat, 0, 1)
-    pale = pale * (0.15 + 0.45 * patchy(s, pale * 0.75, 0.03, 25)) + 0.35 * bump(s.near([(4.6, 2.4, -2.4), (6.0, 4.0, -1.2)]), 0.8)
-    blood = np.clip(0.9 * s.lips + 0.6 * s.ears * (1 - tips) + 0.5 * bump(s.near([(0, -2.2, -3.2), (0.9, -1.4, -3.5)]), 1.0) + 0.45 * bump(s.near([(3.6, 1.0, -3.6), (4.8, 2.4, -4.0)]), 1.3), 0, 1)
-    f = folds(s, ((FROWN, 0.8), (SMILE, 0.45), (CROW, 0.45), (BAGS[:1], 0.4), (NECK, 0.35)), 0.13)
-    much = np.clip(0.16 + 1.0 * np.maximum(hands, feet) + 0.9 * ridge + 0.7 * spine + 0.6 * shoulder, 0, 1) * (1 - 0.9 * s.lips) * (1 - 0.7 * np.maximum(s.palm, s.sole))
-    plate = step(0.02, 0.30, scale) * (0.75 + 0.25 * own)
-    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.06 * noise(s.p, 0.010, 26, 3) + 0.055 * (1 - 0.6 * s.on_head) * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
-    return dark, blood, pale, relief
-
-
 def drow(s):
     fine, own = s.cells(0.0022, 31)
     # a smoke round the eyes, darker lips, dark fingertips and ear tips; the light catches bone
@@ -325,7 +299,7 @@ def frost(s):
     return dark, blood, pale, relief
 
 
-RULES = dict(imp=imp, drow=drow, delver=delver, ash=ash, war=war, frost=frost)
+RULES = dict(drow=drow, delver=delver, ash=ash, war=war, frost=frost)
 # As the game has them (RaceArt.h): the skin as made (the person's own slider), its dark, its pale, how blood tints it. sRGB.
 COLOURS = {
     "orc": dict(skin=(0.48, 0.455, 0.215), dark=(0.211, 0.2, 0.077), pale=(0.684, 0.647, 0.35), blood=(1.28, 0.76, 0.66), relief=1.0, rough=1.22),       # its sheets: orc/bake.py
