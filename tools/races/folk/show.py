@@ -185,12 +185,12 @@ def make(data, work, race, sex, i, eye=True):
     lipim = SP.rgba(SP.RULES + "makeup.png")[..., 3]; c3 = np.full((len(qt), 3), 1 / 3); lm = sheet(lipim, np.arange(len(qt)), c3, (.78, .5166, .15, .15)) > .5; cen = q[qt].mean(1); lm &= (cen[:, 2] < mid[1][2] - .035) & (abs(cen[:, 0]) < .04); mouth = cen[lm].mean(0); out["mouth"] = mouth
     if L["beard"]:
         import beard as BD
-        bare = ~cover & (arm < .3); OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); G, rg = BD.grow(L["beard"], q[:S], qt, D.n, lambda i, w: np.clip(sheet(sc, i, w, (.60, .5166, .40, .40)) * 1.6, 0, 1) * (np.einsum("ik,ikj->ij", w, q[qt[i]])[:, 2] > D.q[h.joint_verts["neck_01"]].mean(0)[2] - .01), mouth, OUT, D.who["seed"])
+        bare = arm < .3; OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); G, rg = BD.grow(L["beard"], q[:S], qt, D.n, lambda i, w: np.clip(sheet(sc, i, w, (.60, .5166, .40, .40)) * 1.6, 0, 1) * (np.einsum("ik,ikj->ij", w, q[qt[i]])[:, 2] > D.q[h.joint_verts["neck_01"]].mean(0)[2] - .01), mouth, OUT, D.who["seed"])
         for H, r in [(OUT.free(H), r) for H, r in G]: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1
         for j, (P, f) in enumerate(rg): put(f"ring{j}", P, f, np.array([(P[i][0] / .1, P[i][2] / .1) for q_ in f for i in q_]), "Bronze", np.array([.62, .36, .15]), sub=1, metal=1, crease=.0004, folds=200, sheen=0)
     if L.get("plaits"):
         import beard as BD
-        bare = ~cover & (arm < .3) & (F.earskin()[:S] < .05); OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); eo = F.earskin()[:S] > .6; G, rg = BD.plaits(L["plaits"], q[:S], D.n, {s: q[:S][eo & (q[:S, 0] * s > 0)] for s in (1, -1)}, OUT, D.who["seed"])
+        bare = (arm < .3) & (F.earskin()[:S] < .05); OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); eo = F.earskin()[:S] > .6; G, rg = BD.plaits(L["plaits"], q[:S], D.n, {s: q[:S][eo & (q[:S, 0] * s > 0)] for s in (1, -1)}, OUT, D.who["seed"])
         for H, r in [(OUT.free(H), r) for H, r in G]: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.5
         for j, (P, f) in enumerate(rg): put(f"tie{j}", P, f, np.array([(P[i][0] / .1, P[i][2] / .1) for q_ in f for i in q_]), "Bronze" if race == "dwarf" else "Silver", np.array([.62, .36, .15]) if race == "dwarf" else np.array([.75, .73, .69]), sub=1, metal=1, crease=.0004, folds=200, sheen=0)
     if L["style"] != "Afro":
@@ -254,7 +254,7 @@ if __name__ == "__main__":
     if what == "make": [make(data, work, r, c[0], int(c[1])) for r, c in who]
     elif what == "face":
         j = J[0]; z = np.load(j["scene"]); yaw, pit = np.radians(g("yaw", 20.)), np.radians(g("pitch", 2.)); at = z["mid"] + [0, .01, g("dz", -.03)]; to = np.array([np.sin(yaw) * np.cos(pit), -np.cos(yaw) * np.cos(pit), np.sin(pit)]); cam = at + to * 1.25; eyes(j, cam, .012); j["height"] = 1.0
-        j.update(cam=cam.tolist(), look=at.tolist(), centre=z["mid"].tolist(), px=g("px", 1000) * g("fine", 2), py=g("py", 1200) * g("fine", 2), wide=g("wide", .34) * max(1, g("px", 1000) / g("py", 1200)), samples=g("s", 48), light="window", key=-42.0, fine=g("fine", 2)); render(j, sys.argv[4], g("ex", 1.15))
+        j.update(cam=cam.tolist(), look=at.tolist(), centre=z["mid"].tolist(), px=g("px", 1000) * g("fine", 2), py=g("py", 1200) * g("fine", 2), wide=g("wide", .34) * max(1, g("px", 1000) / g("py", 1200)), samples=g("s", 48), light="window", key=-42.0, fine=g("fine", 2), denoise=bool(g("clean", 1))); render(j, sys.argv[4], g("ex", 1.15))
     else:        # every figure drawn by itself and laid side by side: little memory, and only who changed is drawn again
         from concurrent.futures import ThreadPoolExecutor
         gap, n, px, py = g("gap", .84), len(J), g("px", 1800), g("py", 1000); wide = g("wide", n * gap + .30); cam = np.array([0, -g("far", 9.), 1.45]); base = dict(cam=cam.tolist(), look=[0, 0, g("mid", .97)], centre=[0, 0, 1.4], px=px, py=py, wide=wide, samples=g("s", 40), light="none", skip=[], key=0, stage=os.path.join(HERE, "dress.py"), sheets=SHEETS, ground=dict(stuff="ConcreteSmooth", tile=.4, suns=[((-.55, -.75, .75), 2.6, .10, (1, .95, .88)), ((.8, -.4, .5), .5, .9, (.8, .9, 1)), ((.3, .9, .6), .9, .3, (.9, .95, 1))])); jobs = [(dict(base, group=[]), "ground")]

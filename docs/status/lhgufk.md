@@ -8,7 +8,7 @@ sneed, 2027-01-02: the newer races "aren't in this game at least atm", "just mak
 - `assets/folk/`: head, ears, body, hands, feet and four faces per sex as MakeHuman shapes, `people.json` (looks, height, leg length, builds), and
   beards, plaits and hairline hairs as strands in the form of `assets/hair_own` (shape: MakeHuman's plain head).
 - `tools/makehuman/face_preview.py` has small additions only (`person`, `draw`, `group`, `border`): what it drew before is unchanged.
-- Tests: `tools/tests/test_folk.py`. `python3 tools/races/folk/folk.py <MH> check` (20 s): iris in the middle of each eye, each eye 5.5 to 12 mm open,
+- Tests: `tools/tests/test_folk.py`. `strandcheck.py <work>`: no beard, plait or hairline hair goes into skin or cloth (passes). `python3 tools/races/folk/folk.py <MH> check` (20 s): iris in the middle of each eye, each eye 5.5 to 12 mm open,
   no body point moved by a head. `... export` (40 s) also checks that the human blink shuts every eye.
 
 **Dwarf build** (sneed, 2027-01-02: "much stockier notably men, broad shoulders, thick legs", dwarven faces). `folk.stocky` makes the same body broader

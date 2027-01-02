@@ -80,12 +80,12 @@ RACES = {
 def look(skin, lip, iris, hair, style, brow, beard=None, wear=(), **more): return dict(skin=skin, lip=lip, iris=iris, hair=hair, style=style, brow=brow, beard=beard, wear=wear, **more)
 ELF_COAT, DWARF_COAT = "CardiganLong", "VikingTunic"
 LOOKS = {
-    "Liriel": look((.845, .715, .650), (.72, .45, .42), (.13, .20, .17), (.52, .42, .28), "SweptLong", ("Soft arch", .8, .9, .4), plaits="temple", wear=(("VikingTunic", "Linen", (.20, .26, .20)), ("PantsWool", "Twill", (.10, .09, .07)))),
+    "Liriel": look((.845, .715, .650), (.72, .45, .42), (.13, .20, .17), (.52, .42, .28), "SweptLong", ("Soft arch", .8, .9, .4), wear=(("VikingTunic", "Linen", (.20, .26, .20)), ("PantsWool", "Twill", (.10, .09, .07)))),
     "Anvethe": look((.660, .490, .375), (.56, .34, .29), (.16, .11, .035), (.020, .012, .008), "Ponytail", ("High arch", .9, 1.1, .3), wear=(("ShirtStriped", "Silk", (.30, .24, .17)), ("PantsWool", "Twill", (.055, .065, .06)))),
     "Sabrae": look((.385, .260, .195), (.37, .20, .175), (.075, .045, .018), (.012, .009, .008), "SweptCurls", ("Rounded", .95, 1.1, .1), wear=(("VikingTunic", "Cotton", (.25, .17, .085)), ("PantsWool", "Twill", (.06, .05, .045)))),
-    "Ysolde": look((.860, .695, .625), (.74, .43, .40), (.10, .17, .24), (.26, .085, .022), "SweptWavy", ("Soft arch", .85, .9, .2), wear=(("ShirtStriped", "Linen", (.50, .46, .38)), ("PantsWool", "Wool", (.05, .09, .11)))),
+    "Ysolde": look((.860, .695, .625), (.74, .43, .40), (.10, .17, .24), (.26, .085, .022), "SweptWavy", ("Soft arch", .85, .9, .2), wear=(("VikingTunic", "Linen", (.13, .19, .27)), ("PantsWool", "Wool", (.05, .09, .11)))),
     "Corvane": look((.770, .625, .545), (.62, .41, .37), (.12, .17, .22), (.030, .018, .011), "SweptLong", ("Angled", 1.0, 1.1, 0.), wear=(("VikingTunic", "Linen", (.05, .075, .055)), ("PantsWool", "Twill", (.05, .045, .04)))),
-    "Ithren": look((.755, .640, .575), (.58, .42, .39), (.20, .17, .09), (.62, .58, .52), "HalfTied", ("Straight", .9, 1.0, 0.), plaits="temple", wear=(("CardiganLong", "Wool", (.10, .11, .15)), ("ShirtUntucked", "Linen", (.48, .45, .38)), ("PantsWool", "Twill", (.05, .05, .055)))),
+    "Ithren": look((.755, .640, .575), (.58, .42, .39), (.20, .17, .09), (.62, .58, .52), "HalfTied", ("Straight", .9, 1.0, 0.), wear=(("CardiganLong", "Wool", (.10, .11, .15)), ("ShirtUntucked", "Linen", (.48, .45, .38)), ("PantsWool", "Twill", (.05, .05, .055)))),
     "Oduran": look((.335, .220, .160), (.33, .19, .165), (.060, .036, .016), (.010, .008, .007), "Braid", ("Natural", 1.0, 1.1, 0.), wear=(("VikingTunic", "Cotton", (.16, .085, .05)), ("PantsWool", "Twill", (.045, .04, .04)))),
     "Faelun": look((.800, .635, .530), (.66, .42, .37), (.15, .16, .06), (.21, .12, .050), "Messy", ("Natural", .9, 1.0, .1), wear=(("ShirtUntucked", "Linen", (.40, .38, .30)), ("PantsWool", "Wool", (.075, .07, .05)))),
     "Hildra": look((.800, .590, .505), (.66, .38, .35), (.10, .16, .20), (.24, .075, .018), "SweptShort", ("Natural", 1.15, 1.2, .1), plaits="thick", wear=(("VikingTunic", "Wool", (.15, .045, .03)), ("PantsWool", "Twill", (.075, .06, .045)))),

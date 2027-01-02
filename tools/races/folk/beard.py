@@ -4,7 +4,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 STYLES = {     # long: metres at the chin; side: share of it on the cheeks; lip: the moustache's; wave: metres; lean: how much it draws together towards its end; braids: list of (x of the chin, length, radius)
-    "Full": dict(count=34000, long=.30, side=.38, lip=.060, wave=.0045, lean=.45, volume=.030, curl=8),
+    "Full": dict(count=34000, long=.30, side=.38, lip=.060, wave=.0045, lean=.16, volume=.030, curl=8),
     "Forked": dict(count=30000, long=.15, side=.45, lip=.055, wave=.0025, lean=.2, volume=.022, curl=5, braids=[(-.021, .21, .0105), (.021, .21, .0105)], rings=(.02, .55, .97)),
     "Round": dict(count=32000, long=.15, side=.55, lip=.032, wave=.0052, lean=.10, volume=.034, curl=11),
     "Plaited": dict(count=30000, long=.14, side=.50, lip=.110, wave=.003, lean=.3, volume=.026, curl=6, braids=[(0., .17, .0135)], rings=(.03, .96), lipbraid=True),
@@ -22,7 +22,7 @@ class Out:
         "last of all: no point past the root stays under skin or cloth; the strand bends aside softly"
         H = H.copy()
         for _ in range(rounds):
-            m = o.push(H, .0006) - H; m[:, 0] = 0; w = m.copy()
+            a = H.reshape(-1, 3); d, k = o.t.query(a, k=8); g = ((a[:, None] - o.p[k]) * o.n[k]).sum(2); g = np.where(d < np.maximum(d[:, :1] * 1.6, .012), g, 9).min(1); n = unit(o.n[k].mean(1)); m = (np.clip(.0006 - g, 0, .02) * (d[:, 0] < .035))[:, None] * n; m = m.reshape(H.shape); m[:, 0] = 0; w = m.copy()
             for _ in range(2): w[:, 1:-1] = np.where(np.linalg.norm(w[:, 1:-1], axis=-1, keepdims=True) > 1e-6, w[:, 1:-1], .5 * (w[:, :-2] + w[:, 2:]))
             H += w
         return H
@@ -104,7 +104,7 @@ def baby(q, tri, n, where, out, seed, count=2600):
     return H, np.linspace(1, .3, 12) * 4.2e-5 * np.ones((len(H), 1))
 
 
-def brows(card, f, uv, alpha, out, seed, long=.011, count=1500):
+def brows(card, f, uv, alpha, out, seed, long=.0095, count=1500):
     "bushy brows stand off the skin: hairs rooted where the game's brow card is thick, lying outwards and a little down"
     rng = np.random.default_rng(seed + 13); f = np.array([(a[0], a[i], a[i + 1]) for a in f for i in range(1, len(a) - 1)]); k = np.cumsum([0] + [len(a) for a in f]); a = card[f]; area = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1); i = rng.choice(len(f), count * 12, p=area / area.sum()); w = rng.dirichlet((1, 1, 1), len(i)); p = np.einsum("ik,ikj->ij", w, a[i]); t = np.einsum("ik,ikj->ij", w, uv[i]); H_, W_ = alpha.shape; keep = np.nonzero(rng.random(len(p)) < alpha[np.clip(((1 - t[:, 1]) * H_).astype(int), 0, H_ - 1), np.clip((t[:, 0] * W_).astype(int), 0, W_ - 1)])[0][:count]; p = p[keep]
-    s = np.sign(p[:, 0]); inner = np.clip(1 - (abs(p[:, 0]) - .012) / .016, 0, 1); _, j = out.t.query(p, k=4); n = unit(out.n[j].mean(1)); d = np.stack([s * (1 - .7 * inner), np.full(len(p), .05), .75 * inner - .18], 1) + rng.normal(0, .22, p.shape); d = unit(unit(d) + n * .55); u = np.linspace(0, 1, 10)[None, :, None]; L = (long * rng.uniform(.55, 1.15, len(p)) * np.interp(abs(p[:, 0]), [.030, .050], [1, .45]))[:, None, None]; H = p[:, None] + (d[:, None] * u + np.stack([s * .12, 0 * s, np.full(len(s), -.30)], 1)[:, None] * u ** 2) * L; H = out.push(H, .0003 + .002 * u[..., 0]); return H, np.linspace(1, .35, 10) * 5.5e-5 * np.ones((len(H), 1))
+    s = np.sign(p[:, 0]); inner = np.clip(1 - (abs(p[:, 0]) - .012) / .016, 0, 1); _, j = out.t.query(p, k=4); n = unit(out.n[j].mean(1)); d = np.stack([s * (1 - .7 * inner), np.full(len(p), .05), .75 * inner + .16], 1) + rng.normal(0, .22, p.shape); d = unit(unit(d) + n * .55); u = np.linspace(0, 1, 10)[None, :, None]; L = (long * rng.uniform(.55, 1.15, len(p)) * np.interp(abs(p[:, 0]), [.030, .050], [1, .45]))[:, None, None]; H = p[:, None] + (d[:, None] * u + np.stack([s * .12, 0 * s, np.full(len(s), -.16)], 1)[:, None] * u ** 2) * L; H = out.push(H, .0003 + .002 * u[..., 0]); return H, np.linspace(1, .35, 10) * 5.5e-5 * np.ones((len(H), 1))

@@ -427,7 +427,7 @@ def draw(job):
     cam.data.lens = 36 * (eye - look).length / job["wide"]
     cam.data.clip_start = 0.02
     s.render.engine = "CYCLES"
-    s.cycles.samples, s.cycles.use_denoising = job["samples"], True
+    s.cycles.samples, s.cycles.use_denoising = job["samples"], job.get("denoise", True)
     s.cycles.transparent_max_bounces = 24
     s.cycles.max_bounces = 4
     s.view_settings.view_transform = "Raw"

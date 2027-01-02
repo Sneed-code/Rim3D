@@ -1,11 +1,12 @@
 {
- "comment": "Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength: share of the leg the skeleton gains or loses. Not read by the game yet.",
+ "comment": "Who the elves and dwarves are (tools/races/folk/people.py, written by export.py). skin, lip sRGB; iris, hair linear; legLength, armLength: share of the limb the skeleton gains or loses. Not read by the game yet.",
  "elf": {
   "height": {
    "f": 1.07,
    "m": 1.06
   },
   "legLength": 0.05,
+  "armLength": 0,
   "people": [
    {
     "name": "Liriel",
@@ -44,7 +45,7 @@
      0.4
     ],
     "beard": null,
-    "plaits": "temple"
+    "plaits": null
    },
    {
     "name": "Anvethe",
@@ -132,7 +133,7 @@
      "Thin": 0.5,
      "Muscular": 0.15
     },
-    "age": 0.0,
+    "age": 0.18,
     "skin": [
      0.86,
      0.695,
@@ -239,7 +240,7 @@
      0.0
     ],
     "beard": null,
-    "plaits": "temple"
+    "plaits": null
    },
    {
     "name": "Oduran",
@@ -288,7 +289,7 @@
      "Thin": 0.35,
      "Muscular": 0.35
     },
-    "age": 0.04,
+    "age": 0.14,
     "skin": [
      0.8,
      0.635,
@@ -323,10 +324,11 @@
  },
  "dwarf": {
   "height": {
-   "f": 0.83,
-   "m": 0.82
+   "f": 0.86,
+   "m": 0.855
   },
-  "legLength": -0.17,
+  "legLength": -0.27,
+  "armLength": -0.12,
   "people": [
    {
     "name": "Hildra",
@@ -506,7 +508,7 @@
      "Heavy": 0.45,
      "Massive": 0.35
     },
-    "age": 0.34,
+    "age": 0.38,
     "skin": [
      0.745,
      0.54,
@@ -588,7 +590,7 @@
      "Heavy": 0.45,
      "Massive": 0.35
     },
-    "age": 0.3,
+    "age": 0.34,
     "skin": [
      0.455,
      0.31,
@@ -629,7 +631,7 @@
      "Heavy": 0.45,
      "Massive": 0.35
     },
-    "age": 0.26,
+    "age": 0.3,
     "skin": [
      0.79,
      0.595,
