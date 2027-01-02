@@ -1,0 +1,544 @@
+{
+ "QuestTexts/QuestTexts.json": {
+  "QuestTexts/twists/HuntersBid/ask/0": [
+   "A new voice on your radio, cracking a crab claw. {foe} know you have {guest}. They'd like to buy {him}. \"Easy silver if you sell,\" the voice says. \"No hard feelings if you don't. Well. Some.\"",
+   "Someone new comes on the radio, chewing something loud and wet. Word has reached {foe} that you're sheltering {guest}, and they'd rather buy {him} than fetch {him}. \"Saves everyone a long walk,\" the voice says, swallowing. \"Say no if you like. I won't take it personally. Most of us won't.\""
+  ],
+  "QuestTexts/twists/HuntersBid/options/refuse/label": [
+   "Tell them to fuck off",
+   "Tell them to piss off"
+  ],
+  "QuestTexts/twists/HuntersBid/options/refuse/told/0": [
+   "The cracking stops. \"Fine,\" the voice says. \"Sleep well.\"",
+   "The chewing stops. \"Suit yourself,\" the voice says. \"Keep the kettle on.\""
+  ],
+  "QuestTexts/twists/HuntersBid/options/sell/label": [
+   "Sell {guest}",
+   "Hand {guest} over"
+  ],
+  "QuestTexts/twists/HuntersBid/options/sell/told/0": [
+   "They turn up on time with exact change and a sack for {guest}. Nobody in camp looks up while the ropes go on. {giver} will hear of it before supper.",
+   "They arrive on the dot with a counted pouch of silver and a canvas hood for {guest}. Everyone in camp suddenly finds something urgent to mend on the far side of the yard. {giver} will know what you did before the soup cools."
+  ],
+  "QuestTexts/twists/HuntersBid/options/payOff/label": [
+   "Pay them to forget it",
+   "Bribe them to walk away"
+  ],
+  "QuestTexts/twists/HuntersBid/options/payOff/told/0": [
+   "They bite two of the coins and swear they've never heard of {guest}. They're very good at it.",
+   "They weigh the purse on one palm and look blank at the mention of {guest}. You almost believe them yourself."
+  ],
+  "QuestTexts/twists/DoubleGuards/ask/0": [
+   "{who} again, sounding ill. A goatherd counted heads at {place} and there are a lot more than there were. {giver} will pay extra if you go in anyway, or you can wait while some of them wander off.",
+   "{who} calls back, coughing into the handset. Somebody selling firewood past {place} saw twice the boots on the gate as yesterday. {giver} will sweeten the pot if you still want the job, or you can sit tight until half of them get bored and drift home."
+  ],
+  "QuestTexts/twists/DoubleGuards/options/pressOn/label": [
+   "Go in anyway, for more",
+   "Take the extra and go in"
+  ],
+  "QuestTexts/twists/DoubleGuards/options/pressOn/told/0": [
+   "\"Good for you,\" {who} says, in the voice people use on a sick mule.",
+   "\"Brave soul,\" {who} says, sounding like somebody patting a horse with three good legs."
+  ],
+  "QuestTexts/twists/DoubleGuards/options/wait/label": [
+   "Wait for them to thin out",
+   "Sit it out for a bit"
+  ],
+  "QuestTexts/twists/DoubleGuards/options/wait/told/0": [
+   "You wait. {who} knocks something off the pay and calls it a holding fee.",
+   "You hold off. {who} docks the pay for the delay and has the brass neck to call it storage."
+  ],
+  "QuestTexts/twists/DoubleGuards/options/bribe/label": [
+   "Pay some of them to be elsewhere",
+   "Bribe half the watch to vanish"
+  ],
+  "QuestTexts/twists/DoubleGuards/options/bribe/told/0": [
+   "Half a garrison, it turns out, costs less than a pig.",
+   "Turns out you can buy a whole shift of guards for the price of two decent goats."
+  ],
+  "QuestTexts/twists/Deserter/ask/0": [
+   "There's somebody at your fence in a shirt and nothing else, with both hands up. Until midnight this was one of {foe}. For a bunk, or silver, or trousers, you can have the watch times at {place}.",
+   "A barefoot stranger is at your gate in a ragged vest and a tied-on flour sack, waving a piece of chalk. Until dawn this was one of {foe}. Give them a bunk, or pay up and throw in some trousers, and you can have the guard changes at {place}."
+  ],
+  "QuestTexts/twists/Deserter/options/takeIn/label": [
+   "Take the deserter in",
+   "Let the deserter stay"
+  ],
+  "QuestTexts/twists/Deserter/options/takeIn/told/0": [
+   "The watch times are good. The deserter also turns out to make bread. {foe} will want both back.",
+   "The rota checks out, and the deserter knows how to mend a leaky stove. {foe} are going to miss the stove work almost as much as the traitor."
+  ],
+  "QuestTexts/twists/Deserter/options/payOff/label": [
+   "Pay for the watch times",
+   "Buy the rota"
+  ],
+  "QuestTexts/twists/Deserter/options/payOff/told/0": [
+   "You copy the times off a sunburnt forearm. The deserter sets off up the track in somebody's second-best trousers.",
+   "You copy the shift times off a damp scrap of greaseproof paper. The deserter heads up the ridge wearing a pair of spare trousers rolled twice at the ankle."
+  ],
+  "QuestTexts/twists/Deserter/options/turnAway/label": [
+   "Send the deserter off",
+   "Turn the deserter away"
+  ],
+  "QuestTexts/twists/Deserter/options/turnAway/told/0": [
+   "The hands come down. The deserter has nowhere else to go, and starts back along the road {foe} will be coming up.",
+   "The stranger drops the chalk, checks both ways down the empty track, and starts trudging straight back towards {foe}."
+  ],
+  "QuestTexts/twists/RivalCrew/ask/0": [
+   "You aren't the only ones going to {place}. A crew in matching red hats has asked your people for directions. They seem to know what they're doing, which is annoying. Their boss has brought a bottle and wants to talk about a split.",
+   "Another outfit has its eye on {place}. Four of them in matching yellow caps just stopped by your perimeter to ask where the bridge is, and worse, their rifles are clean. Their boss has brought a jug of cane spirit to talk over splitting the job."
+  ],
+  "QuestTexts/twists/RivalCrew/options/share/label": [
+   "Go in with them, for a cut",
+   "Split the work and the pay"
+  ],
+  "QuestTexts/twists/RivalCrew/options/share/told/0": [
+   "They go in first, on account of the fucking hats. You'll have less to do and less to show for it.",
+   "They insist on walking point because of those bloody caps. Your people take fewer bruises and a smaller pile of silver."
+  ],
+  "QuestTexts/twists/RivalCrew/options/race/label": [
+   "Beat them to it",
+   "Get there first"
+  ],
+  "QuestTexts/twists/RivalCrew/options/race/told/0": [
+   "The race is on. {who} is taking bets on it and won't tell you the odds.",
+   "You pack fast. {who} has already opened a book on who arrives first, and refuses to say what you're paying out at."
+  ],
+  "QuestTexts/twists/RivalCrew/options/warnOff/label": [
+   "Warn them off with a gun",
+   "Chase them off at gunpoint"
+  ],
+  "QuestTexts/twists/RivalCrew/options/warnOff/told/0": [
+   "They take the bottle and go. On the way out one of them paces along your wall, counting.",
+   "They pack up the jug and walk. One of them lingers near the fence, measuring the gap between your posts by eye."
+  ],
+  "QuestTexts/twists/Plea/ask/0": [
+   "A kid brings a letter and holds out a hand for a coin. It's from {leader}, and the spelling is a crime by itself. {leader} is tired, has a bad hip, would like to go a very long way away, and encloses a first payment.",
+   "A boy jogs up with a folded note and waits with his palm out for delivery pay. It's from {leader}, pencilled on the back of a tin label in atrocious spelling. {leader} is tired of running on a dodgy knee and wants to vanish down the coast. A down payment is folded inside."
+  ],
+  "QuestTexts/twists/Plea/options/goAnyway/label": [
+   "Go after {leader} regardless",
+   "Ignore it and hunt {leader}"
+  ],
+  "QuestTexts/twists/Plea/options/goAnyway/told/0": [
+   "You give the kid a coin and no answer. The kid says the last lot did the same.",
+   "You drop a coin in the boy's hand and send him off empty. He shrugs and says the previous hunters did the exact same thing."
+  ],
+  "QuestTexts/twists/Plea/options/letGo/label": [
+   "Take the money, let {leader} go",
+   "Take the bribe and let {leader} slip away"
+  ],
+  "QuestTexts/twists/Plea/options/letGo/told/0": [
+   "{leader} is gone by morning, bad hip and all. {who} asks if you're sure it was the right body. You say there was a lot of fire.",
+   "By daybreak {leader} is miles down the coast, bad knee forgotten. {who} asks if you're certain you got the right corpse. You tell {who} the hut went up fast and there wasn't much left to inspect."
+  ],
+  "QuestTexts/twists/Plea/options/trick/label": [
+   "Take the money and go anyway",
+   "Pocket the silver and strike anyway"
+  ],
+  "QuestTexts/twists/Plea/options/trick/told/0": [
+   "The silver is good. {leader} believed you, and has already sent half the guards ahead with the luggage. Nobody eats much at supper.",
+   "Every coin is real. Taking you at your word, {leader} has already dispatched half the escort down the road with the trunks. Supper is very quiet in your camp tonight."
+  ],
+  "QuestTexts/twists/Cough/ask/0": [
+   "{guest} has a cough, a wet one with a click at the end of it. {he} keeps saying it's pollen. Half the bunkhouse has already dragged its bedding outside.",
+   "{guest} has developed a chesty rattle that ends in a squeak like a rusty hinge. {he} insists it's just jungle dust, though half your crew have already hauled their mattresses out under the eaves."
+  ],
+  "QuestTexts/twists/Cough/options/nurse/label": [
+   "Nurse {him} by the fire",
+   "Look after {him} indoors"
+  ],
+  "QuestTexts/twists/Cough/options/nurse/told/0": [
+   "Somebody sits up all night feeding {guest} boiled bark. Around four in the morning {he} confesses to stealing a mule in Thalassa.",
+   "One of your lot stays up all night spooning hot ginger and bark tea into {guest}. Around three in the morning {he} gets feverish and admits to nicking a prize mule in Thalassa."
+  ],
+  "QuestTexts/twists/Cough/options/apart/label": [
+   "Keep {him} in the shed until it clears",
+   "Lock {him} in the shed till it passes"
+  ],
+  "QuestTexts/twists/Cough/options/apart/told/0": [
+   "{guest} coughs in the tool shed for two days. Through the planks you can hear {him} calling each of you a cunt, by name.",
+   "{guest} spends two days wheezing among the shovels in the tool shed. Whenever anyone walks past the slats, you can hear {him} going down the camp list calling every last one of you a cunt by name."
+  ],
+  "QuestTexts/twists/Cough/options/doctor/label": [
+   "Pay a travelling doctor",
+   "Hire a passing quack"
+  ],
+  "QuestTexts/twists/Cough/options/doctor/told/0": [
+   "The doctor listens to {his} chest with a length of fuel hose and sells you a bottle of black syrup. It works, which surprises the doctor.",
+   "A travelling sawbones presses an inverted tin funnel to {his} ribs and charges a small fortune for a jar of tar-black tonic. It actually clears the chest, leaving the sawbones looking genuinely baffled."
+  ],
+  "QuestTexts/twists/LateBuyer/ask/0": [
+   "A buyer has turned up. You didn't advertise. The buyer has very clean fingernails, knows exactly what you picked up at {place}, and slides a number across the table on a slip of paper so as not to say it out loud.",
+   "An uninvited trader walks into camp wearing polished boots in this mud. They know down to the ounce what you pulled out of {place}, and write a figure on the back of a playing card rather than saying it where the walls can hear."
+  ],
+  "QuestTexts/twists/LateBuyer/options/stayTrue/label": [
+   "It's promised already",
+   "Stick to your word"
+  ],
+  "QuestTexts/twists/LateBuyer/options/stayTrue/told/0": [
+   "The buyer takes the slip back, eats it, and leaves.",
+   "The trader folds the card into a mouthful and swallows it dry on the way out."
+  ],
+  "QuestTexts/twists/LateBuyer/options/sell/label": [
+   "Sell it to the buyer",
+   "Take the trader's offer"
+  ],
+  "QuestTexts/twists/LateBuyer/options/sell/told/0": [
+   "The goods go off under a tarpaulin. When {who} calls, your people draw straws to see who has to answer.",
+   "The haul leaves wrapped in oiled canvas. When the radio starts chirping with {who} on the line, everybody in the room suddenly stares at the floorboards."
+  ],
+  "QuestTexts/twists/LateBuyer/options/useIt/label": [
+   "Use the offer to raise your price",
+   "Play them off for higher pay"
+  ],
+  "QuestTexts/twists/LateBuyer/options/useIt/told/0": [
+   "{who} says nothing for ten seconds. Then {who} pays up, and writes your name down in red.",
+   "The line goes dead quiet while {who} breathes into the mouthpiece. Eventually {who} agrees to the new sum, and you hear a pen scratch hard across a ledger."
+  ],
+  "QuestTexts/twists/InTheBox/ask/0": [
+   "One of the crates for {town} is ticking. Somebody knocked on the lid with a spanner, and it knocked back.",
+   "One of the boxes bound for {town} has started clicking from the inside. One of your crew rapped the pine lid with a wrench handle, and whatever's in there rapped right back."
+  ],
+  "QuestTexts/twists/InTheBox/options/leave/label": [
+   "Not your crate",
+   "Leave the lid shut"
+  ],
+  "QuestTexts/twists/InTheBox/options/leave/told/0": [
+   "You throw a wet blanket over it. The ticking slows down, as if it was tired as well.",
+   "You drape a damp woollen blanket over the box to muffle it. After an hour the clicking drags slower, like it's nodding off too."
+  ],
+  "QuestTexts/twists/InTheBox/options/open/label": [
+   "Open it",
+   "Prise it open"
+  ],
+  "QuestTexts/twists/InTheBox/options/open/told/0": [
+   "Straw, a clockwork duck, a purse, and a note: \"For the nosy bastard. I looked too.\" You nail it shut again, badly. {who} is going to notice the nails.",
+   "Packed in wood shavings you find a wind-up tin duck with a small purse tied to its neck and a scribbled note underneath: \"To the next nosy sod. I peeked too.\" You hammer the lid back crooked, and {who} is definitely going to notice the bent nails."
+  ],
+  "QuestTexts/twists/InTheBox/options/ask/label": [
+   "Ask {who} for danger money",
+   "Demand hazard pay from {who}"
+  ],
+  "QuestTexts/twists/InTheBox/options/ask/told/0": [
+   "There's nothing on the line for a full minute. \"It's a fucking duck,\" {who} says. \"It's for my mother.\" You still get some of the money.",
+   "You listen to {who} breathing heavily on the radio for thirty seconds. \"It's a bloody wind-up duck,\" {who} says at last. \"It's my mother's birthday.\" Even so, a few extra coins find their way to you."
+  ],
+  "QuestTexts/twists/OldMap/ask/0": [
+   "On a wall at {place}, under the damp, somebody has painted the country round here in charcoal and red mud. One spot has been rubbed with a thumb so often that it's worn through to the brick.",
+   "Beneath a blister of flaking lime plaster at {place}, someone has sketched the local ridges and creeks in soot and clay. One hollow in the hills has been jabbed at with a greasy finger so many times the plaster is rubbed bare to the stone."
+  ],
+  "QuestTexts/twists/OldMap/options/copy/label": [
+   "Copy it down",
+   "Trace it for yourself"
+  ],
+  "QuestTexts/twists/OldMap/options/copy/told/0": [
+   "You copy it. The worn-out spot is a real place, and it's on your map now.",
+   "You take a clean rubbing. That bare patch lines up with a real gully, and you've marked it on your charts."
+  ],
+  "QuestTexts/twists/OldMap/options/sell/label": [
+   "Sell the tracing",
+   "Hawk the copy"
+  ],
+  "QuestTexts/twists/OldMap/options/sell/told/0": [
+   "A collector buys the tracing, and offers double if you'll go back for the wall.",
+   "An antiquities dealer pays good silver for the charcoal rubbing, then asks what you'd charge to crowbar the actual masonry loose."
+  ],
+  "QuestTexts/twists/OldMap/options/giveIt/label": [
+   "Send it to {who}",
+   "Pass it along to {who}"
+  ],
+  "QuestTexts/twists/OldMap/options/giveIt/told/0": [
+   "{who} calls back in an hour. The thumb was a relative.",
+   "An hour later {who} rings back sounding oddly subdued. Turns out the greasy finger belonged to an uncle."
+  ],
+  "QuestTexts/twists/TollGate/ask/0": [
+   "There's a log across the road to {town}, and behind the log a skinny man at a card table with a rubber stamp, and two shotguns in the bushes. It wasn't there last week. They live off this road, and they want paying.",
+   "Someone has felled a palm trunk across the track to {town}. Behind it sits a bony bloke at a wobbly folding table with an ink pad, backed up by two sawn-off barrels poking out of the ferns. None of this existed on Tuesday, and they're calling it a road tax."
+  ],
+  "QuestTexts/twists/TollGate/options/pay/label": [
+   "Pay the toll",
+   "Hand over the toll"
+  ],
+  "QuestTexts/twists/TollGate/options/pay/told/0": [
+   "You get a pink receipt with a little swan on it.",
+   "You get a damp blue chit stamped with a wonky crab."
+  ],
+  "QuestTexts/twists/TollGate/options/ram/label": [
+   "Go straight through it",
+   "Smash straight through"
+  ],
+  "QuestTexts/twists/TollGate/options/ram/told/0": [
+   "The log rolls. The skinny man stamps the page anyway, and writes down which way you went.",
+   "You shove the trunk into the ditch. The bony bloke calmly stamps his ledger anyway and jots down which turn you took."
+  ],
+  "QuestTexts/twists/TollGate/options/goRound/label": [
+   "Go the long way round",
+   "Skirt round through the swamp"
+  ],
+  "QuestTexts/twists/TollGate/options/goRound/told/0": [
+   "The long way round is knee-deep and full of leeches. {who} takes the delay out of your pay, and doesn't want to hear about the leeches.",
+   "The detour runs thigh-deep through stinkmud and biting flies. {who} docks your fee for arriving late and hangs up halfway through your speech about the flies."
+  ],
+  "QuestTexts/twists/ShortClock/ask/0": [
+   "{who}, talking too fast. It has to be sooner. {giver} can't say why on an open channel, and then says why on an open channel: there's a wedding, and some prick is bringing a shotgun.",
+   "{who} comes on the radio out of breath, rattling off dates. The deadline just moved up. {giver} swears it's too sensitive for open air, then blurts it out over open air anyway: somebody's marrying somebody's sister and an uninvited bastard is cleaning a rifle."
+  ],
+  "QuestTexts/twists/ShortClock/options/hurry/label": [
+   "Agree, for more money",
+   "Move faster, for extra pay"
+  ],
+  "QuestTexts/twists/ShortClock/options/hurry/told/0": [
+   "\"God bless you,\" {who} says, and is gone before you can ask whose wedding.",
+   "\"You're a lifesaver,\" {who} says, cutting the line before you can find out who's holding the bouquet."
+  ],
+  "QuestTexts/twists/ShortClock/options/asAgreed/label": [
+   "A deal is a deal",
+   "Hold to the original terms"
+  ],
+  "QuestTexts/twists/ShortClock/options/asAgreed/told/0": [
+   "{who} says that's fair. Then {who} says it again, slower.",
+   "{who} says fair enough. After a long pause, {who} repeats it word for word, much more slowly."
+  ],
+  "QuestTexts/twists/MoreOfThem/ask/0": [
+   "Bad news off the road. {foe} have been round collecting cousins, and there'll be a lot more of them at {place} than {who} told you. {who} would like it remembered who rang you the minute the word came in.",
+   "Fresh trouble down the wire. {foe} have been drumming up in-laws from every creek around {place}, so the crowd waiting for you is twice what {who} promised. {who} makes sure to mention twice how promptly you got the warning."
+  ],
+  "QuestTexts/twists/MoreOfThem/options/stand/label": [
+   "Stand anyway, for more",
+   "Hold the line, for higher pay"
+  ],
+  "QuestTexts/twists/MoreOfThem/options/stand/told/0": [
+   "\"Thank fuck,\" {who} says, away from the handset, to a room full of people.",
+   "You hear {who} turn away from the mic and say \"Christ almighty, thank fuck\" to at least four cheering voices in the background."
+  ],
+  "QuestTexts/twists/MoreOfThem/options/hire/label": [
+   "Hire guns to thin them out",
+   "Pay freelancers to whittle them down"
+  ],
+  "QuestTexts/twists/MoreOfThem/options/hire/told/0": [
+   "The hired guns want paying up front and do about half of what they promised, which is good, for hired guns.",
+   "The mercenaries demand silver before lifting a rifle and manage roughly half the kills they bragged about, which counts as a bargain with mercenaries."
+  ],
+  "QuestTexts/twists/MoreOfThem/options/leave/label": [
+   "Leave {place} to them",
+   "Walk away from {place}"
+  ],
+  "QuestTexts/twists/MoreOfThem/options/leave/told/0": [
+   "{who} says it's fine, and keeps on saying it's fine until the battery goes.",
+   "{who} insists it's no trouble at all, and carries on insisting it's no trouble at all until the radio battery finally dies."
+  ],
+  "QuestTexts/twists/TownPays/ask/0": [
+   "{town} has heard you're coming. A rider has brought a bag of silver and a pickle jar full of eyes. You can have the silver if you stay at home. The jar, the rider says, is just what they do.",
+   "{town} already knows you're on the road. A sweaty runner turns up with a drawstring pouch of silver and a vinegar jar floating with eyes. Take the silver to turn round and go home. As for the jar, the runner shrugs and says it's local custom."
+  ],
+  "QuestTexts/twists/TownPays/options/march/label": [
+   "Send the rider back",
+   "Turn the runner away"
+  ],
+  "QuestTexts/twists/TownPays/options/march/told/0": [
+   "The rider leaves the jar.",
+   "The jar stays on your gatepost."
+  ],
+  "QuestTexts/twists/TownPays/options/take/label": [
+   "Take the silver and stay home",
+   "Keep the silver and call it off"
+  ],
+  "QuestTexts/twists/TownPays/options/take/told/0": [
+   "{who} hears about the bag before you've finished counting it. Round the villages they're passing the hat again, and this time it's about you.",
+   "Word reaches {who} before the last coin hits your strongbox. Neighbouring settlements are already passing a tin round to hire someone for a fresh job, and your name is at the top of the sheet."
+  ],
+  "QuestTexts/twists/TownPays/options/both/label": [
+   "Take the silver, then march",
+   "Pocket the silver and march anyway"
+  ],
+  "QuestTexts/twists/TownPays/options/both/told/0": [
+   "The bag is in your store and your boots are on. In {town} they're putting their boots on too, and ringing up cousins.",
+   "You lock the pouch in your cupboard and lace up. Back in {town}, people are oiling rifles and sending runners for every relative who owns a shotgun."
+  ]
+ },
+ "Quests/Quests.json": {
+  "RefugeesChased/text": [
+   "A few travellers are running for your camp with raiders on their heels. Take them in, and stand with them when it comes.",
+   "A handful of travellers are sprinting towards your fence with a raiding party right behind them. Open the gate and you'll have to help fight off the chase when it arrives."
+  ],
+  "WandererAsks/text": [
+   "A lone traveller has seen your smoke and wants to know if there's a bunk going.",
+   "One wanderer spotted your chimney smoke from the ridge and wants to know if you've a spare mattress and a bowl of stew."
+  ],
+  "SupplyCache/text": [
+   "A dead courier's beacon marks a cache nobody has claimed. Call it in and a drop pod puts the lot down at your door.",
+   "A dead runner's transponder is pinging over an untouched stash. Ping the code back and a drop pod will dump the whole crate right outside your yard."
+  ],
+  "HoldTheLine/text": [
+   "Scouts say a raiding party is coming down the valley. Stop it here, and the farms downriver will pay you for it.",
+   "Spotters report a pack of raiders marching down the valley track. Break them at your gates and the smallholders downriver will make it worth your trouble."
+  ],
+  "ArchotechRelicArm/text": [
+   "A trader's courier is carrying an archotech arm, a machine-mind relic worth more than most villages, and a war band means to have it. Keep the courier alive until they're beaten and the arm is yours.",
+   "A merchant runner has an archotech arm strapped to their back, an old machine-mind prize worth more than six farms put together, and a war band is hunting them for it. Keep the runner breathing until the pursuers are dealt with and you can keep the arm."
+  ],
+  "ArchotechRelicLeg/text": [
+   "A trader's courier is carrying an archotech leg, a machine-mind relic somebody has already been killed for twice, and a war band is close behind. Hide the courier until they're beaten and the leg is yours.",
+   "A merchant runner is bolting through the scrub with an archotech leg, a machine-mind piece that has already put two previous owners in the dirt, with a war band closing fast. Shelter the runner until the hunters are beaten off and the leg belongs to you."
+  ],
+  "SleeperShardCourier/text": [
+   "Word has got out that you mean to wake a Sleeper. A courier with a Sleeper shard, the mind you build a ship's computer core round, is an hour ahead of the war band that wants it. Beat them off and the shard is yours.",
+   "Rumour says you're crazy enough to try waking a Sleeper. A runner carrying a Sleeper shard, the core piece you wire a starship's mind around, is barely an hour clear of the war band chasing it. See them off and you get the shard."
+  ],
+  "SeedCourier/text": [
+   "A barefoot pilgrim is carrying a resonant seed, the thing that wakes resonance in a person, or kills them trying. A war band wants it badly. Shelter the pilgrim until it's beaten and the seed is yours.",
+   "A footsore pilgrim is clutching a resonant seed, the nasty little marvel that either wakes resonance in a human skull or cooks it trying. A war band is tearing up the trail behind them. Keep the pilgrim safe until the band is broken and the seed is yours."
+  ],
+  "BinderLinkRelic/text": [
+   "A salvager cut a binder link out of a Remnant wreck, and its old owners want it back. Hide the thieving sod until the hunters are beaten and the link is yours.",
+   "Some chancer prised a binder link loose from a Remnant hulk, and the machines aren't inclined to let it go. Stash the greedy bastard until the retrieval pack is scrap and you keep the link."
+  ],
+  "ConcordDeserters/text": [
+   "A few Concord troopers have stolen a lander and run for it. They want to set down with you and stay for good. The Concord will send landers of its own after them.",
+   "A squad of Concord soldiers nicked a lander and skipped out on their hitch. They want to drop into your camp and sign on permanently, which means Concord pursuit craft won't be far behind."
+  ],
+  "ConcordRelief/text": [
+   "A Concord supply pilot has more aboard than the garrison ordered, and would rather lose it here than do the paperwork. Say yes and a cargo shuttle sets down with it.",
+   "A Concord quartermaster pilot ended up with extra crates off the manifest and would sooner dump the surplus on you than explain it to an auditor. Give the nod and a cargo shuttle will land with the lot."
+  ]
+ },
+ "Quests/Errands.json": {
+  "Errand_Rescue/text": [
+   "Somebody is being held, and their people want them back.",
+   "Someone's locked up, and their folk are paying to pull them out."
+  ],
+  "Errand_Salvage/text": [
+   "There's something worth fetching, and somebody who can't fetch it.",
+   "Something valuable is sitting in a bad spot, and the owner lacks the boots to go collect it."
+  ],
+  "Errand_Hunt/text": [
+   "Somebody has gone to ground with a price on their head.",
+   "Someone with a bounty on their neck has dug themselves a hole out in the bush."
+  ],
+  "Errand_Escort/text": [
+   "Somebody has to get to a town, and somebody else wants them dead on the way.",
+   "Someone needs walking safely to a settlement while a rival tries to stop the trip halfway."
+  ],
+  "Errand_Investigate/text": [
+   "Something out there went quiet. Find out why.",
+   "A spot out past the ridge stopped answering. Go have a look."
+  ],
+  "Errand_Raid/text": [
+   "Somebody keeps their takings behind a bad lock.",
+   "Someone has piled up loot behind walls that aren't half as solid as they think."
+  ],
+  "Errand_BreakTown/text": [
+   "A hostile town has pissed off enough neighbours that they've clubbed together.",
+   "A nasty little settlement has finally annoyed enough neighbours to fund a proper reckoning."
+  ],
+  "Errand_Deliver/text": [
+   "Goods need carrying to a town.",
+   "Some crates need hauling to a town."
+  ],
+  "Errand_Defend/text": [
+   "Somebody needs a gun in a doorway.",
+   "Someone expects rough company and needs extra rifles."
+  ],
+  "Errand_Barter/text": [
+   "A town needs what you have, and has something you can't make.",
+   "A nearby settlement is short on what you've got, and stocked with gear you can't build yourself."
+  ]
+ },
+ "Quests/Travellers.json": {
+  "Traveller_Guest/text": [
+   "A traveller called {guest} is walking up to your camp. Their people, the {faction}, are two days behind, and people who sleep alone in that jungle get eaten. {guest} asks to stay with you until they come. They'll help with the work, but they're a guest: you can't order them about.",
+   "A traveller named {guest} is strolling up your path with a dusty pack. Their kin in the {faction} are still two days out, and camping solo in this jungle is a quick way to become supper. {guest} asks to wait them out with you. They'll pitch in where they feel like it, though as a guest they won't take orders."
+  ],
+  "Traveller_Guest/died": [
+   "{guest} is dead. The {faction} will hear that it happened under your roof.",
+   "{guest} didn't make it. Word will reach the {faction} that their friend died in your care."
+  ],
+  "Traveller_Guest/alone": [
+   "Nobody of the {faction} could get through. {guest} sets off alone to find them, and thanks you for the roof.",
+   "None of the {faction} made it through the brush. {guest} shoulders their kit to go look for them, leaving warm thanks for the dry bed."
+  ],
+  "Traveller_Guest/accepted": [
+   "{guest} drops their pack and grins. Their people will be here in two days, with goods to trade.",
+   "{guest} thumps their pack onto the ground with a grin. Their people should roll up in two days with full packs to swap."
+  ],
+  "Traveller_Guest/caravan": [
+   "The {faction} have come for {guest}, and they're glad to find all of their friend still attached. They have goods with them if you want to trade before they move on.",
+   "The {faction} have arrived to collect {guest}, visibly relieved to find every finger and toe still accounted for. They've brought trade stock if you want to haggle before they head back out."
+  ],
+  "Traveller_Guest/late": [
+   "The {faction} have come for {guest}.",
+   "The {faction} have turned up to collect {guest}."
+  ],
+  "Traveller_Raptor/text": [
+   "A traveller called {guest} is walking up to your camp. To be somebody among the {faction}, {guest} has to kill one particular raptor, a {coat} one, and isn't stupid enough to try it alone. Help hunt it down within two days, and their people will trade with you when they come for {guest}.",
+   "A traveller named {guest} walks up to your gate looking for backing. To earn proper standing with the {faction}, {guest} has to bring down one specific {coat} raptor, and has enough sense not to pick that fight single-handed. Help bag the beast within two days and their folk will bring trade goods when they swing by for {guest}."
+  ],
+  "Traveller_Raptor/died": [
+   "{guest} is dead. The {faction} will hear that it happened under your roof.",
+   "{guest} is gone. The {faction} are going to find out their hunter died on your ground."
+  ],
+  "Traveller_Raptor/alone": [
+   "Nobody of the {faction} could get through. {guest} sets off alone to find them, and thanks you for the roof.",
+   "The {faction} never managed to get through. {guest} straps on their gear to track them down solo, thanking you kindly for the shelter."
+  ],
+  "Traveller_Raptor/accepted": [
+   "{guest} moves in and starts sharpening things. The {coat} raptor has been seen at the edge of the valley. Mark it for the hunt or go after it yourself, and {guest} will come along.",
+   "{guest} claims a bench and gets busy with a whetstone. Word is the {coat} raptor has been prowling the valley rim. Flag it for hunting or head out after it yourself, and {guest} will fall right in behind you."
+  ],
+  "Traveller_Raptor/taskDone": [
+   "The {coat} raptor is dead, and {guest} has told the story three times already. The {faction} will be here in a day to hear it again.",
+   "The {coat} raptor is dead, and {guest} has already told the tale twice, adding a foot to the beast each round. The {faction} arrive tomorrow to hear the next version."
+  ],
+  "Traveller_Raptor/caravan": [
+   "The {faction} have come for {guest}, and half of them want to touch the {coat} hide. They have goods with them if you want to trade before they move on.",
+   "The {faction} have shown up for {guest}, passing the {coat} pelt from hand to hand like a trophy. They've hauled in spare stock if you fancy a trade before they pack up."
+  ],
+  "Traveller_Raptor/late": [
+   "The {faction} have come for {guest}. The {coat} raptor is still out there, and nobody mentions it.",
+   "The {faction} have come to fetch {guest}. The {coat} raptor is still roaming the scrub, and everybody politely talks about the weather instead."
+  ],
+  "Traveller_Hunted/text": [
+   "A traveller called {guest} is running for your camp. Two raiders are an hour or two behind, and {guest} can't take both of them. Let them in and help kill the pair, and their people, the {faction}, will come by to thank you.",
+   "A traveller named {guest} is pelting towards your camp with a stitch in their side. Two raiders are tracking them an hour or so back, and {guest} likes those odds about as much as drowning. Give them cover and help put both pursuers down, and their people in the {faction} will stop by to repay the favour."
+  ],
+  "Traveller_Hunted/died": [
+   "{guest} is dead. The {faction} will hear that it happened under your roof.",
+   "{guest} is dead. The {faction} will hear soon enough that it happened inside your walls."
+  ],
+  "Traveller_Hunted/alone": [
+   "Nobody of the {faction} could get through. {guest} sets off alone to find them, and thanks you for the roof.",
+   "Nobody from the {faction} got through to collect them. {guest} sets out alone to catch up with their people, grateful for the safe roof and the company."
+  ],
+  "Traveller_Hunted/accepted": [
+   "{guest} gets their breath back and picks a spot to shoot from. The two raiders can't be far behind.",
+   "{guest} catches their breath over a mug of water and picks out a clean firing lane. Those two raiders shouldn't be long now."
+  ],
+  "Traveller_Hunted/foesCome": [
+   "The two raiders after {guest} are here.",
+   "The pair hunting {guest} have just walked into view."
+  ],
+  "Traveller_Hunted/taskDone": [
+   "Both raiders are down, and {guest} is still up, and very pleased about it. The {faction} will be here in a day.",
+   "Both raiders are flat in the dirt while {guest} is still upright and grinning from ear to ear. The {faction} will reach you tomorrow."
+  ],
+  "Traveller_Hunted/caravan": [
+   "The {faction} have come for {guest} and heard how you stood by them. They have goods with them if you want to trade before they move on.",
+   "The {faction} have arrived for {guest}, already full of praise for the way you held the gate with them. They've brought plenty of wares if you want to trade before they leave."
+  ],
+  "Traveller_Hunted/late": [
+   "The {faction} have come for {guest}.",
+   "The {faction} have arrived to take {guest} home."
+  ]
+ },
+ "Quests/Newcomers.json": {
+  "Newcomer_Hunted/foesCome": [
+   "The ones who were after {name} have found your camp, and they've come in numbers.",
+   "The crowd chasing {name} have tracked the trail straight to your fence, and they brought plenty of company."
+  ],
+  "Newcomer_Hunted/foesGone": [
+   "Nobody is after {name} any more. {He} stays.",
+   "Nobody is hunting {name} any longer. {He} unpacks for good."
+  ]
+ }
+}

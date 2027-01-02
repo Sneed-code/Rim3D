@@ -1,0 +1,512 @@
+{
+ "Customs/Customs.json": {
+  "Gorewired/creed": [
+   "Meat leaks, and it's always late. Steel turns up on time.",
+   "Steel keeps its hours. Flesh just bleeds on the floor and misses the bell."
+  ],
+  "Gorewired/habits/0": [
+   "They count what's been swapped out on their fingers, while they have fingers.",
+   "Ask how much of them is original and they tally the swaps on whatever fingers they still own."
+  ],
+  "Gorewired/habits/1": [
+   "They think pain is a list of the parts still to be done.",
+   "If a joint aches, they don't take a pill. They pencil it onto the shopping list."
+  ],
+  "Gorewired/habits/2": [
+   "They talk at whatever pitch the nearest engine is running.",
+   "Stand beside a generator with them and their voices climb until they match the hum."
+  ],
+  "Gorewired/dead/text": [
+   "They eat them. The metal is handed round first.",
+   "Once the bolts and plates are shared out, the rest goes in the pot."
+  ],
+  "HarpyFeral/creed": [
+   "The ground is for mud and dead things.",
+   "Down there is for mud and things that have stopped breathing."
+  ],
+  "HarpyFeral/habits/0": [
+   "Feathers are counted out as wages, and anyone caught cheating gets plucked.",
+   "Wages come in counted feathers, and a short count costs you a handful of your own."
+  ],
+  "HarpyFeral/habits/1": [
+   "Before landing anywhere new they drop a stone on it and listen.",
+   "Never mind looking first. They chuck a pebble onto a fresh perch and judge it by the clack."
+  ],
+  "HarpyFeral/habits/2": [
+   "They find ladders very fucking funny.",
+   "Show them a ladder and they'll piss themselves laughing."
+  ],
+  "HarpyFeral/dead/text": [
+   "They push their dead off the highest ledge, so that they get one last flight out of it.",
+   "When one of them goes cold, the flock shoves them off the top crag so they get a last glide."
+  ],
+  "PartyLine/creed": [
+   "Somebody is still on the line. It would be terribly rude to hang up.",
+   "There's a voice still waiting at the far end. Putting the receiver down now would be awful manners."
+  ],
+  "PartyLine/habits/0": [
+   "They plug one ear with wax, so that nothing gets out the other side.",
+   "Every one of them stops up an ear with tallow wax, just in case a word slips straight through."
+  ],
+  "PartyLine/habits/1": [
+   "They finish each other's sentences, and sometimes they finish yours.",
+   "They swap halves of a sentence, and before long they'll pinch the end of yours."
+  ],
+  "PartyLine/habits/2": [
+   "Ask one of them a question and everybody in the room breathes in.",
+   "Put a question to one, and the whole room draws breath at the same second."
+  ],
+  "PartyLine/dead/text": [
+   "They don't stop talking to their dead. As far as they're concerned, the dead are only on hold.",
+   "Nobody stops chatting to a corpse here. The dead have merely been left on hold for a bit."
+  ],
+  "ThirdShift/creed": [
+   "The relief is late again. Until it turns up, the shift goes on.",
+   "The next crew still hasn't shown, so you keep your pick moving till they do."
+  ],
+  "ThirdShift/habits/0": [
+   "Every door has a peg beside it with a brass number. You hang yours up when you come home, and people count the empty pegs.",
+   "Beside each doorframe hangs a brass number on a peg. You hook yours up on getting in, and the street always clocks which pegs stay bare."
+  ],
+  "ThirdShift/habits/1": [
+   "They fry breakfast at sundown and get shirty if you call it supper.",
+   "The breakfast pan goes on at dusk, and calling it supper will start a row."
+  ],
+  "ThirdShift/habits/2": [
+   "Anything built in daylight gets pulled down and done again, properly.",
+   "Whatever went up under the sun gets knocked flat after dark and built straight."
+  ],
+  "ThirdShift/tastes/0/say": [
+   "They bit it to test it, and wrote the weight in a greasy book.",
+   "One of them sank a tooth into it, then logged the weight in a grease-stained ledger."
+  ],
+  "ThirdShift/tastes/1/say": [
+   "They took it straight down the steps, to where it stays cold.",
+   "They never even set it down upstairs, just lugged it straight into the cold cellar."
+  ],
+  "ThirdShift/tastes/2/say": [
+   "They threw a sack over the bloody thing before they said thank you.",
+   "Before a word of thanks came out, they'd chucked a coarse sack over the bloody thing."
+  ],
+  "ThirdShift/minds/0/say": [
+   "You dug into the hill instead of sitting on top of it like an idiot. Good.",
+   "You tunnelled into the hillside instead of perching on the ridge like a twit. Fair play."
+  ],
+  "ThirdShift/minds/1/say": [
+   "Who leaves a light on like that? People are trying to bloody sleep.",
+   "Turn that bloody lamp off! Some of us are trying to get a kip."
+  ],
+  "ThirdShift/dead/text": [
+   "They lower their dead down an old shaft with a lamp, a full lunch tin and their brass number.",
+   "When a miner dies, they winch them down an old shaft alongside a lit lamp, a packed lunch tin and their brass number."
+  ],
+  "ThirdShift/holidays/0/text": [
+   "Everybody comes up at noon with a hat pulled low and calls out the numbers of the first crew. They go through the whole list, and wait a moment after each one.",
+   "At midday the whole shift climbs out with brims pulled low over their eyes. Someone calls the original roster from top to bottom, pausing for a beat after every number."
+  ],
+  "NinthDock/creed": [
+   "If you can lift it, it was meant to be moved.",
+   "If your back can take the weight, it belongs somewhere else."
+  ],
+  "NinthDock/habits/0": [
+   "They greet you by picking you up and guessing your weight, and are rarely more than a kilo out.",
+   "Instead of shaking hands, they hoist you off your boots and call your weight, rarely missing by more than a kilo."
+  ],
+  "NinthDock/habits/1": [
+   "A marriage is settled by carrying a stove up a flight of stairs together without either of you saying fuck.",
+   "You're not wed until the pair of you have lugged an iron stove up a staircase without either letting a fuck slip."
+  ],
+  "NinthDock/habits/2": [
+   "Anything heavy enough to flatten you gets a white line painted round the floor under it.",
+   "Anything heavy enough to turn you into jam gets a bright white ring painted round the boards beneath it."
+  ],
+  "NinthDock/tastes/0/say": [
+   "They'd emptied the cart before you had the mule unhitched.",
+   "You were still loosening the mule's harness when the last crate came off the cart."
+  ],
+  "NinthDock/tastes/1/say": [
+   "They bounced it in one hand and grinned at the weight of it.",
+   "They hefted it once on a calloused palm and broke into a wide grin."
+  ],
+  "NinthDock/tastes/2/say": [
+   "Somebody built like a barge asked, in a very small voice, if there was any more.",
+   "A dockhand wide as a barge leaned in and asked, quiet as a mouse, whether you'd brought any more."
+  ],
+  "NinthDock/tastes/3/say": [
+   "All that money, and a stiff breeze could carry it off.",
+   "You paid real coin for this? Half a gale would blow it into the sea."
+  ],
+  "NinthDock/minds/0/say": [
+   "A crane. An actual fucking crane.",
+   "Hang on. Is that an actual fucking crane?"
+  ],
+  "NinthDock/minds/1/say": [
+   "You keep people like freight. We used to be freight, pal.",
+   "Stacking folk up like crates? We spent enough years as cargo, mate."
+  ],
+  "NinthDock/dead/text": [
+   "Eight people carry the coffin a full round of the yard, and nobody is allowed to change shoulders. Then they burn it with the rope still on.",
+   "Eight bearers haul the box all round the yard without once swapping shoulders, then light the pyre with the lifting ropes still knotted on."
+  ],
+  "NinthDock/holidays/0/text": [
+   "The whole town lifts the heaviest thing in it, all together, and sets it down one pace to the left. Nobody remembers where it started.",
+   "Every shoulder in town gets under the heaviest lump in the yard and shifts it one step left. Nobody knows where it stood first."
+  ],
+  "Stokehold/creed": [
+   "The first fire has been burning for a hundred and nine years. You're not going to be the arsehole who lets it out.",
+   "A hundred and nine years that first fire has stayed lit. Don't you be the arsehole who lets the coals go grey."
+  ],
+  "Stokehold/habits/0": [
+   "A child carries coal before it carries anything else, one lump, in both hands.",
+   "Before a toddler learns to hold a spoon, they get handed one solid lump of coal to carry in both fists."
+  ],
+  "Stokehold/habits/1": [
+   "They test soup and bathwater with an elbow. Arguments too.",
+   "They judge broth and bathwater with an elbow. Most arguments get the same test."
+  ],
+  "Stokehold/habits/2": [
+   "They lend fire to anybody who asks. They want the same fire back.",
+   "Borrow a burning brand whenever you like, provided you bring that exact flame back."
+  ],
+  "Stokehold/tastes/0/say": [
+   "They passed the can round so that everybody could have a good sniff.",
+   "The tin went from hand to hand while every face dipped in for a lungful."
+  ],
+  "Stokehold/tastes/1/say": [
+   "They knocked on it to hear how dry it was.",
+   "They rapped their knuckles hard against the side to hear how dry it rang."
+  ],
+  "Stokehold/tastes/2/say": [
+   "They drank it while it was still boiling.",
+   "They tipped it straight down their throats while it was still bubbling."
+  ],
+  "Stokehold/tastes/3/say": [
+   "What's this wet shit, a threat?",
+   "What's this soggy shit supposed to be, a warning?"
+  ],
+  "Stokehold/minds/0/say": [
+   "That's a good grate. Who sits up with it at night?",
+   "Now that's a proper grate. Who takes the night watch beside it?"
+  ],
+  "Stokehold/minds/1/say": [
+   "You've got a machine for killing fires in your own house? Are you out of your bloody mind?",
+   "You bolted a fire-killing machine onto your own wall? Have you lost your bloody mind?"
+  ],
+  "Stokehold/dead/text": [
+   "Their dead go into the first fire, feet first, and somebody notes how long it burned higher.",
+   "The dead slide feet first into the first hearth, while a clerk times how long the flame climbs higher."
+  ],
+  "Stokehold/holidays/0/text": [
+   "For one hour the old fire is kept alive in a single bucket while the hearth is scraped clean. The bucket is held by the two people in town who hate each other most.",
+   "Once a year they scrape the great hearth clean while the old embers sit for an hour in one iron bucket. The two worst enemies in town have to hold the handle together."
+  ],
+  "Ropewalk/creed": [
+   "Never tie a knot you wouldn't hang your mother from.",
+   "Don't tie a hitch you wouldn't trust with your own mother's weight."
+  ],
+  "Ropewalk/habits/0": [
+   "Nobody uses the door if there's a perfectly good window.",
+   "Why touch a latch when there's a perfectly wide window right beside it?"
+  ],
+  "Ropewalk/habits/1": [
+   "Children are tied to something until they're four. So are some of the uncles.",
+   "Kids stay on a tether until they turn four, and a fair few uncles still do."
+  ],
+  "Ropewalk/habits/2": [
+   "To say sorry, you undo one of your own knots in front of the person and let them tie it again.",
+   "An apology means picking open your own knot under their nose and letting them haul it tight again."
+  ],
+  "Ropewalk/tastes/0/say": [
+   "They pulled a thread out of it, twisted it, and nodded.",
+   "They pinched a single strand loose, rolled it tight between finger and thumb, and nodded."
+  ],
+  "Ropewalk/tastes/1/say": [
+   "It went straight up into the rafters and never saw the storehouse.",
+   "The bundle went straight up a pulley into the beams, skipping the storeroom altogether."
+  ],
+  "Ropewalk/tastes/2/say": [
+   "They folded it neatly and gave it back without looking at you.",
+   "Without meeting your eye, they squared the corners neatly and pressed it back into your hands."
+  ],
+  "Ropewalk/minds/0/say": [
+   "Lovely high roof, that. Has anybody been up there today? Mind if we do?",
+   "Cracking rafters you've got up there. Anyone climbed them today, or can we have a go?"
+  ],
+  "Ropewalk/minds/1/say": [
+   "We'll stay up here, thanks. That floor gives us the shits.",
+   "Think we'll keep to the beams, ta. Wide flat floors give us the shits."
+  ],
+  "Ropewalk/dead/text": [
+   "The last thing they made is untied and the rope is burned with them. Somebody keeps the first metre.",
+   "Whoever dies has their last bit of ropework picked apart and burned on the pyre, bar the first metre, which somebody pockets."
+  ],
+  "Ropewalk/holidays/0/text": [
+   "All the washing, bedding and nets in town come down at once. Whoever falls out asleep does the cooking.",
+   "Every net, sheet and bit of washing in town comes down at once. Whoever tumbles out asleep gets stuck cooking."
+  ],
+  "Gamekeepers/creed": [
+   "The owner is away. When he returns, everything will be exactly as he left it.",
+   "The master is away for the present. When he returns, he will find every stick where he left it."
+  ],
+  "Gamekeepers/habits/0": [
+   "The owner has been dead for two hundred years. His breakfast is still laid at seven.",
+   "He's been in the ground two centuries, and they still lay his breakfast plate at seven sharp."
+  ],
+  "Gamekeepers/habits/1": [
+   "Every animal on the grounds is written in a ledger by name. Half the names are filthy.",
+   "Every beast on the grounds sits under its own name in the ledger, and half of them are unprintable."
+  ],
+  "Gamekeepers/habits/2": [
+   "A keeper never sits down in front of a guest. They lean.",
+   "A keeper won't sit while company is in the room. They prop a shoulder on the wall instead."
+  ],
+  "Gamekeepers/tastes/0/say": [
+   "They asked for the date, the place, and which way the wind was blowing.",
+   "Before touching it, they wanted the date, the exact spot and which quarter the wind blew from."
+  ],
+  "Gamekeepers/tastes/1/say": [
+   "They ate it standing up, by the door.",
+   "They ate the lot on their feet beside the doorway."
+  ],
+  "Gamekeepers/tastes/2/say": [
+   "They wrote something short in the ledger and held out the pen for you to sign.",
+   "After scratching a clipped note into the book, they offered you the nib to sign."
+  ],
+  "Gamekeepers/minds/0/say": [
+   "Traps. A trap can't tell a poacher's arse from a guest's.",
+   "I don't hold with traps. They've no eye for the difference between a poacher's arse and a guest's."
+  ],
+  "Gamekeepers/minds/1/say": [
+   "Straight rows. The owner does like straight rows.",
+   "Now those are true lines. The master always did favour straight rows."
+  ],
+  "Gamekeepers/dead/text": [
+   "They lay their dead out in the wood they looked after, and cross them out of the ledger in pencil.",
+   "When a keeper passes, they lay the body out beneath the trees they tended and run a soft pencil through the ledger entry."
+  ],
+  "Gamekeepers/holidays/0/text": [
+   "The season opens at dawn with one shot in the air. The first animal seen is wished a good morning and left alone.",
+   "At first light they fire one cartridge into the sky to open the season, wish the first beast they spot a pleasant morning, and let it walk on."
+  ],
+  "OverlandPost/creed": [
+   "It goes to the name on the front.",
+   "Whatever name's on the front gets the packet."
+  ],
+  "OverlandPost/habits/0": [
+   "They still carry letters for people who died before they were born, and read the address out at the gate every year in case.",
+   "Their bags still hold mail for folk buried before the runners were born. Every year somebody shouts the address at the gate, just in case."
+  ],
+  "OverlandPost/habits/1": [
+   "Nobody eats until the last runner is in. If the last runner is hours late, the bowl goes up on the roof, where it can be seen from the road.",
+   "Nobody touches a spoon till the last runner walks in. If someone is hours overdue, their hot bowl gets set on the roof in plain sight of the track."
+  ],
+  "OverlandPost/habits/2": [
+   "They sniff every parcel before they sign for it.",
+   "No parcel gets a signature before it's had a thorough sniff."
+  ],
+  "OverlandPost/tastes/0/say": [
+   "That'll make two bags and a strap.",
+   "We'll get two satchels and a strap out of this."
+  ],
+  "OverlandPost/tastes/1/say": [
+   "Eleven days old and still good. Runners have married for less.",
+   "Eleven days in a pack and still sweet. Runners have wed for less."
+  ],
+  "OverlandPost/tastes/2/say": [
+   "They stood up, all of them, at the same time.",
+   "Every last one of them pushed back their bench and stood up together."
+  ],
+  "OverlandPost/minds/0/say": [
+   "You can send word from here? And it fucking arrives?",
+   "Hold on. You send word out from here and it fucking gets there?"
+  ],
+  "OverlandPost/minds/1/say": [
+   "That poor sod has a name. Somebody is still waiting to hear.",
+   "That poor sod's got a name, and somebody's still waiting at the door for news."
+  ],
+  "OverlandPost/dead/text": [
+   "They bury their dead beside the road, at the mile where they stopped, with their boots on the stone for whoever needs a pair.",
+   "A runner gets buried right beside the track at the milepost where they dropped, with their boots perched atop the stone for the next pair of bare feet."
+  ],
+  "OverlandPost/holidays/0/text": [
+   "Once a year they open the oldest letter nobody could deliver and read it aloud. Then they argue all night about what the poor sod should have answered.",
+   "Every year they slit the seal on the oldest dead letter in the sack, read it round the lamp, and bicker till dawn over what the poor sod should have written back."
+  ],
+  "SixpennyFair/creed": [
+   "A thing is worth what the last mug paid for it.",
+   "Price is whatever the previous mug was soft enough to hand over."
+  ],
+  "SixpennyFair/habits/0": [
+   "They'll sell you your own hat, and act hurt if you recognise it.",
+   "They'll flog you your own cap and pull a wounded face if you spot the sweatband."
+  ],
+  "SixpennyFair/habits/1": [
+   "A promise counts if there were three witnesses and one of them was sober.",
+   "A bargain sticks if three folk heard it and at least one could walk a chalk line."
+  ],
+  "SixpennyFair/habits/2": [
+   "They never count money on a table. The table might want a cut.",
+   "Never count coin out on bare wood. A table's liable to ask for its share."
+  ],
+  "SixpennyFair/tastes/0/say": [
+   "It was up a sleeve before you'd finished holding it out.",
+   "You barely had your hand out before it vanished straight up a cuff."
+  ],
+  "SixpennyFair/tastes/1/say": [
+   "They tried one, for quality. Then they tried another, so the first wouldn't feel lonely.",
+   "They popped one in to check the batch, then took a second so the first wouldn't fret on its own."
+  ],
+  "SixpennyFair/tastes/2/say": [
+   "The squeezebox stopped in the middle of a note.",
+   "The squeezebox died with a wheeze halfway through a bar."
+  ],
+  "SixpennyFair/tastes/3/say": [
+   "They tapped the bottom of it and asked what the trick was.",
+   "They knocked a fingernail on the base and asked where the false bottom was."
+  ],
+  "SixpennyFair/minds/0/say": [
+   "You've got games out! Who's holding the money, love?",
+   "Well look at those tables! Who's minding the kitty, love?"
+  ],
+  "SixpennyFair/minds/1/say": [
+   "We've sold everything there is, some of it twice. We don't touch that shit.",
+   "We've flogged just about everything under the sun, half of it twice, and we still won't touch that shit."
+  ],
+  "SixpennyFair/dead/text": [
+   "They burn the wagon with everything in it that was honestly paid for. It barely scorches the grass.",
+   "They torch the wagon along with every item inside that was paid for fair and square. The grass underneath barely turns brown."
+  ],
+  "SixpennyFair/holidays/0/text": [
+   "For one day they sell each other everything they own. By nightfall most of it is back where it started, and somebody has a black eye.",
+   "Once a year everyone sells everything they own to the next stall over. By dark most of it has made its way home, and somebody's nursing a black eye."
+  ],
+  "SluiceBoard/creed": [
+   "Water goes downhill. Everything else goes to a vote.",
+   "Gravity settles the water. Anything else has to carry a vote."
+  ],
+  "SluiceBoard/habits/0": [
+   "They dip a knuckle in their drink to check the depth before they sip it.",
+   "Before taking a sip, they sound the mug with a damp knuckle to gauge the depth."
+  ],
+  "SluiceBoard/habits/1": [
+   "Votes are taken standing in the pool. Anybody who wants a no gets out.",
+   "Every ballot happens waist deep in the basin. Anyone voting against climbs up the steps."
+  ],
+  "SluiceBoard/habits/2": [
+   "Nobody asks them anything before the sun has been on them for an hour. People have been bitten.",
+   "Never put a question to them till they've had an hour of sun on their backs. People have been bitten."
+  ],
+  "SluiceBoard/tastes/0/say": [
+   "They let it run through their fingers and said whose field it came from.",
+   "They sifted a handful through their palms and named the exact field it came off."
+  ],
+  "SluiceBoard/tastes/1/say": [
+   "They wetted a corner with one thumb to see how it would wear.",
+   "They licked a thumb to dampen the corner and judge how well it would hold up."
+  ],
+  "SluiceBoard/tastes/2/say": [
+   "They swallowed them whole and blinked, very slowly.",
+   "Each one went down whole, followed by a single lazy blink."
+  ],
+  "SluiceBoard/tastes/3/say": [
+   "They asked which pond, and went straight out to look at it.",
+   "They demanded the name of the pond and marched straight outside to inspect the water."
+  ],
+  "SluiceBoard/minds/0/say": [
+   "You turn a wheel with it and give it back. Very proper.",
+   "Borrow the flow to spin your wheel, then hand it straight back. Very tidy."
+  ],
+  "SluiceBoard/minds/1/say": [
+   "You pull it out of the ground? How much? Is anybody writing this down?",
+   "You're pumping water up out of the earth? What volume, and who's keeping the register?"
+  ],
+  "SluiceBoard/dead/text": [
+   "They put their dead on a raft below the last gate, and open the gate by hand.",
+   "They lash the dead to a timber raft below the final sluice and wind the gate open by hand."
+  ],
+  "SluiceBoard/holidays/0/text": [
+   "One morning a year they lift the boards and let the streets run knee deep. People bring their chairs outside and sit in it.",
+   "One morning each year they haul the sluice boards up until the lanes run knee deep, and folk drag kitchen chairs outside to soak their shins."
+  ],
+  "Pantiles/creed": [
+   "It isn't yours until it has been through the fire. Before that it's mud.",
+   "Until the kiln has baked it hard, you own nothing but a fistful of mud."
+  ],
+  "Pantiles/habits/0": [
+   "They warm a chair with both hands before they sit in it.",
+   "Nobody sits until they've laid both palms flat on the seat to take the chill off."
+  ],
+  "Pantiles/habits/1": [
+   "A tile that cracks in the kiln is given a name and set over a door.",
+   "When a tile splits in the firing, they give it a proper name and mortar it above a door."
+  ],
+  "Pantiles/habits/2": [
+   "They hang up the skin they shed last year, and are far too polite to mention yours.",
+   "Last season's shed skin hangs neatly on a peg by the hearth, and they're far too polite to ask about yours."
+  ],
+  "Pantiles/tastes/0/say": [
+   "They swallowed them whole, one after another, and thanked you by number.",
+   "They tipped them down whole one by one, counting out a polite thank you for each."
+  ],
+  "Pantiles/tastes/1/say": [
+   "They laid a cheek on it to see how long it stays warm.",
+   "They pressed a bare cheek to the side to see how long it held its warmth."
+  ],
+  "Pantiles/tastes/2/say": [
+   "They read the label twice, and then pushed it very gently to the far side of the table.",
+   "After reading the label twice over, they eased it very softly to the opposite edge of the table."
+  ],
+  "Pantiles/minds/0/say": [
+   "You keep a fire in all day. Sensible. Is that chair taken?",
+   "A hearth kept burning past noon, how sensible. Is anyone using that chair?"
+  ],
+  "Pantiles/dead/text": [
+   "They fire a tile with the dead potter's name on the back and set it in a roof, name down.",
+   "They carve the dead potter's name on the underside of a wet tile, fire it and set it in a roof, name down."
+  ],
+  "Pantiles/holidays/0/text": [
+   "The youngest potter runs round town lighting every kiln from one coal. Nobody cooks at home that night, because the whole street is an oven.",
+   "The youngest potter sprints round town with a single hot coal, lighting every kiln in turn. Nobody touches their own stove that evening because the whole street bakes like an oven."
+  ],
+  "WeatherOffice/creed": [
+   "Write it down. Tomorrow you'll swear it was hotter.",
+   "Log the number now. By morning you'll swear it was hotter."
+  ],
+  "WeatherOffice/habits/0": [
+   "At six, noon and six they stop talking, read a thermometer, and go on with the sentence.",
+   "At six, noon and six they stop mid-word, take a reading off the glass and finish the sentence."
+  ],
+  "WeatherOffice/habits/1": [
+   "A wrong forecast is paid for in drinks, by whoever signed the bloody thing.",
+   "Get a forecast wrong and whoever initialled the bloody sheet buys the round."
+  ],
+  "WeatherOffice/habits/2": [
+   "They fold their wings at table, and glare at tall people's elbows.",
+   "They tuck their wings tight at dinner and shoot sour looks at tall folks' elbows."
+  ],
+  "WeatherOffice/tastes/0/say": [
+   "They shook it by one ear and asked if you had any that were still ticking.",
+   "They gave it a brisk shake by one ear and asked whether you stocked any that still ticked."
+  ],
+  "WeatherOffice/tastes/1/say": [
+   "They held a corner of it up in the wind and said it would do for a sleeve.",
+   "They held a corner out to catch the breeze and judged it stout enough for a sleeve."
+  ],
+  "WeatherOffice/tastes/2/say": [
+   "They said they were quite sure it was very nice.",
+   "With a tight little smile, they assured you it looked terribly nice."
+  ],
+  "WeatherOffice/minds/0/say": [
+   "Hear that squeak? Your top bearing's dry. It turns, though. Well done.",
+   "Listen to that chirp. Your top bearing wants grease, though it spins well enough. Good work."
+  ],
+  "WeatherOffice/dead/text": [
+   "They write the weather of the day on a slip of paper, tie it to a kite and cut the string.",
+   "They note the day's readings on a slip of thin paper, knot it to a kite tail and snip the string."
+  ],
+  "WeatherOffice/holidays/0/text": [
+   "This is the calmest day in the books. Nobody flies, and the whole town waddles about complaining of its feet.",
+   "The ledger marks this as the stillest day of the year. Wings stay folded, and the whole town waddles round moaning about sore feet."
+  ]
+ }
+}

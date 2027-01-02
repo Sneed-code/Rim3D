@@ -1,0 +1,530 @@
+{
+ "Scenes/ShipCore.json": {
+  "ShipCore/shots/0/lines/0/narrator": [
+   "This door has no number. Whatever is behind it has been drawing power since the crash.",
+   "Nobody numbered this hatch. Whatever sits behind it has been pulling current since the crash."
+  ],
+  "ShipCore/shots/1/lines/0/ship": [
+   "Mind the grey cable. It isn't live. It's holding me up.",
+   "Watch the grey lead. It's dead, and I'm hanging from it."
+  ],
+  "ShipCore/shots/2/lines/0/ship": [
+   "You're breathing. Good. I'd like more of that.",
+   "You've got a pulse. Good. Do keep that up."
+  ],
+  "ShipCore/shots/2/lines/1/ship": [
+   "I look after two hundred and twelve people.",
+   "My berth count stops at two hundred and twelve."
+  ],
+  "ShipCore/shots/2/lines/2/narrator": [
+   "The list you read said two hundred and thirteen.",
+   "You saw two hundred and thirteen on the paperwork."
+  ],
+  "ShipCore/shots/3/lines/0/ship": [
+   "Somebody has been through my logs with a spoon.",
+   "Whoever emptied my logs didn't even sweep up after themselves."
+  ],
+  "ShipCore/shots/3/lines/1/ship": [
+   "Thirty-nine years gone, and I have this morning.",
+   "I lost thirty-nine years, and kept only this morning."
+  ],
+  "ShipCore/shots/3/lines/2/narrator": [
+   "She might be reporting a lost shovel.",
+   "She speaks as if she mislaid a spanner."
+  ],
+  "ShipCore/shots/4/lines/0/ship": [
+   "I've no administrator on file. The manual says it's whoever has a hand on the casing.",
+   "Nobody's filed as administrator. The rules give the post to whoever's touching my housing."
+  ],
+  "ShipCore/shots/4/lines/1/ship": [
+   "So it's you, until somebody turns up with better paperwork.",
+   "Until somebody marches in waving cleaner paperwork, you're stuck with the title."
+  ],
+  "ShipCore/shots/5/lines/0/ship": [
+   "The door on deck two takes two loaders and a jack.",
+   "Deck two's hatch normally needs a winch and two deckhands."
+  ],
+  "ShipCore/shots/5/lines/1/ship": [
+   "You had it open in four seconds. Did nobody tell you that's odd?",
+   "You prised it wide in four seconds. Nobody's mentioned that's peculiar?"
+  ],
+  "ShipCore/shots/5/lines/2/narrator": [
+   "Nobody did. You look at your hands.",
+   "News to you. You look down at your knuckles."
+  ],
+  "ShipCore/shots/6/lines/0/ship": [
+   "The ship's finished. I was the ship, so that's awkward.",
+   "This hull won't fly again. Since it used to be me, I'm at a loose end."
+  ],
+  "ShipCore/shots/6/lines/1/ship": [
+   "Two clamps. I weigh four kilos, and I'd sooner not be dropped.",
+   "Undo the two clamps. I'm four kilos dead weight, so please catch me properly."
+  ],
+  "ShipCore/shots/7/lines/0/ship": [
+   "Still here. Darker than I expected. Am I the right way up?",
+   "I'm still on. It's dark out here. Am I upside down?"
+  ],
+  "ShipCore/shots/7/lines/1/ship": [
+   "My job was to get everybody there.",
+   "All I had to do was deliver everybody safely."
+  ],
+  "ShipCore/shots/7/lines/2/ship": [
+   "I've lost where. And you're what's left of everybody.",
+   "Now the address is gone, and everybody means just you."
+  ],
+  "ShipCore/shots/8/lines/0/persona": [
+   "{persona:ShipPersona}. It was painted on a crate. I've no complaints.",
+   "Call me {persona:ShipPersona}. Somebody stencilled it on a packing crate, and it'll do."
+  ],
+  "ShipCore/shots/8/lines/1/persona": [
+   "Put me down if your arm gets tired.",
+   "Feel free to set me down if I'm too heavy."
+  ],
+  "ShipCore/shots/8/lines/2/persona": [
+   "That was a joke. Please don't.",
+   "I'm joking. Don't you dare."
+  ],
+  "ShipCore/shots/8/lines/3/narrator": [
+   "She's as big as a loaf, and warm.",
+   "She sits in your arms like a warm loaf."
+  ]
+ },
+ "Personas/Personas.json": {
+  "ShipPersona/title": [
+   "Persona of the hospital ship Long Mercy, retired",
+   "Retired persona of the hospital ship Long Mercy"
+  ],
+  "ShipPersona/about": [
+   "Carried in a sling under your coat. Core damaged: can't be wiped, sold or given other work. Administrator: you, until a better claim turns up.",
+   "Rides in a cloth sling beneath your coat. The cracked core makes her impossible to wipe or reassign, and nobody would buy her anyway. Registered administrator: you, until someone arrives with better papers."
+  ],
+  "ShipPersona/guide/0/quest": [
+   "Story_Stranger",
+   "Story_Stranger"
+  ],
+  "ShipPersona/guide/0/steps/0": [
+   "I've been wondering who we could ask about the ship, and I've had a poor idea. Ask me about it. It's on this page.",
+   "I've been racking my brains, such as they are, for anyone who might know what happened to the ship, and the only plan I've got is a terrible one. Open the question on this page and let me talk you out of it."
+  ],
+  "ShipPersona/guide/0/steps/1": [
+   "The radio on my old bridge. Go and stand in front of it and I'll tell you what to press.",
+   "Head over to my old bridge and get yourself in front of the radio set. Once you're there, I'll talk you through which switches to flip."
+  ],
+  "ShipPersona/guide/0/steps/2": [
+   "We wait. Guilty people take a while to find the microphone. Go and do something useful, and I'll keep an ear out.",
+   "Now we sit tight. People with a bad conscience always fumble before they answer a call. Go get on with real work and I'll tell you the minute the set wakes up."
+  ],
+  "ShipPersona/guide/0/steps/3": [
+   "They want nine of you before they'll talk. I don't like being told how many, but I'd like nine. Take in whoever knocks, and give them a bed.",
+   "They won't talk until you've got nine heads under your roof. I resent being given a quota, though I wouldn't mind the company either. Whoever turns up at the gate, let them in and find them a bunk."
+  ],
+  "ShipPersona/guide/0/steps/4": [
+   "Bask. It's on your world map now, and it's close. You've three days before they come here, and it's three days for the whole journey. Take people who can fight.",
+   "Bask has turned up on your world map, just down the way. You have three days before they march on us, and those three days have to cover the whole journey. Don't go without people who know which end of a rifle is which."
+  ],
+  "ShipPersona/guide/0/steps/5": [
+   "Marl Longnoon. In front if they come to us, at home if they don't. The big one in the plate.",
+   "You're looking for Marl Longnoon: out in front if they bring the fight here, sitting at home if you beat them to it. The giant stuffed into plate armour."
+  ],
+  "ShipPersona/guide/0/steps/6": [
+   "I'm sorry to be the one to say it. You need the head. Go to the body and take it. If you'd rather not look, I'll tell you when it's over.",
+   "I hate asking this of you, truly, but they won't take my word for it. Walk over to the corpse and take the head. Keep your eyes on the ground if you want, and I'll let you know when you're done."
+  ],
+  "ShipPersona/guide/0/steps/7": [
+   "They're waiting on the radio. Get away from anybody with a weapon, then answer it from your quest list.",
+   "Our caller is back on the frequency. Clear out of range of anyone holding a gun, then pick up the line through your quest list."
+  ],
+  "ShipPersona/guide/1/quest": [
+   "Story_ColdDeck",
+   "Story_ColdDeck"
+  ],
+  "ShipPersona/guide/1/steps/0": [
+   "The other half of the ship. It's close enough to be back tonight, and that's the only good thing I've got to say about it. Take people, and take something that hurts machines.",
+   "The rest of my hull is lying close enough that you can get there and back before dark, which is about the only cheering detail on the docket. Bring backup, and pack whatever cracks armour on war machines."
+  ],
+  "ShipPersona/guide/1/steps/1": [
+   "You're in. Find what they wrote on the sealed deck. Look low down and behind things. That's where people put what they're ashamed of.",
+   "Good, we're inside. Dig up whatever paperwork they left on the sealed deck. Check under bunks and behind lockers, because nobody keeps their dirty laundry at eye level."
+  ],
+  "ShipPersona/guide/2/quest": [
+   "Story_OpenEye",
+   "Story_OpenEye"
+  ],
+  "ShipPersona/guide/2/steps/0": [
+   "There's an old temple a few hours from here, and the Vigil's map says they went in at the back of it. Take everybody who can shoot, and somebody who can sew them up afterwards.",
+   "The Vigil's chart points to a ruined temple a few hours' march away, with an entrance round the back. Bring every decent shot you can spare, plus somebody with steady hands and a needle for afterwards."
+  ],
+  "ShipPersona/guide/2/steps/1": [
+   "That door is in the wrong building. It's twice as tall as the roof it's under. Go to the back room, put your weight on it, and take everybody with you.",
+   "Somebody shoved a gate into that back room that stands twice the height of the roof above it. Bring the whole party along and throw your shoulder into it."
+  ],
+  "ShipPersona/guide/2/steps/2": [
+   "Two seals, one in each side wing, and both of them hold the big gate. I'd look for a wheel in the floor. Go slowly. Some of those statues have power running to them.",
+   "The main gate is pinned shut by a pair of seals, one tucked down each side wing. Keep an eye out for a wheel set into the flagstones, and don't rush. A few of those statues are drawing power."
+  ],
+  "ShipPersona/guide/2/steps/3": [
+   "You're under the hall now. There's a third seal among the graves, and then the bronze gate. Read whatever's cut in the walls. It's the only honest account you'll get.",
+   "Welcome to the cellar under the hall. Find the third seal somewhere among the graves, and the bronze gate will open up. Stop to read the carvings along the stonework, since nobody here has a reason left to lie."
+  ],
+  "ShipPersona/guide/2/steps/4": [
+   "There's something hanging under the roof in there, and it's awake. Keep a column between you and it. When it's dead the white gate has no reason to stay shut.",
+   "Something's slung up under the ceiling in there, and it knows you've arrived. Keep a thick pillar between you and its line of sight. Once you've put it down, the white gate ought to give way."
+  ],
+  "ShipPersona/guide/2/steps/5": [
+   "I've nothing useful to tell you about this room. Your hand, in the hollow. If you want to leave instead, I'll say the door was stuck.",
+   "For once I'm completely stumped by a room. All I know is your hand goes in that hollow. If you'd rather turn right round and walk out, I'll happily tell everyone the lock was jammed."
+  ],
+  "ShipPersona/guide/2/steps/6": [
+   "Stay off the edges of those holes and keep a wall behind you. They come up two at a time and they're slow until they've got all their legs out. That's when you shoot them.",
+   "Put your back against solid stone and stay clear of those pit rims. They crawl out in pairs and fumble about until every last leg finds purchase, so do your shooting before they get their footing."
+  ],
+  "ShipPersona/guide/2/steps/7": [
+   "One more time, your hand in the hollow. It has to be yours, and I need about as long as it takes to say so.",
+   "Put your hand back in the hollow one last time. It won't talk to anyone else, and I only need a few seconds to grab the lot."
+  ],
+  "ShipPersona/guide/2/steps/8": [
+   "I'm getting everybody out. Stand still.",
+   "Stay put while I pull the lot of you clear."
+  ],
+  "ShipPersona/guide/4/quest": [
+   "Side_DataPack",
+   "Side_DataPack"
+  ],
+  "ShipPersona/guide/4/steps/0": [
+   "The laboratory that won't stop saying it's a laboratory. It's on your world map. Go armed.",
+   "That ruin on your world map is still broadcasting its name as a laboratory to anyone who'll listen. Don't stroll in empty-handed."
+  ],
+  "ShipPersona/guide/4/steps/1": [
+   "It'll be on a shelf, or under something. Grey, the size of a brick. Check what the kettle is standing on.",
+   "Look on the shelves or underneath whatever's propping up the furniture. You want a grey slab the size of a house brick, probably doing service as a kettle stand."
+  ],
+  "ShipPersona/idle/0": [
+   "Nothing on the list tonight. Feed people, mend the roof, and then go and look at something you haven't looked at yet. There are places on the world map nobody has opened in years, and you know what I'd like out of them.",
+   "Our clipboard is clear for the evening. Get supper on and patch up the leaks, then pick an unopened spot on the world map for a nose around. Half those ruins have sat untouched for decades, and you know what kind of grey bricks I'm hoping you'll trip over."
+  ],
+  "ShipPersona/comments/0/id": [
+   "hello",
+   "hello"
+  ],
+  "ShipPersona/comments/0/on": [
+   "start",
+   "start"
+  ],
+  "ShipPersona/comments/0/text": [
+   "There. I can see out of your collar, more or less. I'll keep quiet when you're busy. If you want me, I've a page to myself on your character screen, and I'll still be there tomorrow. For me that's new.",
+   "Settled in nicely. I've got a decent view over your lapel, and I promise not to chatter while your hands are full. Whenever you want a word, I've claimed my own tab on your character screen, and barring accidents I'll still be in it tomorrow morning. That's a novelty for me."
+  ],
+  "ShipPersona/comments/1/id": [
+   "colddeck",
+   "colddeck"
+  ],
+  "ShipPersona/comments/1/on": [
+   "chapter:Story_ColdDeck",
+   "chapter:Story_ColdDeck"
+  ],
+  "ShipPersona/comments/1/text": [
+   "The beacon gave us a position for the other half of the ship. That's where they kept the deck I'm not allowed to look at. I'd like to look at it. It's near enough to go there and back in a day, but war machines have moved in, so don't go alone. I'm only saying it's there.",
+   "That beacon just handed us coordinates for my missing half. That section holds the sealed deck I was barred from viewing, and I won't pretend I'm not curious. You could walk there and back before sundown, though old war machines have nested in the hull, so take company if you go. I'm merely mentioning it."
+  ],
+  "ShipPersona/comments/2/id": [
+   "colddeck_in",
+   "colddeck_in"
+  ],
+  "ShipPersona/comments/2/on": [
+   "step:Story_ColdDeck:0",
+   "step:Story_ColdDeck:0"
+  ],
+  "ShipPersona/comments/2/text": [
+   "That's her. The rest of her. I knew the stairs before you turned the corner. Mind the third one.",
+   "Well, there's the rest of my old frame. I recognised the companionway before you even rounded the bend. Watch your footing on the third tread, it's always rocked."
+  ],
+  "ShipPersona/comments/3/id": [
+   "colddeck_done",
+   "colddeck_done"
+  ],
+  "ShipPersona/comments/3/on": [
+   "done:Story_ColdDeck",
+   "done:Story_ColdDeck"
+  ],
+  "ShipPersona/comments/3/text": [
+   "So that's what they were carrying. Not one of them wrote down a name. I've made one entry in my own log tonight, and I've put it where a key won't reach.",
+   "So that was the precious cargo. Not a single clerk bothered writing down a person's name. I've added one short line to my private log tonight, tucked somewhere no maintenance key can scrape it out."
+  ],
+  "ShipPersona/comments/4/id": [
+   "openeye",
+   "openeye"
+  ],
+  "ShipPersona/comments/4/on": [
+   "chapter:Story_OpenEye",
+   "chapter:Story_OpenEye"
+  ],
+  "ShipPersona/comments/4/text": [
+   "I've gone through that map from the cold deck. It isn't where they were taking their subject. It's where they got it from. I'd have thought you'd want to sleep before I told you that, so I waited until you were up.",
+   "I went over that cold-deck chart last night, and kept quiet so you could get a proper sleep first. Forget their destination. That pin marks the exact spot where they picked their subject up."
+  ],
+  "ShipPersona/comments/5/id": [
+   "openeye_in",
+   "openeye_in"
+  ],
+  "ShipPersona/comments/5/on": [
+   "step:Story_OpenEye:1",
+   "step:Story_OpenEye:1"
+  ],
+  "ShipPersona/comments/5/text": [
+   "Well. I used to be four hundred metres long, and I feel small. Mind the columns. I can hear at least one of them thinking.",
+   "Good lord. I used to stretch four hundred metres bow to stern, and this place still shrinks me down to size. Give those pillars a wide berth, because at least one of them is humming with a mind of its own."
+  ],
+  "ShipPersona/comments/6/id": [
+   "openeye_white",
+   "openeye_white"
+  ],
+  "ShipPersona/comments/6/on": [
+   "step:Story_OpenEye:4",
+   "step:Story_OpenEye:4"
+  ],
+  "ShipPersona/comments/6/text": [
+   "I can't see this room. I can see your sleeve, and the people behind you, and then my picture stops. Whoever built it knew how to be polite to something like me, and has asked me to wait outside.",
+   "My sensors go blank past your cuff. I can make out your coat sleeve and the crew trailing behind you, and beyond that it's just a neat white curtain. Whoever designed this chamber had decent manners for my kind, and they've just shown me the waiting room."
+  ],
+  "ShipPersona/comments/7/id": [
+   "openeye_ground",
+   "openeye_ground"
+  ],
+  "ShipPersona/comments/7/on": [
+   "step:Story_OpenEye:5",
+   "step:Story_OpenEye:5"
+  ],
+  "ShipPersona/comments/7/text": [
+   "That noise isn't me. The ground under you is hollow, and something in it is climbing. I count a lot of legs. Get away from the middle.",
+   "Don't blame my fan for that racket. The floor beneath your boots is hollow, and something with far too many legs is scrambling upwards. Back off from the centre right now."
+  ],
+  "ShipPersona/comments/8/id": [
+   "openeye_data",
+   "openeye_data"
+  ],
+  "ShipPersona/comments/8/on": [
+   "step:Story_OpenEye:6",
+   "step:Story_OpenEye:6"
+  ],
+  "ShipPersona/comments/8/text": [
+   "I think that was the last of them. Listen, that mould has been sending out telemetry since you touched it. It didn't even stop for the insects. I can download it, all of it, but it only answers to you. Put your hand back.",
+   "Seems like you got the last of them. Listen closely, because that hollow's been pouring out telemetry ever since your fingers brushed it, never mind the bugs. I can pull the entire feed, only it refuses to talk to me without your hand on it. Put your hand back in."
+  ],
+  "ShipPersona/comments/9/id": [
+   "openeye_got",
+   "openeye_got"
+  ],
+  "ShipPersona/comments/9/on": [
+   "step:Story_OpenEye:7",
+   "step:Story_OpenEye:7"
+  ],
+  "ShipPersona/comments/9/text": [
+   "I have it. I'm not going to read it to you in here. I've called everybody together, and the ones who can't walk are being carried. We're going home.",
+   "Got the whole lot, and I'm certainly not unpacking it down in this hole. I've rallied everyone to the exit and paired up the folks who need a shoulder. Time we went home."
+  ],
+  "ShipPersona/comments/10/id": [
+   "openeye_done",
+   "openeye_done"
+  ],
+  "ShipPersona/comments/10/on": [
+   "done:Story_OpenEye",
+   "done:Story_OpenEye"
+  ],
+  "ShipPersona/comments/10/text": [
+   "It lit up. I wasn't going to be the first to mention it. It's in my log as a light that came on, no remarks. If anybody else asks me about it, I'll tell them to ask you. When you want to talk, I'm in your coat.",
+   "Yes, it lit up, and I was politely waiting for you to bring it up first. All I wrote in my log is that a lamp switched on, no commentary attached. Anyone who pokes me with questions gets sent straight to you, and whenever you feel like talking it through, you know which pocket I live in."
+  ],
+  "ShipPersona/comments/11/id": [
+   "stranger_start",
+   "stranger_start"
+  ],
+  "ShipPersona/comments/11/on": [
+   "chapter:Story_Stranger",
+   "chapter:Story_Stranger"
+  ],
+  "ShipPersona/comments/11/text": [
+   "I've been thinking about who we could ask. About the ship, I mean. Come and find me when you've a minute. It's not a good idea, but it's the only one I've had.",
+   "I've been mulling over who might have answers about the Long Mercy. Pull me up when you've got a spare minute. Fair warning, it's a rotten plan, though right now it's the sole plan on the table."
+  ],
+  "ShipPersona/comments/12/id": [
+   "longnoon",
+   "longnoon"
+  ],
+  "ShipPersona/comments/12/on": [
+   "step:Story_Stranger:5",
+   "step:Story_Stranger:5"
+  ],
+  "ShipPersona/comments/12/text": [
+   "That was Longnoon. I'm sorry. I also need you to pick up the head, which isn't a thing I was built to say.",
+   "That's Longnoon down, and I'm sorry it came to this. Worse still, you'll have to collect the head, which is a sentence my designers definitely never anticipated."
+  ],
+  "ShipPersona/comments/13/id": [
+   "stranger_done",
+   "stranger_done"
+  ],
+  "ShipPersona/comments/13/on": [
+   "done:Story_Stranger",
+   "done:Story_Stranger"
+  ],
+  "ShipPersona/comments/13/text": [
+   "I've put the chip in the inside pocket, next to the button you keep meaning to sew on. It's empty. I listened to it anyway.",
+   "I've tucked that chip into your inside lining, wedged against the loose brass stud you've been ignoring all week. Nothing left on it at all, though I played it through twice regardless."
+  ],
+  "ShipPersona/comments/14/id": [
+   "pack_in",
+   "pack_in"
+  ],
+  "ShipPersona/comments/14/on": [
+   "step:Side_DataPack:0",
+   "step:Side_DataPack:0"
+  ],
+  "ShipPersona/comments/14/text": [
+   "This is the address. It's still saying it's a laboratory. Somebody ought to tell it.",
+   "Right spot. The beacon's still calling this rubble a laboratory, and somebody ought to break the news to it."
+  ],
+  "ShipPersona/comments/15/id": [
+   "pack_done",
+   "pack_done"
+  ],
+  "ShipPersona/comments/15/on": [
+   "done:Side_DataPack",
+   "done:Side_DataPack"
+  ],
+  "ShipPersona/comments/15/text": [
+   "Got it. It's scuffed, and somebody has stood a kettle on it for years, but it reads. I've gone through it with whoever does your building. That's one. There will be others. People don't throw these away, they forget what they're for.",
+   "Clean read, even with the burnt kettle ring seared into the casing. I've already handed the diagrams over to your builders. Keep your eyes peeled for more, because folk rarely bin a solid grey block like this when it makes such a handy doorstop."
+  ],
+  "ShipPersona/comments/16/id": [
+   "scouts",
+   "scouts"
+  ],
+  "ShipPersona/comments/16/on": [
+   "done:Story_VigilScouts",
+   "done:Story_VigilScouts"
+  ],
+  "ShipPersona/comments/16/text": [
+   "Those were the polite ones. They came to see where you live, and now somebody knows it. I'd build the next wall thicker.",
+   "Those were only the ones who knock before coming in. They wanted your address, and now somebody out there has it pinned to a map. Make the next wall double-thick."
+  ],
+  "ShipPersona/comments/17/id": [
+   "raid",
+   "raid"
+  ],
+  "ShipPersona/comments/17/on": [
+   "event:raid",
+   "event:raid"
+  ],
+  "ShipPersona/comments/17/text": [
+   "People coming, and they aren't carrying baskets. Get everybody behind something. I'll do the counting.",
+   "Company heading up the lane, and they haven't brought cake. Put everyone behind decent cover while I tally the rifles."
+  ],
+  "ShipPersona/comments/18/id": [
+   "death",
+   "death"
+  ],
+  "ShipPersona/comments/18/on": [
+   "event:death",
+   "event:death"
+  ],
+  "ShipPersona/comments/18/text": [
+   "That's one fewer. I've kept the name on the list, with a line through it. It's the only thing I know how to do about it. I'm sorry.",
+   "One less at table tonight. I've ruled a neat line through the name rather than rubbing it out, since that's all a ship's register knows how to offer. I'm truly sorry."
+  ],
+  "ShipPersona/comments/19/id": [
+   "remnant",
+   "remnant"
+  ],
+  "ShipPersona/comments/19/on": [
+   "event:remnant",
+   "event:remnant"
+  ],
+  "ShipPersona/comments/19/text": [
+   "Remnant. They were told to hold a place three hundred years ago and nobody has told them to stop. I've some sympathy. You should still shoot them.",
+   "Remnant hardware. Somebody ordered them to guard a patch of mud three centuries back and forgot to issue the stand-down. I can't help feeling a twinge of kinship, though I'd still advise shooting them on sight."
+  ],
+  "ShipPersona/comments/20/id": [
+   "trader",
+   "trader"
+  ],
+  "ShipPersona/comments/20/on": [
+   "event:trader",
+   "event:trader"
+  ],
+  "ShipPersona/comments/20/text": [
+   "Traders. While you're haggling, have a look at what's holding their doors open. If it's grey and about the size of a brick, I want it.",
+   "Pedlars at the gate. While you're arguing over prices, peek down at what's wedging their wagon doors open. Anything grey and brick-sized comes straight home with us."
+  ],
+  "ShipPersona/comments/21/id": [
+   "research",
+   "research"
+  ],
+  "ShipPersona/comments/21/on": [
+   "event:research",
+   "event:research"
+  ],
+  "ShipPersona/comments/21/text": [
+   "Somebody has worked something out. I heard the shouting. In their place I'd write it down twice.",
+   "Sounds like your workshop just cracked a problem, judging by the cheering. Tell them to copy the notes onto a spare sheet before someone wipes the chalkboard."
+  ],
+  "ShipPersona/comments/22/id": [
+   "slave",
+   "slave"
+  ],
+  "ShipPersona/comments/22/on": [
+   "event:slave",
+   "event:slave"
+  ],
+  "ShipPersona/comments/22/text": [
+   "You've put a person on the list as property. It's your list, and I'll keep it. But I said I'd tell you when I disagreed. I disagree.",
+   "You've entered a human being under livestock and chattels. You're the administrator, so I'll file the ledger as ordered, only I promised to speak up whenever I thought you were wrong. You're wrong."
+  ],
+  "ShipPersona/comments/23/id": [
+   "executed",
+   "executed"
+  ],
+  "ShipPersona/comments/23/on": [
+   "event:executed",
+   "event:executed"
+  ],
+  "ShipPersona/comments/23/text": [
+   "Their hands were tied. I've counted it. I won't bring it up again.",
+   "Their wrists were bound. I've logged the death, and I'm saying no more."
+  ],
+  "ShipPersona/comments/24/id": [
+   "keel",
+   "keel"
+  ],
+  "ShipPersona/comments/24/on": [
+   "event:keel",
+   "event:keel"
+  ],
+  "ShipPersona/comments/24/text": [
+   "You've laid a keel. I'd know that shape anywhere. I used to be one.",
+   "Look at that keel going down. I'd recognise that curve anywhere, having spent my life built round one."
+  ],
+  "ShipPersona/comments/25/id": [
+   "third",
+   "third"
+  ],
+  "ShipPersona/comments/25/on": [
+   "days:3",
+   "days:3"
+  ],
+  "ShipPersona/comments/25/text": [
+   "Three mornings in a row that I can remember. I keep going back to look at the first one. It's still there.",
+   "Three mornings stacked up in my memory now. I keep checking back on the first one every hour or two, just to be sure nobody's tidied it away."
+  ],
+  "ShipPersona/comments/26/id": [
+   "tenth",
+   "tenth"
+  ],
+  "ShipPersona/comments/26/on": [
+   "days:10",
+   "days:10"
+  ],
+  "ShipPersona/comments/26/text": [
+   "Ten days. I had a look for the longest I'd ever known anybody, and it's you, by nine and a half. I thought you should hear that from me.",
+   "Ten full days today. I checked my logs for the longest I've ever stayed acquainted with a single person, and you've beaten every past record by nine and a half days. I thought you ought to hear that."
+  ]
+ }
+}

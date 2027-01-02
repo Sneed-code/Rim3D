@@ -121,7 +121,7 @@ def take(batch, answer):
         if n not in new:
             wrong.append(f"{n} {path}: missing")
             continue
-        text = new[n]
+        text = new[n] if " " in old.strip() else old  # a quest's or topic's own name, not words
         if slots(text) - slots(old) - loose or slots(old) - slots(text) - loose:
             wrong.append(f"{n} {path}: slots {sorted(slots(old))} became {sorted(slots(text))}")
         for rule in (NOT_SAID, SEXUAL):

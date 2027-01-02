@@ -1,0 +1,252 @@
+{
+ "NewcomerTales/NewcomerTales.json": {
+  "Newcomer_Hunted_WolfKin/scene": [
+   "{name} staggers up bloody and well armed, with a mailbag chained to {his} wrist.",
+   "{name} limps in heavily armed and bleeding through {his} coat, a locked mail sack chained to {his} wrist."
+  ],
+  "Newcomer_Hunted_WolfKin/said": [
+   "They stopped me on the road and demanded this bag because there's a divorce paper in it they want burned. Undelivered post is a sin, so I bolted. Now {foe} are coming fast in big numbers. Let me in and you will be fighting them shortly.",
+   "They jumped me on the track over one divorce summons in this sack, wanted it burned. You don't burn stamped post, so I bolted. Now {foe} are right on my heels with a whole pack of guns. Open up and you'll be fighting them in minutes."
+  ],
+  "Newcomer_Hunted_WolfKin/accepted": [
+   "{name} moves the mailbag to {his} other side and tells you to sound the alarm now.",
+   "{name} heaves the mail sack behind {his} back and tells you to ring whatever alarm you have right now."
+  ],
+  "Newcomer_Hunted_WolfKin/declined": [
+   "{name} bares {his} teeth and hobbles back down the path, drawing the pursuing killers after {him}.",
+   "{name} snaps {his} jaws once and limps back down the track, pulling the whole chase away behind {him}."
+  ],
+  "Newcomer_Hunted_FoxKin/scene": [
+   "{name} trots up with a weapon in one hand and a bulging velvet moneybag in the other.",
+   "{name} trots in with a drawn weapon in one fist and a stuffed velvet purse bouncing against the other."
+  ],
+  "Newcomer_Hunted_FoxKin/said": [
+   "Pure misunderstanding, friend. I sold {foe} thirty bottles of boiled beet juice labelled as combat stimulant, and they drank it right before a fight. A huge, furious crowd is close behind me, and they want a refund. Take me in and they will hit you soon.",
+   "All a silly mix-up, honestly. I shifted thirty bottles of boiled beetroot juice to {foe} under a combat tonic label, and the fools necked it before a scrap. Turns out beetroot just stains your teeth. Big angry mob right behind me wanting their silver back, so let me in and they'll be at your throat shortly."
+  ],
+  "Newcomer_Hunted_FoxKin/accepted": [
+   "{name} steps inside with a tight smile and strongly recommends you hand out ammunition before your visitors arrive.",
+   "{name} slips past you with a bright grin and suggests you start handing out spare rounds before the customers turn up."
+  ],
+  "Newcomer_Hunted_FoxKin/declined": [
+   "{name} tips an imaginary hat and scampers off, taking the furious customers right behind {him}.",
+   "{name} gives a cheerful little bow and skips off down the track, taking the angry mob with {him}."
+  ],
+  "Newcomer_Hunted_LizardKin/scene": [
+   "{name} walks steadily up, armed, and holding a waterproof brass clipboard as if it were the more dangerous of the two.",
+   "{name} strolls up at a measured pace, weapon slung loose while cradling a waterproof brass clipboard like crown jewels."
+  ],
+  "Newcomer_Hunted_LizardKin/said": [
+   "They skipped their ditch levy for eleven weeks, so I padlocked the weir and drained their pond. Entirely legal under statute nine. Still, {foe} sent a large armed troop right behind me. Let me in and you will fight them soon.",
+   "Eleven weeks overdue on their ditch levy. Statute nine is perfectly clear, so I padlocked the weir and drained their pond. Naturally {foe} sent a large armed party instead of a clerk, and they are right behind me. Take me in and you will be fighting them soon."
+  ],
+  "Newcomer_Hunted_LizardKin/accepted": [
+   "{name} ticks a box on the clipboard and calmly advises you to prepare for battle right away.",
+   "{name} logs the entry in neat copperplate and suggests you get your fighters into position without delay."
+  ],
+  "Newcomer_Hunted_LizardKin/declined": [
+   "{name} makes a neat note on the clipboard and marches away, taking the pursuing soldiers along.",
+   "{name} notes your refusal on the sheet and walks off down the road, drawing the armed pursuit away."
+  ],
+  "Newcomer_Hunted_Serpentrix/scene": [
+   "{name} glides down with {his} wings tucked tight, armed, and white with lime dust up to the elbows.",
+   "{name} drops out of the air with {his} wings folded neat, armed and caked to the elbows in white lime."
+  ],
+  "Newcomer_Hunted_Serpentrix/said": [
+   "They paid for forty roof tiles in shaved lead coins, so I dropped a bucket of wet lime down their chimney. Now {foe} are marching here in big numbers to skin me. They are close. Take me in and get ready to fight them soon.",
+   "Ground rubbish tried paying for forty fired roof tiles with shaved lead. Gave them a bucket of wet lime straight down the flue in change. Now {foe} are marching up in force, talking about skinning me, and they aren't far behind. Let me in and you'll want your people ready."
+  ],
+  "Newcomer_Hunted_Serpentrix/accepted": [
+   "{name} shakes the lime out of {his} sleeves and tells you to ready your guns before the angry crowd arrives.",
+   "{name} slaps white lime dust from {his} sleeves and tells you to load up before the crowd reaches camp."
+  ],
+  "Newcomer_Hunted_Serpentrix/declined": [
+   "{name} snaps {his} wings wide and lifts clear, drawing the armed pursuit away across the ridge.",
+   "{name} flares {his} wings with a dry hiss and lifts clear, drawing the armed pursuit off over the ridge."
+  ],
+  "Newcomer_Hunted_Buteos/scene": [
+   "{name} lands hard, armed for a siege, and checks the brass barometer in {his} arms for dents before {he} checks {his} own knees.",
+   "{name} hits the dirt loaded with weapons, inspecting the brass barometer under {his} arm for scratches before {he} even glances at {his} scraped knees."
+  ],
+  "Newcomer_Hunted_Buteos/said": [
+   "They hung greasy aprons on a genuine Concord barometer in a damp shed. I couldn't bear it, so I stole the thing. Now {foe} are right behind me in big numbers with rifles. Hide me and they will attack you soon.",
+   "In a damp shed! Hanging greasy kitchen aprons off a genuine Concord barometer like it was a bent nail. Of course I nicked it. Now {foe} are right behind me in force with rifles. Hide me and they'll be hitting your camp shortly."
+  ],
+  "Newcomer_Hunted_Buteos/accepted": [
+   "{name} hangs the barometer somewhere bullets won't reach and warns you to muster your fighters immediately.",
+   "{name} tucks the barometer out of harm's way and tells you to get every fighter you have ready immediately."
+  ],
+  "Newcomer_Hunted_Buteos/declined": [
+   "{name} hugs the barometer to {his} chest and beats back into the air, taking the hunters with {him}.",
+   "{name} cradles the barometer tightly to {his} ribs and hauls back aloft, dragging the whole pack of hunters after {him}."
+  ],
+  "Newcomer_Hunted_Warbred/scene": [
+   "{name} marches up in scarred battle gear with three fresh bullet dents across {his} chest.",
+   "{name} walks straight up in battered armour, three bright, fresh bullet dimples stamped across {his} breastplate."
+  ],
+  "Newcomer_Hunted_Warbred/said": [
+   "They told me to guard a pantry, so I ate their tinned peaches, because nobody had ever asked what I wanted. When they brought out whips I left. Now {foe} are right behind me in big numbers. Let me stay and they will hit you soon.",
+   "They put me on pantry guard. Nobody has ever asked what I want, and I wanted their tinned peaches, so I ate the lot. When they brought out whips I walked off. Now {foe} are coming up fast in big numbers. Take me in and they'll hit you soon."
+  ],
+  "Newcomer_Hunted_Warbred/accepted": [
+   "{name} looks over your walls with professional calm and tells you to prepare your people for immediate contact.",
+   "{name} measures the approaches with an old soldier's eye and tells you to expect armed contact any minute."
+  ],
+  "Newcomer_Hunted_Warbred/declined": [
+   "{name} gives a short salute and marches away, drawing the approaching strike force past you.",
+   "{name} snaps a brief salute and steps back onto the road, leading the oncoming force right past camp."
+  ],
+  "Newcomer_Hunted_Harpy/scene": [
+   "{name} lands with a weapon in {his} fist and a set of ivory false teeth on a string round {his} neck.",
+   "{name} drops down clutching a weapon, a gleaming set of ivory dentures swinging on twine against {his} breastbone."
+  ],
+  "Newcomer_Hunted_Harpy/said": [
+   "Big chief leave spare mouth-bones in cup. I take. Good trophy. Chief shout with wet gums. Now {foe} march close, many guns. Big angry crowd. You hide me, they attack camp soon. We fight them, yes? I keep teeth.",
+   "Boss man leave spare bite-bones in water cup. Fine shiny prize, so I take. Boss yell with wet pink gums, very funny. Now {foe} come fast behind, huge angry mob with rifles. Hide me, they hit camp soon. We fight, yes? Bite-bones stay mine."
+  ],
+  "Newcomer_Hunted_Harpy/accepted": [
+   "{name} points {his} weapon at the horizon, then at your gun rack, and looks at you as if you were slow.",
+   "{name} jabs {his} weapon back down the track, then nods at your empty hands as if you were half asleep."
+  ],
+  "Newcomer_Hunted_Harpy/declined": [
+   "{name} shrieks a curse and launches into the sky, leading the angry pursuit away after {him}.",
+   "{name} screeches something foul and springs into the air, pulling the whole furious chase off behind {him}."
+  ],
+  "Newcomer_Mate_1/scene": [
+   "{name} struts up to the gate with {his} feathers oiled flat and two plucked jungle fowl hanging from {his} belt.",
+   "{name} stalks up with {his} feathers greased flat and two plucked jungle fowl tied by the ankles to {his} belt."
+  ],
+  "Newcomer_Mate_1/said": [
+   "Sisters snatch men off roads like sheep. Stupid way. Snatched man cry, run off first week. I try asking. I live here, inspect your men. Want calm one, good teeth. He must agree himself. If he say no, I ask next one. Fair deal, yes?",
+   "Sisters scoop men off tracks like goats. Waste of wings. Snatched man cry all night, bolt before week finish. I try asking instead. Let me stay, inspect your men. Want calm one, solid teeth. He agree himself. He say no, I move to next. Fair deal, yes?"
+  ],
+  "Newcomer_Mate_1/accepted": [
+   "{name} drops the fowl inside and immediately starts walking past your men to check their jaws.",
+   "{name} tosses the birds down inside and goes straight along the line of your men, peering closely at their teeth."
+  ],
+  "Newcomer_Mate_1/declined": [
+   "{name} scoops up {his} fowl and flaps off in disgust to try another camp.",
+   "{name} snatches {his} birds back off the dirt and beats off in a temper to look elsewhere."
+  ],
+  "Newcomer_Mate_2/scene": [
+   "{name} lands neatly beside the gate holding a polished tin kettle stuffed full of dried mangoes.",
+   "{name} touches down neatly by the entrance, clutching a scrubbed tin kettle crammed to the lid with dried mango."
+  ],
+  "Newcomer_Mate_2/said": [
+   "No male harpies. Flock say grab man by hair. I say no, stolen man sulk all winter. I ask polite. I stay here, look at your men. Want sturdy one, broad back, no nose-thunder in sleep. He get choice too. I bring sweet fruit.",
+   "Our kind have no males. Flock elders say yank man up by hair. Foolishness. Stolen man sulk whole winter, sour whole nest. I come polite instead. Let me stay, look over your men. Want solid build, no throat-thunder at night. He get say too. Bring sweet fruit."
+  ],
+  "Newcomer_Mate_2/accepted": [
+   "{name} walks inside and circles your men slowly, eyeing their shoulders and asking who shares a room with whom.",
+   "{name} strolls inside and circles your men carefully, weighing up their shoulders and asking their bunkmates who snores."
+  ],
+  "Newcomer_Mate_2/declined": [
+   "{name} tucks the kettle under one wing and hops away, complaining about rude ground-walkers.",
+   "{name} wedges the kettle beneath one wing and stalks off, muttering loudly about bad ground manners."
+  ],
+  "Newcomer_Mate_3/scene": [
+   "{name} folds {his} speckled wings and steps forward with a neat bundle of woven rope and dry kindling.",
+   "{name} tucks {his} mottled wings tight and steps up carrying a tidy pack of braided cord and dry sticks."
+  ],
+  "Newcomer_Mate_3/said": [
+   "Old aunts carry men up cliff in talons. Drop half. Rest break ribs. Bad waste. I want husband with whole bones who come willing. Let me live here, meet your men. Want clever one, count past ten, wash neck. If he like me back, good.",
+   "Old aunts haul men up rock face in claws. Drop half halfway. Rest snap ribs landing. Ugly waste. I want husband with intact bones who walk willing. Let me live here, meet your men. Must count past ten, scrub own neck. If he favour me back, done."
+  ],
+  "Newcomer_Mate_3/accepted": [
+   "{name} drops {his} rope bundle and heads straight into camp, sniffing thoughtfully past the collar of the nearest man.",
+   "{name} sets {his} cord down neatly and walks straight into camp, leaning in to sniff the collar of the first man nearby."
+  ],
+  "Newcomer_Mate_3/declined": [
+   "{name} snaps {his} wings out and leaves without fuss, already scanning the horizon for smoke.",
+   "{name} opens {his} wings without a word of complaint and lifts off, already hunting the skyline for chimney smoke."
+  ],
+  "Newcomer_Kin_1/scene": [
+   "{name} steps up to the gate with neatly preened feathers, craning {his} neck to peer eagerly past you.",
+   "{name} sidles up with every feather combed smooth, stretching {his} neck to peek right past your shoulder."
+  ],
+  "Newcomer_Kin_1/said": [
+   "Word reach high rock fast. Sister come here, ask polite, get whole husband, not one broken bone. Flock laugh first. Now jealous. I try same plan. Will haul wood, stay calm, no biting. Just want look at spare men. Any willing ones left?",
+   "News travel fast up high rock. Sister come here, ask nice, get whole husband with zero snapped bones. Flock jeer at first. Now bitter jealous. I try same trick. Will haul firewood, promise no biting. Just want look at spare men. Any willing ones left?"
+  ],
+  "Newcomer_Kin_1/accepted": [
+   "{name} puffs {his} chest in triumph and strides straight in, eyeing every man within sight.",
+   "{name} swells {his} feathers with smug pride and marches straight past you, scanning every man in view."
+  ],
+  "Newcomer_Kin_1/declined": [
+   "{name} lets out an offended squawk and wheels back towards the high rocks.",
+   "{name} gives a sharp, insulted squawk and banks back towards the high crags."
+  ],
+  "Newcomer_Kin_2/scene": [
+   "{name} marches up to the gate with a woven grass basket overflowing with smoked reef fish.",
+   "{name} strides right up carrying a plaited reed basket heaped high with smoked reef fish."
+  ],
+  "Newcomer_Kin_2/said": [
+   "Cousin fly past crag, brag about camp where men say yes when asked nice. Sound like lie. Still worth flight. Brought smoked fish for manners, not rotten. Will work hard, follow ground rules. Only want fair look at spare men. Deal, yes?",
+   "Cousin pass our ledge, boast about camp where men agree when asked civil. Sound like big lie. Still worth wing-ache to check. Bring smoked fish for manners, clean cured, no rot. Will work hard, follow ground laws. Just want honest look at spare men. Agreed?"
+  ],
+  "Newcomer_Kin_2/accepted": [
+   "{name} thrusts the fish basket into your hands and hurries inside to inspect the men.",
+   "{name} shoves the fish basket against your ribs and hustles straight in to look your men over."
+  ],
+  "Newcomer_Kin_2/declined": [
+   "{name} snatches the basket close and storms off into the brush.",
+   "{name} yanks the basket back under one arm and stamps off into the scrub."
+  ],
+  "Newcomer_Kin_3/scene": [
+   "{name} approaches the gate with {his} talons wrapped neatly in linen strips and a solemn expression.",
+   "{name} walks up wearing a grave look, {his} claws bound tight in clean strips of linen."
+  ],
+  "Newcomer_Kin_3/said": [
+   "Sick of raiding. Men kick hard in air, drop boots on head, ruin flight. Hear asking worked right here. One sister got calm husband, he share hot soup. I come see if more like him. Talons wrapped, for peace. Let me look round, zero trouble.",
+   "Done with raiding. Snatched men kick boots straight into face mid-air, ruin whole glide. Hear polite asking work right here. One sister get quiet husband who share hot broth. Come check if camp have more like him. Claws wrapped tight for peace. Let me look round, zero trouble."
+  ],
+  "Newcomer_Kin_3/accepted": [
+   "{name} steps carefully inside, already tilting {his} head to appraise the men who came to stare.",
+   "{name} picks {his} way inside with careful steps, head already cocked to judge the men watching from camp."
+  ],
+  "Newcomer_Kin_3/declined": [
+   "{name} rips the linen strips off {his} talons with {his} teeth and beats back into the air.",
+   "{name} tears the linen off {his} claws with {his} teeth and launches hard back into the sky."
+  ],
+  "Newcomer_Slavers_1/scene": [
+   "A neat merchant halts beside the camp, beaming warmly, with people in collars standing in line behind.",
+   "A scrubbed, smiling merchant pulls up outside camp, a neat queue of collared captives standing behind."
+  ],
+  "Newcomer_Slavers_1/said": [
+   "Lovely to meet you, truly. I have some tidy souls here, mixed stock, all fed warm porridge earlier. Normally I ask full market silver, only my sister's anniversary is Friday and I hate being late. Take them cheap, and please keep their feet dry, won't you?",
+   "Oh, how nice to find you in. I've a lovely mixed little lot here, all had hot porridge before we set off. I'd usually hold out for full silver, only it's my sister's wedding anniversary on Friday and she never forgives lateness. Take them at a bargain, and do try to keep their socks dry, won't you?"
+  ],
+  "Newcomer_Slavers_2/scene": [
+   "A stiff little person with a silver-topped cane and no papers claims to be a Concord bailiff, and has debtors in shackles to prove it.",
+   "A pinched figure with a silver-headed cane and no warrant insists on being a Concord bailiff, with shackled debtors dragged along as proof."
+  ],
+  "Newcomer_Slavers_2/said": [
+   "Do not waste my time with moral speeches. These people defaulted on harbour fees in Thalassa, and the treasury wants them turned into silver before Tuesday's audit. Mixed stock, slightly bruised, priced to clear. Pay the knock-down fee and they are yours.",
+   "Spare me the sermon, if you please. This lot defaulted on harbour dues in Thalassa, and the treasury wants silver on the ledger before Tuesday's audit. Mixed assortment, slightly bruised from the walk, so they're going cheap. Pay the clearance fee and take them off the books."
+  ],
+  "Newcomer_Slavers_3/scene": [
+   "A sour, red-faced trader comes up on foot, and behind comes the stock, carrying what was on the wagon.",
+   "A flushed, miserable trader stomps up on foot, followed by bound captives lugging crates and tack salvaged from a broken cart."
+  ],
+  "Newcomer_Slavers_3/said": [
+   "Honestly, you have no idea what I suffer. My axle snapped two miles back, and this lot eat nonstop and glare as if I'm the villain. Nobody thanks you for feeding them. Give me half what I paid so I can go home.",
+   "You wouldn't believe the week I've had. Rear axle went two miles back, and this ungrateful bunch haven't stopped chewing my rations or giving me filthy looks since. Not one thank you for the stew, mind. Pay me half what they cost me and let me go home to bed."
+  ],
+  "Newcomer_Slavers_4/scene": [
+   "A smiling preacher stops to bless your gate, holding the rope that the rest of the congregation is tied to.",
+   "A beaming preacher pauses outside to offer a blessing, one hand raised in peace while the other grips the rope tying up the flock."
+  ],
+  "Newcomer_Slavers_4/said": [
+   "Blessings upon your house. These stubborn souls would not sing, so our elders assigned them to humble toil. Our revival moves north shortly, and we can't drag them along. Make a small donation and take them off our hands.",
+   "Blessings on your camp, friend. These hard-hearted souls refused to join the hymns, so the elders sentenced them to quiet labour for their own good. Our revival shifts north tomorrow and we can't keep hauling dead weight. Drop a modest offering in the tin and they are yours."
+  ],
+  "Newcomer_Slavers_5/scene": [
+   "A twitchy trader keeps glancing back down the road while shoving bound strangers forward.",
+   "A jittery dealer keeps checking back down the trail while hustling a line of roped captives towards you."
+  ],
+  "Newcomer_Slavers_5/said": [
+   "Don't ask where they came from, and never mind the fresh brands. I'm travelling fast and I need light silver instead of clumsy mouths tripping over roots. Dirt cheap, no receipts. If anybody comes asking later, you never saw me.",
+   "Keep your questions to yourself, and ignore the raw brands. I need to move fast with pockets of silver instead of clumsy folk snagging on every tree root. Going for next to nothing, no paperwork. Anybody turns up sniffing around later, you never laid eyes on me."
+  ]
+ }
+}
