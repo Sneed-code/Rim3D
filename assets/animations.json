@@ -2092,7 +2092,7 @@
       "name": "SmokeLounge",
       "fbx": "game/Saved/Mocap/SmokeLounge/SmokeLounge.fbx",
       "loop": true,
-      "comment": "Video mocap (grok_217_smoke_lounge, 7.4 s, 0.1-7.5 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "comment": "Video mocap (grok_218_lounge2, 7.4 s, 0.1-7.5 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeLounge/SmokeLounge.fbx"
     },
     {
@@ -2651,6 +2651,66 @@
         "offset": [
           0.284,
           -1.593
+        ]
+      }
+    },
+    {
+      "name": "PairBarkeeper",
+      "fbx": "game/Saved/Mocap/PairBarkeeper/PairBarkeeper.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_B_barkeeper, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairBarkeeperPartner starts [0.11, -1.485] m away.",
+      "source": "project files Mocap/clean/PairBarkeeper/PairBarkeeper.fbx",
+      "pair": {
+        "initiator": "PairBarkeeper",
+        "partner": "PairBarkeeperPartner",
+        "offset": [
+          0.11,
+          -1.485
+        ]
+      }
+    },
+    {
+      "name": "PairBarkeeperPartner",
+      "fbx": "game/Saved/Mocap/PairBarkeeperPartner/PairBarkeeperPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_B_barkeeper, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairBarkeeper: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairBarkeeperPartner/PairBarkeeperPartner.fbx",
+      "pair": {
+        "initiator": "PairBarkeeper",
+        "partner": "PairBarkeeperPartner",
+        "offset": [
+          0.11,
+          -1.485
+        ]
+      }
+    },
+    {
+      "name": "PairLoadCart",
+      "fbx": "game/Saved/Mocap/PairLoadCart/PairLoadCart.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_C_loading_a_cart, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairLoadCartPartner starts [0.361, 1.193] m away.",
+      "source": "project files Mocap/clean/PairLoadCart/PairLoadCart.fbx",
+      "pair": {
+        "initiator": "PairLoadCart",
+        "partner": "PairLoadCartPartner",
+        "offset": [
+          0.361,
+          1.193
+        ]
+      }
+    },
+    {
+      "name": "PairLoadCartPartner",
+      "fbx": "game/Saved/Mocap/PairLoadCartPartner/PairLoadCartPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_C_loading_a_cart, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairLoadCart: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairLoadCartPartner/PairLoadCartPartner.fbx",
+      "pair": {
+        "initiator": "PairLoadCart",
+        "partner": "PairLoadCartPartner",
+        "offset": [
+          0.361,
+          1.193
         ]
       }
     }

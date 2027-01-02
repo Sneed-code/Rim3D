@@ -2772,15 +2772,16 @@
    ]
   },
   {
-   "video": "grok_217_smoke_lounge",
+   "video": "grok_218_lounge2",
    "name": "SmokeLounge",
    "pieces": [
     {
      "name": "SmokeLounge",
      "from": 0.1,
-     "to": 9.9,
+     "to": 8.3,
      "loop": true,
-     "blend": 0.8
+     "blend": 0.8,
+     "autoLoop": false
     }
    ]
   },
@@ -3247,6 +3248,48 @@
      "name": "PairPorters",
      "from": 0.1,
      "to": 7.9
+    }
+   ]
+  },
+  {
+   "video": "grok_219_chair_legs_crossed",
+   "name": "SmokeChair",
+   "pieces": [
+    {
+     "name": "SmokeChair",
+     "from": 0.1,
+     "to": 8.5,
+     "loop": true,
+     "blend": 0.8,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "grok_220_railing_smoke",
+   "name": "SmokeRailing",
+   "pieces": [
+    {
+     "name": "SmokeRailing",
+     "from": 0.1,
+     "to": 8.0,
+     "loop": true,
+     "blend": 0.8,
+     "autoLoop": false
+    }
+   ]
+  },
+  {
+   "video": "grok_221_nervous_smoke",
+   "name": "SmokeNervous",
+   "pieces": [
+    {
+     "name": "SmokeNervous",
+     "from": 2.0,
+     "to": 8.4,
+     "loop": true,
+     "blend": 0.8,
+     "autoLoop": false
     }
    ]
   }
