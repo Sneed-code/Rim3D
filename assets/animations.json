@@ -2176,6 +2176,1169 @@
       "loop": true,
       "comment": "Smokes in haste, rubs the neck (Grok)",
       "source": "project files Mocap/clean/SmokeNervous/SmokeNervous.fbx"
+    },
+    {
+      "name": "PoolClimbOut",
+      "fbx": "game/Saved/Mocap/PoolClimbOut/PoolClimbOut.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_81_14, 6.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PoolClimbOut/PoolClimbOut.fbx"
+    },
+    {
+      "name": "PoolLadderUp",
+      "fbx": "game/Saved/Mocap/PoolLadderUp/PoolLadderUp.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_143_37, 2.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PoolLadderUp/PoolLadderUp.fbx"
+    },
+    {
+      "name": "PoolLadderDown",
+      "fbx": "game/Saved/Mocap/PoolLadderDown/PoolLadderDown.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_143_37, 2.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PoolLadderDown/PoolLadderDown.fbx"
+    },
+    {
+      "name": "EdgeSitKick",
+      "fbx": "game/Saved/Mocap/EdgeSitKick/EdgeSitKick.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_14_29, 1.53 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/EdgeSitKick/EdgeSitKick.fbx"
+    },
+    {
+      "name": "CaneStroke",
+      "fbx": "game/Saved/Mocap/CaneStroke/CaneStroke.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_02_09, 2.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CaneStroke/CaneStroke.fbx"
+    },
+    {
+      "name": "WhipStroke",
+      "fbx": "game/Saved/Mocap/WhipStroke/WhipStroke.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_113_24, 3.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WhipStroke/WhipStroke.fbx"
+    },
+    {
+      "name": "SpearFinish",
+      "fbx": "game/Saved/Mocap/SpearFinish/SpearFinish.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_96_spear_finish, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SpearFinish/SpearFinish.fbx"
+    },
+    {
+      "name": "PairBackRubTableB",
+      "fbx": "game/Saved/Mocap/PairBackRubTableB/PairBackRubTableB.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_92r_back_rub_giver, 5.33 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PairBackRubTableB/PairBackRubTableB.fbx"
+    },
+    {
+      "name": "FloatOnBack",
+      "fbx": "game/Saved/Mocap/FloatOnBack/FloatOnBack.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_88_float_on_back, 8.3 s, 0.3-8.6 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FloatOnBack/FloatOnBack.fbx"
+    },
+    {
+      "name": "MountTall",
+      "fbx": "game/Saved/Mocap/MountTall/MountTall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_100_mount_raptor, 6.0 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MountTall/MountTall.fbx"
+    },
+    {
+      "name": "DismountTall",
+      "fbx": "game/Saved/Mocap/DismountTall/DismountTall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_100_mount_raptor, 6.0 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DismountTall/DismountTall.fbx"
+    },
+    {
+      "name": "RideCrouched",
+      "fbx": "game/Saved/Mocap/RideCrouched/RideCrouched.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_100_mount_raptor, 2.3 s, 7.6-9.9 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/RideCrouched/RideCrouched.fbx"
+    },
+    {
+      "name": "MountVault",
+      "fbx": "game/Saved/Mocap/MountVault/MountVault.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_102_vault_mount, 3.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MountVault/MountVault.fbx"
+    },
+    {
+      "name": "CallMount",
+      "fbx": "game/Saved/Mocap/CallMount/CallMount.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_103_call_mount, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CallMount/CallMount.fbx"
+    },
+    {
+      "name": "CastPush",
+      "fbx": "game/Saved/Mocap/CastPush/CastPush.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_104_cast_push, 9.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CastPush/CastPush.fbx"
+    },
+    {
+      "name": "CastRaise",
+      "fbx": "game/Saved/Mocap/CastRaise/CastRaise.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_105_cast_raise, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CastRaise/CastRaise.fbx"
+    },
+    {
+      "name": "StormWalk",
+      "fbx": "game/Saved/Mocap/StormWalk/StormWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_107_storm_walk, 3.17 s, 1.4-4.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/StormWalk/StormWalk.fbx"
+    },
+    {
+      "name": "FlinchDuck",
+      "fbx": "game/Saved/Mocap/FlinchDuck/FlinchDuck.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_111_flinch, 7.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FlinchDuck/FlinchDuck.fbx"
+    },
+    {
+      "name": "HeaveUpright",
+      "fbx": "game/Saved/Mocap/HeaveUpright/HeaveUpright.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_113_heave_upright, 9.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/HeaveUpright/HeaveUpright.fbx"
+    },
+    {
+      "name": "CastSky",
+      "fbx": "game/Saved/Mocap/CastSky/CastSky.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_106_cast_sky, 9.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CastSky/CastSky.fbx"
+    },
+    {
+      "name": "FallFromMount",
+      "fbx": "game/Saved/Mocap/FallFromMount/FallFromMount.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_110_fall_from_mount, 7.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FallFromMount/FallFromMount.fbx"
+    },
+    {
+      "name": "BagClub",
+      "fbx": "game/Saved/Mocap/BagClub/BagClub.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_150_bag_club, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagClub/BagClub.fbx"
+    },
+    {
+      "name": "BagPinned",
+      "fbx": "game/Saved/Mocap/BagPinned/BagPinned.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_151_bag_pinned, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagPinned/BagPinned.fbx"
+    },
+    {
+      "name": "BagFists",
+      "fbx": "game/Saved/Mocap/BagFists/BagFists.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_152_bag_fists, 9.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagFists/BagFists.fbx"
+    },
+    {
+      "name": "BagSaw",
+      "fbx": "game/Saved/Mocap/BagSaw/BagSaw.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_153_bag_saw, 8.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagSaw/BagSaw.fbx"
+    },
+    {
+      "name": "ShieldLying",
+      "fbx": "game/Saved/Mocap/ShieldLying/ShieldLying.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_154_shield_lying, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShieldLying/ShieldLying.fbx"
+    },
+    {
+      "name": "StormFall",
+      "fbx": "game/Saved/Mocap/StormFall/StormFall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_108_storm_fall, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/StormFall/StormFall.fbx"
+    },
+    {
+      "name": "TerrifiedFall",
+      "fbx": "game/Saved/Mocap/TerrifiedFall/TerrifiedFall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_119_terrified, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TerrifiedFall/TerrifiedFall.fbx"
+    },
+    {
+      "name": "BlastBrace",
+      "fbx": "game/Saved/Mocap/BlastBrace/BlastBrace.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_121_blast_brace, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BlastBrace/BlastBrace.fbx"
+    },
+    {
+      "name": "BagStaff",
+      "fbx": "game/Saved/Mocap/BagStaff/BagStaff.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_155_bag_staff, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BagStaff/BagStaff.fbx"
+    },
+    {
+      "name": "ThrowBucket",
+      "fbx": "game/Saved/Mocap/ThrowBucket/ThrowBucket.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_115_bucket, 8.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ThrowBucket/ThrowBucket.fbx"
+    },
+    {
+      "name": "WoundedCrawl",
+      "fbx": "game/Saved/Mocap/WoundedCrawl/WoundedCrawl.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_133_wounded_crawl, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WoundedCrawl/WoundedCrawl.fbx"
+    },
+    {
+      "name": "LoadLauncher",
+      "fbx": "game/Saved/Mocap/LoadLauncher/LoadLauncher.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_117_load_launcher, 6.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LoadLauncher/LoadLauncher.fbx"
+    },
+    {
+      "name": "RideGallop",
+      "fbx": "game/Saved/Mocap/RideGallop/RideGallop.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_120_gallop_seat, 2.57 s, 0.63-3.2 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/RideGallop/RideGallop.fbx"
+    },
+    {
+      "name": "PatOutFire",
+      "fbx": "game/Saved/Mocap/PatOutFire/PatOutFire.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_109_on_fire, 6.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PatOutFire/PatOutFire.fbx"
+    },
+    {
+      "name": "WorkbenchAssemble",
+      "fbx": "game/Saved/Mocap/WorkbenchAssemble/WorkbenchAssemble.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_114_workbench, 8.57 s, 0.0-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WorkbenchAssemble/WorkbenchAssemble.fbx"
+    },
+    {
+      "name": "ClapCheer",
+      "fbx": "game/Saved/Mocap/ClapCheer/ClapCheer.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_116_clap_cheer, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ClapCheer/ClapCheer.fbx"
+    },
+    {
+      "name": "ChokeSmoke",
+      "fbx": "game/Saved/Mocap/ChokeSmoke/ChokeSmoke.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_136_choke_smoke, 9.3 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ChokeSmoke/ChokeSmoke.fbx"
+    },
+    {
+      "name": "ShoulderSack",
+      "fbx": "game/Saved/Mocap/ShoulderSack/ShoulderSack.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_137_shoulder_sack, 9.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShoulderSack/ShoulderSack.fbx"
+    },
+    {
+      "name": "ThrowOverWall",
+      "fbx": "game/Saved/Mocap/ThrowOverWall/ThrowOverWall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_138_throw_over_wall, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ThrowOverWall/ThrowOverWall.fbx"
+    },
+    {
+      "name": "PushCart",
+      "fbx": "game/Saved/Mocap/PushCart/PushCart.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_126_push_cart, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PushCart/PushCart.fbx"
+    },
+    {
+      "name": "LadderClimb",
+      "fbx": "game/Saved/Mocap/LadderClimb/LadderClimb.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_122_ladder_climb, 4.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LadderClimb/LadderClimb.fbx"
+    },
+    {
+      "name": "ForceDoor",
+      "fbx": "game/Saved/Mocap/ForceDoor/ForceDoor.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_134_force_door, 7.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ForceDoor/ForceDoor.fbx"
+    },
+    {
+      "name": "ClimbWall",
+      "fbx": "game/Saved/Mocap/ClimbWall/ClimbWall.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_135_climb_wall, 4.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ClimbWall/ClimbWall.fbx"
+    },
+    {
+      "name": "DragCrate",
+      "fbx": "game/Saved/Mocap/DragCrate/DragCrate.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_125_drag_crate, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DragCrate/DragCrate.fbx"
+    },
+    {
+      "name": "MarshalAircraft",
+      "fbx": "game/Saved/Mocap/MarshalAircraft/MarshalAircraft.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_124_marshal_aircraft, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MarshalAircraft/MarshalAircraft.fbx"
+    },
+    {
+      "name": "ClearRubble",
+      "fbx": "game/Saved/Mocap/ClearRubble/ClearRubble.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_127_clear_rubble, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ClearRubble/ClearRubble.fbx"
+    },
+    {
+      "name": "CprPress",
+      "fbx": "game/Saved/Mocap/CprPress/CprPress.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_128_cpr_red, 7.57 s, 0.0-7.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CprPress/CprPress.fbx"
+    },
+    {
+      "name": "CarryBeamEnd",
+      "fbx": "game/Saved/Mocap/CarryBeamEnd/CarryBeamEnd.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_139_beam_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CarryBeamEnd/CarryBeamEnd.fbx"
+    },
+    {
+      "name": "ArmWrestle",
+      "fbx": "game/Saved/Mocap/ArmWrestle/ArmWrestle.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_140_armwrestle_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ArmWrestle/ArmWrestle.fbx"
+    },
+    {
+      "name": "ToastDrink",
+      "fbx": "game/Saved/Mocap/ToastDrink/ToastDrink.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_141_toast_red, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ToastDrink/ToastDrink.fbx"
+    },
+    {
+      "name": "PanicRun",
+      "fbx": "game/Saved/Mocap/PanicRun/PanicRun.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_166_panic_run, 3.33 s, 0.23-3.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PanicRun/PanicRun.fbx"
+    },
+    {
+      "name": "CowerRise",
+      "fbx": "game/Saved/Mocap/CowerRise/CowerRise.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_167_cower_rise, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CowerRise/CowerRise.fbx"
+    },
+    {
+      "name": "TrollWalk",
+      "fbx": "game/Saved/Mocap/TrollWalk/TrollWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_160_troll_walk, 7.73 s, 0.0-7.73 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TrollWalk/TrollWalk.fbx"
+    },
+    {
+      "name": "TrollSmash",
+      "fbx": "game/Saved/Mocap/TrollSmash/TrollSmash.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_164_troll_smash, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TrollSmash/TrollSmash.fbx"
+    },
+    {
+      "name": "SkeletonWalk",
+      "fbx": "game/Saved/Mocap/SkeletonWalk/SkeletonWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_161_skeleton_walk, 3.33 s, 1.23-4.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SkeletonWalk/SkeletonWalk.fbx"
+    },
+    {
+      "name": "SkeletonGuardWalk",
+      "fbx": "game/Saved/Mocap/SkeletonGuardWalk/SkeletonGuardWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_161_skeleton_walk, 2.67 s, 6.57-9.23 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SkeletonGuardWalk/SkeletonGuardWalk.fbx"
+    },
+    {
+      "name": "LichGesture",
+      "fbx": "game/Saved/Mocap/LichGesture/LichGesture.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_168_lich_gesture, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LichGesture/LichGesture.fbx"
+    },
+    {
+      "name": "FlayerPush",
+      "fbx": "game/Saved/Mocap/FlayerPush/FlayerPush.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_163_flayer_push, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FlayerPush/FlayerPush.fbx"
+    },
+    {
+      "name": "FlayerGlide",
+      "fbx": "game/Saved/Mocap/FlayerGlide/FlayerGlide.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_162_flayer_glide, 4.67 s, 1.9-6.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/FlayerGlide/FlayerGlide.fbx"
+    },
+    {
+      "name": "WashWindow",
+      "fbx": "game/Saved/Mocap/WashWindow/WashWindow.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_13_20, 10.77 s, 13.03-23.8 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WashWindow/WashWindow.fbx"
+    },
+    {
+      "name": "MopFloor",
+      "fbx": "game/Saved/Mocap/MopFloor/MopFloor.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_14_13, 13.3 s, 13.0-26.3 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MopFloor/MopFloor.fbx"
+    },
+    {
+      "name": "PushBroom",
+      "fbx": "game/Saved/Mocap/PushBroom/PushBroom.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_143_28, 1.73 s, 1.67-3.4 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PushBroom/PushBroom.fbx"
+    },
+    {
+      "name": "PickUpBasket",
+      "fbx": "game/Saved/Mocap/PickUpBasket/PickUpBasket.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_143_13, 2.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PickUpBasket/PickUpBasket.fbx"
+    },
+    {
+      "name": "RakeLeaves",
+      "fbx": "game/Saved/Mocap/RakeLeaves/RakeLeaves.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_34, 5.0 s, 6.6-11.6 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/RakeLeaves/RakeLeaves.fbx"
+    },
+    {
+      "name": "StandingRow",
+      "fbx": "game/Saved/Mocap/StandingRow/StandingRow.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_79_95, 5.9 s, 5.43-11.33 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/StandingRow/StandingRow.fbx"
+    },
+    {
+      "name": "WaitRestless",
+      "fbx": "game/Saved/Mocap/WaitRestless/WaitRestless.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_40_10, 14.47 s, 12.7-27.17 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaitRestless/WaitRestless.fbx"
+    },
+    {
+      "name": "WaitHandOnHip",
+      "fbx": "game/Saved/Mocap/WaitHandOnHip/WaitHandOnHip.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_137_28, 2.83 s, 19.37-22.2 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaitHandOnHip/WaitHandOnHip.fbx"
+    },
+    {
+      "name": "ShiverCold",
+      "fbx": "game/Saved/Mocap/ShiverCold/ShiverCold.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_79_68, 3.97 s, 5.4-9.37 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShiverCold/ShiverCold.fbx"
+    },
+    {
+      "name": "SwatBugs",
+      "fbx": "game/Saved/Mocap/SwatBugs/SwatBugs.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_76_05, 6.7 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SwatBugs/SwatBugs.fbx"
+    },
+    {
+      "name": "DirectTraffic",
+      "fbx": "game/Saved/Mocap/DirectTraffic/DirectTraffic.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_14_24, 16.93 s, 3.07-20.0 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DirectTraffic/DirectTraffic.fbx"
+    },
+    {
+      "name": "SitGroundRelax",
+      "fbx": "game/Saved/Mocap/SitGroundRelax/SitGroundRelax.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_82_05, 11.4 s, 0.07-11.47 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SitGroundRelax/SitGroundRelax.fbx"
+    },
+    {
+      "name": "PlantTree",
+      "fbx": "game/Saved/Mocap/PlantTree/PlantTree.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_79_26, 14.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlantTree/PlantTree.fbx"
+    },
+    {
+      "name": "LaughHard",
+      "fbx": "game/Saved/Mocap/LaughHard/LaughHard.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_14_17, 10.4 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LaughHard/LaughHard.fbx"
+    },
+    {
+      "name": "BentOldWait",
+      "fbx": "game/Saved/Mocap/BentOldWait/BentOldWait.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_137_32, 14.83 s, 21.77-36.6 s of the take), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/BentOldWait/BentOldWait.fbx"
+    },
+    {
+      "name": "PairPassDrink",
+      "fbx": "game/Saved/Mocap/PairPassDrink/PairPassDrink.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_pair_22_13, 7.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPassDrinkPartner starts [0.782, -0.639] m away.",
+      "source": "project files Mocap/clean/PairPassDrink/PairPassDrink.fbx",
+      "pair": {
+        "initiator": "PairPassDrink",
+        "partner": "PairPassDrinkPartner",
+        "offset": [
+          0.782,
+          -0.639
+        ]
+      }
+    },
+    {
+      "name": "PairPassDrinkPartner",
+      "fbx": "game/Saved/Mocap/PairPassDrinkPartner/PairPassDrinkPartner.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_pair_22_13, 7.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py. Partner half of PairPassDrink: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPassDrinkPartner/PairPassDrinkPartner.fbx",
+      "pair": {
+        "initiator": "PairPassDrink",
+        "partner": "PairPassDrinkPartner",
+        "offset": [
+          0.782,
+          -0.639
+        ]
+      }
+    },
+    {
+      "name": "SmokeWalk",
+      "fbx": "game/Saved/Mocap/SmokeWalk/SmokeWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_209_smoke_walk, 5.33 s, 2.57-7.9 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeWalk/SmokeWalk.fbx"
+    },
+    {
+      "name": "PairPassJointPartner",
+      "fbx": "game/Saved/Mocap/PairPassJointPartner/PairPassJointPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_198_pass_joint_pair, 7.1 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairPassJoint: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPassJointPartner/PairPassJointPartner.fbx",
+      "pair": {
+        "initiator": "PairPassJoint",
+        "partner": "PairPassJointPartner",
+        "offset": [
+          0.015,
+          -0.876
+        ]
+      }
+    },
+    {
+      "name": "Snort",
+      "fbx": "game/Saved/Mocap/Snort/Snort.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_202_snort, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Snort/Snort.fbx"
+    },
+    {
+      "name": "PairGiveLightPartner",
+      "fbx": "game/Saved/Mocap/PairGiveLightPartner/PairGiveLightPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_199_give_light_pair, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairGiveLight: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairGiveLightPartner/PairGiveLightPartner.fbx",
+      "pair": {
+        "initiator": "PairGiveLight",
+        "partner": "PairGiveLightPartner",
+        "offset": [
+          0.084,
+          -0.9
+        ]
+      }
+    },
+    {
+      "name": "PairShareBench",
+      "fbx": "game/Saved/Mocap/PairShareBench/PairShareBench.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_200_share_bench_pair, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairShareBenchPartner starts [-0.872, -0.548] m away.",
+      "source": "project files Mocap/clean/PairShareBench/PairShareBench.fbx",
+      "pair": {
+        "initiator": "PairShareBench",
+        "partner": "PairShareBenchPartner",
+        "offset": [
+          -0.872,
+          -0.548
+        ]
+      }
+    },
+    {
+      "name": "PairShareBenchPartner",
+      "fbx": "game/Saved/Mocap/PairShareBenchPartner/PairShareBenchPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_200_share_bench_pair, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairShareBench: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairShareBenchPartner/PairShareBenchPartner.fbx",
+      "pair": {
+        "initiator": "PairShareBench",
+        "partner": "PairShareBenchPartner",
+        "offset": [
+          -0.872,
+          -0.548
+        ]
+      }
+    },
+    {
+      "name": "PairTalkSmokePartner",
+      "fbx": "game/Saved/Mocap/PairTalkSmokePartner/PairTalkSmokePartner.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_201_talk_smoke_pair, 6.7 s, 0.1-6.8 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairTalkSmoke: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairTalkSmokePartner/PairTalkSmokePartner.fbx",
+      "pair": {
+        "initiator": "PairTalkSmoke",
+        "partner": "PairTalkSmokePartner",
+        "offset": [
+          -0.061,
+          -1.836
+        ]
+      }
+    },
+    {
+      "name": "Juggle",
+      "fbx": "game/Saved/Mocap/Juggle/Juggle.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_170_juggle, 2.93 s, 2.03-4.97 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Juggle/Juggle.fbx"
+    },
+    {
+      "name": "CarryOnHead",
+      "fbx": "game/Saved/Mocap/CarryOnHead/CarryOnHead.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_173_basket_head, 2.73 s, 1.1-3.83 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/CarryOnHead/CarryOnHead.fbx"
+    },
+    {
+      "name": "WeaveLoom",
+      "fbx": "game/Saved/Mocap/WeaveLoom/WeaveLoom.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_174_weave, 5.3 s, 0.1-5.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WeaveLoom/WeaveLoom.fbx"
+    },
+    {
+      "name": "TownCrier",
+      "fbx": "game/Saved/Mocap/TownCrier/TownCrier.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_175_town_crier, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TownCrier/TownCrier.fbx"
+    },
+    {
+      "name": "GrindGrain",
+      "fbx": "game/Saved/Mocap/GrindGrain/GrindGrain.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_176_grind_grain, 3.8 s, 0.1-3.9 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GrindGrain/GrindGrain.fbx"
+    },
+    {
+      "name": "SharpenBlade",
+      "fbx": "game/Saved/Mocap/SharpenBlade/SharpenBlade.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_177_sharpen_blade, 7.0 s, 2.57-9.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SharpenBlade/SharpenBlade.fbx"
+    },
+    {
+      "name": "PaintWall",
+      "fbx": "game/Saved/Mocap/PaintWall/PaintWall.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_178_paint_wall, 3.13 s, 0.1-3.23 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PaintWall/PaintWall.fbx"
+    },
+    {
+      "name": "ReadNotice",
+      "fbx": "game/Saved/Mocap/ReadNotice/ReadNotice.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_179_notice_board, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ReadNotice/ReadNotice.fbx"
+    },
+    {
+      "name": "SitSteps",
+      "fbx": "game/Saved/Mocap/SitSteps/SitSteps.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_180_sit_steps, 5.9 s, 0.23-6.13 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SitSteps/SitSteps.fbx"
+    },
+    {
+      "name": "ShearWool",
+      "fbx": "game/Saved/Mocap/ShearWool/ShearWool.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_181_shear, 5.3 s, 0.1-5.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ShearWool/ShearWool.fbx"
+    },
+    {
+      "name": "PairPickpocket",
+      "fbx": "game/Saved/Mocap/PairPickpocket/PairPickpocket.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_182_pickpocket_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPickpocketPartner starts [-0.464, -1.237] m away.",
+      "source": "project files Mocap/clean/PairPickpocket/PairPickpocket.fbx",
+      "pair": {
+        "initiator": "PairPickpocket",
+        "partner": "PairPickpocketPartner",
+        "offset": [
+          -0.464,
+          -1.237
+        ]
+      }
+    },
+    {
+      "name": "PairPickpocketPartner",
+      "fbx": "game/Saved/Mocap/PairPickpocketPartner/PairPickpocketPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_182_pickpocket_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairPickpocket: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPickpocketPartner/PairPickpocketPartner.fbx",
+      "pair": {
+        "initiator": "PairPickpocket",
+        "partner": "PairPickpocketPartner",
+        "offset": [
+          -0.464,
+          -1.237
+        ]
+      }
+    },
+    {
+      "name": "PairGiveBread",
+      "fbx": "game/Saved/Mocap/PairGiveBread/PairGiveBread.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_183_give_bread_pair, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairGiveBreadPartner starts [-0.322, -0.909] m away.",
+      "source": "project files Mocap/clean/PairGiveBread/PairGiveBread.fbx",
+      "pair": {
+        "initiator": "PairGiveBread",
+        "partner": "PairGiveBreadPartner",
+        "offset": [
+          -0.322,
+          -0.909
+        ]
+      }
+    },
+    {
+      "name": "PairGiveBreadPartner",
+      "fbx": "game/Saved/Mocap/PairGiveBreadPartner/PairGiveBreadPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_183_give_bread_pair, 6.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairGiveBread: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairGiveBreadPartner/PairGiveBreadPartner.fbx",
+      "pair": {
+        "initiator": "PairGiveBread",
+        "partner": "PairGiveBreadPartner",
+        "offset": [
+          -0.322,
+          -0.909
+        ]
+      }
+    },
+    {
+      "name": "PairBlessing",
+      "fbx": "game/Saved/Mocap/PairBlessing/PairBlessing.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_184_blessing_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairBlessingPartner starts [-0.387, -0.842] m away.",
+      "source": "project files Mocap/clean/PairBlessing/PairBlessing.fbx",
+      "pair": {
+        "initiator": "PairBlessing",
+        "partner": "PairBlessingPartner",
+        "offset": [
+          -0.387,
+          -0.842
+        ]
+      }
+    },
+    {
+      "name": "PairBlessingPartner",
+      "fbx": "game/Saved/Mocap/PairBlessingPartner/PairBlessingPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_184_blessing_pair, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairBlessing: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairBlessingPartner/PairBlessingPartner.fbx",
+      "pair": {
+        "initiator": "PairBlessing",
+        "partner": "PairBlessingPartner",
+        "offset": [
+          -0.387,
+          -0.842
+        ]
+      }
+    },
+    {
+      "name": "PairGateGuard",
+      "fbx": "game/Saved/Mocap/PairGateGuard/PairGateGuard.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_185_gate_guard_pair, 5.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairGateGuardPartner starts [0.259, -1.823] m away.",
+      "source": "project files Mocap/clean/PairGateGuard/PairGateGuard.fbx",
+      "pair": {
+        "initiator": "PairGateGuard",
+        "partner": "PairGateGuardPartner",
+        "offset": [
+          0.259,
+          -1.823
+        ]
+      }
+    },
+    {
+      "name": "PairGateGuardPartner",
+      "fbx": "game/Saved/Mocap/PairGateGuardPartner/PairGateGuardPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (grok_185_gate_guard_pair, 5.2 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairGateGuard: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairGateGuardPartner/PairGateGuardPartner.fbx",
+      "pair": {
+        "initiator": "PairGateGuard",
+        "partner": "PairGateGuardPartner",
+        "offset": [
+          0.259,
+          -1.823
+        ]
+      }
+    },
+    {
+      "name": "HangWashing",
+      "fbx": "game/Saved/Mocap/HangWashing/HangWashing.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_170_hang_washing, 9.1 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/HangWashing/HangWashing.fbx"
+    },
+    {
+      "name": "DrawWell",
+      "fbx": "game/Saved/Mocap/DrawWell/DrawWell.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_171_draw_well, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DrawWell/DrawWell.fbx"
+    },
+    {
+      "name": "YokeWalk",
+      "fbx": "game/Saved/Mocap/YokeWalk/YokeWalk.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_172_yoke_walk, 1.97 s, 0.67-2.63 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/YokeWalk/YokeWalk.fbx"
+    },
+    {
+      "name": "GuardSpear",
+      "fbx": "game/Saved/Mocap/GuardSpear/GuardSpear.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_173_guard_spear, 8.47 s, 0.1-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GuardSpear/GuardSpear.fbx"
+    },
+    {
+      "name": "PottersWheel",
+      "fbx": "game/Saved/Mocap/PottersWheel/PottersWheel.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_174_potters_wheel, 4.37 s, 2.4-6.77 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PottersWheel/PottersWheel.fbx"
+    },
+    {
+      "name": "NightWatch",
+      "fbx": "game/Saved/Mocap/NightWatch/NightWatch.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_175_night_watch, 2.5 s, 0.9-3.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/NightWatch/NightWatch.fbx"
+    },
+    {
+      "name": "GraveFlowers",
+      "fbx": "game/Saved/Mocap/GraveFlowers/GraveFlowers.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_176_grave_flowers, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GraveFlowers/GraveFlowers.fbx"
+    },
+    {
+      "name": "WaiterTray",
+      "fbx": "game/Saved/Mocap/WaiterTray/WaiterTray.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_177_waiter_tray, 2.17 s, 0.13-2.3 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WaiterTray/WaiterTray.fbx"
+    },
+    {
+      "name": "LeanRailing",
+      "fbx": "game/Saved/Mocap/LeanRailing/LeanRailing.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_G_railing, 4.5 s, 0.1-4.6 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/LeanRailing/LeanRailing.fbx"
+    },
+    {
+      "name": "WarmHands",
+      "fbx": "game/Saved/Mocap/WarmHands/WarmHands.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_H_warming_hands, 9.47 s, 0.1-9.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WarmHands/WarmHands.fbx"
+    },
+    {
+      "name": "MarketSeller",
+      "fbx": "game/Saved/Mocap/MarketSeller/MarketSeller.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_I_market_seller, 5.53 s, 3.03-8.57 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/MarketSeller/MarketSeller.fbx"
+    },
+    {
+      "name": "DozeBench",
+      "fbx": "game/Saved/Mocap/DozeBench/DozeBench.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_J_dozing, 4.6 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DozeBench/DozeBench.fbx"
+    },
+    {
+      "name": "KneadDough",
+      "fbx": "game/Saved/Mocap/KneadDough/KneadDough.fbx",
+      "loop": true,
+      "comment": "Video mocap (msolo_K_kneading, 5.2 s, 1.33-6.53 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/KneadDough/KneadDough.fbx"
+    },
+    {
+      "name": "Lamplighter",
+      "fbx": "game/Saved/Mocap/Lamplighter/Lamplighter.fbx",
+      "loop": false,
+      "comment": "Video mocap (msolo_L_lamplighter, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Lamplighter/Lamplighter.fbx"
+    },
+    {
+      "name": "PairHaggle",
+      "fbx": "game/Saved/Mocap/PairHaggle/PairHaggle.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairHagglePartner starts [0.383, -1.584] m away.",
+      "source": "project files Mocap/clean/PairHaggle/PairHaggle.fbx",
+      "pair": {
+        "initiator": "PairHaggle",
+        "partner": "PairHagglePartner",
+        "offset": [
+          0.383,
+          -1.584
+        ]
+      }
+    },
+    {
+      "name": "PairHagglePartner",
+      "fbx": "game/Saved/Mocap/PairHagglePartner/PairHagglePartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.7 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairHaggle: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairHagglePartner/PairHagglePartner.fbx",
+      "pair": {
+        "initiator": "PairHaggle",
+        "partner": "PairHagglePartner",
+        "offset": [
+          0.383,
+          -1.584
+        ]
+      }
+    },
+    {
+      "name": "PairSealDeal",
+      "fbx": "game/Saved/Mocap/PairSealDeal/PairSealDeal.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.53 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairSealDealPartner starts [0.284, -1.593] m away.",
+      "source": "project files Mocap/clean/PairSealDeal/PairSealDeal.fbx",
+      "pair": {
+        "initiator": "PairSealDeal",
+        "partner": "PairSealDealPartner",
+        "offset": [
+          0.284,
+          -1.593
+        ]
+      }
+    },
+    {
+      "name": "PairSealDealPartner",
+      "fbx": "game/Saved/Mocap/PairSealDealPartner/PairSealDealPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_A_haggling, 2.53 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairSealDeal: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairSealDealPartner/PairSealDealPartner.fbx",
+      "pair": {
+        "initiator": "PairSealDeal",
+        "partner": "PairSealDealPartner",
+        "offset": [
+          0.284,
+          -1.593
+        ]
+      }
+    },
+    {
+      "name": "PairBarkeeper",
+      "fbx": "game/Saved/Mocap/PairBarkeeper/PairBarkeeper.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_B_barkeeper, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairBarkeeperPartner starts [0.11, -1.485] m away.",
+      "source": "project files Mocap/clean/PairBarkeeper/PairBarkeeper.fbx",
+      "pair": {
+        "initiator": "PairBarkeeper",
+        "partner": "PairBarkeeperPartner",
+        "offset": [
+          0.11,
+          -1.485
+        ]
+      }
+    },
+    {
+      "name": "PairBarkeeperPartner",
+      "fbx": "game/Saved/Mocap/PairBarkeeperPartner/PairBarkeeperPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_B_barkeeper, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairBarkeeper: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairBarkeeperPartner/PairBarkeeperPartner.fbx",
+      "pair": {
+        "initiator": "PairBarkeeper",
+        "partner": "PairBarkeeperPartner",
+        "offset": [
+          0.11,
+          -1.485
+        ]
+      }
+    },
+    {
+      "name": "PairLoadCart",
+      "fbx": "game/Saved/Mocap/PairLoadCart/PairLoadCart.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_C_loading_a_cart, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairLoadCartPartner starts [0.361, 1.193] m away.",
+      "source": "project files Mocap/clean/PairLoadCart/PairLoadCart.fbx",
+      "pair": {
+        "initiator": "PairLoadCart",
+        "partner": "PairLoadCartPartner",
+        "offset": [
+          0.361,
+          1.193
+        ]
+      }
+    },
+    {
+      "name": "PairLoadCartPartner",
+      "fbx": "game/Saved/Mocap/PairLoadCartPartner/PairLoadCartPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_C_loading_a_cart, 9.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairLoadCart: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairLoadCartPartner/PairLoadCartPartner.fbx",
+      "pair": {
+        "initiator": "PairLoadCart",
+        "partner": "PairLoadCartPartner",
+        "offset": [
+          0.361,
+          1.193
+        ]
+      }
+    },
+    {
+      "name": "ScrubWashing",
+      "fbx": "game/Saved/Mocap/ScrubWashing/ScrubWashing.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_171_scrub_washing, 5.1 s, 2.57-7.67 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/ScrubWashing/ScrubWashing.fbx"
+    },
+    {
+      "name": "PlayFlute",
+      "fbx": "game/Saved/Mocap/PlayFlute/PlayFlute.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_172_flute, 5.3 s, 0.1-5.4 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlayFlute/PlayFlute.fbx"
+    },
+    {
+      "name": "WeighGoods",
+      "fbx": "game/Saved/Mocap/WeighGoods/WeighGoods.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_178_weigh_goods, 7.37 s, 0.1-7.47 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/WeighGoods/WeighGoods.fbx"
+    },
+    {
+      "name": "PairServePot",
+      "fbx": "game/Saved/Mocap/PairServePot/PairServePot.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_D_serving_food, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairServePotPartner starts [0.13, -1.475] m away.",
+      "source": "project files Mocap/clean/PairServePot/PairServePot.fbx",
+      "pair": {
+        "initiator": "PairServePot",
+        "partner": "PairServePotPartner",
+        "offset": [
+          0.13,
+          -1.475
+        ]
+      }
+    },
+    {
+      "name": "PairServePotPartner",
+      "fbx": "game/Saved/Mocap/PairServePotPartner/PairServePotPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_D_serving_food, 8.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairServePot: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairServePotPartner/PairServePotPartner.fbx",
+      "pair": {
+        "initiator": "PairServePot",
+        "partner": "PairServePotPartner",
+        "offset": [
+          0.13,
+          -1.475
+        ]
+      }
+    },
+    {
+      "name": "PairBegCoin",
+      "fbx": "game/Saved/Mocap/PairBegCoin/PairBegCoin.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_E_begging, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairBegCoinPartner starts [2.247, -1.097] m away.",
+      "source": "project files Mocap/clean/PairBegCoin/PairBegCoin.fbx",
+      "pair": {
+        "initiator": "PairBegCoin",
+        "partner": "PairBegCoinPartner",
+        "offset": [
+          2.247,
+          -1.097
+        ]
+      }
+    },
+    {
+      "name": "PairBegCoinPartner",
+      "fbx": "game/Saved/Mocap/PairBegCoinPartner/PairBegCoinPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_E_begging, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairBegCoin: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairBegCoinPartner/PairBegCoinPartner.fbx",
+      "pair": {
+        "initiator": "PairBegCoin",
+        "partner": "PairBegCoinPartner",
+        "offset": [
+          2.247,
+          -1.097
+        ]
+      }
+    },
+    {
+      "name": "PairPorters",
+      "fbx": "game/Saved/Mocap/PairPorters/PairPorters.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_F_two_porters, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairPortersPartner starts [0.229, -2.108] m away.",
+      "source": "project files Mocap/clean/PairPorters/PairPorters.fbx",
+      "pair": {
+        "initiator": "PairPorters",
+        "partner": "PairPortersPartner",
+        "offset": [
+          0.229,
+          -2.108
+        ]
+      }
+    },
+    {
+      "name": "PairPortersPartner",
+      "fbx": "game/Saved/Mocap/PairPortersPartner/PairPortersPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (muse_t_F_two_porters, 7.8 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairPorters: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairPortersPartner/PairPortersPartner.fbx",
+      "pair": {
+        "initiator": "PairPorters",
+        "partner": "PairPortersPartner",
+        "offset": [
+          0.229,
+          -2.108
+        ]
+      }
     }
   ],
   "sets": [
