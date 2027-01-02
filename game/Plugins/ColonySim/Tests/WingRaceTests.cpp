@@ -766,14 +766,12 @@ TEST_CASE("wing races: one impid in four is born with leather wings, flies with 
     CHECK(winged > 420);
     CHECK(winged < 580);
 
-    SimSettings settings;
-    settings.seed = 42;
-    settings.mapSize = 64;
-    Sim sim(settings, defs);
+    const std::unique_ptr<Sim> made = std::make_unique<Sim>(SimSettings{7, 160, 0, 0, true}, defs);
+    Sim& sim = *made;
     int seen = 0;
     Entity one = kNoEntity;
     for (int i = 0; i < 24; ++i) {
-        const Entity e = wingRacePerson(sim, "Emberkin", (i & 1) != 0, 20.0f + static_cast<float>(i % 6) * 2.0f, 20.0f + static_cast<float>(i / 6) * 2.0f);
+        const Entity e = wingRacePerson(sim, "Emberkin", (i & 1) != 0, 40.5f + static_cast<float>(i % 6) * 2.0f, 80.5f + static_cast<float>(i / 6) * 2.0f);
         WING_RACE_REQUIRE(e != kNoEntity);
         const ExtraGenes* extra = sim.things().registry().try_get<ExtraGenes>(e);
         const bool wings = extra != nullptr && ownWings(*defs, *extra);

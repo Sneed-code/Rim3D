@@ -38,7 +38,7 @@ bool looksSameColor(const LooksColor& a, const LooksColor& b) {
 
 bool looksSame(const PawnLooks& a, const PawnLooks& b) {
     return a.lineage == b.lineage && a.female == b.female && a.body == b.body && a.weight == b.weight &&
-           a.height == b.height && a.melanin == b.melanin && looksSameColor(a.naturalHair, b.naturalHair) &&
+           std::fabs(a.height - b.height) < 1.0e-6f && a.melanin == b.melanin && looksSameColor(a.naturalHair, b.naturalHair) &&
            looksSameColor(a.skin, b.skin) && looksSameColor(a.hair, b.hair);
 }
 

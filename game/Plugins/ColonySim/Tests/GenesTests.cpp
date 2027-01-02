@@ -4,6 +4,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Looks.h"
@@ -341,7 +342,12 @@ TEST_CASE("genes: a scenario with lineage weights rolls the colonists' lineages,
             ++seen[looks->lineage];
             const PawnGenes* genes = sim.genesOf(pawn);
             GENES_REQUIRE(genes != nullptr);
-            CHECK(genes->genes == genesOfLineage(looks->lineage).genes);
+            std::vector<std::string> own = genesOfLineage(looks->lineage).genes;
+            if (const ExtraGenes* extra = sim.things().registry().try_get<ExtraGenes>(pawn)) {  // an impid born with wings
+                CHECK(looks->lineage == "Emberkin");
+                own.insert(own.end(), extra->genes.begin(), extra->genes.end());
+            }
+            CHECK(genes->genes == own);
         }
         if (seed == 3) {
             Sim again(settings, defs);
