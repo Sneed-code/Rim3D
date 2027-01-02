@@ -1,0 +1,3 @@
+commit e8878c2d915486ae0aa5b6c2aca228ccde7f763f
+0 missing
+PC, 2027-01-02 about 10:26am QLD: python tools/pack_files.py in C:\Dev\Rim3D-base733 said "0 missing for HEAD", exit 0. update.py found no art step due, before the compile and after it.
