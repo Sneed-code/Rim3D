@@ -3274,7 +3274,7 @@ void UFightSubsystem::SpawnExecutionFx(colony::Entity Killer, colony::Entity Vic
 	const FVector Back = (-Direction.GetSafeNormal() + FVector::UpVector * 0.5f).GetSafeNormal();
 	SpawnBurst(EFightParticle::Spark, At, Back, 14, 240.0f, 1.1f, 1.8f, 0.55f, 700.0f);
 	SpawnBurst(EFightParticle::Spark, At, FVector::UpVector, 8, 70.0f, 1.3f, 1.2f, 0.9f, 60.0f);
-	FlashLight(At, FLinearColor(1.0f, 0.42f, 0.12f), FightLightIntensity * 0.8f, 350.0f);
+	FlashLight(At, FLinearColor(1.0f, 0.42f, 0.12f), FightLightIntensity * 0.8f);
 }
 
 void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Ground, const FVector& Direction)
