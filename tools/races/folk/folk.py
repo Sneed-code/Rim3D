@@ -93,7 +93,46 @@ class Folk:
         "{'body','hands','feet'}: shapes below the neck; nothing of the anatomy's own sliders is touched"
         R = RACES[race]; out = {}; p0 = o.base[sex]; below = 1 - head_only.share(p0, o.eye(p0))[:, None]
         for part in ("body", "hands", "feet"): out[part] = o.sliders({**R.get(part, {}), **R.get(part + "_" + sex, {})})
-        out["body"] = out["body"] * np.where(head_only.body(p0, o.eye(p0))[:, None], 1.0, 1.0); out["below"] = below; return out
+        out["body"] = out["body"] * np.where(head_only.body(p0, o.eye(p0))[:, None], 1.0, 1.0)
+        if "stock" in R: out["body"] = out["body"] + o.stocky(p0 + out["body"], R["stock"][sex]) * np.where(head_only.body(p0, o.eye(p0)), 1.0, 1 - head_only.share(p0, o.eye(p0)))[:, None]
+        out["below"] = below; return out
+
+    def parts(o):
+        "whose each point is (trunk, neck, head, upper arm, forearm, hand, thigh, shin, foot), from MakeHuman's own skin weights, softened over the skin"
+        if hasattr(o, "_p"): return o._p
+        kinds = dict(neck=("neck",), arm=("upperarm",), fore=("lowerarm",), hand=("wrist", "finger", "metacarpal"), thigh=("upperleg",), shin=("lowerleg",), foot=("foot", "toe"), trunk=("root", "spine", "pelvis", "breast", "clavicle", "shoulder", "special")); K = list(kinds) + ["head"]; w = np.zeros((o.n, len(K)))
+        for k, v in o.h.weights.items():
+            if v: a = np.array(v, float); w[a[:, 0].astype(int), next((i for i, n in enumerate(kinds) if k.startswith(kinds[n])), len(K) - 1)] += a[:, 1]
+        from scipy.spatial import cKDTree
+        import scipy.sparse as sp
+        bare = np.nonzero(w.sum(1) < .01)[0]; full = np.setdiff1d(np.arange(S), bare); p = o.base["m"]; w[bare] = w[full[cKDTree(p[full]).query(p[bare])[1]]]; w /= w.sum(1, keepdims=True)
+        t = o.h.faces; e = np.array([(a[i], a[(i + 1) % len(a)]) for a in t if max(a) < S for i in range(len(a)) if a[i] != a[(i + 1) % len(a)]]); A = sp.coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(S, S)).tocsr(); A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+        for _ in range(12): w[:S] = .5 * w[:S] + .5 * (A @ w[:S])
+        o._p = dict(zip(K, w.T)); return o._p
+
+    def stocky(o, p, r):
+        """The same body broader and deeper, every part in proportion: the trunk about its middle, each limb about its own bone, blended by whose skin it is, so nothing
+        is pulled out on its own and nothing is flattened. r: wide, deep = the trunk at hip, waist, chest, shoulder; arm, fore, hand, thigh, shin, foot, neck = how thick. Returns moves."""
+        from scipy.interpolate import PchipInterpolator as Curve
+        J = {k: p[v].mean(0) for k, v in o.h.joint_verts.items()}; hip, sh = J["thigh_l"][2], J["upperarm_l"][2]; zs = [hip - .12, hip, hip + .42 * (sh - hip), hip + .76 * (sh - hip), sh, sh + .12]; ends = lambda v: [v[0], *v, v[-1]]; W, D = Curve(zs, ends(r["wide"])), Curve(zs, ends(r["deep"])); lim = lambda z: np.clip(z, zs[0], zs[-1]); yc = J["spine_02"][1] - .01
+        trunk = lambda q: np.stack([q[:, 0] * (W(lim(q[:, 2])) - 1), (q[:, 1] - yc) * (D(lim(q[:, 2])) - 1), 0 * q[:, 2]], 1); P = o.parts(); out = P["trunk"][:, None] * trunk(p)
+        nk = (J["neck_01"] + J["head"]) / 2; out += P["neck"][:, None] * (p - nk) * [r["neck"] - 1, r["neck"] - 1, 0]
+        for s, c in ((1, "l"), (-1, "r")):
+            half = np.clip(.5 + p[:, 0] * s / .09, 0, 1); half = half * half * (3 - 2 * half)        # no seam down the middle
+            for root, chain in (("upperarm_", (("arm", "upperarm_", "lowerarm_"), ("fore", "lowerarm_", "hand_"), ("hand", "hand_", "middle_01_"))), ("thigh_", (("thigh", "thigh_", "calf_"), ("shin", "calf_", "foot_"), ("foot", "foot_", "ball_")))):
+                shift = trunk(J[root + c][None])[0]
+                for part, a, b in chain:
+                    a, b = J[a + c], J[b + c]; ax = (b - a) / np.linalg.norm(b - a); off = p - a; off = off - np.outer(off @ ax, ax); k = r[part] - 1
+                    if part == "hand": m = (p - a) * k
+                    elif part == "foot": m = (p - a) * [k, k * .6, 0]
+                    else:
+                        m = off * k
+                        if part == "thigh": inner = np.clip(-off[:, 0] * s / .05, 0, 1); m = m * (1 - .55 * inner * inner * (3 - 2 * inner))[:, None]        # the inner sides keep clear of each other
+                    out += (P[part] * half)[:, None] * (shift + m)
+        for k, v in o.h.joint_verts.items():        # the joints' own marks go with their joint
+            v = [i for i in v if i >= S]
+            if v: out[v] = out[v].mean(0)
+        return out
 
     def person(o, race, sex, i, build=True):
         "everything worn, MakeHuman's stance; the builds (fat, muscle, frame) as the game's body sliders would"

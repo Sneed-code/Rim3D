@@ -4,10 +4,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 STYLES = {     # long: metres at the chin; side: share of it on the cheeks; lip: the moustache's; wave: metres; lean: how much it draws together towards its end; braids: list of (x of the chin, length, radius)
-    "Full": dict(count=26000, long=.20, side=.42, lip=.060, wave=.0045, lean=.45, volume=.018, curl=8),
-    "Forked": dict(count=24000, long=.10, side=.45, lip=.055, wave=.0025, lean=.2, volume=.014, curl=5, braids=[(-.021, .21, .0105), (.021, .21, .0105)], rings=(.02, .55, .97)),
-    "Round": dict(count=26000, long=.085, side=.55, lip=.032, wave=.0052, lean=.10, volume=.022, curl=11),
-    "Plaited": dict(count=25000, long=.095, side=.50, lip=.110, wave=.003, lean=.3, volume=.016, curl=6, braids=[(0., .17, .0135)], rings=(.03, .96), lipbraid=True),
+    "Full": dict(count=34000, long=.30, side=.38, lip=.060, wave=.0045, lean=.45, volume=.030, curl=8),
+    "Forked": dict(count=30000, long=.15, side=.45, lip=.055, wave=.0025, lean=.2, volume=.022, curl=5, braids=[(-.021, .21, .0105), (.021, .21, .0105)], rings=(.02, .55, .97)),
+    "Round": dict(count=32000, long=.15, side=.55, lip=.032, wave=.0052, lean=.10, volume=.034, curl=11),
+    "Plaited": dict(count=30000, long=.14, side=.50, lip=.110, wave=.003, lean=.3, volume=.026, curl=6, braids=[(0., .17, .0135)], rings=(.03, .96), lipbraid=True),
 }
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
@@ -18,6 +18,14 @@ class Out:
     def push(o, q, low):
         s = q.shape[:-1]; a = q.reshape(-1, 3); d, k = o.t.query(a, k=4); w = 1 / np.maximum(d, 1e-5); w /= w.sum(1, keepdims=True); n = unit((o.n[k] * w[..., None]).sum(1)); c = (o.p[k] * w[..., None]).sum(1)
         g = ((a - c) * n).sum(1); low = np.broadcast_to(low, s).ravel(); near = d[:, 0] < .05; return (a + (np.maximum(low - g, 0) * near)[:, None] * n).reshape(q.shape)
+    def free(o, H, rounds=5):
+        "last of all: no point past the root stays under skin or cloth; the strand bends aside softly"
+        H = H.copy()
+        for _ in range(rounds):
+            m = o.push(H, .0006) - H; m[:, 0] = 0; w = m.copy()
+            for _ in range(2): w[:, 1:-1] = np.where(np.linalg.norm(w[:, 1:-1], axis=-1, keepdims=True) > 1e-6, w[:, 1:-1], .5 * (w[:, :-2] + w[:, 2:]))
+            H += w
+        return H
     def front(o, x, z):
         "how far forward the surface comes at a height"
         m = (abs(o.p[:, 0] - x) < .035) & (abs(o.p[:, 2] - z) < .02); return o.p[m, 1].min() if m.any() else np.nan

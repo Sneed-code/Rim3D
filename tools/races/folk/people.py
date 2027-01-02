@@ -41,22 +41,25 @@ RACES = {
     # Short, broad and heavy-boned, never childlike: a big low skull, a heavy brow with a frown in it, a strong broad nose, cheekbones like knuckles, a square
     # jaw under a wide mouth, lined skin, thick neck, barrel chest, forearms and hands of people who lift.
     "dwarf": {
-        "real": 0.80, "age": {"f": 0.40, "m": 0.36}, "size": {"f": 1.05, "m": 1.10}, "form": 1.0,
-        "head": {"head-round": 0.45, "head-scale-horiz-incr": 0.7, "head-scale-vert-decr": 0.25, "forehead-scale-vert-decr": 0.35, "nose-volume-incr": 0.6, "nose-width1-incr": 0.35, "nose-width2-incr": 0.7, "nose-width3-incr": 0.75, "nose-point-width-incr": 0.9, "nose-flaring-incr": 0.6,
+        "real": 0.65, "age": {"f": 0.40, "m": 0.40}, "size": {"f": 1.20, "m": 1.32}, "form": 1.0,
+        "head": {"head-round": 0.45, "head-scale-horiz-incr": 0.7, "head-scale-vert-decr": 0.25, "forehead-scale-vert-decr": 0.35, "nose-volume-incr": 0.9, "nose-width1-incr": 0.5, "nose-width2-incr": 0.9, "nose-width3-incr": 0.9, "nose-point-width-incr": 1.1, "nose-flaring-incr": 0.8,
                  "chin-width-incr": 0.7, "chin-bones-incr": 0.5, "chin-height-decr": 0.2, "mouth-scale-horiz-incr": 0.45, "mouth-laugh-lines-in": 0.25, **both("cheek-bones-incr", 0.5), **both("ear-scale-incr", 0.35), **both("eye-scale-decr", 0.10)},
-        "head_f": {"nose-width1-incr": 0.0, "nose-width2-incr": 0.35, "nose-width3-incr": 0.45, "nose-point-width-incr": 0.65, "nose-volume-incr": 0.35, "nose-scale-vert-decr": 0.25, "head-round": 0.25, "chin-width-incr": 0.35, "chin-bones-incr": 0.15, "chin-height-decr": 0.3, "mouth-lowerlip-volume-incr": 0.2, "mouth-upperlip-volume-incr": 0.15, "mouth-laugh-lines-in": 0.1, **both("cheek-volume-incr", 0.15)},
-        "head_m": {"chin-prominent-incr": 0.5, "nose-scale-depth-incr": 0.12, "nose-scale-horiz-incr": 0.5},
-        "bones": [push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.45, -0.45, 0.0)),       # cheekbones
-                  push((6.1, 7.4, -7.2), (2.3, 3.2, 2.6), (0.40, 0, -0.05))],        # the jaw's corner
-        "bones_m": [push((2.9, 0.4, 2.3), (2.4, 2.0, 1.35), (0.10, -0.80, -0.25)),    # the ridge over the eyes
-                    push((0, 0.0, 2.1), (1.9, 2.0, 1.5), (0, -0.38, -0.05)), push((0, -2.3, -3.6), (1.5, 1.6, 1.2), (0, -0.05, -0.25))],
-        "bones_f": [push((2.9, 0.4, 2.3), (2.3, 2.0, 1.0), (0.05, -0.30, -0.08)), push((5.0, 2.6, -4.6), (2.0, 2.4, 1.8), (0.20, -0.22, 0))],
+        "head_f": {"nose-width1-incr": 0.15, "nose-width2-incr": 0.55, "nose-width3-incr": 0.65, "nose-point-width-incr": 0.9, "nose-volume-incr": 0.6, "nose-scale-vert-decr": 0.15, "head-round": 0.25, "chin-width-incr": 0.35, "chin-bones-incr": 0.15, "chin-height-decr": 0.3, "mouth-lowerlip-volume-incr": 0.2, "mouth-upperlip-volume-incr": 0.15, "mouth-laugh-lines-in": 0.1, **both("cheek-volume-incr", 0.15)},
+        "head_m": {"chin-prominent-incr": 0.6, "nose-scale-depth-incr": 0.10, "nose-scale-horiz-incr": 0.8, "nose-curve-convex": 0.3, "head-scale-vert-decr": 0.10, **both("ear-scale-incr", 0.6)},
+        "bones": [push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.60, -0.65, 0.05)),       # cheekbones
+                  push((6.1, 7.4, -7.2), (2.3, 3.2, 2.6), (0.65, 0, -0.10))],        # the jaw's corner
+        "bones_m": [push((2.9, 0.4, 2.3), (2.4, 2.0, 1.35), (0.15, -1.10, -0.35)),    # the ridge over the eyes
+                    push((0, 0.0, 2.1), (1.9, 2.0, 1.5), (0, -0.38, -0.05)), push((0, -2.6, -3.7), (1.7, 1.8, 1.4), (0, -0.15, -0.10))],
+        "bones_f": [push((2.9, 0.4, 2.3), (2.3, 2.0, 1.0), (0.05, -0.50, -0.14)), push((0, -2.4, -3.6), (1.5, 1.6, 1.3), (0, -0.20, 0)), push((5.0, 2.6, -4.6), (2.0, 2.4, 1.8), (0.20, -0.22, 0))],
         "lids": {"hood": 0.9},
-        "body": {"neck-scale-horiz-incr": 0.6, "neck-scale-depth-incr": 0.45, "torso-scale-depth-incr": 0.75, "torso-scale-horiz-incr": 0.85, "hip-scale-horiz-incr": 0.5, "hip-scale-depth-incr": 0.4, **both("upperarm-scale-horiz-incr", 0.25), **both("upperarm-scale-depth-incr", 0.25), **both("upperleg-scale-horiz-incr", 0.6), **both("upperleg-scale-depth-incr", 0.5), **both("lowerarm-muscle-incr", 0.6), **both("lowerarm-scale-horiz-incr", 0.55), **both("lowerarm-scale-depth-incr", 0.4), **both("lowerleg-scale-horiz-incr", 0.4), **both("lowerleg-scale-depth-incr", 0.3)},
-        "body_f": {"neck-scale-horiz-incr": 0.35, "neck-scale-depth-incr": 0.25, "torso-scale-depth-incr": 0.6, "torso-scale-horiz-incr": 0.8, "hip-scale-horiz-incr": 0.6, **both("lowerarm-muscle-incr", 0.35)},
+        # broader and deeper everywhere by one rule (folk.stocky): the trunk at hip, waist, chest, shoulder; then each limb's thickness
+        "stock": {"m": dict(wide=(1.34, 1.52, 1.34, 1.24), deep=(1.28, 1.52, 1.38, 1.26), neck=1.40, arm=1.36, fore=1.38, hand=1.16, thigh=1.55, shin=1.44, foot=1.20),
+                  "f": dict(wide=(1.30, 1.34, 1.25, 1.22), deep=(1.22, 1.28, 1.20, 1.16), neck=1.20, arm=1.24, fore=1.24, hand=1.10, thigh=1.42, shin=1.34, foot=1.14)},
+        "body": {"neck-scale-horiz-incr": 0.6, "neck-scale-depth-incr": 0.45, "torso-scale-depth-incr": 0.75, "torso-scale-horiz-incr": 0.85, **both("upperarm-scale-horiz-incr", 0.25), **both("upperarm-scale-depth-incr", 0.25), **both("lowerarm-muscle-incr", 0.6), **both("lowerarm-scale-horiz-incr", 0.55), **both("lowerarm-scale-depth-incr", 0.4), **both("lowerleg-scale-horiz-incr", 0.4), **both("lowerleg-scale-depth-incr", 0.3)},
+        "body_f": {"neck-scale-horiz-incr": 0.35, "neck-scale-depth-incr": 0.25, "torso-scale-depth-incr": 0.6, "torso-scale-horiz-incr": 0.8, **both("lowerarm-muscle-incr", 0.35)},
         "hands": {**both("hand-scale-incr", 0.55), **both("hand-fingers-diameter-incr", 0.8), "measure-wrist-circ-incr": 0.5},
         "feet": {**both("foot-scale-incr", 0.3), **both("foot-scale-horiz-incr", 0.6)},
-        "builds": {"f": {"BigBoned": 1.0, "Muscular": 0.6, "Heavy": 0.7, "Fat_Hips": 0.35, "Fat_Upper": 0.35}, "m": {"BigBoned": 1.0, "Muscular": 0.8, "Heavy": 0.45, "Massive": 0.35}}, "height": {"f": 0.83, "m": 0.82}, "legLength": -0.17,
+        "builds": {"f": {"BigBoned": 1.0, "Muscular": 0.6, "Heavy": 0.7, "Fat_Hips": 0.35, "Fat_Upper": 0.35}, "m": {"BigBoned": 1.0, "Muscular": 0.8, "Heavy": 0.45, "Massive": 0.35}}, "height": {"f": 0.86, "m": 0.855}, "legLength": -0.27, "armLength": -0.12,
         "f": [
             dict(name="Hildra", seed=62, head={"head-round": 0.15, "nose-point-up": 0.2, **both("cheek-volume-incr", 0.15)}, bones=[]),
             dict(name="Brynja", seed=610, head={"head-rectangular": 0.3, "nose-hump-incr": 0.5, "nose-scale-vert-incr": 0.25, "chin-height-incr": 0.15, "mouth-upperlip-height-decr": 0.15, **both("eye-height2-decr", 0.3)}, bones=[push((2.9, 0.4, 2.3), (2.3, 2.0, 1.0), (0.05, -0.14, -0.08))], age=0.38),
@@ -64,10 +67,10 @@ RACES = {
             dict(name="Torvi", seed=330, head={"head-diamond": 0.3, "nose-point-width-incr": 0.35, "nose-point-up": 0.3, "chin-cleft-incr": 0.35, **both("cheek-bones-incr", 0.3)}, bones=[push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.10, -0.15, 0.1))], age=0.28),
         ],
         "m": [
-            dict(name="Dorrik", seed=531, head={"nose-scale-vert-incr": 0.2, "nose-point-width-incr": 0.25}, bones=[], age=0.34),
-            dict(name="Haldrun", seed=684, head={"head-rectangular": 0.2, "nose-hump-incr": 0.75, "nose-scale-vert-incr": 0.45, "nose-point-down": 0.3, **both("cheek-volume-decr", 0.35), **both("eye-height2-decr", 0.3)}, bones=[], age=0.55),
-            dict(name="Obrek", seed=33, head={"nose-width3-incr": 0.5, "nose-flaring-incr": 0.5, "nose-width1-incr": 0.3, "mouth-upperlip-volume-incr": 0.4, "mouth-lowerlip-volume-incr": 0.4, "head-round": 0.2}, bones=[], age=0.30),
-            dict(name="Stenn", seed=57, head={"head-round": 0.25, "head-fat-incr": 0.2, "nose-point-up": 0.25, "nose-point-width-incr": 0.5, "nose-volume-incr": 0.3, **both("cheek-volume-incr", 0.3)}, bones=[], age=0.26),
+            dict(name="Dorrik", seed=531, head={"nose-scale-vert-incr": 0.2, "nose-point-width-incr": 0.25, "nose-hump-incr": 0.4, "chin-cleft-incr": 0.4}, bones=[push((6.1, 7.4, -7.2), (2.3, 3.2, 2.6), (0.15, 0, -0.1))], age=0.38),
+            dict(name="Haldrun", seed=684, head={"head-rectangular": 0.2, "nose-hump-incr": 0.9, "nose-scale-vert-incr": 0.35, "nose-point-down": 0.1, "nose-volume-decr": 0.3, **both("cheek-volume-decr", 0.35), **both("eye-height2-decr", 0.3)}, bones=[], age=0.55),
+            dict(name="Obrek", seed=33, head={"nose-width3-incr": 0.5, "nose-flaring-incr": 0.5, "nose-width1-incr": 0.3, "mouth-upperlip-volume-incr": 0.4, "mouth-lowerlip-volume-incr": 0.4, "head-round": 0.5, "nose-scale-vert-decr": 0.15}, bones=[push((5.9, 3.0, -2.2), (1.9, 2.4, 1.3), (0.10, -0.20, 0.15))], age=0.34),
+            dict(name="Stenn", seed=57, head={"head-round": 0.25, "head-fat-incr": 0.2, "nose-point-up": 0.25, "nose-point-width-incr": 0.5, "nose-volume-incr": 0.3, **both("cheek-volume-incr", 0.6)}, bones=[push((2.9, 0.4, 2.3), (2.4, 2.0, 1.35), (0, 0.35, 0.1))], age=0.30),
         ],
     },
 }

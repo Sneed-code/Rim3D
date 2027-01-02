@@ -49,10 +49,18 @@ class Dressed:
         o.F, o.race, o.sex, o.i = F, race, sex, i; R = people.RACES[race]; o.who = R[sex][i]; o.look = people.LOOKS[o.who["name"]]; z = o.z = np.load(os.path.join(work, {"f": "CreatorFemale.npz", "m": "CreatorMale.npz"}[sex])); m = json.loads(bytes(z["meta"]).decode()); o.bones = m["bones"]
         b0 = F.base[sex]; o.lo = b0[:S, 2].min(); up = np.array([0, 0, -o.lo]); o.b0 = b0 + up; o.w = {**R["builds"][sex], **o.who.get("builds", {})}; o.p = F.person(race, sex, i) + up; o.p[:, 2] -= 0
         q = np.array([f for f in F.h.faces if max(f) < S]); o.quads = q; o.tri = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]; o.tri = o.tri[(o.tri[:, 0] != o.tri[:, 1]) & (o.tri[:, 1] != o.tri[:, 2]) & (o.tri[:, 0] != o.tri[:, 2])]
-        o.skinw = z["body/bones"], z["body/weights"]; o.at = cKDTree(z["body/base"]).query(o.b0[:S])[1]; o.pose = z["pose/stand"]; o.arm = np.array([x.startswith(("upperarm", "lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb", "arm_soft")) for x in o.bones]); o.hip = .5 * (b0[F.h.joint_verts["thigh_l"]].mean(0)[2] + b0[F.h.joint_verts["thigh_r"]].mean(0)[2]) - o.lo; o.k = 1 + R["legLength"]; o.leg = np.array([x.startswith(("thigh", "calf", "foot", "ball")) for x in o.bones]); o.hipx = abs(b0[F.h.joint_verts["thigh_l"]].mean(0)[0]); o.close = 4.0 if race == "elf" else 2.5
+        o.skinw = z["body/bones"], z["body/weights"]; o.at = cKDTree(z["body/base"]).query(o.b0[:S])[1]; o.pose = z["pose/stand"]; o.arm = np.array([x.startswith(("upperarm", "lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb", "arm_soft")) for x in o.bones]); o.hip = .5 * (b0[F.h.joint_verts["thigh_l"]].mean(0)[2] + b0[F.h.joint_verts["thigh_r"]].mean(0)[2]) - o.lo; o.k = 1 + R["legLength"]; o.leg = np.array([x.startswith(("thigh", "calf", "foot", "ball")) for x in o.bones]); o.hipx = abs(b0[F.h.joint_verts["thigh_l"]].mean(0)[0]); o.close = 4.0 if race == "elf" else {"m": 1.6, "f": 2.4}[sex]
+    def arms(o, q, b, w):
+        "the race's arm length, as the game's own arm setting does it: drawn in along the straight of the arm, the hand whole"
+        k = 1 + people.RACES[o.race].get("armLength", 0)
+        if k == 1: return q
+        q = q.copy(); aw = (w * o.arm[b]).sum(1) / w.sum(1)
+        for s, c in ((1, "l"), (-1, "r")):
+            at = lambda n: (o.pose[o.bones.index(n)] @ np.r_[o.p[o.F.h.joint_verts[n]].mean(0), 1])[:3]; a, h = at("upperarm_" + c), at("hand_" + c); ax = (h - a) / np.linalg.norm(h - a); t = np.clip((q - a) @ ax, 0, np.linalg.norm(h - a)); q -= ((q[:, 0] * s > 0) * aw * t * (1 - k))[:, None] * ax
+        return q
     def stand(o, p, b, w):
         "the game's own standing pose, and the race's leg length as its skeleton will have it"
-        M = o.pose[b]; h = np.c_[p, np.ones(len(p))]; q = np.einsum("nkij,nj,nk->ni", M, h, w / w.sum(1, keepdims=True))[:, :3]; lg = (w * o.leg[b]).sum(1); side = np.sign(p[:, 0]); an = np.radians(o.close) * lg * side; r = q - [0, 0, o.hip]; q = np.stack([side * o.hipx + (q[:, 0] - side * o.hipx) * np.cos(an) + r[:, 2] * np.sin(an), q[:, 1], o.hip + r[:, 2] * np.cos(an) - (q[:, 0] - side * o.hipx) * np.sin(an)], 1); a = (w * o.arm[b]).sum(1); z = q[:, 2]; foot, top = .10, o.hip * .97; less = (1 - o.k) * (top - foot); leg = np.where(z < foot, z, np.where(z < top, foot + (z - foot) * o.k, z - less)); q[:, 2] = a * (z - less) + (1 - a) * leg; return q
+        M = o.pose[b]; h = np.c_[p, np.ones(len(p))]; q = np.einsum("nkij,nj,nk->ni", M, h, w / w.sum(1, keepdims=True))[:, :3]; q = o.arms(q, b, w); lg = (w * o.leg[b]).sum(1); side = np.sign(p[:, 0]); an = np.radians(o.close) * lg * side; r = q - [0, 0, o.hip]; q = np.stack([side * o.hipx + (q[:, 0] - side * o.hipx) * np.cos(an) + r[:, 2] * np.sin(an), q[:, 1], o.hip + r[:, 2] * np.cos(an) - (q[:, 0] - side * o.hipx) * np.sin(an)], 1); a = (w * o.arm[b]).sum(1); z = q[:, 2]; foot, top = .10, o.hip * .97; less = (1 - o.k) * (top - foot); leg = np.where(z < foot, z, np.where(z < top, foot + (z - foot) * o.k, z - less)); q[:, 2] = a * (z - less) + (1 - a) * leg; return q
     def body(o):
         b, w = o.skinw[0][o.at], o.skinw[1][o.at]; o.sw = b, w; q = o.p.copy(); q[:S] = o.stand(o.p[:S], b, w); head = o.p[:, 2] > o.p[o.F.h.joint_verts["neck_01"]].mean(0)[2]; d = (1 - o.k) * (o.hip * .97 - .10); rest = np.arange(len(q)) >= S; q[rest] = o.p[rest] - [0, 0, d]; o.q = q; o.n = normals(q[:S], o.tri); return q
     def wear(o, name):
@@ -178,12 +186,12 @@ def make(data, work, race, sex, i, eye=True):
     if L["beard"]:
         import beard as BD
         bare = ~cover & (arm < .3); OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); G, rg = BD.grow(L["beard"], q[:S], qt, D.n, lambda i, w: np.clip(sheet(sc, i, w, (.60, .5166, .40, .40)) * 1.6, 0, 1) * (np.einsum("ik,ikj->ij", w, q[qt[i]])[:, 2] > D.q[h.joint_verts["neck_01"]].mean(0)[2] - .01), mouth, OUT, D.who["seed"])
-        for H, r in G: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1
+        for H, r in [(OUT.free(H), r) for H, r in G]: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1
         for j, (P, f) in enumerate(rg): put(f"ring{j}", P, f, np.array([(P[i][0] / .1, P[i][2] / .1) for q_ in f for i in q_]), "Bronze", np.array([.62, .36, .15]), sub=1, metal=1, crease=.0004, folds=200, sheen=0)
     if L.get("plaits"):
         import beard as BD
         bare = ~cover & (arm < .3) & (F.earskin()[:S] < .05); OUT = BD.Out(np.r_[q[:S][bare], allp], np.r_[D.n[bare], alln]); eo = F.earskin()[:S] > .6; G, rg = BD.plaits(L["plaits"], q[:S], D.n, {s: q[:S][eo & (q[:S, 0] * s > 0)] for s in (1, -1)}, OUT, D.who["seed"])
-        for H, r in G: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.5
+        for H, r in [(OUT.free(H), r) for H, r in G]: out.update({f"strand{strands}_p": H.reshape(-1, 3), f"strand{strands}_r": r.ravel(), f"strand{strands}_n": np.full(len(H), H.shape[1])}); strands += 1; stone[strands - 1] = 1.5
         for j, (P, f) in enumerate(rg): put(f"tie{j}", P, f, np.array([(P[i][0] / .1, P[i][2] / .1) for q_ in f for i in q_]), "Bronze" if race == "dwarf" else "Silver", np.array([.62, .36, .15]) if race == "dwarf" else np.array([.75, .73, .69]), sub=1, metal=1, crease=.0004, folds=200, sheen=0)
     if L["style"] != "Afro":
         import beard as BD
