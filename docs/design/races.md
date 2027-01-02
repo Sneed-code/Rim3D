@@ -69,7 +69,7 @@ every pawn has. No race has a mesh, a clip or a garment of its own.
 | Race | What is its own |
 | --- | --- |
 | Orcoid | a head, body and hide of their own, fitted to sneed's pictures: see "A race fitted to pictures" |
-| Impid | small and wiry; narrow face, hooked nose, brow horns, long ears; long clawed fingers; long tail; dark red skin with near-black hands, feet and spine, amber eyes |
+| Impid | tieflings, fitted to sneed's pictures: horns, long ears, arrow-tipped tail, red to blue skin, from human-like to fiendish, one in four with wings: [tieflings.md](tieflings.md) |
 | Drow | tall, slim; high cheekbones, slanted eyes, very long ears; long fingers; dark purple-grey skin, **red irises, platinum hair** (sneed's, always) |
 | Delver | short and very broad; heavy brow, big nose; shovel hands with digging nails; pale skin with grey calluses, colourless eyes |
 | Ashborn | gaunt; sunken cheeks and eyes; dry grey skin that cracks and flakes |
@@ -128,7 +128,7 @@ gore, clothes and armour work on it; no head is AI-made. `mh_races.py` calls suc
 | Who looks how: blend of the faces, skins, hair and its colours, kinds of body, uneven sides, broken tusks | the Orc row of `data/defs/Rules/RaceFaces.json`; `RaceFaces.cpp`, every choice by the person's seed |
 
 - **Nobody is symmetrical.** Seven shapes (`UnevenBrow` .. `UnevenEar`, `tools/makehuman/mh_uneven.py`) move one side against the other,
-  by `"uneven"` in the race's row. Any race can have it with one number; only orcs do now.
+  by `"uneven"` in the race's row. Any race can have it with one number; orcs and impids do now.
 - **Kinds of body** (usual, lean, stocky, fat, giant) are the normal body sliders added to the race's own build.
 - **Clothes** (`mh_build_keys.lift_off_skin`): the race's `"wear"` in `mh_races.py` names the builds that cloth must suit. On the usual one
   the cloth's move is evened out, so a shirt spans the fold under the chest and doesn't shrink-wrap it; on all of them it is lifted off the skin.

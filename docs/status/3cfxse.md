@@ -1,16 +1,23 @@
-# Tieflings (branch claude/project-thread-3cfxse) - PAUSED 2026-12-29
+# Impids as tieflings (branch claude/project-thread-3cfxse)
 
-Paused on sneed's order: human eyes and skin first, then the other races. Cloud only, no PR. Nothing is in the game's files yet, never seen in Unreal.
+Cloud only, no PR: for a pack. NEVER COMPILED OR SEEN IN UNREAL. Base: `claude/project-thread-mks6fz-story` e44311247 with `rm1h66` d202f9601 merged in.
+What it is and how it is made: `docs/design/tieflings.md`.
 
-## Done (tools/races/tiefling/)
-- Sixteen head shapes fitted to sneed's pictures (eight human-like, eight fiendish), ears, horns, first hair, first colours.
-- First man (0) and woman (4) with the lifelike people's skin rules under the race's colour: `skin47.py` is a port of the head rules in
-  `SkinRulesCommandlet.cpp` (not a run of them), `close.py` shows one head in shaped light through the Natural curve.
-- The full body stays complete. Underwear is paint in previews only: export from `whole_<sex>.npy` with `dressed(wear=False)`.
+## In it
+- Sixteen heads (8 a sex), one body a sex, ears, tail, horns, spurs, fangs, broken horns; skin sheets; the slider "Human-like to fiendish".
+- One impid in four has leather wings and real flight (gene `EmberWings`, `"sometimes"` on a lineage; `PawnLooksView::wings`). Tick box in the creator.
+- Impids are now as tall as people (before: 0.85 of a human); hit boxes follow (`Lineages.json` size).
+- Race number stays 1 (`Imp`): impids ARE the tieflings. The 12 kept free for them is not used.
+- New shapes stand at the END of `tools/makehuman/creator.json`; `mh_races.write_config` keeps every old one in its place.
+- Old look: the tick box "New race looks" off.
 
-## Not done
-- The accepted human skin and eyes under the tiefling colours, then on all sixteen. Heads 0 and 4 were redone; the other fourteen still have the old skin.
-- Woman's (4) front hairline is a hard straight edge; a few hairs pass through the man's (0) ear; brows read as solid shapes.
-- "How fiendish" slider, wings on or off, game files (merge branch rlwv6x first), old look behind its tick box, clothes and clipping.
-- No checks run yet: check_surfaces, check_defs, uecheck, test_races.
-- On the first PC build: look at an unclothed body.
+## For the pack and the first PC build
+- Art steps: creator-bodies, garments-fit, race-parts, suit-builds, makehuman-bodies, makehuman-garments, race-art. No PC files.
+- Smokes: newgame, clothes, hud, load, flight.
+- LOOK AT, in words only: an unclothed impid (the separate anatomy parts must follow the body); horns through hats and helmets; wings together with the tail;
+  hair round the horns; the scaled skin's edge at the neck.
+- The body is whole: nothing removed, covered or smoothed. The underwear in our pictures is paint on the pictures only.
+- Eyes and close-up skin of the accepted human version go on unchanged when they are ready (`tieflings.md` "Eyes and skin are on loan").
+
+## Checked in the cloud
+(see the end of this file)
