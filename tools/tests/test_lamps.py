@@ -103,6 +103,21 @@ class Lamps(unittest.TestCase):
         self.assertTrue((a.read(old["attributes"]["POSITION"]) == b.read(new["attributes"]["POSITION"])).all())
         self.assertNotIn(1, [p["material"] for p in b.json["meshes"][0]["primitives"]], "the glowing disc is gone")
 
+    def test_pictures_beside_the_file_come_along(self):
+        """The cruise missile launcher: its ten pictures lie beside the .glb, the fitted one is written to another folder (PC, 2027-01-02)."""
+        src = model(os.path.join(self.dir.name, "Thing.glb"), cylinder((0, 0, 0.01), (0, 0, 1), 0.12, 0.02))
+        g = glb.Glb(src)
+        g.json["images"] = [{"uri": "Mat%20Base.png"}]
+        g.write(src)
+        out = os.path.join(self.dir.name, "out", "Thing.glb")
+        with self.assertRaises(ValueError):
+            fit.fit(src, out)
+        with open(os.path.join(self.dir.name, "Mat Base.png"), "wb") as f:
+            f.write(b"a picture")
+        self.assertEqual(fit.fit(src, out), 1)
+        new = glb.Glb(out)
+        self.assertEqual((new.image(0), new.json["images"][0]["name"], "uri" in new.json["images"][0]), (b"a picture", "Mat Base", False))
+
     def test_twice_changes_nothing(self):
         _, out, _, _ = self.run_on(cylinder((0, 0, 0.01), (0, 0, 1), 0.12, 0.02))
         self.assertEqual(fit.fit(out, out + ".again"), 0)

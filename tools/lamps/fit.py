@@ -284,6 +284,7 @@ def fit(path, out, name=None):
     if not done:
         return 0
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    g.take_in()
     g.write(out)
     return done
 

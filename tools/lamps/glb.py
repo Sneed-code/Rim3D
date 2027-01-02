@@ -1,7 +1,9 @@
 """Reading and writing GLB files with numpy alone, so it runs in plain Python and inside Blender (docs/design/lamps.md)."""
 import io
 import json
+import os
 import struct
+from urllib.parse import unquote
 
 import numpy as np
 
@@ -15,6 +17,7 @@ class Glb:
     def __init__(self, path):
         with open(path, "rb") as f:
             data = f.read()
+        self.folder = os.path.dirname(os.path.abspath(path))
         if data[:4] != b"glTF":
             raise ValueError("not a GLB: " + str(path))
         n = struct.unpack_from("<I", data, 12)[0]
@@ -64,6 +67,27 @@ class Glb:
             return None
         v = self.json["bufferViews"][v]
         return bytes(self.bin[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])
+
+    def take_in(self):
+        """Pictures that lie beside the file come into it: written elsewhere, it would stand without them (the cruise missile launcher,
+        made again on the PC without one of its ten pictures, 2027-01-02)."""
+        for image in self.json.get("images", []):
+            uri = image.get("uri", "")
+            if not uri or uri.startswith("data:"):
+                continue
+            file = os.path.join(self.folder, unquote(uri))
+            if not os.path.isfile(file):
+                raise ValueError("picture missing beside the model: " + uri)
+            with open(file, "rb") as f:
+                data = f.read()
+            while len(self.bin) % 4:
+                self.bin.append(0)
+            views = self.json.setdefault("bufferViews", [])
+            views.append({"buffer": 0, "byteOffset": len(self.bin), "byteLength": len(data)})
+            self.bin += data
+            del image["uri"]
+            image.update(bufferView=len(views) - 1, mimeType="image/jpeg" if uri.lower().endswith((".jpg", ".jpeg")) else "image/png")
+            image.setdefault("name", os.path.splitext(os.path.basename(unquote(uri)))[0])
 
     def write(self, path):
         while len(self.bin) % 4:
