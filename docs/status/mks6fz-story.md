@@ -2,7 +2,7 @@
 
 Branch `claude/project-thread-mks6fz-story`, on top of `mks6fz-next` (36fd6b61e). No PR until the packs before it are in. **Never compiled in Unreal.**
 
-**Holds:** `qivse2` a5e8601ff (main quest chapter seven, remade; with it `3nrc2z` named travel points, `k8bd1r` 9daeaa19f talk scenes, `fkwbfi` de537fcad the temple's ending and
+**Holds:** `qn8bss` 2f2dc5519 (the new words of every story text, on `qivse2` a5e8601ff:  main quest chapter seven, remade; with it `3nrc2z` named travel points, `k8bd1r` 9daeaa19f talk scenes, `fkwbfi` de537fcad the temple's ending and
 checkpoints, `gd0lpy` the player's party), `88lzn5` b92ea12a2 (monsters have their own pot of events), `0a33ef` 220ae6796 (Thalassa's people of all
 races, their stalls), `buo47y` f875f6a9e (people look at each other).
 Each has its own note here.
