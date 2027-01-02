@@ -4,6 +4,7 @@ import pickle,numpy as np,time
 import paws4,parts,hide,rend
 from fit1 import *
 from hide import Hide,paint,COL,lin,noise,unit
+from mouth import teeth
 from parts import part,frames,line,grid,Skin,spine
 def bone_mats(Bd): return {b:(Bd.M[b][0]@Bd.M[b][3]*Bd.M[b][1],Bd.M[b][2]-Bd.M[b][1]*Bd.M[b][0]@Bd.M[b][3]@Bd.B[b]) for b in MAIN}
 def poseW(Bd,p,W):
@@ -31,42 +32,59 @@ def nape(Bd,Pb,G,cc):
         for _ in range(70): x=x+(m*.5)[:,None]*(Bd.Wd@x-x)
         J=Bd.B['upperarm'+sd]; u=unit(Bd.B['lowerarm'+sd]-J); c=J+u*.045+np.array([0,0,.03]); d=np.linalg.norm(x-c,axis=1)*100; n=vnorm(x,Bd.T); x=x+(n*.5+np.array([np.sign(J[0]),0,.25])*.5)*(np.exp(-(d/8.5)**2)*(.034 if Bd.sex=='m' else .022))[:,None]
     return x
-def make(sex,col=None,levels=3,size=1.):
-    t0=time.time(); Bd=Body(sex); K=pickle.load(open(f'w/W_{sex}.pkl','rb')); G,Pb=K['G'],K['P'].copy(); V=Bd.p*100; D=Bd.D; W=D['body_w']; B={b:p*100 for b,p in Bd.B.items()}; cc=G['V'][0]-V[0]      # head space = V + cc
-    if sex=='f': Pb=Pb+.55*Bd.key('BreastsLarge')
-    fy,t1=paws4.feet(V,Bd.A,B,W,Bd.g,sex); hy,t2=paws4.hands(V,W,Bd.g,B,sex); off0=Pb*100-V; hk_=(KT(fy),KT(hy)); Pb=Pb+(fy-V+hy-V)/100; Pb=nape(Bd,Pb,G,cc); P=Pb*100; N=vnorm(P,Bd.T); H=Hide(sex,G,P,N,Bd.T,D); C=COL[col or('red' if sex=='m' else 'blue')]
-    T=curl(Bd,turns(Bd,STAND[sex])); q,Am=Bd.pose(Pb,T,K['S'],long=LONG[sex]); z0=q[:,2].min()
+def shape(sex,bust=0.):
+    "the whole body before it is posed: cm, with feet, hands, head and neck; G is the head's record, K the sizes its bones are drawn at"
+    Bd=Body(sex); K=pickle.load(open(f'w/W_{sex}.pkl','rb')); G,Pb=K['G'],K['P'].copy(); V=Bd.p*100; D=Bd.D; W=D['body_w']; B={b:p*100 for b,p in Bd.B.items()}; cc=G['V'][0]-V[0]      # head space = V + cc
+    if bust: Pb=Pb+bust*Bd.key('BreastsLarge')
+    fy,t1=paws4.feet(V,Bd.A,B,W,Bd.g,sex); hy,t2=paws4.hands(V,W,Bd.g,B,sex); off0=Pb*100-V; hk_=(KT(fy),KT(hy)); Pb=Pb+(fy-V+hy-V)/100; Pb=nape(Bd,Pb,G,cc); P=Pb*100; N=vnorm(P,Bd.T); tips=[(e+off0[hk_[nm[:3]!='toe'].query(e,k=6)[1]].mean(0),d,up,nm,sd,R,Lc) for e,d,up,nm,sd,R,Lc in t1+t2]; return Bd,K,G,Pb,P,N,cc,tips,fy-V,hy-V
+def claws_of(tips):
+    out=[]
+    for e,d,up,nm,sd,R,Lc in tips: p_,f_,al=paws4.claw(e,d,up,R,Lc,1.35 if nm[:3]=='toe' else .85); out.append(part(p_,np.r_[f_[:,[0,1,2]],f_[:,[0,2,3]]],'claw',al,np.tile(np.linspace(0,1,12,endpoint=False),len(al)//12),bone=('ball_' if nm[:3]=='toe' else nm+'_03_')+sd))
+    return out
+def back_spikes(Bd,V,P,N,B,sex):
+    "the row down the back: spikes and the body point each stands on"
+    out=[]; vb=np.where((np.abs(V[:,0])<4)&(N[:,1]>.2)&(Bd.ix('spine','neck','pelvis')>.5))[0]; kz=KT(P[vb][:,[0,2]]); z=B['neck_01'][2]+ (9 if sex=='m' else 7); zt=B['tail_01'][2]+4
+    while z>zt: d,j=kz.query([0,z],k=4); b=P[vb[j]].mean(0)*[0,1,1]; n=unit(N[vb[j]].mean(0)*[0,1,1]); u=(z-zt)/(B['neck_01'][2]+9-zt); h=(1.5+2.6*u**1.5)*(1. if sex=='m' else .62); p=spine(b,n+[0,0,.3],(0,.25,-1.),h,.62*h**.8,flat=.5); p['on']=vb[j[0]]; out.append(p); z-=h*1.55
+    return out
+def make(sex,col=None,levels=3,bust=None,clip=None):
+    t0=time.time(); Bd,K,G,Pb,P,N,cc,tips,_,_=shape(sex,(.55 if sex=='f' else 0.) if bust is None else bust); D=Bd.D; V=Bd.p*100; B={b:p*100 for b,p in Bd.B.items()}; H=Hide(sex,G,P,N,Bd.T,D); C=COL[col or('red' if sex=='m' else 'blue')]
+    T=curl(Bd,turns(Bd,STAND[sex])) if clip is None else __import__('clips').turns_of(Bd,*clip); q,Am=Bd.pose(Pb,T,K['S'],long=LONG[sex]); z0=q[:,2].min()
     X,NX,tr,ti,bb=rend.refine(P,N,Bd.T,levels=levels); print('points',len(X),round(time.time()-t0)); f=H.field(X,NX,ti,bb); ck,ro=paint(f,C); w=cover(Bd,sex,X,NX,f); Xd=X+NX*(f['h']*(1-w)-.25*w)[:,None]; Wx=(Bd.W[Bd.T[ti]]*bb[...,None]).sum(1); Q=poseW(Bd,Xd/100,Wx); L=[(Q,tr[~(w[tr]>.99).all(1)],ck,ro)]; print('skin',round(time.time()-t0))
     L+=cloth(Bd,sex,P,N,X,ti,bb,tr,Wx,NX)
     Mh=bone_mats(Bd); rig=lambda p,b:p/100@Mh[b][0].T+Mh[b][1]; hs=lambda p:p-cc      # head space to body
     NG=vnorm(G['Y'],G['T']); prt=[]
     for p in parts.horns(sex,G['lift'])+parts.crest(sex,G,NG)+parts.ears(sex,G,NG)+parts.brows(sex,G,NG): p['q']=rig(hs(p['p']),'head'); prt.append(p)
     for p in eyes(G): p['q']=rig(hs(p['p']),'head'); prt.append(p)
-    for p in teeth(G,sex): p['q']=rig(hs(p['p']),'head'); prt.append(p)
-    for e,d,up,nm,sd,R,Lc in t1+t2:
-        e=e+off0[hk_[nm[:3]!='toe'].query(e,k=6)[1]].mean(0)
-        b=('ball_' if nm[:3]=='toe' else nm+'_03_')+sd; p_,f_,al=paws4.claw(e,d,up,R,Lc,1.35 if nm[:3]=='toe' else .85); p=part(p_,np.r_[f_[:,[0,1,2]],f_[:,[0,2,3]]],'claw',al,np.tile(np.linspace(0,1,12,endpoint=False),len(al)//12)); p['q']=rig(p_,b); prt.append(p)
-    # the back's row of spikes, and the tail
-    vb=np.where((np.abs(V[:,0])<4)&(N[:,1]>.2)&(Bd.ix('spine','neck','pelvis')>.5))[0]; kz=KT(P[vb][:,[0,2]]); z=B['neck_01'][2]+ (9 if sex=='m' else 7); i_=0; zt=B['tail_01'][2]+4
-    while z>zt:
-        d,j=kz.query([0,z],k=4); b=P[vb[j]].mean(0)*[0,1,1]; n=unit(N[vb[j]].mean(0)*[0,1,1]); u=(z-zt)/(B['neck_01'][2]+9-zt); h=(1.5+2.6*u**1.5)*(1. if sex=='m' else .62); p=spine(b,n+[0,0,.3],(0,.25,-1.),h,.62*h**.8,flat=.5); p['q']=p['p']/100@Am[vb[j[0]]].T+(q[vb[j[0]]]-Am[vb[j[0]]]@Pb[vb[j[0]]]); prt.append(p); z-=h*1.55
-    S=View(sex,'side',q[(q[:,2]<z0+.06),1].max(),z0); tp=np.array(parts.TAIL[sex]['px'],float); yz=np.c_[np.zeros(len(tp)),(tp[:,0]-S.c)/S.S+S.y0,(S.fl-tp[:,1])/S.S+z0]; root=(B['tail_01']/100*[0,1,1]); root=root@Mh['pelvis'][0].T+Mh['pelvis'][1]; yz+=(root+[0,.05,-.01]-yz[0])*np.linspace(1,0,len(tp))[:,None]**1.5
-    yz[:,2]=np.maximum(yz[:,2],z0+np.array(parts.TAIL[sex]['r'])/100*1.0+.004); cl=line(np.vstack([yz[0]+[0,-.13,-.02],yz]),420); rr=np.interp(np.linspace(0,1,420),np.r_[0,(np.arange(len(tp))+1)/len(tp)],np.r_[parts.TAIL[sex]['r'][0]*.5,parts.TAIL[sex]['r']]); prt+=tailparts(sex,cl*100,rr,C)
+    for p in teeth(G,sex,lift=G['lift']): p['q']=rig(hs(p['p']),'head'); prt.append(p)
+    for p in claws_of(tips): p['q']=rig(p['p'],p['bone']); prt.append(p)
+    for p in back_spikes(Bd,V,P,N,B,sex): i=p['on']; p['q']=p['p']/100@Am[i].T+(q[i]-Am[i]@Pb[i]); prt.append(p)
+    if clip is not None: cl,rr=hang(sex,Mh['pelvis'],B['tail_01']/100*[0,1,1],z0); prt+=tailparts(sex,cl*100,rr,C)
+    else:
+     S=View(sex,'side',q[(q[:,2]<z0+.06),1].max(),z0); tp=np.array(parts.TAIL[sex]['px'],float); yz=np.c_[np.zeros(len(tp)),(tp[:,0]-S.c)/S.S+S.y0,(S.fl-tp[:,1])/S.S+z0]; root=(B['tail_01']/100*[0,1,1]); root=root@Mh['pelvis'][0].T+Mh['pelvis'][1]; yz+=(root+[0,.05,-.01]-yz[0])*np.linspace(1,0,len(tp))[:,None]**1.5
+     yz[:,2]=np.maximum(yz[:,2],z0+np.array(parts.TAIL[sex]['r'])/100*1.0+.004); cl=line(np.vstack([yz[0]+[0,-.13,-.02],yz]),420); rr=np.interp(np.linspace(0,1,420),np.r_[0,(np.arange(len(tp))+1)/len(tp)],np.r_[parts.TAIL[sex]['r'][0]*.5,parts.TAIL[sex]['r']]); prt+=tailparts(sex,cl*100,rr,C)
     for p in prt: L.append(dress(p,C,sex))
     n=0; PP=[];TT=[];CC=[];RR=[]
     for a,b,c,r in L: PP.append(a);TT.append(b+n);CC.append(c);RR.append(r);n+=len(a)
     print('all',round(time.time()-t0),n); return dict(P=np.vstack(PP),T=np.vstack(TT),col=np.vstack(CC),rough=np.concatenate(RR),z0=z0,q=q,Bd=Bd,G=G,head=rig(hs(G['lift']+np.array([0,1.,-1.]))[None],'head')[0])
-def tailparts(sex,C,R,C_):
+def hang(sex,M,root,floor):
+    "a heavy tail in any pose: it leaves the hips their own way, sinks under its weight and lies along the floor"
+    px=np.array(parts.TAIL[sex]['px'],float)/SH[sex]['S']; ln=np.linalg.norm(np.diff(px,axis=0),axis=1).sum(); nt=len(parts.TAIL[sex]['r']); R=np.interp(np.linspace(0,1,120),(np.arange(nt)+1)/nt,parts.TAIL[sex]['r'])/100; p=root@M[0].T+M[1]; d=unit(M[0]@np.array([0,.80,-.45])); P=[p-d*.12,p]; ds=ln/119
+    for i in range(1,120):
+        lo=floor+R[i]*1.04+.004; gap=p[2]-lo; w=.055*np.clip(gap/.15,-1.5,1.)+.0; t=unit(np.array([d[0],d[1],0.])+1e-9); tgt=np.array([0,0,-1.]) if gap>.15 else unit(t+np.array([0,0,-gap*4.])); d=unit(d+(tgt-d)*(.05 if gap>.15 else .22)); 
+        if i>95: d=unit(d+np.array([0,0,.09]))      # the tip lifts
+        p=p+d*ds; p[2]=max(p[2],lo); P.append(p)
+    return line(np.array(P)[[0,1]+list(range(6,121,6))],420),np.interp(np.linspace(0,1,420),np.r_[0,(np.arange(nt)+1)/nt],np.r_[parts.TAIL[sex]['r'][0]*.5,parts.TAIL[sex]['r']])
+def tailparts(sex,C,R,C_,k=3,M=240):
     p,T,U,S=parts.tail(sex,C,R); n=len(C); m=72; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; out=[]; tip=.945
-    k=3; C2=line(C[::6],n*k); s=np.linspace(0,1,n*k); R2=np.interp(s,np.linspace(0,1,n),R); keep=s<=tip; p2,T2,U2,S2=parts.tail(sex,C2[keep],R2[keep],m:=260) if 0 else parts.tail(sex,C2[keep],R2[keep]); mm=72
+    C2=line(C[::6],int(n*k)); s=np.linspace(0,1,int(n*k)); R2=np.interp(s,np.linspace(0,1,n),R); keep=s<=tip; p2,T2,U2,S2=parts.tail(sex,C2[keep],R2[keep],m:=260) if 0 else parts.tail(sex,C2[keep],R2[keep]); mm=72
     # finer round
-    P=p2['p'].reshape(-1,mm,3); a=np.linspace(0,1,241)[:-1]*mm; i0=np.floor(a).astype(int); fr=(a-i0)[None,:,None]; P=P[:,i0%mm]*(1-fr)+P[:,(i0+1)%mm]*fr; M=240; ns=P.shape[0]; th=np.arange(M)/M*2*np.pi; up=np.cos(th)[None]; ss_=s[keep][:,None]; Ls=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C2[keep],axis=0),axis=1))][:,None]; rad=R2[keep][:,None]; Pf=P.reshape(-1,3); tri_=grid(ns,M); Nf=vnorm(Pf,tri_)
+    P=p2['p'].reshape(-1,mm,3); a=np.linspace(0,1,M+1)[:-1]*mm; i0=np.floor(a).astype(int); fr=(a-i0)[None,:,None]; P=P[:,i0%mm]*(1-fr)+P[:,(i0+1)%mm]*fr; ns=P.shape[0]; th=np.arange(M)/M*2*np.pi; up=np.cos(th)[None]; ss_=s[keep][:,None]; Ls=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C2[keep],axis=0),axis=1))][:,None]; rad=R2[keep][:,None]; Pf=P.reshape(-1,3); tri_=grid(ns,M); Nf=vnorm(Pf,tri_)
     # scales in even rows like tiles; plates across the underside
     sz=np.maximum(rad*.235,.35); cum=np.r_[0,np.cumsum(np.diff(Ls[:,0])/sz[1:,0]/1.25)][:,None]; row=np.floor(cum); best=np.full((ns,M),-1e9); h=np.zeros((ns,M)); num=np.zeros((ns,M)); e_=np.zeros((ns,M)); circ=26.
     for dr in(0,-1):
         r_=row+dr; off=np.mod(r_,2)*.5; u=(np.broadcast_to(th[None],(ns,M))/(2*np.pi)*circ+off); ci=np.floor(u); x=(u-ci-.5)*2; y=cum-r_; rr=np.hypot(x*.98,np.maximum(y-.55,0)*1.9); ins=(rr<1)&(y<1.5)&(y>-.01); hh=.25+.62*y-.25*x*x; take=ins&(best<-dr*0-dr if 0 else ~(best>-1e8)); take=ins&((dr==-1)|(best<-1e8)); best=np.where(take,1,best); h=np.where(take,hh,h); e_=np.where(take,1-rr,e_); num=np.where(take,np.mod(np.sin(r_*12.9898+np.mod(ci,circ)*78.233)*43758.5453,1),num)
     hgt=sz*.20*h*ss(0,.14,e_); gap=1-ss(.02,.16,e_); belly=ss(.02 if sex=='m' else .12,-.10 if sex=='m' else -.22,up+.10*(noise(Pf,5,3).reshape(ns,M)-.5)); pit=np.maximum(rad*.62,1.); cu=np.r_[0,np.cumsum(np.diff(Ls[:,0])/pit[1:,0])][:,None]-.18*(1+up)**1; fr=cu-np.floor(cu); amp=1. if sex=='m' else .38; hb=rad*.045*amp*fr**.9*ss(1,.93,fr)+.03*(noise(Pf,.5,8).reshape(ns,M)-.5); gb=(ss(.90,.98,fr)*.9+ss(.06,0,fr)*.6)*(1. if sex=='m' else .45); hgt=hgt*(1-belly)+hb*belly; gap=gap*(1-belly)+gb*belly; fz=lambda q:np.broadcast_to(q,(ns,M)).reshape(-1)
-    f=dict(h=fz(hgt),gap=fz(gap),pale=fz(belly),tone=(1+.34*(fz(num)-.5)*(1-fz(belly)))*(.9+.2*noise(Pf,6,9)),high=fz(ss(.5,1.1,h)*(1-belly)),num=fz(num),ins=np.zeros(ns*M),nos=np.zeros(ns*M),lid=np.zeros(ns*M),back=fz(ss(.2,.8,up)),n2=noise(Pf,11,40)); c,r=paint(f,C_); out.append(dict(kind='made',q=(Pf+Nf*f['h'][:,None])/100,t=tri_,c=c,r=r))
+    f=dict(h=fz(hgt),gap=fz(gap),pale=fz(belly),tone=(1+.34*(fz(num)-.5)*(1-fz(belly)))*(.9+.2*noise(Pf,6,9)),high=fz(ss(.5,1.1,h)*(1-belly)),num=fz(num),ins=np.zeros(ns*M),nos=np.zeros(ns*M),lid=np.zeros(ns*M),back=fz(ss(.2,.8,up)),n2=noise(Pf,11,40)); c,r=paint(f,C_); out.append(dict(kind='made',q=(Pf+Nf*f['h'][:,None])/100,t=tri_,c=c,r=r,f=f,Pf=Pf,Nf=Nf,ns=ns,s=s[keep]))
     # spikes down its back
     x=.055; Lt=Ls[-1,0]
     while x<.93:
@@ -91,14 +109,6 @@ def eyes(G):
     out=[]
     for sg,(b,R) in zip((1,-1),G['balls']):
         b=np.array(b)+G['lift']; a=np.radians(16)*sg; gz=np.array([np.sin(a),-np.cos(a),-.04]); gz/=np.linalg.norm(gz); n,m=90,120; th=np.linspace(0,np.pi,n); ph=np.linspace(0,2*np.pi,m,endpoint=False); up=unit(np.array([0,0,1.])-gz*gz[2]); sd=np.cross(gz,up); d=np.cos(th)[:,None,None]*gz+np.sin(th)[:,None,None]*(np.cos(ph)[None,:,None]*sd+np.sin(ph)[None,:,None]*up); p=(b+d*(R*1.0)).reshape(-1,3); d=d.reshape(-1,3); x,y=d@sd,d@up; fr=d@gz>0; r=np.hypot(x,y); ang=np.arctan2(y,x); iris=ss(.66,.60,r)*fr; slit=ss(.15,.07,np.abs(x)/np.sqrt(np.clip(1-(y/.52)**2,.01,1))*1.)*(np.abs(y)<.52)*fr; fib=.72+.45*noise(np.c_[np.cos(ang)*9,np.sin(ang)*9,r*3],.5,3); I=lin((242,178,22)); c=np.tile(lin((120,90,40)),(len(p),1)); c=c*(1-iris[:,None])+(I*(fib*(.75+.55*ss(.60,.2,r)))[:,None])*iris[:,None]; c*=(1-.75*np.exp(-((r-.63)/.05)**2)*fr)[:,None]; c=c*(1-slit[:,None])+.004*slit[:,None]; out.append(dict(kind='eye',p=p,t=grid(n,m),al=np.zeros(len(p)),ac=np.zeros(len(p)),c=c*1.15,r=np.full(len(p),.07)))
-    return out
-def teeth(G,sex):
-    "small pointed teeth along the lips, the upper row's tips showing"
-    from sculpt import LIP,curve; W=np.array([.90,.97,.95] if sex=='f' else [1.,1,1]); L=curve(np.array(LIP)*W,400)+G['lift']; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; t=unit(np.gradient(L,axis=0)); inn=unit(np.c_[-t[:,1],t[:,0],t[:,0]*0]); out=[]; rng=np.random.default_rng(3); x=.35
-    while x<s[-1]*.90:
-        i=np.searchsorted(s,x); big=np.exp(-((x-2.4)/.5)**2)+.6*np.exp(-((x-6.)/.5)**2); h=(.62+.75*big+.12*rng.uniform(-1,1))*(1. if sex=='m' else .8); r=.24+.13*big
-        for sg in(1,-1): b=(L[i]+inn[i]*.02+[0,0,.30])*[1,1,1]; dd=np.array([0,0,-1.])-inn[i]*.22; q=spine(b,dd,[0,.3,0],h+.3,r,flat=.9,curl=.2,rows=8,m=8,kind='tooth',sharp=.9); q['p']=q['p']*[sg,1,1]; out.append(q)
-        x+=.95+.45*big+rng.uniform(0,.35)
     return out
 def garment(Bd,sex,X,NX):
     "how far inside the underwear each point is, cm (over 0 = covered)"

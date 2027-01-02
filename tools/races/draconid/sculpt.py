@@ -66,16 +66,29 @@ def sculpt(G,sex):
         v=Y-G['E'](G['ec'][None])[0]*[s_,1,1]; D-=(N*(np.exp(-((np.linalg.norm(v*[1,.7,1.1],axis=1)-2.5)/.6)**2)*(v[:,2]<1.2)*.04*vis)[:,None])   # the eye lies in a hollow
     for _ in range(3): D=.5*D+.5*(Wd@D)
     Y=Y+D*(.35+.65*eye)[:,None]
-    wr=near*~ins*ss(1.3,1.6,er)*ss(4.2,2.6,er)*.6      # lids run over into brow and cheek
-    for _ in range(45): Y=Y+wr[:,None]*(Wd@Y-Y)
+    def balls(Y):
+        for b,R in G['balls']:
+            v=Y-b; d=np.linalg.norm(v,axis=1); U=.08+.16*ss(1.25,1.6,er); q=near&(G['vis']>.10)&(d<R+U)&(d>1e-6); Y[q]=b+v[q]/d[q,None]*(R+U[q])[:,None]
+        return Y
+    wr=near*~ins*ss(1.10,1.34,er)*ss(4.2,2.8,er)*.85      # lids run over into brow and cheek, no stack of folds at the outer corner
+    for i in range(60): Y=Y+wr[:,None]*(Wd@Y-Y)
+    for _ in range(3):      # where the ball stands higher than the face, the face rises round it in one soft mound
+        need=np.zeros(len(Y)); N_=vnorm(Y,T)
+        for b,R in G['balls']: v=Y-b; d=np.linalg.norm(v,axis=1); q=near&(G['vis']>.05)&(er>1.02)&(d<R+.30)&((v*N_).sum(1)>-.3*R); need[q]=np.maximum(need[q],(R+.30-d[q]))
+        m_=near&~ins&(er>1.0)
+        for _ in range(34): need=np.maximum(need*.985,(Wd@need)*m_)
+        Y=Y+N_*need[:,None]
+        for _ in range(4): Y=Y+.5*wr[:,None]*(Wd@Y-Y)
+    Y=balls(Y)
     # a wedge from the front: cheeks draw in towards the chin, the crown stands up between the horns
     z_=Y[:,2]; out=near*ss(-22,-16,G['V'][:,2]); tp=(.20 if f else .17)*ss(-2.2,-9.5,z_)*ss(9,2,Y[:,1])*ss(-9.5,-4,Y[:,1])*out; Y[:,0]*=1-tp
     Y[:,2]+=(1.0 if f else 1.5)*np.clip(1-(Y[:,0]/6.5)**2,0,1)*ss(0,6,Y[:,1])*ss(17,11,Y[:,1])*ss(3,6.5,z_)*out
     # the back of the skull runs over into the neck
     z=Y[:,2]; w=near*~ins*ss(4.5,8.5,Y[:,1])*ss(-22,-16,G['V'][:,2])*.6
     for _ in range(70): Y=Y+w[:,None]*(Wd@Y-Y)
-    for b,R in G['balls']:
-        v=Y-b; d=np.linalg.norm(v,axis=1); U=.08+.24*ss(1.25,1.6,er); q=near&(G['vis']>.10)&(d<R+U)&(d>1e-6); Y[q]=b+v[q]/d[q,None]*(R+U[q])[:,None]
+    Y=balls(Y)
+    for b,R in G['balls']:      # the pocket behind the lids stays inside the eyeball
+        v=Y-b; d=np.linalg.norm(v,axis=1); q=near&ins&(G['vis']<.04)&(er<2.6)&(d<R+2.5)&(d>R-.08); Y[q]=b+v[q]/d[q,None]*(R-.08)
     N=vnorm(Y,T); nst=np.zeros(len(Y))
     for s_ in(1,-1):
         e_=(Y-(G['noseat']+[.05,-.1,.15])*[s_,1,1])*[1,.75,1.2]; d=np.linalg.norm(e_,axis=1); g=near*~ins; p=np.exp(-(d/.62)**4)*g; nst=np.maximum(nst,p); Y=Y-N*(p*.95)[:,None]+N*(np.exp(-((d-.95)/.28)**2)*.2*g)[:,None]

@@ -46,7 +46,12 @@ class Hide:
         tone=(1+.34*(num-.5)*fadeh)*(.92+.16*noise(Q,7,9))*(.95+.10*noise(Q,.22,10)); wear=ss(.55,.95,dome*ed)*fadeh
         return dict(h=h*(1-ins),gap=np.clip(gap*quiet,0,1),pale=pale,tone=tone*np.where(belly>.5,lb,1),high=wear,num=num,ins=ins,nos=g(s.nos),lid=lid,hue=g(s.hue),back=g(s.back),n2=noise(Q,11,40),belly=belly)
 lin=lambda c:np.where(np.array(c)/255.<.04045,np.array(c)/255./12.92,((np.array(c)/255.+.055)/1.055)**2.4)
-COL=dict(red=dict(base=lin((122,45,36)),two=lin((98,33,29)),dark=lin((46,12,10)),pale=lin((186,164,136)),paled=lin((120,92,66)),web=lin((98,44,44)),horn=lin((138,120,94)),hornd=lin((84,68,50)),claw=lin((34,27,24)),spike=lin((98,34,30)),iris=lin((235,170,20))),
+COL=dict(
+ ash=dict(base=lin((66,62,62)),two=lin((44,41,43)),dark=lin((12,10,11)),pale=lin((132,118,108)),paled=lin((78,66,58)),web=lin((116,40,28)),horn=lin((74,66,58)),hornd=lin((30,26,24)),claw=lin((26,23,22)),spike=lin((92,36,26)),iris=lin((240,110,20))),
+ green=dict(base=lin((62,92,54)),two=lin((44,70,44)),dark=lin((16,26,14)),pale=lin((186,178,130)),paled=lin((120,110,70)),web=lin((120,112,50)),horn=lin((128,116,90)),hornd=lin((64,56,42)),claw=lin((36,32,26)),spike=lin((48,72,40)),iris=lin((226,190,40))),
+ bronze=dict(base=lin((138,96,46)),two=lin((106,70,34)),dark=lin((38,24,10)),pale=lin((196,174,132)),paled=lin((128,104,70)),web=lin((96,60,34)),horn=lin((92,78,62)),hornd=lin((44,36,28)),claw=lin((32,27,23)),spike=lin((96,62,30)),iris=lin((120,190,90))),
+ white=dict(base=lin((166,164,158)),two=lin((138,138,138)),dark=lin((62,60,62)),pale=lin((194,186,178)),paled=lin((140,126,120)),web=lin((126,128,148)),horn=lin((94,90,88)),hornd=lin((46,44,44)),claw=lin((40,37,36)),spike=lin((126,128,136)),iris=lin((120,180,226))),
+ red=dict(base=lin((122,45,36)),two=lin((98,33,29)),dark=lin((46,12,10)),pale=lin((186,164,136)),paled=lin((120,92,66)),web=lin((98,44,44)),horn=lin((138,120,94)),hornd=lin((84,68,50)),claw=lin((34,27,24)),spike=lin((98,34,30)),iris=lin((235,170,20))),
          blue=dict(base=lin((58,80,124)),two=lin((43,58,102)),dark=lin((18,26,58)),pale=lin((188,172,166)),paled=lin((168,138,134)),web=lin((108,94,136)),horn=lin((140,122,98)),hornd=lin((86,72,54)),claw=lin((38,31,27)),spike=lin((48,64,112)),iris=lin((240,176,24))))
 def paint(f,C):
     "linear colour and gloss of skin"

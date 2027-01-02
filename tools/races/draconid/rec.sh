@@ -1,0 +1,1 @@
+cd /home/user/drac; . ./env.sh; for s in m f; do timeout 400 python3 record.py $s out ${1:-2048} > w/r$s 2>&1 & done; for i in $(seq 105); do sleep 1; [ $(jobs -r | wc -l) = 0 ] && break; done; tail -n 4 w/rm; tail -n 4 w/rf; ls -la out | head -40
