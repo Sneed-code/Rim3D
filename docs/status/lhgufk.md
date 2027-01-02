@@ -11,18 +11,20 @@ sneed, 2027-01-02: the newer races "aren't in this game at least atm", "just mak
 - Tests: `tools/tests/test_folk.py`. `strandcheck.py <work>`: no beard, plait or hairline hair goes into skin or cloth (passes). `python3 tools/races/folk/folk.py <MH> check` (20 s): iris in the middle of each eye, each eye 5.5 to 12 mm open,
   no body point moved by a head. `... export` (40 s) also checks that the human blink shuts every eye.
 
-**Dwarf build** (sneed, 2027-01-02: "much stockier notably men, broad shoulders, thick legs", dwarven faces). `folk.stocky` makes the same body broader
-and deeper by one rule: the trunk about its middle, each limb about its own bone, blended by whose skin it is, so nothing is stretched on its own.
-A dwarf man stands 1.31 m, about 70 cm over the shoulders, waist half again as broad as a man's, thigh 74 cm round; a woman 1.17 m.
+**Dwarf build** (sneed, 2027-01-02, two rounds: "much stockier, broad shoulders, thick legs"; then "look more like gnomes", "legs aren't thick,
+muscular", "shoulders not jacked enough", "female faces look bad"). `folk.stocky` makes the same body broader and deeper by one rule: the trunk about
+its middle, each limb about its own bone (thickness at its start, middle and end), blended by whose skin it is; shoulders lifted beside a thick short
+neck, the muscle from neck to shoulder filled up; the builds Muscle_Arms, _Torso, _Legs on top. Man 1.40 m, woman 1.30 m (shape times `height`), heads
+small enough not to read as gnomes. Women's faces: high cheekbones, strong jaw, no full cheeks. `age` of a dwarf never under 0.25 (the test holds it).
 
 **Anatomy.** The body is everybody's mesh, points and bones, nothing removed, smoothed or covered. What differs is build: the dwarf's skin at the
-groin is stretched with the rest, women 0.96 to 1.70 times (middle 1.33), men 0.75 to 1.96 (middle 1.21), before the race's smaller size; the most
+groin is stretched with the rest, women 0.96 to 1.65 times (middle 1.31), men 0.65 to 2.01 (middle 1.24), before the race's smaller size; the most
 muscular heavy human man 0.49 to 1.58. Elves lie inside the human range. No unclothed picture was made.
 
 **To switch them on in a game** (not done): one entry each in `mh_races.py` of kind "fitted", the shapes into creator.json (names must not start
 with `Face_` or `Shape`, or the new smooth outline leaves them out), size by `height`, lineage and names as data, then one body run on the PC
 (shared with any other new race). **Two things the game needs first for dwarves:** `legLength` (-27 %) is below the game's floor of 0.9
-(`SmokeTestCreator.cpp`), and the shoulder and hip joints must move out with the broad body (about 5 cm and 4 cm a side), or arms bend beside their joints.
+(`SmokeTestCreator.cpp`), and the shoulder and hip joints must move out with the broad body (about 7 cm and 4 cm a side, shoulders 3 cm up), or arms bend beside their joints.
 Clothes follow the builds and the race shape by rule, as with the orcs. Eyes and skin are the shared human ones, so the accepted version drops in.
 The four combed-back hair styles in `hair.json` go into `tools/makehuman/hair_styles.json`. Long ears need helmets and hats that hide them.
 

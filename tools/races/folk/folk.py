@@ -116,13 +116,16 @@ class Folk:
         from scipy.interpolate import PchipInterpolator as Curve
         J = {k: p[v].mean(0) for k, v in o.h.joint_verts.items()}; hip, sh = J["thigh_l"][2], J["upperarm_l"][2]; zs = [hip - .12, hip, hip + .42 * (sh - hip), hip + .76 * (sh - hip), sh, sh + .12]; ends = lambda v: [v[0], *v, v[-1]]; W, D = Curve(zs, ends(r["wide"])), Curve(zs, ends(r["deep"])); lim = lambda z: np.clip(z, zs[0], zs[-1]); yc = J["spine_02"][1] - .01
         trunk = lambda q: np.stack([q[:, 0] * (W(lim(q[:, 2])) - 1), (q[:, 1] - yc) * (D(lim(q[:, 2])) - 1), 0 * q[:, 2]], 1); P = o.parts(); out = P["trunk"][:, None] * trunk(p)
-        nk = (J["neck_01"] + J["head"]) / 2; out += P["neck"][:, None] * (p - nk) * [r["neck"] - 1, r["neck"] - 1, 0]
+        # the neck: thickest where it runs into the shoulders; the shoulders stand high beside it (lift) and the big muscle from neck to shoulder is filled up (traps)
+        nk = (J["neck_01"] + J["head"]) / 2; soft = lambda t: (lambda t: t * t * (3 - 2 * t))(np.clip(t, 0, 1)); k = np.interp(p[:, 2], [J["neck_01"][2], J["head"][2]], np.broadcast_to(r["neck"], 2)) - 1; out += (P["neck"] * k)[:, None] * (p - nk) * [1, 1, 0]
+        limb = P["arm"] + P["fore"] + P["hand"]; out[:, 2] += r.get("lift", 0) * np.maximum(limb, P["trunk"] * soft((p[:, 2] - zs[2]) / (sh - zs[2])) * soft(abs(p[:, 0]) / .09))
+        bump = np.exp(-((abs(p[:, 0]) - .085) / .050) ** 2 - ((p[:, 2] - sh - .045) / .055) ** 2 - ((p[:, 1] - J["neck_01"][1] - .025) / .060) ** 2); out += (r.get("traps", 0) * bump * (P["trunk"] + P["neck"] + P["arm"]))[:, None] * np.array([.0, .25, 1.])
         for s, c in ((1, "l"), (-1, "r")):
             half = np.clip(.5 + p[:, 0] * s / .09, 0, 1); half = half * half * (3 - 2 * half)        # no seam down the middle
             for root, chain in (("upperarm_", (("arm", "upperarm_", "lowerarm_"), ("fore", "lowerarm_", "hand_"), ("hand", "hand_", "middle_01_"))), ("thigh_", (("thigh", "thigh_", "calf_"), ("shin", "calf_", "foot_"), ("foot", "foot_", "ball_")))):
                 shift = trunk(J[root + c][None])[0]
                 for part, a, b in chain:
-                    a, b = J[a + c], J[b + c]; ax = (b - a) / np.linalg.norm(b - a); off = p - a; off = off - np.outer(off @ ax, ax); k = r[part] - 1
+                    a, b = J[a + c], J[b + c]; ax = (b - a) / np.linalg.norm(b - a); off = p - a; t = off @ ax / np.linalg.norm(b - a); off = off - np.outer(off @ ax, ax); k = (np.interp(t, [0, .5, 1], r[part]) - 1)[:, None] if np.ndim(r[part]) else r[part] - 1
                     if part == "hand": m = (p - a) * k
                     elif part == "foot": m = (p - a) * [k, k * .6, 0]
                     else:
