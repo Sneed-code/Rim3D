@@ -1,8 +1,8 @@
 {
   "Call_Stranger_5": {"scene": "TheSeal", "moods": "sssllsusy"},
-  "Thalassa_Clerk": {"them": "Registrar Hobday", "moods": "pgpy", "answers": "lsly"},
-  "Thalassa_Briefing": {"them": {"Thekla Drummond": "count", "Sergeant Malpas": "malpas"}, "moods": "rpgssgslpws", "answers": "cylrsscylus"},
-  "Thalassa_Wren": {"them": "Wren Kessock", "moods": "rglghal", "enemiesM": 8, "answers": "slslyul"},
-  "Thalassa_Arrival": {"them": {"Guard Tench": "tench", "Wren Kessock": "wren"}, "moods": "rahawa", "answers": "slslas"},
-  "Thalassa_Verdict": {"them": {"Thekla Drummond": "count", "Wren Kessock": "captive", "Sergeant Malpas": "malpas"}, "moods": "apapssfgfslaalgps", "answers": "lalarffalfflffasu"}
+  "Thalassa_Clerk": {"them": "Registrar Hobday", "moods": "lrgl", "answers": "ssws"},
+  "Thalassa_Briefing": {"them": {"Thekla Drummond": "count", "Sergeant Malpas": "malpas"}, "moods": "wlassglsahl", "answers": "syyyssyslhy"},
+  "Thalassa_Wren": {"them": "Wren Kessock", "moods": "rhgaslf", "enemiesM": 8, "answers": "lsslyyl"},
+  "Thalassa_Arrival": {"them": {"Guard Tench": "tench", "Wren Kessock": "wren"}, "moods": "rahaha", "answers": "ylhlsl"},
+  "Thalassa_Verdict": {"them": {"Thekla Drummond": "count", "Wren Kessock": "captive", "Sergeant Malpas": "malpas"}, "moods": "alassfhflyaalsagw", "answers": "lalrflfsfyllfslas"}
 }
