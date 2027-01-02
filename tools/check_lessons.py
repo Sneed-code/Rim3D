@@ -48,6 +48,9 @@ packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lesson
                    before what goes into it.
   paused-order     a smoke that pauses the sim (SetSpeed(0)), never lets it run again and gives it orders without a StepOnce: they
                    wait for ever (the hut of skyrocks_tops never stood, 2026-12-30).
+  def-count        a PC test that wants a list of the game's data to have exactly so many entries: the next branch with one more
+                   fails it on the PC (`hud`, the highway, 2027-01-02). Name what the test tries and compare with that.
+  road-strip       a road kind in data/defs/Roads that SmokeTestHud.cpp (HudRoadKinds) doesn't hold in hand once.
 
 Usage: python3 tools/check_lessons.py    # exit 1 on any finding
 """
@@ -557,6 +560,15 @@ class Lessons:
                 if tab and "StartSim(" in body[:tab.start()]:
                     self.report(path, lineOf(code, m.start() + tab.start()), "menu-at-start",
                                 "open the tab in a later phase than StartSim: the hud closes every window in its first frame with a new game")
+            for m in re.finditer(r"\b(?:kinds|all|defs)\(\)\s*\.size\(\)\s*[!=]=\s*[1-9]", code):
+                self.report(path, lineOf(code, m.start()), "def-count", "a fixed number of data entries: the next new one fails this test on the PC")
+            tried = re.search(r"HudRoadKinds\[\]\s*=\s*\{([^}]*)\}", code)
+            roads = self.root / "data" / "defs" / "Roads"
+            if tried and roads.is_dir():
+                names = set(re.findall(r'TEXT\("(\w+)"\)', tried.group(1)))
+                kinds = {d["defName"] for f in roads.glob("*.json") for d in json.loads(f.read_text(encoding="utf-8")) if d.get("type") == "kind"}
+                if names != kinds:
+                    self.report(path, lineOf(code, tried.start()), "road-strip", f"differs from data/defs/Roads: {', '.join(sorted(names ^ kinds))}")
             stop = re.search(r"SetSpeed\(\s*0\s*\)", code)
             order = re.search(r"\bSubmit\(", code[stop.end():]) if stop else None
             if order and not re.search(r"\bStepOnce\(|\bSetSpeed\(\s*[^0\s]", code):
