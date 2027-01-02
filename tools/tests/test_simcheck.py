@@ -75,6 +75,20 @@ class SimCheck(unittest.TestCase):
     def test_a_sim_header_that_is_not_included(self):
         self.assertTrue(self.faults(GOOD.replace('#include "ColonySim/Things.h"\n', "\n")))
 
+    def test_a_sim_type_where_another_is_wanted(self):
+        """abilities().find(View.ability) in the martial moves (last pack, 2026-12-31): a DefId given to a search by name."""
+        things = "struct Num { int value = 0; };\nclass COLONY_API Book {\npublic:\n  int find(const std::string& name) const;\n};\n"
+        code = '#include "ColonySim/Things.h"\nint32 Look(const colony::Book& B, const colony::Num& N) { return B.find(N); }\n' \
+               'int32 Fine(const colony::Book& B, const std::string& N) { return B.find(N); }\n'
+        found = self.faults(code, "#include <string>\n" + LINKS.replace("struct COLONY_API Open", things + "struct COLONY_API Open", 1))
+        self.assertEqual([n for _, n, _ in found], [2], found)
+
+    def test_a_call_of_our_own_with_the_wrong_number(self):
+        """TerrBuildChunkMeshes (world, 2026-12-26 to 2027-01-02): one branch took a parameter out, the other brought a new call with it."""
+        code = "namespace { void Own(int32 A, const FVector& B) {} }\nvoid Good() { Own(1, FVector()); }\nvoid Long() { Own(1, FVector(), 2); }\n" \
+               "void Short() { Own(1); }\nvoid Engine() { SetNothingKnown(1, 2, 3, 4); }\n"
+        self.assertEqual([n for _, n, m in self.faults(code) if "Own" in m], [3, 4])
+
     def test_what_the_game_cannot_link(self):
         """Things::count() in the colony view's test: it compiled here and failed the playtest pack's PC build (2026-12-27)."""
         lines = {"S.count()": True, "S.count(1)": True, "colony::Shut::number": True, "S.through()": True, "S.further()": True, "colony::alone(1)": True,

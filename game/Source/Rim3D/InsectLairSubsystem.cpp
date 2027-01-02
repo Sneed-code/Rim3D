@@ -14,6 +14,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
+#include "JoinedPictures.h"
 #include "ProceduralMeshComponent.h"
 
 #include "BlastFxSubsystem.h"
@@ -197,7 +198,7 @@ void UInsectLairSubsystem::Reset()
 	HiddenActors.Reset();
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	Lamps.Reset();

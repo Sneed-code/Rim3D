@@ -1,0 +1,37 @@
+{
+ "both-sides": {
+  "digest": "4168cef9e3",
+  "answer": "Read 12-26 by thread 90pglz: every change of the Unreal side against the pack before it (5,000 lines, all 75 merged functions among it) and every line the simulation's merged functions took or brought. One fault of joining found and fixed in this patch: the goods wagons of a train stayed hanging in the picture of the map left behind (URailwaySubsystem::Hide).",
+  "proof": "commit:5b94bbde3"
+ },
+ "lost-lines": {
+  "digest": "00218adbbe",
+  "answer": "Compared one by one on 12-31, all 53, each with the line that stands there today: every one is an older form that now carries both sides (guide and edgeCellToward know the way in, linkOtherMap takes the tile, another map's story gate is set by shareStory with hasStory, trains' pace, mined cells keep caves and changes, RimWork::Run with the horizon's shape). Two only moved into a function of their own. Nothing is missing. 2027-01-01: the one new line is an old form of a line in known_fixes.json, put right on purpose.",
+  "proof": "log:docs/gate/logs/world-lost-lines.txt"
+ },
+ "clock": {
+  "digest": "21df15c786",
+  "answer": "Looked at 12-26 by thread 90pglz: joinedwalk times each picture with the wall clock on purpose, that is what it measures. The camera's way is now judged by the longer of two frames, and a picture that stands still is only written down until it has been good once on the PC (docs/setup/record-only-checks.md).",
+  "proof": "commit:5b94bbde3"
+ },
+ "scene": {
+  "digest": "fa203bac8c",
+  "answer": "joinedwalk's sim half run in the cloud with this pack's data: a clear lane over the eastern line (lane 317, tile 5522), a friend is there, the start takes 7 s. Its train phases could never pass (city buildings on the railway, every train waits 8 hours and turns back), so they moved to the frontier pack. flight's one own line here only lets the slow frame two back count in its limit.",
+  "proof": "log:docs/gate/logs/world-scenes.txt"
+ },
+ "art-run": {
+  "digest": "f30a182afd",
+  "answer": "No step does anything new: scan-skin-bake and kin-parts only say how much memory they take (8 GB, measured on the PC on 12-31), so that update.py doesn't start them beside each other. Command, inputs and order are unchanged.",
+  "proof": "log:docs/gate/logs/world-art.txt"
+ },
+ "compiled": {
+  "digest": "2ef597ac8c",
+  "answer": "The whole game built in the trial's copy on the PC on e8878c2d9. Its first build, on b46f4070f, failed with one error (lesson 136), which e8878c2d9 mends.",
+  "proof": "log:docs/gate/logs/world-compiled.txt"
+ },
+ "files-there": {
+  "digest": "3b8427afda",
+  "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing. No art step was due.",
+  "proof": "log:docs/gate/logs/world-files.txt"
+ }
+}

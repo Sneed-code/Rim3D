@@ -1,5 +1,6 @@
 #include "TerrainDressSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -160,7 +161,7 @@ void UTerrainDressSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	Regions.Reset();

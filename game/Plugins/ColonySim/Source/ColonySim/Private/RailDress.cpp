@@ -166,8 +166,11 @@ district::Output railStands(const Map& map, const RailLayout& layout, const Rail
 
 district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors& floors, const RailLayout& layout, uint64_t seed, float beyondM) {
     district::Output out;
-    if (!layout.any() || layout.city || layout.viaduct) {
+    if (!layout.any() || (layout.city && !layout.onward) || layout.viaduct) {
         return out;  // the city's streets carry their own rails
+    }
+    if (layout.onward) {
+        beyondM = 0.0f;  // the next tile lays its own
     }
     RailDresser d{out, Rng(splitMix64(seed ^ 0x747261636BULL))};
     constexpr float kPanel = 4.0f;
@@ -184,15 +187,18 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
             const float pitch = -std::atan(pose.slope) * kRailDressDeg;  // as in the city: turned from up towards ahead
             const CellPos c{static_cast<int>(std::floor(f.x)), static_cast<int>(std::floor(f.y)), 0};
             const bool inside = map.inBounds(c);
+            if (inside && layout.city) {
+                continue;
+            }
             const size_t i = static_cast<size_t>(std::clamp(s / kRailStepM, 0.0f, static_cast<float>(r.deck.size() - 1)));
-            if (inside && r.deck[i] != 0) {
+            if ((inside || layout.onward) && r.deck[i] != 0) {
                 // Bridge spans are twice as long; a pier under every other one.
                 if (bridged % 2 == 0) {
                     const RailFrame b = railFrameAt(r, s + kPanel * 0.5f, 0.0f);
                     d.put("VN_RW_Bridge", b, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, pitch);
                     if (bridged % 4 == 0) {
                         const CellPos under{std::clamp(static_cast<int>(b.x), 0, map.width() - 1), std::clamp(static_cast<int>(b.y), 0, map.height() - 1), 0};
-                        const float deep = b.z - 2.9f - map.groundHeight(under) + 0.8f;
+                        const float deep = b.z - 2.9f - (inside ? map.groundHeight(under) : map.heightAt(b.x, b.y)) + 0.8f;
                         d.put("VN_RW_PierCap", b, -4.0f, 0.0f, 0.0f);
                         if (deep > 0.0f) {
                             d.put("VN_RW_Pier", b, -4.0f, 0.0f, -2.9f, 0.0f, 1.0f, deep);

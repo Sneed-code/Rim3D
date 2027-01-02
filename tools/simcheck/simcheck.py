@@ -13,6 +13,7 @@ About 7 minutes on 4 cores for everything. Needs clang++. Exit 1 = at least one 
 
 import argparse
 import concurrent.futures
+import itertools
 import json
 import os
 import re
@@ -118,6 +119,8 @@ class Source:
         self.dst = Path(out) / "src"
         self.files, self.used, self.made, self.includes = [], set(), set(), set()
         self.macros, self.spaces, self.classes, self.local = set(), {"colony"}, {}, {}
+        self.simTypes = {n for h in (Path(tree) / SIM).glob("Source/ColonySim/Public/**/*.h") for n in re.findall(
+            r"\b(?:class|struct|enum(?:\s+class)?)\s+(?:\w+_API\s+)?([A-Z]\w*)", h.read_text(encoding="utf-8", errors="replace"))}
         for path in sorted(self.src.rglob("*")):
             if path.suffix not in (".h", ".cpp"):
                 continue
@@ -174,10 +177,27 @@ def prelude(source):
     return "\n".join(lines + made)
 
 
+# Words of C++'s own types, as clang spells them.
+PLAIN = set("const std string basic_string string_view char int float double bool unsigned long short signed vector pair array optional map "
+            "unordered_map size_t uint8_t uint16_t uint32_t uint64_t int32_t int64_t colony".split())
+MISFIT = re.compile(r"no viable conversion|no matching |cannot initialize |invalid operands|no viable overloaded|has incompatible initializer")
+
+
+def misfit(message, source):
+    """A type of the sim's put where another is wanted, with no stand-in on either side (a DefId given to a search by name, the last
+    pack, 2026-12-31: clang said so and it was thrown away with the rest)."""
+    if not MISFIT.search(message):
+        return False
+    words = {w for t in re.findall(r"'([^']*)'", message) for w in re.findall(r"[A-Za-z_]\w*", t)}
+    return bool(words & source.simTypes) and words <= source.simTypes | PLAIN
+
+
 def sure(path, message, source):
     """Whether a message is about a name that isn't there, and not about a stand-in. path is from game/Source."""
     message = message.split("; did you mean")[0]  # clang's guess may name the sim where only a stand-in is missing
     if "'colony::" in message or "namespace 'colony" in message:
+        return True
+    if misfit(message, source):
         return True
     m = re.search(r"(?:undeclared identifier|unknown type name|unknown class name|no type named|no template named) '(\w+)'", message)
     if m:
@@ -187,6 +207,21 @@ def sure(path, message, source):
     if not m:
         return False
     return m[3] in source.spaces if m[2] else m[3] in source.classes and m[1] not in KNOWN
+
+
+ARITY = re.compile(r"candidate function.* not viable: (?:requires|allows) .*argument.* provided")
+
+
+def miscounted(message, notes, root):
+    """A call of one of our own functions with too many or too few arguments (TerrBuildChunkMeshes, the pack world, 2027-01-02: one branch took a
+    parameter out, the other brought a new call with it, and git joined them without a word). notes: what clang says under the message. Only when
+    every function it could mean stands in our own source and every one fails by the number alone, so that no stand-in has a part in it."""
+    notes = [n for n in notes if "note:" in n]
+    if not notes or not all(n.startswith(root) for n in notes):
+        return False
+    if message.startswith("no matching function for call to"):
+        return all(ARITY.search(n) for n in notes)
+    return bool(re.match(r"too (?:many|few) arguments to function call", message)) and "declared here" in notes[0]
 
 
 NO_LINK = "has no COLONY_API and its body is in a .cpp of the sim: link error on the PC"
@@ -265,7 +300,7 @@ def markedHeaders(public, third, out):
     marked = Path(out) / "sim"
     shutil.copytree(public, marked)
     (Path(out) / "all.cpp").write_text("".join(f'#include "{f.relative_to(marked).as_posix()}"\n' for f in sorted(marked.rglob("*.h"))), encoding="utf-8")
-    command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-Wno-everything", "-I", str(marked), "-I", str(third), "-I", str(third / "entt"),
+    command = ["clang++", "-fsyntax-only", "-std=c++20", "-ferror-limit=0", "-fshow-overloads=all", "-Wno-everything", "-I", str(marked), "-I", str(third), "-I", str(third / "entt"),
                str(Path(out) / "all.cpp")]
     r = subprocess.run([*command, '-DCOLONYSIM_API=__attribute__((annotate("dll")))', "-Xclang", "-ast-dump=json", "-Xclang", "-ast-dump-filter=colony::"],
                        capture_output=True, encoding="utf-8", errors="replace")
@@ -349,21 +384,26 @@ def check(tree, only=None, everything=None, say=print):
         if broken:
             found.add(("the sim's headers don't compile by themselves, so link errors aren't seen", 0, broken[-300:]))
         links = set()
+        counted = set()
         with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
             for text in pool.map(run, todo):
-                for line in text.splitlines():
+                lines = text.splitlines()
+                for at, line in enumerate(lines):
                     m = re.match(re.escape(str(source.dst)) + r"/(\S+?):(\d+):\d+: (?:fatal )?error: (.*)", line)
                     w = re.match(re.escape(str(source.dst)) + r"/(\S+?):(\d+):\d+: warning: '.*?' is deprecated: (.*?) \[-W", line)
                     if w:
                         links.add(("game/Source/" + w[1], int(w[2]), f"colony::{w[3]} {NO_LINK}"))
                     elif m:
                         found.add(("game/Source/" + m[1], int(m[2]), m[3]))
+                        under = list(itertools.takewhile(lambda x: ": error: " not in x and ": warning: " not in x, lines[at + 1:]))
+                        if miscounted(m[3], under, str(source.dst)):
+                            counted.add(("game/Source/" + m[1], int(m[2]), m[3]))
                     elif "fatal error" in line:
                         found.add(("a header is missing", 0, line[-300:]))
         if everything:
             Path(everything).write_text("".join(f"{f}:{n}: {m}\n" for f, n, m in sorted(found)), encoding="utf-8")
         say(f"simcheck: {len(todo)} files compiled")
-        return sorted(links) + sorted(f for f in found if f[1] == 0 or sure(f[0].removeprefix("game/Source/"), f[2], source))
+        return sorted(links) + sorted(f for f in found if f[1] == 0 or f in counted or sure(f[0].removeprefix("game/Source/"), f[2], source))
     finally:
         shutil.rmtree(out, ignore_errors=True)
 

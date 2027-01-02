@@ -68,6 +68,9 @@ public:
 	void SetScopeAllowed(bool bAllowed) { bScopeAllowed = bAllowed; }
 	/** Puts the camera where it is heading right now (after switching bodies or views), with no soft follow. */
 	void SnapCamera();
+	/** Over the line onto a joined tile (FSimCrossing): the same body under another number, its place in the new map's metres.
+	 *  The speed, the view and the camera go on untouched. */
+	void CarryOver(colony::Entity NewThing, const FVector2D& ShiftM);
 	/** The death screen: no walking, jumping, aiming or mode keys; the mouse still turns the camera and the wheel zooms. */
 	void SetFrozen(bool bFreeze) { bFrozen = bFreeze; }
 	bool IsFrozen() const { return bFrozen; }

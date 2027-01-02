@@ -18,10 +18,13 @@
 #include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trains.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
+#include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
 
 #include "MovementSystem.h"
@@ -36,6 +39,11 @@ namespace colony {
 
 void Sim::setUpRiding() {
     riding_ = std::make_unique<RidingSystem>(*things_, map_, *combat_, *health_, *fighters_, *animals_, *aircraft_, *defs_, time_);
+    if (settings_.world.joined) {
+        riding_->setOutside([this](float x, float y, float radius) {
+            return outerLand_ != nullptr && swimmerFitsAt(map_, x, y, radius, 0) && !map_.solids().hits(x, y, radius, 0);
+        });
+    }
     riding_->setDefense(defense_.get());
     // Everyone flung through the air (docs/design/thrown-bodies.md).
     thrown_ = std::make_unique<ThrowSystem>(*things_, map_, *combat_, *health_, *aircraft_, *fighters_, *defs_, time_);
@@ -78,6 +86,14 @@ void Sim::setUpRiding() {
 void Sim::applyRideCommand(const RideCommand& command, uint64_t id) {
     std::string error;
     bool ok = true;
+    const Rider* const seated = riding_->of(command.pawn);
+    if (command.action != RideAction::AutoTrips && (rideOnTrain(command.craft) || (seated != nullptr && rideOnTrain(seated->craft)))) {
+        ok = command.action == RideAction::Mount ? boardTrain(command.pawn, command.craft, error) : leaveTrain(command.pawn, error);
+        if (!ok) {
+            commandFailed(id, "train: " + error);
+        }
+        return;
+    }
     switch (command.action) {
         case RideAction::Mount:
             ok = riding_->orderMount(command.pawn, command.mount, command.craft, command.seat, error);
@@ -246,6 +262,15 @@ void Sim::writeRiders(Snapshot& out) const {
             continue;
         }
         view->riding = r.craft;
+        if (rideOnTrain(r.craft)) {
+            TrainSeat seat;
+            if (trains_ && trains_->seatAt(r.craft, r.seat, seat)) {
+                view->x = seat.pose.x;
+                view->y = seat.pose.y;
+                view->z = seat.pose.z;
+            }
+            continue;
+        }
         const Aircraft* a = aircraft_->find(r.craft);
         const AircraftSpec* spec = a != nullptr ? aircraft_->spec(a->def) : nullptr;
         const size_t at = r.seat > 0 ? static_cast<size_t>(r.seat - 1) * 3 : 0;

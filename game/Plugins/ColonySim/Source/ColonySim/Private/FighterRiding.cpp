@@ -48,6 +48,13 @@ bool FighterSystem::rideStep(Entity pawn, Fighter& f) {
         return false;
     }
     entt::registry& reg = things_.registry();
+    if (rideOnTrain(reg.get<Rider>(pawn).craft)) {
+        if (f.walk != 0) {
+            stop(pawn, f);  // it was on its way to the train
+        }
+        f.hasSpot = false;
+        return true;  // it sits and waits
+    }
     std::string ignored;
     const auto getOff = [&] {
         stop(pawn, f);

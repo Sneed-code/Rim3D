@@ -40,7 +40,7 @@ public:
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
-private:
+protected:
 	struct FRoof
 	{
 		UProceduralMeshComponent* Body = nullptr;
@@ -54,6 +54,8 @@ private:
 	};
 
 	void Teardown();
+
+private:
 	void Rebuild();
 	void ApplyVisibility(bool bForce);
 	bool WantRoofs() const;

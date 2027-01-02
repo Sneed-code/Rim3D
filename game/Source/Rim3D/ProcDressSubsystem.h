@@ -62,7 +62,10 @@ private:
 		int64 Instances = 0;
 	};
 
+protected:
 	void Reset();
+
+private:
 	void LoadMeshes(const colony::ProcDress& Dress);
 	/** Loads the plant library's models the pieces of this map pick, after the pieces' own meshes. */
 	void LoadPlantModels(const colony::ProcDress& Dress);

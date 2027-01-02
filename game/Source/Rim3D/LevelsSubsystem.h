@@ -137,7 +137,10 @@ private:
 	};
 	const FFloorStyle* StyleOf(uint32 DefValue);
 
+protected:
 	void Teardown();
+
+private:
 	void RebuildAll();
 	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY);
 	void RebuildSlab(FSlab& Slab, int32 Level, int32 ChunkX, int32 ChunkY, bool bRoofs);

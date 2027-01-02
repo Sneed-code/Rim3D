@@ -11,6 +11,7 @@
 #include "ColonySim/Hold.h"
 #include "ColonySim/Looks.h"
 
+#include "BeyondBodies.h"
 #include "MeleePose.h"
 
 #include "GunReloads.h"
@@ -25,6 +26,7 @@ namespace WeaponHolster { struct FDrawPath; }
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class USimPawnSubsystem;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -573,6 +575,14 @@ private:
 	TMap<uint64, TObjectPtr<UStaticMesh>> ShieldMeshes;
 
 	TMap<uint32, FPawnWeapons> Weapons;
+	/** The same for the people over the line (BeyondBodies.h); in Weapons while they are drawn. */
+	TBeyondBodies<FPawnWeapons> BeyondWeapons;
+	void OnCrossed(const FSimCrossing& Crossing);
+	void OnPassed(const FSimPassing& Passing);
+	/** The weapons of everybody on the map the bridge shows. */
+	void DrawShown(USimSubsystem& Source, const USimPawnSubsystem& Pawns);
+	FDelegateHandle CrossedHandle;
+	FDelegateHandle PassedHandle;
 	/** colony::holdFor by weapon def, and what a worn piece adds under a holster by its def: read from the defs once
 	 *  (docs/design/crowd-fps.md). Both empty again with a new sim. */
 	struct FHeldAs

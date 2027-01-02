@@ -285,6 +285,7 @@ Misc/Parse.h
 Misc/Paths.h
 Misc/QueuedThreadPool.h
 Misc/ScopeExit.h
+Misc/ScopeLock.h
 Misc/SecureHash.h
 Modules/ModuleManager.h
 NiagaraComponent.h

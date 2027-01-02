@@ -1,5 +1,6 @@
 #include "GlassHouseSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -275,7 +276,7 @@ void UGlassHouseSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	LevelMeshes.Reset();
@@ -783,6 +784,10 @@ void UGlassHouseSubsystem::ApplyVisibility(bool bForce)
 
 void UGlassHouseSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (GetClass() != StaticClass())
+	{
+		return;  // the one that draws the next tile ahead (JoinedAhead.h) breaks no windows
+	}
 	if (Event.type != colony::EventType::WindowBroken || GGlassHousesShards.GetValueOnGameThread() == 0 ||
 		GGlassHousesEnable.GetValueOnGameThread() == 0)
 	{
