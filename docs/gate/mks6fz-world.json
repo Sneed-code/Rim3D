@@ -23,5 +23,15 @@
   "digest": "f30a182afd",
   "answer": "No step does anything new: scan-skin-bake and kin-parts only say how much memory they take (8 GB, measured on the PC on 12-31), so that update.py doesn't start them beside each other. Command, inputs and order are unchanged.",
   "proof": "log:docs/gate/logs/world-art.txt"
+ },
+ "compiled": {
+  "digest": "2ef597ac8c",
+  "answer": "The whole game built in the trial's copy on the PC on e8878c2d9. Its first build, on b46f4070f, failed with one error (lesson 136), which e8878c2d9 mends.",
+  "proof": "log:docs/gate/logs/world-compiled.txt"
+ },
+ "files-there": {
+  "digest": "3b8427afda",
+  "answer": "tools/pack_files.py ran in the trial's copy on the PC with this pack's lists: 0 missing. No art step was due.",
+  "proof": "log:docs/gate/logs/world-files.txt"
  }
 }
