@@ -7,7 +7,7 @@ class Lat:
     def at(s,Q,NQ,lap=None,wide=12,p=1.28):
         n=len(Q); I=np.zeros(n,int); O=np.zeros((n,4)); 
         for i in range(0,n,200000):
-            q=Q[i:i+200000]; j=s.tree.query(q,k=wide,workers=-1)[1]; v=q[:,None]-s.C[j]; a=(v*s.d[j]).sum(-1)/s.la[j]; c=(v*s.s[j]).sum(-1)/s.lc[j]; u=(v*s.N[j]).sum(-1)/s.sz[j]; m=(np.abs(a)**p+np.abs(c)**p)**(1/p)+.35*np.abs(u)+3*((NQ[i:i+200000,None]*s.N[j]).sum(-1)<-.1); k=np.argsort(m,1)[:,:2]; r=np.arange(len(q)); I[i:i+200000]=j[r,k[:,0]]; O[i:i+200000]=np.c_[a[r,k[:,0]],c[r,k[:,0]],(m[r,k[:,1]]-m[r,k[:,0]])*.62,m[r,k[:,0]]]
+            q=Q[i:i+200000]; j=s.tree.query(q,k=wide,workers=-1)[1]; v=q[:,None]-s.C[j]; a=(v*s.d[j]).sum(-1)/s.la[j]; c=(v*s.s[j]).sum(-1)/s.lc[j]; u=(v*s.N[j]).sum(-1)/s.sz[j]; m=(np.abs(a)**p+np.abs(c)**p)**(1/p)+.35*np.abs(u)+3*((NQ[i:i+200000,None]*s.N[j]).sum(-1)<-.1)+(s.off[j] if hasattr(s,'off') else 0); k=np.argsort(m,1)[:,:2]; r=np.arange(len(q)); I[i:i+200000]=j[r,k[:,0]]; O[i:i+200000]=np.c_[a[r,k[:,0]],c[r,k[:,0]],(m[r,k[:,1]]-m[r,k[:,0]])*.62,m[r,k[:,0]]]
         return I,O
 def lay(P,N,T,zone,B,old,sz_old,count,asp=1.25):
     """zone: per point name index array {name:weight}; B joints cm; old: Laid with the usual spread; count {name: scales round}"""

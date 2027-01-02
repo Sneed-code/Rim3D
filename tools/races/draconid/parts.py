@@ -38,22 +38,22 @@ def web(A,B,sag,n=16,kind='web',bone='head',**k):
         u=i/n; h=4*u*(1-u)
         for j in range(m): P.append(A[j]*(1-u)+B[j]*u+sag[j]*h); al.append(j/(m-1)); ac.append(u)
     return part(P,grid(n+1,m,False),kind,al,ac,bone=bone,**k)
-def ridge(sk,P,w,h,n=90,m=17,over=.0,lap=1.0,sg=1):
+def ridge(sk,P,w,h,n=260,m=25,over=.0,lap=1.0,sg=1):
     "bony plates in a row along a line on the skin: P the line, w half widths, h heights; over: how far it leans to its outer side"
     C=line(np.array(P,float),n); q,nn,_=sk.at(C); C=q+nn*np.clip(((C-q)*nn).sum(1),-.1,.5)[:,None]
     for _ in range(6): C[1:-1]=(C[:-2]+2*C[1:-1]+C[2:])/4; nn[1:-1]=(nn[:-2]+2*nn[1:-1]+nn[2:])/4
     nn=unit(nn); t=unit(np.gradient(C,axis=0)); sd=unit(np.cross(t,nn))*sg; s=np.linspace(0,1,n); x=np.linspace(0,1,len(P)); W=np.interp(s,x,w)*(np.sqrt(np.clip(1-(2*s-1)**8,0,1))*.9+.1); H=np.interp(s,x,h)*(1-(2*s-1)**10*.9); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; ph=L/lap; f=ph-np.floor(ph); u=np.linspace(-1,1,m); o=[];al=[];ac=[];nu=[]
     for i in range(n):
-        g=.10*H[i]*(f[i]-.5)*2+.03; pr=(1-np.abs(u)**2.1)**.8; z=(H[i]+g)*pr-.35*(np.abs(u)**6)-.05; o.append(C[i]+sd[i]*(u*W[i]+over*H[i]*pr)[:,None]*(1+.05*f[i])+nn[i]*z[:,None]); al+=[f[i]]*m; ac+=list(u); nu+=[np.mod(np.sin(np.floor(ph[i])*12.9+w[0]*77)*4375.,1)]*m
+        g=.16*(f[i]-.5)-.13*np.exp(-(min(f[i],1-f[i])/.035)**2)+.03; pr=(1-np.abs(u)**2.1)**.8; z=(H[i]+g)*pr-.35*(np.abs(u)**6)-.05; o.append(C[i]+sd[i]*(u*W[i]+over*H[i]*pr)[:,None]*(1+.05*f[i])+nn[i]*z[:,None]); al+=[f[i]]*m; ac+=list(u); nu+=[np.mod(np.sin(np.floor(ph[i])*12.9+w[0]*77)*4375.,1)]*m
     return part(np.array(o).reshape(-1,3),grid(n,m,False),'ridge',al,ac,f=np.array(nu))
 def brows(sex,G,N):
     "the heavy slanting brow from the nose's bridge to the horn, and the ribs the crest stands on"
     L=G['lift']; Y=G['Y']; sk=Skin(Y,N,G['near']&~G['ins']&(G['er']>1.25)); k=.80 if sex=='f' else 1.; X=.93 if sex=='f' else 1.; e=np.array(G['balls'][0][0])*1.; e[0]=abs(e[0]); out=[]; tp=lambda x,y:top(Y,G['T'][G['near'][G['T']].all(1)],x+L[0],y+L[1])
     for sg in(1,-1):
-        b=np.array([(.95*X,-7.6,-1.4),(1.9*X,-5.2,.3),(e[0]-1.9,-3.1,1.5),(e[0]-.1,-2.2,2.0),(e[0]+1.6,-.6,2.5),(e[0]+2.6,2.4,3.0),(e[0]+2.6,6.0,4.0)])*[sg,1,1]+L; out.append(ridge(sk,b,np.array([.45,.85,1.15,1.25,1.2,1.1,1.1])*k,np.array([.25,.75,1.15,1.25,1.05,.8,.6])*k,over=.35,lap=1.5*k,sg=1))
-        r=np.array([tp(sg*x*X,y) for x,y in((.75,-5.6),(1.5,-3.6),(2.4,-1.2),(3.4,2.2),(4.4,6.),(5.2,10.))]); out.append(ridge(sk,r,np.array([.3,.42,.5,.55,.6,.6])*k,np.array([.25,.5,.6,.6,.55,.4])*k,lap=.95*k))
-        j=np.array([(e[0]-1.6,-4.0,-2.2),(e[0]+.2,-2.3,-3.0),(e[0]+1.9,0.,-3.0),(e[0]+3.0,3.,-2.6),(e[0]+3.3,6.,-1.6)])*[sg,1,1]+L; out.append(ridge(sk,j,np.array([.4,.6,.75,.8,.7])*k,np.array([.12,.3,.45,.45,.3])*k,lap=1.2*k))
-    m=np.array([tp(0,y) for y in(-8.6,-6.,-3.4,-.6,3.,7.,11.)]); out.append(ridge(sk,m,np.array([.3,.42,.5,.55,.6,.65,.6])*k,np.array([.15,.4,.6,.7,.65,.55,.4])*k,lap=.95*k)); return out
+        b=np.array([(.95*X,-7.6,-1.4),(1.9*X,-5.2,.3),(e[0]-1.9,-3.1,1.5),(e[0]-.1,-2.2,2.0),(e[0]+1.6,-.6,2.5),(e[0]+2.6,2.4,3.0),(e[0]+2.6,6.0,4.0)])*[sg,1,1]+L; out.append(ridge(sk,b,np.array([.5,1.0,1.5,1.7,1.6,1.4,1.3])*k,np.array([.25,.75,1.15,1.25,1.05,.8,.6])*k,over=.35,lap=2.7*k,sg=1))
+        r=np.array([tp(sg*x*X,y) for x,y in((.75,-5.6),(1.5,-3.6),(2.4,-1.2),(3.4,2.2),(4.4,6.),(5.2,10.))]); out.append(ridge(sk,r,np.array([.3,.42,.5,.55,.6,.6])*k,np.array([.25,.5,.6,.6,.55,.4])*k,lap=1.9*k))
+        j=np.array([(e[0]-1.6,-4.0,-2.2),(e[0]+.2,-2.3,-3.0),(e[0]+1.9,0.,-3.0),(e[0]+3.0,3.,-2.6),(e[0]+3.3,6.,-1.6)])*[sg,1,1]+L; out.append(ridge(sk,j,np.array([.5,.85,1.1,1.2,1.0])*k,np.array([.12,.3,.45,.45,.3])*k,lap=2.2*k))
+    m=np.array([tp(0,y) for y in(-8.6,-6.,-3.4,-.6,3.,7.,11.)]); out.append(ridge(sk,m,np.array([.3,.42,.5,.55,.6,.65,.6])*k,np.array([.15,.4,.6,.7,.65,.55,.4])*k,lap=1.9*k)); return out
 def crest(sex,G,N):
     "three rows of spikes over the crown, tallest at the back, with skin between them; then a row down the nape"
     w=sex=='f'; L=G['lift']; Y=G['Y']; T=G['T'][G['near'][G['T']].all(1)]; sk=Skin(Y,N,G['near']&~G['ins']); k=.80 if w else 1.38; X=.9 if w else 1.; out=[]; rows=[]
@@ -72,7 +72,7 @@ def crest(sex,G,N):
     return out
 def ears(sex,G,N):
     "a fin behind each cheek: bony ribs fanned back with skin between them"
-    w=sex=='f'; L=G['lift']; out=[]; k=.92 if w else 1.; root=np.array([8.6*(.93 if w else 1),6.6,-1.6])+L; sk=Skin(G['Y'],N,G['near']&~G['ins'])
+    w=sex=='f'; L=G['lift']; out=[]; k=.74 if w else .70; root=np.array([8.6*(.93 if w else 1),6.6,-1.6])+L; sk=Skin(G['Y'],N,G['near']&~G['ins'])
     for sg in(1,-1):
         tips=[(13.2,15.0,5.2),(14.8,17.6,1.6),(14.9,17.0,-2.6),(13.4,13.8,-5.8),(11.2,10.2,-7.4)]; rb=[]; n=18
         for i,t in enumerate(tips):
