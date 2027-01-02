@@ -35,6 +35,9 @@ namespace FaceHold
 	/** The thing of this name, false when it isn't one that goes to the face. */
 	RIM3D_API bool Of(const colony::DefDatabase* Defs, const std::string& Tool, FThing& Out);
 
+	/** A hand as it is drawn now; false while it isn't. */
+	RIM3D_API bool HandOf(const ASimPawnActor& Actor, bool bRight, colony::holds::Hand& Out);
+
 	struct FPlaced
 	{
 		FTransform Thing;

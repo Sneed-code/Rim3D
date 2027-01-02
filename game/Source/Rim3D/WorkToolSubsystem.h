@@ -60,6 +60,13 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
+	/** The model of a thing in people's hands (WorkTools.motionTools), or null while it isn't on this machine. */
+	UStaticMesh* GetMotionMesh(const std::string& Name)
+	{
+		float TipCm = 0.0f;
+		return MotionToolMesh(Name, TipCm);
+	}
+
 	/** Whether the snapshot puts this pawn in a work loop here (its hands on a tool, its weapon holstered). */
 	static bool UsesWorkLoop(const colony::ThingView& View);
 
@@ -124,6 +131,19 @@ private:
 	TSet<FString> ClipsTried;
 	/** Per working pawn actor: its tool. Weak, so a pawn that goes away takes its tool with it. */
 	TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>> Axes;
+	/** How long each has had its tool in the hand (game seconds), and whether that is a long one: out of the belt or off the back, and
+	 *  there again or onto the ground at the end (UCarriedThingsSubsystem). */
+	enum class EAway : uint8 { Back, Eaten, Lies };  // how it leaves the hand: where it came from, swallowed, or let go of by the clip itself
+	struct FTakenOut
+	{
+		double Since = 0.0;
+		bool bLong = false;
+		EAway Away = EAway::Back;
+	};
+	TMap<TWeakObjectPtr<ASimPawnActor>, FTakenOut> TakenOut;
+	TMap<TWeakObjectPtr<ASimPawnActor>, FTakenOut> OthersOut;
+	/** Away with what was in a hand: back where it came from, or dropped. */
+	void PutAway(const TWeakObjectPtr<ASimPawnActor>& Actor, const TWeakObjectPtr<UStaticMeshComponent>& Held, const FTakenOut* Taken);
 	/** What they have in the other hand, and who had it this tick. */
 	TMap<TWeakObjectPtr<ASimPawnActor>, TWeakObjectPtr<UStaticMeshComponent>> Others;
 	TSet<TWeakObjectPtr<ASimPawnActor>> WithOther;
@@ -147,6 +167,7 @@ private:
 	void EndWelder(FWeldKit& Kit);
 	void KickUpDust(ASimPawnActor& Actor, EWork Work, bool bWelding, double Now);
 	UStaticMesh* MaskMesh();
+	double StepSeconds = 0.0;  // of the game, this frame
 	int32 MasksShown = 0;
 	int32 DustKicked = 0;
 	int32 AxesShown = 0;

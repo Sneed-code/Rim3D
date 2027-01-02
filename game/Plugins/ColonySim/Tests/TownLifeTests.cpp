@@ -14,11 +14,14 @@
 #include "ColonySim/TownGen.h"
 #include "ColonySim/TownLife.h"
 #include "ColonySim/Towns.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/WorkMotions.h"
 
 #include <doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <set>
 #include <string>
@@ -96,6 +99,69 @@ Entity lifeWall(const Sim& sim, const Town& t) {
     return found;
 }
 
+// A day in a town: who was seen at what, and whether two who do something together are where they should be.
+void lifeTwoBegin(const std::string& style) {
+    INFO(style);
+    uint32_t id = 0;
+    auto sim = lifeTown(style, style, id);
+    TOWNLIFE_REQUIRE(sim != nullptr);
+    const Town& t = *sim->towns()->town(id);
+    const entt::registry& reg = sim->things().registry();
+    std::set<std::string> acts, twos, carried;
+    Snapshot shot;
+    int apartWrong = 0, tooSoon = 0;
+    const MotionBook book = MotionBook::read(*lifeDefs());
+    for (int i = 0; i < 8 * kSecondsPerHour; ++i) {
+        sim->step();
+        if (i < 600 || i % 40 != 0) continue;
+        sim->writeSnapshot(shot);
+        for (const ThingView& v : shot.things) {
+            if (v.motion < 0 || !reg.all_of<TownWorker>(v.id)) continue;
+            const MotionView& m = shot.motions[static_cast<size_t>(v.motion)];
+            const WorkMotion* w = book.find(m.def);
+            if (w == nullptr) continue;
+            if (w->upper) carried.insert(w->name);
+            else if (w->partner >= 0) twos.insert(w->name);
+            else acts.insert(w->name);
+            if (w->partner < 0 || !m.placed || w->name.rfind("PairTown", 0) != 0) continue;
+            const auto other = std::find_if(shot.things.begin(), shot.things.end(), [&](const ThingView& o) { return o.id == m.with; });
+            if (other == shot.things.end() || other->motion < 0) {
+                ++tooSoon;
+                continue;
+            }
+            const MotionView& n = shot.motions[static_cast<size_t>(other->motion)];
+            const float d = std::hypot(m.x - n.x, m.y - n.y);
+            apartWrong += n.def == m.def && std::fabs(n.sync - m.sync) < 1.0e-4f && d > 0.2f && d < 3.0f ? 0 : 1;
+            apartWrong += std::hypot(m.x - v.x, m.y - v.y) < 0.8f ? 0 : 1;  // a step at most from where the town has them
+        }
+    }
+    std::string seen;
+    for (const auto* set : {&acts, &twos, &carried}) {
+        for (const std::string& n : *set) seen += n + " ";
+        seen += "| ";
+    }
+    MESSAGE(style, ": ", seen);
+    CHECK(acts.size() > 15);
+    CHECK(twos.size() >= 2);
+    CHECK(carried.size() >= 2);
+    CHECK(apartWrong == 0);
+    CHECK(tooSoon == 0);
+    // A shot by the edge of town.
+    sim->towns()->startle(id, sim->time().seconds + 900);
+    for (int i = 0; i < 60; ++i) sim->step();
+    int calm = 0, hiding = 0;
+    for (const TownResident& r : t.residents) {
+        const Entity e = lifeEntity(r.pawn);
+        if (!r.alive || r.pawn == 0 || !reg.valid(e)) continue;
+        const Job& job = reg.get<Worker>(e).job;
+        if (job.type != JobType::TownChore) continue;
+        const TownChore& c = sim->townLife().rules().chores[static_cast<size_t>(job.count)];
+        ((c.when & kChoreStartled) != 0 ? hiding : calm) += 1;
+    }
+    CHECK(calm == 0);
+    CHECK(hiding > 3);
+}
+
 }  // namespace
 
 TEST_CASE("town life: the rules are read, and every people's day has its hour") {
@@ -103,10 +169,12 @@ TEST_CASE("town life: the rules are read, and every people's day has its hour") 
     CHECK(rules.present);
     CHECK(rules.chores.size() > 60);
     std::set<std::string> ids;
+    std::set<int> follows;  // these only ever come after another
+    for (const TownChore& c : rules.chores) follows.insert(c.then);
     for (const TownChore& c : rules.chores) {
         INFO(c.id);
         CHECK(ids.insert(c.id).second);
-        CHECK(c.weight > 0.0f);
+        CHECK((c.weight > 0.0f || follows.count(static_cast<int>(&c - rules.chores.data())) == 1));
         if (c.place == ChorePlace::Thing) CHECK(!c.things.empty());
         if (c.place == ChorePlace::Beside) CHECK(c.needs >= 0);
     }
@@ -115,6 +183,65 @@ TEST_CASE("town life: the rules are read, and every people's day has its hour") 
     CHECK(town.hoursLater.at("ThirdShift") == rules.hoursLater.at("ThirdShift"));
     CHECK(town.roleWork.count("Guard") == 1);
 }
+
+TEST_CASE("town life: everything the filmed chores name is there, and two who do something together have somebody to do it with") {
+    const TownLifeRules rules = TownLifeRules::read(*lifeDefs());
+    const MotionBook book = MotionBook::read(*lifeDefs());
+    int pairs = 0, loads = 0, chained = 0;
+    for (const TownChore& c : rules.chores) {
+        INFO(c.id);
+        if (c.place == ChorePlace::With) {
+            ++pairs;
+            CHECK(!c.with.empty());
+            const WorkMotion* two = book.pairAct(c.act);
+            CHECK(two != nullptr);
+            CHECK((two == nullptr || two->partner >= 0));
+        }
+        if (!c.load.empty()) {
+            ++loads;
+            const WorkMotion* over = book.during(c.load.c_str());
+            CHECK(over != nullptr);
+            CHECK((over == nullptr || over->upper));
+        }
+        if (c.then >= 0) {
+            ++chained;
+            const uint32_t next = rules.chores[static_cast<size_t>(c.then)].roles;  // 0: anybody
+            CHECK((next == 0 || (c.roles != 0 && (next & c.roles) == c.roles)));  // the same one goes on with it
+        }
+    }
+    CHECK(pairs >= 11);
+    CHECK(loads >= 8);
+    CHECK(chained >= 8);
+    CHECK(std::any_of(rules.chores.begin(), rules.chores.end(), [](const TownChore& c) { return (c.when & kChoreStartled) != 0; }));
+}
+
+TEST_CASE("town life: what is served over has room for one on both its long sides") {
+    int seen = 0, blocked = 0;
+    for (const char* style : {"ClanGentle", "Ropewalk"}) {
+        uint32_t id = 0;
+        auto sim = lifeTown(style, style, id);
+        TOWNLIFE_REQUIRE(sim != nullptr);
+        for (const auto [e, thing, owned, print] : sim->things().registry().view<const Thing, const TownOwned, const Footprint>().each()) {
+            if (owned.town != id || !sim->defs().get(thing.def).flag("building.counter")) continue;
+            ++seen;
+            const CellRect r = print.rect();
+            const bool along = r.sizeX >= r.sizeY;
+            for (int side = 0; side < 2; ++side) {
+                bool free = true;
+                for (int i = 0; i < (along ? r.sizeX : r.sizeY); ++i) {
+                    const CellPos c = along ? CellPos{r.minX + i, side == 0 ? r.minY - 1 : r.minY + r.sizeY, r.level} : CellPos{side == 0 ? r.minX - 1 : r.minX + r.sizeX, r.minY + i, r.level};
+                    free = free && sim->map().buildingAt(c) == kNoEntity;
+                }
+                blocked += free ? 0 : 1;
+            }
+        }
+    }
+    CHECK(seen >= 2);
+    CHECK(blocked == 0);
+}
+
+TEST_CASE("town life: two begin together, face to face, and a shot ends every chore among the clans") { lifeTwoBegin("ClanGentle"); }
+TEST_CASE("town life: two begin together, face to face, and a shot ends every chore in an industrial town") { lifeTwoBegin("Ropewalk"); }
 
 TEST_CASE("town life: people are seen at many trades, talk to each other and leave their posts by day only for that") {
     uint32_t id = 0;

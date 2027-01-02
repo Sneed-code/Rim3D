@@ -233,6 +233,23 @@ right up to arrival. Hands-on work skips walking because the player is already i
 the sim in the reserved bed immediately for the night skip. If visible, the drawn pawn walks the gap at
 1.8 m/s before lying down. A carried body is already off its feet and still follows the carrier.
 
+## What is in the hand (sneed, 2027-01-02)
+
+"whenever someone does something a rule system exists to ensure seamless restored motion ... even if they are disturbed": for the things
+people hold that is `Carried.h`, one rule for all of them, drawn by `UCarriedThingsSubsystem`. Nothing appears in a hand or vanishes from
+it in sight.
+
+- A motion names its things (`things`, `partnerThings` in Motions): which hand, from when to when in the clip, where it comes from (`source`:
+  belt, goods, ground, partner) and where it goes (`end`). How each is held, lies and falls stands in WorkTools `motionTools`.
+- Small things glide out of the belt or a pile and back while they grow or shrink; big ones are lifted from where they lie and set down.
+- Calm end: put away. Called off in a hurry: big things are dropped, small ones put away on the run. Hit, thrown down, called to arms:
+  everything falls from where it is, bounces, turns onto its side and lies there until nobody has looked for a while.
+- From hand to hand (`partner`): the receiver takes it where the giver has it. Lifted by two (`shared`): it hangs between the hands of both.
+  A scroll is as wide as its reader holds it (`wideCm`). Three balls fly by the throws marked in the clip.
+- A piece of the town that is lifted (`lifts`, the chest) is hidden where it stood and stands there again when it is set down.
+- Work tools, smokes and bottles (`UWorkToolSubsystem`) come out and go away by the same rule (`TakeOut`, `LetGo`).
+- `touches` with `given: true` are set by hand and kept by `find_touches.py`; when all of a motion's are, the distance (`apart`) is, too.
+
 ## What the tests guard
 
 `BodyMotionTests.cpp`: a clip takes the body exactly along its path and for ten seconds afterwards nothing brings it

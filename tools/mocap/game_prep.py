@@ -21,7 +21,7 @@ FPS = 30
 # closer: (metres forward, in from, to, out from, to seconds): the tracking kept the two of a hug apart, so each steps in more.
 # head: turned so the head points to +Y at the "start" or the "end"; turn: degrees more. origin: where the hips are at (0, 0).
 # along: metres towards +Y (the head of a bed: the toes stay clear of its foot board). close: a loop made of parts, its end
-# blended into its beginning.
+# blended into its beginning. narrow: degrees each leg comes in, where somebody was filmed standing too wide (the feet stay flat).
 CLIPS = {
     "BedLieDown": {"parts": [("LieDownInBed", 0.0, 6.2, False)], "head": "end", "origin": "end", "scoot": (-0.25, 1.1, 2.1),
                    "comment": "Into bed: stands at the bed's side (on its right), sits, swings its legs up, lies down."},
@@ -55,6 +55,14 @@ CLIPS = {
                     "comment": "One sideways stroke with the right hand, over and over."},
     "SmokeEasy": {"parts": [("SmokeDraw", 0.5, 4.2, False), ("SmokeDraw", 4.2, 3.5, True, 5)], "origin": "start", "loop": True, "close": True,
                     "comment": "A draw on a smoke, standing; then the arm held out at ease for a while."},
+    "PlayFluteStand": {"parts": [("PlayFlute", 0.0, None, False)], "origin": "start", "loop": True, "narrow": 6.5,
+                       "comment": "Plays a flute to the right, the feet under the hips."},
+    "JuggleStand": {"parts": [("Juggle", 0.0, None, False)], "origin": "start", "loop": True, "narrow": 4.0,
+                    "comment": "Juggles three balls, the feet under the hips."},
+    "PickUpLoad": {"parts": [("PickUpBasket", 0.4, 1.3, False, 1.6)], "origin": "end",
+                   "comment": "Bends to a basket or box on the ground and comes up with it in both hands."},
+    "PutDownLoad": {"parts": [("PickUpBasket", 1.3, 0.4, True, 1.6)], "origin": "start",
+                    "comment": "Sets a basket or box down on the ground and straightens up (the picking up, backwards)."},
     "PairCuddleB": {"parts": [("PairCuddlePartner", 0.0, None, False)], "own": True, "pair": "PairCuddle", "loop": True},
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
@@ -62,6 +70,20 @@ CLIPS = {
     "PairPassJointB": {"parts": [("PairPassJointPartner", 0.0, None, False)], "own": True, "pair": "PairPassJoint"},
     "PairGiveLightB": {"parts": [("PairGiveLightPartner", 0.0, None, False)], "own": True, "pair": "PairGiveLight"},
     "PairTalkSmokeB": {"parts": [("PairTalkSmokePartner", 0.0, None, False)], "own": True, "pair": "PairTalkSmoke", "loop": True},
+    "PairBarkeeperB": {"parts": [("PairBarkeeperPartner", 0.0, None, False)], "own": True, "pair": "PairBarkeeper"},
+    "PairBegCoinB": {"parts": [("PairBegCoinPartner", 0.0, None, False)], "own": True, "pair": "PairBegCoin"},
+    "PairBlessingB": {"parts": [("PairBlessingPartner", 0.0, None, False)], "own": True, "pair": "PairBlessing"},
+    "PairGateGuardB": {"parts": [("PairGateGuardPartner", 0.0, None, False)], "own": True, "pair": "PairGateGuard"},
+    "PairGiveBreadB": {"parts": [("PairGiveBreadPartner", 0.0, None, False)], "own": True, "pair": "PairGiveBread"},
+    "PairHaggleB": {"parts": [("PairHagglePartner", 0.0, None, False)], "own": True, "pair": "PairHaggle"},
+    "PairLoadCartB": {"parts": [("PairLoadCartPartner", 0.0, None, False)], "own": True, "pair": "PairLoadCart"},
+    "PairPickpocketB": {"parts": [("PairPickpocketPartner", 0.0, None, False)], "own": True, "pair": "PairPickpocket"},
+    "PairPortersA": {"parts": [("PairPorters", 0.0, 3.4, False), ("PairPorters", 3.4, 0.0, True)], "own": True, "pair": "PairPorters",
+                     "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood."},
+    "PairPortersB": {"parts": [("PairPortersPartner", 0.0, 3.4, False), ("PairPortersPartner", 3.4, 0.0, True)], "own": True, "pair": "PairPorters",
+                     "comment": "Two take a heavy chest by its ends, lift it, and set it down again where it stood."},
+    "PairSealDealB": {"parts": [("PairSealDealPartner", 0.0, None, False)], "own": True, "pair": "PairSealDeal"},
+    "PairServePotB": {"parts": [("PairServePotPartner", 0.0, None, False)], "own": True, "pair": "PairServePot"},
     "PairShareBenchA": {"parts": [("PairShareBench", 0.0, 8.7, False), ("PairShareBench", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
                         "comment": "Two on a bench: one draws, hands it over, the other draws; then the same backwards, so it comes back (Grok)."},
     "PairShareBenchB": {"parts": [("PairShareBenchPartner", 0.0, 8.7, False), ("PairShareBenchPartner", 8.7, 0.0, True)], "own": True, "pair": "PairShareBench", "loop": True,
@@ -77,7 +99,8 @@ CLIPS = {
     "PairShoulderRubB": {"parts": [("PairShoulderRubPartner", 0.0, None, False)], "own": True, "pair": "PairShoulderRub", "loop": True,
                          "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py)."},
 }
-PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None)}
+PAIRS = {"PairShareBench": (0.0, None), "PairPassJoint": (0.0, None), "PairGiveLight": (0.0, None), "PairTalkSmoke": (0.0, None), "PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None), "PairShoulderRub": (0.0, None),
+         "PairBarkeeper": (0.0, None), "PairBegCoin": (3.0, 6.0), "PairBlessing": (1.0, 7.0), "PairGateGuard": (1.5, None), "PairGiveBread": (0.3, 2.5), "PairHaggle": (0.0, None), "PairLoadCart": (2.0, 3.4), "PairPickpocket": (3.0, 7.0), "PairPorters": (0.5, 3.0), "PairSealDeal": (0.5, None), "PairServePot": (0.0, None)}
 BLEND = 0.35
 
 
@@ -246,12 +269,37 @@ def main_blender(src, out, names):
         rest = hipbone.bone.matrix_local.inverted()
         scale = Matrix.Diagonal((*arm.matrix_world.to_scale(), 1.0))
         last = {}
+        bones = {b.name.split(":")[-1]: b for b in arm.pose.bones}
+
+        def narrowed(degrees):
+            """Each leg comes in by so much, the feet keep their turn, and the hips rise by what that makes the legs longer."""
+            view = bpy.context.view_layer
+            view.update()
+            low = min((arm.matrix_world @ bones[s + "Foot"].head).z for s in ("Left", "Right"))
+            for side, way in (("Left", 1), ("Right", -1)):
+                leg, foot = bones[side + "UpLeg"], bones[side + "Foot"]
+                flat = (arm.matrix_world @ foot.matrix).to_quaternion()
+                world = arm.matrix_world @ leg.matrix
+                at = Matrix.Translation(world.to_translation())
+                leg.matrix = inv @ at @ Matrix.Rotation(math.radians(way * degrees), 4, "Y") @ at.inverted() @ world
+                view.update()
+                foot.matrix = inv @ Matrix.Translation(arm.matrix_world @ foot.head) @ flat.to_matrix().to_4x4() @ scale
+                view.update()
+            rise = low - min((arm.matrix_world @ bones[s + "Foot"].head).z for s in ("Left", "Right"))
+            hipbone.matrix = inv @ Matrix.Translation((0, 0, rise)) @ arm.matrix_world @ hipbone.matrix
+            view.update()
+
         for b in arm.pose.bones:
             b.rotation_mode = "QUATERNION"
         for i, ((p, r), rot, _) in enumerate(frames):
             basis = rest @ inv @ Matrix.Translation(p) @ r.to_matrix().to_4x4() @ scale
             hipbone.location = basis.to_translation()
             quats = {hipbone.name: basis.to_quaternion(), **rot}
+            if spec.get("narrow"):
+                for b in arm.pose.bones:
+                    b.rotation_quaternion = quats[b.name]
+                narrowed(spec["narrow"])
+                quats = {b.name: b.matrix_basis.to_quaternion() for b in arm.pose.bones}
             hipbone.keyframe_insert("location", frame=1 + i)
             for b in arm.pose.bones:
                 q = quats[b.name]

@@ -74,6 +74,32 @@ std::vector<pairfit::Touch> motionStrokes(const Def& def) {
     return out;
 }
 
+// What one of them has in the hands over the clip (carried::Span).
+std::vector<carried::Span> motionThings(const Def& def, const char* list) {
+    std::vector<carried::Span> out;
+    for (size_t i = 0; i < def.count(list); ++i) {
+        const std::string at = std::string(list) + "." + std::to_string(i) + ".";
+        const auto key = [&at](const char* name) { return at + name; };
+        carried::Span s;
+        s.thing = def.text(key("thing").c_str());
+        const std::string by = def.text(key("by").c_str());
+        s.by = by == "left" ? carried::By::Left : by == "both" ? carried::By::Both : carried::By::Right;
+        s.from = static_cast<float>(def.number(key("from").c_str(), 0.0));
+        s.to = static_cast<float>(def.number(key("to").c_str(), 0.0));
+        const std::string source = def.text(key("source").c_str());
+        s.source = source == "goods" ? carried::Source::Goods : source == "ground" ? carried::Source::Ground : source == "partner" ? carried::Source::Partner : carried::Source::Belt;
+        const std::string end = def.text(key("end").c_str());
+        s.end = end == "goods" ? carried::End::Goods : end == "ground" ? carried::End::Ground : end == "stay" ? carried::End::Stay : end == "partner" ? carried::End::Partner : carried::End::Belt;
+        for (size_t k = 0; k < def.count(key("throws").c_str()); ++k) {
+            s.throws.push_back(static_cast<float>(def.numberAt(key("throws").c_str(), k, 0.0)));
+        }
+        s.hold = holds::holdFrom(def.text(key("hold").c_str()));
+        s.rightFirst = def.text(key("first").c_str()) != "left";
+        out.push_back(std::move(s));
+    }
+    return out;
+}
+
 void motionTurned(float x, float y, float degrees, float& outX, float& outY) {
     const float a = degrees * kMotionPi / 180.0f;
     outX = x * std::cos(a) - y * std::sin(a);
@@ -168,6 +194,9 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.partner = book.takeOf(def.text("partner"));
         m.pose = def.flag("pose");
         m.older = def.flag("older");
+        m.upper = def.flag("upper");
+        m.things = motionThings(def, "things");
+        m.partnerThings = motionThings(def, "partnerThings");
         if ((m.main < 0 && m.enter < 0 && !m.pose && !m.older && def.count("variants") == 0) || (m.main < 0 && !def.text("clip").empty()) ||
             (m.partner < 0 && !def.text("partner").empty())) {
             continue;  // its clip is not there
@@ -479,7 +508,9 @@ void MotionTrack::start(Part part, int take, float time, float fade) {
 }
 
 MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* wanted, MotionSide side, float dt, bool mustLeave,
-                                     float syncSeconds) {
+                                     float syncSeconds, uint32_t who) {
+    const uint32_t mixed = who * 2654435761u;
+    const float own = who == 0 ? 1.0f : 0.95f + 0.10f * static_cast<float>((mixed >> 12) & 1023u) / 1023.0f;
     const bool first = !drawnBefore_;
     drawnBefore_ = true;
     dt = std::max(0.0f, dt);
@@ -539,7 +570,10 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         if (wanted->enter >= 0 && !stands && !first && !settled) {
             start(Part::Enter, wanted->enter, 0.0f, wanted->fadeIn);
         } else if (mainTake >= 0) {
-            start(Part::Main, mainTake, synced ? syncAt : from, first ? 0.0f : std::max(roll, wanted->fadeIn));
+            // What has things taken up and put down in it begins at its beginning; anything else that loops, anywhere.
+            const bool anywhere = who != 0 && seamless && !wanted->once && wanted->things.empty();
+            start(Part::Main, mainTake, synced ? syncAt : anywhere ? span * static_cast<float>(mixed >> 22) / 1024.0f : from,
+                  first ? 0.0f : std::max(roll, wanted->fadeIn));
         } else {
             start(Part::Main, -1, 0.0f, wanted->fadeIn);
         }
@@ -566,7 +600,7 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         frame_.time = syncAt;
         return frame_;
     }
-    frame_.time += dt * wanted->rate;
+    frame_.time += dt * wanted->rate * own;
     if (wanted->once) {
         frame_.time = std::min(frame_.time, end);
     } else if (seamless) {

@@ -666,6 +666,13 @@ void TownBrain::claim(uint32_t townId, uint64_t thing) {
     }
 }
 void TownBrain::release(uint64_t thing) { owned_.erase(thing); }
+void TownBrain::startle(uint32_t townId, int64_t until) {
+    for (Town& t : towns_) {
+        if (t.id == townId) {
+            t.startledUntil = std::max(t.startledUntil, until);
+        }
+    }
+}
 uint32_t TownBrain::ownerOf(uint64_t thing) const {
     auto it = owned_.find(thing);
     return it == owned_.end() ? 0 : it->second;

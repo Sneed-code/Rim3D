@@ -50,7 +50,7 @@ uint32_t townLifeRoles(const Def& def, const std::string& path) {
 }
 
 ChorePlace townLifePlace(const std::string& name) {
-    static constexpr const char* kNames[] = {"Thing", "Seat", "Open", "Door", "Beast", "Field", "Post", "Path", "Person", "Guest", "Beside"};
+    static constexpr const char* kNames[] = {"Thing", "Seat", "Open", "Door", "Beast", "Field", "Post", "Path", "Person", "Guest", "Beside", "Wall", "With"};
     for (size_t i = 0; i < std::size(kNames); ++i) {
         if (name == kNames[i]) {
             return static_cast<ChorePlace>(i);
@@ -116,6 +116,8 @@ TownLifeRules TownLifeRules::read(const DefDatabase& defs) {
     r.waryFar = townLifeNumber(*def, "wary.farMetres", r.waryFar);
     r.sightMetres = static_cast<int>(def->integer("sightMetres", r.sightMetres));
     r.sightSeconds = std::max(1, static_cast<int>(def->integer("sightSeconds", r.sightSeconds)));
+    r.startledMetres = static_cast<int>(def->integer("startled.metres", r.startledMetres));
+    r.startledSeconds = def->integer("startled.seconds", r.startledSeconds);
     for (const std::string& style : def->keys("hoursLater")) {
         r.hoursLater[style] = static_cast<int>(def->integer(("hoursLater." + style).c_str(), 0));
     }
@@ -136,6 +138,8 @@ TownLifeRules TownLifeRules::read(const DefDatabase& defs) {
     r.awaySecondsPerHitPoint = std::max(0.1f, townLifeNumber(*def, "away.secondsPerHitPoint", r.awaySecondsPerHitPoint));
     r.awayTidyHours = static_cast<int>(def->integer("away.tidyAfterHours", r.awayTidyHours));
     std::vector<std::string> needs;
+    std::vector<std::string> thens;
+    std::vector<std::vector<std::string>> withs;
     for (size_t i = 0; i < def->count("chores"); ++i) {
         const std::string at = "chores." + std::to_string(i) + ".";
         const auto path = [&](const char* key) { return at + key; };
@@ -170,20 +174,38 @@ TownLifeRules TownLifeRules::read(const DefDatabase& defs) {
         c.weight = townLifeNumber(*def, path("weight").c_str(), c.weight);
         if (const std::string when = def->text(path("when").c_str()); !when.empty()) {
             c.when = static_cast<uint8_t>((when.find("Work") != std::string::npos ? kChoreWork : 0) | (when.find("Guard") != std::string::npos ? kChoreGuard : 0) |
-                                          (when.find("Relax") != std::string::npos ? kChoreRelax : 0) | (when.find("Night") != std::string::npos ? kChoreNight : 0));
+                                          (when.find("Relax") != std::string::npos ? kChoreRelax : 0) | (when.find("Night") != std::string::npos ? kChoreNight : 0) |
+                                          (when.find("Startled") != std::string::npos ? kChoreStartled : 0));
         }
         c.most = static_cast<int>(def->integer(path("most").c_str(), 0));
         c.home = def->flag(path("home").c_str());
         c.dry = def->flag(path("dry").c_str());
         c.share = def->flag(path("share").c_str());
         c.wary = def->flag(path("wary").c_str());
+        c.across = def->flag(path("across").c_str());
+        c.out = std::max(1, static_cast<int>(def->integer(path("out").c_str(), 1)));
+        c.leads = def->flag(path("leads").c_str());
+        c.rounds = static_cast<int>(def->integer(path("rounds").c_str(), 0));
+        c.load = def->text(path("load").c_str());
         needs.push_back(def->text(path("needs").c_str()));
+        thens.push_back(def->text(path("then").c_str()));
+        withs.emplace_back();
+        for (size_t k = 0; k < def->count(path("with").c_str()); ++k) {
+            withs.back().push_back(def->textAt(path("with").c_str(), k));
+        }
         r.chores.push_back(std::move(c));
     }
     for (size_t i = 0; i < r.chores.size(); ++i) {
-        for (size_t k = 0; k < r.chores.size() && !needs[i].empty(); ++k) {
-            if (r.chores[k].id == needs[i]) {
+        for (size_t k = 0; k < r.chores.size(); ++k) {
+            const std::string& id = r.chores[k].id;
+            if (!needs[i].empty() && id == needs[i]) {
                 r.chores[i].needs = static_cast<int>(k);
+            }
+            if (!thens[i].empty() && id == thens[i]) {
+                r.chores[i].then = static_cast<int>(k);
+            }
+            if (townLifeHas(withs[i], id)) {
+                r.chores[i].with.push_back(static_cast<int>(k));
             }
         }
     }
@@ -320,7 +342,7 @@ const TownLife::Places& TownLife::placesOf(const Town& t) {
         if (seat) {
             p.homeSeats.push_back(e);
             for (size_t i = 0; i < rules_.chores.size(); ++i) {
-                if (rules_.chores[i].place == ChorePlace::Seat && !rules_.chores[i].home && fitsHere(rules_.chores[i])) {
+                if (rules_.chores[i].place == ChorePlace::Seat && rules_.chores[i].things.empty() && !rules_.chores[i].home && fitsHere(rules_.chores[i])) {
                     p.things[i].push_back(e);
                 }
             }
@@ -439,6 +461,21 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
         }
         return false;
     };
+    // The seat that stands at a worktop.
+    const auto seatAt = [&](const CellRect& top, CellPos& cell) {
+        for (int y = top.minY - 1; y <= top.minY + top.sizeY; ++y) {
+            for (int x = top.minX - 1; x <= top.minX + top.sizeX; ++x) {
+                const CellPos at2{x, y, top.level};
+                const bool corner = (x < top.minX || x >= top.minX + top.sizeX) == (y < top.minY || y >= top.minY + top.sizeY);
+                const Entity seat = corner || !map_.inBounds(at2) ? kNoEntity : map_.buildingAt(at2);
+                if (seat != kNoEntity && reg.all_of<Thing>(seat) && defs_.get(reg.get<Thing>(seat).def).flag("building.isSittable")) {
+                    cell = at2;
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
     const TownSite* home = t.site(r.bed);
     switch (c.place) {
         case ChorePlace::Seat:
@@ -470,6 +507,9 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
                 CellPos cell;
                 if (c.place == ChorePlace::Seat) {
                     cell = print.origin;
+                    if (!defs_.get(reg.get<Thing>(e).def).flag("building.isSittable") && (taken(e) || !seatAt(print.rect(), cell))) {
+                        continue;  // a loom or a wheel without its stool
+                    }
                     if (!map_.walkable(cell) || jobs_.reservedByOther(JobTarget{kNoEntity, cell}, pawn) || jobs_.avoiding(pawn, JobTarget{e, CellPos{}}) ||
                         !jobs_.canReach(cellOf(me), cell)) {
                         continue;
@@ -485,7 +525,8 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
                 bestDist = dist;
                 stand = cell;
             }
-            return best != kNoEntity && set(stand, c.place == ChorePlace::Seat ? kNoEntity : best, 1.0f, 0.0f);
+            const bool onIt = best != kNoEntity && c.place == ChorePlace::Seat && defs_.get(reg.get<Thing>(best).def).flag("building.isSittable");
+            return best != kNoEntity && set(stand, onIt ? kNoEntity : best, 1.0f, 0.0f);
         }
         case ChorePlace::Door: {
             if (home == nullptr || home->destroyed) {
@@ -611,7 +652,7 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
                 const TownChore* busy = chore(theirs);
                 const CellPos there = cellOf(reg.get<Position>(e));
                 if (!(theirs.type == JobType::Wait || (busy != nullptr && theirs.step == 1 && busy->place != ChorePlace::Seat && busy->place != ChorePlace::Person &&
-                                                       busy->act != "Speak" && busy->act != "SitGround")) ||
+                                                       busy->place != ChorePlace::With && busy->rounds == 0 && busy->act != "Speak" && busy->act != "SitGround")) ||
                     taken(e) || map_.buildingAt(there) != kNoEntity || wet(there)) {
                     continue;
                 }
@@ -657,8 +698,103 @@ bool TownLife::find(Entity pawn, const Town& t, const TownResident& r, const Tow
             }
             return false;
         }
+        case ChorePlace::Wall: {
+            // Before a plain piece of their own house's outer wall: not its door, not a window.
+            if (home == nullptr || home->destroyed) {
+                return false;
+            }
+            const CellRect house = townLifeRect(t, *home);
+            const CellPos step = townLifeDoorstep(t, *home, 1);
+            const int round = 2 * (house.sizeX + house.sizeY);
+            for (uint64_t k = 0; k < 12; ++k) {
+                int along = static_cast<int>(splitMix64(salt + k) % static_cast<uint64_t>(round));
+                CellPos cell{house.minX, house.minY - 1, house.level};
+                CellPos wall{house.minX, house.minY, house.level};
+                if (along < 2 * house.sizeX) {
+                    const bool far = along >= house.sizeX;
+                    wall = CellPos{house.minX + along % house.sizeX, far ? house.minY + house.sizeY - 1 : house.minY, house.level};
+                    cell = CellPos{wall.x, far ? wall.y + 1 : wall.y - 1, house.level};
+                } else {
+                    along -= 2 * house.sizeX;
+                    const bool far = along >= house.sizeY;
+                    wall = CellPos{far ? house.minX + house.sizeX - 1 : house.minX, house.minY + along % house.sizeY, house.level};
+                    cell = CellPos{far ? wall.x + 1 : wall.x - 1, wall.y, house.level};
+                }
+                const Entity piece = map_.inBounds(wall) ? map_.buildingAt(wall) : kNoEntity;
+                if (piece == kNoEntity || std::abs(cell.x - step.x) + std::abs(cell.y - step.y) < 2 || !standable(pawn, at, cell) ||
+                    rooms_.indoors(cell) || wet(cell)) {
+                    continue;
+                }
+                const Dir8Step plain = jobs_.wallBehind(cell);  // never a window or a door
+                if (plain.dx == wall.x - cell.x && plain.dy == wall.y - cell.y) {
+                    return towards(cell, wall);
+                }
+            }
+            return false;
+        }
+        case ChorePlace::With: {
+            Entity best = kNoEntity;
+            float bestDist = rules_.talkMetres * rules_.talkMetres;
+            CellPos stand;
+            for (const TownResident& o : t.residents) {
+                const Entity e = static_cast<Entity>(static_cast<std::underlying_type_t<Entity>>(o.pawn));
+                if (o.pawn == 0 || !o.alive || e == pawn || !reg.valid(e) || !reg.all_of<Worker, TownWorker, Position>(e) || !things_.spawned(e) ||
+                    reg.any_of<Fighter, Talking>(e) || reg.get<Position>(e).level != me.level) {
+                    continue;
+                }
+                const Job& theirs = reg.get<Worker>(e).job;
+                if (chore(theirs) == nullptr || theirs.step != 1 || std::find(c.with.begin(), c.with.end(), theirs.count) == c.with.end() || taken(e)) {
+                    continue;
+                }
+                const float dist = townLifeDistSq(me, reg.get<Position>(e));
+                const CellPos there = cellOf(reg.get<Position>(e));
+                if (dist >= bestDist || wet(there)) {
+                    continue;
+                }
+                // The way they look: at what they work at, or where they chose to.
+                static constexpr int kWayX[] = {1, 1, 0, -1, -1, -1, 0, 1};
+                static constexpr int kWayY[] = {0, 1, 1, 1, 0, -1, -1, -1};
+                int dx = kWayX[static_cast<size_t>(theirs.progress) % 8];
+                int dy = kWayY[static_cast<size_t>(theirs.progress) % 8];
+                int deep = 0;
+                const Footprint* top = theirs.site != kNoEntity && reg.valid(theirs.site) ? reg.try_get<Footprint>(theirs.site) : nullptr;
+                if (top != nullptr) {
+                    const CellRect rect = top->rect();
+                    dx = there.x < rect.minX ? 1 : there.x >= rect.minX + rect.sizeX ? -1 : 0;
+                    dy = dx != 0 ? 0 : there.y < rect.minY ? 1 : -1;
+                    deep = dx != 0 ? rect.sizeX : rect.sizeY;
+                }
+                if (c.across && (top == nullptr || deep != 1)) {
+                    continue;  // too wide to reach over
+                }
+                const int off = c.side == ChoreSide::Back ? -c.out : c.across ? deep + 1 : c.out;
+                CellPos cell{there.x + dx * off, there.y + dy * off, there.level};
+                if (c.side == ChoreSide::Any && !c.across ? !standBeside(pawn, at, CellRect{there.x, there.y, 1, 1, there.level}, nullptr, ChoreSide::Any, cell)
+                                                          : (top != nullptr && !c.across && off > 0) || !standable(pawn, at, cell)) {
+                    continue;
+                }
+                if (wet(cell)) {
+                    continue;
+                }
+                best = e;
+                bestDist = dist;
+                stand = cell;
+            }
+            return best != kNoEntity && set(stand, best, 1.0f, 0.0f);
+        }
     }
     return false;
+}
+
+int64_t TownLife::lasts(const TownChore& c) const {
+    const bool two = c.place == ChorePlace::With;
+    const int64_t once = lengths_ && (two || c.rounds > 0) ? lengths_(c.act, two) : 0;
+    return once * static_cast<int64_t>(std::max(1, c.rounds));
+}
+
+int64_t TownLife::since(const Job& job) const {
+    const TownChore* c = chore(job);
+    return c != nullptr && job.until != 0 ? time_.seconds - (job.until - lasts(*c)) : -kTownTogetherSeconds;
 }
 
 bool TownLife::think(Entity pawn, Job& out, bool first) {
@@ -669,13 +805,22 @@ bool TownLife::think(Entity pawn, Job& out, bool first) {
     }
     const entt::registry& reg = things_.registry();
     const TownWorker& at = reg.get<TownWorker>(pawn);
-    const uint8_t when = whenNow(*r);
+    // What follows the chore that has just ended: who picked the basket up now carries it.
+    if (const auto it = next_.find(pawn); it != next_.end()) {
+        const auto [follows, ended] = it->second;
+        next_.erase(it);
+        if (time_.seconds - ended <= 2 && t->startledUntil <= time_.seconds && find(pawn, *t, *r, at, follows, roll(*t, *r, 50), out)) {
+            return true;
+        }
+    }
+    const uint8_t when = t->startledUntil > time_.seconds ? kChoreStartled : whenNow(*r);
     if (first) {
         if (when == 0 || when == kChoreNight) {
             return false;
         }
         const uint32_t role = static_cast<uint32_t>(r->role);
         float share = (when & kChoreRelax) != 0 ? rules_.relaxFirst : (when & kChoreGuard) != 0 ? 1.0f : rules_.tradeFirst[role];
+        share = when == kChoreStartled ? 1.0f : share;
         if ((when & kChoreWork) != 0 && (rules_.builders >> role & 1u) != 0 && !t->lost.empty()) {
             share = std::min(share, rules_.buildersFirst);  // there is something to build up again
         }
@@ -703,7 +848,8 @@ bool TownLife::think(Entity pawn, Job& out, bool first) {
         if ((c.when & when) == 0 || (c.roles != 0 && (c.roles >> static_cast<uint32_t>(r->role) & 1u) == 0) || (c.wary && !wary) ||
             (c.most > 0 && busy[i] >= c.most) || (c.needs >= 0 && under[static_cast<size_t>(c.needs)] == 0) || !hoursFit(*t, c) ||
             (!c.styles.empty() && !townLifeHas(c.styles, t->style)) ||
-            ((c.place == ChorePlace::Thing || (c.place == ChorePlace::Seat && !c.home)) && places.things[i].empty())) {
+            ((c.place == ChorePlace::Thing || (c.place == ChorePlace::Seat && !c.home)) && places.things[i].empty()) ||
+            (c.place == ChorePlace::With && std::none_of(c.with.begin(), c.with.end(), [&under](int k) { return under[static_cast<size_t>(k)] > 0; }))) {
             continue;
         }
         weights[i] = c.weight;
@@ -747,7 +893,11 @@ bool TownLife::fits(Entity pawn, const Job& job, std::string& why) const {
         why = "what it was at is gone";
         return false;
     }
-    if (time_.seconds % 60 == static_cast<int64_t>(r->id % 60) && (c->when & whenNow(*r)) == 0) {
+    if (t->startledUntil > time_.seconds && (c->when & kChoreStartled) == 0) {
+        why = "a shot fell";
+        return false;
+    }
+    if (time_.seconds % 60 == static_cast<int64_t>(r->id % 60) && (c->when & (whenNow(*r) | kChoreStartled)) == 0) {
         why = "the hour has other plans";
         return false;
     }
@@ -784,11 +934,18 @@ bool TownLife::work(Entity pawn, Job& job) {
         const float minutes = c->minutesFrom + static_cast<float>(townLifeUnit(roll(*t, *r, 3))) * (c->minutesTo - c->minutesFrom);
         const bool calls = c->place == ChorePlace::Person || c->place == ChorePlace::Guest;  // hold somebody else up, so never longer
         job.until = time_.seconds + std::max<int64_t>(1, static_cast<int64_t>(minutes * 60.0f * (calls || somebodyNear(*t) ? 1.0f : rules_.farTimes)));
+        if (const int64_t whole = lasts(*c); whole > 0) {
+            job.until = time_.seconds + whole + (c->place == ChorePlace::With ? kTownTogetherSeconds : 0);
+        }
     }
     if (time_.seconds >= job.until) {
+        if (c->then >= 0) {
+            next_[pawn] = {c->then, time_.seconds};
+        }
         return true;
     }
-    if (c->place == ChorePlace::Person || c->place == ChorePlace::Beast || c->place == ChorePlace::Guest || c->place == ChorePlace::Beside) {
+    if (c->place == ChorePlace::Person || c->place == ChorePlace::Beast || c->place == ChorePlace::Guest || c->place == ChorePlace::Beside ||
+        c->place == ChorePlace::With) {
         const float reach = c->place == ChorePlace::Guest ? rules_.waryFar : c->place == ChorePlace::Beside ? 7.0f : kTownLifeReach;
         if (townLifeDistSq(reg.get<Position>(pawn), reg.get<Position>(job.site)) > reach * reach) {
             return true;  // they went on
@@ -799,6 +956,14 @@ bool TownLife::work(Entity pawn, Job& job) {
         if (w == nullptr || w->job.type != JobType::TownChore || w->job.count != c->needs) {
             return true;  // it is over
         }
+    }
+    if (c->place == ChorePlace::With) {
+        Worker* w = reg.try_get<Worker>(job.site);
+        if (w == nullptr || chore(w->job) == nullptr || w->job.step != 1 || reg.all_of<Fighter>(job.site) ||
+            std::find(c->with.begin(), c->with.end(), w->job.count) == c->with.end()) {
+            return true;
+        }
+        w->job.until = std::max(w->job.until, time_.seconds + 2);  // they stay for it
     }
     if (c->place == ChorePlace::Person) {
         Worker* w = reg.try_get<Worker>(job.site);

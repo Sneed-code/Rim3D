@@ -75,6 +75,15 @@ Hold holdFrom(const std::string& name) {
     if (name == "hose") return Hold::Hose;
     if (name == "upright") return Hold::Upright;
     if (name == "tray") return Hold::Tray;
+    if (name == "grip") return Hold::Fist;
+    if (name == "hang") return Hold::Hang;
+    if (name == "flute") return Hold::Flute;
+    if (name == "palm") return Hold::Palm;
+    if (name == "staff") return Hold::Staff;
+    if (name == "between") return Hold::Between;
+    if (name == "sheet") return Hold::Sheet;
+    if (name == "head") return Hold::Head;
+    if (name == "shoulders") return Hold::Shoulders;
     return Hold::None;
 }
 
@@ -173,6 +182,22 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
             out.at = add(mul(add(hand.index3, hand.thumb3), 0.5), mul(out.x, thick));
             break;
         }
+        case Hold::Fist:
+        case Hold::Hang:
+        case Hold::Palm:
+        case Hold::Staff:
+        case Hold::Between:
+        case Hold::Sheet:
+        case Hold::Head:
+        case Hold::Shoulders:
+        case Hold::Flute: {
+            Bearer one;
+            (hand.right ? one.right : one.left) = hand;
+            one.ahead = ahead;
+            one.up = up;
+            one.size = hand.size;
+            return bear(hold, one, hand.right, thick);
+        }
         case Hold::Pill:
         case Hold::None: {
             // On the open palm; tossed in, it runs out along the fingers.
@@ -182,6 +207,81 @@ Placed place(Hold hold, const Hand& hand, const Face& face, double thick, double
             out.z = holdSquare(fingers, out.x, up);
             break;
         }
+    }
+    return out;
+}
+
+Placed bear(Hold hold, const Bearer& body, bool right, double thick) {
+    const Hand& hand = right ? body.right : body.left;
+    const V3 up = holdUnit(body.up, V3{0.0, 0.0, 1.0});
+    const V3 ahead = holdFlat(body.ahead, up, V3{1.0, 0.0, 0.0});
+    const V3 thumbSide = holdUnit(sub(hand.index1, hand.pinky1), up);
+    const V3 fingers = holdSquare(sub(hand.middle1, hand.wrist), thumbSide, ahead);
+    const V3 palm = mul(holdUnit(cross(fingers, thumbSide), up), hand.right ? 1.0 : -1.0);
+    const V3 knuckles = mul(add(hand.index1, hand.pinky1), 0.5);
+    const V3 fist = add(knuckles, add(mul(palm, 1.2 * hand.size + thick), mul(fingers, 0.5 * hand.size)));
+    const auto middleOf = [](const Hand& h) { return mul(add(h.wrist, mul(add(h.index1, h.pinky1), 0.5)), 0.5); };
+    const V3 mid = mul(add(middleOf(body.right), middleOf(body.left)), 0.5);
+    const V3 apart = sub(middleOf(body.right), middleOf(body.left));
+    Placed out;
+    switch (hold) {
+        case Hold::Hang:
+            // A bail or a ring: it hangs straight down whatever the hand does.
+            out.at = fist;
+            out.z = up;
+            out.x = holdFlat(thumbSide, up, ahead);
+            break;
+        case Hold::Palm:
+            // Level on the open hand.
+            out.at = add(mul(add(middleOf(hand), knuckles), 0.5), mul(up, 1.5 * hand.size + thick));
+            out.z = up;
+            out.x = ahead;
+            break;
+        case Hold::Staff: {
+            // A spear or a pole: as the fist has it, but nearer upright than a hand on film keeps it.
+            const V3 along = dot(thumbSide, up) < -0.1 ? mul(thumbSide, -1.0) : thumbSide;
+            out.at = fist;
+            out.x = holdMix(along, up, 0.7);
+            out.z = holdSquare(ahead, out.x, fingers);
+            break;
+        }
+        case Hold::Between:
+            // A box or a basket: its middle between the two hands, level.
+            out.at = mid;
+            out.x = holdFlat(apart, up, cross(up, ahead));
+            out.z = up;
+            break;
+        case Hold::Sheet: {
+            // A paper or a cloth by its two sides, leaned away from the one who looks at it.
+            out.at = mid;
+            out.x = holdFlat(apart, up, cross(up, ahead));
+            out.z = holdSquare(holdUnit(add(up, mul(ahead, 0.35)), up), out.x, up);
+            break;
+        }
+        case Hold::Flute: {
+            // Across, from the mouth to the other hand: the left one is at the lips, the right one further out.
+            const V3 tips = mul(add(body.left.index2, body.left.middle2), 0.5);
+            const V3 far = mul(add(body.right.index2, body.right.middle2), 0.5);
+            out.at = tips;
+            out.x = holdUnit(sub(far, tips), ahead);
+            out.z = holdSquare(up, out.x, up);
+            break;
+        }
+        case Hold::Head:
+            out.at = add(body.head, mul(up, thick));
+            out.x = ahead;
+            out.z = up;
+            break;
+        case Hold::Shoulders:
+            out.at = add(mul(add(body.shoulderR, body.shoulderL), 0.5), mul(up, thick));
+            out.x = holdUnit(add(holdFlat(sub(body.shoulderR, body.shoulderL), up, cross(up, ahead)), mul(holdUnit(sub(body.shoulderR, body.shoulderL), up), 0.5)), ahead);
+            out.z = holdSquare(up, out.x, up);
+            break;
+        default:
+            out.at = fist;
+            out.x = thumbSide;
+            out.z = holdSquare(palm, out.x, fingers);
+            break;
     }
     return out;
 }

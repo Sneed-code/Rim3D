@@ -1326,6 +1326,11 @@ private:
 	/** The sleeping pose (or, sick and awake, the cough) of a pawn in bed. */
 	UAnimSequence* PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	colony::MotionTrack MotionTrack;
+	/** A load carried on the way somewhere: its clip on the upper body, the walk under it goes on. */
+	void UpdateLoadCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay);
+	colony::MotionTrack LoadTrack;
+	TWeakObjectPtr<class UAnimMontage> LoadMontage;
+	uint32 LoadShown = 0;
 	float MotionSeatCm = 0.0f;     // the seat or mattress it is on, kept while it gets up
 	uint32 MotionShown = 0;        // the track's serial the slot shows
 	float MoveLoopBlendOut = 0.25f;
@@ -1354,6 +1359,11 @@ public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
 	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+	/** What it carries on its way (WorkMotion::upper), over the walk: the arms and the back of that clip. */
+	const colony::MotionTrack& GetLoadTrack() const { return LoadTrack; }
+	/** Whether a hit's clip is on the body now. */
+	bool IsHitReacting() const;
+	UMakeHumanAnimInstance* GetMakeHumanAnim() const;
 	/** The everyday motion it is in (docs/design/mocap-clips.md), for smoke tests. */
 	const colony::MotionTrack& GetMotionTrack() const { return MotionTrack; }
 private:

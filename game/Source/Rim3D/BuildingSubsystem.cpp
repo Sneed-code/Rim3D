@@ -744,6 +744,15 @@ void UBuildingSubsystem::SetHiddenThings(const TArray<colony::Entity>& Things)
 	}
 }
 
+void UBuildingSubsystem::SetLiftedThings(const TSet<uint32>& Ids)
+{
+	if (Ids.Num() != LiftedThings.Num() || !Ids.Includes(LiftedThings))
+	{
+		LiftedThings = Ids;
+		bHiddenChanged = true;
+	}
+}
+
 void UBuildingSubsystem::SetCutThings(const TSet<uint32>& Ids)
 {
 	if (Ids.Num() != CutThings.Num() || !Ids.Includes(CutThings))
@@ -1004,7 +1013,7 @@ UStaticMesh* UBuildingSubsystem::LayItem(const colony::ThingView& View, TArray<F
 
 UInstancedStaticMeshComponent* UBuildingSubsystem::GetItemComponent(const colony::ThingView& View)
 {
-	const int32 LookId = bBuilt && LookOfDef(View.def) && !HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))) ? GetLook(View.def, colony::DefId()) : -1;
+	const int32 LookId = bBuilt && LookOfDef(View.def) && !IsHiddenThing(View.id) ? GetLook(View.def, colony::DefId()) : -1;
 	const int32 ChunkX = BldChunkOf(View.x);
 	const int32 ChunkY = BldChunkOf(View.y);
 	if (LookId < 0 || ChunkX < 0 || ChunkY < 0 || ChunkX >= ChunksX || ChunkY >= ChunksY || !Chunks.IsValidIndex(ChunkIndex(View.level, ChunkX, ChunkY)))
@@ -1020,7 +1029,7 @@ void UBuildingSubsystem::FindDrawn(const colony::ThingView& View, TArray<TPair<U
 	Out.Reset();
 	const FDefLook* DefLook = bBuilt ? LookOfDef(View.def) : nullptr;
 	const bool bItem = View.category == colony::ThingCategory::Item;
-	if (!DefLook || HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))))
+	if (!DefLook || IsHiddenThing(View.id))
 	{
 		return;
 	}
@@ -1968,7 +1977,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 		{
 			continue;
 		}
-		if (!HiddenThings.IsEmpty() && HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))))
+		if (IsHiddenThing(View.id))
 		{
 			continue;
 		}

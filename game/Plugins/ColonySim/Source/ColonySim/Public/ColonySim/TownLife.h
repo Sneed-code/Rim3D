@@ -34,7 +34,7 @@ class TownBrain;
 class Weather;
 
 // Where a chore is done.
-enum class ChorePlace : uint8_t { Thing, Seat, Open, Door, Beast, Field, Post, Path, Person, Guest, Beside };
+enum class ChorePlace : uint8_t { Thing, Seat, Open, Door, Beast, Field, Post, Path, Person, Guest, Beside, Wall, With };
 // Which side of a thing one stands at.
 enum class ChoreSide : uint8_t { Any, Front, Back };
 // When it may be done, a bit each: in a work hour, on guard, in the free hours, awake at night.
@@ -42,6 +42,9 @@ inline constexpr uint8_t kChoreWork = 1;
 inline constexpr uint8_t kChoreGuard = 2;
 inline constexpr uint8_t kChoreRelax = 4;
 inline constexpr uint8_t kChoreNight = 8;
+// Two who do something together stand face to face this many game seconds before it begins, so that they start as one.
+inline constexpr int64_t kTownTogetherSeconds = 20;
+inline constexpr uint8_t kChoreStartled = 16;  // and nothing else: a shot was heard (Town::startledUntil)
 
 // One line of the TownLife def's `chores`.
 struct TownChore {
@@ -66,6 +69,14 @@ struct TownChore {
     bool dry = false;    // not in the rain
     bool share = false;  // several may use one thing
     bool wary = false;   // only in a town that mistrusts the colony
+    // A chore for two (ChorePlace::With): somebody of the town who is at one of these (their indices) is joined in it.
+    std::vector<int> with;
+    bool across = false;  // on the far side of what the other one works at; else by `side`: right before them, behind them, or anywhere beside them
+    int out = 1;          // this many cells off
+    bool leads = false;   // the one who comes is the lead of the motion for two, else its partner
+    int rounds = 0;       // it lasts this many times its motion instead of `minutes`
+    int then = -1;        // the chore that follows at once (its index), by the same one
+    std::string load;     // what is carried on the way there (a Motions `when`, drawn over the walk)
 };
 
 struct COLONY_API TownLifeRules {
@@ -82,6 +93,8 @@ struct COLONY_API TownLifeRules {
     float waryFar = 9.0f;
     int sightMetres = 35;
     int sightSeconds = 5;
+    int startledMetres = 60;     // a shot, a blast or a blow this near the town's edge ends every chore
+    int64_t startledSeconds = 900;
     std::map<std::string, int> hoursLater;  // by style
     // Repairs (SimTownLife.cpp)
     uint32_t builders = 0;  // a bit per TownRole
@@ -113,6 +126,8 @@ public:
     // The towns (none until one is stamped), and whether a faction mistrusts the colony.
     void setTowns(std::function<const TownBrain*()> towns) { towns_ = std::move(towns); }
     void setWary(std::function<bool(const std::string& faction)> wary) { wary_ = std::move(wary); }
+    // How many game seconds the motion for an act lasts, `two`: the one for two (0: none), for chores counted in rounds.
+    void setLengths(std::function<int64_t(const std::string& act, bool two)> lengths) { lengths_ = std::move(lengths); }
 
     // A chore for a town's worker now. `first`: asked before its real work, so only as often as its role puts its own
     // trade first; else whatever fits. False: none.
@@ -123,6 +138,8 @@ public:
     bool work(Entity pawn, Job& job);
     const TownChore* chore(const Job& job) const;
     int indexOf(const std::string& id) const;  // -1: none
+    // How many game seconds a chore for two has been under way: below 0 the two still line up (kTownTogetherSeconds).
+    int64_t since(const Job& job) const;
     // A town got new pieces: look again what stands where.
     void changed() { places_.clear(); }
 
@@ -139,6 +156,7 @@ private:
     bool hoursFit(const Town& t, const TownChore& c) const;
     bool inPlace(const TownSite& s, const TownChore& c) const;
     bool somebodyNear(const Town& t) const;
+    int64_t lasts(const TownChore& c) const;
     bool standable(Entity pawn, const TownWorker& at, CellPos c) const;
     bool standBeside(Entity pawn, const TownWorker& at, const CellRect& rect, const struct Footprint* print, ChoreSide side, CellPos& out) const;
     bool ringCell(Entity pawn, const TownWorker& at, CellPos centre, int nearest, int furthest, uint64_t salt, CellPos& out) const;
@@ -160,6 +178,8 @@ private:
     int64_t showSeconds_ = 120;
     std::function<const TownBrain*()> towns_;
     std::function<bool(const std::string&)> wary_;
+    std::function<int64_t(const std::string&, bool)> lengths_;
+    std::map<Entity, std::pair<int, int64_t>> next_;  // whose chore just ended: what follows it, and when that was
     std::map<uint32_t, Places> places_;
 };
 
