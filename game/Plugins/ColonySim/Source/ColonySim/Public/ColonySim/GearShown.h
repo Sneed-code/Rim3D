@@ -9,6 +9,8 @@
 
 namespace colony {
 
+struct ExtraGenes;
+
 // Where worn shields and put-away weapons are drawn (docs/design/shields.md "Where it is drawn", sneed 2026-12-25). Only
 // what is shown: what a shield stops is the combat rules' (ApparelStats::activeShield).
 
@@ -34,6 +36,8 @@ COLONY_API bool putAwayShown(const GearUse& use);
 
 // Whether a lineage has wings: a gene with `visual.wings` or `visual.harpyParts`.
 COLONY_API bool lineageHasWings(const DefDatabase& defs, const Def& lineage);
+// Whether one of the genes a pawn has beside its lineage's gives it wings (an impid born with them).
+COLONY_API bool ownWings(const DefDatabase& defs, const ExtraGenes& extra);
 
 // How a shield model fits an arm, measured from its own points (cm; face to +x, width along y, up along z).
 struct ShieldFit {

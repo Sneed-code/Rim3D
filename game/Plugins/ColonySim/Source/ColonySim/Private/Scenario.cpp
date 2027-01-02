@@ -420,6 +420,11 @@ bool Sim::editColonist(const EditColonistCommand& edit, std::string& error) {
     if (edit.setCreator) {
         if (PawnLooks* looks = reg.try_get<PawnLooks>(pawn)) {
             looks->creator = edit.creator;
+            // Wings ticked on or off in the creator are real ones, for a lineage of which some have them (an impid).
+            if (const size_t at = edit.creator.find(";harpy="); at != std::string::npos) {
+                setSometimesGene(pawn, edit.creator[at + 7] != '0');
+                giveGenes(pawn);
+            }
         }
     }
     return true;

@@ -1,6 +1,7 @@
 #include "ColonySim/Genes.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Random.h"
 
 #include <algorithm>
 #include <cmath>
@@ -154,6 +155,15 @@ const Def* lineageGeneWith(const DefDatabase& defs, const Def& lineage, const ch
         }
     }
     return found;
+}
+
+std::string lineageSometimesGene(const DefDatabase& defs, const std::string& lineage, uint64_t seed) {
+    const Def* def = lineage.empty() ? nullptr : defs.find("Lineages", lineage);
+    if (def == nullptr || !def->has("sometimes.gene")) {
+        return {};
+    }
+    Rng rng(seed, 0x5077e6e0ull);
+    return static_cast<double>(rng.below(1000)) < def->number("sometimes.share", 0.0) * 1000.0 ? def->text("sometimes.gene") : std::string();
 }
 
 }  // namespace colony

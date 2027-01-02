@@ -2011,6 +2011,10 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		if (Full.Get(TEXT("race"), 0.0f) > 0.5f)
 		{
 			Slider(TEXT("How strongly their race shows"), CreatorPeople::RaceFeaturesKey, 0.3f, 1.2f);
+			if (RaceHasFiends(FaceRace))
+			{
+				Slider(TEXT("Human-like to fiendish"), CreatorPeople::FiendishKey, 0.0f, 1.0f);
+			}
 		}
 		const auto PickNamed = [&Look, &Full, &bLive, &bSend](const char* Id, const TCHAR* Key, const TArray<FString>& Names)
 		{
@@ -2074,6 +2078,21 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			const FString FaceKey = CreatorPeople::FaceShapeKey(FaceIndex);
 			Slider(*CreatorPeople::FaceShapeLabel(FaceIndex), *FaceKey, -1.0f, 1.0f);
 		}
+	}
+	if (RaceHasFiends(FMath::RoundToInt(Full.Get(TEXT("race"), 0.0f))) && Full.Get(TEXT("kin"), 0.0f) < 0.5f)
+	{
+		// An impid with or without wings, women and men: the leather ones, in the colour of their skin (CreatorWingSkin).
+		bool bHasWings = Full.Get(TEXT("harpy"), 0.0f) > 0.5f && Full.Get(HarpyLeatherKey, 0.0f) > 0.5f;
+		if (ImGui::Checkbox("##impidWings", &bHasWings))
+		{
+			Look.Values.Add(TEXT("harpy"), bHasWings ? 1.0f : 0.0f);
+			Look.Values.Add(HarpyLegsKey, 0.0f);
+			Look.Values.Add(HarpyLeatherKey, bHasWings ? 1.0f : 0.0f);
+			bLive = bSend = true;
+		}
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("LEATHER WINGS"));
 	}
 	// A harpy is this same woman with wings, bird legs and swept ears (docs/design/harpies.md); a Buteos has the wings and her own
 	// feet and ears (docs/design/buteos.md); a Serpentrix's leather ones come with its scales, below. Every slider here still applies.

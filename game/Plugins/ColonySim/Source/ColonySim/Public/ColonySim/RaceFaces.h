@@ -19,7 +19,7 @@ namespace colony {
 // data/defs/Rules/RaceFaces.json, by the race's name in the game's own list ("Drow"). Cosmetic and pure.
 
 // Whole faces a race has of its own, each a shape of the head (tools/makehuman/mh_races.py "faces", Race<Name>Face0 and on).
-constexpr int kRaceFaces = 5;
+constexpr int kRaceFaces = 8;
 using RaceFaceWeights = std::array<float, kRaceFaces>;
 
 struct RaceFacePreset {
@@ -70,6 +70,7 @@ struct RaceFace {
     std::vector<float> browWear[2];
     std::vector<float> makeupWear[2];
     float uneven = 0.0f;     // how much unlike the two sides of a face are, times mh_uneven.py's: 0 the same
+    int fiendish = 0;        // how many of its faces, the last ones, are its fiendish ones (an impid's); 0: it has no such two kinds
     float chipped = 0.0f;    // of a hundred teeth that stand out of the mouth, how many are broken
     // Its women's [0] and men's [1] skins and kinds of body, each with how often it comes. Empty: RaceArt.h's one skin, everybody's builds.
     struct Skin {
@@ -94,6 +95,12 @@ COLONY_API RaceFaceWeights raceOwnFace(const RaceFace& race, bool female, uint32
 
 // Two of the race's faces (-1 for none) blended: share of the second, and how strongly they show.
 COLONY_API RaceFaceWeights raceBlendFace(const RaceFace& race, bool female, int first, int second, float share, float strength);
+
+// How fiendish the person of this number is, 0 to 1: most hardly, some through and through, few between. 0 for a race without such faces.
+COLONY_API float raceFiendish(const RaceFace& race, uint32_t seed);
+// The same face `amount` fiendish: what it has of the other kind goes over to this kind, to the one of them that is this person's. All parts go with it
+// (second horns, spurs, fangs are shapes of the same faces). Changes nothing where the race has no such faces or the person wears none.
+COLONY_API RaceFaceWeights raceFiend(const RaceFace& race, bool female, const RaceFaceWeights& face, uint32_t seed, float amount);
 
 // How light the skin of the person of this number is, times the race's usual.
 COLONY_API float raceSkinShade(const RaceFace& race, uint32_t seed);

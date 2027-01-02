@@ -1387,6 +1387,7 @@ struct PawnLooksView {
     std::vector<LooksMark> scars;
     std::string creator;  // the character creator's look text (PawnLooks::creator), or empty
     uint8_t builds = 0;    // PawnLooks::builds
+    bool wings = false;    // has wings that not all of its lineage have (a gene of its own, lineageSometimesGene)
     // What food and work have made of a colonist (Needs::fat, muscle), in steps of a twentieth: no redress every second.
     float fatNow = 0.0f;
     float muscleNow = 0.0f;

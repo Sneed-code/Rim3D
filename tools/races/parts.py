@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "makehuman"))
 import mh_builds
 import mh_races
 
-KINDS = ("horn", "tusk", "claw", "tail")
+KINDS = ("horn", "tusk", "claw", "tail", "spur")      # a spur is horn that goes with the skin it stands on
 NAILS = np.load(os.path.join(HERE, "..", "makehuman", "skin_rules_mesh.npz"))
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)  # noqa: E731
 
@@ -207,6 +207,145 @@ def orc_tusks(skin, rows=36, around=16):
     return out
 
 
+def tiefling_horn(line, r, side, rings=12, twist=0.0, stump=0, rows=190, around=24, seed=3):
+    """One horn of a tiefling as measured off sneed's pictures: points (rows x around) in metres from its root. line: millimetres from the root, r: how
+    thick it is along it, rings: the swellings its growth left, each with a worn rim; twist: turns of one ridge instead; stump: broken off, the porous core
+    inside a ragged wall. Every horn has the same points, so that one can turn into another."""
+    k = np.linspace(0, 1, len(line))
+    t = np.linspace(0, 1, rows)
+    line = np.array(line, float) * 0.001 * np.array([side, 1, 1])
+    path, size = spline(k, line)(t), np.maximum(spline(k, np.array(r) * 0.001)(t), 0.0003)
+    along = unit(np.gradient(path, axis=0))
+    s = np.zeros_like(path)
+    s[0] = unit(np.cross(along[0], [0, 1, 0]))
+    for i in range(1, rows):
+        s[i] = unit(s[i - 1] - along[i] * (s[i - 1] @ along[i]))
+    b = np.cross(along, s)
+    a = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    u = np.clip((t - 0.06) / 0.94, 0, 1)
+    worn = 1 - step(0.68, 0.96, u)
+    growth = rings * u ** 0.80 + 0.22 * wobble(u * 9, seed)
+    x = (growth[:, None] + 0.10 * np.sin(a + 2) + 0.05 * np.sin(3 * a)) % 1.0
+    high = 0.055
+    if twist:
+        x, high = (twist * u[:, None] - side * a / (2 * np.pi)) % 1.0, 0.13
+    ridge = np.sin(np.pi * x) ** 0.7 - 0.9 * np.exp(-(np.minimum(x, 1 - x) / 0.09) ** 2) + 0.55 * np.exp(-((x - 0.86) / 0.09) ** 2)
+    bark = 0.018 * wobble(np.add.outer(t * 7, np.arange(around) * 1.7), seed + 7) + 0.010 * wobble(np.add.outer(t * 60, a * 3), seed + 8)
+    wide = size[:, None] * (1 + high * ridge * worn[:, None] * step(0.0, 0.05, u)[:, None] + bark)
+    p = path[:, None] + (np.cos(a) * wide)[..., None] * s[:, None] + (np.sin(a) * wide)[..., None] * b[:, None]
+    if stump:
+        cut = int(rows * 0.80)
+        wall = 1 - 0.05 + 0.055 * wobble(a * 2.2, seed + 11) + 0.03 * wobble(a * 6, seed + 12)
+        for j in range(around):
+            at = np.linspace(0, wall[j], cut)
+            p[:cut, j] = np.stack([np.interp(at, t, p[:, j, c]) for c in range(3)], 1)
+        middle = p[cut - 1].mean(0)
+        for i in range(cut, rows):
+            inner = 1 - ((i - cut + 1) / (rows - cut)) ** 0.8
+            p[i] = middle + (p[cut - 1] - middle) * inner - along[-1] * (0.004 * np.sin(np.pi * inner) + 0.0012 * wobble(np.arange(around) * 1.9 + i * 3.1, seed + 13))[:, None]
+    return p
+
+
+def spline(x, y):
+    from scipy.interpolate import PchipInterpolator
+    return PchipInterpolator(x, y)
+
+
+def tiefling_parts(skin, sex):
+    """Horns (one pair, and a second that only some have), bone spurs and fangs, as measured off sneed's pictures (tools/races/tiefling_parts.json, written by
+    tiefling/partsfit.py). Made as the four human-like faces' mean; what only a fiendish face has lies small under the skin until `moves` (Face<n>, worn with
+    the head of that number) bring it out. Chip<n>Left, Chip<n>Right break its tip off."""
+    with open(os.path.join(HERE, "tiefling_parts.json"), encoding="utf-8") as f:
+        spec = json.load(f)[sex]
+    faces, out = spec["faces"], []
+    bare = skin.p
+
+    def grid(rows, around):
+        return [(i * around + j, i * around + (j + 1) % around, (i + 1) * around + (j + 1) % around, (i + 1) * around + j) for i in range(rows - 1) for j in range(around)]
+
+    for slot, rows, around in (("pair", 190, 24), ("low", 110, 16)):
+        if not any(o[slot] for o in faces):
+            continue
+        for at, side in enumerate((1.0, -1.0)):
+            root = spec["root"][slot][at]
+            have = [next((h for h in o[slot] if side in h["sides"]), None) for o in faces]
+            made = [None if h is None else tiefling_horn(h["line"], h["r"], side, h["rings"], h.get("twist", 0), h.get("stump", 0), rows, around, seed=3 + at + 10 * n) for n, h in enumerate(have)]
+            if slot == "pair":
+                middle = np.mean(made[:4], 0)
+            else:                                    # nobody human-like has these: a grain of horn under the skin
+                first = next(m for m in made if m is not None)
+                middle = first[:1].mean(1, keepdims=True) + (first - first[:1].mean(1, keepdims=True)) * 0.02
+            middle = middle.reshape(-1, 3)
+            moves = {"Face%d" % n: (middle if m is None else m.reshape(-1, 3)) - middle for n, m in enumerate(made)}
+            t = np.repeat(np.linspace(0, 1, rows), around)
+            for n, m in enumerate(made if slot == "pair" else []):      # broken: everything past a rough, leaning cut lies on it
+                if have[n].get("stump"):
+                    continue
+                q, path = m.reshape(-1, 3), m.mean(1)
+                k = int(rows * (0.70 if side > 0 else 0.79))
+                d = unit(path[k + 1] - path[k - 1])
+                lean = unit(d + np.array([0.3 * side, -0.25, 0.1]))
+                far = (q - path[k]) @ lean
+                past = (far > 0.0016 * wobble(np.arange(len(q)) * 0.7, 40 + at)) & (t > (k - 8) / rows) | (t > (k + 6) / rows)
+                chip = np.zeros_like(q)
+                flat = q - (far / (d @ lean))[:, None] * d
+                flat = path[k] + (flat - path[k]) * np.minimum(1, np.linalg.norm(m[k] - path[k], axis=1).max() / np.maximum(np.linalg.norm(flat - path[k], axis=1), 1e-6))[:, None]
+                chip[past] = (flat - q)[past]
+                moves["Chip%d" % n + ("Left" if side > 0 else "Right")] = chip
+            p, a = middle + bare[root], np.tile(np.arange(around) * 2 * np.pi / around, rows)
+            f = grid(rows, around)
+            turn = np.array([(0, 1, 2, 3)] * len(f)) if side < 0 else np.array([(3, 2, 1, 0)] * len(f))
+            f = [tuple(q[i] for i in k) for q, k in zip(f, turn)]
+            if volume(p, f) < 0:
+                f = [q[::-1] for q in f]
+            far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(middle.reshape(rows, around, 3).mean(1), axis=0), axis=1))] if slot == "pair" else np.linspace(0, 0.12, rows)
+            uv = np.array([((i % around) / around + (1.0 if i % around == 0 and max(q_ % around for q_ in q) == around - 1 else 0.0), far[i // around]) for q in f for i in q])
+            fibre = wobble(a * 7 + t * 2, 21) * 0.5 + wobble(t * 90 + a, 22) * 0.5
+            tone = (0.78 + 0.16 * fibre + 0.10 * wobble(t * 14, 23))[:, None] * np.array([1.0, 0.93, 0.90])
+            tone = tone * (1 - 0.45 * step(0.70, 1.0, t))[:, None] * (0.55 + 0.45 * step(0.05, 0.16, t))[:, None]
+            out.append(piece(p, f, uv, tone, root, "horn", "head", moves=moves))
+    for n, o in enumerate(faces):
+        for i, (root, x, y, z, nx, ny, nz, wx, wy, wz, h, r, lean, foot) in enumerate(o["spurs"]):
+            rows, around = 8, 9
+            u, a = np.linspace(0, 1, rows), np.linspace(0, 2 * np.pi, around, endpoint=False)
+            up, way = unit(np.array([nx, ny, nz])), np.array([wx, wy, wz])
+            way = unit(way - up * (way @ up)) if abs(way @ up) < 0.98 else unit(np.cross(up, [0, 1, 0]))
+            b = np.cross(up, way)
+            path = np.array([x, y, z]) * 0.001 + up * (h * u - 1.0)[:, None] * 0.001 + way * (h * lean * u ** 1.8)[:, None] * 0.001
+            size = r * 0.001 * ((1 - u) ** 0.85 * (1 - 0.35 * np.sin(np.pi * u) ** 1.5) + foot * np.clip(1 - u / 0.28, 0, 1) ** 2)
+            size = size[:, None] * (1 + 0.10 * np.sin(3 * a + i) * (1 - u)[:, None])
+            q = (path[:, None] + (np.cos(a) * size)[..., None] * way + (np.sin(a) * size)[..., None] * b).reshape(-1, 3)
+            hidden = q.mean(0) - up * 0.004 + (q - q.mean(0)) * 0.05
+            f = grid(rows, around)
+            if volume(q, f) < 0:
+                f = [k[::-1] for k in f]
+            uv = np.array([((j % around) / around, h * 0.001 * u[j // around]) for k in f for j in k])
+            dark = step(0.15, 0.7, np.repeat(u, around))[:, None]
+            tone = (np.array([0.95, 0.70, 0.68]) * (1 - dark) + np.array([1.25, 1.15, 1.02]) * dark) * (0.9 + 0.14 * wobble(np.arange(len(q)) * 0.9, n * 50 + i))[:, None]
+            out.append(piece(hidden + bare[root], f, uv, np.clip(tone, 0.05, 1.3), root, "spur", "head", moves={"Face%d" % n: q - hidden}))
+        for i, (root, x, y, z, long_) in enumerate(o["fangs"]):
+            rows, around = 12, 10
+            u, a = np.linspace(0, 1, rows), np.linspace(0, 2 * np.pi, around, endpoint=False)
+            path = np.array([x, y, z]) * 0.001 + np.stack([0 * u, 0.0008 - 0.0034 * np.sin(u * 1.5), 0.0016 - (long_ * 0.001 + 0.0016) * u], 1)
+            size = 0.00125 * np.clip(1 - u ** 2.2, 0.04, 1)
+            q = (path[:, None] + np.stack([np.cos(a), np.sin(a), 0 * a], -1)[None] * size[:, None, None]).reshape(-1, 3)
+            hidden = q[:around].mean(0) + np.array([0, 0.004, 0.002]) + (q - q[:around].mean(0)) * 0.05
+            f = grid(rows, around)
+            if volume(q, f) < 0:
+                f = [k[::-1] for k in f]
+            uv = np.array([((j % around) / around, long_ * 0.001 * u[j // around]) for k in f for j in k])
+            tone = np.array([1.05, 1.0, 0.90]) * (0.75 + 0.25 * step(0, 0.35, np.repeat(u, around)))[:, None]
+            out.append(piece(hidden + bare[root], f, uv, tone, root, "tusk", "head", moves={"Face%d" % n: q - hidden}))
+    return out
+
+
+def volume(p, faces):
+    """Above 0 when the faces look out."""
+    f = np.array([q[:3] for q in faces] + [(q[0], q[2], q[3]) for q in faces if len(q) == 4])
+    q = p - p.mean(0)
+    return float(np.einsum("ij,ij->", q[f[:, 0]], np.cross(q[f[:, 1]], q[f[:, 2]])))
+
+
 def claws(skin, group, out_by, thick, taper, curl, wide=1.0, seed=8, rows=16, around=12, tone=(1.0, 1.0, 1.0), first=1.0):
     """Horn on every nail's own bed. out_by: metres past the fingertip; taper: how much of the width is gone at the end; curl: how far
     the end bends down, of what stands out; first: how much bigger on the thumb or the big toe."""
@@ -264,14 +403,14 @@ def tail(skin, line, spec, rows=96, around=16):
         path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
     path[0] = line[0]
     t = np.linspace(0, 1, rows)
-    r = spec["radius"] * (0.30 + 0.70 * (1 - t) ** 1.25) * (1 + 0.55 * (1 - step(0, 0.09, t)))
+    r = spec["radius"] * (spec.get("thin", 0.30) + (1 - spec.get("thin", 0.30)) * (1 - t) ** 1.25) * (1 + 0.55 * (1 - step(0, 0.09, t)))
     barb = np.interp(t, [0, 0.865, 0.885, 0.93, 1.0], [0, 0, 1.0, 0.72, 0.02])
     neck = 1 - 0.25 * np.exp(-((t - 0.865) / 0.02) ** 2)
     rings = 1 + 0.035 * np.sin(t * 2 * np.pi * 58) * step(0.12, 0.3, t) * (1 - step(0.84, 0.87, t))
     wide = np.where(barb > 0.02, np.maximum(barb * spec["barb"], 0.0012), r) * neck * rings
     deep = np.where(barb > 0.02, np.maximum(r * 0.62 * (1 - step(0.93, 1.0, t)), 0.0010), r * 1.06) * neck * rings
     a = np.linspace(0, 2 * np.pi, around, endpoint=False)
-    crest = 1 + (0.20 * np.maximum(0, np.sin(t * 2 * np.pi * 26)) * step(0.02, 0.1, t) * (1 - step(0.55, 0.8, t)))[:, None] * np.exp(-((a - spec.get("up", np.pi / 2)) / 0.35) ** 2)
+    crest = 1 + (spec.get("crest", 0.20) * np.maximum(0, np.sin(t * 2 * np.pi * 26)) * step(0.02, 0.1, t) * (1 - step(0.55, 0.8, t)))[:, None] * np.exp(-((a - spec.get("up", np.pi / 2)) / 0.35) ** 2)
     p, faces, uv, _ = tube(path, np.tile([1.0, 0, 0], (rows, 1)), wide[:, None], deep[:, None] * crest, around)
     dark = step(0.25, 0.80, t + 0.03 * wobble(t * 40, 3))
     col = np.stack([1 - dark, dark, 0.5 + 0.5 * wobble(t * 50, 5)], -1)
@@ -286,10 +425,7 @@ def make(human, race, sex):
         nails = claws(skin, "fingernails", 0.0022, 0.0022, 0.10, 0.25, 1.04) + claws(skin, "toenails", 0.002, 0.0026, 0.10, 0.3, 1.04)
         return (orc_tusks(skin) if man else []) + nails
     if race == "imp":
-        horn = dict(line=[(-0.2, 0.9, -0.9), (0.7, -0.5, 3.6), (2.6, 2.2, 6.6), (3.4, 6.4, 7.4), (3.0, 9.6, 9.6)], radius=1.42, rings=17) if man else \
-            dict(line=[(-0.2, 0.8, -0.8), (0.7, -0.6, 3.6), (2.2, 1.8, 6.2), (3.0, 5.2, 6.8), (2.7, 8.0, 8.8)], radius=1.12, rings=15)
-        return horns(skin, (3.5, 2.4, 7.0), **horn) + claws(skin, "fingernails", 0.0085, 0.0021, 0.97, 0.55, 0.95) + \
-            claws(skin, "toenails", 0.0050, 0.0020, 0.95, 0.6, 0.95, first=1.35)
+        return tiefling_parts(skin, sex) + claws(skin, "fingernails", 0.0042 if man else 0.0060, 0.0012, 0.72, 0.25, 0.98) + claws(skin, "toenails", 0.0015, 0.0012, 0.35, 0.3, 0.98)
     if race == "drow":
         return claws(skin, "fingernails", 0.0045 if man else 0.0065, 0.0008, 0.70, 0.15, 0.98) + claws(skin, "toenails", 0.0012, 0.0008, 0.30, 0.2, 0.98)
     if race == "delver":
@@ -301,7 +437,7 @@ def make(human, race, sex):
     return []
 
 
-TAILS = {"imp": dict(radius=0.021, barb=0.026)}
+TAILS = {"imp": dict(radius=0.0265, barb=0.029, thin=0.46, crest=0.0)}
 
 
 def main(data, only=()):

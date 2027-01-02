@@ -47,39 +47,10 @@ RACES = {
                            {"Obese": 0.6, "Massive": 0.1, "BigBoned": 1.0, "FatBelly": 0.45}, {"Heavy": 0.55, "Massive": 0.78, "BigBoned": 1.0}],
                      "f": [{"Heavy": 0.1, "Muscular": 0.87, "BigBoned": 0.5},
                            {"Obese": 0.45, "Muscular": 0.67, "BigBoned": 0.8, "FatHips": 0.3}, {"Heavy": 0.35, "Muscular": 0.53, "Massive": 0.47, "BigBoned": 1.0}]}},
-    # Small, dry and sharp: a wedge of a face with wide cheekbones and a narrow jaw, big slanting eyes, two ridges of bone running
-    # up the forehead into the horns, bat's ears, long fingers and toes.
-    "imp": {
-        "head": {"head-invertedtriangular": 0.9, "head-scale-depth-decr": 0.3, "chin-triangle": 1.0, "chin-width-decr": 0.9,
-                 "chin-bones-decr": 0.8, "chin-prominent-incr": 0.5, "nose-point-width-decr": 0.7, "nose-scale-horiz-decr": 0.35,
-                 "nose-hump-incr": 0.35, "nose-point-down": 0.15, "nose-flaring-incr": 0.35,
-                 "mouth-scale-horiz-incr": 0.75, "mouth-lowerlip-volume-decr": 0.4, "mouth-upperlip-volume-decr": 0.4,
-                 "mouth-angles-up": 0.35, "forehead-temple-incr": 0.5, "eyebrows-angle-down": 0.3,
-                 **both("cheek-bones-incr", 0.25), **both("cheek-volume-decr", 0.4), **both("cheek-inner-decr", 0.3),
-                 **both("cheek-trans-up", 0.4), **both("eye-height2-decr", 0.4), **both("eye-scale-incr", 0.6), **both("eye-corner1-up", 1.0),
-                 **both("eye-corner2-down", 0.35)},
-        "body": {"neck-scale-horiz-decr": 0.6, "neck-scale-depth-decr": 0.3, "torso-scale-depth-decr": 0.3,
-                 **both("lowerarm-scale-horiz-decr", 0.4), **both("lowerleg-scale-horiz-decr", 0.4), "measure-waist-circ-decr": 0.5},
-        "hands": {**both("hand-fingers-length-incr", 1.0), **both("hand-fingers-diameter-decr", 0.45), **both("hand-scale-incr", 0.25)},
-        "feet": {**both("foot-scale-depth-incr", 0.6), **both("foot-scale-horiz-decr", 0.3)},
-        "bones": [
-            push((1.5, 0.0, 3.0), (0.75, 1.5, 0.9), (0, -0.40, 0)),         # the ridges, from the brow
-            push((2.3, 0.5, 4.4), (0.75, 1.6, 0.9), (0.05, -0.45, 0.08)),
-            push((3.1, 1.5, 5.9), (0.95, 1.7, 1.0), (0.12, -0.52, 0.22)),   # to a boss under each horn
-            push((3.6, 2.6, 7.2), (1.3, 1.6, 1.2), (0.25, -0.40, 0.42)),
-            push((0, 0.3, 4.6), (0.9, 1.6, 2.0), (0, 0.22, 0)),             # hollow between them
-            push((4.4, 1.6, 2.2), (1.3, 1.8, 0.8), (0.25, -0.40, 0.35)),    # brows flying up and out
-            push((5.8, 3.4, -1.6), (1.6, 2.2, 0.9), (0.22, -0.40, 0.35)),   # cheekbones high and sharp
-            push((4.6, 3.2, -5.2), (1.6, 2.4, 1.6), (-0.38, 0.20, 0)),      # the cheek under them hollow
-            push((5.6, 7.4, -7.2), (2.2, 3.2, 2.6), (-0.60, 0, 0.45)),      # a slight jaw
-            push((0, 0.8, -10.8), (1.3, 2.2, 1.5), (0, -0.75, -0.85)),      # a chin like a point
-            push((0, 0.6, -6.4), (3.0, 2.6, 2.0), (0, -0.25, 0)),
-        ],
-        "ears": {**both("ear-shape-pointed", 2.2), **both("ear-wing-incr", 1.6), **both("ear-scale-incr", 0.5)},
-        "f": {"soft": 0.8, "head": {"mouth-lowerlip-volume-decr": 0.0, "mouth-upperlip-volume-decr": 0.0, "nose-hump-incr": 0.2},
-              "builds": {"Thin": 0.55, "Muscular": 0.35}},
-        "builds": {"Thin": 0.65, "Muscular": 0.5},
-    },
+    # Fitted to sneed's own pictures of tieflings (2026-12-28, tools/races/tiefling, docs/design/tieflings.md): faces 0 to 3 of each sex are the
+    # human-like heads, 4 to 7 the fiendish ones. Their horns, spurs and fangs are parts.py's, with a shape for each of these faces.
+    "imp": {"fitted": {"f": 8, "m": 8},
+            "wear": {"m": [{"Muscular": 0.5}, {"Muscular": 0.9, "BigBoned": 0.5}], "f": [{"Muscular": 0.2}, {"Heavy": 0.3, "Muscular": 0.3, "FatHips": 0.3}]}},
     # Fine but strong: a long oval with high broad cheekbones over cheeks that are flat, not starved, a straight short nose with a fine
     # bridge, almond eyes set deep and a little aslant under a clear brow, full lips, a clean jaw and a firm chin, a long neck, long hands,
     # and ears a hand's length, up and out past the hair. Who is broad, lean, soft or hard among them is RaceFaces.json's faces, not here.
@@ -432,18 +403,16 @@ def write_config(human, path=os.path.join(HERE, "creator.json")):
     config = json.loads(text)
     for base in config["bases"]:
         sex = "f" if base["name"] == "CreatorFemale" else "m"
-        names = list(base["morphs"])
-        first = next((i for i, k in enumerate(names) if k.startswith("Race")), len(names))       # they stay where they stood
-        after = {k: base["morphs"][k] for k in names[first:] if not k.startswith("Race")}
-        morphs = {k: base["morphs"][k] for k in names[:first]}
+        old, mine = base["morphs"], {}
         base["config"]["races"] = {}
         for race in RACES:
             made = shapes(human, race, sex)
             for part in made:
                 if os.path.exists(os.path.join(OUT, f"{sex}_{race}_{part}.target.gz")):
-                    morphs[morph(race, part)] = {"targets": {f"{{races}}/{sex}_{race}_{part}": 1.0}}
+                    mine[morph(race, part)] = {"targets": {f"{{races}}/{sex}_{race}_{part}": 1.0}}
             base["config"]["races"]["Race" + race.capitalize()] = reach(human, race, sex, made)
-        base["morphs"] = {**morphs, **after}
+        # What is there keeps its place and what is new goes to the end, whatever the race: nothing else's number may change.
+        base["morphs"] = {**{k: mine.get(k, v) for k, v in old.items() if k in mine or not k.startswith("Race")}, **{k: v for k, v in mine.items() if k not in old}}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(config, indent=2) + ("\n" if text.endswith("\n") else ""))
 

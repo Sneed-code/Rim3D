@@ -1712,6 +1712,8 @@ private:
     void makeNameUnique(Colonist& colonist, uint64_t seed) const;
     // Makes (again) the genes of a pawn that has looks, from its lineage.
     void giveGenes(Entity pawn);
+    // Gives or takes the gene only some of its lineage are born with (lineageSometimesGene); giveGenes comes after it.
+    void setSometimesGene(Entity pawn, bool has);
 
     SimSettings settings_;
     // What everyday motion each pawn plays and where its body goes meanwhile (SimMotions.cpp), into a finished snapshot.

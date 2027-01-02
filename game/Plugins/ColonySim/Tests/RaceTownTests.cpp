@@ -249,6 +249,5 @@ TEST_CASE("race towns: a small race is small to hit, a tall one tall") {
             CHECK(person.height == doctest::Approx(human).epsilon(0.001));
         }
     }
-    CHECK(defs.find("Lineages", "Emberkin")->numberAt("visual.size", 1, 1.0) < 0.9);
     CHECK(defs.find("Lineages", "Delver")->numberAt("visual.size", 1, 1.0) < 0.9);
 }

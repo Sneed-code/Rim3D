@@ -5,13 +5,17 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/FlightPose.h"
+#include "ColonySim/GearShown.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/RestPose.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -750,4 +754,42 @@ TEST_CASE("wing races: held in both arms nobody goes through anybody, whoever is
         CHECK(under > -0.02f);
         CHECK(jump < 0.14f * std::max(1.0f, size));  // the crouch before the leap; more would be a pop
     }
+}
+
+TEST_CASE("wing races: one impid in four is born with leather wings, flies with them, and keeps them through a load") {
+    const auto defs = wingRaceDefs();
+    int winged = 0;
+    for (uint64_t seed = 0; seed < 2000; ++seed) {
+        winged += lineageSometimesGene(*defs, "Emberkin", splitMix64(seed)).empty() ? 0 : 1;
+        CHECK(lineageSometimesGene(*defs, "Baseline", splitMix64(seed)).empty());
+    }
+    CHECK(winged > 420);
+    CHECK(winged < 580);
+
+    SimSettings settings;
+    settings.seed = 42;
+    settings.mapSize = 64;
+    Sim sim(settings, defs);
+    int seen = 0;
+    Entity one = kNoEntity;
+    for (int i = 0; i < 24; ++i) {
+        const Entity e = wingRacePerson(sim, "Emberkin", (i & 1) != 0, 20.0f + static_cast<float>(i % 6) * 2.0f, 20.0f + static_cast<float>(i / 6) * 2.0f);
+        WING_RACE_REQUIRE(e != kNoEntity);
+        const ExtraGenes* extra = sim.things().registry().try_get<ExtraGenes>(e);
+        const bool wings = extra != nullptr && ownWings(*defs, *extra);
+        CHECK(sim.flight().canFly(e) == wings);  // the wings are the gene, and the gene is the flight
+        seen += wings ? 1 : 0;
+        one = wings ? e : one;
+    }
+    CHECK(seen > 0);
+    CHECK(seen < 24);
+    WING_RACE_REQUIRE(one != kNoEntity);
+    SaveLoadResult back = loadSim(saveSim(sim), defs);
+    WING_RACE_REQUIRE(back.sim != nullptr);
+    CHECK(back.sim->flight().canFly(one));
+    // Another lineage has no use for the gene.
+    sim.submit(SetLineageCommand{one, "Baseline"});
+    sim.step();
+    CHECK(sim.things().registry().try_get<ExtraGenes>(one) == nullptr);
+    CHECK_FALSE(sim.flight().canFly(one));
 }

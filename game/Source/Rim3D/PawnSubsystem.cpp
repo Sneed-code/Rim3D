@@ -1076,6 +1076,14 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 			Look.Values.Add(HarpyLeatherKey, Gene->text("visual.wings") == "Leather" ? 1.0f : 0.0f);
 			Out.CreatorText = CreatorPeople::Encode(Look);
 		}
+		// An impid born with wings (colony::lineageSometimesGene): leather ones, unless the look itself says.
+		else if (View.wings && !Look.Values.Contains(TEXT("harpy")))
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Look.Values.Add(HarpyLegsKey, 0.0f);
+			Look.Values.Add(HarpyLeatherKey, 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
 		// The same for an animal kin's lineage, women and men.
 		const colony::Def* Kind = Defs && !Look.Values.Contains(TEXT("kin")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
 		if (const colony::Def* Gene = Kind ? colony::lineageGeneWith(*Defs, *Kind, "visual.kin") : nullptr)

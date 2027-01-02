@@ -101,6 +101,19 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	RaceFeatures = Features;
 	RaceFaces = Faces;
 	const FString Base = Looks.MakeHuman;
+	// More of their face from the race's fiendish heads than from the others: then its skin is theirs too.
+	bool bFiend = false;
+	if (RaceHasFiends(Wanted))
+	{
+		const colony::RaceFace& Theirs = LifelikePeople::Race(Wanted);
+		const int32 Count = static_cast<int32>(Theirs.presets[Looks.bFemale ? 0 : 1].size());
+		float Worn[2] = {0.0f, 0.0f};
+		for (int32 Face = 0; Face < FMath::Min(Count, colony::kRaceFaces); ++Face)
+		{
+			Worn[Face < Count - Theirs.fiendish ? 0 : 1] += Faces[Face];
+		}
+		bFiend = Worn[1] > Worn[0];
+	}
 	// The skin's own instances: another skin (2K or 4K) has not got the race's yet.
 	TArray<UMaterialInstanceDynamic*, TInlineAllocator<4>> Skins;
 	for (int32 I = 0; I < MakeHumanMesh->GetNumMaterials(); ++I)
@@ -116,7 +129,7 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	{
 		bSameSkins = RaceSkins[I].Get() == Skins[I];
 	}
-	if (Race == Wanted && RaceBody.Get() == BodyMesh && bSameSkins && RaceSkin == Skin && bRaceLifelike == IsLifelikeOn())
+	if (Race == Wanted && RaceBody.Get() == BodyMesh && bSameSkins && RaceSkin == Skin && bRaceLifelike == IsLifelikeOn() && bRaceFiend == bFiend)
 	{
 		UpdateRaceCover();
 		return;
@@ -127,6 +140,7 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	RaceBody = BodyMesh;
 	RaceSkin = Skin;
 	bRaceLifelike = IsLifelikeOn();
+	bRaceFiend = bFiend;
 	if (bRemake)
 	{
 		DestroyRace();
@@ -182,8 +196,8 @@ void ASimPawnActor::SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCov
 	for (UMaterialInstanceDynamic* Own : Skins)
 	{
 		RaceSkins.Add(Own);
-		UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race, bRaceLifelike, Looks.bFemale)) : nullptr;
-		UTexture* Relief = Sheet && bRaceLifelike && RaceHasHide(Race) ? PawnRaceAsset<UTexture>(RaceFolder, RaceReliefName(Race, Looks.bFemale)) : nullptr;
+		UTexture* Sheet = Race > 0 ? PawnRaceAsset<UTexture>(RaceFolder, RaceSheetName(Race, bRaceLifelike, Looks.bFemale, bRaceFiend)) : nullptr;
+		UTexture* Relief = Sheet && bRaceLifelike && RaceHasHide(Race) ? PawnRaceAsset<UTexture>(RaceFolder, RaceReliefName(Race, Looks.bFemale, bRaceFiend)) : nullptr;
 		Own->SetScalarParameterValue(TEXT("RaceOn"), Sheet ? 1.0f : 0.0f);
 		if (Sheet)
 		{

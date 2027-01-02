@@ -1,5 +1,6 @@
 #include "ColonySim/TalkSight.h"
 
+#include "ColonySim/Facilities.h"
 #include "ColonySim/CityLife.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Genes.h"
@@ -262,7 +263,8 @@ TalkBody talkBodyOf(const Sim& sim, Entity pawn, const StageFrame& frame, const 
     if (const PawnLooks* looks = reg.try_get<PawnLooks>(pawn)) {
         b.girth = (1.0f + 0.3f * std::clamp(looks->weight, -0.3f, 1.0f)) * (looks->body == BodyType::Hulk ? 1.3f : looks->body == BodyType::Fat ? 1.2f : 1.0f);
         if (const Def* lineage = sim.defs().find("Lineages", looks->lineage)) {
-            b.wings = lineageHasWings(sim.defs(), *lineage);
+            const ExtraGenes* extra = reg.try_get<ExtraGenes>(pawn);
+            b.wings = lineageHasWings(sim.defs(), *lineage) || (extra != nullptr && ownWings(sim.defs(), *extra));
             b.tail = lineageGeneWith(sim.defs(), *lineage, "visual.kin") != nullptr || lineageGeneWith(sim.defs(), *lineage, "visual.catParts") != nullptr ||
                      lineageGeneWith(sim.defs(), *lineage, "visual.tail") != nullptr;
             b.horns = lineageGeneWith(sim.defs(), *lineage, "visual.horns") != nullptr;

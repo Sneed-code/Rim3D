@@ -329,7 +329,7 @@ RULES = dict(imp=imp, drow=drow, delver=delver, ash=ash, war=war, frost=frost)
 # As the game has them (RaceArt.h): the skin as made (the person's own slider), its dark, its pale, how blood tints it. sRGB.
 COLOURS = {
     "orc": dict(skin=(0.48, 0.455, 0.215), dark=(0.211, 0.2, 0.077), pale=(0.684, 0.647, 0.35), blood=(1.28, 0.76, 0.66), relief=1.0, rough=1.22),       # its sheets: orc/bake.py
-    "imp": dict(skin=(0.49, 0.185, 0.15), dark=(0.125, 0.085, 0.083), pale=(0.60, 0.31, 0.225), blood=(1.12, 0.62, 0.56), relief=0.8, rough=1.08),
+    "imp": dict(skin=(0.56, 0.38, 0.42), dark=(0.28, 0.17, 0.21), pale=(0.70, 0.51, 0.54), blood=(1.22, 0.72, 0.74), relief=1.0, rough=1.05),       # its sheets: tiefling/bake.py
     "drow": dict(skin=(0.310, 0.290, 0.325), dark=(0.140, 0.128, 0.155), pale=(0.440, 0.425, 0.460), blood=(1.22, 0.86, 1.00), relief=0.6, rough=1.10),
     "delver": dict(skin=(0.62, 0.59, 0.575), dark=(0.36, 0.33, 0.32), pale=(0.70, 0.68, 0.66), blood=(1.22, 0.78, 0.74), relief=0.8, rough=1.05),
     "ash": dict(skin=(0.44, 0.45, 0.465), dark=(0.21, 0.215, 0.235), pale=(0.60, 0.60, 0.60), blood=(1.25, 0.72, 0.72), relief=0.8, rough=1.12),

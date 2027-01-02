@@ -207,10 +207,10 @@
           },
           "RaceImp": {
             "arm": 0.0,
-            "armLength": 0.9527,
-            "hand": 1.0873,
-            "finger": 1.4464,
-            "foot": 1.1236
+            "armLength": 1.0809,
+            "hand": 1.0,
+            "finger": 1.0,
+            "foot": 1.0
           },
           "RaceDrow": {
             "arm": 0.0,
@@ -5627,6 +5627,86 @@
           "targets": {
             "{uneven}/ear": 1.0
           }
+        },
+        "RaceImpFace0": {
+          "targets": {
+            "{races}/f_imp_face0": 1.0
+          }
+        },
+        "RaceImpFace1": {
+          "targets": {
+            "{races}/f_imp_face1": 1.0
+          }
+        },
+        "RaceImpFace2": {
+          "targets": {
+            "{races}/f_imp_face2": 1.0
+          }
+        },
+        "RaceImpFace3": {
+          "targets": {
+            "{races}/f_imp_face3": 1.0
+          }
+        },
+        "RaceImpFace4": {
+          "targets": {
+            "{races}/f_imp_face4": 1.0
+          }
+        },
+        "RaceImpFace5": {
+          "targets": {
+            "{races}/f_imp_face5": 1.0
+          }
+        },
+        "RaceImpFace6": {
+          "targets": {
+            "{races}/f_imp_face6": 1.0
+          }
+        },
+        "RaceImpFace7": {
+          "targets": {
+            "{races}/f_imp_face7": 1.0
+          }
+        },
+        "RaceImpBlink0": {
+          "targets": {
+            "{races}/f_imp_blink0": 1.0
+          }
+        },
+        "RaceImpBlink1": {
+          "targets": {
+            "{races}/f_imp_blink1": 1.0
+          }
+        },
+        "RaceImpBlink2": {
+          "targets": {
+            "{races}/f_imp_blink2": 1.0
+          }
+        },
+        "RaceImpBlink3": {
+          "targets": {
+            "{races}/f_imp_blink3": 1.0
+          }
+        },
+        "RaceImpBlink4": {
+          "targets": {
+            "{races}/f_imp_blink4": 1.0
+          }
+        },
+        "RaceImpBlink5": {
+          "targets": {
+            "{races}/f_imp_blink5": 1.0
+          }
+        },
+        "RaceImpBlink6": {
+          "targets": {
+            "{races}/f_imp_blink6": 1.0
+          }
+        },
+        "RaceImpBlink7": {
+          "targets": {
+            "{races}/f_imp_blink7": 1.0
+          }
         }
       }
     },
@@ -5831,11 +5911,11 @@
             "foot": 1.25
           },
           "RaceImp": {
-            "arm": 0.0,
-            "armLength": 0.9603,
-            "hand": 1.0691,
-            "finger": 1.3618,
-            "foot": 1.1044
+            "arm": 0.01,
+            "armLength": 1.0644,
+            "hand": 1.0522,
+            "finger": 1.0,
+            "foot": 1.0225
           },
           "RaceDrow": {
             "arm": 0.0,
@@ -11225,6 +11305,86 @@
         "UnevenEar": {
           "targets": {
             "{uneven}/ear": 1.0
+          }
+        },
+        "RaceImpFace0": {
+          "targets": {
+            "{races}/m_imp_face0": 1.0
+          }
+        },
+        "RaceImpFace1": {
+          "targets": {
+            "{races}/m_imp_face1": 1.0
+          }
+        },
+        "RaceImpFace2": {
+          "targets": {
+            "{races}/m_imp_face2": 1.0
+          }
+        },
+        "RaceImpFace3": {
+          "targets": {
+            "{races}/m_imp_face3": 1.0
+          }
+        },
+        "RaceImpFace4": {
+          "targets": {
+            "{races}/m_imp_face4": 1.0
+          }
+        },
+        "RaceImpFace5": {
+          "targets": {
+            "{races}/m_imp_face5": 1.0
+          }
+        },
+        "RaceImpFace6": {
+          "targets": {
+            "{races}/m_imp_face6": 1.0
+          }
+        },
+        "RaceImpFace7": {
+          "targets": {
+            "{races}/m_imp_face7": 1.0
+          }
+        },
+        "RaceImpBlink0": {
+          "targets": {
+            "{races}/m_imp_blink0": 1.0
+          }
+        },
+        "RaceImpBlink1": {
+          "targets": {
+            "{races}/m_imp_blink1": 1.0
+          }
+        },
+        "RaceImpBlink2": {
+          "targets": {
+            "{races}/m_imp_blink2": 1.0
+          }
+        },
+        "RaceImpBlink3": {
+          "targets": {
+            "{races}/m_imp_blink3": 1.0
+          }
+        },
+        "RaceImpBlink4": {
+          "targets": {
+            "{races}/m_imp_blink4": 1.0
+          }
+        },
+        "RaceImpBlink5": {
+          "targets": {
+            "{races}/m_imp_blink5": 1.0
+          }
+        },
+        "RaceImpBlink6": {
+          "targets": {
+            "{races}/m_imp_blink6": 1.0
+          }
+        },
+        "RaceImpBlink7": {
+          "targets": {
+            "{races}/m_imp_blink7": 1.0
           }
         }
       }

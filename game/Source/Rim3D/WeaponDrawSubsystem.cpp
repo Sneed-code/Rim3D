@@ -1220,7 +1220,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	if (Defs && View.looks >= 0)
 	{
 		const std::vector<colony::PawnLooksView>& AllLooks = Bridge->GetCurrentSnapshot().looks;
-		Use.winged = static_cast<size_t>(View.looks) < AllLooks.size() && HasWings(*Defs, AllLooks[static_cast<size_t>(View.looks)].lineage);
+		Use.winged = static_cast<size_t>(View.looks) < AllLooks.size() && (AllLooks[static_cast<size_t>(View.looks)].wings || HasWings(*Defs, AllLooks[static_cast<size_t>(View.looks)].lineage));
 	}
 	const bool bBackShown = colony::backGearShown(Use);
 	// A shield on the back lies there first: long weapons go over it.

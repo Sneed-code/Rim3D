@@ -29,7 +29,7 @@ if not hasattr(own, "Pieces"):      # both files have the same name, and Python 
 import fur  # noqa: E402
 import parts  # noqa: E402
 
-KIND = {"claw": 2.0, "tail": 4.0, "horn": 8.0, "tusk": 9.0}     # beside the kin's (RaceMaterials.h); 3 and 7 are a mouth's
+KIND = {"claw": 2.0, "tail": 4.0, "horn": 8.0, "spur": 8.0, "tusk": 9.0}     # beside the kin's (RaceMaterials.h); 3 and 7 are a mouth's
 own.KIND.update(KIND)
 TONE = 1.3              # a vertex colour holds up to 1, a tone up to this
 SLOTS = ("RaceSolid", "KinFur", "KinSolid")

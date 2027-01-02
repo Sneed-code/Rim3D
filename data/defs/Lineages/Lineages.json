@@ -7,9 +7,10 @@
   },
   {
     "defName": "Emberkin", "source": "sneed", "label": "Impid",
-    "description": "A lineage made for hot worlds: red skin, small horns, untouched by heat and fire, quick on its feet but thin-skinned.",
+    "description": "A lineage made for hot worlds: red, purple or blue skin, horns and a long tail, untouched by heat and fire, quick on its feet but thin-skinned. One in four is born with wings.",
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 11,
-    "visual": {"race": "Imp", "size": [0.851, 0.824]},
+    "visual": {"race": "Imp", "size": [1.021, 1.02]},
+    "sometimes": {"gene": "EmberWings", "share": 0.25},
     "genes": ["ThermalResistance", "LightStep", "ThinHide", "FireSpew", "Beardless", "MiniHorns", "EmberHair", "DeepRedSkin"],
     "note": "sneed 2026-11-19 (docs/design/races.md): his Impid stats replace the wiki's gene list (very fast runner, weak immunity and the rest). The label is sneed's name for it; the defName stays."
   },

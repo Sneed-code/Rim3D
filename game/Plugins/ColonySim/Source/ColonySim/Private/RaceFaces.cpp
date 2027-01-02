@@ -69,6 +69,7 @@ RaceFace raceFace(const DefDatabase& defs, const std::string& race) {
     for (size_t i = 0; i < 2 && def->count((race + ".skinShade").c_str()) == 2; ++i) out.skinShade[i] = std::clamp(static_cast<float>(def->numberAt((race + ".skinShade").c_str(), i, 1.0)), 0.3f, 1.5f);
     out.own = raceNumber(*def, race + ".own", out.own, 1.0f);
     out.uneven = raceNumber(*def, race + ".uneven", out.uneven, 1.5f);
+    out.fiendish = static_cast<int>(raceNumber(*def, race + ".fiendish", 0.0f, static_cast<float>(kRaceFaces)));
     out.chipped = raceNumber(*def, race + ".chipped", out.chipped, 100.0f);
     for (size_t s = 0; s < 2; ++s) {
         const std::string side = race + kRaceSides[s];
@@ -123,6 +124,13 @@ RaceFaceWeights raceOwnFace(const RaceFace& race, bool female, uint32_t seed) {
     const int faces = static_cast<int>(race.presets[female ? 0 : 1].size());
     if (faces == 0) return out;
     Rng rng(0xface0000ull + seed, 37);
+    const int plain = faces - std::min(race.fiendish, faces);
+    if (race.fiendish > 0 && plain > 0) {  // one of the human-like ones and a little of another, then as fiendish as they are
+        const int first = std::min(static_cast<int>(rng.unit() * static_cast<float>(plain)), plain - 1);
+        const float share = 0.3f * rng.unit();
+        const int second = plain > 1 ? (first + 1 + std::min(static_cast<int>(rng.unit() * static_cast<float>(plain - 1)), plain - 2)) % plain : -1;
+        return raceFiend(race, female, raceBlendFace(race, female, first, second, share, 1.0f), seed, raceFiendish(race, seed));
+    }
     const int first = std::min(static_cast<int>(rng.unit() * static_cast<float>(faces)), faces - 1);
     const float share = 0.3f * rng.unit();
     const int second = faces > 1 ? (first + 1 + std::min(static_cast<int>(rng.unit() * static_cast<float>(faces - 1)), faces - 2)) % faces : -1;
@@ -136,6 +144,37 @@ RaceFaceWeights raceBlendFace(const RaceFace& race, bool female, int first, int 
     strength = std::clamp(strength, 0.0f, 1.5f);
     if (first >= 0 && first < faces) out[static_cast<size_t>(first)] += (1.0f - share) * strength;
     if (share > 0.0f) out[static_cast<size_t>(second)] += share * strength;
+    return out;
+}
+
+float raceFiendish(const RaceFace& race, uint32_t seed) {
+    if (race.fiendish <= 0) return 0.0f;
+    Rng rng(0xf1e40000ull + seed, 67);
+    const float kind = rng.unit();
+    const float place = rng.unit();
+    // Half way between two heads is the least of a face, so few stand there.
+    return kind < 0.60f ? 0.15f * place : kind < 0.70f ? 0.25f + 0.3f * place : 0.8f + 0.2f * place;
+}
+
+RaceFaceWeights raceFiend(const RaceFace& race, bool female, const RaceFaceWeights& face, uint32_t seed, float amount) {
+    const size_t faces = race.presets[female ? 0 : 1].size();
+    const size_t fiends = std::min(static_cast<size_t>(std::max(race.fiendish, 0)), faces);
+    const size_t plain = faces - fiends;
+    if (fiends == 0 || plain == 0) return face;
+    amount = std::clamp(amount, 0.0f, 1.0f);
+    float worn[2] = {0.0f, 0.0f};
+    for (size_t i = 0; i < faces; ++i) worn[i < plain ? 0 : 1] += face[i];
+    const float all = worn[0] + worn[1];
+    if (all <= 0.0f) return face;
+    Rng rng(0xf1e50000ull + seed, 71);
+    const size_t own[2] = {std::min(static_cast<size_t>(rng.unit() * static_cast<float>(plain)), plain - 1),
+                           plain + std::min(static_cast<size_t>(rng.unit() * static_cast<float>(fiends)), fiends - 1)};
+    const float wanted[2] = {all * (1.0f - amount), all * amount};
+    RaceFaceWeights out = face;
+    for (size_t kind = 0; kind < 2; ++kind) {
+        for (size_t i = kind == 0 ? 0 : plain; i < (kind == 0 ? plain : faces); ++i) out[i] = worn[kind] > 0.0f ? face[i] / worn[kind] * wanted[kind] : 0.0f;
+        if (worn[kind] <= 0.0f) out[own[kind]] = wanted[kind];
+    }
     return out;
 }
 

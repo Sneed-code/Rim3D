@@ -601,7 +601,7 @@ namespace
 		float MakeupAmount = 1.0f;
 		colony::RaceFaceWeights RaceFace = {};  // the race's own whole faces, how much of each
 		colony::UnevenWeights Uneven = {};  // how the two sides of their face differ
-		colony::RaceTeeth Teeth;    // an orcoid's tusks: how long, and which have lost their tip
+		colony::RaceTeeth Teeth;    // an orcoid's tusks, an impid's horns: how long the tusks are, and which have lost their tip
 		float RaceFeatures = 1.0f;  // how strongly the race's own head shows
 		float LipGloss = -1.0f;   // below 0 what their makeup gives, or the lips' own
 		colony::BrowStyle Brows;  // lifelike people: their eyebrows (BrowHairs.h)
@@ -1188,6 +1188,21 @@ namespace
 		// The rest had no look of their own: a person with the race's hair.
 	}
 
+	/** What leather wings take their colours from: the scales beside them, or a race's own skin (an impid's), as the look has it. */
+	FKinLook CreatorWingSkin(const FCreatorPerson& P, const CreatorPeople::FLook* Look = nullptr)
+	{
+		FKinLook Skin = P.Kin;
+		if (P.Kin.Kin <= 0 && P.Race > 0)
+		{
+			const auto Part = [&P, Look](const TCHAR* Key, int32 Index) { return Look ? Look->Get(Key, P.Skin[Index]) : P.Skin[Index]; };
+			Skin.Base = FLinearColor(Part(TEXT("skinR"), 0), Part(TEXT("skinG"), 1), Part(TEXT("skinB"), 2)) * 0.82f;
+			Skin.Mark = RaceKinds[P.Race].Dark;
+			Skin.Light = RaceKinds[P.Race].Pale;
+			Skin.Base.A = 1.0f;
+		}
+		return Skin;
+	}
+
 	/** Which race a kind in the creator is (RaceArt.h), 0 for none. */
 	int32 CreatorRaceOf(ECreatorKind Kind)
 	{
@@ -1608,10 +1623,12 @@ namespace
 		{
 			const TCHAR* Named = Side == 0 ? TEXT("Left") : TEXT("Right");
 			const bool bTeeth = bRealFace && P.Race == RaceOrc;
+			const bool bHorns = bRealFace && P.Race == RaceImp;
 			Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceOrcTusk%s"), Named), bTeeth ? P.Teeth.longer[Side] : 0.0f);
 			for (int32 Face = 0; Face < colony::kRaceFaces; ++Face)
 			{
 				Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceOrcChip%d%s"), Face, Named), bTeeth && P.Teeth.chipped[Side] ? P.RaceFace[Face] : 0.0f);
+				Mesh->SetMorphTarget(*FString::Printf(TEXT("RaceImpChip%d%s"), Face, Named), bHorns && P.Teeth.chipped[Side] ? P.RaceFace[Face] : 0.0f);
 			}
 		}
 		Set(TEXT("NoHorns"), 1.0f - P.Horns);
@@ -2130,12 +2147,12 @@ namespace
 		}
 	}
 
-	/** Leather wings take the colours of the scales beside them. */
+	/** Leather wings take the colours of the scales beside them, or of a race's own skin. */
 	void CreatorMatchWings(FCreatorPerson& P)
 	{
 		if (P.Harpy.bOn && P.Harpy.bLeather)
 		{
-			P.Harpy = LeatherWingsFor(P.Kin, 0);
+			P.Harpy = LeatherWingsFor(CreatorWingSkin(P), 0);
 		}
 	}
 
@@ -3766,6 +3783,10 @@ namespace
 				P.RaceFace[i] += Own[i] * (1.0f - Blend) * FMath::Clamp(Strength, 0.0f, 1.5f);
 			}
 		}
+		if (Race.fiendish > 0 && Look.Values.Contains(CreatorPeople::FiendishKey))
+		{
+			P.RaceFace = colony::raceFiend(Race, Look.bFemale, P.RaceFace, OwnNumber, Look.Get(CreatorPeople::FiendishKey, 0.0f));
+		}
 		return colony::blendFaces(A, B, Blend, Strength);
 	}
 
@@ -3831,7 +3852,7 @@ namespace
 		P.Hair[1] = Look.Get(TEXT("hairG"), P.Hair[1]);
 		P.Hair[2] = Look.Get(TEXT("hairB"), P.Hair[2]);
 		const FLinearColor Natural(P.Hair[0], P.Hair[1], P.Hair[2]);
-		P.Harpy = bLeather ? LeatherWingsFor(P.Kin, Look.Seed) : (bBirdLegs ? HarpyRandomLook(Look.Seed, Natural) : ButeosRandomLook(Look.Seed, Natural));
+		P.Harpy = bLeather ? LeatherWingsFor(CreatorWingSkin(P, &Look), Look.Seed) : (bBirdLegs ? HarpyRandomLook(Look.Seed, Natural) : ButeosRandomLook(Look.Seed, Natural));
 		P.Harpy.bLeather = bLeather;
 		P.Harpy.bBirdLegs = bBirdLegs;
 		P.Harpy.bOn = (P.bFemale || !bBirdLegs) && Look.Get(TEXT("harpy"), 0.0f) > 0.5f;
@@ -4130,6 +4151,19 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("stubble"), P.Stubble);
 	Keep(CreatorPeople::MakeupKey, static_cast<float>(P.Makeup));
 	Keep(CreatorPeople::RaceFeaturesKey, P.RaceFeatures);
+	if (RaceHasFiends(P.Race))
+	{
+		const colony::RaceFace& Theirs = LifelikePeople::Race(P.Race);
+		const int32 Count = FMath::Min(static_cast<int32>(Theirs.presets[P.bFemale ? 0 : 1].size()), colony::kRaceFaces);
+		float Fiend = 0.0f;
+		float All = 0.0f;
+		for (int32 Face = 0; Face < Count; ++Face)
+		{
+			All += P.RaceFace[Face];
+			Fiend += Face >= Count - Theirs.fiendish ? P.RaceFace[Face] : 0.0f;
+		}
+		Keep(CreatorPeople::FiendishKey, All > 0.0f ? Fiend / All : 0.0f);
+	}
 	Keep(CreatorPeople::MakeupAmountKey, P.MakeupAmount);
 	Keep(CreatorPeople::LipGlossKey, CreatorMakeup(P).gloss);
 	Keep(CreatorPeople::BrowShapeKey, static_cast<float>(P.Brows.shape));
@@ -4307,7 +4341,7 @@ namespace
 				Look.Values.Remove(Shape.Key);
 			}
 		}
-		for (const TCHAR* Key : {CreatorPeople::FacePresetKey, CreatorPeople::FacePreset2Key, CreatorPeople::FaceBlendKey, CreatorPeople::FaceStrengthKey})
+		for (const TCHAR* Key : {CreatorPeople::FacePresetKey, CreatorPeople::FacePreset2Key, CreatorPeople::FaceBlendKey, CreatorPeople::FaceStrengthKey, CreatorPeople::FiendishKey})
 		{
 			Look.Values.Remove(Key);
 		}

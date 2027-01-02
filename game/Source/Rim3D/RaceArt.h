@@ -49,10 +49,10 @@ inline const FRaceKind RaceKinds[] = {
 		{{0.0f, 1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
 		{1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, 0.0f, 1.0f,
 		{1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, false, false},
-	{TEXT("Imp"), TEXT("imp"), TEXT("Impid"), {0.8f, 0.84f}, {-0.55f, -0.65f}, {0.35f, 0.5f}, {0.0f, 0.0f},
-		{{0.0f, 0.9527f, 1.0873f, 1.4464f, 1.1236f}, {0.0f, 0.9603f, 1.0691f, 1.3618f, 1.1044f}},
-		{0.49f, 0.185f, 0.15f, 1.0f}, {0.125f, 0.085f, 0.083f, 1.0f}, {0.6f, 0.31f, 0.225f, 1.0f}, {1.12f, 0.62f, 0.56f, 1.0f}, 0.8f, 1.08f,
-		{0.3f, 0.12f, 0.06f, 1.0f}, {0.88f, 0.52f, 0.12f, 1.0f}, {0.06f, 0.05f, 0.05f, 1.0f}, true, false},
+	{TEXT("Imp"), TEXT("imp"), TEXT("Impid"), {0.96f, 1.04f}, {0.0f, 0.0f}, {0.2f, 0.5f}, {0.0f, 0.0f},
+		{{0.0f, 1.0809f, 1.0f, 1.0f, 1.0f}, {0.01f, 1.0644f, 1.0522f, 1.0f, 1.0225f}},
+		{0.56f, 0.38f, 0.42f, 1.0f}, {0.28f, 0.17f, 0.21f, 1.0f}, {0.7f, 0.51f, 0.54f, 1.0f}, {1.22f, 0.72f, 0.74f, 1.0f}, 1.0f, 1.05f,
+		{0.06f, 0.05f, 0.055f, 1.0f}, {0.66f, 0.4f, 0.14f, 1.0f}, {0.1f, 0.07f, 0.075f, 1.0f}, true, false},
 	{TEXT("Orc"), TEXT("orc"), TEXT("Orcoid"), {1.02f, 1.1f}, {0.1f, 0.15f}, {0.87f, 1.38f}, {0.5f, 0.8f},
 		{{0.0f, 0.97f, 1.1965f, 1.0f, 1.25f}, {0.05f, 1.1391f, 1.36f, 1.0f, 1.25f}},
 		{0.48f, 0.455f, 0.215f, 1.0f}, {0.211f, 0.2f, 0.077f, 1.0f}, {0.684f, 0.647f, 0.35f, 1.0f}, {1.28f, 0.76f, 0.66f, 1.0f}, 1.0f, 1.22f,
@@ -100,7 +100,9 @@ inline const FRaceCoat RaceCoat[] = {
 inline FString RacePartsName(int32 Race, const FString& Base) { return FString::Printf(TEXT("SK_Race%s_%s"), RaceKinds[Race].Name, *Base); }
 /** The skin's masks: R dark, G blood, B pale, A height (tools/races/skin.py); and a furred race's own two (fur.py). */
 /** Whether a race's skin was painted for its women and its men apart, with a relief of its own beside the masks (tools/races/orc/bake.py). */
-inline bool RaceHasHide(int32 Race) { return Race == RaceOrc; }
+inline bool RaceHasHide(int32 Race) { return Race == RaceOrc || Race == RaceImp; }
+/** Whether its fiendish people have a hide of their own too: scales at the temples and down the neck (tools/races/tiefling/bake.py). */
+inline bool RaceHasFiends(int32 Race) { return Race == RaceImp; }
 /** How much further out than a human's its back (X) and its hips (Y) stand, cm: what is slung there lies on them, not in them. Measured
  *  off the bodies (tools/races/orc); only for a race whose build is far from a human's. */
 inline FVector2f RaceBulkCm(int32 Race, bool bFemale)
@@ -108,11 +110,11 @@ inline FVector2f RaceBulkCm(int32 Race, bool bFemale)
 	return Race != RaceOrc ? FVector2f::ZeroVector : bFemale ? FVector2f(1.4f, 2.3f) : FVector2f(6.3f, 4.3f);
 }
 /** The race's skin: the clear one of lifelike people, or with their box off the patchier one from before them. */
-inline FString RaceSheetName(int32 Race, bool bLifelike = true, bool bFemale = false)
+inline FString RaceSheetName(int32 Race, bool bLifelike = true, bool bFemale = false, bool bFiend = false)
 {
-	return FString::Printf(TEXT("T_Race%s%s"), RaceKinds[Race].Name, !bLifelike ? TEXT("Before") : !RaceHasHide(Race) ? TEXT("") : bFemale ? TEXT("F") : TEXT("M"));
+	return FString::Printf(TEXT("T_Race%s%s%s"), RaceKinds[Race].Name, bFiend && bLifelike && RaceHasFiends(Race) ? TEXT("Fiend") : TEXT(""), !bLifelike ? TEXT("Before") : !RaceHasHide(Race) ? TEXT("") : bFemale ? TEXT("F") : TEXT("M"));
 }
-inline FString RaceReliefName(int32 Race, bool bFemale) { return FString::Printf(TEXT("T_Race%s%sRelief"), RaceKinds[Race].Name, bFemale ? TEXT("F") : TEXT("M")); }
+inline FString RaceReliefName(int32 Race, bool bFemale, bool bFiend = false) { return FString::Printf(TEXT("T_Race%s%s%sRelief"), RaceKinds[Race].Name, bFiend && RaceHasFiends(Race) ? TEXT("Fiend") : TEXT(""), bFemale ? TEXT("F") : TEXT("M")); }
 inline FString RaceFurName(int32 Race) { return FString::Printf(TEXT("T_Race%sFur"), RaceKinds[Race].Name); }
 inline FString RaceCoatName(int32 Race) { return FString::Printf(TEXT("T_Race%sCoat"), RaceKinds[Race].Name); }
 /** Whether a race has pieces of its own on top of its shape (a Warbred has none). */

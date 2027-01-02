@@ -147,6 +147,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/Troops.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/GearShown.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/MapFeatures.h"
@@ -2548,8 +2549,32 @@ void Sim::giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& 
     std::string error;
     // Without the looks rules (the test defs) the pawn gets plain looks; that is not an error.
     generateLooks(*defs_, seed, female, lineage, looks, error);
+    const bool has = !lineageSometimesGene(*defs_, looks.lineage, seed).empty();
     reg.emplace_or_replace<PawnLooks>(pawn, std::move(looks));
+    setSometimesGene(pawn, has);
     giveGenes(pawn);
+}
+
+void Sim::setSometimesGene(Entity pawn, bool has) {
+    entt::registry& reg = things_->registry();
+    const PawnLooks* looks = reg.try_get<PawnLooks>(pawn);
+    const Def* own = looks != nullptr ? defs_->find("Lineages", looks->lineage) : nullptr;
+    const std::string gene = own != nullptr ? own->text("sometimes.gene") : std::string();
+    if (ExtraGenes* extra = reg.try_get<ExtraGenes>(pawn)) {
+        // What another lineage's people are sometimes born with goes with that lineage.
+        for (const DefId id : defs_->idsOfKind("Lineages")) {
+            const std::string other = defs_->get(id).text("sometimes.gene");
+            if (!other.empty()) {
+                extra->genes.erase(std::remove(extra->genes.begin(), extra->genes.end(), other), extra->genes.end());
+            }
+        }
+        if (extra->genes.empty() && (gene.empty() || !has)) {
+            reg.remove<ExtraGenes>(pawn);
+        }
+    }
+    if (has && !gene.empty()) {
+        reg.get_or_emplace<ExtraGenes>(pawn).genes.push_back(gene);
+    }
 }
 
 // Graves, pods, instruments, the machine workshop (docs/design/facilities.md): the systems they work with, and the
@@ -4350,6 +4375,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (!setLineage(*defs_, lineage->lineage, *looks, error)) {
             commandFailed(id, error);
         } else {
+            setSometimesGene(lineage->pawn, !lineageSometimesGene(*defs_, looks->lineage, splitMix64(settings_.seed ^ static_cast<uint64_t>(entt::to_integral(lineage->pawn)))).empty());
             giveGenes(lineage->pawn);
         }
     } else if (const auto* moveAsked = std::get_if<DirectMoveCommand>(&command)) {
@@ -7406,6 +7432,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
             l.scars = looks->scars;
             l.creator = looks->creator;
             l.builds = looks->builds;
+            if (const ExtraGenes* extra = reg.try_get<ExtraGenes>(entity)) {
+                l.wings = ownWings(*defs_, *extra);
+            }
             if (const Needs* body = reg.try_get<Needs>(entity)) {
                 l.fatNow = PhysiqueRules::shown(body->fat);
                 l.muscleNow = PhysiqueRules::shown(body->muscle);

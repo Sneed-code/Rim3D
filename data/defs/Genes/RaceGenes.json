@@ -123,6 +123,16 @@
     "eggs": {"thing": "EggSerpentrix", "everyDays": 5},
     "ours": ["eggs: sneed 2026-12-24 (docs/design/egg-laying.md)", "flight: a harpy's (docs/design/flight.md) on skin instead of feathers: a little faster, turns tighter, glides less far and tires sooner. No talons: a person's feet strike nothing, and it carries people in its arms, 10 kg less than talons hold"] },
 
+  { "defName": "EmberWings", "parent": "RaceGeneBase", "label": "leather wings", "category": "Cosmetic",
+    "description": "Broad leather wings on the back, in the colour of the skin. One impid in four is born with them.",
+    "visual": { "wings": "Leather" },
+    "flight": {
+      "bodyKg": 72, "glideSpeed": 12.5, "glideRatio": 7.5, "stallShare": 0.60, "climb": 2.7, "maxSpeed": 25, "turnLoad": 2.7,
+      "liftKg": 118, "carryKg": 95, "tireSeconds": 60, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 22, "stones": 3,
+      "arms": {"up": 1.12, "ahead": 0.36}
+    },
+    "ours": ["flight: the Serpentrix's, the same wings", "the share of one in four: ours (Lineages.json, sometimes)"] },
+
   { "defName": "ButeosBody", "parent": "RaceGeneBase", "label": "Buteos body", "category": "Cosmetic",
     "description": "Broad feathered wings on the back, barred like a buzzard's. Everything else, feet and ears too, is an ordinary woman's.",
     "visual": { "wings": "Feathers" },

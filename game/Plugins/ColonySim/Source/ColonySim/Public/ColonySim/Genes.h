@@ -91,4 +91,8 @@ inline float geneWorsen(float factor, float debuff) {
 // How looks and Unreal find the colours and horns a lineage's genes give.
 COLONY_API const Def* lineageGeneWith(const DefDatabase& defs, const Def& lineage, const char* path);
 
+// The gene only some of a lineage are born with (its def's `sometimes`: {"gene": a Genes def, "share": 0 to 1}), if the one of this number is one of
+// them; else empty. An impid's wings. It is kept with the pawn (ExtraGenes), as a gene got later is.
+COLONY_API std::string lineageSometimesGene(const DefDatabase& defs, const std::string& lineage, uint64_t seed);
+
 }  // namespace colony

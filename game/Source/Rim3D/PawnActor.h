@@ -818,6 +818,7 @@ private:
 	float RaceFeatures = 1.0f;
 	colony::RaceFaceWeights RaceFaces = {};
 	bool bRaceLifelike = true;  // the skin sheet that is on (RaceSheetName)
+	bool bRaceFiend = false;    // and whether it is the one of the race's fiendish people
 	TWeakObjectPtr<const USkeletalMesh> RaceBody;
 	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> RaceSkins;  // the skin's instances that have the race's sheet
 	UPROPERTY(Transient)

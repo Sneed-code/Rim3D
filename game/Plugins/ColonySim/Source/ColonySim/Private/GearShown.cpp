@@ -1,5 +1,6 @@
 #include "ColonySim/GearShown.h"
 
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Genes.h"
 
 #include <algorithm>
@@ -20,6 +21,13 @@ ShieldPlace shieldPlaceFor(const GearUse& use) {
 bool backGearShown(const GearUse& use) { return !use.winged && !use.carrying && !use.carried; }
 
 bool putAwayShown(const GearUse& use) { return !use.winged; }
+
+bool ownWings(const DefDatabase& defs, const ExtraGenes& extra) {
+    return std::any_of(extra.genes.begin(), extra.genes.end(), [&defs](const std::string& name) {
+        const Def* gene = defs.find("Genes", name);
+        return gene != nullptr && gene->has("visual.wings");
+    });
+}
 
 bool lineageHasWings(const DefDatabase& defs, const Def& lineage) {
     return lineageGeneWith(defs, lineage, "visual.wings") != nullptr || lineageGeneWith(defs, lineage, "visual.harpyParts") != nullptr;

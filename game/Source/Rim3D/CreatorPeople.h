@@ -80,6 +80,8 @@ namespace CreatorPeople
 	/** Makeup (colony::FaceLookRules::looks, 0 none), how much of it, how shiny the lips are, and whose scanned skin they wear. */
 	inline const TCHAR* const MakeupKey = TEXT("makeup");
 	inline const TCHAR* const RaceFeaturesKey = TEXT("raceFeatures");
+	/** How fiendish, 0 to 1, for a race that has such faces (colony::raceFiend); without it what its people's own number says. */
+	inline const TCHAR* const FiendishKey = TEXT("fiendish");
 	inline const TCHAR* const MakeupAmountKey = TEXT("makeupAmount");
 	inline const TCHAR* const LipGlossKey = TEXT("lipGloss");
 	inline const TCHAR* const SkinScanKey = TEXT("skinScan");

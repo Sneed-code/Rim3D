@@ -221,6 +221,11 @@ int32 URaceArtCommandlet::Main(const FString& Params)
 			bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, true, true));
 			bGood &= RaceArtTexture(Sheets, RaceReliefName(Race, false));
 			bGood &= RaceArtTexture(Sheets, RaceReliefName(Race, true));
+			for (int32 Woman = 0; RaceHasFiends(Race) && Woman < 2; ++Woman)
+			{
+				bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, true, Woman == 1, true));
+				bGood &= RaceArtTexture(Sheets, RaceReliefName(Race, Woman == 1, true));
+			}
 		}
 		bGood &= RaceArtTexture(Sheets, RaceSheetName(Race, false));
 		if (RaceKinds[Race].bFur)
