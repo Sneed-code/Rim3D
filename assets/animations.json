@@ -2720,6 +2720,20 @@
       "loop": true,
       "comment": "Video mocap (grok_219_chair_legs_crossed, 8.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/SmokeChair/SmokeChair.fbx"
+    },
+    {
+      "name": "SmokeRailing",
+      "fbx": "game/Saved/Mocap/SmokeRailing/SmokeRailing.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_220_railing_smoke, 7.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeRailing/SmokeRailing.fbx"
+    },
+    {
+      "name": "SmokeNervous",
+      "fbx": "game/Saved/Mocap/SmokeNervous/SmokeNervous.fbx",
+      "loop": true,
+      "comment": "Video mocap (grok_221_nervous_smoke, 6.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SmokeNervous/SmokeNervous.fbx"
     }
   ],
   "sets": [

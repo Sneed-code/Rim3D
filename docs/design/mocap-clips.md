@@ -165,7 +165,10 @@ Right hand holds the thing. Seats 45 cm. Ready only when also in `assets/animati
 | SmokeSquat (loop) | on the heels, forearms on the knees, two draws | grok_211 |
 | SmokeCough, SmokeStub | a big draw and a coughing fit; grinds it out with the right foot | grok_197 |
 | SmokeWalk (loop, on the spot) | strolls, draws while walking | grok_209 |
-| SmokeLounge (loop) | far back in an armchair, feet crossed, smoke rings | grok_217 |
+| SmokeLounge (loop) | far back in an armchair, hand on the arm rest, breathes out upwards | grok_218 |
+| SmokeChair (loop) | on a chair, one leg over the other, smokes and talks with the hand | grok_219 |
+| SmokeRailing (loop) | leaning on a railing 105 cm, both forearms on it | grok_220 |
+| SmokeNervous (loop) | standing, short quick draw, rubs the neck with the other hand | grok_221 |
 | SmokePipe (loop) | short pipe: puffs, takes it out, points with the stem | grok_195 |
 | WaterPipe (loop) | cross-legged on the floor, hose in the right hand, leans back to breathe out | grok_196 |
 | PairPassJoint (+ Partner) | one draws and hands it over, the other draws | grok_198 |
@@ -220,9 +223,10 @@ Ready only when also in `assets/animations.json`.
 | DozeBench (loop) | arms crossed on a bench with a back 45 cm, head sinks, jerks awake | msolo_J_dozing |
 | KneadDough (loop) | both hands on a table 85 cm | msolo_K_kneading |
 | Lamplighter | walks up with a pole, lights a lamp at 3 m | msolo_L_lamplighter |
-| PairHaggle (+ Partner) | haggling over a table 90 cm, handshake | muse_t_A_haggling |
+| PairHaggle (+ Partner) | over a table 90 cm: one points at the goods, the other refuses with a raised hand | muse_t_A_haggling |
+| PairSealDeal (+ Partner) | over a table 90 cm: thinks, offers, handshake | muse_t_A_haggling |
 | PairBarkeeper (+ Partner) | barkeeper wipes, serves over a bar 110 cm, the guest drinks | muse_t_B_barkeeper |
-| PairLoadCart (+ Partner) | one hands boxes up to the other on a platform 90 cm | muse_t_C_loading_a_cart |
+| PairLoadCart (+ Partner) | one hands boxes up to the other on a platform (the clip has both on the same floor: raise the Partner) | muse_t_C_loading_a_cart |
 | PairServePot (+ Partner) | ladles from a pot 80 cm into the other's bowl | muse_t_D_serving_food |
 | PairBegCoin (+ Partner) | a beggar sits on the ground, the other stops and gives a coin | muse_t_E_begging |
 | PairPorters (+ Partner) | two lift a chest 1.2 m, carry it, set it down | muse_t_F_two_porters |
